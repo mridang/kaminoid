@@ -14,7 +14,6 @@ import com.example.petstore.ObjectSerializer;
 import com.example.petstore.SecretString;
 import com.example.petstore.errors.SerializationException;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,6 +36,18 @@ import javax.annotation.Nullable;
  * encoding.
  */
 final class ValueSerializer {
+
+  /**
+   * URL-encodes as UTF-8; the {@code Charset} overload of URLEncoder exists only from Android API
+   * 33.
+   */
+  static String urlEncode(String value) {
+    try {
+      return URLEncoder.encode(value, "UTF-8");
+    } catch (java.io.UnsupportedEncodingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
 
   private static final ObjectSerializer SERIALIZER = new ObjectSerializer();
 
@@ -149,10 +160,7 @@ final class ValueSerializer {
    * carried in a cookie cannot be split by the cookie header syntax.
    */
   private static String encodeCookieValue(String value) {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8)
-        .replace("+", "%20")
-        .replace("*", "%2A")
-        .replace(".", "%2E");
+    return urlEncode(value).replace("+", "%20").replace("*", "%2A").replace(".", "%2E");
   }
 
   /**
@@ -204,7 +212,7 @@ final class ValueSerializer {
     if (value == null || value.isEmpty()) {
       return value;
     }
-    return URLEncoder.encode(value, StandardCharsets.UTF_8)
+    return urlEncode(value)
         .replace("+", "%20")
         .replace("%7E", "~")
         .replace("%3B", ";")
@@ -626,7 +634,7 @@ final class ValueSerializer {
     if (value == null || value.isEmpty()) {
       return value;
     }
-    return URLEncoder.encode(value, StandardCharsets.UTF_8)
+    return urlEncode(value)
         .replace("+", "%20")
         .replace("%7E", "~")
         .replace("%3A", ":")

@@ -281,7 +281,7 @@ class DefaultApiClientTest {
                     .build();
             DefaultApiClient client = new DefaultApiClient(transport);
 
-            java.lang.reflect.Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+            java.lang.reflect.Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
             field.setAccessible(true);
             String actual = (String) field.get(client);
 
@@ -306,7 +306,7 @@ class DefaultApiClientTest {
                     .build();
             DefaultApiClient client = new DefaultApiClient(transport);
 
-            java.lang.reflect.Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+            java.lang.reflect.Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
             field.setAccessible(true);
             String actual = (String) field.get(client);
 
@@ -1158,7 +1158,7 @@ class DefaultApiClientTest {
         @Tag("redirects037")
         @DisplayName("a redirect to the explicit default port of the same origin keeps the Authorization header")
         void redirectToTheExplicitDefaultPortOfTheSameOriginKeepsTheAuthorizationHeader() throws Exception {
-            java.lang.reflect.Method method = DefaultApiClient.class
+            java.lang.reflect.Method method = AbstractApiClient.class
                     .getDeclaredMethod("effectivePort", java.net.URI.class);
             method.setAccessible(true);
 
@@ -1189,7 +1189,7 @@ class DefaultApiClientTest {
         @Tag("redirects053")
         @DisplayName("Authorization is kept on same-origin redirects and removed when the scheme changes")
         void authorizationIsKeptOnSameOriginRedirectsAndRemovedWhenTheSchemeChanges() throws Exception {
-            java.lang.reflect.Method method = DefaultApiClient.class
+            java.lang.reflect.Method method = AbstractApiClient.class
                     .getDeclaredMethod("sameOrigin", java.net.URI.class, java.net.URI.class);
             method.setAccessible(true);
 

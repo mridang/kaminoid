@@ -840,7 +840,10 @@ public class ApiException extends OpenAPIException {
         java.util.List<String> values =
             responseHeaders.allValues(name).stream()
                 .map(value -> isSensitiveHeader(name) ? "***" : value)
-                .toList();
+                .collect(
+                    java.util.stream.Collectors.collectingAndThen(
+                        java.util.stream.Collectors.toList(),
+                        java.util.Collections::unmodifiableList));
         shown.put(name, values.size() == 1 ? values.get(0) : values);
       }
       buf.append("\nResponse headers: ").append(ERROR_BODY_SERIALIZER.serialize(shown));

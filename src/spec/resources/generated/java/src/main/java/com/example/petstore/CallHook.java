@@ -79,7 +79,9 @@ public interface CallHook {
 
   /** Finish the observers in reverse order; one that throws never stops the others. */
   private static void finishAll(java.util.List<CallObserver> observers, CallOutcome outcome) {
-    tellAll(observers.reversed(), observer -> observer.finish(outcome));
+    java.util.List<CallObserver> reversed = new java.util.ArrayList<>(observers);
+    java.util.Collections.reverse(reversed);
+    tellAll(reversed, observer -> observer.finish(outcome));
   }
 
   /**

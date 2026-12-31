@@ -144,7 +144,9 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
         java.util.stream.Stream.concat(
                 java.util.stream.Stream.of("openid"),
                 scopes.stream().filter(s -> !"openid".equals(s)))
-            .collect(java.util.stream.Collectors.toUnmodifiableList());
+            .collect(
+                java.util.stream.Collectors.collectingAndThen(
+                    java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList));
   }
 
   @Override

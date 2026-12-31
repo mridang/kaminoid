@@ -21,7 +21,7 @@ import {{invokerPackage}}.CallObserver;
 import {{invokerPackage}}.CallOutcome;
 import {{invokerPackage}}.RetryInfo;
 import {{invokerPackage}}.Configuration;
-import {{invokerPackage}}.DefaultApiClient;
+import {{invokerPackage}}.DelegatingApiClient;
 import {{invokerPackage}}.ObjectSerializer;
 import {{invokerPackage}}.TraceContextUtil;
 import {{invokerPackage}}.auth.Authenticator;
@@ -121,7 +121,7 @@ public abstract class BaseApi {
      * @param config API-level configuration (base URL and default headers)
      */
     public BaseApi(Configuration config) {
-        this(new DefaultApiClient(), config);
+        this(new DelegatingApiClient(), config);
     }
 
     /**
@@ -1835,7 +1835,7 @@ public abstract class BaseApi {
             if (spent >= timeoutMillis) {
                 String message = "Request timed out after " + timeoutMillis + " ms";
                 throw new {{invokerPackage}}.errors.NetworkTimeoutException(
-                        message, new java.net.http.HttpTimeoutException(message), request.method, request.url);
+                        message, new java.net.SocketTimeoutException(message), request.method, request.url);
             }
             return (int) (timeoutMillis - spent);
         }
@@ -1876,7 +1876,8 @@ public abstract class BaseApi {
     /** The credentials to send now: those a challenge callback gave in place of their authenticator. */
     private Authenticator currentCredentials(Authenticator configured) {
         if (configured instanceof AllOfAuthenticator all) {
-            return AllOfAuthenticator.of(all.parts().stream().map(this::currentCredentials).toList());
+            return AllOfAuthenticator.of(
+                    all.parts().stream().map(this::currentCredentials).collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList)));
         }
         Authenticator given =
                 configured instanceof BaseAuthenticator base ? base.challengeResponder().given() : null;
@@ -2627,7 +2628,7 @@ public abstract class BaseApi {
          * rewritten. URLEncoder also keeps '*' literal and escapes '~' to %7E,
          * the reverse of the RFC 3986 unreserved set (A-Za-z0-9-._~), so
          * normalise both to match the other SDKs. */
-        return URLEncoder.encode(value, StandardCharsets.UTF_8)
+        return ValueSerializer.urlEncode(value)
                 .replace("+", "%20")
                 .replace("*", "%2A")
                 .replace("%7E", "~");
@@ -2643,7 +2644,7 @@ public abstract class BaseApi {
      * @return the form-encoded string
      */
     static String formEncode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8)
+        return ValueSerializer.urlEncode(value)
                 .replace("*", "%2A")
                 .replace("%7E", "~");
     }

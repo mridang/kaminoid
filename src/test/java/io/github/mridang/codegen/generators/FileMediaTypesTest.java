@@ -25,7 +25,7 @@ class FileMediaTypesTest {
     void theTransportOfEveryLanguagePrintsTheSharedTable() throws IOException {
         final Path templates = Path.of("src/main/resources/templates");
         for (final String template : List.of(
-                "java/default_api_client.mustache",
+                "java/abstract_api_client.mustache",
                 "kotlin/default_api_client.mustache",
                 "csharp/default_api_client.mustache",
                 "php/abstract_api_client.mustache",
