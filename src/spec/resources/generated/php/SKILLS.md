@@ -316,7 +316,7 @@ function stubbedClient(Authenticator $fake): Client
             string $method,
             string $url,
             array $headers,
-            mixed $body,
+            mixed $requestBody,
             bool $noRedirect = false,
             bool $noDefaultHeaders = false,
         ): ApiHttpResponse {

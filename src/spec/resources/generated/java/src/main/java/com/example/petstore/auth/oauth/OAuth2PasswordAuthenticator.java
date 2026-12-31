@@ -153,25 +153,13 @@ public class OAuth2PasswordAuthenticator extends BaseAuthenticator
       List<String> scopes,
       @Nullable String refreshUrl,
       ClientAuthMethod clientAuthMethod) {
-    for (String[] credential :
-        new String[][] {
-          {"client id", clientId},
-          {"client secret", clientSecret},
-          {"username", username},
-          {"password", password}
-        }) {
-      if (credential[1].chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
-        throw new IllegalArgumentException(
-            "OAuth2 " + credential[0] + " must not contain CR, LF, or NUL characters");
-      }
-    }
     this.host = host;
-    this.clientId = clientId;
-    this.clientSecret = new SecretString(clientSecret);
+    this.clientId = requireNoControlCharacters("client id", clientId);
+    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
     this.tokenUrl = tokenUrl;
     this.refreshUrl = refreshUrl != null ? refreshUrl : tokenUrl;
-    this.username = username;
-    this.password = new SecretString(password);
+    this.username = requireNoControlCharacters("username", username);
+    this.password = new SecretString(requireNoControlCharacters("password", password));
     this.scopes = List.copyOf(scopes);
     this.clientAuthMethod = clientAuthMethod;
     this.tokenManager = new OAuth2TokenManager();

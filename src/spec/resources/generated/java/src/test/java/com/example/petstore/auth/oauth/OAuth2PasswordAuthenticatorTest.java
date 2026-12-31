@@ -45,7 +45,7 @@ class OAuth2PasswordAuthenticatorTest {
       "a client id, client secret, username or password with a control character is refused when"
           + " the authenticator is built")
   void
-      aClientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+      clientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
     for (String[] quad :
         new String[][] {
           {"a\r\nb", "secret", "user", "pass", "client id"},

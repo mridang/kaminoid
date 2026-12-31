@@ -90,20 +90,10 @@ public class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
       String tokenUrl,
       List<String> scopes,
       ClientAuthMethod clientAuthMethod) {
-    if (clientId == null || clientId.isEmpty() || clientSecret == null || clientSecret.isEmpty()) {
-      throw new IllegalArgumentException(
-          "OAuth2 client credentials need both a client id and a client secret");
-    }
-    for (String[] credential :
-        new String[][] {{"client id", clientId}, {"client secret", clientSecret}}) {
-      if (credential[1].chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
-        throw new IllegalArgumentException(
-            "OAuth2 " + credential[0] + " must not contain CR, LF, or NUL characters");
-      }
-    }
+    requireClientCredentials(clientId, clientSecret);
     this.host = host;
-    this.clientId = clientId;
-    this.clientSecret = new SecretString(clientSecret);
+    this.clientId = requireNoControlCharacters("client id", clientId);
+    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
     this.tokenUrl = tokenUrl;
     this.scopes = List.copyOf(scopes);
     this.clientAuthMethod = clientAuthMethod;

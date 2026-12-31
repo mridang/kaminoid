@@ -5589,6 +5589,8 @@ PetstoreClient\OperationMetadata::public readonly string $summary
 PetstoreClient\OperationMetadata::public readonly string $urlTemplate
 PetstoreClient\OperationMetadata::public static function fromArray(array $operation): PetstoreClient\OperationMetadata [doc $operation: array{operationId: string, method: string, urlTemplate: string, tags: list<string>, summary: string, deprecated: bool, security: list<list<array{scheme: string, scopes: list<string>}>>, extensions: array<string,string>}]
 PetstoreClient\Page::public function __construct(promoted array $items, promoted mixed $nextCursor, promoted PetstoreClient\ApiResult $result) [doc $items: list<PetstoreClient\T>; $nextCursor: PetstoreClient\C|null; $result: PetstoreClient\ApiResult<mixed>]
+PetstoreClient\Page::public function __debugInfo(): array [doc return array<string,int>]
+PetstoreClient\Page::public function __toString(): string
 PetstoreClient\Page::public readonly PetstoreClient\ApiResult $result
 PetstoreClient\Page::public readonly array $items
 PetstoreClient\Page::public readonly mixed $nextCursor
@@ -6249,7 +6251,7 @@ final class PetstoreClient\ConfigurationBuilder
 final class PetstoreClient\Errors\CancelledException extends Exception implements Stringable, Throwable
 final class PetstoreClient\Errors\SerializationException extends PetstoreClient\Errors\OpenAPIException implements Stringable, Throwable
 final class PetstoreClient\OpenTelemetryCallHook implements PetstoreClient\CallHook
-final class PetstoreClient\Page
+final class PetstoreClient\Page implements Stringable
 final class PetstoreClient\Paginator implements IteratorAggregate, Traversable
 final class PetstoreClient\RequestOptions
 final class PetstoreClient\SecretString implements JsonSerializable, Stringable

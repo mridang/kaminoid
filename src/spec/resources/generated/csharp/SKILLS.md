@@ -240,6 +240,8 @@ public sealed class FakeAuthenticator : IAuthenticator
 Stubbing the transport so that every call receives a canned response:
 
 ```csharp file
+using PetstoreClient.Auth;
+
 public sealed class StubbedHandler : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(
@@ -249,9 +251,9 @@ public sealed class StubbedHandler : HttpMessageHandler
             Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json"),
         });
 
-    public static global::PetstoreClient.Client CreateClient() =>
+    public static global::PetstoreClient.Client CreateClient(IAuthenticator fake) =>
         new(
-            new FakeAuthenticator(),
+            fake,
             global::PetstoreClient.TransportOptions.Builder()
                 .HttpMessageHandler(new StubbedHandler())
                 .Build());

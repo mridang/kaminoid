@@ -69,7 +69,8 @@ defmodule PetstoreClient.BodySource do
           length: non_neg_integer(),
           replayable: true,
           filename: nil,
-          content_type: nil
+          content_type: nil,
+          consumed: nil
         }
   def of(bytes) when is_binary(bytes) do
     %__MODULE__{kind: :bytes, source: bytes, length: byte_size(bytes), replayable: true}
@@ -85,7 +86,8 @@ defmodule PetstoreClient.BodySource do
           length: nil,
           replayable: true,
           filename: nil,
-          content_type: nil
+          content_type: nil,
+          consumed: nil
         }
   def of_file(path) when is_binary(path) do
     %__MODULE__{kind: :file, source: path, length: nil, replayable: true}
@@ -102,7 +104,8 @@ defmodule PetstoreClient.BodySource do
           length: non_neg_integer() | nil,
           replayable: true,
           filename: nil,
-          content_type: nil
+          content_type: nil,
+          consumed: nil
         }
   def from_factory(factory, length \\ nil)
       when is_function(factory, 0) and (is_nil(length) or is_integer(length)) do

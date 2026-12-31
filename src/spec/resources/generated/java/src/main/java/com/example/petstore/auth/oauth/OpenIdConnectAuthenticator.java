@@ -134,17 +134,10 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
       String clientSecret,
       String redirectUri,
       List<String> scopes) {
-    for (String[] credential :
-        new String[][] {{"client id", clientId}, {"client secret", clientSecret}}) {
-      if (credential[1].chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
-        throw new IllegalArgumentException(
-            "OAuth2 " + credential[0] + " must not contain CR, LF, or NUL characters");
-      }
-    }
     this.host = host;
     this.openIdConnectUrl = openIdConnectUrl;
-    this.clientId = clientId;
-    this.clientSecret = new SecretString(clientSecret);
+    this.clientId = requireNoControlCharacters("client id", clientId);
+    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
     this.redirectUri = redirectUri;
     /* OpenID Connect Core 3.1.2.1: the scope parameter must contain "openid". */
     this.scopes =

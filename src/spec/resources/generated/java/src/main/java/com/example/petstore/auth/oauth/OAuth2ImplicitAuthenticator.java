@@ -56,12 +56,8 @@ public class OAuth2ImplicitAuthenticator extends BaseAuthenticator
    */
   public OAuth2ImplicitAuthenticator(
       String host, String clientId, String authorizationUrl, List<String> scopes) {
-    if (clientId.chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
-      throw new IllegalArgumentException(
-          "OAuth2 client id must not contain CR, LF, or NUL characters");
-    }
     this.host = host;
-    this.clientId = clientId;
+    this.clientId = requireNoControlCharacters("client id", clientId);
     this.authorizationUrl = authorizationUrl;
     this.scopes = List.copyOf(scopes);
   }

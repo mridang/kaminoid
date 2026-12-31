@@ -308,8 +308,8 @@ export class SseStream<T>
       retry: raw.retry,
       raw: raw.data,
     };
-    // The string form shows the event name and the id, never the data, so that logging an event cannot
-    // put its content into a log. The two members are not enumerable, so they never reach JSON.stringify.
+    /* The string form shows the event name and the id, never the data, so that logging an event cannot
+     * put its content into a log. The two members are not enumerable, so they never reach JSON.stringify. */
     const shown = (): string =>
       `ServerSentEvent(event=${event.event}, id=${event.id ?? "none"})`;
     Object.defineProperty(event, "toString", { value: shown });

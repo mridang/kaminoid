@@ -222,6 +222,8 @@ public sealed class FakeAuthenticator : IAuthenticator
 Stubbing the transport so that every call receives a canned response:
 
 ```csharp file
+using {{packageName}}.Auth;
+
 public sealed class StubbedHandler : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(
@@ -231,9 +233,9 @@ public sealed class StubbedHandler : HttpMessageHandler
             Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json"),
         });
 
-    public static global::{{packageName}}.{{clientClassName}} CreateClient() =>
+    public static global::{{packageName}}.{{clientClassName}} CreateClient(IAuthenticator fake) =>
         new(
-            new FakeAuthenticator(),
+            fake,
             global::{{packageName}}.TransportOptions.Builder()
                 .HttpMessageHandler(new StubbedHandler())
                 .Build());

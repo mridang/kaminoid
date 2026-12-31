@@ -6240,7 +6240,9 @@ class TestChallengeCallback:
             lambda received: _accepting(received, "new", 401, _STEP_UP)
         )
         authenticator = BearerAuthenticator(server.url, "old")
-        authenticator.set_challenge_callback(lambda challenge, call, auth_server: "new")
+        authenticator.set_challenge_callback(
+            cast(Any, lambda challenge, call, auth_server: "new")
+        )
         with pytest.raises(
             TypeError,
             match="The challenge callback must return an authenticator or None",

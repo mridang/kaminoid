@@ -3229,8 +3229,8 @@ public class BaseApiTest {
         @Test
         @Tag("langjava863")
         @DisplayName("a form field that is not valid Unicode is refused before the request is sent")
-        void aFormFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent() {
-            for (Object value : List.of("a\uD800b", List.of("ok", "a\uDC00"))) {
+        void formFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent() {
+            for (Object value : List.of("a" + (char) 0xD800 + "b", List.of("ok", "a" + (char) 0xDC00))) {
                 var client = new CapturingApiClient();
                 var testApi = new TestableApi(client, "http://localhost");
                 Map<String, Object> formParams = new LinkedHashMap<>();

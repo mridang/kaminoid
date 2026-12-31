@@ -156,7 +156,7 @@ public class OAuth2DeviceAuthorizationAuthenticator
         long expiresIn = root.TryGetProperty("expires_in", out JsonElement expiresElement)
             ? OAuth2TokenManager.ParseExpiresIn(expiresElement)
             : 0L;
-        // A missing, negative or malformed interval is the default of 5 seconds (D403).
+        /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
         long interval =
             (
                 root.TryGetProperty("interval", out JsonElement intervalElement)

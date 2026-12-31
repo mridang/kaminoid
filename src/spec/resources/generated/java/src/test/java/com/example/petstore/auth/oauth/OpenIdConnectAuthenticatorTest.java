@@ -66,7 +66,7 @@ class OpenIdConnectAuthenticatorTest {
   @DisplayName(
       "a client id or client secret with a control character is refused when the authenticator is"
           + " built")
-  void aClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+  void clientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
     for (String[] triple :
         new String[][] {{"a\r\nb", "secret", "client id"}, {"id", "a\nb", "client secret"}}) {
       IllegalArgumentException refused =

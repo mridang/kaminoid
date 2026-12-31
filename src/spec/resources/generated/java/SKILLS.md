@@ -384,9 +384,15 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSession;
 
-public final class StubbedTransport extends HttpClient {
-    public static Client stubbedClient(Authenticator fake) {
-        return new Client(fake, TransportOptions.builder().httpClient(new StubbedTransport()).build());
+final class StubbedTransport extends HttpClient {
+    private final String body;
+
+    StubbedTransport(String body) {
+        this.body = body;
+    }
+
+    static Client stubbedClient(Authenticator fake) {
+        return new Client(fake, TransportOptions.builder().httpClient(new StubbedTransport("{}")).build());
     }
 
     @Override public Optional<CookieHandler> cookieHandler() { return Optional.empty(); }
@@ -411,15 +417,15 @@ public final class StubbedTransport extends HttpClient {
             @Override public void request(long n) {}
             @Override public void cancel() {}
         });
-        subscriber.onNext(List.of(ByteBuffer.wrap("{}".getBytes(StandardCharsets.UTF_8))));
+        subscriber.onNext(List.of(ByteBuffer.wrap(body.getBytes(StandardCharsets.UTF_8))));
         subscriber.onComplete();
-        T body = subscriber.getBody().toCompletableFuture().join();
+        T result = subscriber.getBody().toCompletableFuture().join();
         return new HttpResponse<T>() {
             @Override public int statusCode() { return 200; }
             @Override public HttpRequest request() { return request; }
             @Override public Optional<HttpResponse<T>> previousResponse() { return Optional.empty(); }
             @Override public HttpHeaders headers() { return headers; }
-            @Override public T body() { return body; }
+            @Override public T body() { return result; }
             @Override public Optional<SSLSession> sslSession() { return Optional.empty(); }
             @Override public URI uri() { return request.uri(); }
             @Override public Version version() { return Version.HTTP_1_1; }

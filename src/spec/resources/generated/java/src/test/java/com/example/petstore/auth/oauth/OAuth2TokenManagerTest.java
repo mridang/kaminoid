@@ -123,7 +123,7 @@ class OAuth2TokenManagerTest {
   @Tag("authoauthtwotokenmgr960")
   @DisplayName(
       "a cached token expires by elapsed time, so a step of the wall clock changes nothing")
-  void aCachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() {
+  void cachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() {
     AtomicInteger requests = new AtomicInteger();
     FakeClock clock = new FakeClock();
     OAuth2TokenManager manager = new OAuth2TokenManager();
@@ -2177,7 +2177,7 @@ class OAuth2TokenManagerTest {
   @Tag("authoauthtwodevice708")
   @DisplayName(
       "a negative or malformed interval is five seconds and a lifetime of that kind is zero")
-  void aNegativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero() {
+  void negativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero() {
     for (String value :
         java.util.List.of("-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true")) {
       OAuth2DeviceAuthorizationAuthenticator auth =
@@ -2456,7 +2456,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Tag("authoauthtwodevice951")
   @DisplayName("a client id with a control character is refused when the authenticator is built")
-  void aClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+  void clientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
     IllegalArgumentException refused =
         org.junit.jupiter.api.Assertions.assertThrowsExactly(
             IllegalArgumentException.class,

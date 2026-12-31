@@ -597,7 +597,12 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManager do
   # integer, a floored float or a plain decimal string; anything else is 0, and
   # a value past one year is one year.
   @spec lifetime_seconds(term()) :: non_neg_integer()
-  def lifetime_seconds(value), do: parse_seconds(value) || 0
+  def lifetime_seconds(value) do
+    case parse_seconds(value) do
+      nil -> 0
+      seconds -> seconds
+    end
+  end
 
   @doc false
   # A number of seconds read like `lifetime_seconds/1`, or nil when the value is missing, negative
