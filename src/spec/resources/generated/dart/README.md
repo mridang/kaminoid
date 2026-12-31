@@ -387,7 +387,7 @@ import 'package:petstore_client/petstore_client.dart';
 
 Future<void> searchDocumentsWithinTwoSeconds(Client client) async {
   await client.documents.searchDocuments(
-    const SearchDocumentsOptions(
+    SearchDocumentsOptions(
       timeout: 2000,
       headers: {'X-Trace': 'abc'},
       maxRetries: 0,
@@ -405,7 +405,7 @@ import 'package:petstore_client/petstore_client.dart';
 
 Future<void> searchDocumentsWithAnExtraField(Client client) async {
   await client.documents.searchDocuments(
-    const SearchDocumentsOptions(
+    SearchDocumentsOptions(
       rawBody: {'x_source': 'import-job'},
     ),
   );

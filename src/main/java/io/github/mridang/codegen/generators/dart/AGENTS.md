@@ -659,5 +659,4 @@ Test: `BetterDartCodegenTest.anEnumConstantNamedLikeAnInheritedMemberGetsASuffix
 
 ## Call option headers (#1066)
 
-- The `headers` map of a call options class is stored as the caller passed it. The other SDKs copy it when the options are built, so a later change to the caller's map does not reach the call. Dart cannot: the options constructor is `const` (`const ListPetCatalogOptions(...)` is part of the public API and is used in the generated tests), and a `const` constructor cannot run code to copy a map. Dropping `const` would break every caller that writes `const`, so the divergence is forced by the language and is kept. A caller that needs the copy passes `Map.of(map)` or `Map.unmodifiable(map)` itself.
-
+- The `headers` map of a call options class is copied when the options are built (`Map.unmodifiable`), as in the other SDKs, so a later change to the caller's map does not reach the call (test `langdart862`). A `const` constructor cannot run code to copy a map, so the options constructors are not `const`: write `ListPetCatalogOptions(...)`, never `const ListPetCatalogOptions(...)`. `StreamOptions`, `RequestOptions` and the other classes that hold no caller collection stay `const`.

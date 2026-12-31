@@ -335,14 +335,14 @@ void main() {
     test('finding pets by status returns the matching pets', tags: ['operations039'], () async {
       final api = _newPetApiForIntegration();
 
-      final result = await api.findPetsByStatus(const FindPetsByStatusOptions(status: 'available'));
+      final result = await api.findPetsByStatus(FindPetsByStatusOptions(status: 'available'));
       expect(result, isNotNull);
     });
 
     test('find pets by status with http info returns the full result with its status code', tags: ['operations042'], () async {
       final api = _newPetApiForIntegration();
 
-      final result = await api.findPetsByStatusWithHttpInfo(const FindPetsByStatusOptions(status: 'available'));
+      final result = await api.findPetsByStatusWithHttpInfo(FindPetsByStatusOptions(status: 'available'));
       expect(result.statusCode, equals(200));
     });
 
@@ -908,7 +908,7 @@ void main() {
       final result = await api.getPetPhoto(
         1,
         1,
-        const GetPetPhotoOptions(headers: {'Accept': 'image/png'}),
+        GetPetPhotoOptions(headers: {'Accept': 'image/png'}),
       );
       await result.close();
 
@@ -1129,7 +1129,7 @@ void main() {
             .build(),
       );
 
-      await petApi.getPetByNote(const GetPetByNoteOptions(note: 'a b', rank: 3));
+      await petApi.getPetByNote(GetPetByNoteOptions(note: 'a b', rank: 3));
 
       expect(capturedQuery, 'note=a%20b&rank=3', reason: 'a non-null value is sent with its value');
     });
@@ -1523,13 +1523,13 @@ void main() {
       final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
       await expectLater(
-        api.deletePet(1, const DeletePetOptions(apiKey: 'sess\r\nInjected: yes')),
+        api.deletePet(1, DeletePetOptions(apiKey: 'sess\r\nInjected: yes')),
         throwsA(isA<ArgumentError>()),
       );
 
       // A control character (not just CR/LF) is rejected the same way.
       await expectLater(
-        api.deletePet(1, const DeletePetOptions(apiKey: 'sess\x00ion')),
+        api.deletePet(1, DeletePetOptions(apiKey: 'sess\x00ion')),
         throwsA(isA<ArgumentError>()),
       );
     });
@@ -1586,7 +1586,7 @@ void main() {
       await api.getPetTag(
         5,
         'cute',
-        const GetPetTagOptions(revision: 'v1/beta#rc'),
+        GetPetTagOptions(revision: 'v1/beta#rc'),
       );
 
       expect(capturedQuery, contains('revision=v1/beta%23rc'));
@@ -1773,7 +1773,7 @@ void main() {
 
       await api.addPet(
         Pet(name: 'DefDog', photoUrls: <String>{'http://example.com/p.jpg'}),
-        const AddPetOptions(),
+        AddPetOptions(),
       );
 
       expect(capturedAuth, equals('Bearer default-token'));
@@ -1967,7 +1967,7 @@ void main() {
 
       final result = await api.getPetByName(
         'Rex',
-        const GetPetByNameOptions(category: 'dogs', xCorrelationId: 'c-1'),
+        GetPetByNameOptions(category: 'dogs', xCorrelationId: 'c-1'),
       );
 
       expect(result, isNotNull);
@@ -2043,7 +2043,7 @@ void main() {
           .build();
       final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
-      await api.findPetsByStatus(const FindPetsByStatusOptions(n2ndPage: 2));
+      await api.findPetsByStatus(FindPetsByStatusOptions(n2ndPage: 2));
 
       expect(capturedQuery, contains('2ndPage=2'));
       expect(capturedQuery, isNot(contains('n2ndPage')));
@@ -2067,7 +2067,7 @@ void main() {
           .build();
       final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
-      await api.findPetsByStatus(const FindPetsByStatusOptions(
+      await api.findPetsByStatus(FindPetsByStatusOptions(
           filter: {'owner': 'ann', 'tier': 'gold'}));
 
       final decoded = Uri.decodeQueryComponent(capturedQuery ?? '');
@@ -2157,7 +2157,7 @@ void main() {
       await api.getPetTag(
         5,
         'cute',
-        const GetPetTagOptions(
+        GetPetTagOptions(
           criteria: criteria,
           criteriaCsv: criteria,
           criteriaDeep: criteria,
@@ -2228,7 +2228,7 @@ void main() {
         await expectLater(
           api.getPetByName(
             name,
-            const GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
+            GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
           ),
           throwsA(isA<ArgumentError>()),
           reason: name,
@@ -2245,7 +2245,7 @@ void main() {
       await expectLater(
         api.getPetByName(
           '',
-          const GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
+          GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
         ),
         throwsA(
           isA<ArgumentError>().having(
@@ -2275,7 +2275,7 @@ void main() {
 
       final pet = await api.getPetByName(
         '...',
-        const GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
+        GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
       );
 
       expect(capturedPath, equals('/pet/byName/...'));
@@ -2291,7 +2291,7 @@ void main() {
       await expectLater(
         api.getPetByName(
           'Rex',
-          const GetPetByNameOptions(category: '', xCorrelationId: 'c-1'),
+          GetPetByNameOptions(category: '', xCorrelationId: 'c-1'),
         ),
         throwsA(
           isA<ArgumentError>().having(
@@ -2312,7 +2312,7 @@ void main() {
       await expectLater(
         api.getPetByName(
           'Rex',
-          const GetPetByNameOptions(category: 'dogs', xCorrelationId: ''),
+          GetPetByNameOptions(category: 'dogs', xCorrelationId: ''),
         ),
         throwsA(
           isA<ArgumentError>().having(
@@ -2334,7 +2334,7 @@ void main() {
         api.getPetSummary(
           1,
           DateTime.utc(2024, 1, 15),
-          const GetPetSummaryOptions(session: ''),
+          GetPetSummaryOptions(session: ''),
         ),
         throwsA(
           isA<ArgumentError>().having(
@@ -2675,7 +2675,7 @@ void main() {
     });
 
     test('a built per call options object cannot have its fields changed', tags: ['options063'], () {
-      const options = GetPetByNameOptions(category: 'c', xCorrelationId: 'x');
+      final options = GetPetByNameOptions(category: 'c', xCorrelationId: 'x');
       expect(() => (options as dynamic).timeout = 5, throwsA(isA<NoSuchMethodError>()));
     });
 
@@ -2764,7 +2764,7 @@ void main() {
     test('a raw query given per call is appended after the encoded parameters exactly as written', tags: ['misc083'], () async {
       final server = await _listServer();
       try {
-        await _wireApi(server).findPetsByStatus(const FindPetsByStatusOptions(
+        await _wireApi(server).findPetsByStatus(FindPetsByStatusOptions(
             status: 'sold', rawQuery: 'a=1&a=2&b=%20x%2B&c=%7E'));
 
         expect(_wireQuery(server.heads.single), equals('status=sold&a=1&a=2&b=%20x%2B&c=%7E'));
@@ -2792,8 +2792,8 @@ void main() {
       try {
         final api = _wireApi(server);
 
-        await api.findPetsByStatus(const FindPetsByStatusOptions(rawQuery: 'a=1'));
-        await api.findPetsByStatus(const FindPetsByStatusOptions(status: 'sold', rawQuery: ''));
+        await api.findPetsByStatus(FindPetsByStatusOptions(rawQuery: 'a=1'));
+        await api.findPetsByStatus(FindPetsByStatusOptions(status: 'sold', rawQuery: ''));
 
         expect(_wireQuery(server.heads[0]), equals('a=1'));
         expect(_wireQuery(server.heads[1]), equals('status=sold'));
@@ -2815,7 +2815,7 @@ void main() {
           'none': null,
         });
 
-        await api.findPetsByStatus(const FindPetsByStatusOptions(status: 'sold', rawQuery: 'z=1'));
+        await api.findPetsByStatus(FindPetsByStatusOptions(status: 'sold', rawQuery: 'z=1'));
         await api.findPetsByStatus(null);
 
         expect(_wireQuery(server.heads[0]), equals('status=sold&tenant=a%20b&version=2&beta=true&tag=x&tag=y&z=1'));
@@ -2829,7 +2829,7 @@ void main() {
       final server = await _listServer();
       try {
         await _wireApi(server, defaultQueryParams: {'status': 'pending', 'tenant': 'one'})
-            .findPetsByStatus(const FindPetsByStatusOptions(status: 'sold', rawQuery: 'tenant=two'));
+            .findPetsByStatus(FindPetsByStatusOptions(status: 'sold', rawQuery: 'tenant=two'));
 
         expect(_wireQuery(server.heads.single), equals('status=sold&tenant=two'));
       } finally {
@@ -2880,12 +2880,12 @@ void main() {
           final api = _wireApi(server);
 
           await api.findPetsByStatus(
-            const FindPetsByStatusOptions(rawBody: {'a': 1, 'b': null}),
+            FindPetsByStatusOptions(rawBody: {'a': 1, 'b': null}),
           );
           await api.findPetsByStatus(
-            const FindPetsByStatusOptions(rawBody: {}),
+            FindPetsByStatusOptions(rawBody: {}),
           );
-          await api.findPetsByStatus(const FindPetsByStatusOptions());
+          await api.findPetsByStatus(FindPetsByStatusOptions());
 
           expect(seen[0].body, equals('{"a":1,"b":null}'));
           expect(seen[0].header('content-type'), startsWith('application/json'));
@@ -2917,7 +2917,7 @@ void main() {
           await expectLater(
             api.addPetLabelForm(
               1,
-              const AddPetLabelFormOptions(label: 'x', rawBody: {'a': 1}),
+              AddPetLabelFormOptions(label: 'x', rawBody: {'a': 1}),
             ),
             refusal,
           );
@@ -2925,7 +2925,7 @@ void main() {
             api.setPetAvatarJpeg(
               1,
               BodySource.of([1, 2, 3]),
-              const SetPetAvatarJpegOptions(rawBody: {'a': 1}),
+              SetPetAvatarJpegOptions(rawBody: {'a': 1}),
             ),
             refusal,
           );
@@ -3099,7 +3099,7 @@ void main() {
       final (url, seen) = await recordPets(statuses: [503]);
       final api = controlled(url, defaults: {'X-Config': 'c', 'X-Kept': 'k'});
 
-      await api.getPetById(7, null, const GetPetByIdOptions(omitHeaders: ['x-CONFIG', 'x-transport', 'X-Unknown']));
+      await api.getPetById(7, null, GetPetByIdOptions(omitHeaders: ['x-CONFIG', 'x-transport', 'X-Unknown']));
 
       expect(seen, hasLength(2));
       for (final request in seen) {
@@ -3118,7 +3118,7 @@ void main() {
       await controlled(url, defaults: {'X-Config': 'c', 'Authorization': 'default'}).getPetById(
         7,
         null,
-        const GetPetByIdOptions(
+        GetPetByIdOptions(
           headers: {'X-Config': 'mine'},
           omitHeaders: ['X-Config', 'Authorization', 'Accept', 'User-Agent'],
         ),
@@ -3269,12 +3269,12 @@ void main() {
       expect(watching.headers, containsPair('Last-Event-ID', 'e1'));
 
       expect((await api.getPetByIdAsRequest(7, null, null)).body, isNull);
-      await expectLater(api.getPetByIdAsRequest(7, null, const GetPetByIdOptions(timeout: 0)), throwsArgumentError);
+      await expectLater(api.getPetByIdAsRequest(7, null, GetPetByIdOptions(timeout: 0)), throwsArgumentError);
     });
 
     test('the printed form of a built request shows no query and no header and no body', tags: ['operations963'], () async {
       final built = await controlled('https://api.example.test')
-          .addPetAsRequest(newPet, const AddPetOptions(rawQuery: 'key=secret'));
+          .addPetAsRequest(newPet, AddPetOptions(rawQuery: 'key=secret'));
 
       expect(built.url, equals('https://api.example.test/v1/pet?key=secret'));
       expect(built.toString(), equals('BuiltRequest(method: POST, url: https://api.example.test/v1/pet)'));

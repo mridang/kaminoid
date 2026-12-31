@@ -7252,7 +7252,7 @@ class PetApi extends BaseApi implements PetApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   @override
   Paginator<Pet, String> listPetCatalogPages(ListPetCatalogOptions? options) {
-    final pageOptions = options ?? const ListPetCatalogOptions();
+    final pageOptions = options ?? ListPetCatalogOptions();
     return PaginatorFactory.ofCursor<Pet, String, PetCatalogPage>(
       start: pageOptions.cursor,
       fetch: (cursor) => listPetCatalogWithHttpInfo(
@@ -7446,7 +7446,7 @@ class PetApi extends BaseApi implements PetApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   @override
   Paginator<String, String> listPetEventsPages(ListPetEventsOptions? options) {
-    final pageOptions = options ?? const ListPetEventsOptions();
+    final pageOptions = options ?? ListPetEventsOptions();
     return PaginatorFactory.ofCursor<String, String, PetEventPage>(
       start: pageOptions.since,
       fetch: (cursor) => listPetEventsWithHttpInfo(
@@ -7620,7 +7620,7 @@ class PetApi extends BaseApi implements PetApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   @override
   Paginator<Pet, void> listPetFeedPages(ListPetFeedOptions? options) {
-    final pageOptions = options ?? const ListPetFeedOptions();
+    final pageOptions = options ?? ListPetFeedOptions();
     return PaginatorFactory.ofLink<Pet, List<Pet>>(
       baseUrl: config.baseUrl,
       fetch: (pageUrl) => _listPetFeedPage(pageOptions, pageUrl),
@@ -7928,7 +7928,7 @@ class PetApi extends BaseApi implements PetApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   @override
   Paginator<Pet, void> listPetNextUrlPages(ListPetNextUrlOptions? options) {
-    final pageOptions = options ?? const ListPetNextUrlOptions();
+    final pageOptions = options ?? ListPetNextUrlOptions();
     return PaginatorFactory.ofNextUrl<Pet, PetNextUrlPage>(
       baseUrl: config.baseUrl,
       fetch: (pageUrl) => _listPetNextUrlPage(pageOptions, pageUrl),
@@ -8100,7 +8100,7 @@ class PetApi extends BaseApi implements PetApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   @override
   Paginator<String, String> listPetNotesPages(ListPetNotesOptions? options) {
-    final pageOptions = options ?? const ListPetNotesOptions();
+    final pageOptions = options ?? ListPetNotesOptions();
     return PaginatorFactory.ofCursor<String, String, PetNotePage>(
       start: pageOptions.pos,
       fetch: (cursor) => listPetNotesWithHttpInfo(
@@ -8272,7 +8272,7 @@ class PetApi extends BaseApi implements PetApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   @override
   Paginator<Pet, int> listPetOffsetsPages(ListPetOffsetsOptions? options) {
-    final pageOptions = options ?? const ListPetOffsetsOptions();
+    final pageOptions = options ?? ListPetOffsetsOptions();
     return PaginatorFactory.ofOffset<Pet, PetOffsetPage>(
       start: pageOptions.offset,
       fetch: (cursor) => listPetOffsetsWithHttpInfo(
@@ -8461,7 +8461,7 @@ class PetApi extends BaseApi implements PetApiInterface {
   Paginator<Pet, int> listPetPageNumbersPages(
     ListPetPageNumbersOptions? options,
   ) {
-    final pageOptions = options ?? const ListPetPageNumbersOptions();
+    final pageOptions = options ?? ListPetPageNumbersOptions();
     return PaginatorFactory.ofPage<Pet, PetPageNumberPage>(
       start: pageOptions.page,
       fetch: (cursor) => listPetPageNumbersWithHttpInfo(
@@ -8645,7 +8645,7 @@ class PetApi extends BaseApi implements PetApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   @override
   Paginator<Pet, String> listPetsAfterPages(ListPetsAfterOptions? options) {
-    final pageOptions = options ?? const ListPetsAfterOptions();
+    final pageOptions = options ?? ListPetsAfterOptions();
     return PaginatorFactory.ofCursor<Pet, String, PetAfterPage>(
       start: pageOptions.startingAfter,
       fetch: (cursor) => listPetsAfterWithHttpInfo(
