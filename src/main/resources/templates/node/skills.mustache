@@ -205,7 +205,7 @@ const client = {{clientClassName}}.withToken(Servers.SERVER_0.getUrl(), 'your-to
 {{/serverDocBlocks}}
 ## Testing
 
-To stub responses, pass your own `fetch` through `TransportOptions` and return a canned `Response`; to control credentials, substitute a fake `Authenticator` that returns a known header map. Together they let a test run without a network.
+The `Authenticator` interface is the seam for tests: substitute a fake authenticator that returns a known header map, and assert your code calls the API the way you expect.
 
 ```typescript statements
 import { {{clientClassName}}, type Authenticator } from '{{npmName}}';
