@@ -8,6 +8,8 @@ repository.
 ./build.sh --profile core --out /opt/swift-core     # 444 MB, from a 3.2 GB install
 ./build.sh --profile full --out /opt/swift-full     # 581 MB
 ./build.sh --profile core --with-docs --out /opt/swift-core   # 462 MB: adds DocC (18 MB)
+./build.sh --profile core --with-docs --lean --out /opt/swift-core   # 429 MB: build, test, coverage, format, publish, docs
+./build.sh --profile format --lean --out /opt/swift-format          # 71 MB: swift format lint|format only, no compiler
 ./smoke.sh /opt/swift-core                          # hello-world package: every step below
 ./smoke.sh /opt/swift-full path/to/package          # the same on a real package
 ```
@@ -48,7 +50,30 @@ the dependency scanner `lib_InternalSwiftScan.so` (157 MB, a second embedded Cla
 builds never load), the bundled `clang` and `lld` in `core` (225 MB), compiler-rt except the profile
 runtime (56 MB), and symbols on every binary.
 
-Installed sizes: 444 MB core, 462 MB core with docs, 581 MB full, 598 MB full with docs. A tarball of the 462 MB toolchain is 90 MB with `xz -9`.
+Installed sizes:
+
+| Build | Installed | `xz -9` tarball | Does |
+|---|---|---|---|
+| `--profile format --lean` | 71 MB | 16 MB | `swift format lint --strict`, `swift format --in-place`; no compiler |
+| `--profile core --with-docs --lean` | 429 MB | 86 MB | build, test, coverage, format, publish, archive, DocC |
+| `--profile core` | 444 MB | | the same without docs and without `--lean` |
+| `--profile core --with-docs` | 462 MB | 90 MB | |
+| `--profile full` | 581 MB | | adds the real clang for C and C++ dependencies |
+| `--profile full --with-docs` | 598 MB | | |
+
+What is inside the binaries (stripped, x86_64): `swift-frontend` is 161 MB: 106 MB of code (the Swift
+compiler, clang and LLVM with every code generator), 26 MB read-only data, 13 MB unwind tables
+(`.eh_frame`), 8 MB relocations. `swift-package` is 57 MB (34 MB code, 8 MB unwind tables), `docc` 17 MB,
+`swift-format` 14 MB, `swift-driver` 7 MB. These are single statically linked programs; the sizes are code,
+not data files, so only a rebuild of the compiler with fewer LLVM targets would shrink them further.
+
+`--lean` removes what a build does not read: `.swiftdoc`, `.swiftsourceinfo` and `.abi.json` files, and
+`.swiftinterface` files that sit next to a compiled `.swiftmodule` (Testing and a few others ship only as
+`.swiftinterface`, so those stay), then the unwind tables of `swift-frontend`, `swift-driver` and
+`swift-format`. It was tested by building and testing the hello package, building and documenting the
+generated client with `--warnings-as-errors`, publishing to the local registry and linting both repositories.
+`swift-package` and `docc` segfault without their unwind tables (tested), so they keep them. Without unwind
+tables a crash prints no backtrace, so use the non-lean build to debug the compiler.
 
 ## Limits
 

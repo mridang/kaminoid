@@ -3,6 +3,13 @@
 #
 #   build.sh [--profile core|full] [--with-docs] [--out DIR] [--tarball FILE] [--version 6.2.4]
 #
+# format  only swift-format and the libraries it loads (74 MB): `swift format lint|format`, no compiler.
+#
+# --lean  also drops the module .swiftdoc/.swiftsourceinfo/.abi.json files and the .swiftinterface files that
+#         sit next to a compiled module (about 14 MB), and the unwind tables of swift-frontend, swift-driver
+#         and swift-format (about 20 MB). Testing and similar modules ship only as .swiftinterface, so those
+#         stay. swift-package and docc segfault without their unwind tables, so they keep them.
+#
 # --with-docs keeps DocC (docc, swift-symbolgraph-extract and the render templates), 18 MB, for
 #             `swift package generate-documentation` with the swift-docc-plugin.
 #
@@ -15,18 +22,19 @@
 # the generated SDKs, so the directory can be lifted into any repository.
 set -euo pipefail
 
-profile=core; out=/opt/swift-slim; version=6.2.4; tarball=""; docs=0
+profile=core; out=/opt/swift-slim; version=6.2.4; tarball=""; docs=0; lean=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --profile) profile=$2; shift 2;;
     --out) out=$2; shift 2;;
     --tarball) tarball=$2; shift 2;;
     --with-docs) docs=1; shift;;
+    --lean) lean=1; shift;;
     --version) version=$2; shift 2;;
     *) echo "unknown option $1" >&2; exit 2;;
   esac
 done
-case "$profile" in core|full) ;; *) echo "profile must be core or full" >&2; exit 2;; esac
+case "$profile" in core|full|format) ;; *) echo "profile must be core, full or format" >&2; exit 2;; esac
 here="$(cd "$(dirname "$0")" && pwd)"
 arch="$(uname -m)"; dir=ubuntu2404; file=ubuntu24.04
 [ "$arch" = aarch64 ] && { dir=ubuntu2404-aarch64; file=ubuntu24.04-aarch64; }
@@ -79,5 +87,29 @@ for f in "$u"/bin/* "$u"/lib/*.so* "$u"/lib/swift/linux/*.so* "$u"/lib/swift/hos
          "$u"/lib/swift/host/plugins/*/*.so* "$u"/lib/swift/pm/*/*.so*; do
   [ -f "$f" ] && [ ! -L "$f" ] && file -b "$f" | grep -q ELF && strip --strip-unneeded "$f" 2>/dev/null || true
 done
+
+if [ "$lean" = 1 ] && [ "$profile" != format ]; then
+  find "$u/lib" -type f \( -name '*.swiftdoc' -o -name '*.swiftsourceinfo' -o -name '*.abi.json' \) -delete
+  find "$u/lib" -type f -name '*.swiftinterface' | while read -r f; do
+    d="$(dirname "$f")"; s="$(basename "$f")"; s="${s%.private.swiftinterface}"; s="${s%.package.swiftinterface}"; s="${s%.swiftinterface}"
+    [ -f "$d/$s.swiftmodule" ] && rm -f "$f"
+  done
+  for t in swift-frontend swift-driver swift-format; do
+    real="$(readlink -f "$u/bin/$t")"; objcopy --remove-section=.eh_frame --remove-section=.eh_frame_hdr "$real" "$real.new" && mv "$real.new" "$real" && chmod +x "$real"
+  done
+fi
+
+if [ "$profile" = format ]; then
+  keep="$(mktemp -d)"; mkdir -p "$keep/usr/bin" "$keep/usr/lib/swift/linux"; cp -a "$u/bin/swift-format" "$keep/usr/bin/"
+  for pass in 1 2 3 4; do
+    for f in "$keep/usr/bin/swift-format" "$keep"/usr/lib/swift/linux/*.so; do
+      [ -e "$f" ] || continue
+      real="$f"; case "$f" in "$keep"/usr/lib/*) real="$u/lib/swift/linux/$(basename "$f")";; *) real="$u/bin/swift-format";; esac
+      { ldd "$real" | awk '/=> \//{print $3}' | grep "^$u/" || true; } | while read -r d; do [ -e "$keep/usr/lib/swift/linux/$(basename "$d")" ] || cp -aL "$d" "$keep/usr/lib/swift/linux/"; done
+    done
+  done
+  rm -rf "$u"; mkdir -p "$u"; cp -a "$keep"/usr/. "$u"/; rm -rf "$keep"
+  [ "$lean" = 1 ] && { real="$(readlink -f "$u/bin/swift-format")"; objcopy --remove-section=.eh_frame --remove-section=.eh_frame_hdr "$real" "$real.new" && mv "$real.new" "$real" && chmod +x "$real"; }
+fi
 
 du -sm "$out" | awk -v p="$profile" '{print p ": " $1 " MB at '"$out"'"}'
