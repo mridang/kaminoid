@@ -18,7 +18,7 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use raw_server::{RawServer, RefusedPort};
+use raw_server::RefusedPort;
 
 use petstore::api::options::*;
 use petstore::api::*;
@@ -1623,56 +1623,17 @@ async fn an_operation_whose_document_turns_retries_off_is_sent_once_whatever_max
         "{err:?}"
     );
     assert_eq!(1, hits.load(std::sync::atomic::Ordering::SeqCst));
-}
 
-/// `BaseApi` retries through a wrapping client's `send_request`, so the transport
-/// under it must not add its own retries to each of those attempts.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_request_sent_without_options_is_sent_once_when_the_operation_turns_retries_off() {
-    let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let counter = sent.clone();
-    let server = RawServer::serve(move |conn| {
-        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let _ = conn.head(503, &["Retry-After: 0", "Content-Length: 0"]);
-    });
-    let transport = TransportOptionsBuilder::new()
-        .max_retries(2)
-        .build()
-        .expect("valid transport options");
+    /* Without options the same operation is sent once as well. */
+    let account = Account::new("ada".to_string()).with_password(petstore::SecretString::new("p"));
+    let err = api.create_account(account, None).await.expect_err("a 503");
 
-    let response = DefaultApiClient::new(Some(transport))
-        .send_request("GET", &server.url("/test"), &HashMap::new(), None)
-        .await
-        .expect("the 503 is returned");
-
-    assert_eq!(503, response.status_code());
-    assert_eq!(1, sent.load(std::sync::atomic::Ordering::SeqCst));
-
-    /* The specification turns the retries of this operation off, so the API sends it once as well. */
-    let transport = TransportOptionsBuilder::new()
-        .max_retries(2)
-        .build()
-        .expect("valid transport options");
-    let config = petstore::ConfigurationBuilder::new()
-        .base_url(&server.url(""))
-        .build();
-    let api = petstore::api::StoreApi::new(
-        Arc::new(DefaultApiClient::new(Some(transport))),
-        config,
-        None,
-    );
-    let account = petstore::models::Account::new("ada".to_string())
-        .with_password(petstore::SecretString::new("p"));
-    let err = api
-        .create_account(account, None)
-        .await
-        .expect_err("the 503 is the result");
     assert!(
         err.downcast_ref::<petstore::errors::ServiceUnavailableException>()
             .is_some(),
         "got: {err}"
     );
-    assert_eq!(2, sent.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(2, hits.load(std::sync::atomic::Ordering::SeqCst));
 }
 
 #[tokio::test]

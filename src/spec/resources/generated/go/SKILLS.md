@@ -389,6 +389,7 @@ Every failure the SDK produces satisfies the `OpenAPIException` interface, so on
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `MaxResponseBytes`)
 
 ```go file
 import (

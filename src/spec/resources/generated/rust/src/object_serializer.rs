@@ -405,6 +405,52 @@ pub fn serialize<T: Serialize>(value: &T) -> Result<String, SerializationExcepti
     })
 }
 
+/// The text of a request body: the canonical text of a parameter for a value sent as a `text/*`
+/// type, else JSON. An object or a list has no text of its own, so it stays JSON.
+///
+/// A body of its own has no model field whose adapter gives it its wire form, so a `format: byte`,
+/// a duration and a time are written as the JSON string of their canonical text, and a decimal as
+/// a JSON number with every digit.
+pub fn serialize_request_body<T: Serialize + 'static>(
+    value: &T,
+    content_type: &str,
+) -> Result<String, SerializationException> {
+    if is_text_type(content_type) && has_text(value) {
+        return stringify(value);
+    }
+    match scalar_override(value) {
+        Some(number) if (value as &dyn std::any::Any).is::<rust_decimal::Decimal>() => Ok(number),
+        Some(text) => serialize(&text),
+        None => serialize(value),
+    }
+}
+
+/// The text of a request body that is a `type: string`, `format: decimal` value: its digits for a
+/// `text/*` type, else a JSON string.
+pub fn serialize_decimal_text_body(
+    value: &rust_decimal::Decimal,
+    content_type: &str,
+) -> Result<String, SerializationException> {
+    if is_text_type(content_type) {
+        return stringify(value);
+    }
+    serialize(&value.to_string())
+}
+
+/// The JSON of a request body that is a list, a set or a map of values whose wire form is not
+/// their serde form; see [`WireForm`].
+pub fn serialize_wire_form<T: WireForm>(value: &T) -> Result<String, SerializationException> {
+    serialize(&Written(value))
+}
+
+/// Whether a media type is a `text/*` type, whatever its casing and parameters.
+pub fn is_text_type(content_type: &str) -> bool {
+    content_type
+        .trim_start()
+        .get(..5)
+        .is_some_and(|start| start.eq_ignore_ascii_case("text/"))
+}
+
 /// Deserializes the JSON string of a `format: byte` value into its bytes.
 pub fn deserialize_bytes(data: &[u8]) -> Result<Option<Vec<u8>>, SerializationException> {
     use base64::Engine as _;
@@ -420,6 +466,147 @@ pub fn deserialize_bytes(data: &[u8]) -> Result<Option<Vec<u8>>, SerializationEx
                 Some(Box::new(e)),
             )
         })
+}
+
+/// Deserializes the JSON that [`serialize_wire_form`] writes.
+pub fn deserialize_wire_form<T: WireForm + 'static>(
+    data: &[u8],
+) -> Result<Option<T>, SerializationException> {
+    Ok(deserialize::<Canonical<T>>(data)?.map(|Canonical(value)| value))
+}
+
+/// A value whose wire form is not its serde form, or a container of them at any depth. A model
+/// field has a serde adapter for this; a body that is itself a list or a map has no field, so its
+/// type says how it is written: a duration and a time as their text, a decimal as a JSON number
+/// with every digit and bytes as base64 text.
+pub trait WireForm: Sized {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error>;
+}
+
+/// A value read in its wire form.
+pub struct Canonical<T>(pub T);
+
+impl<'de, T: WireForm> serde::Deserialize<'de> for Canonical<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        T::read(deserializer).map(Canonical)
+    }
+}
+
+/// A value written in its wire form.
+struct Written<'a, T>(&'a T);
+
+impl<T: WireForm> Serialize for Written<'_, T> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.write(serializer)
+    }
+}
+
+impl WireForm for chrono::TimeDelta {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        crate::proto_duration::serialize(self, serializer)
+    }
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::proto_duration::deserialize(deserializer)
+    }
+}
+
+impl WireForm for chrono::NaiveTime {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        naive_time::serialize(self, serializer)
+    }
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        naive_time::deserialize(deserializer)
+    }
+}
+
+impl WireForm for rust_decimal::Decimal {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        decimal_number::serialize(self, serializer)
+    }
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        decimal_number::deserialize(deserializer)
+    }
+}
+
+impl WireForm for Vec<u8> {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use base64::Engine as _;
+        serializer.serialize_str(&base64::engine::general_purpose::STANDARD.encode(self))
+    }
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use base64::Engine as _;
+        let text = <String as serde::Deserialize>::deserialize(deserializer)?;
+        base64::engine::general_purpose::STANDARD
+            .decode(text)
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+impl<T: WireForm> WireForm for Option<T> {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Some(value) => value.write(serializer),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = <Option<Canonical<T>> as serde::Deserialize>::deserialize(deserializer)?;
+        Ok(value.map(|Canonical(value)| value))
+    }
+}
+
+impl<T: WireForm> WireForm for Vec<T> {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.iter().map(Written))
+    }
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let items = <Vec<Canonical<T>> as serde::Deserialize>::deserialize(deserializer)?;
+        Ok(items.into_iter().map(|Canonical(value)| value).collect())
+    }
+}
+
+/// A set is written in ascending order, so the bytes do not depend on its hash order.
+impl<T: WireForm + Ord + std::hash::Hash> WireForm for std::collections::HashSet<T> {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut items: Vec<&T> = self.iter().collect();
+        items.sort();
+        serializer.collect_seq(items.into_iter().map(Written))
+    }
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Vec::<T>::read(deserializer)?.into_iter().collect())
+    }
+}
+
+/// A map is written in ascending key order, as a map property is.
+impl<T: WireForm> WireForm for std::collections::HashMap<String, T> {
+    fn write<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut entries: Vec<(&String, Written<'_, T>)> = self
+            .iter()
+            .map(|(key, value)| (key, Written(value)))
+            .collect();
+        entries.sort_by(|a, b| a.0.cmp(b.0));
+        serializer.collect_map(entries)
+    }
+
+    fn read<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let entries =
+            <std::collections::HashMap<String, Canonical<T>> as serde::Deserialize>::deserialize(
+                deserializer,
+            )?;
+        Ok(entries
+            .into_iter()
+            .map(|(key, Canonical(value))| (key, value))
+            .collect())
+    }
 }
 
 /// Deserializes a JSON byte slice into the target type.
@@ -665,6 +852,50 @@ pub fn deep_object_pairs<T: Serialize + 'static>(
     }
 }
 
+/// The error of an object or a list where a parameter can hold only a scalar (D47). `key` is the
+/// property or the zero-based index it is under.
+pub(crate) fn nested_value(param_name: &str, key: &str) -> SerializationException {
+    SerializationException::new(
+        format!("Parameter '{param_name}' has a nested value under '{key}', which cannot be written in this style"),
+        None,
+    )
+}
+
+/// Whether a value is an object or a list on the wire, which has no single text. Bytes are a list
+/// to serde and one text on the wire.
+fn is_nested<T: Serialize + 'static>(value: &T) -> bool {
+    scalar_override(value).is_none()
+        && matches!(
+            serde_json::to_value(value),
+            Ok(serde_json::Value::Object(_) | serde_json::Value::Array(_))
+        )
+}
+
+/// Whether a value has a text of its own on the wire. A value serde cannot write has none, so its
+/// failure is reported by the JSON path.
+fn has_text<T: Serialize + 'static>(value: &T) -> bool {
+    scalar_override(value).is_some()
+        || matches!(serde_json::to_value(value), Ok(json) if !json.is_object() && !json.is_array())
+}
+
+/// Refuses a list or a map that holds an object or a list. An unstyled parameter has no name here,
+/// so the text calls it `value`.
+fn refuse_nested_items(value: &serde_json::Value) -> Result<(), SerializationException> {
+    let is_nested = |item: &serde_json::Value| item.is_object() || item.is_array();
+    let key = match value {
+        serde_json::Value::Array(items) => items
+            .iter()
+            .position(is_nested)
+            .map(|index| index.to_string()),
+        serde_json::Value::Object(fields) => fields
+            .iter()
+            .find(|(_, item)| is_nested(item))
+            .map(|(key, _)| key.clone()),
+        _ => None,
+    };
+    key.map_or(Ok(()), |key| Err(nested_value("value", &key)))
+}
+
 /// Returns the text of a scalar property of an object-valued parameter, and a
 /// `SerializationException` for a nested object or array (D47).
 fn scalar_param_text(
@@ -673,13 +904,9 @@ fn scalar_param_text(
     value: &serde_json::Value,
 ) -> Result<String, SerializationException> {
     match value {
-        serde_json::Value::Array(_) | serde_json::Value::Object(_) => Err(SerializationException::new(
-            format!(
-                "Parameter '{}' has a nested value under '{}', which cannot be written in this style",
-                param_name, key
-            ),
-            None,
-        )),
+        serde_json::Value::Array(_) | serde_json::Value::Object(_) => {
+            Err(nested_value(param_name, key))
+        }
         other => stringify(other),
     }
 }
@@ -1795,18 +2022,8 @@ pub fn stringify_items<T: Serialize + 'static>(
         .iter()
         .enumerate()
         .map(|(index, item)| {
-            let nested = scalar_override(item).is_none()
-                && matches!(
-                    serde_json::to_value(item),
-                    Ok(serde_json::Value::Object(_) | serde_json::Value::Array(_))
-                );
-            if nested {
-                return Err(SerializationException::new(
-                    format!(
-                        "Parameter '{param_name}' has a nested value under '{index}', which cannot be written in this style"
-                    ),
-                    None,
-                ));
+            if is_nested(item) {
+                return Err(nested_value(param_name, &index.to_string()));
             }
             stringify(item)
         })
@@ -1860,6 +2077,11 @@ fn require_finite<T: Serialize>(value: &T) -> Result<(), SerializationException>
 /// an earlier version truncated ANY RFC-3339-shaped string to its date part,
 /// which silently corrupted a genuine date-time path value to date-only.
 pub fn to_path_value<T: Serialize + 'static>(value: &T) -> Result<String, SerializationException> {
+    if scalar_override(value).is_none() {
+        if let Ok(json_value) = serde_json::to_value(value) {
+            refuse_nested_items(&json_value)?;
+        }
+    }
     stringify(value)
 }
 
@@ -1890,6 +2112,7 @@ pub fn to_query_value<T: Serialize + 'static>(
         Ok(v) => v,
         Err(_) => return Ok(QueryValue::Single(String::new())),
     };
+    refuse_nested_items(&json_value)?;
 
     Ok(match json_value {
         serde_json::Value::Array(items) => {
@@ -1921,6 +2144,7 @@ pub fn to_header_value<T: Serialize + 'static>(
         Ok(v) => v,
         Err(_) => return Ok(String::new()),
     };
+    refuse_nested_items(&json_value)?;
 
     Ok(match json_value {
         serde_json::Value::Array(items) => {
@@ -4051,6 +4275,42 @@ mod tests {
         assert_eq!(
             object_serializer::stringify(&chrono::Duration::seconds(45)).expect("a finite value"),
             "45s"
+        );
+        /* A request body that is one value has no model field to write it either. */
+        let body = |written: Result<String, _>| written.expect("the body is written");
+        let json = "application/json";
+        assert_eq!(
+            body(object_serializer::serialize_request_body(
+                &chrono::Duration::seconds(45),
+                json
+            )),
+            r#""45s""#
+        );
+        assert_eq!(
+            body(object_serializer::serialize_request_body(
+                &b"abc".to_vec(),
+                json
+            )),
+            r#""YWJj""#
+        );
+        let time = chrono::NaiveTime::from_hms_opt(10, 30, 0).expect("a time");
+        assert_eq!(
+            body(object_serializer::serialize_request_body(&time, json)),
+            r#""10:30:00""#
+        );
+        assert_eq!(
+            body(object_serializer::serialize_request_body(
+                &rust_decimal::Decimal::new(150, 2),
+                json
+            )),
+            "1.50"
+        );
+        assert_eq!(
+            body(object_serializer::serialize_request_body(
+                &"hi".to_string(),
+                json
+            )),
+            r#""hi""#
         );
     }
 

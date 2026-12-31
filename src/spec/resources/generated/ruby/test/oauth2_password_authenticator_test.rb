@@ -428,9 +428,9 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
   end
 
   it 'a password authenticator refuses a missing token url username or password' do
-    error = _(-> { Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator.new('https://api.example.com', 'my_client_id', 'my_client_secret') }).must_raise ArgumentError
+    error = _(-> { Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator.new('https://api.example.com', 'my_client_id', 'my_client_secret') }).must_raise ArgumentError # steep:ignore InsufficientPositionalArguments
     _(error.message).must_match(/wrong number of arguments/)
-    error = _(-> { Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator.new('https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/token', 'testuser') }).must_raise ArgumentError
+    error = _(-> { Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator.new('https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/token', 'testuser') }).must_raise ArgumentError # steep:ignore InsufficientPositionalArguments
     _(error.message).must_match(/wrong number of arguments/)
   end
 

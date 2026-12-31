@@ -257,6 +257,7 @@ class Client : ClientInterface {
      * @param options the timeout, the retries, the credential origins, the omitted default headers and the retry decision of this call, or null for the client's own
      * @return the status code, headers, raw body and, for a JSON response, the decoded `data`
      * @throws IllegalArgumentException if the method or the path is not accepted
+     * @throws com.example.petstore.errors.SerializationException if a query value is an object, or a list that holds an object or a list
      * @throws com.example.petstore.errors.ApiException if the call fails
      */
     suspend fun request(

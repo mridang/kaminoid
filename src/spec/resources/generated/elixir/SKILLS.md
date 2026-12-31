@@ -369,6 +369,7 @@ Every failure the SDK raises or returns is one of the exceptions listed by `Pets
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `max_response_bytes`)
 
 ```elixir file
 defmodule ErrorHandling do
@@ -396,8 +397,9 @@ defmodule ErrorHandling do
           PetstoreClient.Errors.OpenAPIException.open_api_error?(e) ->
             IO.puts("SDK error: #{Exception.message(e)}")
 
+          # What is no SDK error, such as a cancellation, goes on to the caller.
           true ->
-            IO.puts("Error: #{Exception.message(e)}")
+            raise e
         end
     end
   end

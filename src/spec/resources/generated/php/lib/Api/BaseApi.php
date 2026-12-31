@@ -1251,6 +1251,9 @@ class BaseApi
         ?\Closure $shouldRetry = null
     ): ApiResult {
         $this->lifecycle?->assertOpen();
+        /* Before the credentials are asked for, so that nothing at all is sent for a refused value. */
+        $queryParams = $this->queryTexts($queryParams);
+        $defaultQuery = $this->queryTexts($this->config->defaultQueryParams);
         $callHeaders = $headers;
         if ($timeout !== null && $timeout <= 0) {
             throw new \InvalidArgumentException(
@@ -1339,6 +1342,7 @@ class BaseApi
         $buildUrl = function () use (
             $operationUrl,
             $queryParams,
+            $defaultQuery,
             $effectiveAuth,
             $allowReservedKeys,
             $rawQuery,
@@ -1354,7 +1358,7 @@ class BaseApi
                 /* A next-page URL taken from a Link header already carries a query. */
                 $built .= (str_contains($built, '?') ? '&' : '?') . $query;
             }
-            $built = $this->withDefaultQuery($built, $rawQuery ?? '');
+            $built = $this->withDefaultQuery($built, $rawQuery ?? '', $defaultQuery);
 
             /* D208: the raw query goes after the encoded query exactly as written. */
             return $this->appendRawQuery($built, $rawQuery ?? '');
@@ -2357,20 +2361,43 @@ class BaseApi
     /**
      * Add the default query parameters of the client to a URL, in their own order (D1100). One whose
      * name the URL or the raw query of the call already carries is left out, so what the call sends wins.
+     *
+     * @param array<string, mixed> $defaults the default query parameters as {@see queryTexts()} returns them
      */
-    private function withDefaultQuery(string $url, string $rawQuery): string
+    private function withDefaultQuery(string $url, string $rawQuery, array $defaults): string
     {
         $sent = [];
         foreach (explode('&', (explode('?', $url, 2)[1] ?? '') . '&' . $rawQuery) as $pair) {
             $sent[explode('=', $pair, 2)[0]] = true;
         }
         $missing = array_filter(
-            $this->config->defaultQueryParams,
+            $defaults,
             static fn (string $name): bool => !isset($sent[$name]) && !isset($sent[rawurlencode($name)]),
             ARRAY_FILTER_USE_KEY
         );
 
         return $this->appendRawQuery($url, $this->buildQuery($missing));
+    }
+
+    /**
+     * The query parameters with each value as its text, or as a list of texts.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @return array<string, mixed>
+     *
+     * @throws SerializationException when a value is an object, or a list that holds an object or a list
+     */
+    private function queryTexts(array $params): array
+    {
+        $texts = [];
+        foreach ($params as $name => $value) {
+            $texts[$name] = $value instanceof ExplodedFields
+                ? $value
+                : ValueSerializer::queryValue((string) $name, $value);
+        }
+
+        return $texts;
     }
 
     /**
@@ -2578,8 +2605,12 @@ class BaseApi
             return $body;
         }
 
-        if ($contentType === 'text/plain') {
-            /* The shared stringify writes a bool as `true` and a date and a number in their canonical form. */
+        if (
+            str_starts_with(strtolower(trim($contentType ?? '')), 'text/')
+            && ObjectSerializer::isPrimitiveValue($body)
+        ) {
+            /* The shared stringify writes a bool as `true` and a date and a number in their canonical form.
+             * An object or a list has no text form, so it stays JSON below. */
             return ObjectSerializer::stringify($body);
         }
 

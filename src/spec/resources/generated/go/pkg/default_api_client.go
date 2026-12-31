@@ -12,6 +12,7 @@
 package petstore
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -695,10 +696,16 @@ func (c *DefaultApiClient) sendOnce(method, url string, headers map[string]strin
 
 	/* A body that arrived but cannot be decompressed is not a network
 	 * failure: the server answered, so it is an *ApiException carrying the
-	 * response's real status code. */
+	 * response's real status code. One that stops inside its compressed data was
+	 * cut short on the way, so it is a *NetworkException like any other body
+	 * that did not arrive in full, as in a streamed call. */
 	respBody, tooLarge, err := decompressBody(resp.Header.Get("Content-Encoding"), rawBody, c.transportOptions.contentDecoders, limit)
 	if tooLarge {
 		return nil, errors_pkg.NewResponseTooLargeException(resp.StatusCode, respHeaders, limit)
+	}
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, errors_pkg.NewNetworkException(
+			fmt.Sprintf("failed to read response body: the %s data stops before its end: %s", resp.Header.Get("Content-Encoding"), err.Error()), err)
 	}
 	if err != nil {
 		return nil, errors_pkg.NewApiException(
@@ -1069,17 +1076,24 @@ func (s *streamBody) shutdown() {
 
 // newDecodingReader wraps the body of a response in the decoder of its
 // Content-Encoding. The decoder is built on the first read, because gzip and
-// zlib read their header when they are built. The returned function releases the
-// decoder.
+// zlib read their header when they are built. A body with no bytes is empty under
+// any encoding. The returned function releases the decoder.
 func newDecodingReader(encoding string, body io.Reader) (io.Reader, func(), error) {
 	if encoding == "" {
 		return body, nil, nil
+	}
+	buffered := bufio.NewReader(body)
+	if _, err := buffered.Peek(1); err != nil {
+		if err == io.EOF {
+			return http.NoBody, nil, nil
+		}
+		return nil, nil, err
 	}
 	open := codec.Lookup(encoding)
 	if open == nil {
 		return nil, nil, missingCodecError(encoding)
 	}
-	reader, err := open(body)
+	reader, err := open(buffered)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1512,12 +1526,12 @@ func readBounded(r io.Reader, limit int64) (data []byte, tooLarge bool, err erro
 	return data, false, err
 }
 
-// decompressBody decodes a response body that was already read in full, so a
-// failure here is always a corrupt body and never a transport failure. With a
-// positive limit the decoder stops as soon as its output passes limit bytes
-// and tooLarge is reported, so a small body that inflates hugely is never
-// inflated in full. A decoder registered in decoders (by lower-case encoding
-// name) under the encoding is used before any built-in codec.
+// decompressBody decodes a response body that was already read in full. A body
+// that stops inside its compressed data is io.ErrUnexpectedEOF; every other
+// failure is a corrupt body. With a positive limit the decoder stops as soon as
+// its output passes limit bytes and tooLarge is reported, so a small body that
+// inflates hugely is never inflated in full. A decoder registered in decoders
+// (by lower-case encoding name) under the encoding is used before any built-in codec.
 func decompressBody(contentEncoding string, raw []byte, decoders map[string]ContentDecoder, limit int64) ([]byte, bool, error) {
 	/* An empty body (a legitimate 204/304/HEAD or empty 200) carries nothing to
 	 * decompress, so it passes through unchanged for any declared encoding,

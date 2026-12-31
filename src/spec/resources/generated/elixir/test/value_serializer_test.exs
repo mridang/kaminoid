@@ -1030,6 +1030,18 @@ defmodule PetstoreClient.ValueSerializerTest do
       end
     end
 
+    # Without the name of the parameter the error says `value`.
+    for {items, index} <- [{["plain", %{"key" => "value"}], 1}, {[["inner"]], 0}],
+        location <- [:query, :path, :header] do
+      error =
+        assert_raise PetstoreClient.Errors.SerializationException, fn ->
+          PetstoreClient.ValueSerializer.serialize(items, location, "array")
+        end
+
+      assert error.message ==
+               "Parameter 'value' has a nested value under '#{index}', which cannot be written in this style"
+    end
+
     # A date, a decimal, an address and a secret are one scalar each.
     scalars = [
       ~D[2024-01-02],

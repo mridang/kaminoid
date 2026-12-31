@@ -1597,12 +1597,81 @@ describe Petstore::Client::Api::BaseApi do
   end
 
   it 'a number and a boolean sent as text/plain are written in their canonical text' do
-    [[1.0, '1.0'], [42, '42'], [true, 'true']].each do |body, text|
+    [
+      [1.0, '1.0'], [42, '42'], [true, 'true'], [false, 'false'], [BigDecimal('1.25E+3'), '1250'],
+      [Time.utc(2024, 1, 15, 10, 30), '2024-01-15T10:30:00.000+00:00'],
+      [DateTime.new(2024, 1, 15, 10, 30), '2024-01-15T10:30:00.000+00:00'],
+      [Date.new(2024, 1, 15), '2024-01-15'], [ISO8601::Duration.new('PT1M30S'), '90s']
+    ].each do |body, text|
       client = CapturingApiClient.new
       config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
       TestableApi.new(client, config).call('POST', '/test/echo', {}, {}, body, ['application/json'], 'text/plain', nil)
       _(client.captured_body).must_equal text
     end
+
+    [Float::NAN, Float::INFINITY, -Float::INFINITY, BigDecimal('NaN')].each do |number|
+      client = CapturingApiClient.new
+      config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+      api = TestableApi.new(client, config)
+      assert_raises(Petstore::Client::Errors::SerializationException) do
+        api.call('POST', '/test/echo', {}, {}, number, ['application/json'], 'text/plain', nil)
+      end
+      _(client.captured_url).must_be_nil
+    end
+  end
+
+  # The body the transport is handed for a call that sends +body+ as +content_type+.
+  def body_sent_as(body, content_type = 'application/json')
+    client = CapturingApiClient.new
+    config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+    TestableApi.new(client, config).call('POST', '/test/echo', {}, {}, body, ['application/json'], content_type, nil)
+    client.captured_body
+  end
+
+  it 'a string body of a text type is sent as its text whatever the casing and parameters of the type' do
+    ['text/plain; charset=utf-8', 'Text/Plain', 'text/csv'].each_case do |content_type|
+      _(body_sent_as('hello', content_type)).must_equal 'hello'
+      _(body_sent_as(BigDecimal('1.25E+3'), content_type)).must_equal '1250'
+      assert_raises(Petstore::Client::Errors::SerializationException) { body_sent_as(Float::NAN, content_type) }
+    end
+    # An object or a list has no text of its own.
+    _(body_sent_as(['a'], 'text/csv')).must_equal '["a"]'
+  end
+
+  it 'a request body that is a list or map of durations decimals or bytes is written in the canonical forms' do
+    bytes = "\xFB\xFF".b
+    # Bytes are a String, and a BigDecimal does not know that its schema is a string,
+    # so a generated operation converts such a body before the call.
+    [
+      [ISO8601::Duration.new('PT1M30S'), '"90s"', 'ISO8601::Duration', nil],
+      [BigDecimal('1.25'), '1.25', 'BigDecimal', nil],
+      [BigDecimal('1.25E+3'), '"1250"', 'BigDecimal::Text', 'decimal'],
+      [bytes, '"+/8="', 'ByteArray', 'byte']
+    ].each_case do |value, text, type, format|
+      [[[value], "[#{text}]", "Array<#{type}>"], [{ 'key' => value }, "{\"key\":#{text}}", "Hash<String, #{type}>"]].each do |body, json, shape|
+        sent = format ? Petstore::Client::ValueSerializer.formatted_body(body, format, 'application/json') : body
+        _(body_sent_as(sent)).must_equal json
+        # An answer in the same form is read back as the same value.
+        _(Petstore::Client::ObjectSerializer.deserialize(json, shape)).must_equal body
+      end
+    end
+    _(Petstore::Client::ValueSerializer.formatted_body([[bytes], nil], 'byte', 'application/json')).must_equal [['+/8='], nil]
+    _(Petstore::Client::ValueSerializer.formatted_body(bytes, 'byte', 'application/octet-stream')).must_equal bytes
+    _(-> { Petstore::Client::ObjectSerializer.deserialize('[1.25]', 'Array<BigDecimal::Text>') })
+      .must_raise Petstore::Client::Errors::SerializationException
+  end
+
+  it 'a request body of dates is written as dates without a time' do
+    [Date.new(2024, 1, 15), DateTime.new(2024, 1, 15, 10, 30), Time.utc(2024, 1, 15, 10, 30)].each_case do |date|
+      [
+        [date, '"2024-01-15"'], [[date, nil], '["2024-01-15",null]'], [Set[date], '["2024-01-15"]'],
+        [{ 'key' => date }, '{"key":"2024-01-15"}']
+      ].each do |body, json|
+        # A DateTime is a Date, so a generated operation converts such a body before the call.
+        _(body_sent_as(Petstore::Client::ValueSerializer.formatted_body(body, 'date', 'application/json'))).must_equal json
+      end
+    end
+    _(body_sent_as([Date.new(2024, 1, 15)])).must_equal '["2024-01-15"]'
   end
 
   it 'serializes form urlencoded body' do
@@ -4461,7 +4530,8 @@ data: b
       2.times { refused.pop(timeout: 30) }
       token.cancel
 
-      assert_raises(Petstore::Client::Errors::CancelledException) { waiting.value }
+      error = assert_raises(Petstore::Client::Errors::CancelledException) { waiting.value }
+      _(error.message).must_equal 'The call was cancelled'
       release << true
       _(first.value).must_equal 200
       _(runs.length).must_equal 1

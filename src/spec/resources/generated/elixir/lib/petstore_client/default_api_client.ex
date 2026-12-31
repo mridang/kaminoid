@@ -705,7 +705,8 @@ defmodule PetstoreClient.DefaultApiClient do
   # across Req 0.5.x patch releases; doing it here is deterministic and matches
   # explicit decompression in every other generated client. A response that
   # arrived but cannot be decompressed surfaces as a typed ApiException carrying the
-  # response's real status code, never a NetworkException.
+  # response's real status code. One that stops inside its compressed data did not
+  # arrive in full, so it is a NetworkException (D1155).
   #
   # With a `limit` (`max_response_bytes`), every codec is decoded a piece at a
   # time and stops with ResponseTooLargeException as soon as the output passes the
@@ -790,6 +791,22 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
+  # Raises the network error of a body that stops inside its compressed data.
+  @spec cut_short!(String.t(), Exception.t() | nil) :: no_return()
+  defp cut_short!(label, cause \\ nil) do
+    raise PetstoreClient.Errors.NetworkException,
+      message: PetstoreClient.StreamBody.cut_message(label),
+      status_code: 0,
+      cause: cause
+  end
+
+  # `:zlib.inflateEnd/1` raises when the compressed data did not end.
+  defp ensure_ended!(zstream, label) do
+    :zlib.inflateEnd(zstream)
+  rescue
+    e -> cut_short!(label, e)
+  end
+
   # Only gunzip when the body actually carries the gzip magic bytes (0x1F 0x8B). A body of several members is
   # decoded to the content of all of them, and the limit counts them together.
   defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, limit) do
@@ -809,11 +826,13 @@ defmodule PetstoreClient.DefaultApiClient do
           {[parts, output], size}
         end)
 
-      # A body that stops inside a member fails here.
-      :ok = :zlib.inflateEnd(gzip.zstream)
+      :ok = ensure_ended!(gzip.zstream, label)
       IO.iodata_to_binary(parts)
     rescue
-      e in PetstoreClient.Errors.ResponseTooLargeException ->
+      e in [
+        PetstoreClient.Errors.ResponseTooLargeException,
+        PetstoreClient.Errors.NetworkException
+      ] ->
         reraise e, __STACKTRACE__
 
       e ->
@@ -831,6 +850,9 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
+  # The first byte of a member alone is a cut body.
+  defp gunzip_body(<<0x1F>>, label, _status, _limit), do: cut_short!(label)
+
   # The body claims `Content-Encoding: gzip` but lacks the gzip magic
   # bytes (0x1F 0x8B). A mislabelling server (or a tampered response) handed us
   # bytes that cannot be a gzip stream, so silently returning them would pass
@@ -844,47 +866,36 @@ defmodule PetstoreClient.DefaultApiClient do
       status_code: status
   end
 
-  # HTTP "deflate" is zlib-wrapped (RFC 1950); decode with :zlib.uncompress.
+  # HTTP "deflate" is zlib-wrapped (RFC 1950).
   # A raw (headerless) DEFLATE body is rejected, matching the other eleven SDKs
   # (java InflaterInputStream, python zlib.decompress, go zlib.NewReader, rust
   # ZlibDecoder, …), which all handle zlib-wrapped deflate only.
-  defp inflate_body(body, status, limit) when is_integer(limit),
-    do: bounded_inflate(body, 15, "deflate", status, limit)
-
-  defp inflate_body(body, status, _limit) do
-    :zlib.uncompress(body)
-  rescue
-    e ->
-      # reraise, not raise: the SDK error replaces the :zlib failure (no library
-      # exception may escape) but keeps the stack the decompression died on.
-      reraise PetstoreClient.Errors.ApiException,
-              [
-                message: "Failed to decompress deflate response body: #{Exception.message(e)}",
-                status_code: status,
-                cause: e
-              ],
-              __STACKTRACE__
-  end
-
-  # Inflates `body` a piece at a time (`:zlib.safeInflate/2` hands back a little
+  #
+  # The body is inflated a piece at a time (`:zlib.safeInflate/2` hands back a little
   # output per call) and raises ResponseTooLargeException as soon as the output
   # passes `limit`, so a small body that inflates to a huge one is never
-  # inflated in full. A stream that ends before its last block fails like any
-  # other undecodable body.
-  defp bounded_inflate(body, window_bits, label, status, limit) do
+  # inflated in full.
+  defp inflate_body(body, status, limit) do
     z = :zlib.open()
 
     try do
-      :ok = :zlib.inflateInit(z, window_bits)
-      inflate_within(z, :zlib.safeInflate(z, body), [], 0, {status, limit})
+      :ok = :zlib.inflateInit(z, 15)
+      decoded = inflate_within(z, :zlib.safeInflate(z, body), [], 0, {status, limit})
+      :ok = ensure_ended!(z, "deflate")
+      decoded
     rescue
-      e in PetstoreClient.Errors.ResponseTooLargeException ->
+      e in [
+        PetstoreClient.Errors.ResponseTooLargeException,
+        PetstoreClient.Errors.NetworkException
+      ] ->
         reraise e, __STACKTRACE__
 
       e ->
+        # reraise, not raise: the SDK error replaces the :zlib failure (no library
+        # exception may escape) but keeps the stack the decompression died on.
         reraise PetstoreClient.Errors.ApiException,
                 [
-                  message: "Failed to decompress #{label} response body: #{Exception.message(e)}",
+                  message: "Failed to decompress deflate response body: #{Exception.message(e)}",
                   status_code: status,
                   cause: e
                 ],
@@ -895,22 +906,16 @@ defmodule PetstoreClient.DefaultApiClient do
   end
 
   defp inflate_within(z, {state, output}, acc, size, {status, limit} = bound) do
-    produced = IO.iodata_length(output)
-    size = size + produced
+    size = size + IO.iodata_length(output)
 
-    cond do
-      size > limit ->
-        raise PetstoreClient.Errors.ResponseTooLargeException, status_code: status, limit: limit
-
-      state == :finished ->
-        IO.iodata_to_binary([acc, output])
-
-      produced == 0 ->
-        :erlang.error(:data_error)
-
-      true ->
-        inflate_within(z, :zlib.safeInflate(z, []), [acc, output], size, bound)
+    if is_integer(limit) and size > limit do
+      raise PetstoreClient.Errors.ResponseTooLargeException, status_code: status, limit: limit
     end
+
+    # Finished means that no input is left, whether or not the compressed data ended.
+    if state == :finished,
+      do: IO.iodata_to_binary([acc, output]),
+      else: inflate_within(z, :zlib.safeInflate(z, []), [acc, output], size, bound)
   end
 
   # Reads a buffered body under `max_response_bytes`: the chunks are counted as
@@ -983,8 +988,7 @@ defmodule PetstoreClient.DefaultApiClient do
   # output each time the decoder hands it over (at most one window, a few MiB),
   # so under a limit decoding stops with ResponseTooLargeException as soon as the
   # output passes it instead of after the whole body is decoded. A stream that
-  # ends before its last meta-block, or is corrupt, fails like any other
-  # undecodable body.
+  # ends before its last meta-block asks for more input.
   defp brotli_within(decoder, input, acc, size, {status, _limit} = bound) do
     case apply(:brotli_nif, :decoder_decompress_stream, [decoder, input]) do
       :ok ->
@@ -995,6 +999,9 @@ defmodule PetstoreClient.DefaultApiClient do
         {acc, size} = brotli_take(decoder, acc, size, bound)
         rest = binary_part(input, byte_size(input) - remaining, remaining)
         brotli_within(decoder, rest, acc, size, bound)
+
+      {:more_input, _available} ->
+        cut_short!("br")
 
       _ ->
         raise PetstoreClient.Errors.ApiException,
@@ -1028,14 +1035,20 @@ defmodule PetstoreClient.DefaultApiClient do
     if Code.ensure_loaded?(:zstd) do
       try do
         # Called through apply/3 so the module still compiles on an older OTP.
-        if is_integer(limit) do
-          {:ok, context} = apply(:zstd, :context, [:decompress])
-          zstd_within(context, body, [], 0, {status, limit})
-        else
-          :zstd |> apply(:decompress, [body]) |> IO.iodata_to_binary()
-        end
+        decoded =
+          if is_integer(limit) do
+            {:ok, context} = apply(:zstd, :context, [:decompress])
+            zstd_within(context, body, [], 0, {status, limit})
+          else
+            :zstd |> apply(:decompress, [body]) |> IO.iodata_to_binary()
+          end
+
+        if zstd_whole?(body), do: decoded, else: cut_short!("zstd")
       rescue
-        e in PetstoreClient.Errors.ResponseTooLargeException ->
+        e in [
+          PetstoreClient.Errors.ResponseTooLargeException,
+          PetstoreClient.Errors.NetworkException
+        ] ->
           reraise e, __STACKTRACE__
 
         e ->
@@ -1066,8 +1079,8 @@ defmodule PetstoreClient.DefaultApiClient do
           case apply(:zstd, :finish, [context, piece]) do
             {:done, output} -> {output, <<>>, true}
             {:continue, remainder, output} -> {output, remainder, false}
-            # A stream that ends before its last frame gives nothing more.
-            {:continue, output} -> {zstd_progress!(output), <<>>, false}
+            # A stream that ends before its last frame gives nothing more; `zstd_whole?/1` refuses it.
+            {:continue, output} -> {output, <<>>, IO.iodata_length(output) == 0}
           end
 
         _ ->
@@ -1091,10 +1104,44 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
-  defp zstd_progress!(output) do
-    if IO.iodata_length(output) == 0, do: :erlang.error(:data_error)
-    output
+  # `:zstd` hands back what it decoded of a body that stops early and says nothing, so the frames are
+  # walked by their lengths (RFC 8878 section 3.1): a body is frames and skippable frames up to its last byte.
+  defp zstd_whole?(<<>>), do: true
+
+  defp zstd_whole?(
+         <<magic::32-little, size::32-little, _content::binary-size(size), rest::binary>>
+       )
+       when magic in 0x184D2A50..0x184D2A5F,
+       do: zstd_whole?(rest)
+
+  defp zstd_whole?(
+         <<0xFD2FB528::32-little, size_flag::2, single::1, _unused::2, checksum::1, dictionary::2,
+           rest::binary>>
+       ) do
+    header = 1 - single + elem({0, 1, 2, 4}, dictionary) + elem({single, 2, 4, 8}, size_flag)
+
+    case rest do
+      <<_header::binary-size(header), blocks::binary>> -> zstd_blocks_whole?(blocks, checksum * 4)
+      _cut -> false
+    end
   end
+
+  defp zstd_whole?(_cut), do: false
+
+  # A block header is 3 bytes: the last-block bit, the type in 2 bits and the size. A run (type 1) holds
+  # one byte whatever its size. The checksum follows the last block.
+  defp zstd_blocks_whole?(<<header::24-little, rest::binary>>, checksum) do
+    <<size::21, type::2, last::1>> = <<header::24>>
+    length = if(type == 1, do: 1, else: size) + last * checksum
+
+    case rest do
+      <<_block::binary-size(length), rest::binary>> when last == 1 -> zstd_whole?(rest)
+      <<_block::binary-size(length), rest::binary>> -> zstd_blocks_whole?(rest, checksum)
+      _cut -> false
+    end
+  end
+
+  defp zstd_blocks_whole?(_cut, _checksum), do: false
 
   @doc """
   Decode a response body to a binary string honouring the `charset` directive
@@ -1588,6 +1635,20 @@ defmodule PetstoreClient.DefaultApiClient do
     :ok
   end
 
+  # A redirect that was answered after the budget ran out is not followed: the next hop would be sent
+  # before its wait of 0 ms could end it.
+  defp ensure_time_left!(_client, nil, _call_timeout), do: :ok
+
+  defp ensure_time_left!(client, deadline, call_timeout) do
+    if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
+      raise PetstoreClient.Errors.NetworkTimeoutException,
+        message: timeout_text(call_timeout || client.transport_options.timeout),
+        status_code: 0
+    end
+
+    :ok
+  end
+
   defp run_hop(deadline, req_fun, client, {call_timeout, tokens}) when tokens != [] do
     total =
       if deadline,
@@ -1829,6 +1890,7 @@ defmodule PetstoreClient.DefaultApiClient do
               end
 
               discard_hop(response)
+              ensure_time_left!(client, deadline, call_timeout)
 
               do_request_with_redirects(
                 client,

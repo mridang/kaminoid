@@ -1411,6 +1411,12 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
         throw ResponseTooLargeException(
           statusCode: httpResponse.statusCode, limit: responseLimit ?? 0,
           responseHeaders: respHeaders)
+      } catch let error as CutOffBody {
+        /* The rest of the body never arrived, as when the connection drops. */
+        throw NetworkException(
+          statusCode: 0,
+          message: "The response body stops inside its \(residualEncoding) data",
+          underlyingError: error)
       } catch {
         throw ApiException(
           statusCode: httpResponse.statusCode,
@@ -1992,6 +1998,9 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
           {
             inflateReset(&stream)
             status = Z_OK
+          } else if status == Z_STREAM_END, stream.avail_in == 1, stream.next_in?.pointee == 0x1F {
+            /* One byte of the magic: the next member was cut off there. */
+            status = Z_BUF_ERROR
           }
         } while status == Z_OK
         return status == Z_STREAM_END ? nil : status
@@ -2000,6 +2009,10 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
         throw InflatedPastLimit()
       }
 
+      /* zlib asks for more input than there is only when the body was cut off. */
+      if inflateError == Z_BUF_ERROR {
+        throw CutOffBody()
+      }
       if let code = inflateError {
         throw ApiException(message: "Failed to gunzip response body (zlib code \(code))")
       }
@@ -2028,6 +2041,9 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   /// swift-corelibs-foundation (FoundationNetworking).
   /// A gzip body that inflated past the response size limit.
   struct InflatedPastLimit: Error {}
+
+  /// A gzip body that stops inside its compressed data.
+  struct CutOffBody: Error {}
 
   /// A response whose body URLSession could not decode.
   private struct UndecodableBody: Error {

@@ -3373,6 +3373,11 @@ public class OAuth2TokenManagerTest
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
         );
+        /* A call that is cancelled before it asks for the token does not wait for the request either. */
+        var refused = await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            manager.GetAccessTokenAsync(url, grant, cancellationToken: cancellation.Token)
+        );
+        Assert.Equal("The call was cancelled", refused.Message);
         Assert.False(first.IsCompleted);
 
         server.Release();

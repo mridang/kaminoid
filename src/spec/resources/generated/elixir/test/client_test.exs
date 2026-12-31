@@ -1591,6 +1591,29 @@ defmodule PetstoreClient.ClientTest do
     assert sent.() == ["http://other.invalid/y?tenant=one&version=2"]
   end
 
+  test "an object in the query of a request is refused before anything is sent" do
+    text = fn key ->
+      "Parameter 'filter' has a nested value under '#{key}', which cannot be written in this style"
+    end
+
+    for {value, key} <- [{%{"b" => 1, "a" => 2}, "a"}, {["x", %{"a" => 1}], "1"}, {[["x"]], "0"}] do
+      client = request_client([{200, [], ""}])
+      error_type = PetstoreClient.Errors.SerializationException
+
+      assert_raise error_type, text.(key), fn ->
+        PetstoreClient.Client.request(client, :get, "/x", %{"filter" => value})
+      end
+
+      defaults = request_client([{200, [], ""}], [], nil, %{"filter" => value})
+
+      assert_raise error_type, text.(key), fn ->
+        PetstoreClient.Client.request(defaults, :get, "/x")
+      end
+
+      assert attempts() == []
+    end
+  end
+
   test "the request method reports the call to the call hook with the operation id request and the path as the URL template" do
     client = request_client([{200, [], ""}], [], PetstoreClient.ClientTest.HookProbe)
 

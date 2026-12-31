@@ -369,6 +369,7 @@ Every error the SDK raises derives from `OpenAPIException`, so one catch of that
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
   - `SerializationException` (a request or response body that cannot be encoded or decoded)
   - `OAuth2ServerException` (the token endpoint answered with an OAuth2 error)
   - `OAuth2TokenException` (the token response is unusable)

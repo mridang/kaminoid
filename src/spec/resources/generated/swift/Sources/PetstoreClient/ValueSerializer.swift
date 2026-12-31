@@ -68,7 +68,7 @@ internal enum ValueSerializer {
     guard let value = value else {
       return serializeNil(location: location)
     }
-    if let failure = nonFiniteNumber(value) {
+    if let failure = nestedValue(value) ?? nonFiniteNumber(value) {
       return ObjectParameter(fields: [], failure: failure)
     }
 
@@ -921,11 +921,42 @@ internal enum ValueSerializer {
     }
     for (index, item) in items.enumerated() {
       guard let item = item else { continue }
-      if isNested((item as? AnyCodable)?.value ?? item, of: paramName) {
+      if isNested((item as? AnyCodable)?.value ?? item) {
         return nestedParameterValue(paramName, "\(index)")
       }
     }
     return nil
+  }
+
+  /// The error of an unstyled list or map with an item that is itself an object or a list, or nil. The writer of
+  /// such a value is not told the name of its parameter and calls it `value`.
+  private static func nestedValue(_ value: Any) -> SerializationException? {
+    if let map = value as? [String: Any?] {
+      for key in map.keys.sorted() {
+        guard let item = map[key] ?? nil else { continue }
+        if isNested((item as? AnyCodable)?.value ?? item) {
+          return nestedParameterValue("value", key)
+        }
+      }
+      return nil
+    }
+    return nestedItem(value, of: "value")
+  }
+
+  /// The error of an untyped query value (`request` and the default query parameters) that a query has no text for,
+  /// or nil: an object is named by its first key, and a list that holds an object or a list by the index of it.
+  static func nestedQueryValue(_ value: Any, of paramName: String) -> SerializationException? {
+    let bare = (value as? AnyCodable)?.value ?? value
+    if bare is [Any] || bare is Set<AnyHashable> {
+      return nestedItem(bare, of: paramName)
+    }
+    guard isNested(bare) else { return nil }
+    if let map = bare as? [String: Any] {
+      return nestedParameterValue(paramName, map.keys.sorted().first ?? "")
+    }
+    let json = (bare as? Encodable).flatMap { try? ObjectSerializer.serialize($0) } ?? ""
+    let first = json.hasPrefix("[") ? "0" : ObjectSerializer.topLevelKeyOrder(json).first
+    return nestedParameterValue(paramName, first ?? "")
   }
 
   /// The error of a number that is NaN or infinite, alone or as an item of a list or a map, or nil when the value
@@ -936,6 +967,10 @@ internal enum ValueSerializer {
       return number.isFinite ? nil : nonFinite("\(number)")
     case let number as Float:
       return number.isFinite ? nil : nonFinite("\(number)")
+    case let number as ExactDecimal:
+      return number.decimalValue.isNaN ? nonFinite("NaN") : nil
+    case let number as Decimal:
+      return number.isNaN ? nonFinite("NaN") : nil
     case let wrapped as AnyCodable:
       return nonFiniteNumber(wrapped.value)
     case let set as Set<AnyHashable>:
@@ -953,14 +988,13 @@ internal enum ValueSerializer {
     return SerializationException(message: "'\(text)' is not representable as a finite JSON number")
   }
 
-  /// Whether an item of a list parameter is written as a JSON object or a JSON list.
-  private static func isNested(_ item: Any, of paramName: String) -> Bool {
+  /// Whether a value is written as a JSON object or a JSON list, so it has no text of its own.
+  static func isNested(_ item: Any) -> Bool {
     if item is String || item is Duration || item is Data {
       return false
     }
     if item is [Any] || item is [String: Any] || item is Set<AnyHashable>
-      || Mirror(reflecting: item).displayStyle == .tuple
-      || (try? objectFields(item, of: paramName)) != nil
+      || Mirror(reflecting: item).displayStyle == .tuple || (try? objectFields(item, of: "")) != nil
     {
       return true
     }

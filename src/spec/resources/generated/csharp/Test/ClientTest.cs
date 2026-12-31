@@ -2922,6 +2922,45 @@ public sealed class ClientTest : IDisposable
         }
     }
 
+    [Fact(DisplayName = "an object in the query of a request is refused before anything is sent")]
+    public async global::System.Threading.Tasks.Task AnObjectInTheQueryOfARequestIsRefusedBeforeAnythingIsSent()
+    {
+        List<string> bodies = [];
+        using RawServer server = ReplyingServer(bodies);
+        using var client = ClientOf(server);
+        Dictionary<string, object?> nested = new() { ["key"] = "value" };
+        (object Value, string Under)[] refused =
+        [
+            (nested, "key"),
+            (new List<object?> { "plain", nested }, "1"),
+            (new List<object?> { new List<object?> { "inner" } }, "0"),
+            (new System.Text.Json.Nodes.JsonObject { ["key"] = "value" }, "key"),
+            (
+                System.Text.Json.JsonSerializer.SerializeToElement(new object?[] { null, nested }),
+                "1"
+            ),
+        ];
+
+        foreach (var (value, under) in refused)
+        {
+            string expected =
+                $"Parameter 'filter' has a nested value under '{under}', which cannot be written in this style";
+            Dictionary<string, object?> query = new() { ["filter"] = value };
+
+            var given = await Assert.ThrowsAsync<SerializationException>(() =>
+                client.RequestAsync("GET", "/items", query)
+            );
+            Assert.Equal(expected, given.Message);
+
+            using var configured = ClientOf(server, defaultQueryParams: query);
+            var byDefault = await Assert.ThrowsAsync<SerializationException>(() =>
+                configured.RequestAsync("GET", "/items")
+            );
+            Assert.Equal(expected, byDefault.Message);
+        }
+        Assert.Empty(server.Heads);
+    }
+
     [Fact(DisplayName = "the request method keeps null members and strings of its body as given")]
     public async global::System.Threading.Tasks.Task TheRequestMethodKeepsNullMembersAndStringsOfItsBodyAsGiven()
     {

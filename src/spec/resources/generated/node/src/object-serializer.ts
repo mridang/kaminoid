@@ -3074,7 +3074,9 @@ export class ObjectSerializer {
       | "string"
       | "byte"
       | "date"
-      | "plainDate",
+      | "plainDate"
+      | "time"
+      | "duration",
     nullable = false,
   ): T {
     if (value === null || value === undefined) {
@@ -3121,6 +3123,16 @@ export class ObjectSerializer {
         throw refused(`Expected a base64 string but received: ${typeof value}`);
       }
       return decodeBase64(value) as T;
+    }
+    if (kind === "time" || kind === "duration") {
+      if (typeof value !== "string") {
+        throw refused(
+          `Expected a ${kind} string but received: ${typeof value}`,
+        );
+      }
+      return (
+        kind === "time" ? parsePlainTime(value) : durationFromProtoJson(value)
+      ) as T;
     }
     if (kind === "plainDate") {
       if (typeof value !== "string" || !isPlainDate(value)) {

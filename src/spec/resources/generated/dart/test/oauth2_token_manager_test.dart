@@ -2358,7 +2358,7 @@ void main() {
         );
         cancellation.cancel();
 
-        await expectLater(polling, throwsA(isA<CancelledException>()));
+        await expectLater(polling, throwsA(_cancelled));
         expect(client.requestCount, equals(0));
       },
     );

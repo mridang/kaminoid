@@ -65,9 +65,9 @@ class DefaultApiClientTest {
     /*
      * Gap AM: verifySsl=false must disable BOTH cert-chain AND
      * hostname verification (curl -k semantics). The Chasm cert
-     * has SAN entries for `chasm`, `localhost`, and
-     * `host.docker.internal` — but not for `127.0.0.1`.
-     * Connecting via the literal IP therefore forces
+     * has SAN entries for its host names and for `127.0.0.1`,
+     * but not for the IP address its host name resolves to.
+     * Connecting via that IP therefore forces
      * a hostname mismatch independent of chain trust, so we can
      * assert that turning off verification skips the hostname
      * check too.
@@ -99,6 +99,17 @@ class DefaultApiClientTest {
               com.example.petstore.errors.NetworkException.class,
               () -> client.sendRequest("GET", byAddress + "/test/echo", new HashMap<>(), null));
       assertEquals(0, refused.getStatusCode());
+      /* The host name check refused it, not a closed port or an untrusted CA. */
+      assertInstanceOf(javax.net.ssl.SSLHandshakeException.class, refused.getCause());
+      StringBuilder causes = new StringBuilder();
+      for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
+        causes.append(cause).append('\n');
+      }
+      assertTrue(
+          causes
+              .toString()
+              .contains("No subject alternative names matching IP address " + address + " found"),
+          causes.toString());
     }
 
     @Test

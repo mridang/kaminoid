@@ -1592,6 +1592,35 @@ func TestClient_TheRequestMethodSendsTheDefaultQueryParametersAndLetsItsOwnQuery
 	}
 }
 
+// A query has no text for an object, so neither the query of a request nor a default query parameter sends one.
+func TestClient_AnObjectInTheQueryOfARequestIsRefusedBeforeAnythingIsSent(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		value any
+		key   string
+	}{
+		{map[string]any{"key": "value"}, "key"},
+		{[]any{"plain", map[string]any{"key": "value"}}, "1"},
+		{[]any{[]any{"inner"}}, "0"},
+	} {
+		given, givenCalls, _ := newUndocumentedClient(t, nil, answerJSON(`{}`))
+		_, givenErr := given.Request(context.Background(), "GET", "/v1/things", map[string]any{"filter": tc.value}, nil, nil)
+		preset, presetCalls, _ := newUndocumentedClient(t, nil, answerJSON(`{}`), petstore.WithDefaultQueryParams(map[string]any{"filter": tc.value}))
+		_, presetErr := preset.Request(context.Background(), "GET", "/v1/things", nil, nil, nil)
+
+		want := "parameter 'filter' has a nested value under '" + tc.key + "', which cannot be written in this style"
+		for name, err := range map[string]error{"query": givenErr, "default query": presetErr} {
+			var refused *apierrors.SerializationException
+			if !errors.As(err, &refused) || err.Error() != want {
+				t.Errorf("%s %v: expected the *SerializationException %q, got %T: %v", name, tc.value, want, err, err)
+			}
+		}
+		if sent := len(givenCalls()) + len(presetCalls()); sent != 0 {
+			t.Errorf("%v: expected no request, got %d", tc.value, sent)
+		}
+	}
+}
+
 // The request method reports the call to the call hook with the operation id request and the path as the URL template.
 func TestClient_TheRequestMethodReportsTheCallToTheCallHookWithTheOperationIdRequestAndThePathAsTheURLTemplate(t *testing.T) {
 	t.Parallel()

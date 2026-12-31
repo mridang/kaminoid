@@ -643,10 +643,48 @@ defmodule PetstoreClient.StreamBody do
          PetstoreClient.Errors.StreamException.exception(message: truncated, status_code: 0)}
       )
     else
-      release_decoder(state)
-      %{state | terminal: :done, decoder: nil}
+      case decoded_whole(state) do
+        :ok ->
+          release_decoder(state)
+          %{state | terminal: :done, decoder: nil}
+
+        {:error, exception} ->
+          finish(state, {:error, exception})
+      end
     end
   end
+
+  # An encoded body that stops before the end of its compressed data is a network error and never a short
+  # success (D1155), as for a buffered body: `:zlib.inflateEnd/1` raises when the data did not end. A body of no
+  # bytes passes through for any encoding, also when HTTP/2 ends it with an empty DATA frame.
+  defp decoded_whole(%{wire: 0}), do: :ok
+
+  defp decoded_whole(%{decoder: {:open, label, zstream}} = state),
+    do: decoded_whole(state, label, zstream)
+
+  defp decoded_whole(%{decoder: {:gzip, label, gzip}} = state),
+    do: decoded_whole(state, label, gzip.zstream)
+
+  defp decoded_whole(_state), do: :ok
+
+  defp decoded_whole(state, label, zstream) do
+    :zlib.inflateEnd(zstream)
+  rescue
+    error ->
+      {:error,
+       PetstoreClient.Errors.StreamException.exception(
+         message: cut_message(label),
+         status_code: 0,
+         cause: error,
+         response_headers: state.headers
+       )}
+  end
+
+  @doc false
+  # What a body that stops inside its compressed data says, buffered or streamed.
+  @spec cut_message(String.t()) :: String.t()
+  def cut_message(label),
+    do: "Failed to decompress #{label} response body: it stops inside its compressed data"
 
   # Moves to an end state that was reached before the body did: the connection
   # is aborted, and the caller gets the same answer for every further read.

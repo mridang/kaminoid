@@ -653,7 +653,7 @@ describe Petstore::Client::ValueSerializer do
       date = Date.new(2024, 1, 15)
       result = Petstore::Client::ValueSerializer.serialize_styled('since', date, :path, 'string', nil, 'simple', false)
       _(result).must_equal('2024-01-15')
-      moment = DateTime.new(2024, 1, 1, 10, 30, 45, '+00:00')
+      moment = DateTime.new(2024, 1, 1, 10, 30, 45, '+00:00') # steep:ignore ArgumentTypeMismatch
       [[:query, 'form', true], [:form, 'form', true], [:header, 'simple', false], [:path, 'simple', false]].each_case do |location, style, explode|
         _(Petstore::Client::ValueSerializer.serialize_styled('bornAfter', moment, location, 'date', nil, style, explode)).must_equal('2024-01-01')
       end
@@ -666,7 +666,7 @@ describe Petstore::Client::ValueSerializer do
     end
 
     it 'a date only cookie value is written as a bare date' do
-      value = DateTime.new(2024, 1, 1, 10, 30, 45, '+00:00')
+      value = DateTime.new(2024, 1, 1, 10, 30, 45, '+00:00') # steep:ignore ArgumentTypeMismatch
       result = Petstore::Client::ValueSerializer.serialize_styled('c', value, :cookie, 'date', nil, 'form', true)
       _(result).must_equal('2024-01-01')
     end
@@ -907,7 +907,7 @@ describe Petstore::Client::ValueSerializer do
       ['pipeDelimited', false, 'color|red|min_count|3'],
       ['spaceDelimited', false, 'color red min_count 3']
     ].each do |style, explode, expected|
-      result = Petstore::Client::ValueSerializer.serialize_styled('criteria', criteria, :header, 'Criteria', nil, style, explode)
+      result = Petstore::Client::ValueSerializer.serialize_styled('criteria', criteria, :header, 'Criteria', nil, style, explode) # steep:ignore ArgumentTypeMismatch
       _(result).must_equal expected
     end
   end
@@ -963,6 +963,18 @@ describe Petstore::Client::ValueSerializer, 'a list parameter that holds a neste
     error = _(-> { Petstore::Client::ValueSerializer.cookie_pairs('filter', ['plain', { 'key' => 'value' }], true) })
             .must_raise Petstore::Client::Errors::SerializationException
     _(error.message).must_equal "Parameter 'filter' has a nested value under '1', which cannot be written in this style"
+
+    # The unstyled form takes no parameter name and calls the parameter 'value'.
+    formats = [
+      [:query, nil], %i[query multi], %i[query ssv], %i[query tsv], %i[query pipes], [:path, nil], [:header, nil], [:cookie, nil]
+    ] # : Array[[Symbol, Symbol?]]
+    formats.each do |location, format|
+      [['plain', { 'key' => 'value' }], ['plain', ['inner']]].each do |items|
+        error = _(-> { Petstore::Client::ValueSerializer.serialize(items, location, 'array', collection_format: format) })
+                .must_raise Petstore::Client::Errors::SerializationException
+        _(error.message).must_equal "Parameter 'value' has a nested value under '1', which cannot be written in this style"
+      end
+    end
   end
 
   it 'converts false to the text false for every location' do

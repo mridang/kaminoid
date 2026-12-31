@@ -366,6 +366,7 @@ Every failure the SDK raises derives from `OpenAPIException`; catching it handle
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 ```php file
 use PetstoreClient\Client;

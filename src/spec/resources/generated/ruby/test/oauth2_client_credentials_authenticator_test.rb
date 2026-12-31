@@ -526,7 +526,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   end
 
   it 'a client credentials authenticator refuses a missing token url' do
-    error = _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', 'my_client_id', 'my_client_secret') }).must_raise ArgumentError
+    error = _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', 'my_client_id', 'my_client_secret') }).must_raise ArgumentError # steep:ignore InsufficientPositionalArguments
     _(error.message).must_match(/wrong number of arguments/)
   end
 

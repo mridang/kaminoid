@@ -570,6 +570,8 @@ public sealed class OAuth2TokenManager
                     return cached.AccessToken;
                 }
 
+                /* A call that is already cancelled neither starts a token request nor joins one (D202). */
+                DefaultApiClient.ThrowIfCancelled(cancellationToken);
                 joined = _inflightRefresh is not null;
                 joinedOther = joined && (_inflightIsExchange || _inflightGeneration != _generation);
                 if (_inflightRefresh is null)

@@ -300,7 +300,8 @@ impl Client {
     /// host and port are those of the base URL or of an origin given with
     /// [`RequestOptions::credential_origins`].
     /// `query` is appended with `&`: a value is a string, number or boolean, or a
-    /// list of those that repeats the key, and `null` is left out. `headers` win
+    /// list of those that repeats the key, and `null` is left out; an object, or a list
+    /// inside a list, is refused with `SerializationException`. `headers` win
     /// over the default headers. `body` is sent as JSON with
     /// `Content-Type: application/json` unless `headers` names its own type, and
     /// `None` or `null` sends no body. An unknown method or a path of another

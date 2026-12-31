@@ -133,7 +133,7 @@ public struct ReadingShape: Codable, @unchecked Sendable {
       case let byteArrays as [Data]:
         try container.encode(byteArrays)
       case let encodable as Encodable:
-        try encodable.encode(to: encoder)
+        try ObjectSerializer.encodeVariant(encodable, to: encoder)
       default:
         throw EncodingError.invalidValue(
           self,
@@ -234,7 +234,7 @@ extension ReadingShape: Hashable {
 private struct AnyEncodableBox: Encodable {
   private let _encode: (Encoder) throws -> Void
   init(_ encodable: Encodable) {
-    self._encode = encodable.encode
+    self._encode = { try ObjectSerializer.encodeVariant(encodable, to: $0) }
   }
   func encode(to encoder: Encoder) throws {
     try _encode(encoder)

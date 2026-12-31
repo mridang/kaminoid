@@ -1498,7 +1498,9 @@ impl PetApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&pet)?;
-        let request_body = Some(object_serializer::serialize(&pet)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&pet, request_content_type)?.into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -1653,7 +1655,10 @@ impl PetApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&pet_label)?;
-        let request_body = Some(object_serializer::serialize(&pet_label)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&pet_label, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -2228,7 +2233,10 @@ impl PetApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&pet_treatment)?;
-        let request_body = Some(object_serializer::serialize(&pet_treatment)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&pet_treatment, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -2970,7 +2978,10 @@ impl PetApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&adoption)?;
-        let request_body = Some(object_serializer::serialize(&adoption)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&adoption, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -9239,7 +9250,10 @@ impl PetApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&post_note_request)?;
-        let request_body = Some(object_serializer::serialize(&post_note_request)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&post_note_request, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -9350,7 +9364,10 @@ impl PetApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&post_note_request)?;
-        let request_body = Some(object_serializer::serialize(&post_note_request)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&post_note_request, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -9696,7 +9713,7 @@ self.record_pet_catalog_entry_prepared_call(
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields)?;
-        let request_body = Some(object_serializer::serialize(&pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields)?.into_bytes());
+        let request_body = Some(object_serializer::serialize_request_body(&pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields, request_content_type)?.into_bytes());
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -10121,7 +10138,9 @@ self.record_pet_catalog_entry_prepared_call(
         let mut request_body: Option<Vec<u8>> = None;
         if let Some(body) = &pet_label {
             self.base.validate_request_body(body)?;
-            request_body = Some(object_serializer::serialize(body)?.into_bytes());
+            request_body = Some(
+                object_serializer::serialize_request_body(body, request_content_type)?.into_bytes(),
+            );
         }
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
@@ -10589,8 +10608,13 @@ self.record_pet_catalog_entry_prepared_call(
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&set_pet_avatar_request)?;
-        let request_body =
-            Some(object_serializer::serialize(&set_pet_avatar_request)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(
+                &set_pet_avatar_request,
+                request_content_type,
+            )?
+            .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -11084,8 +11108,13 @@ self.record_pet_catalog_entry_prepared_call(
 
         self.base
             .validate_request_body(&set_pet_avatar_thumbnail_request)?;
-        let request_body =
-            Some(object_serializer::serialize(&set_pet_avatar_thumbnail_request)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(
+                &set_pet_avatar_thumbnail_request,
+                request_content_type,
+            )?
+            .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -11532,7 +11561,9 @@ self.record_pet_catalog_entry_prepared_call(
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&pet)?;
-        let request_body = Some(object_serializer::serialize(&pet)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&pet, request_content_type)?.into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -11698,7 +11729,10 @@ self.record_pet_catalog_entry_prepared_call(
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&pet_profile_update)?;
-        let request_body = Some(object_serializer::serialize(&pet_profile_update)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&pet_profile_update, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;

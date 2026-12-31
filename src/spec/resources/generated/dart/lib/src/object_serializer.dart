@@ -618,17 +618,18 @@ int anyOfHash(Object? Function() wire) {
 
 /// Converts the Dart values `jsonEncode` cannot write on its own: a [DateTime]
 /// takes the canonical date-time wire form, a [Duration] its protobuf seconds
-/// string, binary data is base64, and a model
+/// string, binary data is base64, a [UuidValue] its canonical text, and a model
 /// is written through its own `toJson()`. Supplying a `toEncodable` hook
 /// replaces `jsonEncode`'s default `toJson()` dispatch, so the hook must do it.
 /// A value with no `toJson()` is refused: `jsonEncode` wraps the failure in a
 /// [JsonUnsupportedObjectError], which the caller sees as a
 /// [SerializationException].
-Object _encodeNonJsonValue(Object? value) {
+Object? _encodeNonJsonValue(Object? value) {
   if (value is DateTime) return formatDateTimeOffset(value);
   if (value is Duration) return formatProtobufDuration(value);
   if (value is Uint8List) return base64Encode(value);
-  return (value as dynamic).toJson() as Object;
+  if (value is UuidValue) return value.uuid;
+  return (value as dynamic).toJson();
 }
 
 /// Strips a leading UTF-8 BOM (U+FEFF) from a JSON string.
@@ -849,11 +850,18 @@ int _compareCodePoints(String a, String b) {
 
 /// Projects a container value to its JSON form at any depth: each list keeps its
 /// order (a set is sorted, as [wireList] does), each map is written in
-/// ascending key order, and each model is written through its own `toJson()`. A scalar passes through unchanged.
+/// ascending key order, and each model is written through its own `toJson()`. A
+/// date-time, a duration, bytes and a UUID become their canonical text, and any
+/// other scalar passes through unchanged.
 Object? wireJson(Object? value) {
-  if (value == null || value is String || value is num || value is bool) {
+  if (value == null ||
+      value is String ||
+      value is num ||
+      value is bool ||
+      value is Decimal) {
     return value;
   }
+  if (value is Uint8List) return _encodeNonJsonValue(value);
   if (value is Map) {
     return {
       for (final entry in entriesInKeyOrder(value))
@@ -863,7 +871,7 @@ Object? wireJson(Object? value) {
   if (value is Iterable) {
     return wireList(value, value.map(wireJson));
   }
-  return (value as dynamic).toJson();
+  return _encodeNonJsonValue(value);
 }
 
 /// The nullable counterpart of [wireList] for an optional array field.

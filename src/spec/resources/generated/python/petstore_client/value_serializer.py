@@ -162,7 +162,7 @@ class ValueSerializer:
             schema_type: The OpenAPI schema type of the parameter.
             collection_format: For array parameters, how to format the collection
                 ('multi', 'csv', 'ssv', 'tsv', 'pipes'). Defaults to 'csv'.
-            param_name: The parameter name, for the error message.
+            param_name: The parameter name, for the error message, which calls it ``value`` when it is not known.
 
         Returns:
             The serialized string, a list of strings (for 'multi' format), or None.
@@ -921,6 +921,60 @@ class ValueSerializer:
             result[name] = cls.maybe_allow_reserved(written, name in reserved)
         return result
 
+    @staticmethod
+    def is_nested(value: Any) -> bool:
+        """Whether a value is an object or a list, which has no text of its own."""
+        return isinstance(value, (BaseModel, Mapping, list, tuple, set, frozenset))
+
+    @classmethod
+    def untyped_query_value(cls, name: str, value: Any) -> Any:
+        """The value of a query parameter no specification describes, without the ``None`` items of a list.
+
+        Args:
+            name: The parameter name, for the error message.
+            value: The value a caller gave ``request`` or the default query parameters.
+
+        Returns:
+            The value, any collection of them as a list.
+
+        Raises:
+            SerializationException: If the value is an object, or a list that holds an object or a
+                list. An object is named by its first key and an item by its index.
+        """
+        if isinstance(value, BaseModel):
+            value = getattr(value, "actual_instance", value)
+        if isinstance(value, (list, tuple, set, frozenset)):
+            return [
+                item
+                for item in cls._scalar_items(name, list(value))
+                if item is not None
+            ]
+        if isinstance(value, BaseModel):
+            cls._refuse_nested_value(
+                name,
+                next(iter(value.model_dump(by_alias=True, exclude_none=True)), ""),
+                value,
+            )
+        elif isinstance(value, Mapping):
+            cls._refuse_nested_value(name, min(map(str, value), default=""), value)
+        return value
+
+    @classmethod
+    def dates_of_body(cls, body: Any) -> Any:
+        """A request body whose schema is a ``format: date``, or a list or map of them, as calendar dates.
+
+        A ``datetime`` is a ``date`` too, so one given for a date would be written with its time.
+        """
+        if isinstance(body, datetime.datetime):
+            return body.date()
+        if isinstance(body, Mapping):
+            return {key: cls.dates_of_body(value) for key, value in body.items()}
+        if isinstance(body, (list, tuple)):
+            return [cls.dates_of_body(item) for item in body]
+        if isinstance(body, (set, frozenset)):
+            return {cls.dates_of_body(item) for item in body}
+        return body
+
     @classmethod
     def _scalar_items(cls, param_name: str, items: List[Any]) -> List[Any]:
         """The items of a list parameter, a union item as the value it holds.
@@ -937,14 +991,14 @@ class ValueSerializer:
             cls._refuse_nested_value(param_name, index, item)
         return scalars
 
-    @staticmethod
-    def _refuse_nested_value(param_name: str, key: Any, item: Any) -> None:
+    @classmethod
+    def _refuse_nested_value(cls, param_name: str, key: Any, item: Any) -> None:
         """Refuse a property whose value is itself an object or an array (D47).
 
         No style can write one, so ``stringify`` would write its Python repr.
         """
-        if isinstance(item, (BaseModel, dict, list, tuple, set, frozenset)):
+        if cls.is_nested(item):
             raise SerializationException(
-                f"Parameter '{param_name}' has a nested value under '{key}', "
+                f"Parameter '{param_name or 'value'}' has a nested value under '{key}', "
                 "which cannot be written in this style"
             )

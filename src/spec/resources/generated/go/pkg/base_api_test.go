@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +26,7 @@ import (
 	"petstore/pkg/auth"
 	"petstore/pkg/auth/oauth"
 	"petstore/pkg/internal/clock"
+	"petstore/pkg/models"
 	"reflect"
 	"regexp"
 	"slices"
@@ -34,6 +36,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"cloud.google.com/go/civil"
+	"github.com/shopspring/decimal"
 
 	pkgerrors "petstore/pkg/errors"
 )
@@ -156,6 +161,9 @@ func TestBaseApi_ANumberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText
 		{1.0, "1.0"},
 		{42, "42"},
 		{true, "true"},
+		{decimal.RequireFromString("1.25E+3"), "1250"},
+		{models.DateTime(time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)), "2024-01-15T10:00:00.000+00:00"},
+		{90*time.Second + 500*time.Millisecond, "90.500s"},
 	} {
 		server := newChallengingServer(t, func(challengedRequest) challengeReply {
 			return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
@@ -170,6 +178,102 @@ func TestBaseApi_ANumberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText
 		}
 		if server.count() != 1 || server.requests[0].body != tc.text {
 			t.Errorf("%v: expected one request with the body %q, got %+v", tc.body, tc.text, server.requests)
+		}
+	}
+	for _, body := range []any{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		server := newChallengingServer(t, func(challengedRequest) challengeReply {
+			return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
+		})
+		params := itemParams()
+		params.method = "POST"
+		params.contentType = "text/plain"
+		params.body = body
+
+		_, err := challengedAPI(t, server, nil).invokeApiForResult(params)
+		var refused *pkgerrors.SerializationException
+		if !errors.As(err, &refused) {
+			t.Errorf("%v: expected a *SerializationException, got %T: %v", body, err, err)
+		}
+		if server.count() != 0 {
+			t.Errorf("%v: expected no request, got %d", body, server.count())
+		}
+	}
+}
+
+// sentBody sends a request body of a media type and returns the body the server received.
+func sentBody(t *testing.T, contentType string, body any) string {
+	t.Helper()
+	server := newChallengingServer(t, func(challengedRequest) challengeReply {
+		return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
+	})
+	params := itemParams()
+	params.method = "POST"
+	params.contentType = contentType
+	params.body = body
+
+	if _, err := challengedAPI(t, server, nil).invokeApiForResult(params); err != nil {
+		t.Fatalf("%s %v: unexpected error: %v", contentType, body, err)
+	}
+	if server.count() != 1 {
+		t.Fatalf("%s %v: expected one request, got %d", contentType, body, server.count())
+	}
+	return server.requests[0].body
+}
+
+// A string body of any text type is its text on the wire, never a quoted JSON string.
+func TestBaseApi_AStringBodyOfATextTypeIsSentAsItsTextWhateverTheCasingAndParametersOfTheType(t *testing.T) {
+	t.Parallel()
+	for _, contentType := range []string{"text/plain; charset=utf-8", "Text/Plain", "text/csv"} {
+		if got := sentBody(t, contentType, "hello"); got != "hello" {
+			t.Errorf("%s: expected the text hello, got %q", contentType, got)
+		}
+	}
+}
+
+// A JSON body that is itself a list or a map writes its values as a model writes its properties, and they read back the same.
+func TestBaseApi_ARequestBodyThatIsAListOrMapOfDurationsDecimalsOrBytesIsWrittenInTheCanonicalForms(t *testing.T) {
+	t.Parallel()
+	span := 90*time.Second + 500*time.Millisecond
+	amount := decimal.RequireFromString("12.50")
+	for _, tc := range []struct {
+		body any
+		text string
+	}{
+		{[]time.Duration{span}, `["90.500s"]`},
+		{map[string]time.Duration{"key": span}, `{"key":"90.500s"}`},
+		{[]decimal.Decimal{amount}, `[12.50]`},
+		{map[string]decimal.Decimal{"key": amount}, `{"key":12.50}`},
+		{[][]byte{[]byte("hi")}, `["aGk="]`},
+		{map[string][]byte{"key": []byte("hi")}, `{"key":"aGk="}`},
+	} {
+		if got := sentBody(t, "application/json", tc.body); got != tc.text {
+			t.Errorf("%T: expected %s, got %s", tc.body, tc.text, got)
+		}
+		read := reflect.New(reflect.TypeOf(tc.body))
+		if err := deserialize([]byte(tc.text), read.Interface()); err != nil {
+			t.Errorf("%T: unexpected error reading %s: %v", tc.body, tc.text, err)
+			continue
+		}
+		if again := sentBody(t, "application/json", read.Elem().Interface()); again != tc.text {
+			t.Errorf("%T: expected %s to be read and written back, got %s", tc.body, tc.text, again)
+		}
+	}
+}
+
+// A calendar date has no time, so none is written when it is the whole body or an item of it.
+func TestBaseApi_ARequestBodyOfDatesIsWrittenAsDatesWithoutATime(t *testing.T) {
+	t.Parallel()
+	day := civil.Date{Year: 2024, Month: 1, Day: 15}
+	for _, tc := range []struct {
+		body any
+		text string
+	}{
+		{day, `"2024-01-15"`},
+		{[]civil.Date{day}, `["2024-01-15"]`},
+		{map[string]civil.Date{"key": day}, `{"key":"2024-01-15"}`},
+	} {
+		if got := sentBody(t, "application/json", tc.body); got != tc.text {
+			t.Errorf("%T: expected %s, got %s", tc.body, tc.text, got)
 		}
 	}
 }

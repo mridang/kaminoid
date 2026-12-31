@@ -616,10 +616,11 @@ module Petstore::Client
       Thread.current[HttpAdapter::RAW_HEAD_KEY] = nil
       raw_lines = raw_head && raw_head[0] == response.status.to_i ? raw_head[1] : nil
       content_type = response.headers['content-type'].to_s
-      # A malformed Content-Encoding body (a truncated/garbage
-      # gzip/deflate/br/zstd payload) arrived with a real response, so it
-      # surfaces as an ApiException carrying that response's status rather than
-      # a network error or a raw Zlib / decoder exception.
+      # A malformed Content-Encoding body (a garbage gzip/deflate/br/zstd
+      # payload) arrived with a real response, so it surfaces as an ApiException
+      # carrying that response's status rather than a network error or a raw
+      # Zlib / decoder exception. One that stops inside its compressed data did
+      # not arrive whole, so it is a network error.
       decoded_body = begin
         limit = @transport_options.max_response_bytes
         decoders = @transport_options.content_decoders
@@ -633,6 +634,10 @@ module Petstore::Client
         decoded
       rescue Errors::ResponseTooLargeException
         raise
+      rescue EOFError => e
+        raise Errors::NetworkException.new(
+          message: "Failed to decompress #{response.headers['content-encoding']} response body: #{e.message}"
+        )
       rescue StandardError => e
         raise unusable_response(response, "Failed to decompress #{response.headers['content-encoding']} response body: #{e.message}")
       end
@@ -1236,7 +1241,7 @@ module Petstore::Client
         inflater = StreamBody::GzipMemberInflater.new(encoding != 'deflate')
         begin
           each_input_slice(body) { |input| yield inflater.inflate(input) }
-          raise Zlib::BufError, 'the compressed body ended before its end marker' unless inflater.finished?
+          raise EOFError, 'the compressed body ended before its end marker' unless inflater.finished?
         ensure
           inflater.close
         end
@@ -1506,7 +1511,7 @@ module Petstore::Client
       when 'gzip', 'x-gzip', 'deflate'
         inflate_body(body, encoding.to_s.downcase != 'deflate')
       when 'br'
-        defined?(Brotli) ? Brotli.inflate(body) : raise('Received a br-encoded response but the br gem is unavailable')
+        defined?(Brotli) ? brotli_inflate(body) : raise('Received a br-encoded response but the br gem is unavailable')
       when 'zstd'
         defined?(Zstd) ? zstd_inflate(body) : raise('Received a zstd-encoded response but the zstd gem is unavailable')
       when nil, '', 'identity'
@@ -1524,14 +1529,24 @@ module Petstore::Client
     def inflate_body(body, gzip)
       inflater = StreamBody::GzipMemberInflater.new(gzip)
       output = inflater.inflate(body)
-      raise Zlib::BufError, 'the compressed body ended before its end marker' unless inflater.finished?
+      raise EOFError, 'the compressed body ended before its end marker' unless inflater.finished?
 
       output
     ensure
       inflater&.close
     end
 
-    # Decodes a whole zstd body through the streaming decoder. +Zstd.decompress+
+    # Decodes a whole brotli body. The gem names a body that stops too early only
+    # in the message of its error.
+    def brotli_inflate(body)
+      Brotli.inflate(body)
+    rescue Brotli::Error => e
+      raise unless e.message.match?(/more input/i)
+
+      raise EOFError, 'the compressed body ended before its end marker'
+    end
+
+    # Decodes a whole zstd body, every frame of it, through the streaming decoder. +Zstd.decompress+
     # is not used: for a frame that does not declare its size (every frame a
     # streaming encoder writes) zstd-ruby (1.5.x, 2.0.x) decodes into a Ruby
     # string it no longer references while it has released the GVL, so a
@@ -1541,7 +1556,51 @@ module Petstore::Client
       decoder = Zstd::StreamingDecompress.new
       out = String.new(encoding: Encoding::BINARY)
       each_input_slice(body) { |input| out << decoder.decompress(input) }
+      raise EOFError, 'the compressed body ended before its end marker' unless zstd_whole?(body)
+
       out
+    end
+
+    # Whether the last frame of a zstd body is whole. The decoder hands back what
+    # it has of a body that stops early and says nothing, so the frames and the
+    # skippable frames (RFC 8878 section 3.1) are walked by their declared sizes.
+    def zstd_whole?(body)
+      offset = 0
+      while offset < body.bytesize
+        following = zstd_frame_end(body, offset)
+        return false if following.nil?
+
+        offset = following
+      end
+      offset == body.bytesize
+    end
+
+    # The offset after the frame at +offset+, or nil when its header is cut.
+    def zstd_frame_end(body, offset)
+      magic, size = body.byteslice(offset, 8).to_s.unpack('VV')
+      return size && (offset + 8 + size.to_i) if magic.to_i.between?(0x184D2A50, 0x184D2A5F)
+
+      descriptor = body.getbyte(offset + 4)
+      return nil if descriptor.nil?
+
+      # The window byte, the dictionary id and the content size are each present or not by the descriptor.
+      single = descriptor[5]
+      header = 1 - single + [0, 1, 2, 4].fetch(descriptor & 3) + [single, 2, 4, 8].fetch(descriptor >> 6)
+      zstd_block_end(body, offset + 5 + header, descriptor[2] * 4)
+    end
+
+    # The offset after the blocks at +offset+ and the +checksum+ bytes that follow the last one,
+    # or nil when a block header is cut. A block header is the last-block bit, the type in 2 bits
+    # and the size in 21; a run (type 1) holds one byte whatever its size.
+    def zstd_block_end(body, offset, checksum)
+      loop do
+        low, high = body.byteslice(offset, 3).to_s.unpack('vC')
+        return nil if low.nil? || high.nil?
+
+        header = low.to_i | (high.to_i << 16)
+        offset += 3 + (header[1, 2] == 1 ? 1 : header >> 3)
+        return offset + checksum if header[0] == 1
+      end
     end
 
     # Returns the cached Faraday connection, building it on first use.

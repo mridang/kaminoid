@@ -1331,6 +1331,10 @@ import Testing
       #expect(throws: SerializationException.self) { _ = try ObjectSerializer.stringify(value) }
     }
     #expect(throws: SerializationException.self) { _ = try ObjectSerializer.stringify(Float.nan) }
+    #expect(throws: SerializationException.self) { _ = try ObjectSerializer.stringify(Decimal.nan) }
+    #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.stringify(ExactDecimal(Decimal.nan))
+    }
   }
 
   @Test("an int64 is stringified to its decimal digits")
@@ -3065,6 +3069,8 @@ import Testing
       #expect(throws: SerializationException.self) {
         _ = try ObjectSerializer.encodeDuration(value)
       }
+      /* The same value as a parameter or a form field. */
+      #expect(throws: SerializationException.self) { _ = try ObjectSerializer.stringify(value) }
     }
   }
 
@@ -3635,6 +3641,12 @@ import Testing
           expectRefused("\(model.name).\(name)") { try write(sample, AnyCodable(number)) }
         }
       }
+    }
+    expectRefused("decimal") {
+      try ObjectSerializer.serialize(["value": ExactDecimal(Decimal.nan)])
+    }
+    expectRefused("decimal of any value") {
+      try ObjectSerializer.serialize(["value": ExactDecimal(Decimal.nan)] as [String: Any])
     }
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.serialize(PhotoMetadataLocation(lat: .nan, lng: 0))

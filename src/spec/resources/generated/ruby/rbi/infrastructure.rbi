@@ -2278,6 +2278,15 @@ module Petstore::Client
     sig { params(arg0: String, arg1: T.untyped).returns(T::Hash[String, String]) }
     def self.serialize_deep_object(arg0, arg1); end
 
+    sig { params(arg0: T.untyped).returns(T::Boolean) }
+    def self.nested?(arg0); end
+
+    sig { params(arg0: String, arg1: T.untyped).void }
+    def self.refuse_query_object(arg0, arg1); end
+
+    sig { params(arg0: T.untyped, arg1: String, arg2: T.nilable(String)).returns(T.untyped) }
+    def self.formatted_body(arg0, arg1, arg2); end
+
     sig do
       params(
         arg0: String,

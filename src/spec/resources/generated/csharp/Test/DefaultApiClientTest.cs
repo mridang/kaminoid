@@ -232,6 +232,9 @@ public class DefaultApiClientTest
             )
         );
         Assert.Equal(0, ex.StatusCode);
+        Assert.IsAssignableFrom<System.Security.Authentication.AuthenticationException>(
+            ex.InnerException?.InnerException
+        );
     }
 
     [Fact(

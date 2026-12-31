@@ -117,6 +117,8 @@ describe Petstore::Client::DefaultApiClient do
       end
       _(err.status_code).must_equal(0)
       _(err.cause).must_be_kind_of(Faraday::SSLError)
+      # The host name check refused it, not a closed port or an untrusted CA.
+      _(err.cause.message).must_include('does not match the server certificate')
     end
   end
 
@@ -1666,12 +1668,33 @@ describe Petstore::Client::DefaultApiClient, 'with proxy variables in the enviro
 
   describe 'language specifics' do
     it 'the SDK loads when a proxy environment variable is set before it is required' do
-      environment = { 'HTTP_PROXY' => 'http://127.0.0.1:9', 'HTTPS_PROXY' => 'http://127.0.0.1:9' }
+      environment = { 'HTTP_PROXY' => 'http://127.0.0.1:9', 'HTTPS_PROXY' => 'http://127.0.0.1:9' } # : Hash[String, String?]
       load_path = $LOAD_PATH.flat_map { |directory| ['-I', directory] }
       output, status = Open3.capture2e(environment, RbConfig.ruby, *load_path, '-e', "require 'petstore_client'; puts :loaded")
 
       _(status.success?).must_equal(true, output)
       _(output).must_include 'loaded'
+
+      # The loaded SDK also sends: directly without a proxy of its own, and through the one it is given.
+      target = RawServer.serve { |server, socket, hit, head| RawHttp.reply_ok(server, socket, hit, head) }
+      proxy = RawServer.serve { |server, socket, hit, head| RawHttp.reply_ok(server, socket, hit, head) }
+      program = <<~RUBY
+        require 'petstore_client'
+        direct = Petstore::Client::TransportOptions.builder.max_retries(0).build
+        proxied = Petstore::Client::TransportOptions.builder.max_retries(0).proxy(ARGV.fetch(1)).build
+        [direct, proxied].each do |options|
+          puts Petstore::Client::DefaultApiClient.new(options).send_request(:GET, ARGV.fetch(0), {}, nil).status_code
+        end
+      RUBY
+      environment.merge!('NO_PROXY' => nil, 'no_proxy' => nil)
+      output, status = Open3.capture2e(environment, RbConfig.ruby, *load_path, '-e', program, target.url('/items'), proxy.url(''))
+
+      _(status.success?).must_equal(true, output)
+      _(output.scan(/^200$/).length).must_equal(2, output)
+      _([target.hits, proxy.hits]).must_equal [1, 1]
+    ensure
+      target&.close
+      proxy&.close
     end
   end
 end

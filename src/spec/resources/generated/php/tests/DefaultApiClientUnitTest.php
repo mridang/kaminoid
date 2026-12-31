@@ -1997,6 +1997,29 @@ test('a request opting out of default headers sends none and the next request se
 
     $api->send('GET', '/items/7');
     expect($server->header('X-Transport', 1))->toBe('t');
+
+    /* A generated operation takes the names in its own options class. */
+    $refusing = RawServer::serve(<<<'PHP'
+        replyJson($socket, 404, '{}');
+        PHP);
+    $client = new \PetstoreClient\Client(
+        new BearerAuthenticator($refusing->url('/v1'), 't0'),
+        null,
+        new DefaultApiClient(TransportOptions::builder()->defaultHeader('X-Transport', 't')->maxRetries(0)->build())
+    );
+    foreach ([['x-TRANSPORT'], null] as $omitted) {
+        /* The request URL keeps an operation that has servers of its own on the test server. */
+        $options = new \PetstoreClient\Api\Options\SearchDocumentsOptions(
+            omitHeaders: $omitted,
+            requestUrl: $refusing->url('/v1/things')
+        );
+        expect(function () use ($client, $options): void {
+            $client->documents->searchDocuments($options);
+        })->toThrow(\PetstoreClient\Errors\NotFoundException::class);
+    }
+    expect($refusing->hits())->toBe(2);
+    expect($refusing->header('X-Transport', 0))->toBeNull();
+    expect($refusing->header('X-Transport', 1))->toBe('t');
 });
 
 test('a request that only refuses redirects still carries the transport default headers', function (): void {
@@ -4833,6 +4856,29 @@ test('a zstd body whose frame declares its size is decoded', function (): void {
     expect($response->body)->toBe($payload);
 });
 
+test('a zstd body of several frames and skippable frames is decoded to the content of all', function (): void {
+    expect(function_exists('zstd_compress'))->toBeTrue();
+    $first = str_repeat('first ', 500);
+    $stream = zstd_compress_init();
+    \assert($stream !== false);
+    /* A frame of the incremental encoder does not declare the size of its content. */
+    $unsized = (string) zstd_compress_add($stream, 'third', true);
+    $skippable = "\x50\x2A\x4D\x18\x03\x00\x00\x00abc";
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $body = $skippable . zstd_compress($first) . "\x5F\x2A\x4D\x18\x00\x00\x00\x00" . zstd_compress('second ') . $unsized . $skippable;
+    foreach ([null, 100000] as $limit) {
+        $options = TransportOptions::builder()->maxResponseBytes($limit)->build();
+        $client = new StubbedDefaultApiClient(new MockHttpClient(new MockResponse($body, [
+            'http_code' => 200,
+            'response_headers' => ['Content-Encoding' => 'zstd'],
+        ])), $options);
+
+        $response = $client->sendRequest('GET', 'http://example.com/zstd', [], null);
+
+        expect($response->body)->toBe($first . 'second third');
+    }
+});
+
 test('a zstd body is decoded in full at any expansion ratio', function (): void {
     expect(function_exists('zstd_compress'))->toBeTrue();
     $payload = str_repeat("\x00", 4 * 1024 * 1024);
@@ -6906,6 +6952,54 @@ test('a stalled TLS handshake fails at the call timeout and not earlier', functi
     expect($elapsed)->toBeGreaterThanOrEqual(12.0)->toBeLessThan(20.0);
     expect($server->awaitClientGone())->toBeTrue();
     expect($server->hits())->toBe(1);
+});
+
+test('a streamed compressed body that stops inside its compressed data raises a network error', function (): void {
+    $content = str_repeat('first second ', 20);
+    $bodies = ['gzip' => (string) gzencode($content), 'deflate' => (string) gzcompress($content)];
+    /* br and zstd are decoded only in a buffered call, and only when their extension is loaded. */
+    if (function_exists('brotli_compress')) {
+        $bodies['br'] = (string) brotli_compress($content);
+    }
+    if (function_exists('zstd_compress')) {
+        $bodies['zstd'] = (string) zstd_compress($content);
+    }
+    /* phpcs:disable Generic.Files.LineLength.TooLong */
+    $answer = <<<'PHP'
+        $body = base64_decode('__BODY__');
+        reply($socket, 200, 'Content-Type: application/json', 'Content-Encoding: __CODING__', 'Content-Length: ' . strlen($body));
+        fwrite($socket, $body);
+        PHP;
+    /* phpcs:enable Generic.Files.LineLength.TooLong */
+    $plain = new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->build());
+    $limited = new DefaultApiClient(TransportOptions::builder()->maxRetries(0)->maxResponseBytes(100000)->build());
+    foreach ($bodies as $encoding => $whole) {
+        $half = intdiv(strlen($whole), 2);
+        $cuts = [substr($whole, 0, 1), substr($whole, 0, $half), substr($whole, 0, -1)];
+        if ($encoding === 'gzip' || $encoding === 'zstd') {
+            /* A second member or frame that stops within its first bytes, or within its data. */
+            foreach ([1, 3, $half] as $kept) {
+                $cuts[] = $whole . substr($whole, 0, $kept);
+            }
+        }
+        foreach ($cuts as $cut) {
+            /* The connection delivers every byte it promised. */
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            $server = RawServer::serve(str_replace(['__BODY__', '__CODING__'], [base64_encode($cut), $encoding], $answer));
+            $refused = static function (\Exception $e): void {
+                expect($e)->toBeInstanceOf(NetworkException::class);
+                expect($e->getCode())->toBe(0);
+            };
+            foreach ([$plain, $limited] as $client) {
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                expect(fn (): mixed => $client->sendRequest('GET', $server->url('/items'), [], null))->toThrow($refused);
+            }
+            if ($encoding === 'gzip' || $encoding === 'deflate') {
+                $stream = $plain->sendStreaming('GET', $server->url('/items'), [], null);
+                expect(fn (): string => $stream->readAll())->toThrow($refused);
+            }
+        }
+    }
 });
 
 test('a gzip body of several members is decoded to the content of all', function (): void {

@@ -1286,6 +1286,9 @@ public abstract class BaseApi {
       ConstraintValidator.validate(body);
     }
 
+    /* A default query parameter that cannot be written is refused before a token is fetched. */
+    presentQuery(config.getDefaultQueryParams());
+
     final String urlWithoutQuery = resolveUrl(call.path());
 
     Authenticator configuredAuth;
@@ -1486,8 +1489,16 @@ public abstract class BaseApi {
         || contentType.startsWith("image/")
         || "application/octet-stream".equals(contentType)
         || contentType.toLowerCase(java.util.Locale.ROOT).startsWith("multipart/")
-        || "text/plain".equals(contentType)
+        || isTextType(contentType)
         || ("application/x-www-form-urlencoded".equals(contentType) && body instanceof Map<?, ?>));
+  }
+
+  /**
+   * Whether a media type is any {@code text/*} type, whatever its casing and its parameters. A
+   * value sent as one is written as its text, never as a JSON string.
+   */
+  private static boolean isTextType(String contentType) {
+    return contentType.trim().toLowerCase(java.util.Locale.ROOT).startsWith("text/");
   }
 
   /**
@@ -1516,20 +1527,16 @@ public abstract class BaseApi {
     return appendRawQuery(url, buildQueryString(missing));
   }
 
-  /** The query values by name without the absent ones: a null value, or a null item of a list. */
+  /**
+   * The query values by name without the absent ones: a null value, or a null item of a list.
+   *
+   * @throws SerializationException if a value or an item is an object, or an item is a list
+   */
   private static Map<String, Object> presentQuery(Map<String, Object> query) {
     Map<String, Object> present = new java.util.LinkedHashMap<>();
     for (Map.Entry<String, Object> entry : query.entrySet()) {
-      Object value = entry.getValue();
-      if (value instanceof Iterable<?> items) {
-        List<Object> kept = new java.util.ArrayList<>();
-        for (Object item : items) {
-          if (item != null) {
-            kept.add(item);
-          }
-        }
-        present.put(entry.getKey(), kept);
-      } else if (value != null) {
+      Object value = ValueSerializer.untypedQueryValue(entry.getKey(), entry.getValue());
+      if (value != null) {
         present.put(entry.getKey(), value);
       }
     }
@@ -1682,8 +1689,10 @@ public abstract class BaseApi {
          * allowReserved has no effect on a multipart part: send the value unchanged.
          * A declared part encoding (ObjectSerializer.EncodedPart) stays for the transport. */
         requestBody = withoutAllowReserved(multipartFields);
-      } else if ("text/plain".equals(contentType)) {
-        requestBody = body.toString();
+      } else if (isTextType(contentType) && !ValueSerializer.isContainer(body)) {
+        /* The canonical text of a parameter: a date with its offset, a decimal in plain notation, and
+         * a number that is not finite is refused. An object or a list has no text, so it stays JSON. */
+        requestBody = ObjectSerializer.stringify(body);
       } else if ("application/x-www-form-urlencoded".equals(contentType)
           && body instanceof Map<?, ?> formParams) {
         /* Canonical form serialization (identical across every SDK):
@@ -2658,7 +2667,7 @@ public abstract class BaseApi {
    * @param path a path that starts with {@code /} (joined to the base URL) or an absolute {@code
    *     http} or {@code https} URL (used as it is)
    * @param query query values by name: a string, number or boolean, or a list of them (the key
-   *     repeats); a {@code null} value is left out
+   *     repeats); a {@code null} value is left out, and an object or a nested list is refused
    * @param headers request headers, which win over the default headers
    * @param body any JSON value, sent as {@code application/json}, or {@code null} for none
    * @param timeoutMillis end-to-end timeout in milliseconds for this call, or {@code null}
@@ -2670,6 +2679,7 @@ public abstract class BaseApi {
    *     null} for the SDK's own rule
    * @return the status code, headers, raw body and, for a JSON answer with a body, the decoded JSON
    * @throws IllegalArgumentException if the method or the path is not accepted
+   * @throws SerializationException if the query holds an object or a nested list
    * @throws ApiException if the API call fails
    */
   protected ApiResult<Object> invokeRequest(

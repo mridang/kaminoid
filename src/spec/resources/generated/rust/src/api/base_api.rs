@@ -1830,6 +1830,18 @@ impl BaseApi {
         result
     }
 
+    /// Invokes an operation whose response is a list, a set or a map of values with a wire form of
+    /// their own; see [`crate::object_serializer::WireForm`].
+    pub async fn invoke_api_for_wire_form<T: crate::object_serializer::WireForm + 'static>(
+        &self,
+        params: InvokeApiParams<'_>,
+    ) -> Result<ApiResult<T>, Box<dyn std::error::Error + Send + Sync>> {
+        let result = self
+            .invoke_api_for_result::<crate::object_serializer::Canonical<T>>(params)
+            .await?;
+        Ok(result.map_data(|crate::object_serializer::Canonical(value)| value))
+    }
+
     /// Invokes an operation that declares several 2xx responses with different
     /// schemas and returns the full result. `decode` is handed the actual
     /// status code and the raw body and builds the union variant that status
@@ -2589,46 +2601,38 @@ fn is_raw_query(text: &str) -> bool {
 }
 
 /// The query values of `request` and of the configuration as encodable pairs: a list
-/// repeats its name, and a null value or list item is left out.
+/// repeats its name, and a null value or list item is left out. An object, and a list
+/// item that is an object or a list, has no text and is refused (D47).
 pub(crate) fn query_pairs(
     query: &[(String, crate::json_value::JsonValue)],
-) -> Result<Vec<(String, String, bool)>, ConfigurationException> {
+) -> Result<
+    Vec<(String, String, bool)>,
+    crate::errors::serialization_exception::SerializationException,
+> {
+    use crate::object_serializer::nested_value;
     let mut pairs = Vec::new();
     for (name, value) in query {
-        match serde_json::Value::from(value.clone()) {
-            serde_json::Value::Array(items) => {
-                for item in &items {
-                    if let Some(text) = query_text(name, item)? {
-                        pairs.push((name.clone(), text, false));
-                    }
-                }
+        let items = match serde_json::Value::from(value.clone()) {
+            serde_json::Value::Object(fields) => {
+                let first = fields.keys().next().map_or("", String::as_str);
+                return Err(nested_value(name, first));
             }
-            single => {
-                if let Some(text) = query_text(name, &single)? {
-                    pairs.push((name.clone(), text, false));
+            serde_json::Value::Array(items) => items,
+            single => vec![single],
+        };
+        for (index, item) in items.into_iter().enumerate() {
+            let text = match item {
+                serde_json::Value::Null => continue,
+                serde_json::Value::String(text) => text,
+                serde_json::Value::Object(_) | serde_json::Value::Array(_) => {
+                    return Err(nested_value(name, &index.to_string()));
                 }
-            }
+                scalar => scalar.to_string(),
+            };
+            pairs.push((name.clone(), text, false));
         }
     }
     Ok(pairs)
-}
-
-/// The text a `request` query value is sent as, `None` for `null`: a string,
-/// number or boolean is written as it is, anything else is refused.
-fn query_text(
-    name: &str,
-    value: &serde_json::Value,
-) -> Result<Option<String>, ConfigurationException> {
-    match value {
-        serde_json::Value::Null => Ok(None),
-        serde_json::Value::String(text) => Ok(Some(text.clone())),
-        serde_json::Value::Number(number) => Ok(Some(number.to_string())),
-        serde_json::Value::Bool(flag) => Ok(Some(flag.to_string())),
-        _ => Err(ConfigurationException::InvalidArgument(format!(
-            "The query value '{}' must be a string, number, boolean or list of those",
-            name
-        ))),
-    }
 }
 
 /// Appends a raw query to a URL as written: after `&` when the URL already has a
@@ -2659,7 +2663,10 @@ struct RequestQuery<'a> {
 
 impl RequestQuery<'_> {
     /// The URL of one attempt, with the query parameters `auth` gives now.
-    fn url_with(&self, auth: Option<&dyn Authenticator>) -> Result<String, ConfigurationException> {
+    fn url_with(
+        &self,
+        auth: Option<&dyn Authenticator>,
+    ) -> Result<String, crate::errors::serialization_exception::SerializationException> {
         let mut query_params = self.params.clone();
         for (k, v) in auth.map(|auth| auth.query_params()).unwrap_or_default() {
             /* The authenticator's value replaces an operation query
@@ -2688,7 +2695,7 @@ fn with_default_query(
     url: String,
     raw_query: &str,
     defaults: &[(String, crate::json_value::JsonValue)],
-) -> Result<String, ConfigurationException> {
+) -> Result<String, crate::errors::serialization_exception::SerializationException> {
     if defaults.is_empty() {
         return Ok(url);
     }
@@ -2762,7 +2769,7 @@ pub(crate) fn serialize_body(
         return Ok(Some(body));
     }
 
-    if content_type == "text/plain" {
+    if crate::object_serializer::is_text_type(content_type) {
         /* Ensure the body is valid UTF-8 text */
         let text = String::from_utf8(body)?;
         return Ok(Some(text.into_bytes()));
@@ -3902,6 +3909,48 @@ mod tests {
         assert_eq!(1, client.calls());
     }
 
+    /// `BaseApi` retries through a wrapping client's `send_request`, so the transport under it must
+    /// not add its own retries to each of those attempts. An operation whose document turns the
+    /// retries off is called with `max_retries: Some(0)`.
+    #[tokio::test]
+    async fn a_request_sent_without_options_is_sent_once_when_the_operation_turns_retries_off() {
+        let (origin, origin_url) = bind_local_server();
+        let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+        serve_scripted(
+            origin,
+            vec![service_unavailable_response("0"); 6],
+            log.clone(),
+        );
+        let transport = || {
+            crate::transport_options::TransportOptionsBuilder::new()
+                .max_retries(2)
+                .build()
+                .expect("valid transport options")
+        };
+
+        let response = crate::default_api_client::DefaultApiClient::new(Some(transport()))
+            .send_request("GET", &origin_url, &HashMap::new(), None)
+            .await
+            .expect("the 503 is returned");
+        assert_eq!(503, response.status_code());
+        assert_eq!(1, log.lock().unwrap().len());
+
+        let Err(err) = api_with_transport(&origin_url, transport())
+            .invoke_api(call_params(CallOptions {
+                max_retries: Some(0),
+                ..CallOptions::default()
+            }))
+            .await
+        else {
+            panic!("the 503 is the result");
+        };
+        assert!(
+            err.is::<crate::errors::ServiceUnavailableException>(),
+            "got: {err}"
+        );
+        assert_eq!(2, log.lock().unwrap().len());
+    }
+
     #[tokio::test]
     async fn a_per_call_retry_count_above_the_transport_limit_applies_to_that_call_and_allows_more()
     {
@@ -4530,7 +4579,7 @@ mod tests {
 
     #[test]
     fn a_plain_text_body_that_is_not_a_string_is_written_as_canonical_text() {
-        let body = crate::object_serializer::stringify(&42)
+        let body = crate::object_serializer::serialize_request_body(&42, "text/plain")
             .expect("a finite value")
             .into_bytes();
         let sent = serialize_body(Some(body), "text/plain").expect("the body serializes");
@@ -4539,15 +4588,167 @@ mod tests {
 
     #[test]
     fn a_number_and_a_boolean_sent_as_text_plain_are_written_in_their_canonical_text() {
+        fn written<T: serde::Serialize + 'static>(
+            value: T,
+        ) -> Result<String, crate::errors::SerializationException> {
+            crate::object_serializer::serialize_request_body(&value, "text/plain")
+        }
+
+        let instant = "2024-01-15T10:00:00Z"
+            .parse::<crate::date_time::DateTime>()
+            .expect("a date time");
+        let decimal = rust_decimal::Decimal::from_scientific("1.25E+3").expect("a decimal");
         for (written, text) in [
-            (crate::object_serializer::stringify(&1.0_f64), "1.0"),
-            (crate::object_serializer::stringify(&42), "42"),
-            (crate::object_serializer::stringify(&true), "true"),
+            (written(1.0_f64), "1.0"),
+            (written(42), "42"),
+            (written(true), "true"),
+            (written(decimal), "1250"),
+            (
+                written(chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a date")),
+                "2024-01-15",
+            ),
+            (written(instant), "2024-01-15T10:00:00.000+00:00"),
+            (written(chrono::TimeDelta::milliseconds(1500)), "1.500s"),
+            (written("hello".to_string()), "hello"),
         ] {
             let body = written.expect("a finite value").into_bytes();
             let sent = serialize_body(Some(body), "text/plain").expect("the body serializes");
             assert_eq!(Some(text.as_bytes().to_vec()), sent);
         }
+        for refused in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            written(refused).expect_err("a number that is not finite is refused");
+        }
+        written(f32::NAN).expect_err("a number that is not finite is refused");
+    }
+
+    #[test]
+    fn a_string_body_of_a_text_type_is_sent_as_its_text_whatever_the_casing_and_parameters_of_the_type(
+    ) {
+        fn sent<T: serde::Serialize + 'static>(value: &T, content_type: &str) -> String {
+            let body = crate::object_serializer::serialize_request_body(value, content_type)
+                .expect("the body is written");
+            let sent =
+                serialize_body(Some(body.into_bytes()), content_type).expect("the body serializes");
+            String::from_utf8(sent.expect("a body")).expect("text")
+        }
+
+        let decimal = rust_decimal::Decimal::new(125, 1);
+        for content_type in ["text/plain; charset=utf-8", "Text/Plain", "text/csv"] {
+            assert_eq!(
+                "hello",
+                sent(&"hello".to_string(), content_type),
+                "{content_type}"
+            );
+            assert_eq!("true", sent(&true, content_type), "{content_type}");
+            assert_eq!(
+                "1.500s",
+                sent(&chrono::TimeDelta::milliseconds(1500), content_type),
+                "{content_type}"
+            );
+            crate::object_serializer::serialize_request_body(&f64::NAN, content_type)
+                .expect_err("a number that is not finite is refused");
+            let text =
+                crate::object_serializer::serialize_decimal_text_body(&decimal, content_type);
+            assert_eq!("12.5", text.expect("a decimal"), "{content_type}");
+            /* An object or a list has no text of its own. */
+            assert_eq!(
+                r#"["a"]"#,
+                sent(&vec!["a".to_string()], content_type),
+                "{content_type}"
+            );
+            let object = HashMap::from([("key".to_string(), "value".to_string())]);
+            assert_eq!(
+                r#"{"key":"value"}"#,
+                sent(&object, content_type),
+                "{content_type}"
+            );
+            let unwritable = HashMap::from([((1, 2), "value".to_string())]);
+            crate::object_serializer::serialize_request_body(&unwritable, content_type)
+                .expect_err("a value that has no JSON is refused");
+        }
+        assert_eq!(r#""hello""#, sent(&"hello".to_string(), "application/json"));
+        let text =
+            crate::object_serializer::serialize_decimal_text_body(&decimal, "application/json");
+        assert_eq!(r#""12.5""#, text.expect("a decimal"));
+    }
+
+    #[test]
+    fn a_request_body_that_is_a_list_or_map_of_durations_decimals_or_bytes_is_written_in_the_canonical_forms(
+    ) {
+        use crate::object_serializer::{deserialize_wire_form, serialize_wire_form, WireForm};
+        use std::collections::{HashMap, HashSet};
+
+        fn check<T: WireForm + PartialEq + std::fmt::Debug + 'static>(body: T, text: &str) {
+            assert_eq!(
+                text,
+                serialize_wire_form(&body).expect("the body is written")
+            );
+            /* An answer in the same form is read back as the same value. */
+            assert_eq!(
+                Some(body),
+                deserialize_wire_form(text.as_bytes()).expect("the text is read")
+            );
+        }
+
+        fn check_containers<T>(value: T, text: &str)
+        where
+            T: WireForm + Clone + Ord + std::hash::Hash + std::fmt::Debug + 'static,
+        {
+            check(vec![value.clone()], &format!("[{text}]"));
+            check(HashSet::from([value.clone()]), &format!("[{text}]"));
+            check(
+                HashMap::from([("key".to_string(), value.clone())]),
+                &format!(r#"{{"key":{text}}}"#),
+            );
+            check(vec![vec![value.clone()]], &format!("[[{text}]]"));
+            check(vec![Some(value), None], &format!("[{text},null]"));
+        }
+
+        check_containers(chrono::TimeDelta::milliseconds(90_500), r#""90.500s""#);
+        let decimal = rust_decimal::Decimal::from_str_exact("1234567890.12345678901234567")
+            .expect("a decimal");
+        check_containers(decimal, "1234567890.12345678901234567");
+        check_containers(b"hi".to_vec(), r#""aGk=""#);
+        check_containers(
+            chrono::NaiveTime::from_hms_milli_opt(10, 30, 0, 500).expect("a time"),
+            r#""10:30:00.500""#,
+        );
+
+        let durations: Vec<(String, chrono::TimeDelta)> = ["d", "b", "a", "c"]
+            .map(|key| (key.to_string(), chrono::TimeDelta::seconds(1)))
+            .into();
+        check(
+            HashMap::from_iter(durations),
+            r#"{"a":"1s","b":"1s","c":"1s","d":"1s"}"#,
+        );
+
+        let failure = deserialize_wire_form::<Vec<chrono::TimeDelta>>(br#"["1s","PT1H"]"#)
+            .expect_err("another form");
+        assert!(
+            failure.message().ends_with("(at [1])"),
+            "got: {}",
+            failure.message()
+        );
+    }
+
+    #[test]
+    fn a_request_body_of_dates_is_written_as_dates_without_a_time() {
+        fn written<T: serde::Serialize + 'static>(body: T) -> String {
+            crate::object_serializer::serialize_request_body(&body, "application/json")
+                .expect("the body is written")
+        }
+
+        let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a date");
+        assert_eq!(r#""2024-01-15""#, written(date));
+        assert_eq!(r#"["2024-01-15"]"#, written(vec![date]));
+        assert_eq!(
+            r#"{"key":"2024-01-15"}"#,
+            written(HashMap::from([("key".to_string(), date)]))
+        );
+        assert_eq!(
+            r#"{"key":["2024-01-15"]}"#,
+            written(HashMap::from([("key".to_string(), vec![date])]))
+        );
     }
 
     /* A Rust `String` is always valid Unicode, so the broken text is put in the encoded form pairs. */

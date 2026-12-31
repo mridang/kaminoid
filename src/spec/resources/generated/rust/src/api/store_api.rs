@@ -1271,7 +1271,9 @@ impl StoreApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&account)?;
-        let request_body = Some(object_serializer::serialize(&account)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&account, request_content_type)?.into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -5818,7 +5820,7 @@ impl StoreApi {
     ) -> Result<ApiResult<Vec<rust_decimal::Decimal>>, Box<dyn std::error::Error + Send + Sync>>
     {
         self.base
-            .invoke_api_for_result::<Vec<rust_decimal::Decimal>>(call.params())
+            .invoke_api_for_wire_form::<Vec<rust_decimal::Decimal>>(call.params())
             .await
     }
 
@@ -6325,7 +6327,9 @@ impl StoreApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&memo)?;
-        let request_body = Some(object_serializer::serialize(&memo)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&memo, request_content_type)?.into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -6488,7 +6492,9 @@ impl StoreApi {
         let mut request_body: Option<Vec<u8>> = None;
         if let Some(body) = &order {
             self.base.validate_request_body(body)?;
-            request_body = Some(object_serializer::serialize(body)?.into_bytes());
+            request_body = Some(
+                object_serializer::serialize_request_body(body, request_content_type)?.into_bytes(),
+            );
         }
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
@@ -7132,7 +7138,10 @@ impl StoreApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&allowance)?;
-        let request_body = Some(object_serializer::serialize(&allowance)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&allowance, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -7305,7 +7314,10 @@ impl StoreApi {
         }
 
         self.base.validate_request_body(&submit_ticket)?;
-        let request_body = Some(object_serializer::serialize(&submit_ticket)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&submit_ticket, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;

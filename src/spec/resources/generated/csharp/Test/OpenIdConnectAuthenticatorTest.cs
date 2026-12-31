@@ -1792,6 +1792,13 @@ public class OpenIdConnectAuthenticatorTest
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
         );
+        /* A call that is cancelled before it starts sends no discovery request of its own. */
+        var unused = CreateAuthenticator(server.Url("/.well-known/openid-configuration"));
+        unused.SetApiClient(client);
+        var refused = await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            unused.GetAuthHeadersAsync(cancellation.Token)
+        );
+        Assert.Equal("The call was cancelled", refused.Message);
         Assert.False(server.IsReleased);
         Assert.False(first.IsCompleted);
 

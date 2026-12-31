@@ -65,6 +65,7 @@ import {
   ApiException,
   NetworkTimeoutException,
   NotFoundException,
+  SerializationException,
 } from "../src/errors/index.js";
 import { FakeClock } from "./fake-clock.js";
 
@@ -2903,6 +2904,33 @@ describe("Client request", () => {
       "/y?tenant=one&version=2",
     ]);
     await client.close();
+  });
+
+  test("an object in the query of a request is refused before anything is sent", async () => {
+    const cases: Array<[unknown, string]> = [
+      [{ key: "value" }, "key"],
+      [["plain", { key: "value" }], "1"],
+      [[null, ["inner"]], "1"],
+    ];
+    for (const [value, key] of cases) {
+      const given = clientWith();
+      const preset = clientWith(undefined, host, {
+        defaultQueryParams: { filter: value },
+      });
+      for (const call of [
+        () => given.request("GET", "/things", { filter: value }),
+        () => preset.request("GET", "/things"),
+      ]) {
+        const error = await call().catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(SerializationException);
+        expect((error as Error).message).toBe(
+          `Parameter 'filter' has a nested value under '${key}', which cannot be written in this style`,
+        );
+      }
+      await given.close();
+      await preset.close();
+    }
+    expect(seen).toHaveLength(0);
   });
 
   test("the request method reports the call to the call hook with the operation id request and the path as the URL template", async () => {

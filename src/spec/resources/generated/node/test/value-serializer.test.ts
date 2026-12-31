@@ -2152,6 +2152,20 @@ describe("ValueSerializer date-only parameters", () => {
         expect(() =>
           ValueSerializer.cookiePairs("filter", value, true),
         ).toThrow(new SerializationException(message));
+        /* The unstyled form takes no parameter name and calls the parameter 'value'. */
+        for (const location of [
+          "path",
+          "query",
+          "header",
+          "form",
+          "cookie",
+        ] as const) {
+          expect(() =>
+            ValueSerializer.serialize(value, location, "array", "csv"),
+          ).toThrow(
+            new SerializationException(message.replace("'filter'", "'value'")),
+          );
+        }
       }
     });
   });

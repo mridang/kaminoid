@@ -1424,6 +1424,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
 
     _(waiter.join(5)).wont_be_nil
     _(waiter.value).must_be_instance_of Petstore::Client::Errors::CancelledException
+    _(waiter.value.message).must_equal 'The call was cancelled'
     held.release << true
     holder.join(5)
   end
@@ -1598,9 +1599,10 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
                                  ], clock: CancellingClock.new(token))
     auth, = device_authenticator(client)
 
-    assert_raises(Petstore::Client::Errors::CancelledException) do
+    error = assert_raises(Petstore::Client::Errors::CancelledException) do
       auth.poll_for_token(device_authorization, cancellation_token: token)
     end
+    _(error.message).must_equal 'The call was cancelled'
     _(client.bodies.length).must_equal 1
     assert_raises(Petstore::Client::Errors::CancelledException) do
       auth.poll_for_token(device_authorization, cancellation_token: token)
@@ -1624,6 +1626,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     client_token.cancel
     poller.join(5)
     _(failure).must_be_kind_of Petstore::Client::Errors::CancelledException
+    _(failure.message).must_equal 'The call was cancelled'
   end
 
   it 'an unusable device authorization response is a token error' do

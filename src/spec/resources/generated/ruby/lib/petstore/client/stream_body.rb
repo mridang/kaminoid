@@ -90,9 +90,9 @@ module Petstore::Client
         output
       end
 
-      # @return [Boolean] true when no member is left open
+      # @return [Boolean] true when no member is left open, not even within its magic bytes
       def finished?
-        @inflater.nil?
+        @inflater.nil? && @trailer.empty?
       end
 
       # Frees the decoder of a member that is still open.
@@ -369,7 +369,8 @@ module Petstore::Client
     end
 
     def finish_body
-      fail_with(decode_error(Zlib::BufError.new('the compressed body ended before its end marker'))) if @inflater && !@inflater.finished?
+      # An empty body holds no compressed data, so it is no cut one.
+      fail_with(cut_short(EOFError.new('the compressed body ended before its end marker'))) if @inflater && @delivered.positive? && !@inflater.finished?
       @ended = true
       release
       halt
@@ -400,6 +401,15 @@ module Petstore::Client
         response_headers: @headers,
         request_method: @method,
         request_path: @path
+      )
+      with_cause(built, error)
+    end
+
+    # The network error for a body that stops inside its compressed data.
+    def cut_short(error)
+      built = Errors::StreamException.new(
+        message: "Failed to decompress #{@encoding} response body: #{error.message}",
+        request_method: @method, request_path: @path
       )
       with_cause(built, error)
     end

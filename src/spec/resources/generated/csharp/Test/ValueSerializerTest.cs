@@ -2123,6 +2123,17 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
                 )
             );
             Assert.Equal(expected, unstyled.Message);
+            foreach (string location in new[] { "path", "query", "header" })
+            {
+                /* Without a style the name of the parameter is not known. */
+                var unnamed = Assert.Throws<SerializationException>(() =>
+                    ValueSerializer.Serialize(value, location, "array", "csv")
+                );
+                Assert.Equal(
+                    expected.Replace("'filter'", "'value'", StringComparison.Ordinal),
+                    unnamed.Message
+                );
+            }
         }
     }
 }

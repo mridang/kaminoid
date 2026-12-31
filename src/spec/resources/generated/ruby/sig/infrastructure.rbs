@@ -650,6 +650,7 @@ module Petstore::Client
     def finish_body: () -> void
     def translate: (Exception) -> Errors::ApiException
     def decode_error: (Exception) -> Errors::ApiException
+    def cut_short: (Exception) -> Errors::ApiException
     def with_cause: (Errors::ApiException, Exception) -> Errors::ApiException
     def fail_with: (Errors::ApiException) -> bot
     def halt: () -> void
@@ -904,6 +905,7 @@ module Petstore::Client
     DEFAULT_HEADERS: Hash[String, String]
     SESSION_CLASS: untyped
     PROXY_SESSION_CLASS: untyped
+    DIRECT: Hash[Symbol, untyped]
 
     module Hooks
       module RequestMethods
@@ -1074,7 +1076,11 @@ module Petstore::Client
     def advertised_encodings: () -> String
     def decompress_body: (untyped, untyped, Hash[String, _ContentDecoder]) -> untyped
     def inflate_body: (String, bool) -> String
+    def brotli_inflate: (String) -> String
     def zstd_inflate: (String) -> String
+    def zstd_whole?: (String) -> bool
+    def zstd_frame_end: (String, Integer) -> Integer?
+    def zstd_block_end: (String, Integer, Integer) -> Integer?
     def connection: () -> untyped
     def build_connection: () -> untyped
     def proxy_settings: (String?) -> (String | Hash[Symbol, untyped])?
@@ -1101,6 +1107,9 @@ module Petstore::Client
     def self.serialize_styled: (String, untyped, Symbol, String, Symbol?, String?, bool) -> untyped
     def self.serialize_deep_object: (String, untyped) -> Hash[String, String]
     private def self.deep_object_items: (String, Array[untyped]) -> Hash[String, String]
+    def self.nested?: (untyped) -> bool
+    def self.refuse_query_object: (String, untyped) -> void
+    def self.formatted_body: (untyped, String, String?) -> untyped
     def self.query_entries: (String, untyped, String, Symbol?, String?, bool, bool) -> Hash[String, untyped]
     def self.wire_entries: (Hash[untyped, untyped]) -> Array[[untyped, untyped]]
     def self.serialize_query_string: (String, untyped, Hash[String, String], Array[String]) -> Hash[String, untyped]
@@ -1787,6 +1796,7 @@ module Petstore::Client
       def replay_options: (Hash[Symbol, untyped], Float, Integer) -> Hash[Symbol, untyped]
       def build_query_string: (Hash[String, untyped]) -> String
       def encode_query_value: (untyped, bool) -> String
+      def text_media_type?: (String?) -> bool
       def serialize_body: (untyped, String?, ?raw_body: bool) -> untyped
       def binary_part_from_form_body: (Hash[String, untyped]) -> untyped
       def encode_form_component: (String) -> String

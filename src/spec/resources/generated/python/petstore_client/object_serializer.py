@@ -42,9 +42,11 @@ from petstore_client.secret_string import SecretString
 from petstore_client._duration import (
     _format_timedelta_protobuf,
     _parse_timedelta_protobuf,
+    ProtobufDuration,
 )
 from petstore_client._types import (
     EXACT_NUMBER_CONTEXT,
+    CalendarDate,
     CanonicalUuid,
     DecimalStr,
     Int32,
@@ -54,6 +56,7 @@ from petstore_client._types import (
     JsonNumber,
     LaxFloat,
     PreciseFloat,
+    TimeOfDay,
     exact_number_marker,
     format_time_of_day,
     parse_date,
@@ -129,6 +132,10 @@ _STRICT_LEAF_TYPES: dict[str, Any] = {
     "Ipv4Address": Ipv4Address,
     "Ipv6Address": Ipv6Address,
     "DecimalStr": DecimalStr,
+    "date": CalendarDate,
+    "datetime.time": TimeOfDay,
+    "datetime.timedelta": ProtobufDuration,
+    "ProtobufDuration": ProtobufDuration,
     # The number variant of a union is named by its class.
     "Decimal": JsonNumber,
 }
@@ -146,9 +153,8 @@ _NULLABLE_LEAF_TYPES: tuple[Any, ...] = (
     StrictStr,
     Ipv4Address,
     Ipv6Address,
-    datetime.date,
-    datetime.datetime,
-    datetime.time,
+    CalendarDate,
+    TimeOfDay,
 )
 
 
@@ -718,7 +724,7 @@ class ObjectSerializer:
             return obj.value
         elif isinstance(obj, SecretString):
             return obj.expose()
-        elif isinstance(obj, bytes):
+        elif isinstance(obj, (bytes, bytearray)):
             return base64.b64encode(obj).decode("ascii")
         elif isinstance(obj, cls._PRIMITIVE_TYPES):
             _refuse_wide_integer(obj)

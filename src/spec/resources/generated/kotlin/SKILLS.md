@@ -393,6 +393,7 @@ Every error the SDK raises derives from `OpenAPIException`. Besides the HTTP err
     - `GatewayTimeoutException` (504)
   - `NetworkException` (no HTTP response, status 0)
     - `NetworkTimeoutException` (the request timed out, status 0)
+  - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 ```kotlin file
 import com.example.petstore.Client

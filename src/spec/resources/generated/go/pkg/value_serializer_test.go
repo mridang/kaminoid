@@ -1663,6 +1663,11 @@ func TestValueSerializer_AListParameterThatHoldsAnObjectOrAListIsRefused(t *test
 			t.Errorf("%s: expected the nested value to be refused, got %v", name, err)
 		}
 	}
+	_, mapErr := serializeStyledChecked("filter", map[string]any{"key": []any{"inner"}}, "query", "object", "", "", false)
+	var nested *pkgerrors.SerializationException
+	if !errors.As(mapErr, &nested) || mapErr.Error() != "parameter 'filter' has a nested value under 'key', which cannot be written in this style" {
+		t.Errorf("unstyled map: expected the nested value to be refused, got %v", mapErr)
+	}
 	/* Bytes, dates, addresses and a union of scalars are written as their scalar. */
 	scalars := []any{"plain", []byte("hi"), civil.Date{Year: 2024, Month: 1, Day: 2}, netip.MustParseAddr("192.0.2.1"), scalarUnion{"held"}, nil}
 	written, err := serializeStyledChecked("filter", scalars, "query", "array", "", "form", false)

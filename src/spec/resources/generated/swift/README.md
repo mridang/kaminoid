@@ -850,12 +850,6 @@ func createAdoptionOrReport(client: Client, adoption: Adoption, options: CreateA
         print("Server error: \(error)")
     } catch let error as ApiException {
         print("API error: \(error)")
-    } catch let error as SerializationException {
-        print("Body could not be encoded or decoded: \(error)")
-    } catch let error as OAuth2ServerException {
-        print("Token request refused with status \(error.statusCode): \(error)")
-    } catch let error as OAuth2TokenException {
-        print("Unusable token response: \(error)")
     } catch let error as OpenAPIException {
         print("SDK error: \(error)")
     }

@@ -37,6 +37,7 @@ from urllib.parse import quote, quote_plus, urlencode, urlsplit, urlunsplit
 
 from pydantic import BaseModel
 
+from .._types import resolve_exact_numbers
 from ..api_client import ApiClient, StreamingApiClient
 from ..clock import clock_of
 from ..api_http_response import ApiHttpResponse
@@ -163,14 +164,16 @@ _REQUEST_METHODS = frozenset(
 
 
 def _present_query(query: Mapping[str, Any]) -> Dict[str, Any]:
-    """The query values by name without the absent ones: a ``None`` value, or a ``None`` item of a list."""
-    present: Dict[str, Any] = {}
-    for key, value in query.items():
-        if isinstance(value, (list, tuple)):
-            present[key] = [item for item in value if item is not None]
-        elif value is not None:
-            present[key] = value
-    return present
+    """The query values by name without the absent ones: a ``None`` value, or a ``None`` item of a list.
+
+    Raises:
+        SerializationException: If a value or an item is an object, or an item is a list.
+    """
+    values = {
+        key: ValueSerializer.untyped_query_value(key, value)
+        for key, value in query.items()
+    }
+    return {key: value for key, value in values.items() if value is not None}
 
 
 def _append_query(url: str, query: Optional[str]) -> str:
@@ -184,15 +187,19 @@ def _append_query(url: str, query: Optional[str]) -> str:
 
 
 def _raw_json(value: Any) -> str:
-    """The compact JSON text of an untyped value, a mapping keeping the order it was written in."""
+    """The compact JSON text of an untyped value, a mapping keeping the order it was written in.
+
+    A value JSON has no type for, such as a date or a duration, is written as in a documented body.
+    """
     try:
-        return json.dumps(
+        text = json.dumps(
             value,
-            default=str,
+            default=ObjectSerializer._sanitize_for_serialization,
             ensure_ascii=False,
             allow_nan=False,
             separators=(",", ":"),
         )
+        return resolve_exact_numbers(text)
     except (TypeError, ValueError) as error:
         raise SerializationException(
             f"Failed to serialize object to JSON: {error}", error
@@ -1153,9 +1160,11 @@ class BaseApi:
                 serialized_body = binary_part if binary_part is not None else body
             else:
                 serialized_body = body
-        elif content_type == "text/plain":
+        elif self._is_text_body(content_type, body):
             # The shared stringify writes a bool as `true` and a date and a number in their canonical form.
-            serialized_body = ObjectSerializer.stringify(body)
+            serialized_body = ObjectSerializer.stringify(
+                getattr(body, "actual_instance", body)
+            )
         elif content_type == "application/x-www-form-urlencoded":
             # Build a (key, value) pair list so array values become
             # repeated keys (`tags=a&tags=b`) rather than a single
@@ -1487,7 +1496,8 @@ class BaseApi:
                 An absolute URL gets the credential of the client only when its scheme,
                 host and port are those of the base URL or of one of ``credential_origins``.
             query: Query values, each a string, number, boolean or a list of those; a
-                ``None`` value is left out and a list repeats its key.
+                ``None`` value is left out and a list repeats its key. An object or a
+                nested list is refused.
             headers: Headers that win over the default headers.
             body: Any JSON value, sent as JSON with ``Content-Type: application/json``
                 unless ``headers`` names its own content type; ``None`` sends no body.
@@ -1500,6 +1510,7 @@ class BaseApi:
 
         Raises:
             ValueError: If the method or the path is not accepted.
+            SerializationException: If the query holds an object or a nested list.
             ApiException: The typed error of the status of a non-2xx answer.
         """
         verb = method.upper() if isinstance(method, str) else ""
@@ -2166,6 +2177,16 @@ class BaseApi:
         """Names the operation as Class.operationId for error text."""
         class_name = type(self).__name__
         return f"{class_name}.{operation_name}" if operation_name else class_name
+
+    @staticmethod
+    def _is_text_body(content_type: Optional[str], body: Any) -> bool:
+        """Whether a body is sent as its text: any text/* type, whatever its casing and parameters.
+
+        An object or a list has no text of its own, so it stays JSON.
+        """
+        if content_type is None or not content_type.strip().lower().startswith("text/"):
+            return False
+        return not ValueSerializer.is_nested(getattr(body, "actual_instance", body))
 
     @staticmethod
     def _is_text_media_type(media_type: str) -> bool:

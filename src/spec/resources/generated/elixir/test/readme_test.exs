@@ -300,9 +300,10 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  defp error_handling_fence do
-    [_, rest] = String.split(File.read!("SKILLS.md"), "\n## Error Handling\n", parts: 2)
-    [section | _] = String.split(rest, "\n## ", parts: 2)
+  defp error_handling_fence(name \\ "SKILLS.md", heading \\ "## Error Handling") do
+    [level | _] = String.split(heading, " ", parts: 2)
+    [_, rest] = String.split(File.read!(name), "\n#{heading}\n", parts: 2)
+    [section | _] = String.split(rest, "\n#{level} ", parts: 2)
     [_, body] = Regex.run(~r/^```elixir file\n(.*?)^```/ms, section)
     body
   end
@@ -351,26 +352,33 @@ defmodule PetstoreClient.ReadmeTest do
   end
 
   test "the error handling example has five arms and ends with the root error" do
-    example = error_handling_fence()
-    labels = ["Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "]
+    examples = [error_handling_fence(), error_handling_fence("README.md", "### Errors")]
 
-    for label <- labels do
-      assert length(String.split(example, label)) == 2, "#{label} occurs exactly once"
+    for example <- examples do
+      labels = ["Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "]
+
+      for label <- labels do
+        assert length(String.split(example, label)) == 2, "#{label} occurs exactly once"
+      end
+
+      positions = Enum.map(labels, fn label -> elem(:binary.match(example, label), 0) end)
+      assert positions == Enum.sort(positions)
+
+      for old_arm <- ["SerializationException", "OAuth2ServerException", "OAuth2TokenException"] do
+        refute example =~ old_arm
+      end
+
+      arms =
+        Regex.scan(~r/^      (\{:(?:ok|error),[^\n]*) ->$/m, example)
+        |> Enum.map(fn [_, arm] -> arm end)
+
+      assert List.last(arms) == "{:error, e}"
+      assert example =~ "PetstoreClient.Errors.OpenAPIException.open_api_error?(e)"
+
+      # What is no SDK error goes on to the caller and has no arm that prints it.
+      assert example =~ ~r/true ->\s+raise e$/m
+      refute example =~ ~s("Error: )
     end
-
-    positions = Enum.map(labels, fn label -> elem(:binary.match(example, label), 0) end)
-    assert positions == Enum.sort(positions)
-
-    for old_arm <- ["SerializationException", "OAuth2ServerException", "OAuth2TokenException"] do
-      refute example =~ old_arm
-    end
-
-    arms =
-      Regex.scan(~r/^      (\{:(?:ok|error),[^\n]*) ->$/m, example)
-      |> Enum.map(fn [_, arm] -> arm end)
-
-    assert List.last(arms) == "{:error, e}"
-    assert example =~ "PetstoreClient.Errors.OpenAPIException.open_api_error?(e)"
   end
 
   test "the error handling example leaves no undefined variable." do

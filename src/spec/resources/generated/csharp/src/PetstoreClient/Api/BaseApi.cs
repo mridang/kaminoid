@@ -1374,12 +1374,18 @@ public abstract class BaseApi
         }
 
         /* A credential in the query is part of the URL, so each retry asks for it again and is sent to
-           the URL that holds the new value. Only the transport of the SDK takes another URL for a retry. */
+           the URL that holds the new value. The transport asks for that URL before it asks for the
+           headers, so a header that signs the URL signs the new one, and a transport that does not
+           ask keeps both the first URL and its signature. */
         IAuthenticator? queryAuth = effectiveAuth;
         Dictionary<string, string> authQuery = queryAuth?.GetQueryParams() ?? [];
         url = UrlWith(authQuery);
-        Func<Uri>? refreshUrl =
-            authQuery.Count > 0 && ApiClient is DefaultApiClient ? () => ToRequestUri(url) : null;
+        Uri RetryUrl()
+        {
+            url = UrlWith(queryAuth?.GetQueryParams() ?? []);
+            return ToRequestUri(url);
+        }
+        Func<Uri>? refreshUrl = authQuery.Count > 0 ? RetryUrl : null;
 
         /* Every multipart/* body (form-data, mixed, ...) is a form-style
            Dictionary sent as parts. Only multipart/form-data leaves the
@@ -1563,10 +1569,6 @@ public abstract class BaseApi
         global::System.Threading.Tasks.Task<Dictionary<string, string>> BuildRetryHeadersAsync()
         {
             attempt++;
-            if (refreshUrl is not null && queryAuth is not null)
-            {
-                url = UrlWith(queryAuth.GetQueryParams());
-            }
             return BuildHeadersAsync(false);
         }
 
@@ -1634,9 +1636,12 @@ public abstract class BaseApi
                     requestBody = body;
                 }
                 else if (
-                    string.Equals(contentType, "text/plain", StringComparison.OrdinalIgnoreCase)
+                    contentType.TrimStart().StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+                    && !ValueSerializer.IsNested(body)
                 )
                 {
+                    /* Every text type, whatever its casing and parameters, takes the value as its text
+                       and not as a JSON string. An object or a list has no text and stays JSON. */
                     requestBody = ObjectSerializer.Stringify(body);
                 }
                 else if (
@@ -2399,26 +2404,6 @@ public abstract class BaseApi
     {
         try
         {
-            if (refreshUrl is not null && apiClient is DefaultApiClient transport)
-            {
-                return await transport
-                    .SendCallAsync(
-                        method,
-                        requestUri,
-                        headers,
-                        requestBody,
-                        omitHeaders,
-                        refreshHeaders,
-                        refreshUrl,
-                        timeout,
-                        maxRetries,
-                        onRetry,
-                        plainBody,
-                        shouldRetry,
-                        cancellationToken
-                    )
-                    .ConfigureAwait(false);
-            }
             return await apiClient
                 .SendRequestAsync(
                     method,
@@ -2433,6 +2418,7 @@ public abstract class BaseApi
                     onRetry,
                     plainBody,
                     shouldRetry,
+                    refreshUrl,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -2491,27 +2477,6 @@ public abstract class BaseApi
     {
         try
         {
-            if (refreshUrl is not null && apiClient is DefaultApiClient transport)
-            {
-                return await transport
-                    .OpenCallAsync(
-                        method,
-                        requestUri,
-                        headers,
-                        requestBody,
-                        omitHeaders,
-                        refreshHeaders,
-                        refreshUrl,
-                        timeout,
-                        maxRetries,
-                        idleTimeout,
-                        onRetry,
-                        plainBody,
-                        shouldRetry,
-                        cancellationToken
-                    )
-                    .ConfigureAwait(false);
-            }
             return await apiClient
                 .SendStreamingAsync(
                     method,
@@ -2526,6 +2491,7 @@ public abstract class BaseApi
                     onRetry,
                     plainBody,
                     shouldRetry,
+                    refreshUrl,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -2810,6 +2776,7 @@ public abstract class BaseApi
     /// <summary>
     /// The query values by name without the absent ones: a null value, or a null item of a list.
     /// </summary>
+    /// <exception cref="SerializationException">When a value is an object, or an item of a list is an object or a list (D47).</exception>
     private protected static Dictionary<string, object?> PresentQuery(
         IEnumerable<KeyValuePair<string, object?>> query
     )
@@ -2817,34 +2784,13 @@ public abstract class BaseApi
         Dictionary<string, object?> present = [];
         foreach (KeyValuePair<string, object?> entry in query)
         {
-            object? value = QueryValue(entry.Value);
+            object? value = ValueSerializer.QueryValue(entry.Key, entry.Value);
             if (value is not null)
             {
                 present[entry.Key] = value;
             }
         }
         return present;
-    }
-
-    private static object? QueryValue(object? value)
-    {
-        if (value is null)
-        {
-            return null;
-        }
-        if (value is System.Collections.IEnumerable items && !ObjectSerializer.IsScalar(value))
-        {
-            List<string> texts = [];
-            foreach (object? item in items)
-            {
-                if (item is not null)
-                {
-                    texts.Add(ObjectSerializer.Stringify(item));
-                }
-            }
-            return texts;
-        }
-        return ObjectSerializer.Stringify(value);
     }
 
     private static string BuildQueryString(Dictionary<string, object?> queryParams)

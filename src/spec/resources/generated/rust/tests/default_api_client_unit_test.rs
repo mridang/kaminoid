@@ -2450,6 +2450,121 @@ async fn a_compressed_body_is_decoded_the_same_whether_it_is_read_buffered_or_st
     }
 }
 
+/// Starts a server that answers every request with `body` under `encoding`.
+fn encoded_answers(encoding: &str, body: Vec<u8>) -> RawServer {
+    let encoding = format!("Content-Encoding: {encoding}");
+    let length = format!("Content-Length: {}", body.len());
+    RawServer::serve(move |conn| {
+        let _ = conn.head(
+            200,
+            &[
+                "Content-Type: application/json",
+                encoding.as_str(),
+                length.as_str(),
+            ],
+        );
+        let _ = conn.write(&body);
+    })
+}
+
+/// The connection delivers every byte it promised, but the compressed data stops before its end.
+#[tokio::test]
+async fn a_streamed_compressed_body_that_stops_inside_its_compressed_data_raises_a_network_error() {
+    let transport = |limit| {
+        TransportOptionsBuilder::new()
+            .max_retries(0)
+            .max_response_bytes(limit)
+            .build()
+            .expect("valid transport options")
+    };
+    for encoding in ["gzip", "deflate", "br", "zstd"] {
+        let whole = compress_payload(encoding);
+        let mut cuts = vec![
+            whole[..1].to_vec(),
+            whole[..whole.len() / 2].to_vec(),
+            whole[..whole.len() - 1].to_vec(),
+        ];
+        if encoding == "gzip" || encoding == "zstd" {
+            /* A second member or frame that stops within its first bytes, or within its data. */
+            cuts.push([&whole[..], &whole[..3]].concat());
+            cuts.push([&whole[..], &whole[..whole.len() / 2]].concat());
+        }
+        for cut in cuts {
+            let label = format!("{encoding} cut to {} of {} bytes", cut.len(), whole.len());
+            let server = encoded_answers(encoding, cut);
+            let url = server.url("/items");
+
+            let opened = open_stream(&DefaultApiClient::new(Some(transport(None))), &url).await;
+            let streamed = byte_stream_of(opened).read_all().await.expect_err(&label);
+            let failure = streamed
+                .downcast_ref::<StreamException>()
+                .unwrap_or_else(|| panic!("{label}: expected a StreamException, got: {streamed}"));
+            assert_eq!(
+                0,
+                failure.network_error().api_error().status_code(),
+                "{label}"
+            );
+
+            for limit in [None, Some(1_000_000)] {
+                let buffered = DefaultApiClient::new(Some(transport(limit)))
+                    .send_request("GET", &url, &HashMap::new(), None)
+                    .await
+                    .expect_err(&label);
+                let failure = buffered
+                    .downcast_ref::<NetworkException>()
+                    .unwrap_or_else(|| {
+                        panic!("{label}: expected a NetworkException, got: {buffered}")
+                    });
+                assert_eq!(0, failure.api_error().status_code(), "{label}");
+            }
+        }
+    }
+}
+
+/// A zstd body is a sequence of frames, and a skippable frame (RFC 8878) holds no content.
+#[tokio::test]
+async fn a_zstd_body_of_several_frames_and_skippable_frames_is_decoded_to_the_content_of_all() {
+    let lowest = [0x50, 0x2A, 0x4D, 0x18, 3, 0, 0, 0, 1, 2, 3];
+    let highest = [0x5F, 0x2A, 0x4D, 0x18, 0, 0, 0, 0];
+    let frame = |content: &[u8]| zstd::bulk::compress(content, 0).expect("the frame is written");
+    /* A frame of several blocks, whose header does not hold the size of the content. */
+    let blocks =
+        zstd::stream::encode_all("a".repeat(300_000).as_bytes(), 0).expect("the frame is written");
+    let body = [
+        &lowest[..],
+        &frame(b"first "),
+        &highest,
+        &frame(b"second"),
+        &blocks,
+        &lowest,
+    ]
+    .concat();
+    let expected = format!("first second{}", "a".repeat(300_000));
+    let server = encoded_answers("zstd", body);
+    let url = server.url("/items");
+
+    for limit in [None, Some(400_000)] {
+        let transport = TransportOptionsBuilder::new()
+            .max_response_bytes(limit)
+            .build()
+            .expect("valid transport options");
+        let buffered = DefaultApiClient::new(Some(transport))
+            .send_request("GET", &url, &HashMap::new(), None)
+            .await
+            .expect("the buffered call succeeds");
+        assert_eq!(expected, buffered.body());
+    }
+    let mut stream = byte_stream_of(open_stream(&DefaultApiClient::new(None), &url).await);
+    assert_eq!(
+        expected.as_bytes(),
+        stream
+            .read_all()
+            .await
+            .expect("the streamed call succeeds")
+            .as_ref() as &[u8]
+    );
+}
+
 /// `Content-Encoding: identity` is no transformation: the body is passed
 /// through as it came and the header stays on the returned headers (F1135).
 #[tokio::test]

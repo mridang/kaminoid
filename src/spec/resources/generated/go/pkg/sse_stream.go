@@ -359,7 +359,8 @@ func reconnectWait(attempt int, base time.Duration, serverRetry *int64, retryAft
 }
 
 // pause waits d on the clock, ending early with the cancellation error when the
-// call context is cancelled and quietly when the stream is closed.
+// call context is cancelled, with the timeout error when its deadline passes and
+// quietly when the stream is closed.
 func (s *SseStream[T]) pause(d time.Duration) error {
 	if d <= 0 {
 		return nil
@@ -374,7 +375,12 @@ func (s *SseStream[T]) pause(d time.Duration) error {
 		}
 	}()
 	if err := s.clock.Sleep(ctx, d); err != nil && s.ctx.Err() != nil {
-		return fmt.Errorf("the call was cancelled: %w", s.ctx.Err())
+		if errors.Is(s.ctx.Err(), context.Canceled) {
+			return fmt.Errorf("the call was cancelled: %w", context.Canceled)
+		}
+		expired := errors_pkg.NewNetworkTimeoutException("The call timed out while waiting to reconnect the event stream", s.ctx.Err())
+		attachRequestContext(expired, s.method, s.path)
+		return expired
 	}
 	return nil
 }

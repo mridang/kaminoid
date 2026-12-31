@@ -477,6 +477,7 @@ Every error the SDK raises derives from `OpenAPIException` (unchecked). Catch it
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 ```java file
 import com.example.petstore.Client;

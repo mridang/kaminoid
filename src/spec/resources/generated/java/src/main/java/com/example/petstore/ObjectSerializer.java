@@ -406,6 +406,15 @@ public final class ObjectSerializer {
       }
       return e.name();
     }
+    if (!(value instanceof CharSequence || value instanceof Number)) {
+      try {
+        /* A union is written as the value it holds, never as its own toString. */
+        java.lang.reflect.Method held = value.getClass().getMethod("getActualInstance");
+        return stringify(held.invoke(value));
+      } catch (ReflectiveOperationException ignored) {
+        /* Not a generated union; fall back to the text below. */
+      }
+    }
     return String.valueOf(value);
   }
 

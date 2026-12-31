@@ -54,7 +54,10 @@ module Petstore::Client
       # A uniqueItems array parameter is a Set; it expands exactly like an
       # array, in the Set's iteration order.
       value = value.to_a if value.is_a?(Set)
-      return serialize_array(value, location, collection_format) if value.is_a?(Array)
+      if value.is_a?(Array)
+        value.each_with_index { |item, index| refuse_nested('value', index, item) }
+        return serialize_array(value, location, collection_format)
+      end
 
       str_val = ObjectSerializer.stringify(value)
 
@@ -542,12 +545,60 @@ module Petstore::Client
     #
     # @raise [Errors::SerializationException] naming the parameter and the item
     def self.refuse_nested(param_name, key, item)
-      return unless item.is_a?(Hash) || item.is_a?(Array) || item.is_a?(Set) ||
-                    item.respond_to?(:anyof_matched_instances) || item.class.const_defined?(:ATTRIBUTE_MAP)
+      return unless nested?(item)
 
       raise ::Petstore::Client::Errors::SerializationException.new(
         "Parameter '#{param_name}' has a nested value under '#{key}', which cannot be written in this style", nil
       )
+    end
+
+    # Whether +value+ is an object or a list, which has no single text form.
+    #
+    # @param value [Object] a value
+    # @return [Boolean] true for a Hash, a list, a generated model or tuple, and a union of objects
+    def self.nested?(value)
+      value.is_a?(Hash) || value.is_a?(Array) || value.is_a?(Set) || value.respond_to?(:anyof_matched_instances) ||
+        value.class.const_defined?(:ATTRIBUTE_MAP) || value.class.const_defined?(:TUPLE_TYPES)
+    end
+
+    # Refuses a query value that no schema describes when it is an object, or a
+    # list that holds an object or a list (D47).
+    #
+    # @param param_name [String] the name of the query parameter
+    # @param value [Object] the value given for it
+    # @raise [Errors::SerializationException] naming the parameter and the first key or the item
+    def self.refuse_query_object(param_name, value)
+      if value.is_a?(Array) || value.is_a?(Set)
+        value.each_with_index { |item, index| refuse_nested(param_name, index, item) }
+      elsif nested?(value)
+        refuse_nested(param_name, object_fields(value)&.keys&.first, value)
+      end
+    end
+
+    # Writes a request body whose schema is a +format: date+, a +format: byte+ or a
+    # decimal that is a string, or a list or a map of them. The value alone does not
+    # tell its format: a DateTime is a Date, bytes are a String and a BigDecimal is
+    # written as a number, so the generated operation names it here. A date is
+    # written without its time, bytes as base64 text and a decimal as the string of
+    # its digits; the bytes sent under a binary media type go on the wire as they are.
+    #
+    # @param body [Object, nil] the body
+    # @param format [String] +date+, +byte+ or +decimal+
+    # @param content_type [String, nil] the media type the body is sent as
+    # @return [Object, nil] the body to serialize, of the same shape
+    def self.formatted_body(body, format, content_type)
+      case body
+      when nil, BodySource then body
+      when Array then body.map { |item| formatted_body(item, format, content_type) }
+      when Set then body.to_set { |item| formatted_body(item, format, content_type) }
+      when Hash then body.transform_values { |item| formatted_body(item, format, content_type) }
+      else
+        return date_only(body) if format == 'date'
+        return ObjectSerializer.apply_format_on_serialize(body, format) if format == 'decimal'
+        return body if content_type == 'application/octet-stream' || content_type&.start_with?('image/')
+
+        ObjectSerializer.encode_byte(body)
+      end
     end
 
     # The text of one object property. A property that is itself an object or

@@ -71,6 +71,7 @@ internal object ValueSerializer {
         }
 
         if (value is Collection<*>) {
+            rejectNestedItems("value", value)
             val items = value.map { serializer.stringify(it) }
 
             if ("query" == location) {
@@ -88,6 +89,11 @@ internal object ValueSerializer {
             if ("header" == location) {
                 return items.joinToString(",")
             }
+        }
+
+        if (value is Map<*, *>) {
+            // Reading the fields refuses one that is an object or a list.
+            serializer.toWireMap("value", value)
         }
 
         val str = serializer.stringify(value)
@@ -707,10 +713,28 @@ internal object ValueSerializer {
         items: Collection<*>,
     ) {
         items.forEachIndexed { index, item ->
-            if (item is Collection<*> || item is Map<*, *> || (item != null && serializer.toWireMap(paramName, item) != null)) {
-                throw SerializationException(
-                    "Parameter '$paramName' has a nested value under '$index', which cannot be written in this style",
-                )
+            if (serializer.containerKey(item) != null) {
+                throw nestedValue(paramName, index.toString())
+            }
+        }
+    }
+
+    private fun nestedValue(
+        paramName: String,
+        key: String,
+    ): SerializationException = SerializationException("Parameter '$paramName' has a nested value under '$key', which cannot be written in this style")
+
+    /**
+     * Refuses an object, and a list that holds an object or a list, as a value of the query [params]:
+     * only a scalar or a list of scalars has a text there. An object is named by its first field.
+     */
+    internal fun rejectNestedQuery(params: Map<String, Any?>) {
+        for ((name, wrapped) in wireEntries(params)) {
+            val value = unwrapFormValue(wrapped)
+            if (value is Collection<*>) {
+                rejectNestedItems(name, value)
+            } else {
+                serializer.containerKey(value)?.let { throw nestedValue(name, it) }
             }
         }
     }

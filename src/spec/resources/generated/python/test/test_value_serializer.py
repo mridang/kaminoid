@@ -1328,3 +1328,17 @@ class TestListItemsThatNoStyleCanWrite:
                     f"Parameter 'filter' has a nested value under '{index}', which cannot be written in this style"
                 )
             assert write(["plain", b"hi", Color.BLUE, datetime.date(2024, 1, 2)])
+        for location in ("path", "query", "header", "form"):
+            for collection_format in ("multi", "csv", "ssv", "tsv", "pipes"):
+                for items, index in lists:
+                    for name, subject in (
+                        ("filter", "Parameter 'filter'"),
+                        ("", "Parameter 'value'"),
+                    ):
+                        with pytest.raises(SerializationException) as refused:
+                            ValueSerializer.serialize(
+                                items, location, "array", collection_format, name
+                            )
+                        assert str(refused.value) == (
+                            f"{subject} has a nested value under '{index}', which cannot be written in this style"
+                        )

@@ -2033,12 +2033,22 @@ async fn a_string_result_is_the_body_text_under_every_non_json_media_type() {
 
 #[tokio::test]
 async fn a_text_body_with_an_unknown_charset_is_decoded_as_utf_8_with_replacement_characters() {
-    let content_type = "text/plain; charset=x-unknown-8";
-    assert_eq!(
-        "\u{FFFD}t\u{FFFD}",
-        text_result(content_type, &[0xE9, 0x74, 0xE9]).await
-    );
-    assert_eq!("\u{e9}", text_result(content_type, &[0xC3, 0xA9]).await);
+    /* The second label is registered but has no decoder. */
+    for content_type in [
+        "text/plain; charset=x-unknown-8",
+        "text/plain; charset=iso-2022-kr",
+    ] {
+        assert_eq!(
+            "\u{FFFD}t\u{FFFD}",
+            text_result(content_type, &[0xE9, 0x74, 0xE9]).await,
+            "{content_type}"
+        );
+        assert_eq!(
+            "\u{e9}",
+            text_result(content_type, &[0xC3, 0xA9]).await,
+            "{content_type}"
+        );
+    }
 }
 
 #[tokio::test]

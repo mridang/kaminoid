@@ -727,7 +727,7 @@ describe Petstore::Client::Api::PetApi do
   describe '#add_pet_photos' do
     it 'a null required form field raises an argument error naming the field' do
       options = Petstore::Client::Api::Options::AddPetPhotosOptions.new(
-        files: nil, metadata: Petstore::Client::Models::PhotoMetadata.new
+        files: nil, metadata: Petstore::Client::Models::PhotoMetadata.new # steep:ignore ArgumentTypeMismatch
       )
 
       error = assert_raises(ArgumentError) { @api.add_pet_photos(1, options) }
@@ -1527,7 +1527,7 @@ describe Petstore::Client::Api::PetApi do
 
     it 'an operation refuses an option it cannot apply rather than ignoring it' do
       err = assert_raises(ArgumentError) do
-        Petstore::Client::Api::Options::UpdatePetOptions.new(server: 'http://other.example.com')
+        Petstore::Client::Api::Options::UpdatePetOptions.new(server: 'http://other.example.com') # steep:ignore UnexpectedKeywordArgument
       end
       _(err.message).must_equal 'unknown keyword: :server'
     end

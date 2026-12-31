@@ -35,7 +35,9 @@ import 'object_serializer.dart';
 ///     "pipes", or "multi"
 ///
 /// Returns the serialized string, a list of strings (for the "multi" format),
-/// or null to omit the parameter.
+/// or null to omit the parameter. Throws a [SerializationException] when an item
+/// of a list is itself an object or a list; the parameter has no name here, so
+/// the message calls it `value`.
 Object? serializeValue(
   Object? value,
   String location,
@@ -46,6 +48,7 @@ Object? serializeValue(
     return _serializeNil(location);
   }
 
+  _refuseNestedItems('value', value);
   final items = _toStringList(value);
   if (items != null) {
     return _serializeArray(items, location, collectionFormat);
@@ -567,10 +570,7 @@ Map<String, String> _flatProperties(
     final v = entry.value;
     if (v == null) continue;
     if (v is Iterable<Object?> || parameterObject(v) != null) {
-      throw SerializationException(
-        "Parameter '$paramName' has a nested value under '${entry.key}', which "
-        'cannot be written in this style',
-      );
+      throw _nestedValue(paramName, entry.key);
     }
     pairs[entry.key] = stringify(v);
   }
@@ -585,12 +585,39 @@ void _refuseNestedItems(String paramName, Object? value) {
   for (final (index, item) in value.indexed) {
     if ((item is Iterable<Object?> && item is! Uint8List) ||
         parameterObject(item) != null) {
-      throw SerializationException(
-        "Parameter '$paramName' has a nested value under '$index', which "
-        'cannot be written in this style',
-      );
+      throw _nestedValue(paramName, '$index');
     }
   }
+}
+
+/// The refusal of the object or list that the parameter [paramName] holds under
+/// [key].
+SerializationException _nestedValue(String paramName, String key) =>
+    SerializationException(
+      "Parameter '$paramName' has a nested value under '$key', which "
+      'cannot be written in this style',
+    );
+
+/// The value of the untyped query parameter [name] as text, or as a list of
+/// texts for a list or a set, without its null items; null for a null value.
+///
+/// Throws a [SerializationException] for an object, which names its first key,
+/// and for a list with an item that is an object or a list: a query has no text
+/// for one.
+Object? untypedQueryValue(String name, Object? value) {
+  if (value == null) return null;
+  final properties = parameterObject(value);
+  if (properties != null) {
+    throw _nestedValue(name, properties.keys.firstOrNull ?? '');
+  }
+  if (value is Iterable<Object?> && value is! Uint8List) {
+    _refuseNestedItems(name, value);
+    return <String>[
+      for (final item in value)
+        if (item != null) stringify(item),
+    ];
+  }
+  return stringify(value);
 }
 
 List<(String, String)> _entriesOf(Map<String, String> pairs) => [
@@ -829,10 +856,7 @@ Map<String, Object> serializeQueryString(
     if (item == null || (item is Iterable<Object?> && item.isEmpty)) continue;
     String text(Object? part) {
       if (part is Map<Object?, Object?> || part is Iterable<Object?>) {
-        throw SerializationException(
-          "Parameter '$paramName' has a nested value under '$name', which "
-          'cannot be written in this style',
-        );
+        throw _nestedValue(paramName, name);
       }
       return stringify(part);
     }
@@ -873,6 +897,31 @@ String stringifyDate(DateTime value) {
 /// full date-times. Returns null for a null list.
 List<String>? stringifyDates(List<DateTime>? values) =>
     values?.map(stringifyDate).toList();
+
+/// Writes a request body whose schema is a `format: date`, or a list or map of
+/// them, with each date as YYYY-MM-DD (see [stringifyDate]). A null stays null.
+Object? datesOfBody(Object? body) => _leavesOfBody(
+  body,
+  (leaf) => leaf is DateTime ? stringifyDate(leaf) : leaf,
+);
+
+/// Writes a request body whose schema is a `type: string` with `format:
+/// decimal`, or a list or map of them, with each decimal as its text, so it
+/// is sent as a JSON string and never as a number. A null stays null.
+Object? decimalTextsOfBody(Object? body) =>
+    _leavesOfBody(body, (leaf) => leaf is Decimal ? decimalText(leaf) : leaf);
+
+/// A copy of [body] with every value of its lists and maps, at any depth,
+/// written by [write].
+Object? _leavesOfBody(Object? body, Object? Function(Object? leaf) write) {
+  if (body is Iterable<Object?>) {
+    return [for (final item in body) _leavesOfBody(item, write)];
+  }
+  if (body is Map<String, Object?>) {
+    return body.map((key, value) => MapEntry(key, _leavesOfBody(value, write)));
+  }
+  return write(body);
+}
 
 Object? _serializeNil(String location) {
   if (location == 'query') return null;

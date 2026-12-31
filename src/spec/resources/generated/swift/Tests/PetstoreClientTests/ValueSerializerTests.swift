@@ -838,6 +838,28 @@ import Testing
       /* An item that is written as one scalar stays legal. */
       #expect(!(try write([Data([1]), "plain", nil, 1.5]).isEmpty), "\(name)")
     }
+    /* The writer that takes no style is not told the name of the parameter and calls it value. */
+    let unstyled = [
+      ("query", ""), ("query", "multi"), ("query", "ssv"), ("query", "pipes"), ("path", ""),
+      ("header", ""),
+    ]
+    let nested: [(Any, String)] =
+      lists.map { ($0.0 as Any, "\($0.1)") } + [
+        (["key": ["inner"]], "key"), (["key": ["inner": "value"]], "key"),
+      ]
+    for (location, format) in unstyled {
+      for (value, key) in nested {
+        let refused = #expect(throws: SerializationException.self, "\(location) \(format)") {
+          _ = try ValueSerializer.headerValue(
+            try ValueSerializer.serializeValue(
+              value, location: location, schemaType: "array", collectionFormat: format))
+        }
+        #expect(
+          refused?.message
+            == "Parameter 'value' has a nested value under '\(key)', which cannot be written in this style"
+        )
+      }
+    }
     #expect(throws: SerializationException.self) {
       _ = try ValueSerializer.pathSegment(
         "filter",

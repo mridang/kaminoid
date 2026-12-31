@@ -29,6 +29,7 @@ from petstore_client.call_hook import CallInfo, CallObserver
 from petstore_client.errors import (
     NetworkTimeoutException,
     NotFoundException,
+    SerializationException,
     ServiceUnavailableException,
 )
 from petstore_client.request_options import RequestOptions
@@ -1429,6 +1430,28 @@ class TestRequest:
             "/x?version=3&tenant=one",
             "/y?tenant=one&version=2",
         ]
+
+    async def test_an_object_in_the_query_of_a_request_is_refused_before_anything_is_sent(
+        self, mount: Any
+    ) -> None:
+        server = _Answering(mount)
+        refused: List[Tuple[Any, str]] = [
+            ({"key": "value"}, "key"),
+            (["plain", {"key": "value"}], "1"),
+            ([["inner"]], "0"),
+            ([None, ("inner",)], "1"),
+        ]
+        for value, key in refused:
+            query = {"filter": value}
+            expected = f"Parameter 'filter' has a nested value under '{key}', which cannot be written in this style"
+            with pytest.raises(SerializationException) as given:
+                await self._client(server).request("GET", "/items", query)
+            with pytest.raises(SerializationException) as preset:
+                await self._client(server, default_query_params=query).request(
+                    "GET", "/items"
+                )
+            assert (str(given.value), str(preset.value)) == (expected, expected)
+        assert server.requests == []
 
     async def test_the_url_template_of_a_request_keeps_the_query_written_in_its_path(
         self, mount: Any

@@ -1844,7 +1844,6 @@ class MetadataTest {
         val libraries =
             listOf(
                 "io.ktor.client.engine.okhttp." to "io.ktor:ktor-client-okhttp",
-                "io.ktor.client.engine.cio." to "io.ktor:ktor-client-cio",
                 "io.ktor.http." to "io.ktor:ktor-http",
                 "io.ktor." to "io.ktor:ktor-client-core",
                 "kotlinx.serialization." to "org.jetbrains.kotlinx:kotlinx-serialization-json",

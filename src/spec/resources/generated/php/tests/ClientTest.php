@@ -1504,6 +1504,40 @@ test('the request method sends an absolute URL as it is, and a path with a query
     expect(explode(' ', $server->heads()[1])[1])->toBe('/p?a=1&b=2');
 });
 
+test('an object in the query of a request is refused before anything is sent', function (): void {
+    $server = requestEchoServer();
+    $authenticator = new BearerAuthenticator($server->url(''), 'test-token');
+    $client = new Client($authenticator);
+    foreach (
+        [
+        ['key', ['key' => 'value']],
+        ['key', (object) ['key' => 'value']],
+        ['key', new \Ds\Map(['key' => 'value'])],
+        ['1', ['plain', ['key' => 'value']]],
+        ['0', [['inner']]],
+        ['1', new \Ds\Vector(['plain', new \Ds\Vector(['inner'])])],
+        ] as [$key, $value]
+    ) {
+        $refused = static function (\Exception $e) use ($key): void {
+            expect($e::class)->toBe(\PetstoreClient\Errors\SerializationException::class);
+            expect($e->getMessage())
+                ->toBe("Parameter 'filter' has a nested value under '$key', which cannot be written in this style");
+        };
+        expect(fn (): mixed => $client->request('GET', '/items', ['filter' => $value]))->toThrow($refused);
+        $defaults = new Client($authenticator, defaultQueryParams: ['filter' => $value]);
+        expect(fn (): mixed => $defaults->request('GET', '/items'))->toThrow($refused);
+    }
+    expect($server->hits())->toBe(0);
+
+    $client->request('GET', '/items', ['filter' => ['a', null, 'b'], 'size' => 2, 'none' => null]);
+    expect(explode(' ', $server->heads()[0])[1])->toBe('/items?filter=a&filter=b&size=2');
+
+    /* A duration is an object in PHP and one value in a query. */
+    $duration = new \DateInterval('PT1M30S');
+    $client->request('GET', '/items', ['filter' => [$duration], 'size' => $duration]);
+    expect(explode(' ', $server->heads()[1])[1])->toBe('/items?filter=90s&size=90s');
+});
+
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information', function (): void {
     $server = requestEchoServer();

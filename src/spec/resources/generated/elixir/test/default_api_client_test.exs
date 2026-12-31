@@ -181,6 +181,9 @@ defmodule PetstoreClient.DefaultApiClientTest do
       end
 
     assert err.status_code == 0
+    # The text of the alert is folded, so it is compared without its white space.
+    assert %Req.TransportError{reason: {:tls_alert, {:handshake_failure, text}}} = err.cause
+    assert text |> to_string() |> String.replace(~r/\s/, "") =~ "hostname_check_failed"
   end
 
   test "a self signed endpoint is reached when certificate verification is off and rejected when on" do

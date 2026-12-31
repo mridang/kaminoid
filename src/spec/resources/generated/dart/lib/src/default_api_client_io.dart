@@ -14,6 +14,7 @@ import 'dart:io' as io;
 import 'dart:math' show min;
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:http2/transport.dart' as h2;
@@ -21,6 +22,7 @@ import 'package:http2/transport.dart' as h2;
 import 'abstract_api_client.dart';
 import 'clock.dart';
 import 'errors/api_exception.dart';
+import 'errors/network_exception.dart';
 import 'errors/response_too_large_exception.dart';
 import 'transport_options.dart';
 import 'value_serializer.dart' show proxyAddress;
@@ -85,15 +87,33 @@ class DefaultApiClient extends AbstractApiClient {
         return body;
       case 'gzip':
       case 'x-gzip':
-        return gzip.decoder.bind(body);
       case 'deflate':
-        return zlib.decoder.bind(body);
+        return _inflated(body, contentEncoding);
       default:
         throw ApiException(
           statusCode: 0,
           message: "Unsupported Content-Encoding '$contentEncoding'",
         );
     }
+  }
+
+  /// The decoded bytes of [body] as they arrive. A body of no bytes is empty.
+  static Stream<List<int>> _inflated(Stream<List<int>> body, String encoding) {
+    _BodyInflater? inflater;
+    return StreamTransformer<List<int>, List<int>>.fromHandlers(
+      handleData: (chunk, sink) {
+        if (chunk.isEmpty) return;
+        (inflater ??= _BodyInflater(encoding, sink)).add(chunk);
+      },
+      handleDone: (sink) {
+        try {
+          inflater?.close();
+        } catch (e, trace) {
+          sink.addError(e, trace);
+        }
+        sink.close();
+      },
+    ).bind(body);
   }
 
   /// Compresses a request body with the dart:io codec.
@@ -239,12 +259,13 @@ class DefaultApiClient extends AbstractApiClient {
         : _NegotiatingClient(http1, options, context);
   }
 
-  /// Decompresses [bytes] according to [contentEncoding] using dart:io's
-  /// [GZipCodec] and [ZLibDecoder]. An empty body passes through unchanged for
+  /// Decompresses [bytes] according to [contentEncoding] with
+  /// [_BodyInflater]. An empty body passes through unchanged for
   /// ANY encoding (a legitimate 204/304/HEAD or empty 200 carries nothing to
   /// decompress — matching java/kotlin/python/ruby/php/rust). An empty or
   /// `identity` encoding passes the bytes through; `gzip`/`deflate` are decoded
-  /// (a non-empty body that fails to decode surfaces a typed [ApiException]);
+  /// (a non-empty body that fails to decode surfaces a typed [ApiException], and
+  /// one that stops inside its compressed data a [NetworkException]);
   /// any other encoding (`br`, `zstd`, or an unrecognised coding) raises a typed
   /// [ApiException] rather than returning still-encoded bytes, matching the
   /// canonical Java/Go/Ruby/PHP decompressors.
@@ -252,8 +273,8 @@ class DefaultApiClient extends AbstractApiClient {
   Uint8List decompressBytes(Uint8List bytes, String contentEncoding) =>
       _decompress(bytes, contentEncoding, null);
 
-  /// Inflates `gzip` and `deflate` through a chunked decoder whose output is
-  /// counted, so decoding stops as soon as it passes [maxBytes] and raises
+  /// Inflates `gzip` and `deflate` piece by piece into a sink that counts the
+  /// output, so decoding stops as soon as it passes [maxBytes] and raises
   /// [ResponseTooLargeException] instead of inflating the whole body.
   @override
   Uint8List decompressBytesWithin(
@@ -273,35 +294,24 @@ class DefaultApiClient extends AbstractApiClient {
         return bytes;
       case 'gzip':
       case 'x-gzip':
-        try {
-          if (maxBytes != null) {
-            return _inflateCapped(GZipCodec().decoder, bytes, maxBytes);
-          }
-          return Uint8List.fromList(GZipCodec().decode(bytes));
-        } on ResponseTooLargeException {
-          rethrow;
-        } catch (e) {
-          throw ApiException(
-            statusCode: 0,
-            message: 'Failed to decompress gzip response body: $e',
-            cause: e,
-          );
-        }
       case 'deflate':
+        final output = _CappedSink(maxBytes);
         try {
-          if (maxBytes != null) {
-            return _inflateCapped(ZLibDecoder(), bytes, maxBytes);
-          }
-          return Uint8List.fromList(ZLibDecoder().convert(bytes));
-        } on ResponseTooLargeException {
+          _BodyInflater(contentEncoding, output)
+            ..add(bytes)
+            ..close();
+        } on ApiException {
           rethrow;
+        } on HttpException catch (e) {
+          throw NetworkException(message: e.message, cause: e);
         } catch (e) {
           throw ApiException(
             statusCode: 0,
-            message: 'Failed to decompress deflate response body: $e',
+            message: 'Failed to decompress $contentEncoding response body: $e',
             cause: e,
           );
         }
+        return output.takeBytes();
       case 'identity':
         return bytes;
       default:
@@ -313,21 +323,6 @@ class DefaultApiClient extends AbstractApiClient {
           message: "Unsupported Content-Encoding '$contentEncoding'",
         );
     }
-  }
-
-  /// Inflates [bytes] with [decoder] chunk by chunk into a sink that counts
-  /// the output and throws [ResponseTooLargeException] once it passes
-  /// [maxBytes], so at most one decoder chunk past the limit is ever produced.
-  static Uint8List _inflateCapped(
-    Converter<List<int>, List<int>> decoder,
-    Uint8List bytes,
-    int maxBytes,
-  ) {
-    final output = _CappedSink(maxBytes);
-    decoder.startChunkedConversion(output)
-      ..add(bytes)
-      ..close();
-    return output.takeBytes();
   }
 }
 
@@ -341,18 +336,82 @@ String _pemOf(List<int> der) {
   return '-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----\n';
 }
 
+/// Decodes a gzip or deflate body piece by piece into a sink, and tells a whole
+/// body from one that stops inside its compressed data: dart:io ends both the
+/// same way. The bytes that [close] feeds the decoder after the body show it.
+/// After a whole gzip member the decoder starts the next one, so a member of
+/// the SDK's own comes out as its content; after a whole deflate stream it reads
+/// nothing more, so bytes that no stream holds stay silent. An unfinished body
+/// takes them for its own data, and fails or writes something else.
+final class _BodyInflater implements Sink<List<int>> {
+  _BodyInflater(this._encoding, this._output);
+
+  /// The content of the member that follows a whole gzip body.
+  static final List<int> _marker = ascii.encode('end of the body');
+
+  final String _encoding;
+  final Sink<List<int>> _output;
+
+  /// What the decoder wrote after the body, once the body has ended.
+  BytesBuilder? _after;
+
+  bool get _isDeflate => _encoding == 'deflate';
+
+  late final Sink<List<int>> _decoder =
+      (_isDeflate ? zlib.decoder : gzip.decoder).startChunkedConversion(
+        _CallbackSink((decoded) {
+          (_after?.add ?? _output.add)(decoded);
+        }),
+      );
+
+  @override
+  void add(List<int> chunk) => _decoder.add(chunk);
+
+  /// Throws an [HttpException], which the SDK reports as a network error, when
+  /// the body is not whole.
+  @override
+  void close() {
+    final after = _after = BytesBuilder();
+    var whole = true;
+    try {
+      _decoder.add(_isDeflate ? List.filled(512, 0xFF) : gzip.encode(_marker));
+    } on FormatException {
+      whole = false;
+    }
+    final expected = _isDeflate ? const <int>[] : _marker;
+    if (!whole ||
+        !const ListEquality<int>().equals(after.takeBytes(), expected)) {
+      throw HttpException('The response body stops inside its $_encoding data');
+    }
+  }
+}
+
+/// Hands every chunk to a function.
+class _CallbackSink implements Sink<List<int>> {
+  _CallbackSink(this._onChunk);
+
+  final void Function(List<int> chunk) _onChunk;
+
+  @override
+  void add(List<int> chunk) => _onChunk(chunk);
+
+  @override
+  void close() {}
+}
+
 /// Collects decoded bytes and throws [ResponseTooLargeException] as soon as
-/// the total passes the limit.
+/// the total passes the limit, when there is one.
 class _CappedSink implements Sink<List<int>> {
   _CappedSink(this._limit);
 
-  final int _limit;
+  final int? _limit;
   final BytesBuilder _bytes = BytesBuilder(copy: false);
 
   @override
   void add(List<int> chunk) {
-    if (_bytes.length + chunk.length > _limit) {
-      throw ResponseTooLargeException(limit: _limit, statusCode: 0);
+    final limit = _limit;
+    if (limit != null && _bytes.length + chunk.length > limit) {
+      throw ResponseTooLargeException(limit: limit, statusCode: 0);
     }
     _bytes.add(chunk);
   }

@@ -4359,7 +4359,10 @@ public class DefaultApiClientUnitTest
         await source.CancelAsync();
 
         Assert.True(options.CancellationToken.IsCancellationRequested);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SendGet(client));
+        var cancelled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            SendGet(client)
+        );
+        Assert.Equal("The call was cancelled", cancelled.Message);
         Assert.False(handler.Entered.Task.IsCompleted);
     }
 
@@ -4373,7 +4376,7 @@ public class DefaultApiClientUnitTest
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+        var cancelled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             client.SendRequestAsync(
                 "GET",
                 new Uri("http://example.com/slow"),
@@ -4383,6 +4386,8 @@ public class DefaultApiClientUnitTest
                 cts.Token
             )
         );
+        Assert.Equal("The call was cancelled", cancelled.Message);
+        Assert.Equal(cts.Token, cancelled.CancellationToken);
         Assert.False(handler.Entered.Task.IsCompleted);
     }
 
@@ -10630,6 +10635,175 @@ public class DefaultApiClientUnitTest
                 Assert.Equal(200, error.StatusCode);
             }
         }
+    }
+
+    /* .NET has no zstd decoder, and none can be registered for a stream (FD-3). */
+    [Fact(
+        DisplayName = "a streamed compressed body that stops inside its compressed data raises a network error"
+    )]
+    public async global::System.Threading.Tasks.Task AStreamedCompressedBodyThatStopsInsideItsCompressedDataRaisesANetworkError()
+    {
+        const string content = "first second";
+        byte[] first = GzipBytes("first ");
+        (string Encoding, byte[] Whole, int Complete)[] bodies =
+        [
+            ("gzip", [.. first, .. GzipBytes("second")], first.Length),
+            (
+                "deflate",
+                CompressWith(
+                    sink => new ZLibStream(sink, CompressionMode.Compress, leaveOpen: true),
+                    content
+                ),
+                0
+            ),
+            (
+                "br",
+                CompressWith(
+                    sink => new BrotliStream(sink, CompressionMode.Compress, leaveOpen: true),
+                    content
+                ),
+                0
+            ),
+        ];
+        using DefaultApiClient plain = new(TransportOptions.Builder().MaxRetries(0).Build());
+        using DefaultApiClient capped = new(
+            TransportOptions.Builder().MaxRetries(0).MaxResponseBytes(1000).Build()
+        );
+
+        foreach (var (encoding, whole, complete) in bodies)
+        {
+            int length = whole.Length;
+            using RawServer server = RawServer.Serve(
+                async (_, socket, _, _) =>
+                {
+                    await RawServer.HeadAsync(
+                        socket,
+                        200,
+                        "Content-Type: text/plain",
+                        "Content-Encoding: " + encoding,
+                        "Content-Length: " + length
+                    );
+                    await RawServer.WriteBytesAsync(socket, whole[..length]);
+                }
+            );
+            var url = new Uri(server.Url("/items"));
+            await using (ByteStream streamed = Wrap(await OpenStreamAsync(plain, server, "/items")))
+            {
+                Assert.Equal(content, Text(await streamed.ReadAllAsync()));
+            }
+
+            for (length = 1; length < whole.Length; length++)
+            {
+                if (length == complete)
+                {
+                    /* The first member alone is a whole body. */
+                    continue;
+                }
+                await using ByteStream cut = Wrap(await OpenStreamAsync(plain, server, "/items"));
+                List<NetworkException> failures =
+                [
+                    await Assert.ThrowsAsync<StreamException>(() => cut.ReadAllAsync()),
+                    await Assert.ThrowsAsync<NetworkException>(() =>
+                        plain.SendRequestAsync("GET", url, new Dictionary<string, string>(), null)
+                    ),
+                    await Assert.ThrowsAsync<NetworkException>(() =>
+                        capped.SendRequestAsync("GET", url, new Dictionary<string, string>(), null)
+                    ),
+                ];
+                foreach (NetworkException failure in failures)
+                {
+                    Assert.Equal(0, failure.StatusCode);
+                    Assert.Equal(
+                        "The response body stops inside its compressed data",
+                        failure.Message
+                    );
+                }
+            }
+        }
+    }
+
+    /* The content of every frame of a zstd body made of the frames of ZstdFrame and of skippable ones. */
+    private static byte[] UnframeZstd(byte[] encoded)
+    {
+        List<byte> content = [];
+        int at = 0;
+        while (at < encoded.Length)
+        {
+            uint magic = BitConverter.ToUInt32(encoded, at);
+            if (magic is >= 0x184D2A50 and <= 0x184D2A5F)
+            {
+                at += 8 + BitConverter.ToInt32(encoded, at + 4);
+                continue;
+            }
+            Assert.Equal(0xFD2FB528, magic);
+            int size = 256 + BitConverter.ToUInt16(encoded, at + 5);
+            content.AddRange(encoded[(at + 10)..(at + 10 + size)]);
+            at += 10 + size;
+        }
+        return [.. content];
+    }
+
+    /* .NET has no zstd decoder, so the caller registers one (FD-3), and it is handed every frame of the body at once. */
+    [Fact(
+        DisplayName = "a zstd body of several frames and skippable frames is decoded to the content of all"
+    )]
+    public async global::System.Threading.Tasks.Task AZstdBodyOfSeveralFramesAndSkippableFramesIsDecodedToTheContentOfAll()
+    {
+        string first = string.Concat(Enumerable.Repeat("first ", 50));
+        string second = string.Concat(Enumerable.Repeat("second ", 50));
+        byte[] body =
+        [
+            0x50,
+            0x2A,
+            0x4D,
+            0x18,
+            3,
+            0,
+            0,
+            0,
+            1,
+            2,
+            3,
+            .. ZstdFrame(first),
+            0x5F,
+            0x2A,
+            0x4D,
+            0x18,
+            0,
+            0,
+            0,
+            0,
+            .. ZstdFrame(second),
+            0x50,
+            0x2A,
+            0x4D,
+            0x18,
+            1,
+            0,
+            0,
+            0,
+            9,
+        ];
+        List<byte[]> handed = [];
+        var client = new DefaultApiClient(
+            new HttpClient(new EncodedBodyHandler(HttpStatusCode.OK, body, "zstd", "text/plain")),
+            TransportOptions
+                .Builder()
+                .ContentDecoder(
+                    "zstd",
+                    encoded =>
+                    {
+                        handed.Add(encoded);
+                        return UnframeZstd(encoded);
+                    }
+                )
+                .Build()
+        );
+
+        var response = await SendGet(client);
+
+        Assert.Equal(first + second, response.Body);
+        Assert.Equal(body, Assert.Single(handed));
     }
 
     [Fact(DisplayName = "a body that is already decoded is left untouched by decoding")]

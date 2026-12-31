@@ -349,6 +349,7 @@ Every error the SDK raises for a call derives from the root error `OpenAPIExcept
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 ```swift file
 import PetstoreClient

@@ -294,7 +294,10 @@ impl AdoptionsApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&adoption)?;
-        let request_body = Some(object_serializer::serialize(&adoption)?.into_bytes());
+        let request_body = Some(
+            object_serializer::serialize_request_body(&adoption, request_content_type)?
+                .into_bytes(),
+        );
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;

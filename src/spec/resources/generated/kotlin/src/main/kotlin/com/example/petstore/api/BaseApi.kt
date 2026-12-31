@@ -838,6 +838,8 @@ abstract class BaseApi {
             com.example.petstore.ConstraintValidator
                 .validate(body)
         }
+        // A default query value that has no text is refused here, before a token is fetched.
+        ValueSerializer.rejectNestedQuery(config.defaultQueryParams)
         val callStartedAt = apiClient.clock.markNow()
         var url = resolveUrl(call.path)
         val queryParams = LinkedHashMap(call.queryParams)
@@ -1017,7 +1019,8 @@ abstract class BaseApi {
                     body.mapValues { (_, value) ->
                         if (value is ValueSerializer.AllowReservedValue) value.value else value
                     }
-                "text/plain" == contentType -> body.toString()
+                isTextType(contentType) && objectSerializer.containerKey(body) == null ->
+                    objectSerializer.stringify(body)
                 "application/x-www-form-urlencoded" == contentType && body is Map<*, *> -> {
                     val formParams = body as Map<String, Any?>
                     val parts = mutableListOf<String>()
@@ -1489,6 +1492,7 @@ abstract class BaseApi {
      * @param options the timeout, the retries, the credential origins, the omitted default headers and the retry decision of this call
      * @return the status code, headers and raw body, and the decoded JSON as `data`
      * @throws IllegalArgumentException if the method or the path is not accepted
+     * @throws SerializationException if a query value is an object, or a list of objects or lists
      * @throws ApiException if the call fails
      */
     internal suspend fun sendUndocumented(
@@ -1506,6 +1510,8 @@ abstract class BaseApi {
             "The path must start with '/' or be an absolute URL"
         }
         val upperMethod = method.uppercase(java.util.Locale.ROOT)
+        // Checked with the absent items still in place, so an item is named by its own index.
+        ValueSerializer.rejectNestedQuery(query.orEmpty())
         val queryParams = presentQuery(query.orEmpty())
         val tracker = newCallTracker()
         val response =
@@ -2185,12 +2191,12 @@ abstract class BaseApi {
             }
             if (value != null) {
                 val encodedKey = encodeQuery(key)
-                if (value is List<*>) {
-                    for (item in value) {
-                        parts.add("$encodedKey=${encodeQueryValue(item.toString(), allowReserved)}")
+                if (value is Collection<*>) {
+                    for (item in value.filterNotNull()) {
+                        parts.add("$encodedKey=${encodeQueryValue(objectSerializer.stringify(item), allowReserved)}")
                     }
                 } else {
-                    parts.add("$encodedKey=${encodeQueryValue(value.toString(), allowReserved)}")
+                    parts.add("$encodedKey=${encodeQueryValue(objectSerializer.stringify(value), allowReserved)}")
                 }
             }
         }
@@ -2270,6 +2276,9 @@ abstract class BaseApi {
                 value is ByteArray
         return wellFormed(if (scalar) objectSerializer.stringify(value) else objectSerializer.serialize(value))
     }
+
+    /** Whether a declared body type is a text type, whatever its letter case and parameters. */
+    private fun isTextType(contentType: String): Boolean = contentType.substringBefore(';').trim().startsWith("text/", ignoreCase = true)
 
     /**
      * Refuses text that is not valid Unicode: a lone surrogate would be written as a replacement

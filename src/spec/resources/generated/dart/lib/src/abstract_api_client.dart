@@ -169,7 +169,8 @@ abstract class AbstractApiClient
   /// Platform seam: decompress [bytes] according to [contentEncoding].
   ///
   /// The native transport decodes `gzip`/`deflate` with dart:io codecs and
-  /// raises an [ApiException] on a Content-Encoding lie; the web transport relies
+  /// raises an [ApiException] on a Content-Encoding lie and a [NetworkException]
+  /// when the body stops inside its compressed data; the web transport relies
   /// on the browser having already decoded the response and returns [bytes]
   /// unchanged. An empty encoding passes bytes through on both.
   Uint8List decompressBytes(Uint8List bytes, String contentEncoding);
@@ -204,7 +205,8 @@ abstract class AbstractApiClient
   /// Platform seam: decode the response [body] of a stream call according to
   /// [contentEncoding], without buffering it. The native transport decodes
   /// `gzip`/`deflate` with dart:io codecs and raises an [ApiException] for an
-  /// encoding it cannot decode; the web transport relies on the browser having
+  /// encoding it cannot decode, and a body that stops inside its compressed data
+  /// ends with a [NetworkException]; the web transport relies on the browser having
   /// already decoded the response. The default returns [body] unchanged.
   Stream<List<int>> decompressStream(
     Stream<List<int>> body,
@@ -681,6 +683,9 @@ abstract class AbstractApiClient
           : decompressBytesWithin(rawBytes, contentEncoding, maxBytes);
     } on ResponseTooLargeException catch (e) {
       throw _tooLarge(streamedResponse, e.limit);
+    } on NetworkException {
+      /* A body that stops inside its compressed data never arrived in full. */
+      rethrow;
     } on ApiException catch (e) {
       throw ApiException(
         statusCode: streamedResponse.statusCode,

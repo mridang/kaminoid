@@ -237,7 +237,8 @@ impl DefaultApiClient {
         };
         /* A body that arrived but cannot be decompressed is not a network
          * failure: the server answered, so it is an ApiException carrying the
-         * real status code. The decoder stops one byte past the limit, so
+         * real status code. One that stops inside its compressed data did not
+         * arrive in full, so it is a NetworkException. The decoder stops one byte past the limit, so
          * a small body that inflates hugely is never inflated in full. */
         let content_encoding = resp_headers.get("content-encoding").unwrap_or_default();
         let max_output = limit.map(|limit| limit.saturating_add(1));
@@ -259,6 +260,9 @@ impl DefaultApiClient {
                 decoded
             }
             Ok(None) => raw_bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                return Err(Box::new(cut_off_body(&content_encoding, e)?));
+            }
             Err(e) => {
                 return Err(Box::new(ApiException::with_source(
                     status_code,
@@ -1004,7 +1008,8 @@ fn too_large(
 
 /// Decodes a fully read response body according to its `Content-Encoding`.
 /// Returns `Ok(None)` when the body is not encoded, and an error when it is
-/// encoded but corrupt. With `max_output` the decoded bytes stop at that many,
+/// encoded but corrupt; the error of a body that stops inside its compressed
+/// data has the kind `UnexpectedEof`. With `max_output` the decoded bytes stop at that many,
 /// and the caller tells a body that reached it from one that ended there. A
 /// decoder registered in `decoders` (by lower-case encoding name) under the
 /// encoding is used before any built-in codec.
@@ -1020,7 +1025,13 @@ fn decompress_body(
     }
     let token = content_encoding.trim().to_ascii_lowercase();
     if let Some((_, registered)) = decoders.iter().find(|(name, _)| *name == token) {
-        return registered(raw).map(Some);
+        /* Only a built-in codec tells a body that was cut off from a corrupt one. */
+        return registered(raw)
+            .map(Some)
+            .map_err(|error| match error.kind() {
+                std::io::ErrorKind::UnexpectedEof => std::io::Error::other(error),
+                _ => error,
+            });
     }
     if let Some(decoded) = platform::decode_buffered(&token, raw, max_output) {
         return decoded;
@@ -1289,14 +1300,39 @@ fn wire_body(
     ))
 }
 
-/// The failure of a body that does not decode: the real status, the response
-/// headers and the decoder's error as the source, as for a buffered body.
+/// The failure of a body that stops inside its compressed data: like any other
+/// body that did not arrive in full, it is a network error with status 0.
+fn cut_off_body(
+    encoding: &str,
+    error: std::io::Error,
+) -> Result<NetworkException, Box<dyn std::error::Error + Send + Sync>> {
+    let api_error = ApiException::transport(
+        TransportFailure::Network,
+        format!(
+            "The {} response body stopped inside its compressed data",
+            encoding
+        ),
+        Arc::new(error),
+    );
+    NetworkException::try_from(api_error)
+        .map_err(|other| Box::new(other) as Box<dyn std::error::Error + Send + Sync>)
+}
+
+/// The failure of a streamed body that does not decode: the real status, the
+/// response headers and the decoder's error as the source, as for a buffered
+/// body. A body that stops inside its compressed data is a `StreamException`.
 fn decode_failure(
     encoding: &str,
     error: std::io::Error,
     status_code: u16,
     headers: &ResponseHeaders,
 ) -> Box<dyn std::error::Error + Send + Sync> {
+    if error.kind() == std::io::ErrorKind::UnexpectedEof {
+        return match cut_off_body(encoding, error) {
+            Ok(network) => Box::new(StreamException::from(network)),
+            Err(other) => other,
+        };
+    }
     Box::new(ApiException::with_source(
         status_code,
         format!("Failed to decompress {} response body: {}", encoding, error),
@@ -1309,7 +1345,8 @@ fn decode_failure(
 /// The body as the decoder turns it: every chunk of the compressed body is fed
 /// to the decoder and what it yields is the next item, so an item arrives before
 /// the body has ended. A body that does not decode ends the stream with an
-/// `ApiException`.
+/// `ApiException`, and one that stops inside its compressed data with a
+/// `StreamException`.
 fn decoded_body(
     body: BodyStream,
     decoder: StreamDecoder,
@@ -2144,7 +2181,9 @@ pub fn parse_charset(content_type: &str) -> Option<String> {
 }
 
 /// Decodes a response body using the charset declared on the Content-Type
-/// header. Falls back to UTF-8 when the charset is absent or unrecognised.
+/// header. Falls back to UTF-8 when the charset is absent or unrecognised. The labels
+/// the Encoding Standard maps to its `replacement` encoding, such as `iso-2022-kr`,
+/// have no decoder, so they count as unrecognised.
 ///
 /// Byte order for a bare `utf-16` label (no BOM): RFC 2781 specifies that
 /// UTF-16 with no byte-order mark defaults to BIG-ENDIAN. `encoding_rs`
@@ -2157,7 +2196,9 @@ pub fn parse_charset(content_type: &str) -> Option<String> {
 /// selects big-endian, regardless of the label.
 pub fn decode_text_body(bytes: &[u8], content_type: &str) -> String {
     if let Some(charset) = parse_charset(content_type) {
-        if let Some(encoding) = encoding_rs::Encoding::for_label(charset.as_bytes()) {
+        let known = encoding_rs::Encoding::for_label(charset.as_bytes())
+            .filter(|encoding| *encoding != encoding_rs::REPLACEMENT);
+        if let Some(encoding) = known {
             /* A bare `utf-16` / `utf16` label (one that WHATWG resolves to
              * UTF-16LE but that the caller did not spell as `utf-16le`) must
              * default to big-endian per RFC 2781 — but only when no BOM is

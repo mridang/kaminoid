@@ -1119,6 +1119,24 @@ void main() {
           reason: style,
         );
       }
+      /* A value that is written without a parameter name is called 'value'. */
+      for (final location in ['query', 'path', 'header', 'cookie']) {
+        for (final (list, index) in lists) {
+          expect(
+            () => serializeValue(list, location, 'array', 'multi'),
+            throwsA(
+              isA<SerializationException>().having(
+                (e) => e.message,
+                'message',
+                equals(
+                  "Parameter 'value' has a nested value under '$index', which cannot be written in this style",
+                ),
+              ),
+            ),
+            reason: '$location $list',
+          );
+        }
+      }
     });
 
     test(
@@ -1517,6 +1535,11 @@ void main() {
       test('a date value is written as YYYY MM DD', () {
         final date = DateTime.utc(2024, 1, 15);
         expect(stringifyDate(date), equals('2024-01-15'));
+        /* A request body of dates is written the same, alone or in a list or a map. */
+        expect(datesOfBody(date), equals('2024-01-15'));
+        expect(datesOfBody([date, null]), equals(['2024-01-15', null]));
+        expect(datesOfBody({'on': date}), equals({'on': '2024-01-15'}));
+        expect(datesOfBody(null), isNull);
       });
 
       test(

@@ -113,7 +113,7 @@ public struct Vehicle: Codable, @unchecked Sendable {
     case let byteArrays as [Data]:
       try container.encode(byteArrays)
     case let encodable as Encodable:
-      try encodable.encode(to: encoder)
+      try ObjectSerializer.encodeVariant(encodable, to: encoder)
     default:
       throw EncodingError.invalidValue(
         self,

@@ -303,6 +303,7 @@ Every error the SDK raises derives from `OpenAPIException`. The error hierarchy 
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
   - `SerializationException` (a request could not be encoded or a response could not be decoded)
   - `OAuth2ServerException` (the token endpoint answered with a non-2xx status)
   - `OAuth2TokenException` (the token endpoint answered 2xx with an unusable body)

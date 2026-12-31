@@ -676,6 +676,28 @@ defmodule PetstoreClient.ObjectSerializer do
   def encode_base64_param(value) when is_list(value), do: Enum.map(value, &encode_base64_param/1)
   def encode_base64_param(value), do: value
 
+  @doc false
+  # The body of an operation whose schema is bytes or a `type: string` decimal, or a list or map of them:
+  # each value becomes the JSON string a model field of that schema has. The generated operation names the
+  # format, because the value does not tell it. Bytes under a binary type are sent as they are.
+  @spec formatted_body(term(), :byte | :decimal_text, String.t()) :: term()
+  def formatted_body(%MapSet{} = set, format, content_type),
+    do: set |> sorted_members() |> formatted_body(format, content_type)
+
+  def formatted_body(body, format, content_type) when is_list(body),
+    do: Enum.map(body, &formatted_body(&1, format, content_type))
+
+  def formatted_body(body, format, content_type) when is_map(body) and not is_struct(body),
+    do: Map.new(body, fn {key, item} -> {key, formatted_body(item, format, content_type)} end)
+
+  def formatted_body(%Decimal{} = decimal, :decimal_text, _content_type),
+    do: json_decimal(decimal)
+
+  def formatted_body(bytes, :byte, "application/octet-stream"), do: bytes
+  def formatted_body(bytes, :byte, "image/" <> _), do: bytes
+  def formatted_body(bytes, :byte, _content_type) when is_binary(bytes), do: Base.encode64(bytes)
+  def formatted_body(body, _format, _content_type), do: body
+
   @doc """
   Canonicalise a `format: uuid` parameter for the wire: validated, then
   written lowercase and hyphenated. A malformed value raises

@@ -281,6 +281,9 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     private const string ClosedMessage =
         "ApiClient has been closed and can no longer send requests";
 
+    /// <summary>The text of a cancellation the SDK raises itself (D202); one the platform raises keeps its own.</summary>
+    private const string CancelledMessage = "The call was cancelled";
+
     /// <summary>
     /// Whether this instance owns <c>_httpClient</c> and so disposes it. False
     /// when the caller supplied the client through
@@ -1017,6 +1020,42 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         CancellationToken cancellationToken
     )
     {
+        return SendRequestAsync(
+            method,
+            url,
+            headers,
+            body,
+            noRedirect,
+            omitDefaultHeaders,
+            refreshHeaders,
+            timeout,
+            maxRetries,
+            onRetry,
+            plainBody,
+            shouldRetry,
+            null,
+            cancellationToken
+        );
+    }
+
+    /// <inheritdoc/>
+    public global::System.Threading.Tasks.Task<ApiHttpResponse> SendRequestAsync(
+        string method,
+        Uri url,
+        Dictionary<string, string> headers,
+        object? body,
+        bool noRedirect,
+        IReadOnlyList<string> omitDefaultHeaders,
+        Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
+        int? timeout,
+        int? maxRetries,
+        Action<RetryInfo>? onRetry,
+        Func<object?>? plainBody,
+        Func<RetryInfo, bool, bool>? shouldRetry,
+        Func<Uri>? refreshUrl,
+        CancellationToken cancellationToken
+    )
+    {
         ArgumentNullException.ThrowIfNull(omitDefaultHeaders);
         return SendEnteredAsync(
             method,
@@ -1024,44 +1063,6 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             headers,
             body,
             noRedirect,
-            WithoutHeaders(_transportOptions.DefaultHeaders, omitDefaultHeaders),
-            refreshHeaders,
-            null,
-            timeout,
-            maxRetries,
-            onRetry,
-            plainBody,
-            shouldRetry,
-            cancellationToken
-        );
-    }
-
-    /// <summary>
-    /// The buffered call of the generated operations whose credential is part of the URL:
-    /// <paramref name="refreshUrl"/> gives the URL of each retry, right after its headers are renewed.
-    /// </summary>
-    internal global::System.Threading.Tasks.Task<ApiHttpResponse> SendCallAsync(
-        string method,
-        Uri url,
-        Dictionary<string, string> headers,
-        object? body,
-        IReadOnlyList<string> omitDefaultHeaders,
-        Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
-        Func<Uri>? refreshUrl,
-        int? timeout,
-        int? maxRetries,
-        Action<RetryInfo>? onRetry,
-        Func<object?>? plainBody,
-        Func<RetryInfo, bool, bool>? shouldRetry,
-        CancellationToken cancellationToken
-    )
-    {
-        return SendEnteredAsync(
-            method,
-            url,
-            headers,
-            body,
-            false,
             WithoutHeaders(_transportOptions.DefaultHeaders, omitDefaultHeaders),
             refreshHeaders,
             refreshUrl,
@@ -1211,7 +1212,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// at once, and that is no retry (D963). <paramref name="shouldRetry"/> is
     /// asked before each retry that is still possible, before <paramref name="onRetry"/> is told of
     /// it, and its answer replaces the rule of the SDK (D1101). <paramref name="refreshUrl"/> gives the
-    /// URL of each retry once its headers are renewed, or is null to send it to <paramref name="url"/>.
+    /// URL of each retry before its headers are renewed, or is null to send it to <paramref name="url"/>.
     /// </summary>
     private async global::System.Threading.Tasks.Task<T> SendWithRetriesAsync<T>(
         string method,
@@ -1240,9 +1241,9 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         CancellationToken cancellationToken
     )
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        /* A client that is already cancelled sends nothing, also through a handler that does not check. */
-        _transportOptions.CancellationToken.ThrowIfCancellationRequested();
+        /* A call or a client that is already cancelled sends nothing, also through a handler that does not check. */
+        ThrowIfCancelled(cancellationToken);
+        ThrowIfCancelled(_transportOptions.CancellationToken);
 
         if (!url.IsAbsoluteUri)
         {
@@ -1374,12 +1375,16 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                    fails to obtain it, the failure that asked for the retry is the
                    answer; any other error is the caller's own, of a token listener or
                    a token provider, and is thrown unchanged. */
-                if (refreshHeaders != null)
+                if (refreshUrl != null || refreshHeaders != null)
                 {
                     try
                     {
-                        attemptHeaders = await refreshHeaders().ConfigureAwait(false);
+                        /* The URL comes first, because a Digest answer among the headers signs it. */
                         url = refreshUrl?.Invoke() ?? url;
+                        if (refreshHeaders != null)
+                        {
+                            attemptHeaders = await refreshHeaders().ConfigureAwait(false);
+                        }
                     }
                     catch (Errors.OpenAPIException)
                     {
@@ -1401,6 +1406,15 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                     discard(refused!);
                 }
             }
+        }
+    }
+
+    /// <summary>Raises the cancellation error of a call that was cancelled before it was sent (D202).</summary>
+    internal static void ThrowIfCancelled(CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(CancelledMessage, cancellationToken);
         }
     }
 
@@ -2026,6 +2040,12 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                     out overLimit
                 );
             }
+            catch (EndOfStreamException ex)
+            {
+                /* The body stopped inside its compressed data, so it never arrived in full (D92). */
+                response.Dispose();
+                throw new Errors.NetworkException(ex.Message, ex);
+            }
             catch (Exception ex)
                 when (ex is InvalidDataException or NotSupportedException or IOException)
             {
@@ -2262,42 +2282,39 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         CancellationToken cancellationToken
     )
     {
-        return OpenCallAsync(
+        return SendStreamingAsync(
             method,
             url,
             headers,
             body,
             omitDefaultHeaders,
             refreshHeaders,
-            null,
             timeout,
             maxRetries,
             idleTimeout,
             onRetry,
             plainBody,
             shouldRetry,
+            null,
             cancellationToken
         );
     }
 
-    /// <summary>
-    /// The streaming call of the generated operations: <paramref name="refreshUrl"/> gives the URL of
-    /// each retry, right after its headers are renewed, or is null to send it to <paramref name="url"/>.
-    /// </summary>
-    internal async global::System.Threading.Tasks.Task<ApiStreamResponse> OpenCallAsync(
+    /// <inheritdoc/>
+    public async global::System.Threading.Tasks.Task<ApiStreamResponse> SendStreamingAsync(
         string method,
         Uri url,
         Dictionary<string, string> headers,
         object? body,
         IReadOnlyList<string> omitDefaultHeaders,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>>? refreshHeaders,
-        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         int? idleTimeout,
         Action<RetryInfo>? onRetry,
         Func<object?>? plainBody,
         Func<RetryInfo, bool, bool>? shouldRetry,
+        Func<Uri>? refreshUrl,
         CancellationToken cancellationToken
     )
     {
@@ -2536,13 +2553,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         }
         return codings[0].ToUpperInvariant() switch
         {
-            "GZIP" or "X-GZIP" => new GZipStream(
-                source,
-                CompressionMode.Decompress,
-                leaveOpen: true
-            ),
-            "DEFLATE" => new ZLibStream(source, CompressionMode.Decompress, leaveOpen: true),
-            "BR" => new BrotliStream(source, CompressionMode.Decompress, leaveOpen: true),
+            "GZIP" or "X-GZIP" or "DEFLATE" or "BR" => new DecodedBodyStream(source, codings[0]),
             _ => throw new NotSupportedException($"Unsupported Content-Encoding '{codings[0]}'"),
         };
     }
@@ -3485,7 +3496,8 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     /// <c>Content-Encoding: gzip</c> but the bytes are not valid gzip) makes the
     /// decoder throw <see cref="InvalidDataException"/>; the caller wraps that as
     /// the SDK's <see cref="ApiException"/> rather than passing corrupt bytes
-    /// through. An unrecognised coding (e.g. <c>zstd</c>) throws
+    /// through. A body that stops inside its compressed data is an
+    /// <see cref="EndOfStreamException"/>, which the caller reports as a network error. An unrecognised coding (e.g. <c>zstd</c>) throws
     /// <see cref="NotSupportedException"/>, surfaced the same way.
     /// </summary>
     /// <param name="data">The raw (still-encoded) body bytes.</param>
@@ -3569,22 +3581,10 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 }
                 throw new NotSupportedException($"Unsupported Content-Encoding '{encoding}'");
             }
-            /* A non-empty gzip body is at least 18 bytes (a 10-byte header and an
-             * 8-byte trailer). A shorter one is a truncated stream, which GZipStream
-             * would otherwise read as an empty body without raising an error. An
-             * empty body is a valid empty response and passes through unchanged. */
-            if (coding is "GZIP" or "X-GZIP" && current.Length is > 0 and < 18)
-            {
-                throw new InvalidDataException(
-                    "truncated gzip stream: a gzip member is at least 18 bytes"
-                );
-            }
             using MemoryStream source = new(current);
             Stream decoder = coding switch
             {
-                "GZIP" or "X-GZIP" => new GZipStream(source, CompressionMode.Decompress),
-                "DEFLATE" => new ZLibStream(source, CompressionMode.Decompress),
-                "BR" => new BrotliStream(source, CompressionMode.Decompress),
+                "GZIP" or "X-GZIP" or "DEFLATE" or "BR" => new DecodedBodyStream(source, coding),
                 _ => throw new NotSupportedException($"Unsupported Content-Encoding '{encoding}'"),
             };
             using (decoder)
@@ -3669,9 +3669,9 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         {
             /* fall through to UTF-8 default */
         }
-        catch (ArgumentException)
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
-            /* unknown charset name — fall through to UTF-8 default */
+            /* A charset name .NET does not know, or one it refuses to decode (utf-7): UTF-8. */
         }
         return Encoding.UTF8;
     }
@@ -3733,6 +3733,221 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     private static bool HasHeader(Dictionary<string, string> headers, string name)
     {
         return headers.Keys.Any(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Decodes a compressed body as it is read. The decoders of .NET take a body that stops inside
+    /// its compressed data for a complete one, so this stream refuses it with
+    /// <see cref="EndOfStreamException"/>, which a call reports as a network error (D92). A corrupt
+    /// body is an <see cref="InvalidDataException"/>. An empty body is a complete one. The encoded
+    /// stream is left open.
+    /// </summary>
+    private sealed class DecodedBodyStream : Stream
+    {
+        private const string CutShortMessage = "The response body stops inside its compressed data";
+        private readonly EncodedSource _source;
+        private readonly Stream _decoder;
+
+        public DecodedBodyStream(Stream encoded, string coding)
+        {
+            string name = coding.ToUpperInvariant();
+            _source = new EncodedSource(encoded, name is "GZIP" or "X-GZIP");
+            _decoder = name switch
+            {
+                "DEFLATE" => new ZLibStream(_source, CompressionMode.Decompress),
+                "BR" => new BrotliStream(_source, CompressionMode.Decompress),
+                _ => new GZipStream(_source, CompressionMode.Decompress),
+            };
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() { }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            if (buffer.IsEmpty)
+            {
+                return 0;
+            }
+            try
+            {
+                return Checked(_decoder.Read(buffer));
+            }
+            catch (Exception ex) when (ex is InvalidDataException || IsCorruptBrotli(ex))
+            {
+                throw Failed(ex);
+            }
+        }
+
+        public override global::System.Threading.Tasks.Task<int> ReadAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken
+        ) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (buffer.IsEmpty)
+            {
+                return 0;
+            }
+            try
+            {
+                return Checked(
+                    await _decoder.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)
+                );
+            }
+            catch (Exception ex) when (ex is InvalidDataException || IsCorruptBrotli(ex))
+            {
+                throw Failed(ex);
+            }
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        /* A decoder asks for input only when it has nothing left to give, so what it gives after the
+           end of the body is made of the marker. */
+        private int Checked(int count)
+        {
+            return _source.CutShort || (count > 0 && _source.Marked)
+                ? throw new EndOfStreamException(CutShortMessage)
+                : count;
+        }
+
+        /* A decoder that fails after the end of the body failed on the marker or on the missing bytes. */
+        private SystemException Failed(Exception failure)
+        {
+            return _source.CutShort || _source.Marked
+                ? new EndOfStreamException(CutShortMessage, failure)
+                : failure as InvalidDataException
+                    ?? new InvalidDataException(failure.Message, failure);
+        }
+
+        /* BrotliStream reports corrupt data with this error, and the other decoders with InvalidDataException. */
+        private bool IsCorruptBrotli(Exception failure)
+        {
+            return _decoder is BrotliStream
+                && failure is InvalidOperationException and not ObjectDisposedException;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _decoder.Dispose();
+                _source.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>
+    /// The encoded bytes of a body, which notes whether the decoder asked for more of them than there
+    /// are. A deflate or brotli decoder stops asking once its data is complete. A gzip decoder asks
+    /// again, because another member may follow, so after the end it gets one marker byte that starts
+    /// no member: after a complete member it stops there, and inside a member it asks once more.
+    /// </summary>
+    private sealed class EncodedSource(Stream encoded, bool members) : Stream
+    {
+        private const byte Marker = 0xFF;
+        private bool _any;
+
+        /// <summary>Whether the decoder got the marker.</summary>
+        public bool Marked { get; private set; }
+
+        /// <summary>Whether the body stopped inside its compressed data.</summary>
+        public bool CutShort { get; private set; }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() { }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            int read = Marked ? 0 : encoded.Read(buffer);
+            return read > 0 ? Took(read) : AtEnd(buffer);
+        }
+
+        public override global::System.Threading.Tasks.Task<int> ReadAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken
+        ) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default
+        )
+        {
+            int read = Marked
+                ? 0
+                : await encoded.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            return read > 0 ? Took(read) : AtEnd(buffer.Span);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        private int Took(int read)
+        {
+            _any = true;
+            return read;
+        }
+
+        private int AtEnd(Span<byte> buffer)
+        {
+            if (!_any)
+            {
+                return 0;
+            }
+            if (members && !Marked)
+            {
+                Marked = true;
+                buffer[0] = Marker;
+                return 1;
+            }
+            CutShort = true;
+            return 0;
+        }
     }
 
     /// <summary>
@@ -3964,6 +4179,8 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 /* The caller cancelled: never raised as a timeout. */
                 return failure as OperationCanceledException
                     ?? new OperationCanceledException(
+                        CancelledMessage,
+                        failure,
                         readToken.IsCancellationRequested ? readToken : _cancel.Token
                     );
             }

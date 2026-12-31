@@ -641,8 +641,6 @@ rescue Petstore::Client::Errors::ServerException => e
   puts "Server error: #{e.message}"
 rescue Petstore::Client::Errors::ApiException => e
   puts "API error: #{e.message}"
-rescue Petstore::Client::Errors::SerializationException => e
-  puts "Serialization error: #{e.message}"
 rescue ::Petstore::Client::Errors::OpenAPIException => e
   puts "SDK error: #{e.message}"
 end

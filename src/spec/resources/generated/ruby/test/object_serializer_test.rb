@@ -226,7 +226,7 @@ describe Petstore::Client::ObjectSerializer, 'decoding edge cases' do
       ['Time', ['1700000000', '"garbage"', '"2024-01-01T10:00:00"', '"Jan 1 2024"', '"10:00"']]
     ].each do |type, values|
       values.each do |value|
-        _ { Petstore::Client::ObjectSerializer.deserialize(value, type) }.must_raise Petstore::Client::Errors::SerializationException
+        _ { Petstore::Client::ObjectSerializer.deserialize(value, type) }.must_raise Petstore::Client::Errors::SerializationException # steep:ignore ArgumentTypeMismatch
       end
     end
     ['3000000000', '-2147483649'].each do |value|
@@ -288,7 +288,7 @@ describe Petstore::Client::ObjectSerializer, 'decoding edge cases' do
       ['{"status":"teleported"}', 'Order'],
       ['{"priority":"urgent"}', 'StockItem']
     ].each do |json, type|
-      _ { Petstore::Client::ObjectSerializer.deserialize(json, type) }
+      _ { Petstore::Client::ObjectSerializer.deserialize(json, type) } # steep:ignore ArgumentTypeMismatch
         .must_raise Petstore::Client::Errors::SerializationException
     end
   end
@@ -687,7 +687,7 @@ describe Petstore::Client::ObjectSerializer do
         ['{"complete":1}', 'Order', 'complete'],
         ['{"pet":{"name":"x","photoUrls":[true]}}', 'PetPassport', 'pet.photoUrls[0]']
       ].each do |json, type, path|
-        err = _ { Petstore::Client::ObjectSerializer.deserialize(json, type) }.must_raise Petstore::Client::Errors::SerializationException
+        err = _ { Petstore::Client::ObjectSerializer.deserialize(json, type) }.must_raise Petstore::Client::Errors::SerializationException # steep:ignore ArgumentTypeMismatch
         _(err.message).must_include "(at #{path})"
       end
       ['"1.5"', 'true'].each do |json|
@@ -7125,7 +7125,7 @@ describe Petstore::Client::ObjectSerializer, 'every model of the document' do
     server = ReplyServer.new
     config = Petstore::Client::Configuration.builder.base_url(server.url).build
     refused.each do |name, value|
-      operations.select { |*_call, type| type == name }.each do |api_name, operation, argument, _type|
+      operations.select { |_api, _operation, _argument, type| type == name }.each do |api_name, operation, argument, _type|
         api = Petstore::Client::Api.const_get(api_name).new(Petstore::Client::DefaultApiClient.new, config)
         required = api.method(operation).parameters.filter_map { |kind, parameter| parameter if kind == :req }
         error = _(-> { api.public_send(operation, *required.map { |parameter| parameter == argument ? value : 'sample' }) })

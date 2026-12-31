@@ -1687,6 +1687,18 @@ class ObjectSerializer
             return (array) $data;
         }
 
+        if ($class === 'date') {
+            /* A `format: date` outside a model: a \DateTime like a date-time, whose text has no time. */
+            $data = $decoded ? $data : self::decodeJson($data);
+            if ($data === null) {
+                return null;
+            }
+            if (!is_string($data)) {
+                throw new \InvalidArgumentException('Expected a date text but got ' . get_debug_type($data));
+            }
+            return self::parseRfc3339(self::readDay($data));
+        }
+
         if ($class === 'DateTime') {
             if (!$decoded && is_string($data)) {
                 $literal = json_decode($data, true, self::JSON_DECODE_DEPTH);

@@ -399,6 +399,10 @@ test('an operation refuses an option it cannot apply rather than ignoring it', f
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): object => newUnchecked(\PetstoreClient\RequestOptions::class, ['server' => 'http://other.example.com']))
         ->toThrow(\Error::class, 'Unknown named parameter $server');
+    /* The options class of a generated operation refuses it too. */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn (): object => newUnchecked(\PetstoreClient\Api\Options\CreateAdoptionOptions::class, ['server' => 'http://other.example.com']))
+        ->toThrow(\Error::class, 'Unknown named parameter $server');
 });
 
 test('clearing the proxy removes an earlier proxy and an empty proxy string is refused', function (): void {

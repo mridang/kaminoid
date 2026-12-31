@@ -555,6 +555,7 @@ module Petstore::Client
       # @return [ApiResult] the status, headers and raw body of the response; its data is the
       #   decoded JSON when the response is JSON and not empty, else nil
       # @raise [ArgumentError] if the method or the path is not valid, before anything is sent
+      # @raise [Errors::SerializationException] if a query value is an object or a nested list, before anything is sent
       # @raise [Errors::ApiException] if the server answers with a non-2xx status
       def request(method, path, query = nil, headers = nil, body = nil, options = nil)
         verb = method.to_s.upcase
@@ -807,7 +808,8 @@ module Petstore::Client
       end
 
       # The query of a +request+ call as the Hash the pipeline encodes: a string,
-      # number or boolean value, or a list of those; a +nil+ value is left out.
+      # number or boolean value, or a list of those; a +nil+ value is left out and
+      # an object or a nested list is refused.
       def request_query(query)
         return {} if query.nil?
         raise ArgumentError, 'Invalid query: must be a Hash of String names to values' unless query.is_a?(Hash)
@@ -817,6 +819,7 @@ module Petstore::Client
         query.each do |name, value|
           next if value.nil?
 
+          ::Petstore::Client::ValueSerializer.refuse_query_object(name.to_s, value)
           items = value.is_a?(Array) ? value.compact : [value]
           valid = items.all? { |item| item.is_a?(String) || item.is_a?(Numeric) || item == true || item == false }
           raise ArgumentError, "Invalid query value for '#{name}': must be a string, number, boolean or a list of those" unless valid
@@ -1374,8 +1377,11 @@ module Petstore::Client
           # ships a multipart/form-data body.
           body = binary_part_from_form_body(body) if body.is_a?(Hash)
           body.respond_to?(:read) ? body.read : body
-        elsif content_type == 'text/plain'
-          body.to_s
+        elsif text_media_type?(content_type) && !::Petstore::Client::ValueSerializer.nested?(body)
+          # The canonical text a parameter has: a time, a duration or a decimal
+          # has no usable #to_s, and a NaN or an infinity is refused. An object
+          # or a list has no text of its own and is written as JSON.
+          ::Petstore::Client::ObjectSerializer.stringify(body)
         elsif content_type == 'application/x-www-form-urlencoded'
           # Omit nil-valued fields entirely rather than emitting a valueless
           # `key=` pair, matching the query builder and the other SDKs. Each
@@ -1418,6 +1424,11 @@ module Petstore::Client
         else
           ::Petstore::Client::ObjectSerializer.serialize(body)
         end
+      end
+
+      # Whether +content_type+ is a +text/*+ type, whatever its casing and parameters.
+      def text_media_type?(content_type)
+        content_type.to_s.lstrip.downcase.start_with?('text/')
       end
 
       # Percent-encode one form-urlencoded key or value as URI.encode_www_form

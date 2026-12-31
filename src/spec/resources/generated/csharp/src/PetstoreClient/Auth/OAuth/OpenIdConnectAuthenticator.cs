@@ -159,6 +159,8 @@ public partial class OpenIdConnectAuthenticator
                 return _delegate;
             }
 
+            /* A call that is already cancelled neither starts the discovery nor joins it (D202). */
+            DefaultApiClient.ThrowIfCancelled(cancellationToken);
             if (_discovery is null || _discovery.IsCompleted)
             {
                 _discovery = DiscoverAsync();
