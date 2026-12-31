@@ -53,7 +53,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
 
   # bhv: authoauthtwoauthcode951
   it 'a client id or client secret with a control character is refused when the authenticator is built' do
-    [["a\r\nb", 'secret', 'client id'], ['id', "a\nb", 'client secret']].each do |id, secret, credential|
+    [["a\r\nb", 'secret', 'client id'], ['id', "a\nb", 'client secret']].each_case do |id, secret, credential|
       refused = assert_raises(ArgumentError) do
         Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
           'https://api.example.com', id, secret, 'https://auth.example.com/authorize',

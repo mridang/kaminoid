@@ -51,8 +51,8 @@ class OAuth2ImplicitAuthenticatorTest {
 
     @Test
     @Tag("authoauthtwoimplicit017")
-    @DisplayName("a client id with a control character is refused when the authenticator is built")
-    fun aClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+    @DisplayName("a client id with a control character is refused when the implicit authenticator is built")
+    fun aClientIdWithAControlCharacterIsRefusedWhenTheImplicitAuthenticatorIsBuilt() {
         val refused =
             org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
                 OAuth2ImplicitAuthenticator(

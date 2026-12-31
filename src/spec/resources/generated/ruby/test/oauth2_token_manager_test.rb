@@ -1401,7 +1401,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   end
 
   # bhv: authoauthtwodevice951
-  it 'a client id with a control character is refused when the authenticator is built' do
+  it 'a client id with a control character is refused when the device authenticator is built' do
     refused = assert_raises(ArgumentError) do
       Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator.new(
         'https://api.example.com', "a\r\nb", 'https://auth.example.com/device', 'https://auth.example.com/token', %w[read]

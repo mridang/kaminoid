@@ -1726,7 +1726,7 @@ test('the device authorization request posts the client id and space separated s
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test(
-    'a client id with a control character is refused when the authenticator is built',
+    'a client id with a control character is refused when the device authenticator is built',
     function (): void {
         expect(fn () => new OAuth2DeviceAuthorizationAuthenticator(
             'https://api.example.com',

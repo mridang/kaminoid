@@ -26,8 +26,8 @@ import Testing
   // MARK: - Tests
 
   // bhv: authoauthtwoimplicit017
-  @Test("a client id with a control character is refused when the authenticator is built")
-  func testAClientIDWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+  @Test("a client id with a control character is refused when the implicit authenticator is built")
+  func testAClientIDWithAControlCharacterIsRefusedWhenTheImplicitAuthenticatorIsBuilt() {
     for (id, credential) in [("a\r\nb", "client id")] {
       #expect(
         throws: ConfigurationException.invalidArgument(

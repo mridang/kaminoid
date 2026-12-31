@@ -3235,10 +3235,10 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a client id with a control character is refused when the authenticator is built"
+        DisplayName = "a client id with a control character is refused when the device authenticator is built"
     )]
     [Trait("bhv", "authoauthtwodevice951")]
-    public void AClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt()
+    public void AClientIdWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt()
     {
         var refused = Assert.Throws<ArgumentException>(() =>
             new OAuth2DeviceAuthorizationAuthenticator(

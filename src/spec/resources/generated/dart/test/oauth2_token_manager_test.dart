@@ -2543,7 +2543,7 @@ void main() {
     );
 
     test(
-      'a client id with a control character is refused when the authenticator is built',
+      'a client id with a control character is refused when the device authenticator is built',
       tags: ['authoauthtwodevice951'],
       () {
         for (final (id, credential) in [('a\r\nb', 'client id')]) {

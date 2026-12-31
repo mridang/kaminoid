@@ -3287,23 +3287,20 @@ async fn an_expired_device_token_with_no_refresh_token_fails_locally_and_sends_n
 
 #[test]
 /* bhv: authoauthtwodevice951 */
-fn a_client_id_with_a_control_character_is_refused_when_the_authenticator_is_built() {
-    for (id, credential) in [("a\r\nb", "client id")] {
-        let refused = OAuth2DeviceAuthorizationAuthenticator::new(
-            "https://api.example.com",
-            id,
-            "https://auth.example.com/device",
-            "https://auth.example.com/token",
-            vec![],
-            "",
-        );
-        let expected = format!("OAuth2 {credential} must not contain CR, LF, or NUL characters");
-        assert!(
-            matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if *text == expected),
-            "{:?}",
-            refused.err()
-        );
-    }
+fn a_client_id_with_a_control_character_is_refused_when_the_device_authenticator_is_built() {
+    let refused = OAuth2DeviceAuthorizationAuthenticator::new(
+        "https://api.example.com",
+        "a\r\nb",
+        "https://auth.example.com/device",
+        "https://auth.example.com/token",
+        vec![],
+        "",
+    );
+    assert!(
+        matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if text == "OAuth2 client id must not contain CR, LF, or NUL characters"),
+        "{:?}",
+        refused.err()
+    );
 }
 
 /// A restored token lets the device flow authenticate without a poll, and a

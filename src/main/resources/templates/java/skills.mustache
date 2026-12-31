@@ -308,8 +308,8 @@ final class StubbedTransport extends HttpClient {
     @Override public Optional<Duration> connectTimeout() { return Optional.empty(); }
     @Override public Redirect followRedirects() { return Redirect.NEVER; }
     @Override public Optional<ProxySelector> proxy() { return Optional.empty(); }
-    @Override public SSLContext sslContext() { throw new UnsupportedOperationException(); }
-    @Override public SSLParameters sslParameters() { return new SSLParameters(); }
+    @Override public SSLContext sslContext() { throw new UnsupportedOperationException("the stub opens no connection"); }
+    @Override public SSLParameters sslParameters() { return new SSLParameters(new String[0]); }
     @Override public Optional<java.net.Authenticator> authenticator() { return Optional.empty(); }
     @Override public Version version() { return Version.HTTP_1_1; }
     @Override public Optional<Executor> executor() { return Optional.empty(); }

@@ -198,7 +198,7 @@ void main() {
 
   group('OAuth2ImplicitAuthenticator wire format', () {
     test(
-      'a client id with a control character is refused when the authenticator is built',
+      'a client id with a control character is refused when the implicit authenticator is built',
       tags: ['authoauthtwoimplicit017'],
       () {
         for (final (id, credential) in [('a\r\nb', 'client id')]) {

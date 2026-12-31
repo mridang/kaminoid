@@ -2455,7 +2455,8 @@ class OAuth2TokenManagerTest {
 
   @Test
   @Tag("authoauthtwodevice951")
-  @DisplayName("a client id with a control character is refused when the authenticator is built")
+  @DisplayName(
+      "a client id with a control character is refused when the device authenticator is built")
   void clientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
     IllegalArgumentException refused =
         org.junit.jupiter.api.Assertions.assertThrowsExactly(

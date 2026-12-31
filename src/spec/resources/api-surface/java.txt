@@ -4379,6 +4379,8 @@ com.example.petstore.auth.Authenticator: public default java.util.Map<java.lang.
 com.example.petstore.auth.Authenticator: public default java.util.Map<java.lang.String, java.lang.String> getQueryParams()
 com.example.petstore.auth.BaseAuthenticator: protected com.example.petstore.auth.BaseAuthenticator()
 com.example.petstore.auth.BaseAuthenticator: protected com.example.petstore.auth.BaseAuthenticator(com.example.petstore.auth.ChallengeResponder)
+com.example.petstore.auth.BaseAuthenticator: protected static java.lang.String requireNoControlCharacters(java.lang.String, java.lang.String)
+com.example.petstore.auth.BaseAuthenticator: protected static void requireClientCredentials(java.lang.String, java.lang.String)
 com.example.petstore.auth.BaseAuthenticator: public abstract java.lang.String getHost()
 com.example.petstore.auth.BaseAuthenticator: public abstract java.util.Map<java.lang.String, java.lang.String> getAuthHeaders()
 com.example.petstore.auth.BaseAuthenticator: public final com.example.petstore.auth.ChallengeResponder challengeResponder()

@@ -31,10 +31,10 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "a client id with a control character is refused when the authenticator is built"
+        DisplayName = "a client id with a control character is refused when the implicit authenticator is built"
     )]
     [Trait("bhv", "authoauthtwoimplicit017")]
-    public void AClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt()
+    public void AClientIdWithAControlCharacterIsRefusedWhenTheImplicitAuthenticatorIsBuilt()
     {
         var refused = Assert.Throws<ArgumentException>(() =>
             new OAuth2ImplicitAuthenticator(

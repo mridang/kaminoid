@@ -2230,8 +2230,8 @@ import Testing
   }
 
   // bhv: authoauthtwodevice951
-  @Test("a client id with a control character is refused when the authenticator is built")
-  func testAClientIDWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+  @Test("a client id with a control character is refused when the device authenticator is built")
+  func testAClientIDWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt() {
     for (id, credential) in [("a\r\nb", "client id")] {
       #expect(
         throws: ConfigurationException.invalidArgument(

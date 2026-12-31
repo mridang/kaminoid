@@ -25,7 +25,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
   end
 
   # bhv: authoauthtwoimplicit017
-  it 'a client id with a control character is refused when the authenticator is built' do
+  it 'a client id with a control character is refused when the implicit authenticator is built' do
     refused = assert_raises(ArgumentError) do
       Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator.new(
         'https://api.example.com', "a\r\nb", 'https://auth.example.com/authorize', %w[read]

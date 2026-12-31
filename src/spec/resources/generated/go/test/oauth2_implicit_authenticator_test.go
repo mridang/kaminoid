@@ -180,7 +180,7 @@ func TestOAuth2ImplicitAuthenticator_AnImplicitAccessTokenMayContainATab(t *test
 }
 
 // bhv: authoauthtwoimplicit017
-func TestOAuth2ImplicitAuthenticator_AClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(t *testing.T) {
+func TestOAuth2ImplicitAuthenticator_AClientIdWithAControlCharacterIsRefusedWhenTheImplicitAuthenticatorIsBuilt(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		id   string

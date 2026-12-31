@@ -29,7 +29,7 @@ function makeOAuth2ImplicitAuthenticator(): OAuth2ImplicitAuthenticator
 }
 
 test(
-    'a client id with a control character is refused when the authenticator is built',
+    'a client id with a control character is refused when the implicit authenticator is built',
     function (): void {
         expect(fn () => new OAuth2ImplicitAuthenticator(
             'https://api.example.com',

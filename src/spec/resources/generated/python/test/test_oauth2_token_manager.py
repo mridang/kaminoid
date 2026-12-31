@@ -2125,7 +2125,7 @@ def _authorization(interval: int, expires_in: int = 600) -> DeviceAuthorization:
 
 class TestOAuth2DeviceAuthorizationAuthenticator:
     @pytest.mark.bhv("authoauthtwodevice951")
-    def test_a_client_id_with_a_control_character_is_refused_when_the_authenticator_is_built(
+    def test_a_client_id_with_a_control_character_is_refused_when_the_device_authenticator_is_built(
         self,
     ) -> None:
         with pytest.raises(

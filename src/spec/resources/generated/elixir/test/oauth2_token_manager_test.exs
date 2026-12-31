@@ -2785,7 +2785,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     end
 
     @tag bhv: "authoauthtwodevice951"
-    test "a client id with a control character is refused when the authenticator is built" do
+    test "a client id with a control character is refused when the device authenticator is built" do
       for {id, credential} <- [{"a\r\nb", "client id"}] do
         assert_raise ArgumentError,
                      "OAuth2 #{credential} must not contain CR, LF, or NUL characters",

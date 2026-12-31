@@ -2578,7 +2578,7 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
   });
 
   // bhv: authoauthtwodevice951
-  test("a client id with a control character is refused when the authenticator is built", () => {
+  test("a client id with a control character is refused when the device authenticator is built", () => {
     expect(
       () =>
         new OAuth2DeviceAuthorizationAuthenticator(

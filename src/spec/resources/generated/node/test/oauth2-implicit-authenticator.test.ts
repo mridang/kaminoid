@@ -23,7 +23,7 @@ describe("OAuth2ImplicitAuthenticator", () => {
   });
 
   // bhv: authoauthtwoimplicit017
-  test("a client id with a control character is refused when the authenticator is built", () => {
+  test("a client id with a control character is refused when the implicit authenticator is built", () => {
     expect(
       () =>
         new OAuth2ImplicitAuthenticator(

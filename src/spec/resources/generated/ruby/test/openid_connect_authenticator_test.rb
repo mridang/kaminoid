@@ -81,7 +81,7 @@ end
 describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
   # bhv: authoidc951
   it 'a client id or client secret with a control character is refused when the authenticator is built' do
-    [["a\r\nb", 'secret', 'client id'], ['id', "a\nb", 'client secret']].each do |id, secret, credential|
+    [["a\r\nb", 'secret', 'client id'], ['id', "a\nb", 'client secret']].each_case do |id, secret, credential|
       refused = assert_raises(ArgumentError) do
         Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
           'https://api.example.com', 'https://auth.example.com/.well-known/openid-configuration', id, secret,

@@ -28,7 +28,7 @@ def _create_authenticator() -> OAuth2ImplicitAuthenticator:
 
 class TestOAuth2ImplicitAuthenticator:
     @pytest.mark.bhv("authoauthtwoimplicit017")
-    def test_a_client_id_with_a_control_character_is_refused_when_the_authenticator_is_built(
+    def test_a_client_id_with_a_control_character_is_refused_when_the_implicit_authenticator_is_built(
         self,
     ) -> None:
         with pytest.raises(
