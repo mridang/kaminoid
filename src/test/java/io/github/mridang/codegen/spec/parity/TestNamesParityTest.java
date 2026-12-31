@@ -17,16 +17,36 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.parallel.ResourceAccessMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.ResourceLocks;
 
 /**
  * Holds the test suites of the generated SDKs to one standard: the same test names, the same number
  * of times, in every language. Everything is read from the goldens; there is no list to maintain.
  * What only one language can test goes in its specifics group, see {@link TestNameIndex}.
  *
+ * <p>A generator test rewrites its golden while this reads it, so every golden is read under its
+ * lock.
+ *
  * <p>{@code -DparityReport=<file>} also writes the whole comparison to a file to work from, and
  * {@code -DparityDump=<file>} writes every test as one tab separated row: language, shared or
  * specific, comparable words, name and location.
  */
+@ResourceLocks({
+  @ResourceLock(value = "generated-csharp", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-dart", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-elixir", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-go", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-java", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-kotlin", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-node", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-php", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-python", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-ruby", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-rust", mode = ResourceAccessMode.READ),
+  @ResourceLock(value = "generated-swift", mode = ResourceAccessMode.READ)
+})
 class TestNamesParityTest {
 
   private static final Path GENERATED = Path.of("src/spec/resources/generated");
