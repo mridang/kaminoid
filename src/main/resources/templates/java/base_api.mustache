@@ -1222,7 +1222,7 @@ public abstract class BaseApi {
         if (effectiveAuth != null) {
             sentAuthHeaders = effectiveAuth.getAuthHeaders();
             /* A deadline spent while the credential was being obtained is a timeout: the
-             * request never reaches the transport (misc030). */
+             * request never reaches the transport. */
             if (timeoutMillis != null
                     && apiClient.clock().nanoTime() - callStartNanos >= timeoutMillis * 1_000_000L) {
                 throw new {{invokerPackage}}.errors.NetworkTimeoutException(
@@ -1727,7 +1727,7 @@ public abstract class BaseApi {
                     }
                     /* A String return type is the body unchanged for a text content type.
                      * Under a binary content type the transport's base64 carrier text never
-                     * reaches the caller (misc081): the decoded bytes are the string. */
+                     * reaches the caller: the decoded bytes are the string. */
                     String textBody =
                             isTextResponseContentType(responseContentType)
                                     ? response.body()
@@ -1741,7 +1741,7 @@ public abstract class BaseApi {
                 }
             }
         } catch (SerializationException decodeFailure) {
-            /* errors205: a body that does not decode raises the SerializationException
+            /* A body that does not decode raises the SerializationException
              * of the decode, now carrying the response that held it, so a caller can see
              * the status, the headers, the raw body and the request that drew it. */
             throw new SerializationException(

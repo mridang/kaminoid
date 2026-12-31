@@ -3,7 +3,6 @@ defmodule {{moduleName}}.ResponseHeadersTest do
 
   alias {{moduleName}}.ResponseHeaders
 
-  @tag bhv: "merged287"
   test "the header collection matches names without regard to letter case" do
     headers = ResponseHeaders.new(%{"X-First" => ["one", "two"], "x-second" => "three"})
 
@@ -20,7 +19,6 @@ defmodule {{moduleName}}.ResponseHeadersTest do
     assert ResponseHeaders.names(nil) == []
   end
 
-  @tag bhv: "merged320"
   test "the response headers give the first value of a header whatever the letter case of its name" do
     headers = ResponseHeaders.new(%{"X-Request-ID" => ["r-1", "r-2"]})
 
@@ -31,7 +29,6 @@ defmodule {{moduleName}}.ResponseHeadersTest do
     assert ResponseHeaders.get(headers, "x-missing") == nil
   end
 
-  @tag bhv: "merged322"
   test "the response headers say whether they are empty and give a copy without the named headers" do
     headers = ResponseHeaders.new(%{"Content-Encoding" => "gzip", "ETag" => "v1"})
 

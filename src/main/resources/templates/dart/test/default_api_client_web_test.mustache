@@ -17,7 +17,7 @@ const String mockUrl = String.fromEnvironment('CHASM_HTTP_URL');
 
 void main() {
   group('DefaultApiClient on the web', () {
-    test('the web client sends a configured default header to the mock server', tags: ['transport010'], () async {
+    test('the web client sends a configured default header to the mock server', () async {
       final transport = TransportOptionsBuilder().defaultHeader('X-Custom', 'custom-value').build();
       final client = DefaultApiClient(transportOptions: transport);
       try {
@@ -31,7 +31,7 @@ void main() {
       }
     });
 
-    test('the web client sends a serialised body gzipped with the codec of the browser', tags: ['transport960'], () async {
+    test('the web client sends a serialised body gzipped with the codec of the browser', () async {
       final client = DefaultApiClient(
           transportOptions: TransportOptionsBuilder().compressRequests(true).build());
       try {

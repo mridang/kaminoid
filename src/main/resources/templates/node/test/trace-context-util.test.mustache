@@ -49,28 +49,24 @@ const {
 
 describe('TraceContextUtil', () => {
 
-  // bhv: tracing003
   test('empty headers do not cause exception', () => {
     const headers: Record<string, string> = {};
     expect(() => injectTraceContext(headers)).not.toThrow();
     expect(Object.keys(headers).length).toBe(0);
   });
 
-  // bhv: tracing001
   test('does not inject traceparent without OTel', () => {
     const headers: Record<string, string> = {};
     injectTraceContext(headers);
     expect(headers['traceparent']).toBeUndefined();
   });
 
-  // bhv: tracing002
   test('does not inject tracestate without OTel', () => {
     const headers: Record<string, string> = {};
     injectTraceContext(headers);
     expect(headers['tracestate']).toBeUndefined();
   });
 
-  // bhv: tracing010
   test('adding trace context preserves the Authorization header', () => {
     const headers: Record<string, string> = { Authorization: 'Bearer token123' };
     injectTraceContext(headers);
@@ -78,14 +74,12 @@ describe('TraceContextUtil', () => {
   });
 
 
-  // bhv: tracing012
   test('preserves X Request ID header', () => {
     const headers: Record<string, string> = { 'X-Request-ID': 'req-12345' };
     injectTraceContext(headers);
     expect(headers['X-Request-ID']).toBe('req-12345');
   });
 
-  // bhv: tracing009
   test('adding trace context preserves all existing headers', () => {
     const headers: Record<string, string> = {
       Authorization: 'Bearer token',
@@ -99,7 +93,6 @@ describe('TraceContextUtil', () => {
     expect(headers['X-Request-ID']).toBe('abc-123');
   });
 
-  // bhv: misc002
   test('a trace propagator the caller registers injects trace context and keeps existing headers', () => {
     const custom = {
       inject(_context: unknown, carrier: Record<string, string>): void {
@@ -124,7 +117,6 @@ describe('TraceContextUtil', () => {
     }
   });
 
-  // bhv: tracing006
   test('injects traceparent when a span is active', async () => {
     const { tracer, exporter } = sdkTracer();
     const headers: Record<string, string> = {};
@@ -138,7 +130,6 @@ describe('TraceContextUtil', () => {
     expect(exporter.getFinishedSpans().map((s: { name: string }) => s.name)).toEqual(['request']);
   });
 
-  // bhv: tracing005
   test('includes tracestate when present on the active span', async () => {
     const { tracer } = sdkTracer();
     const headers: Record<string, string> = {};
@@ -149,7 +140,6 @@ describe('TraceContextUtil', () => {
     expect(headers['tracestate']).toBe('vendor=value');
   });
 
-  // bhv: tracing008
   test('omits tracestate when empty on the active span', async () => {
     const { tracer } = sdkTracer();
     const headers: Record<string, string> = {};
@@ -161,7 +151,6 @@ describe('TraceContextUtil', () => {
     expect(headers['tracestate']).toBeUndefined();
   });
 
-  // bhv: tracing004
   test('formats trace flags correctly on the active span', async () => {
     const sampled = sdkTracer().tracer;
     const unsampled = sdkTracer(new AlwaysOffSampler()).tracer;

@@ -652,7 +652,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     }
                     $isDowngrade = $prevScheme === 'https' && $nextScheme === 'http';
                     $hasBody = !self::isEmptyBody($currentBody);
-                    /* misc124: a 301 or 302 downgrade is refused with a body too,
+                    /* A 301 or 302 downgrade is refused with a body too,
                      * even though the follow-up would drop it. 303 is still followed. */
                     if ($isDowngrade && $hasBody && (!$dropBody || $statusCode === 301 || $statusCode === 302)) {
                         /* Gap 3.3 / T-D2: raise instead of silently returning
@@ -1053,7 +1053,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         }
         $path = self::withoutQuery($url);
         $wire = 0;
-        $pull = function () use ($raw, &$wire, $declared, $inflater, $encoding, $status, $headers, $method, $path): ?string {
+        $pending = '';
+        $pull = function () use ($raw, &$wire, $declared, &$inflater, &$pending, $encoding, $status, $headers, $method, $path): ?string {
             $chunk = ($raw->pull)();
             if ($chunk === null) {
                 if ($declared !== null && $wire < $declared) {
@@ -1074,23 +1075,62 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             if ($inflater === null) {
                 return $chunk;
             }
-            $decoded = @inflate_add($inflater, $chunk, ZLIB_SYNC_FLUSH);
-            if ($decoded === false) {
-                /* A response did arrive, so a corrupt body is an ApiException carrying the real
-                 * status, never a network error, as for a buffered call. */
-                throw new ApiException(
-                    $status,
-                    "Failed to decompress $encoding response body: the $encoding stream is corrupt",
-                    $headers,
-                    null,
-                    null,
-                    new \RuntimeException("the $encoding stream is corrupt"),
-                    $method,
-                    $path
-                );
+            /* A gzip body may hold several members (RFC 1952 section 2.2): the bytes after the end of one
+             * start the next on a fresh inflater. A chunk may end between two members or inside the two
+             * bytes that open one, so those bytes are looked at when the next chunk is here. */
+            $multiMember = in_array($encoding, ['gzip', 'x-gzip'], true);
+            $output = '';
+            $input = $chunk;
+            while (true) {
+                if ($multiMember && inflate_get_status($inflater) === ZLIB_STREAM_END) {
+                    $input = $pending . $input;
+                    $pending = '';
+                    if ($input === '' || $input === "\x1f") {
+                        $pending = $input;
+                        break;
+                    }
+                    if (!str_starts_with($input, "\x1f\x8b")) {
+                        break;
+                    }
+                    $next = inflate_init(ZLIB_ENCODING_GZIP);
+                    if ($next === false) {
+                        throw new ApiException(
+                            $status,
+                            "Failed to decompress $encoding response body: the $encoding decoder could not be started",
+                            $headers,
+                            null,
+                            null,
+                            null,
+                            $method,
+                            $path
+                        );
+                    }
+                    $inflater = $next;
+                }
+                $readBefore = inflate_get_read_len($inflater);
+                $decoded = @inflate_add($inflater, $input, ZLIB_SYNC_FLUSH);
+                if ($decoded === false) {
+                    /* A response did arrive, so a corrupt body is an ApiException carrying the real
+                     * status, never a network error, as for a buffered call. */
+                    throw new ApiException(
+                        $status,
+                        "Failed to decompress $encoding response body: the $encoding stream is corrupt",
+                        $headers,
+                        null,
+                        null,
+                        new \RuntimeException("the $encoding stream is corrupt"),
+                        $method,
+                        $path
+                    );
+                }
+                $output .= $decoded;
+                if (!$multiMember || inflate_get_status($inflater) !== ZLIB_STREAM_END) {
+                    break;
+                }
+                $input = substr($input, inflate_get_read_len($inflater) - $readBefore);
             }
 
-            return $decoded;
+            return $output;
         };
         $stream = new ByteStream($status, $headers, $pull, static function () use ($raw): void {
             $raw->close();
@@ -1242,9 +1282,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                  * so the timeout is raised on the first attempt. */
                 throw $e;
             } catch (NetworkException $e) {
-                /* misc161: a dropped connection is retried only for idempotent
+                /* A dropped connection is retried only for idempotent
                  * methods, since the request may already have reached the server.
-                 * misc170: a TLS or certificate failure is never retried.
+                 * A TLS or certificate failure is never retried.
                  * D1101: the caller's decision may retry any other dropped connection. */
                 $byDefault = self::isIdempotentMethod($method);
                 if ((!$byDefault && $shouldRetry === null) || self::isTlsFailure($e)) {
@@ -2036,7 +2076,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             /* The @ keeps zlib's E_WARNING for a corrupt body from escaping
              * (an error handler could turn it into an \ErrorException); the
              * false return is what signals the failure. */
-            'gzip', 'x-gzip' => self::decoded(@gzdecode($body), 'gzip'),
+            /* decompressWithin reads every gzip member (RFC 1952 section 2.2); gzdecode stops at the first. */
+            'gzip', 'x-gzip' => $this->decompressWithin($body, $encoding, PHP_INT_MAX) ?? '',
             'deflate' => self::decoded(@gzuncompress($body), 'deflate'),
             'br' => function_exists('brotli_uncompress')
                 ? self::decoded(@brotli_uncompress($body), 'br')
@@ -2179,28 +2220,39 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             return strlen($decoded) > $limit ? null : $decoded;
         }
         $codec = $coding === 'deflate' ? 'deflate' : 'gzip';
-        $context = @inflate_init($window);
-        if ($context === false) {
-            throw new \RuntimeException("the $codec decoder could not be started");
-        }
         $decoded = '';
         $length = strlen($body);
-        for ($offset = 0; $offset < $length; $offset += 256) {
-            $last = $offset + 256 >= $length;
-            $piece = @inflate_add($context, substr($body, $offset, 256), $last ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
-            if ($piece === false) {
+        $offset = 0;
+        while (true) {
+            $context = @inflate_init($window);
+            if ($context === false) {
+                throw new \RuntimeException("the $codec decoder could not be started");
+            }
+            $memberStart = $offset;
+            for (; $offset < $length; $offset += 256) {
+                $last = $offset + 256 >= $length;
+                $piece = @inflate_add($context, substr($body, $offset, 256), $last ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
+                if ($piece === false) {
+                    throw new \RuntimeException("the $codec stream is corrupt or truncated");
+                }
+                if (strlen($decoded) + strlen($piece) > $limit) {
+                    return null;
+                }
+                $decoded .= $piece;
+                if (inflate_get_status($context) === ZLIB_STREAM_END) {
+                    break;
+                }
+            }
+            if (inflate_get_status($context) !== ZLIB_STREAM_END) {
                 throw new \RuntimeException("the $codec stream is corrupt or truncated");
             }
-            if (strlen($decoded) + strlen($piece) > $limit) {
-                return null;
+            /* RFC 1952 section 2.2: a gzip body may hold several members, each read to its own end,
+             * and PHP's inflater stops at the first one; the next member starts where it ended. */
+            $offset = $memberStart + inflate_get_read_len($context);
+            if ($codec !== 'gzip' || substr($body, $offset, 2) !== "\x1f\x8b") {
+                return $decoded;
             }
-            $decoded .= $piece;
         }
-        if (inflate_get_status($context) !== ZLIB_STREAM_END) {
-            throw new \RuntimeException("the $codec stream is corrupt or truncated");
-        }
-
-        return $decoded;
     }
 
     /**

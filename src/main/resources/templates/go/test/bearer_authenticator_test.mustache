@@ -23,7 +23,6 @@ func mustBearer(t *testing.T, host, token string) *auth.BearerAuthenticator {
 	return a
 }
 
-// bhv: authbearer009
 func TestBearerAuthenticator_RawTokenIsPrefixedWithBearer(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "xyz")
@@ -52,7 +51,6 @@ func TestBearerAuthenticator_AnAuthenticatorWithNoCredentialSourceIsRefusedAtCon
 	}
 }
 
-// bhv: authbearer003
 func TestBearerAuthenticator_AlreadyPrefixedTokenIsNotDoubled(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "Bearer xyz")
@@ -62,7 +60,6 @@ func TestBearerAuthenticator_AlreadyPrefixedTokenIsNotDoubled(t *testing.T) {
 	}
 }
 
-// bhv: authbearer007
 func TestBearerAuthenticator_ALowercaseBearerPrefixOnTheTokenIsStripped(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "bearer xyz")
@@ -72,7 +69,6 @@ func TestBearerAuthenticator_ALowercaseBearerPrefixOnTheTokenIsStripped(t *testi
 	}
 }
 
-// bhv: authbearer008
 func TestBearerAuthenticator_MixedCaseBearerPrefixIsStripped(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "BeArEr xyz")
@@ -84,7 +80,6 @@ func TestBearerAuthenticator_MixedCaseBearerPrefixIsStripped(t *testing.T) {
 
 // A token that merely starts with the letters "bearer" is a different
 // credential, so only a whole-word "Bearer " prefix is removed.
-// bhv: authbearer015
 func TestBearerAuthenticator_TokenThatMerelyBeginsWithTheWordBearerIsKeptWhole(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "bearerxyz")
@@ -94,7 +89,6 @@ func TestBearerAuthenticator_TokenThatMerelyBeginsWithTheWordBearerIsKeptWhole(t
 }
 
 // The prefix is removed once: a doubled prefix keeps its second word.
-// bhv: authbearer004
 func TestBearerAuthenticator_DoubledBearerPrefixIsStrippedOnlyOnce(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "Bearer Bearer xyz")
@@ -105,7 +99,6 @@ func TestBearerAuthenticator_DoubledBearerPrefixIsStrippedOnlyOnce(t *testing.T)
 
 // A Unicode space is not blank: the printable-ASCII rule rejects it, not the
 // empty-token rule, as for the api-key authenticator.
-// bhv: authbearer016
 func TestBearerAuthenticator_UnicodeSpaceIsNotBlankSoThePrintableAsciiCheckRejectsIt(t *testing.T) {
 	t.Parallel()
 	for _, token := range []string{"\u00a0", "\u2003"} {
@@ -117,7 +110,6 @@ func TestBearerAuthenticator_UnicodeSpaceIsNotBlankSoThePrintableAsciiCheckRejec
 	}
 }
 
-// bhv: authbearer005
 func TestBearerAuthenticator_EmptyTokenIsRejectedAtConstruction(t *testing.T) {
 	t.Parallel()
 	for _, token := range []string{""} {
@@ -136,7 +128,6 @@ func TestBearerAuthenticator_EmptyTokenIsRejectedAtConstruction(t *testing.T) {
 
 // A per-scheme wrapper prints its own type name, not the base authenticator's,
 // and stays redacted when it is formatted as a value or through %#v.
-// bhv: authbearer001
 func TestBearerAuthenticator_TheBearerAuthenticatorNamesItselfWithTheTokenMasked(t *testing.T) {
 	t.Parallel()
 	w, err := auth.NewPetStoreBearerAuthenticator("https://api.example.com", "super-secret-token")
@@ -153,7 +144,6 @@ func TestBearerAuthenticator_TheBearerAuthenticatorNamesItselfWithTheTokenMasked
 
 // authenticator-secret-in-default-string-repr: the bearer token must not leak
 // through the default string/format representation.
-// bhv: authbearer011
 func TestBearerAuthenticator_TheStringFormOfABearerAuthenticatorMasksTheToken(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "super-secret-token")
@@ -168,7 +158,6 @@ func TestBearerAuthenticator_TheStringFormOfABearerAuthenticatorMasksTheToken(t 
 }
 
 // The printed form shows the non-secret host and masks only the token.
-// bhv: authbearer013
 func TestBearerAuthenticator_TheRedactedReprShowsTheHostAndMasksTheToken(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "super-secret-token")
@@ -181,7 +170,6 @@ func TestBearerAuthenticator_TheRedactedReprShowsTheHostAndMasksTheToken(t *test
 // The service-token wrapper is a Bearer authenticator under its own name: it
 // emits the same header, refuses an empty token, and prints its own name with
 // the token masked.
-// bhv: authbearer023
 func TestBearerAuthenticator_GeneratedBearerSchemeWrappersEmitABearerHeaderAndKeepTheirOwnName(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewServiceTokenAuthenticator("https://api.example.com", "xyz")
@@ -202,7 +190,6 @@ func TestBearerAuthenticator_GeneratedBearerSchemeWrappersEmitABearerHeaderAndKe
 
 // A token the provider returns is checked like a fixed token: a bad one fails
 // the call with ErrInvalidBearerToken and no header is built.
-// bhv: authbearer002
 func TestBearerAuthenticator_AProviderResultIsValidatedLikeAFixedToken(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", func(context.Context) (string, error) {
@@ -218,7 +205,6 @@ func TestBearerAuthenticator_AProviderResultIsValidatedLikeAFixedToken(t *testin
 
 // The generated scheme wrapper emits the bearer header and keeps the token out
 // of its printed form.
-// bhv: authbearer006
 func TestBearerAuthenticator_GeneratedSchemeWrapperEmitsABearerHeaderAndMasksTheToken(t *testing.T) {
 	t.Parallel()
 	w, err := auth.NewPetStoreBearerAuthenticator("https://api.example.com", "super-secret-token")
@@ -233,7 +219,6 @@ func TestBearerAuthenticator_GeneratedSchemeWrapperEmitsABearerHeaderAndMasksThe
 	}
 }
 
-// bhv: authbearer012
 func TestBearerAuthenticator_RejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids(t *testing.T) {
 	t.Parallel()
 	for _, token := range []string{"abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\x01cd", "tok\x7f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\x01", "tok\x7fen", " 　"} {
@@ -252,7 +237,6 @@ func TestBearerAuthenticator_RejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids(
 
 
 // The token provider is asked again for every request, not once at construction.
-// bhv: authbearer014
 func TestBearerAuthenticator_TokenProviderIsCalledForEveryRequest(t *testing.T) {
 	t.Parallel()
 	calls := 0
@@ -274,7 +258,6 @@ func TestBearerAuthenticator_TokenProviderIsCalledForEveryRequest(t *testing.T) 
 }
 
 // A synchronous token provider also serves the synchronous header getter.
-// bhv: merged197
 func TestBearerAuthenticator_ASynchronousTokenProviderAlsoServesTheSynchronousHeaderGetter(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", func(context.Context) (string, error) {
@@ -290,7 +273,6 @@ func TestBearerAuthenticator_ASynchronousTokenProviderAlsoServesTheSynchronousHe
 
 // A token provider may return its value after a wait: this one blocks on a
 // channel that another goroutine fills.
-// bhv: merged204
 func TestBearerAuthenticator_ATokenProviderMayReturnItsValueAsynchronously(t *testing.T) {
 	t.Parallel()
 	ready := make(chan string, 1)
@@ -315,7 +297,6 @@ func TestBearerAuthenticator_ATokenProviderMayReturnItsValueAsynchronously(t *te
 	}
 }
 
-// bhv: authbearer017
 func TestBearerAuthenticator_WhitespaceOnlyTokenIsRejectedAtConstruction(t *testing.T) {
 	t.Parallel()
 	for _, token := range []string{"   ", "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", " ", "\n", "\r", "  \n"} {
@@ -332,7 +313,6 @@ func TestBearerAuthenticator_WhitespaceOnlyTokenIsRejectedAtConstruction(t *test
 	}
 }
 
-// bhv: authbearer022
 func TestBearerAuthenticator_ABearerAuthenticatorRejectsANonASCIITokenAtConstruction(t *testing.T) {
 	t.Parallel()
 	for _, token := range []string{"ñoño", "töken", "tökén", "café-token", "abc\x7fdef", "abc\x00def", "abc\rdef"} {
@@ -351,7 +331,6 @@ func TestBearerAuthenticator_ABearerAuthenticatorRejectsANonASCIITokenAtConstruc
 
 
 
-// bhv: auth042
 func TestBearerAuthenticator_AnExplicitlyPassedEmptyValueIsRejectedByItsOwnValidationNotTheEnvironment(t *testing.T) {
 	t.Setenv("{{envVarPrefix}}_TOKEN", "env-token")
 	_, err := auth.NewBearerAuthenticator("https://api.example.com", "")
@@ -360,7 +339,6 @@ func TestBearerAuthenticator_AnExplicitlyPassedEmptyValueIsRejectedByItsOwnValid
 	}
 }
 
-// bhv: auth023
 func TestBearerAuthenticator_AnExplicitlyPassedEmptyCredentialIsRefusedAndNotReplacedByTheEnvironmentValue(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewBearerAuthenticator("https://api.example.com", "")
@@ -370,7 +348,6 @@ func TestBearerAuthenticator_AnExplicitlyPassedEmptyCredentialIsRefusedAndNotRep
 }
 
 // A construction error for rejected credentials never includes the rejected value.
-// bhv: misc017
 func TestBearerAuthenticator_AConstructionErrorForRejectedCredentialsNeverIncludesTheRejectedValue(t *testing.T) {
 	t.Parallel()
 	const secret = "bad-token-value-42"
@@ -382,7 +359,6 @@ func TestBearerAuthenticator_AConstructionErrorForRejectedCredentialsNeverInclud
 
 
 // A bearer token is an opaque value, so an inner space or tab is part of it and is sent as it is.
-// bhv: authbearer029
 func TestBearerAuthenticator_ABearerTokenWithAnInnerSpaceOrTabIsSentAsItIs(t *testing.T) {
 	t.Parallel()
 	a := mustBearer(t, "https://api.example.com", "abc def\tghi")
@@ -391,7 +367,6 @@ func TestBearerAuthenticator_ABearerTokenWithAnInnerSpaceOrTabIsSentAsItIs(t *te
 	}
 }
 
-// bhv: authsecret001
 func TestBearerAuthenticator_ACredentialGivenAsASecretIsSentAsItsPlainValueAndNeverPrinted(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewBearerAuthenticatorFromSecret("https://api.example.com", secret.New{{secretTypeName}}("opaque-value"))
@@ -406,7 +381,6 @@ func TestBearerAuthenticator_ACredentialGivenAsASecretIsSentAsItsPlainValueAndNe
 	}
 }
 
-// bhv: merged005
 func TestBearerAuthenticator_ABearerTokenWithOrdinaryPunctuationIsAcceptedAndSent(t *testing.T) {
 	t.Parallel()
 	token := "abc.def-ghi_jkl~+/=:@!"
@@ -416,7 +390,6 @@ func TestBearerAuthenticator_ABearerTokenWithOrdinaryPunctuationIsAcceptedAndSen
 	}
 }
 
-// bhv: merged045
 func TestBearerAuthenticator_ACredentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty(t *testing.T) {
 	t.Parallel()
 	for _, bad := range []string{"\x01\x02", "\f\v", " \t\r\n"} {
@@ -430,7 +403,6 @@ func TestBearerAuthenticator_ACredentialMadeOnlyOfControlOrWhitespaceCharactersI
 	}
 }
 
-// bhv: merged203
 func TestBearerAuthenticator_ATokenProviderIsAskedAgainForEachRequest(t *testing.T) {
 	t.Parallel()
 	calls := 0
@@ -452,7 +424,6 @@ func TestBearerAuthenticator_ATokenProviderIsAskedAgainForEachRequest(t *testing
 	}
 }
 
-// bhv: merged179
 func TestBearerAuthenticator_AResolvedCredentialDoesNotFollowLaterChangesToTheEnvironment(t *testing.T) {
 	t.Setenv("KAMINOID_TEST_RESOLVED_TOKEN", "first")
 	resolved, err := auth.ResolveCredential("", "KAMINOID_TEST_RESOLVED_TOKEN", "token")

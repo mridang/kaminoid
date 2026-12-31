@@ -40,8 +40,8 @@ class DefaultApiClient extends AbstractApiClient
     /** The wait between two looks at a silent body, through the client's sleeper (the watchdog tick). */
     private const STREAM_POLL_SECONDS = 0.05;
 
-    /** @var HttpClientInterface The underlying Symfony HTTP client. */
-    private readonly HttpClientInterface $client;
+    /** @var HttpClientInterface|null The underlying Symfony HTTP client, null once {@see close()} released it. */
+    private ?HttpClientInterface $client;
 
     /**
      * Create a client with default transport settings.
@@ -55,6 +55,15 @@ class DefaultApiClient extends AbstractApiClient
     ) {
         parent::__construct($transportOptions);
         $this->client = $this->createHttpClient();
+    }
+
+    /**
+     * The underlying HTTP client. A call that was already running when {@see close()} released it
+     * may still send, so it gets a new one.
+     */
+    private function httpClient(): HttpClientInterface
+    {
+        return $this->client ??= $this->createHttpClient();
     }
 
     /**
@@ -267,7 +276,7 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         try {
-            $response = $this->client->request($method, $url, $options);
+            $response = $this->httpClient()->request($method, $url, $options);
             $statusCode = $response->getStatusCode();
             $rawHeaders = $response->getHeaders(false);
             $responseBody = $limit === null
@@ -329,7 +338,7 @@ class DefaultApiClient extends AbstractApiClient
             throw self::responseTooLarge($statusCode, $rawHeaders, $limit);
         }
         $body = '';
-        foreach ($this->client->stream($response) as $chunk) {
+        foreach ($this->httpClient()->stream($response) as $chunk) {
             $data = $chunk->getContent();
             if (strlen($body) + strlen($data) > $limit) {
                 $response->cancel();
@@ -383,7 +392,7 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         try {
-            $response = $this->client->request($method, $url, $options);
+            $response = $this->httpClient()->request($method, $url, $options);
             $statusCode = $response->getStatusCode();
             $rawHeaders = $response->getHeaders(false);
         } catch (TimeoutExceptionInterface $e) {
@@ -398,7 +407,7 @@ class DefaultApiClient extends AbstractApiClient
             throw new NetworkException("API Request failed: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         }
 
-        $client = $this->client;
+        $client = $this->httpClient();
         $path = self::redactUrlQuery($url, $url);
         $chunks = null;
         $started = false;
@@ -552,6 +561,9 @@ class DefaultApiClient extends AbstractApiClient
         if ($this->client instanceof \Symfony\Contracts\Service\ResetInterface) {
             $this->client->reset();
         }
+        /* reset() leaves the kept-alive connections open: they belong to the cURL handle of the
+         * client, which is freed with it. */
+        $this->client = null;
         /* Gap T-D4: flip the closed flag so a subsequent sendRequest()
          * surfaces an SDK-typed ApiException. Idempotent — safe to call
          * close() repeatedly. */

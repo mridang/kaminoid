@@ -38,7 +38,7 @@ void main() {
   });
 
   group('DefaultApiClient', () {
-    test('an HTTPS request with certificate verification off is made', tags: ['transport018'], () async {
+    test('an HTTPS request with certificate verification off is made', () async {
       final transport = TransportOptionsBuilder()
           .verifySsl(false)
           .build();
@@ -54,7 +54,7 @@ void main() {
       expect(parsed['method'], equals('GET'));
     });
 
-    test('with TLS verification disabled a certificate that fails validation is accepted', tags: ['transport062'], () async {
+    test('with TLS verification disabled a certificate that fails validation is accepted', () async {
       final transport = TransportOptionsBuilder()
           .verifySsl(false)
           .build();
@@ -68,7 +68,7 @@ void main() {
       expect(resp.statusCode, equals(200));
     });
 
-    test('a CA bundle file trusts every certificate it contains', tags: ['transport066'], () async {
+    test('a CA bundle file trusts every certificate it contains', () async {
       final dir = await Directory.systemTemp.createTemp('ca_bundle_test');
       try {
         final bundle = {{builtin.File}}('${dir.path}/bundle.pem');
@@ -93,7 +93,7 @@ void main() {
       }
     });
 
-    test('makes HTTPS request with custom CA cert', tags: ['transport017'], () async {
+    test('makes HTTPS request with custom CA cert', () async {
       final transport = TransportOptionsBuilder()
           .verifySsl(true)
           .caCertPath(caCertPath)
@@ -110,7 +110,7 @@ void main() {
       expect(parsed['method'], equals('GET'));
     });
 
-    test('a pinned CA file holding only a root accepts a server that also sends the intermediate', tags: ['misc033'], () async {
+    test('a pinned CA file holding only a root accepts a server that also sends the intermediate', () async {
       final ca = await {{builtin.File}}(caCertPath).readAsString();
       expect('-----BEGIN CERTIFICATE-----'.allMatches(ca), hasLength(1));
       final served = await {{builtin.File}}('test/fixtures/certs/server.pem').readAsString();
@@ -126,7 +126,7 @@ void main() {
     });
 
 
-    test('makes HTTP request through proxy', tags: ['transport015'], () async {
+    test('makes HTTP request through proxy', () async {
       final transport = TransportOptionsBuilder()
           .proxy(proxyUrl)
           .build();
@@ -145,7 +145,7 @@ void main() {
     // The fixture proxy's second port answers 407 unless the request carries
     // Proxy-Authorization, so these two prove the credentials in the proxy URL
     // reach the proxy on the wire.
-    test('proxy URL with embedded basic auth credentials routes through proxy', tags: ['transport001'], () async {
+    test('proxy URL with embedded basic auth credentials routes through proxy', () async {
       final transport = TransportOptionsBuilder()
           .proxy('http://user:pass@$proxyAuthHostPort')
           .build();
@@ -161,7 +161,7 @@ void main() {
       expect(parsed['method'], equals('GET'));
     });
 
-    test('authenticating proxy refuses a request without credentials', tags: ['transport059'], () async {
+    test('authenticating proxy refuses a request without credentials', () async {
       final transport = TransportOptionsBuilder()
           .proxy('http://$proxyAuthHostPort')
           .build();
@@ -178,7 +178,7 @@ void main() {
 
 
 
-    test('an HTTPS request through a proxy with certificate verification off is made', tags: ['transport016'], () async {
+    test('an HTTPS request through a proxy with certificate verification off is made', () async {
       final transport = TransportOptionsBuilder()
           .proxy(proxyUrl)
           .verifySsl(false)
@@ -229,7 +229,7 @@ void main() {
       expect(stopwatch.elapsedMilliseconds, lessThan(4500));
     });
 
-    test('times out on slow endpoint', tags: ['transport024'], () async {
+    test('times out on slow endpoint', () async {
       final transport = TransportOptionsBuilder()
           .timeout(1000)
           .build();
@@ -252,7 +252,7 @@ void main() {
     });
 
 
-    test('each Set-Cookie response line stays its own value, in order, and get returns the first', tags: ['transport097'], () async {
+    test('each Set-Cookie response line stays its own value, in order, and get returns the first', () async {
       final resp = await DefaultApiClient().sendRequest(
         'GET',
         '$chasmHttpUrl/test/response-headers',
@@ -272,7 +272,7 @@ void main() {
       );
     });
 
-    test('the configured User-Agent header is sent', tags: ['transport012'], () async {
+    test('the configured User-Agent header is sent', () async {
       final transport = TransportOptionsBuilder()
           .userAgent('MyApp/1.0')
           .build();
@@ -289,7 +289,7 @@ void main() {
       expect(headers['user-agent'], equals('MyApp/1.0'));
     });
 
-    test('injects X Request ID header with UUID format', tags: ['transport014'], () async {
+    test('injects X Request ID header with UUID format', () async {
       final transport = TransportOptionsBuilder()
           .injectRequestId(true)
           .build();
@@ -311,7 +311,7 @@ void main() {
 
 
 
-    test('caller headers override transport defaults', tags: ['options004'], () async {
+    test('caller headers override transport defaults', () async {
       final transport = TransportOptionsBuilder()
           .defaultHeader('Accept', 'text/plain')
           .build();
@@ -329,7 +329,7 @@ void main() {
     });
 
 
-    test('with redirects followed a 302 is followed to its target and the final 200 is returned', tags: ['misc226'], () async {
+    test('with redirects followed a 302 is followed to its target and the final 200 is returned', () async {
       final transport = TransportOptionsBuilder()
           .followRedirects(true)
           .build();
@@ -348,7 +348,7 @@ void main() {
 
     /* The child process compiles the SDK before it sends the request, which a
      * busy machine can take longer over than the default 30 seconds. */
-    test('ignores ambient proxy environment variables when no proxy is configured', tags: ['transport009'],
+    test('ignores ambient proxy environment variables when no proxy is configured',
         timeout: const Timeout(Duration(minutes: 2)), () async {
       final dir = await Directory.systemTemp.createTemp('ambient-proxy');
       try {
@@ -388,7 +388,7 @@ Future<void> main(List<String> args) async {
     });
 
 
-    test('a self signed endpoint is reached when certificate verification is off and rejected when on', tags: ['misc269'], () async {
+    test('a self signed endpoint is reached when certificate verification is off and rejected when on', () async {
       final off = DefaultApiClient(
         transportOptions: TransportOptionsBuilder().verifySsl(false).build(),
       );
@@ -402,7 +402,7 @@ Future<void> main(List<String> args) async {
       );
     });
 
-    test('with no proxy configured the client connects directly even when a proxy variable is set', tags: ['misc271'], () async {
+    test('with no proxy configured the client connects directly even when a proxy variable is set', () async {
       final client = DefaultApiClient(transportOptions: TransportOptionsBuilder().build());
 
       final resp = await client.sendRequest('GET', '$chasmHttpUrl/test/echo', {}, null);
@@ -410,7 +410,7 @@ Future<void> main(List<String> args) async {
       expect(resp.statusCode, equals(200));
     });
 
-    test('the request is sent with the intended HTTP method and its response is returned', tags: ['misc275'], () async {
+    test('the request is sent with the intended HTTP method and its response is returned', () async {
       final client = DefaultApiClient(transportOptions: TransportOptionsBuilder().build());
 
       final resp = await client.sendRequest('PATCH', '$chasmHttpUrl/test/echo', {}, null);
@@ -421,7 +421,7 @@ Future<void> main(List<String> args) async {
     });
 
 
-    test('a redirect chain that completes inside the timeout budget returns its final response', tags: ['merged173'], () async {
+    test('a redirect chain that completes inside the timeout budget returns its final response', () async {
       final client = DefaultApiClient(
         transportOptions: TransportOptionsBuilder().timeout(5000).build(),
       );
@@ -431,7 +431,7 @@ Future<void> main(List<String> args) async {
       expect(response.statusCode, equals(200));
     });
 
-    test('a 303 redirect switches the method to GET and drops the body', tags: ['redirects005'], () async {
+    test('a 303 redirect switches the method to GET and drops the body', () async {
       final transport = TransportOptionsBuilder()
           .followRedirects(true)
           .maxRedirects(5)
@@ -515,7 +515,7 @@ Future<void> main(List<String> args) async {
       }
     });
 
-    test('a 302 from https to http with a body is refused because the body is never replayed in plain text', tags: ['redirects001'], () async {
+    test('a 302 from https to http with a body is refused because the body is never replayed in plain text', () async {
       final certDir = 'test/fixtures/certs';
       final tlsContext = SecurityContext()
         ..useCertificateChain('$certDir/server.pem')
@@ -566,7 +566,7 @@ Future<void> main(List<String> args) async {
       }
     });
 
-    test('a body is replayed across an https to https redirect because no security is downgraded', tags: ['retries016'], () async {
+    test('a body is replayed across an https to https redirect because no security is downgraded', () async {
       final certDir = 'test/fixtures/certs';
       final tlsContext = SecurityContext()
         ..useCertificateChain('$certDir/server.pem')
@@ -615,7 +615,7 @@ Future<void> main(List<String> args) async {
     });
 
 
-    test('a 308 from https to http with a body raises an error since the body is never replayed', tags: ['retries011'], () async {
+    test('a 308 from https to http with a body raises an error since the body is never replayed', () async {
       final certDir = 'test/fixtures/certs';
       final tlsContext = SecurityContext()
         ..useCertificateChain('$certDir/server.pem')
@@ -672,7 +672,7 @@ Future<void> main(List<String> args) async {
     // T-new-3: multipart bodies must be replayed across 307 redirects per
     // RFC 7231 §6.4.7 / RFC 7538. Regression test: ensure the follow-up
     // request after a 307 still carries the multipart form parts.
-    test('a multipart body is replayed on a 307 redirect', tags: ['retries012'], () async {
+    test('a multipart body is replayed on a 307 redirect', () async {
       final transport = TransportOptionsBuilder()
           .followRedirects(true)
           .maxRedirects(5)
@@ -704,7 +704,7 @@ Future<void> main(List<String> args) async {
           reason: 'multipart body must be replayed intact across the 307 redirect');
     });
 
-    test('respects max Redirects limit', tags: ['redirects006'], () async {
+    test('respects max Redirects limit', () async {
       final transport = TransportOptionsBuilder()
           .followRedirects(true)
           .maxRedirects(2)
@@ -717,7 +717,7 @@ Future<void> main(List<String> args) async {
     // One client instance is shared by 50 calls in flight at once. Each call
     // sends its own X-Call-Id, and the mock server echoes the request it
     // received, so every response must carry the id of the call that got it.
-    test('one client shared by 50 concurrent calls returns each call the response to its own request', tags: ['transport800'],
+    test('one client shared by 50 concurrent calls returns each call the response to its own request',
         () async {
       final client =
           DefaultApiClient(transportOptions: TransportOptionsBuilder().build());
@@ -745,7 +745,7 @@ Future<void> main(List<String> args) async {
     // in-flight redirects would inflate it past 1 and trip the limit on
     // some requests; with per-request scoping every request gets 200,
     // and a non-redirecting request mixed in is unaffected.
-    test('concurrent requests do not share their redirect budget', tags: ['redirects003'],
+    test('concurrent requests do not share their redirect budget',
         () async {
       final transport = TransportOptionsBuilder()
           .followRedirects(true)
@@ -776,7 +776,7 @@ Future<void> main(List<String> args) async {
       }
     });
 
-    test('sends multipart form data', tags: ['serializationwire027'], () async {
+    test('sends multipart form data', () async {
       final client = DefaultApiClient();
       final resp = await client.sendRequest(
         'POST',
@@ -802,7 +802,7 @@ Future<void> main(List<String> args) async {
     // branches injected the raw field name into Content-Disposition, opening
     // a header-smuggling hole. This test uses a String value so it exercises
     // the non-binary branch.
-    test('multipart field name with crlf rejected on string value', tags: ['serializationwire026'], () async {
+    test('multipart field name with crlf rejected on string value', () async {
       final client = DefaultApiClient();
       final badField = <String, Object?>{
         'name\r\nInjected: yes': 'value',
@@ -818,7 +818,7 @@ Future<void> main(List<String> args) async {
       );
     });
 
-    test('decompresses gzip response', tags: ['transport005'], () async {
+    test('decompresses gzip response', () async {
       final client = DefaultApiClient();
       final resp = await client.sendRequest(
         'GET',
@@ -831,7 +831,7 @@ Future<void> main(List<String> args) async {
     });
 
 
-    test('includes transport default headers', tags: ['transport010'], () async {
+    test('includes transport default headers', () async {
       final transport = TransportOptionsBuilder()
           .defaultHeaders({'X-Map-Header': 'map-value'})
           .build();
@@ -847,7 +847,7 @@ Future<void> main(List<String> args) async {
       expect(headers['x-map-header'], equals('map-value'));
     });
 
-    test('injects request id header', tags: ['transport013'], () async {
+    test('injects request id header', () async {
       final transport = TransportOptionsBuilder()
           .injectRequestId(true)
           .build();
@@ -863,7 +863,7 @@ Future<void> main(List<String> args) async {
       expect(headers.containsKey('x-request-id'), isTrue);
     });
 
-    test('generates unique request ids', tags: ['transport007'], () async {
+    test('generates unique request ids', () async {
       final transport = TransportOptionsBuilder()
           .injectRequestId(true)
           .build();
@@ -885,13 +885,13 @@ Future<void> main(List<String> args) async {
       expect(ids.length, equals(3));
     });
 
-    test('leaves proxy auth header null when no proxy configured', tags: ['transport046'], () {
+    test('leaves proxy auth header null when no proxy configured', () {
       final client = DefaultApiClient();
       expect(client.proxyAuthHeader, isNull);
     });
 
 
-    test('with certificate verification on an address the certificate does not name is rejected', tags: ['transport025'], () async {
+    test('with certificate verification on an address the certificate does not name is rejected', () async {
       final transport = TransportOptionsBuilder().verifySsl(true).build();
       final client = DefaultApiClient(transportOptions: transport);
       await expectLater(
@@ -957,7 +957,7 @@ Future<void> main(List<String> args) async {
     // bearing verbs with no Content-Length (411 Length Required). The
     // client attaches an empty Uint8List on body-bearing verbs so
     // dart:http emits the header.
-    test('post with null body sends content length zero', tags: ['transport019'], () async {
+    test('post with null body sends content length zero', () async {
       final client = DefaultApiClient();
       final resp = await client.sendRequest(
         'POST',
@@ -991,21 +991,21 @@ Future<void> main(List<String> args) async {
       return resp.headers.value('x-protocol');
     }
 
-    test('a call to a server that offers HTTP/2 over TLS uses HTTP/2 for the request', tags: ['alpn001'], () async {
+    test('a call to a server that offers HTTP/2 over TLS uses HTTP/2 for the request', () async {
       expect(await protocolOf(alpnClient(), http2Url), equals('HTTP/2.0'));
     });
 
-    test('a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds', tags: ['alpn002'], () async {
+    test('a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds', () async {
       final client = alpnClient();
       expect(await protocolOf(client, http1TlsUrl), equals('HTTP/1.1'));
       expect(await protocolOf(client, http1TlsUrl), equals('HTTP/1.1'));
     });
 
-    test('a plain http call uses HTTP/1.1 for the request', tags: ['alpn003'], () async {
+    test('a plain http call uses HTTP/1.1 for the request', () async {
       expect(await protocolOf(alpnClient(), http2PlainUrl), equals('HTTP/1.1'));
     });
 
-    test('with http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1 for the request', tags: ['alpn004'], () async {
+    test('with http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1 for the request', () async {
       final client = alpnClient((b) => b.http1Only(true));
       expect(await protocolOf(client, http2Url), equals('HTTP/1.1'));
     });
@@ -1044,7 +1044,7 @@ Future<void> main(List<String> args) async {
       expect(await sent(http1Only: true), equals(overHttp2));
     });
 
-    test('a header of an HTTP/2 response is found by its name in any case', tags: ['alpn005'], () async {
+    test('a header of an HTTP/2 response is found by its name in any case', () async {
       final resp = await alpnClient().sendRequest('GET', '$http2Url/test/echo', {}, null);
       for (final name in ['x-protocol', 'X-Protocol', 'X-PROTOCOL']) {
         expect(resp.headers.value(name), equals('HTTP/2.0'), reason: name);
@@ -1052,7 +1052,7 @@ Future<void> main(List<String> args) async {
       expect(resp.headers.value(':status'), isNull);
     });
 
-    test('a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds', tags: ['alpn007'], () async {
+    test('a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds', () async {
       final client = alpnClient();
       await protocolOf(client, http2Url);
       final slow = expectLater(
@@ -1064,7 +1064,7 @@ Future<void> main(List<String> args) async {
       await protocolOf(client, http2Url);
     });
 
-    test('cancelling one call over HTTP/2 leaves a call that runs beside it to succeed', tags: ['alpn008'], () async {
+    test('cancelling one call over HTTP/2 leaves a call that runs beside it to succeed', () async {
       final client = alpnClient();
       await protocolOf(client, http2Url);
       final token = CancellationToken();
@@ -1079,7 +1079,7 @@ Future<void> main(List<String> args) async {
       await protocolOf(client, http2Url);
     });
 
-    test('calls over the concurrent-stream limit of an HTTP/2 connection all succeed', tags: ['alpn014'], () async {
+    test('calls over the concurrent-stream limit of an HTTP/2 connection all succeed', () async {
       final client = alpnClient();
       await protocolOf(client, http2Url);
       // nginx takes 128 concurrent streams on a connection.
@@ -1088,7 +1088,7 @@ Future<void> main(List<String> args) async {
       expect(responses.map((r) => r.statusCode), equals(List.filled(140, 200)));
     });
 
-    test('a streamed request body sent over HTTP/2 arrives whole', tags: ['alpn011'], () async {
+    test('a streamed request body sent over HTTP/2 arrives whole', () async {
       const chunk = '0123456789abcdef';
       final payload = chunk * 4096;
       final resp = await alpnClient().sendRequest(
@@ -1103,7 +1103,7 @@ Future<void> main(List<String> args) async {
       expect(echoed, equals(payload));
     });
 
-    test('a call through an HTTP proxy to a server that offers HTTP/2 succeeds', tags: ['alpn012'], () async {
+    test('a call through an HTTP proxy to a server that offers HTTP/2 succeeds', () async {
       final client = alpnClient((b) => b.proxy(proxyUrl));
       expect(await protocolOf(client, http2InternalUrl), equals('HTTP/2.0'));
     });
@@ -1129,7 +1129,7 @@ Future<void> main(List<String> args) async {
       expect(requests.single.headers['user-agent'], equals('sdk-agent/1.0'));
     });
 
-    test('http1Only combined with a caller-supplied HTTP client is refused at construction', tags: ['alpn013'], () {
+    test('http1Only combined with a caller-supplied HTTP client is refused at construction', () {
       final supplied = http.Client();
       addTearDown(supplied.close);
       expect(

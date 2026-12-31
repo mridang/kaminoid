@@ -441,9 +441,7 @@ public final class SwiftClientView {
                     "metadataUrlTests", OptionalBlock.of(OptionalBlock.isSet(entry.get("metadataUrlTest"))
                             ? literalOf(entry.get("oauth2MetadataUrl"))
                             : null),
-                    "emptyVariableTests", OptionalBlock.of(OptionalBlock.isSet(entry.get("hasEmptyVariableBhv"))
-                            ? entry.get("emptyVariableBhv")
-                            : null)));
+                    "emptyVariableTests", OptionalBlock.when(OptionalBlock.isSet(entry.get("hasEmptyVariableBhv")))));
         }
         return wrappers;
     }

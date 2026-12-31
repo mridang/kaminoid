@@ -1242,19 +1242,20 @@ public class BetterElixirCodegen extends AbstractBetterCodegen {
             final Map<String, Object> entry = new HashMap<>();
             entry.put("className", className);
             entry.put("module", ctx.get("package") + "." + className);
+            entry.put("baseModule", ctx.get("package") + "." + spec.baseClass());
             entry.put("schemeName", spec.schemeName());
             entry.put("credentials", credentials);
             entry.put("firstEnvName", credentials.getFirst().get("envName"));
             entry.put("isBearer", spec.kind() == SchemeKind.BEARER);
             entry.put("isBasic", spec.kind() == SchemeKind.BASIC);
             entry.put("isApiKey", spec.kind() == SchemeKind.API_KEY);
-            /* D190: authscheme700 reads the metadata URL of the first scheme that declares one. */
+            /* D190: the metadata URL test reads the metadata URL of the first scheme that declares one. */
             entry.put(
                     "metadataUrlTest",
                     metadataUrl != null
                             && claimFirstScheme("metadata_url", spec));
             entry.put("metadataUrlLiteral", ctx.get("metadataUrlLiteral"));
-            /* authscheme701 revokes through the first scheme that declares a revocation URL. */
+            /* The revocation test revokes through the first scheme that declares a revocation URL. */
             if (ctx.get("revocationUrlLiteral") != null && claimFirstScheme("revocation_url", spec)) {
                 final List<String> arguments = new ArrayList<>();
                 for (final Map<String, Object> param : constructorParams) {
@@ -1264,7 +1265,7 @@ public class BetterElixirCodegen extends AbstractBetterCodegen {
                 entry.put("revocationUrlTests", List.of(Map.of(
                         "literal", ctx.get("revocationUrlLiteral"), "arguments", String.join(", ", arguments))));
             }
-            /* D191: authoauthtwodevice706 builds the first device authorization wrapper. */
+            /* D191: the first device authorization wrapper is built here. */
             final boolean device = spec.kind() == SchemeKind.DEVICE_AUTHORIZATION;
             entry.put(
                     "deviceTest",

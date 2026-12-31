@@ -796,7 +796,9 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             let retry = RetryInfo(
                 attempt: attempt + 1, delay: .seconds(delay),
                 statusCode: response.map(statusCode) ?? 0, error: failure)
-            let fits = remaining.map { delay < $0 } ?? true
+            /* The budget left is measured now, after the attempt, not when it started. */
+            let left = total.map { $0 - (clock.uptime().timeInterval - started) }
+            let fits = left.map { delay < $0 } ?? true
             if !fits || !(decision?(retry, byDefault) ?? true) {
                 if let response = response { return response }
                 throw failure ?? CancellationError()
@@ -1588,7 +1590,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     /// support extended encoding.
     /// Builds the `Content-Disposition` header of a file part. An operation and
     /// a request with form parts passed to the client write the same header.
-    static func buildContentDisposition(name: String, filename: String) throws -> String {
+    static func buildContentDisposition(name: String?, filename: String) throws -> String {
         try BaseApi.buildContentDisposition(name: name, filename: filename)
     }
 
@@ -3088,6 +3090,10 @@ final class BoundedBody: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             if tooLong { exceeded = true }
         }
         completionHandler(tooLong ? .cancel : .allow)
+        /* Foundation on Linux does not end a task for a `.cancel` disposition on its own: the
+         * body is then never delivered and the call waits for its timeout. Cancelling the task
+         * here ends it at the headers, as the body path does. */
+        if tooLong { dataTask.cancel() }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {

@@ -32,33 +32,33 @@ test('the headers of an API result are a read only copy taken when the result is
         $headers['X-Injected'] = 'x';
         (new \ReflectionProperty(ApiResult::class, 'headers'))->setValue($result, $headers);
     })->toThrow(\Error::class);
-})->group('results006');
+});
 
 test('exposes status code data raw body and headers', function (): void {
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders([]));
 
     expect($result->statusCode)->toBe(200);
-})->group('results003');
+});
 
 test('an API result exposes the deserialized data', function (): void {
     $data = ['id' => 1, 'name' => 'example'];
     $result = new ApiResult(statusCode: 200, data: $data, rawBody: '', headers: new ResponseHeaders([]));
 
     expect($result->data)->toBe($data);
-})->group('results004');
+});
 
 test('an API result allows null data for an empty response', function (): void {
     $result = new ApiResult(statusCode: 204, data: null, rawBody: '', headers: new ResponseHeaders([]));
 
     expect($result->data)->toBeNull();
-})->group('results001');
+});
 
 test('an API result exposes the response headers it was built with', function (): void {
     $headers = ['Content-Type' => 'application/json', 'X-Request-Id' => 'abc'];
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders($headers));
 
     expect($result->headers->lines())->toBe(['content-type' => ['application/json'], 'x-request-id' => ['abc']]);
-})->group('results002');
+});
 
 test('an api result cannot be changed after it is built', function (): void {
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders([]));
@@ -67,7 +67,7 @@ test('an api result cannot be changed after it is built', function (): void {
 
     expect(fn () => $property->setValue($result, 201))->toThrow(\Error::class);
     expect($result->statusCode)->toBe(200);
-})->group('merged108');
+});
 
 test('building a result leaves the caller\'s own header map unchanged', function (): void {
     $source = ['Content-Type' => 'application/json'];
@@ -82,13 +82,13 @@ test('the response headers give the first value of a header in any letter case',
 
     expect($headers->getFirstHeader('x-trace'))->toBe('first');
     expect($headers->getFirstHeader('X-TRACE'))->toBe('first');
-})->group('merged320');
+});
 
 test('the response headers list their names lower cased in the order they arrived', function (): void {
     $headers = new ResponseHeaders(['X-Request-Id' => 'abc', 'Content-Type' => 'application/json']);
 
     expect(array_keys($headers->lines()))->toBe(['x-request-id', 'content-type']);
-})->group('merged321');
+});
 
 test('the response headers say whether they are empty and give a copy without the named headers', function (): void {
     expect((new ResponseHeaders([]))->lines())->toBe([]);
@@ -98,4 +98,4 @@ test('the response headers say whether they are empty and give a copy without th
 
     expect($copy->lines())->toBe(['x-request-id' => ['abc']]);
     expect($headers->lines())->toHaveCount(2);
-})->group('merged322');
+});

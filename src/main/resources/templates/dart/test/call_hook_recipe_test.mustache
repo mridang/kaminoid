@@ -15,7 +15,7 @@ void main() {
   });
 
   group('OpenTelemetryCallHook recipe', () {
-    test('the span is named with the spec operation id and has kind client', tags: ['telemetry001'], () async {
+    test('the span is named with the spec operation id and has kind client', () async {
       final setup = _Setup();
 
       await setup.call();
@@ -25,7 +25,7 @@ void main() {
       expect(span.kind, equals(otel.SpanKind.client));
     });
 
-    test('a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset', tags: ['telemetry002'], () async {
+    test('a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset', () async {
       final setup = _Setup();
 
       await setup.call();
@@ -39,7 +39,7 @@ void main() {
       expect(span.status.code, equals(otel.StatusCode.unset));
     });
 
-    test('a 4xx or 5xx response sets the error type to the status code and marks the span as an error', tags: ['telemetry003'], () async {
+    test('a 4xx or 5xx response sets the error type to the status code and marks the span as an error', () async {
       final setup = _Setup(status: 404);
 
       await expectLater(setup.call(), throwsA(isA<NotFoundException>()));
@@ -51,7 +51,7 @@ void main() {
       expect(span.status.description, isEmpty);
     });
 
-    test('the error type is timeout network error serialization error cancelled or OTHER as matched', tags: ['telemetry004'], () {
+    test('the error type is timeout network error serialization error cancelled or OTHER as matched', () {
       final setup = _Setup();
       final errors = <Object, String>{
         const NetworkTimeoutException(message: 'slow'): 'timeout',
@@ -71,7 +71,7 @@ void main() {
       );
     });
 
-    test('a call with no response sets no status code on the span', tags: ['telemetry005'], () {
+    test('a call with no response sets no status code on the span', () {
       final setup = _Setup();
 
       setup.finishWith(CallOutcome(
@@ -85,7 +85,7 @@ void main() {
       expect(span.status.code, equals(otel.StatusCode.error));
     });
 
-    test('the span is a child of the callers active span and the traceparent names it as parent', tags: ['telemetry006'], () async {
+    test('the span is a child of the callers active span and the traceparent names it as parent', () async {
       final setup = _Setup();
       final parent = setup.tracer.startSpan('caller');
       final parentContext = otel.contextWithSpan(otel.Context.root, parent);
@@ -112,7 +112,7 @@ void main() {
       expect(sent, isNot(contains(parent.spanContext.spanId.toString())));
     });
 
-    test('a call retried by the transport records one span and one count', tags: ['telemetry007'], () async {
+    test('a call retried by the transport records one span and one count', () async {
       final setup = _Setup(statuses: [503, 503, 200]);
 
       await setup.call();
@@ -122,7 +122,7 @@ void main() {
       expect(setup.counts, hasLength(1));
     });
 
-    test('the request count is incremented once per call with the same attributes as the span', tags: ['telemetry008'], () async {
+    test('the request count is incremented once per call with the same attributes as the span', () async {
       final setup = _Setup();
 
       await setup.call();
@@ -148,7 +148,7 @@ void main() {
       expect(span.attributes.get('http.response.status_code'), equals(200));
     });
 
-    test('the duration histogram records one value in seconds per call with the spans attributes', tags: ['telemetry009'], () async {
+    test('the duration histogram records one value in seconds per call with the spans attributes', () async {
       final setup = _Setup();
 
       await setup.call();
@@ -177,7 +177,7 @@ void main() {
           reason: 'the 100 ms the hook spent in start is not part of the duration');
     });
 
-    test('the instrumentation scope is named after the published package and carries the SDK version', tags: ['telemetry010'], () async {
+    test('the instrumentation scope is named after the published package and carries the SDK version', () async {
       final setup = _Setup();
 
       await setup.call();
@@ -187,7 +187,7 @@ void main() {
       expect(scope.version, equals('{{packageVersion}}'));
     });
 
-    test('a provider handed to the adapter is used instead of the global one', tags: ['telemetry011'], () async {
+    test('a provider handed to the adapter is used instead of the global one', () async {
       final setup = _Setup();
 
       await setup.call();
@@ -198,7 +198,7 @@ void main() {
       expect(setup.exporter.spans, hasLength(1));
     });
 
-    test('a propagator handed to the adapter writes the trace headers instead of the global one', tags: ['telemetry040'], () {
+    test('a propagator handed to the adapter writes the trace headers instead of the global one', () {
       final setup = _Setup();
       final hook = OpenTelemetryCallHook(
         tracerProvider: setup.provider,
@@ -226,7 +226,7 @@ void main() {
           }));
     });
 
-    test('with no provider configured the adapter does nothing and the call is unchanged', tags: ['telemetry012'], () async {
+    test('with no provider configured the adapter does nothing and the call is unchanged', () async {
       final sent = <Map<String, String>>[];
       final api = _Api(
         MockClient((request) async {
@@ -247,7 +247,7 @@ void main() {
       expect(sent.single.containsKey('traceparent'), isFalse);
     });
 
-    test('the span ends exactly once, also when the call fails', tags: ['telemetry013'], () async {
+    test('the span ends exactly once, also when the call fails', () async {
       final setup = _Setup(status: 500, maxRetries: 0);
 
       await expectLater(setup.call(), throwsA(isA<InternalServerErrorException>()));
@@ -256,7 +256,7 @@ void main() {
       expect(setup.exporter.spans.single.endTime, isNotNull);
     });
 
-    test('no attribute carries a query string a header value or a credential', tags: ['telemetry014'], () async {
+    test('no attribute carries a query string a header value or a credential', () async {
       final setup = _Setup();
 
       await setup.call(path: '/items/7?token=query-secret');

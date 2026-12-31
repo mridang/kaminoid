@@ -41,28 +41,24 @@ defmodule {{moduleName}}.TraceContextUtilTest do
 
   describe "inject_trace_context/1" do
 
-    @tag bhv: "tracing003"
     test "empty headers do not cause exception" do
       headers = %{}
       result = {{moduleName}}.TraceContextUtil.inject_trace_context(headers)
       assert result == %{}
     end
 
-    @tag bhv: "tracing001"
     test "does not inject traceparent without OTel" do
       headers = %{}
       result = {{moduleName}}.TraceContextUtil.inject_trace_context(headers)
       refute Map.has_key?(result, "traceparent")
     end
 
-    @tag bhv: "tracing002"
     test "does not inject tracestate without OTel" do
       headers = %{}
       result = {{moduleName}}.TraceContextUtil.inject_trace_context(headers)
       refute Map.has_key?(result, "tracestate")
     end
 
-    @tag bhv: "tracing010"
     test "adding trace context preserves the Authorization header" do
       headers = %{"Authorization" => "Bearer token123"}
       result = {{moduleName}}.TraceContextUtil.inject_trace_context(headers)
@@ -70,14 +66,12 @@ defmodule {{moduleName}}.TraceContextUtilTest do
     end
 
 
-    @tag bhv: "tracing012"
     test "preserves X Request ID header" do
       headers = %{"X-Request-ID" => "req-12345"}
       result = {{moduleName}}.TraceContextUtil.inject_trace_context(headers)
       assert result["X-Request-ID"] == "req-12345"
     end
 
-    @tag bhv: "tracing009"
     test "adding trace context preserves all existing headers" do
       headers = %{
         "Authorization" => "Bearer token",
@@ -92,7 +86,6 @@ defmodule {{moduleName}}.TraceContextUtilTest do
     end
   end
 
-  @tag bhv: "misc002"
   test "a trace propagator the caller registers injects trace context and keeps existing headers" do
     previous = :opentelemetry.get_text_map_injector()
     :opentelemetry.set_text_map_injector(MarkedPropagator)
@@ -149,7 +142,6 @@ defmodule {{moduleName}}.TraceContextUtilTest do
       :ok
     end
 
-    @tag bhv: "tracing006"
     test "injects traceparent when a span is active" do
       Tracer.with_span "request" do
         headers = {{moduleName}}.TraceContextUtil.inject_trace_context(%{})
@@ -159,7 +151,6 @@ defmodule {{moduleName}}.TraceContextUtilTest do
       assert_receive {:span, _span}
     end
 
-    @tag bhv: "tracing005"
     test "includes tracestate when present on the active span" do
       remote_parent("01", "vendor=value")
 
@@ -169,7 +160,6 @@ defmodule {{moduleName}}.TraceContextUtilTest do
       end
     end
 
-    @tag bhv: "tracing008"
     test "omits tracestate when empty on the active span" do
       Tracer.with_span "request" do
         headers = {{moduleName}}.TraceContextUtil.inject_trace_context(%{})
@@ -178,7 +168,6 @@ defmodule {{moduleName}}.TraceContextUtilTest do
       end
     end
 
-    @tag bhv: "tracing004"
     test "formats trace flags correctly on the active span" do
       Tracer.with_span "sampled" do
         headers = {{moduleName}}.TraceContextUtil.inject_trace_context(%{})
@@ -196,7 +185,6 @@ defmodule {{moduleName}}.TraceContextUtilTest do
     end
   end
 
-  @tag bhv: "merged262"
   test "the adapter writes trace headers through the globally installed propagator" do
     previous = :opentelemetry.get_text_map_injector()
     :opentelemetry.set_text_map_injector(MarkedPropagator)

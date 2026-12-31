@@ -2004,11 +2004,7 @@ internal class ObjectSerializer(
          * (which maps null -> JsonNull). */
         private fun fromJsonElement(element: JsonElement): Any? = when (element) {
             is JsonNull -> null
-            is JsonPrimitive ->
-                element.booleanOrNull
-                    ?: element.longOrNull
-                    ?: element.doubleOrNull
-                    ?: element.content
+            is JsonPrimitive -> untypedOf(element)
             is JsonObject -> element.mapValues { fromJsonElement(it.value) }
             is JsonArray -> element.map { fromJsonElement(it) }
         }

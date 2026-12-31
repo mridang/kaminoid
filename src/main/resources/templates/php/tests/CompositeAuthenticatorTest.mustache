@@ -13,7 +13,7 @@ test('a requirement that names several schemes sends the credentials of every on
     expect($auth->getAuthHeaders())->toBe(['X-Key' => 'k', 'Authorization' => 'Bearer t']);
     expect($auth->getQueryParams())->toBe(['a' => '1', 'b' => '2']);
     expect($auth->getCookieParams())->toBe(['s' => 'x']);
-})->group('langphp058');
+});
 
 test('the base URL comes from the first credential when no default authenticator is set', function (): void {
     $auth = new CompositeAuthenticator([
@@ -22,9 +22,9 @@ test('the base URL comes from the first credential when no default authenticator
     ]);
 
     expect($auth->getHost())->toBe('https://first.example.com');
-})->group('langphp059');
+});
 
 test('an authenticator with no credential source is refused at construction', function (): void {
     expect(fn () => new CompositeAuthenticator([]))
         ->toThrow(\InvalidArgumentException::class, 'at least one authenticator');
-})->group('langphp060');
+});

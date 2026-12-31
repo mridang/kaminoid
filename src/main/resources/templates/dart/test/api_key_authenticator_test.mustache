@@ -7,7 +7,7 @@ void main() {
   group('ApiKeyAuthenticator', () {
 
 
-    test('an api key is read from the environment when none is passed and a passed key wins', tags: ['authapikey021'], () {
+    test('an api key is read from the environment when none is passed and a passed key wins', () {
       final environment = {ApiKeyAuthenticator.defaultEnvironmentVariable: 'fromenv'};
       final auth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',
@@ -47,7 +47,7 @@ void main() {
       expect(build(apiKeyProvider: () => 'from-provider').queryParams(), equals({'api_key': 'from-provider'}));
     });
 
-    test('an authenticator with no credential source is refused at construction', tags: ['auth004'], () {
+    test('an authenticator with no credential source is refused at construction', () {
       for (final environment in <Map<String, String>>[
         const {},
         {ApiKeyAuthenticator.defaultEnvironmentVariable: ''},
@@ -65,7 +65,7 @@ void main() {
       }
     });
 
-    test('an API key configured for one location is never sent at another location', tags: ['misc057'], () {
+    test('an API key configured for one location is never sent at another location', () {
       final auth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',
         keyParamName: 'X-Api-Key',
@@ -78,7 +78,7 @@ void main() {
       expect(auth.cookieParams(), isEmpty);
     });
 
-    test('supplying both an API key and an API key provider is refused', tags: ['misc060'], () {
+    test('supplying both an API key and an API key provider is refused', () {
       expect(
         () => ApiKeyAuthenticator(
           host: '{{{basePathLiteral}}}',
@@ -91,7 +91,7 @@ void main() {
       );
     });
 
-    test('a key from a provider function is obtained again for each request', tags: ['auth005'], () {
+    test('a key from a provider function is obtained again for each request', () {
       var calls = 0;
       ApiKeyAuthenticator build(ApiKeyLocation location) {
         calls = 0;
@@ -118,7 +118,7 @@ void main() {
       expect(cookie.cookieParams(), equals({'X-Api-Key': 'key2'}));
     });
 
-    test('an API key in a header is sent under the header name the spec declares', tags: ['auth006'], () {
+    test('an API key in a header is sent under the header name the spec declares', () {
       final auth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',
         keyParamName: 'X-Api-Key',
@@ -129,7 +129,7 @@ void main() {
       expect(headers['X-Api-Key'], equals('abc123'));
     });
 
-    test('a key that a provider function returns is refused when it is unusable', tags: ['merged085'], () {
+    test('a key that a provider function returns is refused when it is unusable', () {
       var calls = 0;
       final auth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',
@@ -143,7 +143,7 @@ void main() {
     });
 
 
-    test('a valid query API key is exposed in the query parameters and not in the headers', tags: ['authapikey015'], () {
+    test('a valid query API key is exposed in the query parameters and not in the headers', () {
       final auth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',
         keyParamName: 'api_key',
@@ -154,7 +154,7 @@ void main() {
     });
 
 
-    test('rejects a CR in a header API key value at construction', tags: ['authapikey018'], () {
+    test('rejects a CR in a header API key value at construction', () {
       expect(
         () => ApiKeyAuthenticator(
           host: '{{{basePathLiteral}}}',
@@ -166,7 +166,7 @@ void main() {
       );
     });
 
-    test('the query location accepts a non-ASCII API key', tags: ['authapikey009'], () {
+    test('the query location accepts a non-ASCII API key', () {
       final queryAuth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',
         keyParamName: 'api_key',
@@ -176,7 +176,7 @@ void main() {
       expect(queryAuth.queryParams(), equals({'api_key': 'kéy'}));
     });
 
-    test('the string form of an API key authenticator masks the key', tags: ['authapikey010'], () {
+    test('the string form of an API key authenticator masks the key', () {
       // authenticator-secret-in-default-string-repr: the default toString()
       // must never expose the stored API key.
       final auth = ApiKeyAuthenticator(
@@ -200,7 +200,7 @@ void main() {
           location: location,
         );
 
-    test('an API key authenticator rejects an empty or blank key at construction', tags: ['auth034'], () {
+    test('an API key authenticator rejects an empty or blank key at construction', () {
       for (final location in ApiKeyLocation.values) {
         for (final key in ['', '   ', ' \t\n\r\f\v ']) {
           expect(
@@ -218,7 +218,7 @@ void main() {
       }
     });
 
-    test('a CR or LF in a cookie API key is refused at construction', tags: ['authapikey002'], () {
+    test('a CR or LF in a cookie API key is refused at construction', () {
       for (final location in ApiKeyLocation.values) {
         for (final key in ['a\rb', 'a\nb', 'a\x00b']) {
           expect(
@@ -238,14 +238,14 @@ void main() {
       }
     });
 
-    test('a Unicode space is not blank and is a valid query key', tags: ['authapikey001'], () {
+    test('a Unicode space is not blank and is a valid query key', () {
       for (final location in [ApiKeyLocation.query, ApiKeyLocation.cookie]) {
         expect(() => build('\u00A0', location), returnsNormally);
         expect(() => build('\u2003', location), returnsNormally);
       }
     });
 
-    test('HEADER location rejects a non ASCII key', tags: ['authapikey008'], () {
+    test('HEADER location rejects a non ASCII key', () {
       expect(
         () => build('kéy', ApiKeyLocation.header),
         throwsA(
@@ -260,7 +260,7 @@ void main() {
       );
     });
 
-    test('a header value with a control or non ASCII character is rejected with an error', tags: ['auth035'], () {
+    test('a header value with a control or non ASCII character is rejected with an error', () {
       expect(
         () => build('a\x01b', ApiKeyLocation.header),
         throwsA(isA<ArgumentError>().having(
@@ -271,7 +271,7 @@ void main() {
       );
     });
 
-    test('a value passed to a constructor takes precedence over the same environment variable', tags: ['auth041'], () {
+    test('a value passed to a constructor takes precedence over the same environment variable', () {
       final auth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',
         keyParamName: 'api_key',
@@ -284,7 +284,7 @@ void main() {
     });
 
 
-    test('an explicitly passed empty value is rejected by its own validation not the environment', tags: ['auth042'], () {
+    test('an explicitly passed empty value is rejected by its own validation not the environment', () {
       expect(
         () => ApiKeyAuthenticator(
           host: '{{{basePathLiteral}}}',
@@ -301,13 +301,13 @@ void main() {
       );
     });
 
-    test('a cookie value already percent encoded by the caller reaches the wire unchanged', tags: ['misc123'], () {
+    test('a cookie value already percent encoded by the caller reaches the wire unchanged', () {
       final auth = build('a%20b', ApiKeyLocation.cookie);
 
       expect(auth.cookieParams(), equals({'k': 'a%20b'}));
     });
 
-    test('a cookie key accepts a non ASCII value', tags: ['authapikey023'], () {
+    test('a cookie key accepts a non ASCII value', () {
       final auth = build('kéy', ApiKeyLocation.cookie);
 
       expect(auth.cookieParams(), equals({'k': 'kéy'}));
@@ -315,7 +315,7 @@ void main() {
       expect(auth.queryParams(), isEmpty);
     });
 
-    test('an API key is sent only at its own location and not at the other two', tags: ['authapikey022'], () {
+    test('an API key is sent only at its own location and not at the other two', () {
       for (final location in ApiKeyLocation.values) {
         final auth = build('k1', location);
         final placed = [
@@ -328,31 +328,31 @@ void main() {
       }
     });
 
-    test('a CR or LF in a query API key is refused at construction', tags: ['authapikey003'], () {
+    test('a CR or LF in a query API key is refused at construction', () {
       for (final key in ['a\rb', 'a\nb', 'a\x00b']) {
         expect(() => build(key, ApiKeyLocation.query), throwsA(isA<ArgumentError>()));
       }
     });
 
-    test('an empty cookie API key is refused at construction', tags: ['authapikey004'], () {
+    test('an empty cookie API key is refused at construction', () {
       expect(() => build('', ApiKeyLocation.cookie), throwsA(isA<ArgumentError>()));
     });
 
-    test('rejects a key made only of ASCII whitespace such as a vertical tab', tags: ['authapikey011'], () {
+    test('rejects a key made only of ASCII whitespace such as a vertical tab', () {
       expect(() => build('\v', ApiKeyLocation.query), throwsA(isA<ArgumentError>()));
       expect(() => build('\v', ApiKeyLocation.cookie), throwsA(isA<ArgumentError>()));
     });
 
-    test('a valid cookie API key is added to the request cookies', tags: ['authapikey013'], () {
+    test('a valid cookie API key is added to the request cookies', () {
       expect(build('abc', ApiKeyLocation.cookie).cookieParams(), equals({'k': 'abc'}));
     });
 
 
-    test('an API key made only of whitespace is refused at construction', tags: ['authapikey017'], () {
+    test('an API key made only of whitespace is refused at construction', () {
       expect(() => build('   ', ApiKeyLocation.header), throwsA(isA<ArgumentError>()));
     });
 
-    test('a valid header api key is sent in the request headers', tags: ['authapikey014'], () {
+    test('a valid header api key is sent in the request headers', () {
       final auth = build('abc', ApiKeyLocation.header);
 
       expect(auth.authHeaders(), equals({'k': 'abc'}));
@@ -360,7 +360,7 @@ void main() {
       expect(auth.cookieParams(), isEmpty);
     });
 
-    test('the redacted repr shows the non secret fields and masks the key', tags: ['authapikey012'], () {
+    test('the redacted repr shows the non secret fields and masks the key', () {
       expect(
         build('abc', ApiKeyLocation.cookie).toString(),
         equals(
@@ -382,7 +382,7 @@ void main() {
           SessionCookieAuthenticator(host: '{{{basePathLiteral}}}', apiKey: key),
     };
 
-    test('generated scheme wrappers emit their key at their spec location', tags: ['authapikey007'], () {
+    test('generated scheme wrappers emit their key at their spec location', () {
       for (final build in builders.values) {
         final auth = build('k1');
         final placed = [
@@ -395,7 +395,7 @@ void main() {
       }
     });
 
-    test('an API key sender puts its key in the fixed header name and value exactly on the wire', tags: ['auth031'], () {
+    test('an API key sender puts its key in the fixed header name and value exactly on the wire', () {
       final auth = builders['ApiKeyHeaderAuthenticator']!('k1');
 
       expect(auth.authHeaders(), equals({'X-API-Key': 'k1'}));
@@ -403,7 +403,7 @@ void main() {
       expect(auth.cookieParams(), isEmpty);
     });
 
-    test('a credential is sent with the security scheme the operation declares such as an API key header', tags: ['misc221'], () {
+    test('a credential is sent with the security scheme the operation declares such as an API key header', () {
       final auth = builders['InternalApiKeyAuthenticator']!('k1');
 
       expect(auth.authHeaders(), equals({'X-Internal-Key': 'k1'}));
@@ -411,11 +411,11 @@ void main() {
       expect(auth.cookieParams(), isEmpty);
     });
 
-    test('an empty query API key is refused at construction', tags: ['authapikey006'], () {
+    test('an empty query API key is refused at construction', () {
       expect(() => builders['ApiKeyQueryAuthenticator']!(''), throwsArgumentError);
     });
 
-    test('generated scheme wrappers emit their key at their declared location only', tags: ['langdart902'], () {
+    test('generated scheme wrappers emit their key at their declared location only', () {
       final auth = builders['ApiKeyQueryAuthenticator']!('k1');
 
       expect(auth.queryParams(), equals({'api_key': 'k1'}));
@@ -423,7 +423,7 @@ void main() {
       expect(auth.cookieParams(), isEmpty);
     });
 
-    test('the session cookie authenticator sends the SESSION ID cookie with exact name and value', tags: ['auth032'], () {
+    test('the session cookie authenticator sends the SESSION ID cookie with exact name and value', () {
       final auth = builders['SessionCookieAuthenticator']!('k1');
 
       expect(auth.cookieParams(), equals({'SESSION_ID': 'k1'}));
@@ -431,7 +431,7 @@ void main() {
       expect(auth.queryParams(), isEmpty);
     });
 
-    test('the api key header scheme treats an empty variable as unset and names it', tags: ['authscheme005'], () {
+    test('the api key header scheme treats an empty variable as unset and names it', () {
       expect(
         () => ApiKeyHeaderAuthenticator(
           host: 'https://api.example.com',
@@ -442,7 +442,7 @@ void main() {
       );
     });
 
-    test('an empty environment variable for the api key query scheme counts as unset', tags: ['authscheme006'], () {
+    test('an empty environment variable for the api key query scheme counts as unset', () {
       expect(
         () => ApiKeyQueryAuthenticator(
           host: 'https://api.example.com',
@@ -453,7 +453,7 @@ void main() {
       );
     });
 
-    test('an empty session cookie variable counts as unset and fails naming it', tags: ['authscheme007'], () {
+    test('an empty session cookie variable counts as unset and fails naming it', () {
       expect(
         () => SessionCookieAuthenticator(
           host: 'https://api.example.com',
@@ -464,7 +464,7 @@ void main() {
       );
     });
 
-    test('the internal api key scheme treats an empty variable as unset and names it', tags: ['authscheme012'], () {
+    test('the internal api key scheme treats an empty variable as unset and names it', () {
       expect(
         () => InternalApiKeyAuthenticator(
           host: 'https://api.example.com',
@@ -475,13 +475,13 @@ void main() {
       );
     });
 
-    test('wrappers reject an empty key at construction', tags: ['authapikey019'], () {
+    test('wrappers reject an empty key at construction', () {
       for (final build in builders.values) {
         expect(() => build(''), throwsArgumentError);
       }
     });
 
-    test('every API key wrapper validates eagerly and redacts the key', tags: ['authapikey020'], () {
+    test('every API key wrapper validates eagerly and redacts the key', () {
       for (final entry in builders.entries) {
         expect(() => entry.value(''), throwsArgumentError, reason: entry.key);
         expect(entry.value('abc123').toString(), isNot(contains('abc123')),
@@ -489,13 +489,13 @@ void main() {
       }
     });
 
-    test('an empty header API key is refused at construction', tags: ['authapikey005'], () {
+    test('an empty header API key is refused at construction', () {
       builders.forEach((name, build) {
         expect(() => build(''), throwsArgumentError, reason: name);
       });
     });
 
-    test('printing dumping or debugging an authenticator never reveals its secret', tags: ['auth033'], () {
+    test('printing dumping or debugging an authenticator never reveals its secret', () {
       builders.forEach((name, build) {
         final repr = build('abc123').toString();
 
@@ -505,7 +505,7 @@ void main() {
       });
     });
 
-    test('generated API key scheme wrappers mask the key in their debug output', tags: ['authapikey025'], () {
+    test('generated API key scheme wrappers mask the key in their debug output', () {
       builders.forEach((name, build) {
         final repr = build('abc123').toString();
         expect(repr, startsWith('$name('));
@@ -513,7 +513,7 @@ void main() {
       });
     });
 
-    test('an API key authenticator does not leak its key in its default debug output', tags: ['authapikey026'], () {
+    test('an API key authenticator does not leak its key in its default debug output', () {
       final auth = ApiKeyAuthenticator(
         host: '{{{basePathLiteral}}}',
         keyParamName: 'X-Api-Key',
@@ -525,7 +525,7 @@ void main() {
       expect('$auth', isNot(contains('abc123')));
     });
 
-    test('a secret passed to an authenticator never appears in a stack trace error message or dump', tags: ['auth018'], () {
+    test('a secret passed to an authenticator never appears in a stack trace error message or dump', () {
       const secret = 'sk-live-abc\r\ninjected';
 
       try {

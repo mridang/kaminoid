@@ -26,7 +26,6 @@ mod {{module}} {
 
 {{#rust.when.commonBhvOnce}}
     #[test]
-    /* bhv: authbasic001 */
     fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
         with_variables(&set_all(), || {
             assert!({{className}}::new({{{rust.bareArgumentText}}}).is_ok());
@@ -36,7 +35,6 @@ mod {{module}} {
 
 {{#rust.when.commonBhvOnce}}
     #[test]
-    /* bhv: authscheme002 */
     fn explicit_arguments_need_no_environment() {
         with_variables(&unset_all(), || {
             assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
@@ -46,7 +44,6 @@ mod {{module}} {
 
 {{#rust.when.metadataUrlTest}}
     #[test]
-    /* bhv: authscheme700 */
     fn a_scheme_that_declares_a_metadata_url_exposes_it_as_a_constant_on_its_wrapper() {
         assert_eq!({{className}}::METADATA_URL, {{{metadataUrlLiteral}}});
     }
@@ -54,7 +51,6 @@ mod {{module}} {
 {{/rust.when.metadataUrlTest}}
 {{#rust.when.explicitWinsOnce}}
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authscheme009 */
     async fn a_credential_passed_explicitly_wins_over_its_environment_variable() {
         let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
         with_variables(&unusable, || {
@@ -80,7 +76,6 @@ mod {{module}} {
     }
 
     #[test]
-    /* bhv: auth003 */
     fn an_empty_or_unset_environment_variable_counts_as_no_value() {
         for variables in [empty_all(), unset_all()] {
             with_variables(&variables, || {
@@ -91,7 +86,6 @@ mod {{module}} {
     }
 
     #[test]
-    /* bhv: merged044 */
     fn a_credential_given_in_code_is_used_when_the_environment_variable_is_empty() {
         with_variables(&empty_all(), || {
             assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
@@ -107,7 +101,6 @@ mod {{module}} {
     }
 
     #[test]
-    /* bhv: auth004 */
     fn an_authenticator_with_no_credential_source_is_refused_at_construction() {
         with_variables(&unset_all(), || {
             assert!({{className}}::new({{{rust.bareArgumentText}}}).is_err());
@@ -117,7 +110,6 @@ mod {{module}} {
 
 {{#rust.when.mixedOnce}}
     #[test]
-    /* bhv: auth024 */
     fn each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable() {
         let rest: Vec<(&str, Option<&str>)> = vec![{{#restEnvParams}}("{{envName}}", Some("value-{{name}}")), {{/restEnvParams}}];
         with_variables(&rest, || {
@@ -133,7 +125,6 @@ mod {{module}} {
 
 {{#rust.when.commonBhvOnce}}
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authscheme001 */
     async fn a_scheme_reads_its_own_credential_variables_from_the_environment() {
         let expected = with_variables(&unset_all(), || {
             {{className}}::new("https://api.example.com", {{#envParams}}Some("value-{{name}}"), {{/envParams}}).unwrap()
@@ -158,7 +149,6 @@ mod {{module}} {
 
 {{#rust.when.commonBhvOnce}}
     #[test]
-    /* bhv: authbasic003 */
     fn missing_or_empty_credentials_fail_at_construction() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -169,7 +159,6 @@ mod {{module}} {
 
 {{#rust.when.explicitNotOverriddenTest}}
     #[test]
-    /* bhv: auth041 */
     fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
         /* The variables hold values no authenticator accepts, so the call can
          * only succeed when they were never consulted. */
@@ -182,7 +171,6 @@ mod {{module}} {
 
 {{#rust.when.emptyVariableBhv}}
     #[test]
-    /* bhv: {{emptyVariableToken}} */
     fn {{emptyVariableFn}}() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -194,7 +182,6 @@ mod {{module}} {
 {{#rust.when.isBasic}}
 
     #[test]
-    /* bhv: authbasic013 */
     fn explicit_credentials_win_over_the_environment() {
         let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
         with_variables(&unusable, || {
@@ -203,7 +190,6 @@ mod {{module}} {
     }
 
     #[test]
-    /* bhv: authbasic012 */
     fn an_empty_variable_counts_as_unset() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -212,7 +198,6 @@ mod {{module}} {
     }
 
     #[test]
-    /* bhv: authscheme003 */
     fn a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -224,7 +209,6 @@ mod {{module}} {
 
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authapikey021 */
     async fn an_api_key_is_read_from_the_environment_when_none_is_passed_and_a_passed_key_wins() {
         let from_environment = with_variables(&set_all(), || {
             {{className}}::new({{{rust.bareArgumentText}}}).unwrap()
@@ -279,7 +263,6 @@ mod {{module}} {
 {{#rust.when.bearerIdOnce}}
     /// A token provider takes the place of the token the environment would supply, so the provider's value is sent.
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: auth038 */
     async fn a_passed_token_provider_is_used_even_when_the_environment_holds_a_token() {
         let auth = with_variables(&set_all(), || {
             {{className}}::with_token_provider(
@@ -309,7 +292,6 @@ mod {{module}} {
 
     /// An environment variable that is set but empty counts as unset, and the refusal names it.
     #[test]
-    /* bhv: auth040 */
     fn an_environment_variable_that_is_set_but_empty_is_treated_as_unset() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -324,7 +306,6 @@ mod {{module}} {
 
     /// An explicitly passed empty token is kept and refused by the authenticator, not replaced by the environment.
     #[test]
-    /* bhv: auth042 */
     fn an_explicitly_passed_empty_value_is_rejected_by_its_own_validation_not_the_environment() {
         with_variables(&set_all(), || {
             let text = invalid_argument_text({{className}}::new("https://api.example.com", Some("")));
@@ -333,7 +314,6 @@ mod {{module}} {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer018 */
     async fn an_explicit_token_wins_over_the_environment() {
         let auth = with_variables(&set_all(), || {
             {{className}}::new({{{rust.explicitArgumentText}}}).unwrap()
@@ -346,7 +326,6 @@ mod {{module}} {
     }
 
     #[test]
-    /* bhv: authbearer019 */
     fn an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -358,7 +337,6 @@ mod {{module}} {
 
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer023 */
     async fn generated_bearer_scheme_wrappers_emit_a_bearer_header_and_keep_their_own_name() {
         let auth = {{className}}::new({{{rust.explicitArgumentText}}}).unwrap();
         let headers = auth.auth_headers().await;
@@ -375,7 +353,6 @@ mod {{module}} {
 
 
     #[test]
-    /* bhv: auth023 */
     fn an_explicitly_passed_empty_credential_is_refused_and_not_replaced_by_the_environment_value() {
         with_variables(&set_all(), || {
             let text = invalid_argument_text({{className}}::new("https://api.example.com", Some("")));
@@ -384,7 +361,6 @@ mod {{module}} {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: merged203 */
     async fn a_token_provider_is_asked_again_for_each_request() {
         let auth = {{className}}::with_token_provider(
             "https://api.example.com",

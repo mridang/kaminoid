@@ -22,7 +22,6 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "the text form of an enum member is exactly its declared wire value")]
-    [Trait("bhv", "serialization001")]
     public void TheTextFormOfAnEnumMemberIsExactlyItsDeclaredWireValue()
     {
         Assert.Equal("red", ObjectSerializer.Stringify(TestHue.Red));
@@ -32,7 +31,6 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "an ipv4 or ipv6 parameter is written in the same canonical text as a body field")]
-    [Trait("bhv", "serializationparam105")]
     public void AnIpv4OrIpv6ParameterIsWrittenInTheSameCanonicalTextAsABodyField()
     {
         Assert.Equal("blue", ValueSerializer.SerializeStyled("color", "blue", "query", "string", null, "form", true));
@@ -41,7 +39,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a set parameter is expanded like a list")]
-    [Trait("bhv", "serializationparam083")]
     public void ASetParameterIsExpandedLikeAList()
     {
         var two = new SortedSet<string> { "blue", "red" };
@@ -54,7 +51,6 @@ public class ValueSerializerTest
     // -- path location --
 
     [Fact(DisplayName = "a null style path parameter behaves like the simple style")]
-    [Trait("bhv", "serializationparam106")]
     public void ANullStylePathParameterBehavesLikeTheSimpleStyle()
     {
         Assert.Equal("5", ValueSerializer.SerializeStyled("id", "5", "path", "string", null, null, false));
@@ -66,14 +62,12 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "string with spaces is URL encoded")]
-    [Trait("bhv", "serializationparam102")]
     public void StringWithSpacesIsURLEncoded()
     {
         Assert.Equal("hello%20world", ValueSerializer.Serialize("hello world", "path", "string"));
     }
 
     [Fact(DisplayName = "string with slash is URL encoded")]
-    [Trait("bhv", "serializationparam101")]
     public void StringWithSlashIsURLEncoded()
     {
         Assert.Equal("a%2Fb", ValueSerializer.Serialize("a/b", "path", "string"));
@@ -81,7 +75,6 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "a json content value in a path is percent encoded once.")]
-    [Trait("bhv", "merged082")]
     public void AJsonContentValueInAPathIsPercentEncodedOnce()
     {
         string result = (string)ValueSerializer.Serialize("{\"rate\":\"50%\"}", "path", "string")!;
@@ -91,21 +84,18 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "integer returns string for a path value")]
-    [Trait("bhv", "serializationparam044")]
     public void IntegerReturnsStringForAPathValue()
     {
         Assert.Equal("42", ValueSerializer.Serialize(42, "path", "integer"));
     }
 
     [Fact(DisplayName = "boolean true returns true for a path value")]
-    [Trait("bhv", "serializationparam021")]
     public void BooleanTrueReturnsTrueForAPathValue()
     {
         Assert.Equal("true", ValueSerializer.Serialize(true, "path", "boolean"));
     }
 
     [Fact(DisplayName = "boolean false returns false for a path value")]
-    [Trait("bhv", "serializationparam018")]
     public void BooleanFalseReturnsFalseForAPathValue()
     {
         Assert.Equal("false", ValueSerializer.Serialize(false, "path", "boolean"));
@@ -115,70 +105,60 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "string returns as is for a query value")]
-    [Trait("bhv", "serializationparam096")]
     public void StringReturnsAsIsForAQueryValue()
     {
         Assert.Equal("hello", ValueSerializer.Serialize("hello", "query", "string"));
     }
 
     [Fact(DisplayName = "integer returns string for a query value")]
-    [Trait("bhv", "serializationparam044")]
     public void IntegerReturnsStringForAQueryValue()
     {
         Assert.Equal("42", ValueSerializer.Serialize(42, "query", "integer"));
     }
 
     [Fact(DisplayName = "boolean true returns true for a query value")]
-    [Trait("bhv", "serializationparam022")]
     public void BooleanTrueReturnsTrueForAQueryValue()
     {
         Assert.Equal("true", ValueSerializer.Serialize(true, "query", "boolean"));
     }
 
     [Fact(DisplayName = "boolean false returns false for a query value")]
-    [Trait("bhv", "serializationparam019")]
     public void BooleanFalseReturnsFalseForAQueryValue()
     {
         Assert.Equal("false", ValueSerializer.Serialize(false, "query", "boolean"));
     }
 
     [Fact(DisplayName = "array joins with comma by default")]
-    [Trait("bhv", "serializationparam006")]
     public void ArrayJoinsWithCommaByDefault()
     {
         Assert.Equal("a,b,c", ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array"));
     }
 
     [Fact(DisplayName = "array joins with comma for csv")]
-    [Trait("bhv", "serializationparam007")]
     public void ArrayJoinsWithCommaForCsv()
     {
         Assert.Equal("a,b,c", ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array", "csv"));
     }
 
     [Fact(DisplayName = "array joins with space for ssv")]
-    [Trait("bhv", "serializationparam009")]
     public void ArrayJoinsWithSpaceForSsv()
     {
         Assert.Equal("a b c", ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array", "ssv"));
     }
 
     [Fact(DisplayName = "array joins with tab for tsv")]
-    [Trait("bhv", "serializationparam010")]
     public void ArrayJoinsWithTabForTsv()
     {
         Assert.Equal("a\tb\tc", ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array", "tsv"));
     }
 
     [Fact(DisplayName = "array joins with pipe for pipes")]
-    [Trait("bhv", "serializationparam008")]
     public void ArrayJoinsWithPipeForPipes()
     {
         Assert.Equal("a|b|c", ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array", "pipes"));
     }
 
     [Fact(DisplayName = "array returns list for multi")]
-    [Trait("bhv", "serializationparam015")]
     public void ArrayReturnsListForMulti()
     {
         var result = ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array", "multi");
@@ -188,7 +168,6 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "a null array element keeps its empty slot")]
-    [Trait("bhv", "serializationparam001")]
     public void ANullArrayElementKeepsItsEmptySlot()
     {
         Assert.Equal(
@@ -197,7 +176,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a csv query array keeps an empty slot for a null element")]
-    [Trait("bhv", "serializationparam115")]
     public void ACsvQueryArrayKeepsAnEmptySlotForANullElement()
     {
         Assert.Equal(
@@ -207,7 +185,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a nested object leaf in a styled parameter is rejected with a serialization error")]
-    [Trait("bhv", "serializationparam108")]
     public void ANestedObjectLeafInAStyledParameterIsRejectedWithASerializationError()
     {
         foreach (object leaf in new object[] { new Dictionary<string, object?> { ["b"] = 1 }, new List<int> { 1, 2 } })
@@ -223,14 +200,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "an unknown parameter style falls back to plain value serialization")]
-    [Trait("bhv", "serializationparam109")]
     public void AnUnknownParameterStyleFallsBackToPlainValueSerialization()
     {
         Assert.Equal("5", ValueSerializer.SerializeStyled("id", "5", "query", "string", "", "unknownStyle", false));
     }
 
     [Fact(DisplayName = "a date value is written as YYYY MM DD")]
-    [Trait("bhv", "serializationparam110")]
     public void ADateValueIsWrittenAsYYYYMMDD()
     {
         Assert.Equal("2024-01-15", ValueSerializer.Serialize(new DateOnly(2024, 1, 15), "query", "string"));
@@ -243,7 +218,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a querystring parameter repeats a key per item applies the encodings and refuses a nested object")]
-    [Trait("bhv", "serializationparam504")]
     public void AQuerystringParameterRepeatsAKeyPerItemAppliesTheEncodingsAndRefusesANestedObject()
     {
         Dictionary<string, object?> fields = new()
@@ -272,7 +246,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a deep Object parameter writes each property as name key")]
-    [Trait("bhv", "serializationparam111")]
     public void ADeepObjectParameterWritesEachPropertyAsNameKey()
     {
         var result = ValueSerializer.SerializeDeepObject(
@@ -320,7 +293,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "an object parameter becomes name and value pairs keyed by wire name sorted")]
-    [Trait("bhv", "misc120")]
     public void AnObjectParameterBecomesNameAndValuePairsKeyedByWireNameSorted()
     {
         var result = ValueSerializer.SerializeDeepObject(
@@ -336,14 +308,12 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "a tilde is kept literal in a path parameter value")]
-    [Trait("bhv", "serializationparam119")]
     public void ATildeIsKeptLiteralInAPathParameterValue()
     {
         Assert.Equal("a~b", ValueSerializer.SerializeStyled("id", "a~b", "path", "string", null, "simple", false));
     }
 
     [Fact(DisplayName = "an array of date values is written with each element as YYYY MM DD")]
-    [Trait("bhv", "serializationparam120")]
     public void AnArrayOfDateValuesIsWrittenWithEachElementAsYYYYMMDD()
     {
         var dates = new List<object> { new DateOnly(2024, 1, 15), new DateOnly(2024, 2, 1) };
@@ -357,14 +327,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "an allow Reserved query value still percent encodes hash and bracket characters")]
-    [Trait("bhv", "misc253")]
     public void AnAllowReservedQueryValueStillPercentEncodesHashAndBracketCharacters()
     {
         Assert.Equal("a%23b%5Bc%5D", ValueSerializer.EncodeQueryAllowingReserved("a#b[c]"));
     }
 
     [Fact(DisplayName = "an allow Reserved query value keeps its reserved characters literal on the wire")]
-    [Trait("bhv", "serializationparam122")]
     public void AnAllowReservedQueryValueKeepsItsReservedCharactersLiteralOnTheWire()
     {
         Assert.Equal(
@@ -373,14 +341,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "empty array returns empty string for csv")]
-    [Trait("bhv", "serializationparam032")]
     public void EmptyArrayReturnsEmptyStringForCsv()
     {
         Assert.Equal("", ValueSerializer.Serialize(new List<object>(), "query", "array"));
     }
 
     [Fact(DisplayName = "empty array returns empty list for multi")]
-    [Trait("bhv", "serializationparam031")]
     public void EmptyArrayReturnsEmptyListForMulti()
     {
         var result = ValueSerializer.Serialize(new List<object>(), "query", "array", "multi");
@@ -388,21 +354,18 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "single element array returns single value")]
-    [Trait("bhv", "serializationparam090")]
     public void SingleElementArrayReturnsSingleValue()
     {
         Assert.Equal("a", ValueSerializer.Serialize(new List<object> { "a" }, "query", "array"));
     }
 
     [Fact(DisplayName = "array of integers stringifies elements")]
-    [Trait("bhv", "serializationparam014")]
     public void ArrayOfIntegersStringifiesElements()
     {
         Assert.Equal("1,2,3", ValueSerializer.Serialize(new List<object> { 1, 2, 3 }, "query", "array"));
     }
 
     [Fact(DisplayName = "array of booleans stringifies elements")]
-    [Trait("bhv", "serializationparam012")]
     public void ArrayOfBooleansStringifiesElements()
     {
         Assert.Equal("true,false", ValueSerializer.Serialize(new List<object> { true, false }, "query", "array"));
@@ -411,28 +374,24 @@ public class ValueSerializerTest
     // -- header location --
 
     [Fact(DisplayName = "null returns an empty string for a header value")]
-    [Trait("bhv", "serializationobject110")]
     public void NullReturnsAnEmptyStringForAHeaderValue()
     {
         Assert.Equal("", ValueSerializer.Serialize(null, "header", "string"));
     }
 
     [Fact(DisplayName = "string returns as is for a header value")]
-    [Trait("bhv", "serializationparam096")]
     public void StringReturnsAsIsForAHeaderValue()
     {
         Assert.Equal("hello", ValueSerializer.Serialize("hello", "header", "string"));
     }
 
     [Fact(DisplayName = "integer returns string for a header value")]
-    [Trait("bhv", "serializationparam044")]
     public void IntegerReturnsStringForAHeaderValue()
     {
         Assert.Equal("42", ValueSerializer.Serialize(42, "header", "integer"));
     }
 
     [Fact(DisplayName = "boolean true returns true for a header value")]
-    [Trait("bhv", "serializationparam023")]
     public void BooleanTrueReturnsTrueForAHeaderValue()
     {
         Assert.Equal("true", ValueSerializer.Serialize(true, "header", "boolean"));
@@ -440,14 +399,12 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "empty array joins to empty string")]
-    [Trait("bhv", "serializationparam030")]
     public void EmptyArrayJoinsToEmptyString()
     {
         Assert.Equal("", ValueSerializer.Serialize(new List<object>(), "header", "array"));
     }
 
     [Fact(DisplayName = "array of integers stringifies and joins")]
-    [Trait("bhv", "serializationparam013")]
     public void ArrayOfIntegersStringifiesAndJoins()
     {
         Assert.Equal("1,2,3", ValueSerializer.Serialize(new List<object> { 1, 2, 3 }, "header", "array"));
@@ -456,35 +413,30 @@ public class ValueSerializerTest
     // -- form location --
 
     [Fact(DisplayName = "null returns an empty string for a form value")]
-    [Trait("bhv", "serializationobject110")]
     public void NullReturnsAnEmptyStringForAFormValue()
     {
         Assert.Equal("", ValueSerializer.Serialize(null, "form", "string"));
     }
 
     [Fact(DisplayName = "string returns as is for a form value")]
-    [Trait("bhv", "serializationparam096")]
     public void StringReturnsAsIsForAFormValue()
     {
         Assert.Equal("hello", ValueSerializer.Serialize("hello", "form", "string"));
     }
 
     [Fact(DisplayName = "integer returns string for a form value")]
-    [Trait("bhv", "serializationparam044")]
     public void IntegerReturnsStringForAFormValue()
     {
         Assert.Equal("42", ValueSerializer.Serialize(42, "form", "integer"));
     }
 
     [Fact(DisplayName = "boolean true returns true for a form value")]
-    [Trait("bhv", "serializationparam024")]
     public void BooleanTrueReturnsTrueForAFormValue()
     {
         Assert.Equal("true", ValueSerializer.Serialize(true, "form", "boolean"));
     }
 
     [Fact(DisplayName = "boolean false returns false for a form value")]
-    [Trait("bhv", "serializationparam020")]
     public void BooleanFalseReturnsFalseForAFormValue()
     {
         Assert.Equal("false", ValueSerializer.Serialize(false, "form", "boolean"));
@@ -493,28 +445,24 @@ public class ValueSerializerTest
     // -- serializeStyled: matrix style --
 
     [Fact(DisplayName = "matrix scalar returns semicolon prefixed name value")]
-    [Trait("bhv", "serializationparam058")]
     public void MatrixScalarReturnsSemicolonPrefixedNameValue()
     {
         Assert.Equal(";color=blue", ValueSerializer.SerializeStyled("color", "blue", "path", "string", null, "matrix", true));
     }
 
     [Fact(DisplayName = "matrix array with explode false joins with comma")]
-    [Trait("bhv", "serializationparam055")]
     public void MatrixArrayWithExplodeFalseJoinsWithComma()
     {
         Assert.Equal(";color=blue,black", ValueSerializer.SerializeStyled("color", new List<object> { "blue", "black" }, "path", "array", null, "matrix", false));
     }
 
     [Fact(DisplayName = "matrix array with explode true repeats name")]
-    [Trait("bhv", "serializationparam056")]
     public void MatrixArrayWithExplodeTrueRepeatsName()
     {
         Assert.Equal(";color=blue;color=black", ValueSerializer.SerializeStyled("color", new List<object> { "blue", "black" }, "path", "array", null, "matrix", true));
     }
 
     [Fact(DisplayName = "matrix null returns empty string")]
-    [Trait("bhv", "serializationparam057")]
     public void MatrixNullReturnsEmptyString()
     {
         Assert.Equal("", ValueSerializer.SerializeStyled("color", null, "path", "string", null, "matrix", true));
@@ -523,28 +471,24 @@ public class ValueSerializerTest
     // -- serializeStyled: label style --
 
     [Fact(DisplayName = "label scalar returns dot prefixed value")]
-    [Trait("bhv", "serializationparam052")]
     public void LabelScalarReturnsDotPrefixedValue()
     {
         Assert.Equal(".blue", ValueSerializer.SerializeStyled("color", "blue", "path", "string", null, "label", true));
     }
 
     [Fact(DisplayName = "label array with explode false joins with comma")]
-    [Trait("bhv", "serializationparam049")]
     public void LabelArrayWithExplodeFalseJoinsWithComma()
     {
         Assert.Equal(".blue,black", ValueSerializer.SerializeStyled("color", new List<object> { "blue", "black" }, "path", "array", null, "label", false));
     }
 
     [Fact(DisplayName = "label array with explode true joins with dot separator")]
-    [Trait("bhv", "serializationparam050")]
     public void LabelArrayWithExplodeTrueJoinsWithDotSeparator()
     {
         Assert.Equal(".blue.black", ValueSerializer.SerializeStyled("color", new List<object> { "blue", "black" }, "path", "array", null, "label", true));
     }
 
     [Fact(DisplayName = "label null returns empty string")]
-    [Trait("bhv", "serializationparam051")]
     public void LabelNullReturnsEmptyString()
     {
         Assert.Equal("", ValueSerializer.SerializeStyled("color", null, "path", "string", null, "label", true));
@@ -554,7 +498,6 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "space Delimited array joins with space")]
-    [Trait("bhv", "serializationparam093")]
     public void SpaceDelimitedArrayJoinsWithSpace()
     {
         Assert.Equal("blue black", ValueSerializer.SerializeStyled("color", new List<object> { "blue", "black" }, "query", "array", null, "spaceDelimited", false));
@@ -562,14 +505,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "space Delimited scalar returns stringified value")]
-    [Trait("bhv", "serializationparam095")]
     public void SpaceDelimitedScalarReturnsStringifiedValue()
     {
         Assert.Equal("blue", ValueSerializer.SerializeStyled("color", "blue", "query", "string", null, "spaceDelimited", false));
     }
 
     [Fact(DisplayName = "space Delimited array with explode true returns list")]
-    [Trait("bhv", "serializationparam094")]
     public void SpaceDelimitedArrayWithExplodeTrueReturnsList()
     {
         Assert.Equal(
@@ -581,14 +522,12 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "pipe Delimited scalar returns stringified value")]
-    [Trait("bhv", "serializationparam076")]
     public void PipeDelimitedScalarReturnsStringifiedValue()
     {
         Assert.Equal("blue", ValueSerializer.SerializeStyled("color", "blue", "query", "string", null, "pipeDelimited", false));
     }
 
     [Fact(DisplayName = "pipe Delimited array with explode true returns list")]
-    [Trait("bhv", "serializationparam075")]
     public void PipeDelimitedArrayWithExplodeTrueReturnsList()
     {
         Assert.Equal(
@@ -661,14 +600,12 @@ public class ValueSerializerTest
     // -- cookie location --
 
     [Fact(DisplayName = "string returns as is for a cookie value")]
-    [Trait("bhv", "serializationparam096")]
     public void StringReturnsAsIsForACookieValue()
     {
         Assert.Equal("hello", ValueSerializer.Serialize("hello", "cookie", "string", null));
     }
 
     [Fact(DisplayName = "null returns an empty string for a cookie value")]
-    [Trait("bhv", "serializationobject110")]
     public void NullReturnsAnEmptyStringForACookieValue()
     {
         Assert.Equal("", ValueSerializer.Serialize(null, "cookie", "string", null));
@@ -677,14 +614,12 @@ public class ValueSerializerTest
     // -- serializeStyled: form style with explode --
 
     [Fact(DisplayName = "form array with explode false joins with comma")]
-    [Trait("bhv", "serializationparam037")]
     public void FormArrayWithExplodeFalseJoinsWithComma()
     {
         Assert.Equal("blue,black", ValueSerializer.SerializeStyled("color", new List<object> { "blue", "black" }, "query", "array", null, "form", false));
     }
 
     [Fact(DisplayName = "form array with explode true returns list")]
-    [Trait("bhv", "serializationparam038")]
     public void FormArrayWithExplodeTrueReturnsList()
     {
         var result = ValueSerializer.SerializeStyled("color", new List<object> { "blue", "black" }, "query", "array", null, "form", true);
@@ -692,14 +627,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "form scalar with explode true returns string not list")]
-    [Trait("bhv", "serializationparam041")]
     public void FormScalarWithExplodeTrueReturnsStringNotList()
     {
         Assert.Equal("blue", ValueSerializer.SerializeStyled("color", "blue", "query", "string", null, "form", true));
     }
 
     [Fact(DisplayName = "form single element array with explode true returns list")]
-    [Trait("bhv", "serializationparam042")]
     public void FormSingleElementArrayWithExplodeTrueReturnsList()
     {
         var result = ValueSerializer.SerializeStyled("color", new List<object> { "blue" }, "query", "array", null, "form", true);
@@ -707,7 +640,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "form null returns null for query location")]
-    [Trait("bhv", "serializationparam040")]
     public void FormNullReturnsNullForQueryLocation()
     {
         Assert.Null(ValueSerializer.SerializeStyled("color", null, "query", "string", null, "form", true));
@@ -716,28 +648,24 @@ public class ValueSerializerTest
     // -- serializeStyled: simple style backward compatibility --
 
     [Fact(DisplayName = "simple scalar returns stringified value")]
-    [Trait("bhv", "serializationparam086")]
     public void SimpleScalarReturnsStringifiedValue()
     {
         Assert.Equal("5", ValueSerializer.SerializeStyled("id", "5", "path", "string", null, "simple", false));
     }
 
     [Fact(DisplayName = "simple array joins with comma")]
-    [Trait("bhv", "serializationparam084")]
     public void SimpleArrayJoinsWithComma()
     {
         Assert.Equal("3,4,5", ValueSerializer.SerializeStyled("id", new List<object> { "3", "4", "5" }, "path", "array", null, "simple", false));
     }
 
     [Fact(DisplayName = "simple null returns empty string")]
-    [Trait("bhv", "serializationparam085")]
     public void SimpleNullReturnsEmptyString()
     {
         Assert.Equal("", ValueSerializer.SerializeStyled("id", null, "path", "string", null, "simple", true));
     }
 
     [Fact(DisplayName = "simple scalar URL encodes path value")]
-    [Trait("bhv", "serializationparam087")]
     public void SimpleScalarURLEncodesPathValue()
     {
         Assert.Equal("hello%20world", ValueSerializer.SerializeStyled("id", "hello world", "path", "string", null, "simple", false));
@@ -746,7 +674,6 @@ public class ValueSerializerTest
     // -- serializeStyled: null style falls back to location default --
 
     [Fact(DisplayName = "empty style falls back to location default")]
-    [Trait("bhv", "serializationparam035")]
     public void EmptyStyleFallsBackToLocationDefault()
     {
         Assert.Equal("5", ValueSerializer.SerializeStyled("id", "5", "path", "string", null, "", false));
@@ -755,7 +682,6 @@ public class ValueSerializerTest
     // -- SerializeDeepObject --
 
     [Fact(DisplayName = "basic map returns bracketed keys")]
-    [Trait("bhv", "serializationparam017")]
     public void BasicMapReturnsBracketedKeys()
     {
         var result = ValueSerializer.SerializeDeepObject("filter", new Dictionary<string, object?> { { "color", "blue" }, { "size", "large" } });
@@ -764,7 +690,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a null deep object parameter serializes to no pairs")]
-    [Trait("bhv", "serializationparam061")]
     public void ANullDeepObjectParameterSerializesToNoPairs()
     {
         var result = ValueSerializer.SerializeDeepObject("filter", null);
@@ -772,7 +697,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "an object parameter with no property set is left out of the query.")]
-    [Trait("bhv", "merged145")]
     public void AnObjectParameterWithNoPropertySetIsLeftOutOfTheQuery()
     {
         Dictionary<string, object?> unset = new() { { "name", null }, { "count", null } };
@@ -787,7 +711,6 @@ public class ValueSerializerTest
     // Every SDK must produce identical encoded strings for these inputs.
 
     [Fact(DisplayName = "ASCII safe pass through")]
-    [Trait("bhv", "serializationparam016")]
     public void ASCIISafePassThrough()
     {
         Assert.Equal("abc123", ValueSerializer.Serialize("abc123", "path", "string"));
@@ -796,14 +719,12 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "a question mark in a path value is percent-encoded")]
-    [Trait("bhv", "serializationparam079")]
     public void AQuestionMarkInAPathValueIsPercentEncoded()
     {
         Assert.Equal("a%3Fb", ValueSerializer.Serialize("a?b", "path", "string"));
     }
 
     [Fact(DisplayName = "a hash sign in a path value is percent-encoded")]
-    [Trait("bhv", "serializationparam043")]
     public void AHashSignInAPathValueIsPercentEncoded()
     {
         Assert.Equal("a%23b", ValueSerializer.Serialize("a#b", "path", "string"));
@@ -812,14 +733,12 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "a plus sign is preserved as a sub delimiter")]
-    [Trait("bhv", "serializationparam077")]
     public void APlusSignIsPreservedAsASubDelimiter()
     {
         Assert.Equal("a+b", ValueSerializer.Serialize("a+b", "path", "string"));
     }
 
     [Theory(DisplayName = "a path value keeps unreserved and sub delimiter characters literal and encodes the rest")]
-    [Trait("bhv", "serialization005")]
     [InlineData(";")]
     [InlineData("=")]
     [InlineData(",")]
@@ -844,7 +763,6 @@ public class ValueSerializerTest
     }
 
     [Theory(DisplayName = "path is segment encoded once")]
-    [Trait("bhv", "serializationparam071")]
     [InlineData("/", "%2F")]
     [InlineData("?", "%3F")]
     [InlineData("#", "%23")]
@@ -861,14 +779,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "unicode encoded as UTF-8 percent")]
-    [Trait("bhv", "serializationparam103")]
     public void UnicodeEncodedAsUTF8Percent()
     {
         Assert.Equal("%E6%97%A5%E6%9C%AC", ValueSerializer.Serialize("日本", "path", "string"));
     }
 
     [Fact(DisplayName = "an empty string path value is kept as an empty string")]
-    [Trait("bhv", "serializationparam034")]
     public void AnEmptyStringPathValueIsKeptAsAnEmptyString()
     {
         Assert.Equal("", ValueSerializer.Serialize("", "path", "string"));
@@ -876,21 +792,18 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "a scalar in the simple style is percent-encoded")]
-    [Trait("bhv", "serializationparam089")]
     public void AScalarInTheSimpleStyleIsPercentEncoded()
     {
         Assert.Equal("a%20b", ValueSerializer.SerializeStyled("color", "a b", "path", "string", null, "simple", false));
     }
 
     [Fact(DisplayName = "simple style array encodes each item")]
-    [Trait("bhv", "serializationparam088")]
     public void SimpleStyleArrayEncodesEachItem()
     {
         Assert.Equal("a%20b,c%3Fd", ValueSerializer.SerializeStyled("color", new List<object> { "a b", "c?d" }, "path", "array", null, "simple", false));
     }
 
     [Fact(DisplayName = "path array item with reserved char is percent encoded")]
-    [Trait("bhv", "serializationparam069")]
     public void PathArrayItemWithReservedCharIsPercentEncoded()
     {
         // Gap W1 regression: every per-item path value in a styled array
@@ -903,7 +816,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a path value is percent encoded exactly once never twice")]
-    [Trait("bhv", "serializationparam073")]
     public void APathValueIsPercentEncodedExactlyOnceNeverTwice()
     {
         // path-double-encoding regression: the operation method substitutes
@@ -926,28 +838,24 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a matrix style path value is written with its prefix and percent-encoded")]
-    [Trait("bhv", "serializationparam059")]
     public void AMatrixStylePathValueIsWrittenWithItsPrefixAndPercentEncoded()
     {
         Assert.Equal(";color=a%20b", ValueSerializer.SerializeStyled("color", "a b", "path", "string", null, "matrix", false));
     }
 
     [Fact(DisplayName = "a label style path value is written with its prefix and percent-encoded")]
-    [Trait("bhv", "serializationparam053")]
     public void ALabelStylePathValueIsWrittenWithItsPrefixAndPercentEncoded()
     {
         Assert.Equal(".a%20b", ValueSerializer.SerializeStyled("color", "a b", "path", "string", null, "label", false));
     }
 
     [Fact(DisplayName = "query location is not path encoded")]
-    [Trait("bhv", "serializationparam078")]
     public void QueryLocationIsNotPathEncoded()
     {
         Assert.Equal("a b", ValueSerializer.SerializeStyled("color", "a b", "query", "string", null, "form", false));
     }
 
     [Fact(DisplayName = "an empty string path parameter is refused")]
-    [Trait("bhv", "serializationparam033")]
     public void AnEmptyStringPathParameterIsRefused()
     {
         // Gap W — empty-string path values silently produce malformed
@@ -963,7 +871,6 @@ public class ValueSerializerTest
     // `yyyy-MM-dd`.
 
     [Fact(DisplayName = "date in path returns YYYY MM DD")]
-    [Trait("bhv", "serializationparam028")]
     public void DateInPathReturnsYYYYMMDD()
     {
         var date = new DateOnly(2024, 1, 15);
@@ -971,7 +878,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "local Date via serialize Styled simple path returns YYYY MM DD")]
-    [Trait("bhv", "serializationparam054")]
     public void LocalDateViaSerializeStyledSimplePathReturnsYYYYMMDD()
     {
         var date = new DateOnly(2024, 1, 15);
@@ -981,7 +887,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a date at a day or year boundary still emits a date only value")]
-    [Trait("bhv", "serializationparam027")]
     public void ADateAtADayOrYearBoundaryStillEmitsADateOnlyValue()
     {
         // UTC/midnight edge: a date on the year boundary must serialise as a
@@ -994,7 +899,6 @@ public class ValueSerializerTest
     // -- allowReserved query encoding --
 
     [Fact(DisplayName = "allow reserved leaves reserved chars literal but still encodes others")]
-    [Trait("bhv", "serializationparam002")]
     public void AllowReservedLeavesReservedCharsLiteralButStillEncodesOthers()
     {
         Assert.Equal(
@@ -1009,7 +913,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "an allowReserved value still percent-encodes non-ASCII characters")]
-    [Trait("bhv", "serializationparam003")]
     public void AnAllowreservedValueStillPercentEncodesNonAsciiCharacters()
     {
         Assert.Equal("%C3%A9/%C3%BC", ValueSerializer.EncodeQueryAllowingReserved("\u00e9/\u00fc"));
@@ -1017,7 +920,6 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "path styled simple keeps dots inside a value")]
-    [Trait("bhv", "serializationparam072")]
     public void PathStyledSimpleKeepsDotsInsideAValue()
     {
         Assert.Equal(
@@ -1032,7 +934,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "array items containing a comma keep the literal comma across path styles")]
-    [Trait("bhv", "misc250")]
     public void ArrayItemsContainingACommaKeepTheLiteralCommaAcrossPathStyles()
     {
         var items = new List<string> { "a,b", "c" };
@@ -1041,14 +942,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "an already percent encoded value is encoded again")]
-    [Trait("bhv", "serializationparam004")]
     public void AnAlreadyPercentEncodedValueIsEncodedAgain()
     {
         Assert.Equal("a%2520b", ValueSerializer.Serialize("a%20b", "path", "string"));
     }
 
     [Fact(DisplayName = "expands an exploded form query value to one entry per property")]
-    [Trait("bhv", "serializationparam036")]
     public void ExpandsAnExplodedFormQueryValueToOneEntryPerProperty()
     {
         var probe = new SerializerProbeModel { Name = "Rex", Count = 3 };
@@ -1066,7 +965,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "form not exploded is one comma separated key and value list")]
-    [Trait("bhv", "serializationparam039")]
     public void FormNotExplodedIsOneCommaSeparatedKeyAndValueList()
     {
         var probe = new SerializerProbeModel { Name = "Rex", Count = 3 };
@@ -1076,7 +974,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "the time of a date time parameter that is not a date format is kept")]
-    [Trait("bhv", "serializationparam048")]
     public void TheTimeOfADateTimeParameterThatIsNotADateFormatIsKept()
     {
         var at = new DateTimeOffset(2024, 1, 15, 10, 30, 0, TimeSpan.Zero);
@@ -1085,7 +982,6 @@ public class ValueSerializerTest
 
 
     [Fact(DisplayName = "only the RFC 3986 query legal reserved set stays literal")]
-    [Trait("bhv", "serializationparam068")]
     public void OnlyTheRFC3986QueryLegalReservedSetStaysLiteral()
     {
         Assert.Equal(
@@ -1094,7 +990,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "reserved characters left literal other characters still encoded")]
-    [Trait("bhv", "serializationparam080")]
     public void ReservedCharactersLeftLiteralOtherCharactersStillEncoded()
     {
         Assert.Equal("a/b?c=d&e%20f%22g", ValueSerializer.EncodeQueryAllowingReserved("a/b?c=d&e f\"g"));
@@ -1133,7 +1028,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "serialize Styled writes a simple style object as a header list")]
-    [Trait("bhv", "serializationparam082")]
     public void SerializeStyledWritesASimpleStyleObjectAsAHeaderList()
     {
         var probe = new SerializerProbeModel { Name = "Rex", Count = 3 };
@@ -1145,7 +1039,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a byte array parameter is sent as one padded base64 string.")]
-    [Trait("bhv", "merged012")]
     public void AByteArrayParameterIsSentAsOnePaddedBase64String()
     {
         Assert.Equal("aGk=", ValueSerializer.Serialize(new byte[] { 0x68, 0x69 }, "header", "string"));
@@ -1155,7 +1048,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a value is marked allow-reserved only when the parameter allows reserved characters")]
-    [Trait("bhv", "serializationparam060")]
     public void AValueIsMarkedAllowReservedOnlyWhenTheParameterAllowsReservedCharacters()
     {
         Assert.Equal("plain", ValueSerializer.MaybeAllowReserved("plain", false));
@@ -1166,7 +1058,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a set optional scalar parameter sends its value in every location and style")]
-    [Trait("bhv", "misc084")]
     public void ASetOptionalScalarParameterSendsItsValueInEveryLocationAndStyle()
     {
         int? value = 7;
@@ -1175,19 +1066,16 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a container element holding JSON text is taken as its own value and never decoded twice")]
-    [Trait("bhv", "misc086")]
     public void AContainerElementHoldingJSONTextIsTakenAsItsOwnValueAndNeverDecodedTwice()
     {
         object? result = ValueSerializer.SerializeStyled("tags", new[] { "{\"a\":1}" }, "query", "array", null, "form", false);
         Assert.Contains("{\"a\":1}", result?.ToString() ?? string.Empty, StringComparison.Ordinal);
         var serializer = new ObjectSerializer();
         Assert.Throws<SerializationException>(
-            () => serializer.Deserialize<List<PetFood>>("[\"{\\\"foodType\\\":\\\"dry\\\",\\\"weightKg\\\":2.5}\"]"));
-        Assert.Throws<SerializationException>(() => serializer.Deserialize<List<Order>>("[\"{\\\"quantity\\\":3}\"]"));
+            () => serializer.Deserialize<List<DateTimeOffset>>("[\"\\\"2024-01-15T10:00:00Z\\\"\"]"));
     }
 
     [Fact(DisplayName = "an object valued path or query parameter is written with the prefix separators and explode of its style")]
-    [Trait("bhv", "serialization015")]
     public void AnObjectValuedPathOrQueryParameterIsWrittenWithThePrefixSeparatorsAndExplodeOfItsStyle()
     {
         var probe = new SerializerProbeModel { Name = "lab", Count = 3 };
@@ -1198,7 +1086,6 @@ public class ValueSerializerTest
     }
 
     [Theory(DisplayName = "an object valued parameter in a delimited style alternates keys and values joined by the delimiter")]
-    [Trait("bhv", "serialization016")]
     [InlineData("spaceDelimited", "name lab count 3")]
     [InlineData("pipeDelimited", "name|lab|count|3")]
     public void AnObjectValuedParameterInADelimitedStyleAlternatesKeysAndValuesJoinedByTheDelimiter(string style, string expected)
@@ -1209,7 +1096,6 @@ public class ValueSerializerTest
     }
 
     [Theory(DisplayName = "an object valued parameter built from a model is written under each wire name in every style")]
-    [Trait("bhv", "serialization017")]
     [InlineData("matrix")]
     [InlineData("label")]
     [InlineData("simple")]
@@ -1221,7 +1107,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a nested object or array inside an object valued parameter is refused with a serialization error")]
-    [Trait("bhv", "serialization018")]
     public void ANestedObjectOrArrayInsideAnObjectValuedParameterIsRefusedWithASerializationError()
     {
         var nested = new Dictionary<string, object?> { { "outer", new Dictionary<string, object?> { { "inner", "1" } } } };
@@ -1233,14 +1118,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a parameter with no declared style uses the default style for its location")]
-    [Trait("bhv", "serialization108")]
     public void AParameterWithNoDeclaredStyleUsesTheDefaultStyleForItsLocation()
     {
         Assert.Equal("hello%20world", ValueSerializer.Serialize("hello world", "path", "string"));
     }
 
     [Fact(DisplayName = "an absent or null value is sent as null in the query and as an empty value elsewhere")]
-    [Trait("bhv", "serialization110")]
     public void AnAbsentOrNullValueIsSentAsNullInTheQueryAndAsAnEmptyValueElsewhere()
     {
         Assert.Equal("", ValueSerializer.Serialize(null, "path", "string"));
@@ -1248,14 +1131,12 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "only RFC 3986 unreserved characters stay literal and every other character is encoded")]
-    [Trait("bhv", "serialization111")]
     public void OnlyRFC3986UnreservedCharactersStayLiteralAndEveryOtherCharacterIsEncoded()
     {
         Assert.Equal("a~b-._z%20%C3%A9", ValueSerializer.Serialize("a~b-._z é", "path", "string"));
     }
 
     [Fact(DisplayName = "a date time query or path parameter keeps its full time and offset not just the date")]
-    [Trait("bhv", "serialization118")]
     public void ADateTimeQueryOrPathParameterKeepsItsFullTimeAndOffsetNotJustTheDate()
     {
         var moment = new DateTimeOffset(2024, 1, 15, 13, 45, 30, TimeSpan.Zero);
@@ -1268,7 +1149,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a cookie style value is written as RFC 6265 pairs and never percent encoded")]
-    [Trait("bhv", "serializationparam501")]
     public void ACookieStyleValueIsWrittenAsRFC6265PairsAndNeverPercentEncoded()
     {
         var fields = new Dictionary<string, object?> { ["k1"] = "v1", ["k2"] = "v2" };
@@ -1282,7 +1162,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a cookie value holding a character outside the cookie octet set is refused naming it")]
-    [Trait("bhv", "serializationparam502")]
     public void ACookieValueHoldingACharacterOutsideTheCookieOctetSetIsRefusedNamingIt()
     {
         var space = Assert.Throws<ArgumentException>(() => ValueSerializer.CookiePairs("region", CookieItemWithSpace, false));
@@ -1294,7 +1173,6 @@ public class ValueSerializerTest
     }
 
     [Fact(DisplayName = "a path value with allow Reserved keeps path legal reserved characters literal")]
-    [Trait("bhv", "serializationparam503")]
     public void APathValueWithAllowReservedKeepsPathLegalReservedCharactersLiteral()
     {
         Assert.Equal(
@@ -1355,7 +1233,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     }
 
     [Fact(DisplayName = "a date time is written in one canonical wire form in headers paths queries and bodies")]
-    [Trait("bhv", "merged048")]
 
     public void ADateTimeIsWrittenInOneCanonicalWireFormInHeadersPathsQueriesAndBodies()
     {
@@ -1369,7 +1246,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     }
 
     [Fact(DisplayName = "a json content value in a header is sent verbatim.")]
-    [Trait("bhv", "merged081")]
 
     public void AJsonContentValueInAHeaderIsSentVerbatim()
     {
@@ -1379,7 +1255,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     }
 
     [Fact(DisplayName = "an allow reserved query value is sent exactly as supplied")]
-    [Trait("bhv", "merged101")]
 
     public void AnAllowReservedQueryValueIsSentExactlyAsSupplied()
     {
@@ -1387,7 +1262,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     }
 
     [Fact(DisplayName = "an empty non-exploded object or array in a query is sent as an empty value.")]
-    [Trait("bhv", "merged117")]
 
     public void AnEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue()
     {
@@ -1396,7 +1270,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     }
 
     [Fact(DisplayName = "an encoded plus and an encoded space in a query stay distinct")]
-    [Trait("bhv", "merged119")]
 
     public void AnEncodedPlusAndAnEncodedSpaceInAQueryStayDistinct()
     {
@@ -1406,7 +1279,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
 
 
     [Fact(DisplayName = "a number has one text in every location and a value that is not finite is refused.")]
-    [Trait("bhv", "merged153")]
 
     public void ANumberHasOneTextInEveryLocationAndAValueThatIsNotFiniteIsRefused()
     {
@@ -1417,7 +1289,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     }
 
     [Fact(DisplayName = "a number that is not finite is refused in every parameter location.")]
-    [Trait("bhv", "merged156")]
 
     public void ANumberThatIsNotFiniteIsRefusedInEveryParameterLocation()
     {
@@ -1427,7 +1298,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     }
 
     [Fact(DisplayName = "an uppercase uuid parameter is written in lowercase.")]
-    [Trait("bhv", "merged160")]
 
     public void AnUppercaseUuidParameterIsWrittenInLowercase()
     {
@@ -1438,7 +1308,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
 
 
     [Fact(DisplayName = "a tilde in each element of a styled array is kept literal.")]
-    [Trait("bhv", "merged199")]
 
     public void ATildeInEachElementOfAStyledArrayIsKeptLiteral()
     {

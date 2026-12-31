@@ -36,7 +36,7 @@ void main() {
       }
     });
 
-    test('builds authorization url with response type token', tags: ['authoauthtwoimplicit003'], () {
+    test('builds authorization url with response type token', () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl();
@@ -45,7 +45,7 @@ void main() {
       expect(url, startsWith('https://auth.example.com/authorize?'));
     });
 
-    test('builds authorization url with client id', tags: ['authoauthtwoimplicit002'], () {
+    test('builds authorization url with client id', () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl();
@@ -53,7 +53,7 @@ void main() {
       expect(url, contains('client_id=my-client-id'));
     });
 
-    test('builds authorization url with scopes', tags: ['authoauthtwoimplicit004'], () {
+    test('builds authorization url with scopes', () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl();
@@ -61,7 +61,7 @@ void main() {
       expect(url, contains('scope=read%20write'));
     });
 
-    test('omits an empty state from the authorization url', tags: ['authoauthtwoauthcode018'], () {
+    test('omits an empty state from the authorization url', () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl('');
@@ -69,7 +69,7 @@ void main() {
       expect(url, isNot(contains('state=')));
     });
 
-    test('the authorization url carries the state value', tags: ['authoauthtwoauthcode007'], () {
+    test('the authorization url carries the state value', () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl('my-state');
@@ -77,7 +77,7 @@ void main() {
       expect(url, contains('state=my-state'));
     });
 
-    test('an implicit access token may contain a tab', tags: ['authoauthtwoimplicit016'], () {
+    test('an implicit access token may contain a tab', () {
       final auth = _createAuthenticator();
 
       auth.setAccessToken('tab\tinside');
@@ -85,7 +85,7 @@ void main() {
       expect(auth.authHeaders()['Authorization'], equals('Bearer tab\tinside'));
     });
 
-    test('get auth headers returns bearer after set access token', tags: ['authoauthtwoimplicit007'], () {
+    test('get auth headers returns bearer after set access token', () {
       final auth = _createAuthenticator();
       auth.setAccessToken('implicit-tok');
 
@@ -94,7 +94,7 @@ void main() {
       expect(headers['Authorization'], equals('Bearer implicit-tok'));
     });
 
-    test('an empty access token is refused', tags: ['authoauthtwoimplicit013'], () {
+    test('an empty access token is refused', () {
       final auth = _createAuthenticator();
       auth.setAccessToken('');
 
@@ -105,7 +105,7 @@ void main() {
       );
     });
 
-    test('a request fails when the access token is not set', tags: ['authoauthtwoimplicit012'], () {
+    test('a request fails when the access token is not set', () {
       final auth = _createAuthenticator();
 
       expect(
@@ -116,13 +116,13 @@ void main() {
     });
 
 
-    test('the authenticator reports the host it was configured with', tags: ['authoauthtwoauthcode014'], () {
+    test('the authenticator reports the host it was configured with', () {
       final auth = _createAuthenticator();
 
       expect(auth.host(), equals('https://api.example.com'));
     });
 
-    test('the string form of the implicit scheme masks the access token', tags: ['authbasic006'], () {
+    test('the string form of the implicit scheme masks the access token', () {
       final auth = _createAuthenticator();
       auth.setAccessToken('implicit-tok');
 
@@ -132,7 +132,7 @@ void main() {
   });
 
   group('OAuth2ImplicitAuthenticator wire format', () {
-    test('rejects a non ASCII access token with the RFC 7230 message', tags: ['authoauthtwoimplicit014'], () {
+    test('rejects a non ASCII access token with the RFC 7230 message', () {
       final auth = _createAuthenticator();
 
       expect(
@@ -152,7 +152,7 @@ void main() {
       );
     });
 
-    test('an empty or control character key or token is refused however it is supplied', tags: ['auth009'], () {
+    test('an empty or control character key or token is refused however it is supplied', () {
       final auth = _createAuthenticator();
 
       for (final token in ['a\rb', 'a\nb', 'a\x00b']) {
@@ -161,7 +161,7 @@ void main() {
       expect(() => auth.authHeaders(), throwsStateError);
     });
 
-    test('the implicit flow builds an exact authorize URL with response type token and percent encoded scopes', tags: ['auth049'], () {
+    test('the implicit flow builds an exact authorize URL with response type token and percent encoded scopes', () {
       expect(
         _createAuthenticator().buildAuthorizationUrl(),
         equals(
@@ -170,13 +170,13 @@ void main() {
       );
     });
 
-    test('the implicit authorization URL percent encodes reserved punctuation and keeps tilde', tags: ['authoauthtwoauthcode004'], () {
+    test('the implicit authorization URL percent encodes reserved punctuation and keeps tilde', () {
       final url = _createAuthenticator().buildAuthorizationUrl("a~b*c!d'e(f)");
 
       expect(url, endsWith('&state=a~b%2Ac%21d%27e%28f%29'));
     });
 
-    test('the redacted repr shows the non secret fields', tags: ['authoauthtwoauthcode025'], () {
+    test('the redacted repr shows the non secret fields', () {
       final auth = _createAuthenticator();
       auth.setAccessToken('implicit-tok');
 
@@ -188,7 +188,7 @@ void main() {
       );
     });
 
-    test('a generated scheme wrapper builds its authorization url from the spec', tags: ['authoauthtwoimplicit006'], () {
+    test('a generated scheme wrapper builds its authorization url from the spec', () {
       final auth = BrowserAuthImplicitAuthenticator(
         host: 'https://api.example.com',
         clientId: 'cid',

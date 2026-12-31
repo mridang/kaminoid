@@ -161,7 +161,6 @@ public sealed class SchemeAuthenticatorTest
         }
     }
     [Fact(DisplayName = "an empty variable counts as unset")]
-    [Trait("bhv", "authbasic012")]
     public void AnEmptyVariableCountsAsUnset()
     {
 {{#schemeAuthTests}}
@@ -177,7 +176,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "an api key is read from the environment when none is passed and a passed key wins")]
-    [Trait("bhv", "authapikey021")]
     public void AnAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins()
     {
 {{#schemeAuthTests}}
@@ -238,7 +236,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "generated API key scheme wrappers mask the key in their debug output")]
-    [Trait("bhv", "authapikey025")]
     public void GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput()
     {
 {{#schemeAuthTests}}
@@ -276,7 +273,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "an empty environment token counts as unset and construction fails naming the variable")]
-    [Trait("bhv", "authbearer019")]
     public void AnEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable()
     {
 {{#schemeAuthTests}}
@@ -297,7 +293,6 @@ public sealed class SchemeAuthenticatorTest
 
 
     [Fact(DisplayName = "a credential passed explicitly wins over its environment variable")]
-    [Trait("bhv", "authscheme009")]
     public void ACredentialPassedExplicitlyWinsOverItsEnvironmentVariable()
     {
 {{#schemeAuthTests}}
@@ -324,7 +319,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "a scheme that declares a metadata URL exposes it as a constant on its wrapper")]
-    [Trait("bhv", "authscheme700")]
     public void ASchemeThatDeclaresAMetadataURLExposesItAsAConstantOnItsWrapper()
     {
 {{#schemeAuthTests}}
@@ -335,7 +329,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authenticator of a scheme that declares x-revocation-url revokes there without an argument")]
-    [Trait("bhv", "authscheme701")]
     public async {{builtin.Task}} TheAuthenticatorOfASchemeThatDeclaresXRevocationUrlRevokesThereWithoutAnArgument()
     {
         var client = new RevocationRecorder();
@@ -364,7 +357,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "every bearer scheme counts an empty environment variable as unset and fails naming it")]
-    [Trait("bhv", "authscheme010")]
     public void ThePetStoreBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt()
     {
 {{#schemeAuthTests}}
@@ -382,7 +374,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the environment variable is read once at construction")]
-    [Trait("bhv", "authbearer025")]
     public async {{builtin.Task}} TheEnvironmentVariableIsReadOnceAtConstruction()
     {
 {{#schemeAuthTests}}
@@ -438,7 +429,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "basic credentials are read from the environment when none are passed")]
-    [Trait("bhv", "authbasic001")]
     public void BasicCredentialsAreReadFromTheEnvironmentWhenNoneArePassed()
     {
 {{#schemeAuthTests}}
@@ -455,7 +445,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "a scheme reads its own credential variables from the environment")]
-    [Trait("bhv", "authscheme001")]
     public void ASchemeReadsItsOwnCredentialVariablesFromTheEnvironment()
     {
 {{#schemeAuthTests}}
@@ -483,7 +472,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "explicit credentials win over the environment")]
-    [Trait("bhv", "authbasic013")]
     public void ExplicitCredentialsWinOverTheEnvironment()
     {
 {{#schemeAuthTests}}
@@ -500,7 +488,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "an explicit token wins over the environment")]
-    [Trait("bhv", "authbearer018")]
     public void AnExplicitTokenWinsOverTheEnvironment()
     {
 {{#schemeAuthTests}}
@@ -519,7 +506,6 @@ public sealed class SchemeAuthenticatorTest
 
 
     [Fact(DisplayName = "explicit arguments need no environment")]
-    [Trait("bhv", "authscheme002")]
     public void ExplicitArgumentsNeedNoEnvironment()
     {
 {{#schemeAuthTests}}
@@ -546,7 +532,6 @@ public sealed class SchemeAuthenticatorTest
 
 
     [Fact(DisplayName = "the internal api key scheme treats an empty variable as unset and names it")]
-    [Trait("bhv", "authscheme012")]
     public void TheInternalApiKeySchemeTreatsAnEmptyVariableAsUnsetAndNamesIt()
     {
 {{#schemeAuthTests}}
@@ -568,7 +553,6 @@ public sealed class SchemeAuthenticatorTest
 {{#schemeAuthTests}}
 {{#csEmptyVariableTests}}
     [Fact(DisplayName = "{{emptyVariableName}}")]
-    [Trait("bhv", "{{emptyVariableBhv}}")]
     public void {{className}}TreatsAnEmptyVariableAsUnset()
     {
         foreach (string variable in {{className}}Variables)
@@ -584,7 +568,6 @@ public sealed class SchemeAuthenticatorTest
 {{/csEmptyVariableTests}}
 {{/schemeAuthTests}}
     [Fact(DisplayName = "an empty environment variable for the client credentials scheme counts as unset and fails naming it")]
-    [Trait("bhv", "authscheme013")]
     public void AnEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt()
     {
 {{#schemeAuthTests}}
@@ -604,7 +587,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "an empty password scheme variable counts as unset and fails naming it")]
-    [Trait("bhv", "authscheme014")]
     public void AnEmptyPasswordSchemeVariableCountsAsUnsetAndFailsNamingIt()
     {
 {{#schemeAuthTests}}
@@ -624,7 +606,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "an empty authorization code environment variable counts as unset and fails naming it")]
-    [Trait("bhv", "authscheme015")]
     public void AnEmptyAuthorizationCodeEnvironmentVariableCountsAsUnsetAndFailsNamingIt()
     {
 {{#schemeAuthTests}}
@@ -644,7 +625,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "every implicit scheme counts an empty environment variable as unset and fails naming it")]
-    [Trait("bhv", "authscheme016")]
     public void TheImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt()
     {
 {{#schemeAuthTests}}
@@ -665,7 +645,6 @@ public sealed class SchemeAuthenticatorTest
 
 
     [Fact(DisplayName = "when a credential is found nowhere, the missing-credential error names the variable that should have supplied it")]
-    [Trait("bhv", "misc205")]
     public void WhenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt()
     {
 {{#schemeAuthTests}}
@@ -683,7 +662,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the bearer authenticator names itself with the token masked")]
-    [Trait("bhv", "authbearer001")]
     public void TheBearerAuthenticatorNamesItselfWithTheTokenMasked()
     {
 {{#schemeAuthTests}}
@@ -700,7 +678,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "generated scheme wrapper emits a bearer header and masks the token")]
-    [Trait("bhv", "authbearer006")]
     public void GeneratedSchemeWrapperEmitsABearerHeaderAndMasksTheToken()
     {
 {{#schemeAuthTests}}
@@ -718,7 +695,6 @@ public sealed class SchemeAuthenticatorTest
 
 
     [Fact(DisplayName = "generated scheme wrapper emits a basic header and masks the password")]
-    [Trait("bhv", "authbasic002")]
     public void GeneratedSchemeWrapperEmitsABasicHeaderAndMasksThePassword()
     {
 {{#schemeAuthTests}}
@@ -735,7 +711,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "generated scheme wrappers emit their key at their spec location")]
-    [Trait("bhv", "authapikey007")]
     public void GeneratedSchemeWrappersEmitTheirKeyAtTheirSpecLocation()
     {
 {{#schemeAuthTests}}
@@ -761,7 +736,6 @@ public sealed class SchemeAuthenticatorTest
 {{#csPasswordFlows}}
 
     [Fact(DisplayName = "the password scheme wrapper sends the spec scopes and urls")]
-    [Trait("bhv", "authoauthtwoauthcode020")]
     public async {{builtin.Task}} {{className}}SchemeWrapperSendsTheSpecScopesAndUrls()
     {
         var client = new CapturingTokenClient();
@@ -796,7 +770,6 @@ public sealed class SchemeAuthenticatorTest
 {{#csClientCredentialsFlows}}
 
     [Fact(DisplayName = "scheme wrapper sends the spec scopes to the spec token url")]
-    [Trait("bhv", "authoauthtwoclientcred009")]
     public async {{builtin.Task}} {{className}}SchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl()
     {
         var client = new CapturingTokenClient();
@@ -816,7 +789,6 @@ public sealed class SchemeAuthenticatorTest
 {{#csAuthorizationCodeFlows}}
 
     [Fact(DisplayName = "the authorization code scheme wrapper sends the spec scopes and urls")]
-    [Trait("bhv", "authoauthtwoauthcode020")]
     public void {{className}}SchemeWrapperSendsTheSpecScopesAndUrls()
     {
         var auth = new {{qualifiedAuthenticator}}(Host{{#envVars}}, {{field}}: {{{explicitArgument}}}{{/envVars}});
@@ -834,7 +806,6 @@ public sealed class SchemeAuthenticatorTest
 {{#csImplicitFlows}}
 
     [Fact(DisplayName = "a generated scheme wrapper builds its authorization url from the spec")]
-    [Trait("bhv", "authoauthtwoimplicit006")]
     public void {{className}}GeneratedSchemeWrapperUsesItsSpecUrlAndScopes()
     {
         var auth = new {{qualifiedAuthenticator}}(Host{{#envVars}}, {{field}}: {{{explicitArgument}}}{{/envVars}});

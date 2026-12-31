@@ -17,7 +17,6 @@ describe {{moduleName}}::Auth::OAuth::OAuth2ImplicitAuthenticator do
     )
   end
 
-  # bhv: auth049
   it 'the implicit flow builds an exact authorize URL with response type token and percent encoded scopes' do
     url = auth.build_authorization_url
     _(url.split('?').first).must_equal 'https://auth.example.com/authorize'
@@ -25,53 +24,45 @@ describe {{moduleName}}::Auth::OAuth::OAuth2ImplicitAuthenticator do
     _(URI.decode_www_form(URI(url).query.to_s).to_h).must_equal({ 'response_type' => 'token', 'client_id' => 'my_client_id', 'scope' => 'read write' })
   end
 
-  # bhv: authoauthtwoimplicit003
   it 'builds authorization url with response type token' do
     url = auth.build_authorization_url
     _(url).must_include 'https://auth.example.com/authorize?'
     _(url).must_include 'response_type=token'
   end
 
-  # bhv: authoauthtwoimplicit002
   it 'builds authorization url with client id' do
     url = auth.build_authorization_url
     _(url).must_include 'client_id=my_client_id'
   end
 
-  # bhv: authoauthtwoimplicit004
   it 'builds authorization url with scopes' do
     url = auth.build_authorization_url
     _(url).must_include 'scope=read%20write'
   end
 
-  # bhv: authoauthtwoauthcode007
   it 'the authorization url carries the state value' do
     url = auth.build_authorization_url('csrf_state_456')
     _(url).must_include 'state=csrf_state_456'
   end
 
-  # bhv: authoauthtwoauthcode018
   it 'omits an empty state from the authorization url' do
     url = auth.build_authorization_url('')
     _(url).wont_include 'state'
     _(url).must_equal auth.build_authorization_url
   end
 
-  # bhv: misc069
   it 'a token response with an empty or non string access token or a non object body is refused' do
     auth.access_token = ''
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must set the access token before making API requests'
   end
 
-  # bhv: authoauthtwoimplicit007
   it 'get auth headers returns bearer after set access token' do
     auth.access_token = 'implicit_tok_abc'
     headers = auth.auth_headers
     _(headers['Authorization']).must_equal 'Bearer implicit_tok_abc'
   end
 
-  # bhv: authoauthtwoimplicit012
   it 'a request fails when the access token is not set' do
     err = assert_raises(RuntimeError) do
       auth.auth_headers
@@ -80,12 +71,10 @@ describe {{moduleName}}::Auth::OAuth::OAuth2ImplicitAuthenticator do
     _(err.message).must_include 'Must set the access token before making API requests'
   end
 
-  # bhv: authoauthtwoauthcode014
   it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
   end
 
-  # bhv: authbasic006
   it 'the string form of the implicit scheme masks the access token' do
     auth = {{moduleName}}::Auth::OAuth::OAuth2ImplicitAuthenticator.new(
       'https://api.example.com',
@@ -100,19 +89,16 @@ describe {{moduleName}}::Auth::OAuth::OAuth2ImplicitAuthenticator do
     _(auth.to_s).must_include '***'
   end
 
-  # bhv: authoauthtwoimplicit014
   it 'rejects a non ASCII access token with the RFC 7230 message' do
     err = assert_raises(ArgumentError) { auth.access_token = "t\u00F6ken" }
     _(err.message).must_equal 'Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
   end
 
-  # bhv: authoauthtwoimplicit016
   it 'an implicit access token may contain a tab' do
     auth.access_token = "abc\tdef"
     _(auth.auth_headers['Authorization']).must_equal "Bearer abc\tdef"
   end
 
-  # bhv: authoauthtwoauthcode004
   it 'the implicit authorization URL percent encodes reserved punctuation and keeps tilde' do
     url = auth.build_authorization_url("state~*!'()")
     _(url).must_include 'state=state~%2A%21%27%28%29'
@@ -127,14 +113,12 @@ describe {{moduleName}}::Auth::OAuth::OAuth2ImplicitAuthenticator do
     end
   end
 
-  # bhv: authoauthtwoimplicit013
   it 'an empty access token is refused' do
     auth.access_token = ''
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must set the access token before making API requests'
   end
 
-  # bhv: authoauthtwoauthcode025
   it 'the redacted repr shows the non secret fields' do
     auth.access_token = 'leaky_token'
     _(auth.inspect).must_equal(
@@ -143,7 +127,6 @@ describe {{moduleName}}::Auth::OAuth::OAuth2ImplicitAuthenticator do
     )
   end
 
-  # bhv: misc001
   it 'replacing the access token while others read headers is race free and each read sees one token' do
     first = "token-#{'a' * 40}"
     second = "token-#{'b' * 40}"

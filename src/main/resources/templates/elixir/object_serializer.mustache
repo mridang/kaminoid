@@ -1450,6 +1450,15 @@ defmodule {{moduleName}}.ObjectSerializer do
     raise {{moduleName}}.Errors.SerializationException, message: "Expected Boolean, got null"
   end
 
+  # A null where the element is itself an array or a map is a type mismatch too (S1).
+  defp convert_element(nil, "[" <> _rest = type) do
+    raise {{moduleName}}.Errors.SerializationException, message: "Expected an array for #{type}, got null"
+  end
+
+  defp convert_element(nil, "%{String.t() => " <> _rest = type) do
+    raise {{moduleName}}.Errors.SerializationException, message: "Expected a map for #{type}, got null"
+  end
+
   defp convert_element(nil, type) do
     module = resolve_model_module(type)
 
@@ -1885,7 +1894,7 @@ defmodule {{moduleName}}.ObjectSerializer do
   end
 
   # A `format: int32` value outside -2^31..2^31-1 is refused rather than kept
-  # as an Elixir integer of any size (misc116).
+  # as an Elixir integer of any size.
   defp check_int32!(value, key, module)
        when is_integer(value) and (value < -2_147_483_648 or value > 2_147_483_647) do
     raise {{moduleName}}.Errors.SerializationException,

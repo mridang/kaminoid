@@ -922,7 +922,7 @@ export abstract class BaseApi {
 {{/decided.clientDigestAuthBlocks}}
     }
     /* A deadline spent while the credential was being obtained is a timeout: the
-     * request never reaches the transport (misc030). */
+     * request never reaches the transport. */
     if (typeof callTimeout === 'number' && this.clockOf().monotonic() - callStart >= callTimeout) {
       throw new NetworkTimeoutException('The call timed out before it was sent', {
         requestMethod: method.toUpperCase()

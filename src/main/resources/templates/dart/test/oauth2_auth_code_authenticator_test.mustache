@@ -56,7 +56,7 @@ OAuth2AuthorizationCodeAuthenticator _createAuthenticator() {
 
 void main() {
   group('authorization code input', () {
-    test('an empty authorization code is refused with the canonical message', tags: ['merged115'], () async {
+    test('an empty authorization code is refused with the canonical message', () async {
       final auth = OAuth2AuthorizationCodeAuthenticator(
         '{{{basePathLiteral}}}',
         'client-id',
@@ -74,14 +74,14 @@ void main() {
     });
   });
   group('OAuth2AuthorizationCodeAuthenticator', () {
-    test('the configured authorization endpoint and redirect URI reach the URL exactly as configured', tags: ['misc058'], () {
+    test('the configured authorization endpoint and redirect URI reach the URL exactly as configured', () {
       final url = _createAuthenticator().buildAuthorizationUrl();
 
       expect(url, startsWith('https://auth.example.com/authorize?'));
       expect(url, contains('redirect_uri=${Uri.encodeQueryComponent('https://app.example.com/callback')}'));
     });
 
-    test('builds authorization url with required params', tags: ['authoauthtwoauthcode006'], () {
+    test('builds authorization url with required params', () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl();
@@ -95,7 +95,7 @@ void main() {
 
 
 
-    test('omits an empty state from the authorization url', tags: ['authoauthtwoauthcode018'], () {
+    test('omits an empty state from the authorization url', () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl('');
@@ -103,7 +103,7 @@ void main() {
       expect(url, isNot(contains('state=')));
     });
 
-    test('the authorization url carries the state value', tags: ['authoauthtwoauthcode007'], () {
+    test('the authorization url carries the state value', () {
       final auth = _createAuthenticator();
 
       final url = auth.buildAuthorizationUrl('csrf-state-123');
@@ -112,7 +112,7 @@ void main() {
     });
 
 
-    test('the authorization code exchange body uses a fixed parameter order', tags: ['authoauthtwoauthcode032'], () async {
+    test('the authorization code exchange body uses a fixed parameter order', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","expires_in":3600}');
 
@@ -128,7 +128,7 @@ void main() {
       );
     });
 
-    test('exchanges code with correct grant type', tags: ['authoauthtwoauthcode012'], () async {
+    test('exchanges code with correct grant type', () async {
       final client = _FakeApiClient();
       client.enqueue(
           '{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}');
@@ -153,7 +153,7 @@ void main() {
     // Cross-cutting `oauth-exchangecode-no-empty-code-guard`: an empty or
     // whitespace-only authorization code must be rejected before the token
     // POST is issued.
-    test('exchanging an empty authorization code is refused', tags: ['authoauthtwoauthcode010'], () async {
+    test('exchanging an empty authorization code is refused', () async {
       final auth = _createAuthenticator();
       auth.setApiClient(_FakeApiClient());
 
@@ -168,7 +168,7 @@ void main() {
       );
     });
 
-    test('the authorization code flow builds the exact authorize URL with the declared scopes', tags: ['auth048'], () async {
+    test('the authorization code flow builds the exact authorize URL with the declared scopes', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}');
       final auth = _createAuthenticator();
@@ -188,14 +188,14 @@ void main() {
       expect(client.bodies.single, startsWith('grant_type=authorization_code&'));
     });
 
-    test('an OAuth authenticator with no token refuses to produce headers', tags: ['auth052'], () async {
+    test('an OAuth authenticator with no token refuses to produce headers', () async {
       final auth = _createAuthenticator();
 
       expect(() => auth.authHeaders(), throwsA(isA<StateError>()));
       await expectLater(auth.authHeadersAsync(), throwsA(isA<StateError>()));
     });
 
-    test('exchanging a code discards any refresh token previously held', tags: ['auth053'], () async {
+    test('exchanging a code discards any refresh token previously held', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}');
       client.enqueue('{"access_token":"tok2","expires_in":0}');
@@ -213,7 +213,7 @@ void main() {
       expect(client.bodies.where((b) => b.startsWith('grant_type=refresh_token')), isEmpty);
     });
 
-    test('a non success token response surfaces as an OAuth2 server error with status and body', tags: ['auth054'], () async {
+    test('a non success token response surfaces as an OAuth2 server error with status and body', () async {
       final client = _FakeApiClient();
       client.enqueue('{"error":"invalid_grant"}', statusCode: 400);
       final auth = _createAuthenticator();
@@ -227,7 +227,7 @@ void main() {
       );
     });
 
-    test('a call made during a code exchange reuses the discovered configuration', tags: ['misc076'], () async {
+    test('a call made during a code exchange reuses the discovered configuration', () async {
       final cause = StateError('connection reset');
       final client = _FakeApiClient();
       client.failure = cause;
@@ -242,7 +242,7 @@ void main() {
       );
     });
 
-    test('a generated PKCE verifier is 43 unreserved characters and differs on every call', tags: ['misc077'], () {
+    test('a generated PKCE verifier is 43 unreserved characters and differs on every call', () {
       final auth = _createAuthenticator();
 
       auth.buildAuthorizationUrl();
@@ -254,7 +254,7 @@ void main() {
       expect(second, isNot(equals(first)));
     });
 
-    test('a transport failure during the code exchange reaches the caller as the same error', tags: ['misc028'], () async {
+    test('a transport failure during the code exchange reaches the caller as the same error', () async {
       final cause = StateError('connection reset');
       final client = _FakeApiClient();
       client.failure = cause;
@@ -264,7 +264,7 @@ void main() {
       await expectLater(auth.exchangeCode('the-code'), throwsA(same(cause)));
     });
 
-    test('auth headers before the code exchange fail naming the exchange call to make first', tags: ['authoauthtwoauthcode030'], () {
+    test('auth headers before the code exchange fail naming the exchange call to make first', () {
       final auth = _createAuthenticator();
       expect(
         () => auth.authHeaders(),
@@ -273,7 +273,7 @@ void main() {
       );
     });
 
-    test('exchange code rejects whitespace only code', tags: ['authoauthtwoauthcode011'], () async {
+    test('exchange code rejects whitespace only code', () async {
       // oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
       // distinct from the empty-string case and must also be rejected before
       // any token POST is issued (code.trim().isEmpty guard).
@@ -288,7 +288,7 @@ void main() {
 
 
 
-    test('includes refresh token on refresh', tags: ['authoauthtwoauthcode015'], () async {
+    test('includes refresh token on refresh', () async {
       final client = _FakeApiClient();
       client.enqueue(
           '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}');
@@ -306,7 +306,7 @@ void main() {
       expect(headers['Authorization'], equals('Bearer tok2'));
     });
 
-    test('the refresh grant carries the client credentials', tags: ['authoauthtwoauthcode026'], () async {
+    test('the refresh grant carries the client credentials', () async {
       final client = _FakeApiClient();
       client.enqueue(
           '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}');
@@ -324,7 +324,7 @@ void main() {
       );
     });
 
-    test('a rejected refresh surfaces OAuth2 server exception after one POST', tags: ['authoauthtwoauthcode002'], () async {
+    test('a rejected refresh surfaces OAuth2 server exception after one POST', () async {
       final client = _FakeApiClient();
       client.enqueue(
           '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}');
@@ -340,7 +340,7 @@ void main() {
       expect(client.bodies, hasLength(2));
     });
 
-    test('second exchange code sends the new code', tags: ['authoauthtwoauthcode021'], () async {
+    test('second exchange code sends the new code', () async {
       final client = _FakeApiClient();
       client.enqueue(
           '{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}');
@@ -356,7 +356,7 @@ void main() {
       expect((await auth.authHeadersAsync())['Authorization'], equals('Bearer tok2'));
     });
 
-    test('second exchange without refresh token drops the old refresh token', tags: ['authoauthtwoauthcode022'],
+    test('second exchange without refresh token drops the old refresh token',
         () async {
       final client = _FakeApiClient();
       client.enqueue(
@@ -374,7 +374,7 @@ void main() {
       expect(client.bodies.any((b) => b.contains('ref1')), isFalse);
     });
 
-    test('an oauth2 authorization code error is a plain error with no source', tags: ['merged141'], () {
+    test('an oauth2 authorization code error is a plain error with no source', () {
       final error = OAuth2TokenException('the code was already used');
 
       expect(error, isA<OAuth2TokenException>());
@@ -382,7 +382,7 @@ void main() {
       expect(error.toString(), equals('OAuth2TokenException: the code was already used'));
     });
 
-    test('failed exchange keeps the previous session', tags: ['authoauthtwoauthcode013'], () async {
+    test('failed exchange keeps the previous session', () async {
       final client = _FakeApiClient();
       client.enqueue(
           '{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}');
@@ -399,7 +399,7 @@ void main() {
     });
 
 
-    test('a call with an authorization code that was never exchanged fails before it is sent', tags: ['authoauthtwoauthcode027'], () {
+    test('a call with an authorization code that was never exchanged fails before it is sent', () {
       final auth = _createAuthenticator();
 
       expect(
@@ -409,13 +409,13 @@ void main() {
       );
     });
 
-    test('the authenticator reports the host it was configured with', tags: ['authoauthtwoauthcode014'], () {
+    test('the authenticator reports the host it was configured with', () {
       final auth = _createAuthenticator();
 
       expect(auth.host(), equals('https://api.example.com'));
     });
 
-    test('auth headers before exchange returns recoverable error', tags: ['authoauthtwoauthcode003'], () {
+    test('auth headers before exchange returns recoverable error', () {
       final auth = _createAuthenticator();
 
       // Calling authHeaders before exchangeCode is a precondition violation.
@@ -435,7 +435,7 @@ void main() {
       expect(auth.host(), equals('https://api.example.com'));
     });
 
-    test('authorize url with existing query string uses amp separator', tags: ['authoauthtwoauthcode005'], () {
+    test('authorize url with existing query string uses amp separator', () {
       final auth = OAuth2AuthorizationCodeAuthenticator(
         'https://api.example.com',
         'my-client-id',
@@ -453,7 +453,7 @@ void main() {
       expect('?'.allMatches(url).length, equals(1));
     });
 
-    test('the PKCES 256 challenge matches the RFC 7636 appendix b value', tags: ['auth008'], () {
+    test('the PKCES 256 challenge matches the RFC 7636 appendix b value', () {
       expect(
         OAuth2AuthorizationCodeAuthenticator.pkceChallenge(
             'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
@@ -461,7 +461,7 @@ void main() {
       );
     });
 
-    test('the authorization URL carries a PKCE S256 challenge that the code exchange proves', tags: ['authoauthtwoauthcode023'], () async {
+    test('the authorization URL carries a PKCE S256 challenge that the code exchange proves', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","expires_in":3600}');
       final auth = _createAuthenticator();
@@ -478,7 +478,7 @@ void main() {
       expect(query.containsKey('nonce'), isFalse);
     });
 
-    test('a code exchange without a built authorization url sends no code verifier', tags: ['authoauthtwoauthcode001'], () async {
+    test('a code exchange without a built authorization url sends no code verifier', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","expires_in":3600}');
       final auth = _createAuthenticator();
@@ -489,7 +489,7 @@ void main() {
       expect(client.bodies.single, isNot(contains('code_verifier')));
     });
 
-    test('code exchange proves the challenge of the authorization url', tags: ['authoauthtwoauthcode008'], () async {
+    test('code exchange proves the challenge of the authorization url', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","expires_in":3600}');
       client.enqueue('{"access_token":"tok2","expires_in":3600}');
@@ -507,7 +507,7 @@ void main() {
       expect(client.bodies[1], isNot(contains('code_verifier')));
     });
 
-    test('every authorization URL starts a new verifier', tags: ['authoauthtwoauthcode009'], () async {
+    test('every authorization URL starts a new verifier', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","expires_in":3600}');
       final auth = _createAuthenticator();
@@ -523,7 +523,7 @@ void main() {
       expect(OAuth2AuthorizationCodeAuthenticator.pkceChallenge(verifier), equals(last));
     });
 
-    test('invalidate access token drops the access token and keeps the refresh token', tags: ['authoauthtwoauthcode016'], () async {
+    test('invalidate access token drops the access token and keeps the refresh token', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}');
       client.enqueue('{"access_token":"tok2","expires_in":3600}');
@@ -543,13 +543,13 @@ void main() {
 
   group('OAuth2AuthorizationCodeAuthenticator wire format', () {
 
-    test('the authorization URL percent encodes reserved punctuation and keeps tilde literal', tags: ['authoauthtwoauthcode004'], () {
+    test('the authorization URL percent encodes reserved punctuation and keeps tilde literal', () {
       final url = _createAuthenticator().buildAuthorizationUrl("a~b*c!d'e(f)");
 
       expect(url, contains('&state=a~b%2Ac%21d%27e%28f%29&code_challenge='));
     });
 
-    test('the code exchange body keeps tilde literal and percent encodes reserved punctuation', tags: ['authoauthtwoauthcode017'], () async {
+    test('the code exchange body keeps tilde literal and percent encodes reserved punctuation', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","expires_in":3600}');
       final auth = _createAuthenticator();
@@ -565,7 +565,7 @@ void main() {
       );
     });
 
-    test('the code exchange goes to token url and the refresh grant to refresh url', tags: ['authoauthtwoauthcode024'], () async {
+    test('the code exchange goes to token url and the refresh grant to refresh url', () async {
       final client = _FakeApiClient();
       client.enqueue(
         '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
@@ -595,7 +595,7 @@ void main() {
       );
     });
 
-    test('without a refresh url the refresh grant also goes to token url', tags: ['authoauthtwopassword020'], () async {
+    test('without a refresh url the refresh grant also goes to token url', () async {
       final client = _FakeApiClient();
       client.enqueue(
         '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
@@ -616,13 +616,13 @@ void main() {
       );
     });
 
-    test('the string form of an authorization code authenticator masks the client secret', tags: ['authbasic006'], () {
+    test('the string form of an authorization code authenticator masks the client secret', () {
       final rendered = _createAuthenticator().toString();
       expect(rendered, isNot(contains('my-client-secret')));
       expect(rendered, contains('***'));
     });
 
-    test('the redacted repr shows the non secret fields', tags: ['authoauthtwoauthcode025'], () {
+    test('the redacted repr shows the non secret fields', () {
       expect(
         _createAuthenticator().toString(),
         equals(
@@ -679,7 +679,7 @@ void main() {
       expect(headers['Authorization'], equals('Bearer tok1'));
     });
 
-    test('the authorization code scheme wrapper sends the spec scopes and urls', tags: ['authoauthtwoauthcode020'], () async {
+    test('the authorization code scheme wrapper sends the spec scopes and urls', () async {
       final client = _FakeApiClient();
       client.enqueue(
         '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
@@ -714,7 +714,7 @@ void main() {
       );
     });
 
-    test('invalidating the token before any exchange raises nothing and sends no request', tags: ['auth002'], () {
+    test('invalidating the token before any exchange raises nothing and sends no request', () {
       final client = _FakeApiClient();
       final auth = _createAuthenticator();
       auth.setApiClient(client);
@@ -724,7 +724,7 @@ void main() {
       expect(client.urls, isEmpty);
     });
 
-    test('the authorization URL encodes spaces between scopes as %20 and never as a plus sign', tags: ['auth014'], () {
+    test('the authorization URL encodes spaces between scopes as %20 and never as a plus sign', () {
       final auth = _createAuthenticator();
       final url = auth.buildAuthorizationUrl();
 
@@ -732,7 +732,7 @@ void main() {
       expect(url, isNot(contains('read+write')));
     });
 
-    test('the authorization URL and token request bodies keep one fixed parameter order and encoding', tags: ['auth019'], () {
+    test('the authorization URL and token request bodies keep one fixed parameter order and encoding', () {
       final auth = _createAuthenticator();
       final first = Uri.parse(auth.buildAuthorizationUrl('s')).queryParameters.keys.toList();
       final second = Uri.parse(auth.buildAuthorizationUrl('s')).queryParameters.keys.toList();
@@ -740,7 +740,7 @@ void main() {
       expect(second, equals(first));
     });
 
-    test('a PKCE code verifier is sent only with the first code exchange and never with a refresh', tags: ['auth020'], () async {
+    test('a PKCE code verifier is sent only with the first code exchange and never with a refresh', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}');
       client.enqueue('{"access_token":"tok2","expires_in":3600}');
@@ -757,7 +757,7 @@ void main() {
       expect(client.bodies.last, isNot(contains('code_verifier=')));
     });
 
-    test('when the first code exchange fails no session is recorded', tags: ['auth028'], () async {
+    test('when the first code exchange fails no session is recorded', () async {
       final client = _FakeApiClient();
       client.enqueue('{"error":"invalid_grant"}', statusCode: 400);
       final auth = _createAuthenticator();
@@ -767,7 +767,7 @@ void main() {
       expect(() => auth.authHeaders(), throwsStateError);
     });
 
-    test('a token error keeps a valid error code when its optional fields are malformed', tags: ['errors082'], () async {
+    test('a token error keeps a valid error code when its optional fields are malformed', () async {
       final client = _FakeApiClient();
       client.enqueue('{"error":"invalid_grant","error_description":42,"error_uri":["x"]}', statusCode: 400);
       final auth = _createAuthenticator();
@@ -793,7 +793,7 @@ void main() {
   });
 
   group('OAuth2AuthorizationCodeAuthenticator saved tokens', () {
-    test('a restored token authenticates without an exchange and a revoked one needs a new exchange', tags: ['authoauthtwoauthcode950'], () async {
+    test('a restored token authenticates without an exchange and a revoked one needs a new exchange', () async {
       final client = _FakeApiClient()
         ..enqueue('{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}')
         ..enqueue('');

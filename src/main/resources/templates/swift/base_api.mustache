@@ -640,7 +640,7 @@ public class BaseApi: @unchecked Sendable {
         var headers = call.headers
         let requestURL = call.url
         /* A deadline spent while the credential was being obtained is a timeout: the
-         * request never reaches the transport (misc030). */
+         * request never reaches the transport. */
         if let timeout = params.timeout,
             clock.uptime() - callStart >= .milliseconds(timeout)
         {

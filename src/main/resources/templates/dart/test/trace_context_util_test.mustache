@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'package:{{packageName}}/{{packageName}}.dart';
 
 void main() {
-    test('a trace propagator the caller registers injects trace context and keeps existing headers', tags: ['misc002'], () {
+    test('a trace propagator the caller registers injects trace context and keeps existing headers', () {
       final previous = TraceContextUtil.propagator;
       addTearDown(() => TraceContextUtil.propagator = previous);
       TraceContextUtil.propagator = (headers) {
@@ -26,14 +26,14 @@ void main() {
     });
 
 
-    test('empty headers do not cause exception', tags: ['tracing003'], () {
+    test('empty headers do not cause exception', () {
       final headers = <String, String>{};
 
       // Should not throw with empty headers map
       TraceContextUtil.injectTraceContext(headers);
     });
 
-    test('does not inject traceparent without OTel', tags: ['tracing001'], () {
+    test('does not inject traceparent without OTel', () {
       final headers = <String, String>{};
 
       TraceContextUtil.injectTraceContext(headers);
@@ -41,7 +41,7 @@ void main() {
       expect(headers.containsKey('traceparent'), isFalse);
     });
 
-    test('does not inject tracestate without OTel', tags: ['tracing002'], () {
+    test('does not inject tracestate without OTel', () {
       final headers = <String, String>{};
 
       TraceContextUtil.injectTraceContext(headers);
@@ -49,7 +49,7 @@ void main() {
       expect(headers.containsKey('tracestate'), isFalse);
     });
 
-    test('adding trace context preserves the Authorization header', tags: ['tracing010'], () {
+    test('adding trace context preserves the Authorization header', () {
       final headers = {'Authorization': 'Bearer token123'};
 
       TraceContextUtil.injectTraceContext(headers);
@@ -58,7 +58,7 @@ void main() {
     });
 
 
-    test('preserves X Request ID header', tags: ['tracing012'], () {
+    test('preserves X Request ID header', () {
       final headers = {'X-Request-ID': 'req-12345'};
 
       TraceContextUtil.injectTraceContext(headers);
@@ -66,7 +66,7 @@ void main() {
       expect(headers['X-Request-ID'], equals('req-12345'));
     });
 
-    test('adding trace context preserves all existing headers', tags: ['tracing009'], () {
+    test('adding trace context preserves all existing headers', () {
       final headers = {
         'Authorization': 'Bearer token',
         'Content-Type': 'application/json',
@@ -80,7 +80,7 @@ void main() {
       expect(headers['X-Request-ID'], equals('abc-123'));
     });
 
-    test('injects traceparent when a span is active', tags: ['tracing006'], () {
+    test('injects traceparent when a span is active', () {
       final exporter = _InMemorySpanExporter();
       final tracer = _sdkTracer(exporter);
       final headers = <String, String>{};
@@ -99,7 +99,7 @@ void main() {
       expect(exporter.spans.map((s) => s.name), equals(['request']));
     });
 
-    test('includes tracestate when present on the active span', tags: ['tracing005'], () {
+    test('includes tracestate when present on the active span', () {
       final tracer = _sdkTracer(_InMemorySpanExporter());
       final headers = <String, String>{};
 
@@ -114,7 +114,7 @@ void main() {
       expect(headers['tracestate'], equals('vendor=value'));
     });
 
-    test('omits tracestate when empty on the active span', tags: ['tracing008'], () {
+    test('omits tracestate when empty on the active span', () {
       final tracer = _sdkTracer(_InMemorySpanExporter());
       final headers = <String, String>{};
 
@@ -127,7 +127,7 @@ void main() {
       expect(headers.containsKey('tracestate'), isFalse);
     });
 
-    test('formats trace flags correctly on the active span', tags: ['tracing004'], () {
+    test('formats trace flags correctly on the active span', () {
       final sampled = _sdkTracer(_InMemorySpanExporter());
       final unsampled = _sdkTracer(
         _InMemorySpanExporter(),

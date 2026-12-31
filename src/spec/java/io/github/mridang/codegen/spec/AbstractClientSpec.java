@@ -3,6 +3,7 @@ package io.github.mridang.codegen.spec;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Collectors;
@@ -56,6 +57,31 @@ public abstract class AbstractClientSpec extends AbstractIntegrationSpec {
     assertThat(result.isSuccess())
         .withFailMessage("Client tests failed:\n%s", result.output())
         .isTrue();
+
+    /* A run that exits with 0 but executed nothing must not pass. */
+    assertThat(countTestCases(reportsDir))
+        .withFailMessage(
+            "The JUnit report of the %s run in %s holds no test case: the test run wrote no report,"
+                + " or the reports are empty, so nothing was tested",
+            getGeneratorName(), reportsDir)
+        .isGreaterThan(0);
+  }
+
+  /**
+   * The number of {@code <testcase>} elements across the JUnit XML reports of a run. The files are
+   * read as ISO-8859-1 because captured test output can hold bytes that are not valid UTF-8.
+   */
+  private static long countTestCases(Path reportsDir) throws IOException {
+    if (!Files.isDirectory(reportsDir)) {
+      return 0;
+    }
+    long count = 0;
+    try (Stream<Path> reports = Files.list(reportsDir)) {
+      for (Path report : reports.filter(p -> p.toString().endsWith(".xml")).collect(Collectors.toList())) {
+        count += Files.readString(report, StandardCharsets.ISO_8859_1).split("<testcase[\\s>/]", -1).length - 1;
+      }
+    }
+    return count;
   }
 
   /**

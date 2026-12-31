@@ -119,16 +119,40 @@ defmodule {{moduleName}}.DefaultApiClient do
                 to_string(:file.format_error(reason))
 
       {:ok, contents} ->
-        case :public_key.pem_decode(contents) do
+        case pem_entries(contents) do
           [] ->
             raise ArgumentError,
                   "failed to parse CA certificate from #{inspect(path)}: " <>
                     "no PEM blocks found"
 
-          _entries ->
+          entries ->
+            # Every CERTIFICATE block must be an X.509 certificate: a block that is not DER, or DER that is not a
+            # certificate, would otherwise be handed to the TLS stack only at the first request.
+            certificates = for {:Certificate, der, _encryption} <- entries, do: der
+
+            if certificates == [] or not Enum.all?(certificates, &x509_certificate?/1) do
+              raise ArgumentError,
+                    "failed to parse CA certificate from #{inspect(path)}: " <>
+                      "no X.509 certificate found in a PEM block"
+            end
+
             :ok
         end
     end
+  end
+
+  # A block with no END line makes the PEM decoder raise, which is a configuration error too.
+  defp pem_entries(contents) do
+    :public_key.pem_decode(contents)
+  rescue
+    _ -> []
+  end
+
+  defp x509_certificate?(der) do
+    _ = :public_key.pkix_decode_cert(der, :otp)
+    true
+  rescue
+    _ -> false
   end
 
   # Finch's proxy tuple has no slot for basic-auth credentials,
@@ -968,7 +992,7 @@ defmodule {{moduleName}}.DefaultApiClient do
 
     case charset do
       nil ->
-        body
+        String.replace_invalid(body)
 
       "utf-8" ->
         String.replace_invalid(body)
@@ -1418,7 +1442,7 @@ defmodule {{moduleName}}.DefaultApiClient do
   # cancellation token the request runs in a task that the call watches, so a
   # cancel shuts it down (closing its connection) at once.
   # A deadline spent before the first hop (while the credential was obtained,
-  # say) is a timeout: the request never reaches the transport (misc030).
+  # say) is a timeout: the request never reaches the transport.
   defp ensure_not_past_deadline!(_client, nil), do: :ok
 
   defp ensure_not_past_deadline!(client, deadline) do
@@ -1468,7 +1492,7 @@ defmodule {{moduleName}}.DefaultApiClient do
         # shutting it down if it overruns the configured timeout.
         task = Task.async(req_fun)
 
-        case Task.yield(task, total) || Task.shutdown(task) do
+        case await_buffered(task, total, {{moduleName}}.Clock.for_client(client)) do
           {:ok, {:ok, result}} ->
             result
 
@@ -1480,6 +1504,17 @@ defmodule {{moduleName}}.DefaultApiClient do
               message: "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
               status_code: 0
         end
+    end
+  end
+
+  # The system clock waits with Task.yield, as before. An injected clock is read for the budget, so
+  # the wait polls it: a fake clock moved forward by the caller ends the call.
+  defp await_buffered(task, total, {{moduleName}}.Clock.System), do: Task.yield(task, total) || Task.shutdown(task)
+
+  defp await_buffered(task, total, clock) do
+    case {{moduleName}}.CancellationToken.await(task, [], total, clock) do
+      :timeout -> nil
+      reply -> reply
     end
   end
 
@@ -1670,7 +1705,8 @@ defmodule {{moduleName}}.DefaultApiClient do
         _ -> base |> URI.merge(location) |> URI.to_string()
       end
 
-    if sendable_url?(resolved), do: resolved, else: nil
+    # An empty Location would merge to the request's own URL and loop; it is not a redirect.
+    if String.trim(location) != "" and sendable_url?(resolved), do: resolved, else: nil
   rescue
     _ -> nil
   end
@@ -2075,9 +2111,9 @@ defmodule {{moduleName}}.DefaultApiClient do
   """
   @spec build_content_disposition(String.t(), String.t()) :: String.t()
   def build_content_disposition(name, filename) when is_binary(filename) do
-    directive = filename_directive(filename)
-    # The field name is checked for CR, LF and NUL too, and its quotes and backslashes are escaped.
-    "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\"" <> directive
+    # The field name is checked first (a raw part takes its name as its filename), then the filename.
+    field = "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\""
+    field <> filename_directive(filename)
   end
 
   defp filename_directive(filename) do

@@ -224,13 +224,13 @@ class _CountingAuth extends BaseAuthenticator {
 
 void main() {
   group('link header relations', () {
-    test('the relations of a link are split on any white space', tags: ['merged317'], () {
+    test('the relations of a link are split on any white space', () {
       final links = LinkHeader.parse('<https://api.example.com/pets?page=2>; rel="next\tlast"');
       expect(links.single.relations, equals(['next', 'last']));
     });
   });
   group('Paginator', () {
-    test('a paged operation reads no page until the first item or page is requested', tags: ['pagination001'], () async {
+    test('a paged operation reads no page until the first item or page is requested', () async {
       final server = await _catalogServer(2, 2);
       try {
         final paginator = _petApi(server).listPetCatalogPages(null);
@@ -246,7 +246,7 @@ void main() {
       }
     });
 
-    test('a token cursor operation yields every item of every page in order sending each next cursor', tags: ['pagination002'], () async {
+    test('a token cursor operation yields every item of every page in order sending each next cursor', () async {
       final server = await _catalogServer(3, 2);
       try {
         expect(await _namesOf(_petApi(server).listPetCatalogPages(null).items()),
@@ -257,7 +257,7 @@ void main() {
       }
     });
 
-    test('the next request is sent only when the consumer asks for more items', tags: ['pagination003'], () async {
+    test('the next request is sent only when the consumer asks for more items', () async {
       final server = await _catalogServer(3, 2);
       try {
         final items = StreamIterator(_petApi(server).listPetCatalogPages(null).items());
@@ -273,7 +273,7 @@ void main() {
       }
     });
 
-    test('a Link header operation follows rel next and ends when it is absent', tags: ['pagination007'], () async {
+    test('a Link header operation follows rel next and ends when it is absent', () async {
       final server = await _sameOriginFeed(3);
       try {
         expect(await _namesOf(_petApi(server).listPetFeedPages(null).items()),
@@ -285,7 +285,7 @@ void main() {
       }
     });
 
-    test('a Link next URL on another origin is refused and no credentials are sent to it', tags: ['pagination008'], () async {
+    test('a Link next URL on another origin is refused and no credentials are sent to it', () async {
       final elsewhere = await _PagedServer.start(
           (request, number) => _Reply.ok('[${_petJson('stolen')}]'));
       final origin = await _PagedServer.start((request, number) => _Reply.ok(
@@ -311,7 +311,7 @@ void main() {
       }
     });
 
-    test('an empty page with a next cursor continues and an absent null or empty cursor ends iteration', tags: ['pagination009'], () async {
+    test('an empty page with a next cursor continues and an absent null or empty cursor ends iteration', () async {
       for (final end in ['', ',"next_cursor":null', ',"next_cursor":""']) {
         final server = await _PagedServer.start((request, number) => _Reply.ok(
             request.param('cursor') == null
@@ -329,7 +329,7 @@ void main() {
       }
     });
 
-    test('pages yield one page per response with its items status headers body and next cursor', tags: ['pagination010'], () async {
+    test('pages yield one page per response with its items status headers body and next cursor', () async {
       final server = await _PagedServer.start((request, number) {
         final cursor = request.param('cursor');
         final page = cursor == null ? 0 : int.parse(cursor.substring(1));
@@ -350,7 +350,7 @@ void main() {
       }
     });
 
-    test('the cursor passed to the paged method is the starting position and the first request sends it', tags: ['pagination011'], () async {
+    test('the cursor passed to the paged method is the starting position and the first request sends it', () async {
       final server = await _catalogServer(3, 1);
       try {
         final api = _petApi(server);
@@ -365,7 +365,7 @@ void main() {
       }
     });
 
-    test('resuming with the next cursor of a page continues with the following page', tags: ['pagination012'], () async {
+    test('resuming with the next cursor of a page continues with the following page', () async {
       final server = await _catalogServer(3, 1);
       try {
         final api = _petApi(server);
@@ -382,7 +382,7 @@ void main() {
       }
     });
 
-    test('every other parameter including the page size is repeated unchanged on each page request', tags: ['pagination013'], () async {
+    test('every other parameter including the page size is repeated unchanged on each page request', () async {
       final server = await _catalogServer(3, 1);
       try {
         await _namesOf(_petApi(server)
@@ -400,7 +400,7 @@ void main() {
       }
     });
 
-    test('a repeated cursor or an offset that does not advance raises a pagination error not a loop', tags: ['pagination014'], () async {
+    test('a repeated cursor or an offset that does not advance raises a pagination error not a loop', () async {
       final server = await _PagedServer.start((request, number) => _Reply.ok(
           '{"items":[${_petJson('p$number')}],"next_cursor":"c1"}'));
       try {
@@ -422,7 +422,7 @@ void main() {
       }
     });
 
-    test('an error on a later page is raised after the earlier items are delivered and ends iteration', tags: ['pagination015'], () async {
+    test('an error on a later page is raised after the earlier items are delivered and ends iteration', () async {
       final server = await _PagedServer.start((request, number) =>
           request.param('cursor') == null
               ? _Reply.ok(_catalogBody(0, 2, 3))
@@ -444,7 +444,7 @@ void main() {
       }
     });
 
-    test('a 503 on the second page is retried under the retry rules and iteration continues', tags: ['pagination016'], () async {
+    test('a 503 on the second page is retried under the retry rules and iteration continues', () async {
       final server = await _PagedServer.start((request, number) => number == 2
           ? _Reply.status(503)
           : _Reply.ok(_catalogBody(number == 1 ? 0 : 1, 1, 2)));
@@ -457,7 +457,7 @@ void main() {
       }
     });
 
-    test('the per call timeout headers and retry count apply to each page request', tags: ['pagination017'], () async {
+    test('the per call timeout headers and retry count apply to each page request', () async {
       final server = await _PagedServer.start((request, number) => number.isOdd
           ? _Reply.status(503)
           : _Reply.ok(_catalogBody(number == 2 ? 0 : 1, 1, 2)));
@@ -490,7 +490,7 @@ void main() {
       }
     });
 
-    test('stopping early sends no further request and leaves nothing to close', tags: ['pagination018'], () async {
+    test('stopping early sends no further request and leaves nothing to close', () async {
       final server = await _catalogServer(3, 2);
       try {
         final api = _petApi(server);
@@ -504,7 +504,7 @@ void main() {
       }
     });
 
-    test('cancelling mid iteration aborts the in flight page request and is not a timeout', tags: ['pagination019'], () async {
+    test('cancelling mid iteration aborts the in flight page request and is not a timeout', () async {
       final server = await _PagedServer.start((request, number) =>
           request.param('cursor') == null
               ? _Reply.ok(_catalogBody(0, 1, 2))
@@ -533,7 +533,7 @@ void main() {
       }
     });
 
-    test('iterating a second time starts again from the starting position', tags: ['pagination020'], () async {
+    test('iterating a second time starts again from the starting position', () async {
       final server = await _catalogServer(2, 2);
       try {
         final paginator = _petApi(server).listPetCatalogPages(null);
@@ -547,7 +547,7 @@ void main() {
       }
     });
 
-    test('a page that does not decode fails with a serialization error after the earlier items', tags: ['pagination021'], () async {
+    test('a page that does not decode fails with a serialization error after the earlier items', () async {
       final server = await _PagedServer.start((request, number) => number == 1
           ? _Reply.ok(_catalogBody(0, 1, 2))
           : _Reply.ok('{"items":[{"id":"not a number","name":"x","photoUrls":[]}]}'));
@@ -562,7 +562,7 @@ void main() {
       }
     });
 
-    test('a refreshed credential is used for the next page', tags: ['pagination022'], () async {
+    test('a refreshed credential is used for the next page', () async {
       final server = await _catalogServer(3, 1);
       try {
         await _namesOf(_petApi(server, authenticator: _CountingAuth())
@@ -575,7 +575,7 @@ void main() {
       }
     });
 
-    test('an error from a Link driven page request carries the path without the query', tags: ['pagination023'], () async {
+    test('an error from a Link driven page request carries the path without the query', () async {
       final server = await _PagedServer.start((request, number) {
         if (request.param('page') != null) {
           return const _Reply(500, '{}');
@@ -599,7 +599,7 @@ void main() {
       }
     });
 
-    test('an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method', tags: ['pagination024'], () {
+    test('an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method', () {
       final source = {{builtin.File}}('lib/src/api/pet_api.dart').readAsStringSync();
       final paged = RegExp(r'Paginator<[^>]*> (\w+Pages)\(')
           .allMatches(source)
@@ -620,7 +620,7 @@ void main() {
           reason: 'the ambiguous operation keeps its base method');
     });
 
-    test('a paged method has the same parameters in the same order as the base method', tags: ['pagination025'], () async {
+    test('a paged method has the same parameters in the same order as the base method', () async {
       final server = await _PagedServer.start((request, number) => _Reply.ok(
           request.path == '/pet/feed' ? '[${_petJson('f0')}]' : '{}'));
       try {
@@ -642,7 +642,7 @@ void main() {
       }
     });
 
-    test('the generator option overrides inference and can switch an operation or the feature off', tags: ['pagination026'], () async {
+    test('the generator option overrides inference and can switch an operation or the feature off', () async {
       final source = {{builtin.File}}('lib/src/api/pet_api.dart').readAsStringSync();
       expect(source, contains('listPetEventsPages('),
           reason: 'an operation the option names is paged');
@@ -663,7 +663,7 @@ void main() {
       }
     });
 
-    test('headers and options given to the paged method are sent on every page request', tags: ['pagination027'], () async {
+    test('headers and options given to the paged method are sent on every page request', () async {
       final server = await _sameOriginFeed(3);
       try {
         await _namesOf(_petApi(server)
@@ -681,7 +681,7 @@ void main() {
       }
     });
 
-    test('the next pages cursor comes from the accepted response never from a retried attempt', tags: ['pagination028'], () async {
+    test('the next pages cursor comes from the accepted response never from a retried attempt', () async {
       final server = await _PagedServer.start((request, number) {
         if (number == 1) {
           return const _Reply(503, '{"items":[],"next_cursor":"WRONG"}',
@@ -699,7 +699,7 @@ void main() {
       }
     });
 
-    test('a vendor extension on an operation is read as a hint and the override option wins over it', tags: ['pagination030'], () async {
+    test('a vendor extension on an operation is read as a hint and the override option wins over it', () async {
       final server = await _PagedServer.start((request, number) => _Reply.ok(
           request.param('pos') == null
               ? '{"rows":["a","b"],"following":"n1"}'
@@ -714,7 +714,7 @@ void main() {
       }
     });
 
-    test('a repeated cursor failure is a pagination error and is not a network error or an API error', tags: ['pagination031'], () async {
+    test('a repeated cursor failure is a pagination error and is not a network error or an API error', () async {
       final server = await _PagedServer.start(
           (request, number) => _Reply.ok('{"items":[],"next_cursor":"c1"}'));
       try {
@@ -736,12 +736,12 @@ void main() {
       }
     });
 
-    test('an operation that is streamed is never also given a paged method', tags: ['pagination032'], () {
+    test('an operation that is streamed is never also given a paged method', () {
       final source = {{builtin.File}}('lib/src/api/store_api.dart').readAsStringSync();
       expect(source, isNot(contains('Pages(')));
       expect(source, contains('exportOrdersStream('));
     });
-    test('an offset and limit operation advances the offset by the items received and ends on an empty page', tags: ['pagination004'], () async {
+    test('an offset and limit operation advances the offset by the items received and ends on an empty page', () async {
       final server = await _offsetServer();
       try {
         expect(await _namesOf(_petApi(server).listPetOffsetsPages(null).items()),
@@ -752,7 +752,7 @@ void main() {
       }
     });
 
-    test('a page number operation starts at the supplied page and increments it', tags: ['pagination005'], () async {
+    test('a page number operation starts at the supplied page and increments it', () async {
       final server = await _pageNumberServer();
       try {
         expect(await _namesOf(_petApi(server).listPetPageNumbersPages(null).items()),
@@ -763,7 +763,7 @@ void main() {
       }
     });
 
-    test('an id cursor operation ends when has more is false', tags: ['pagination006'], () async {
+    test('an id cursor operation ends when has more is false', () async {
       final server = await _afterServer();
       try {
         expect(await _namesOf(_petApi(server).listPetsAfterPages(null).items()),
@@ -776,7 +776,7 @@ void main() {
       }
     });
 
-    test('a Link header on several lines is read whole and a rel next on the second line is followed', tags: ['pagination033'], () async {
+    test('a Link header on several lines is read whole and a rel next on the second line is followed', () async {
       final asked = <String?>[];
       final pages = PaginatorFactory.ofLink<String, List<String>>(
         baseUrl: 'http://localhost/items',
@@ -799,7 +799,7 @@ void main() {
       expect(asked, equals([null, 'http://localhost/items?page=2']));
     });
 
-    test('the text form of a page shows its item count and status and never its items or body', tags: ['merged336'], () {
+    test('the text form of a page shows its item count and status and never its items or body', () {
       final page = Page<String, String>(
         const ['secret-item'],
         'secret-cursor',
@@ -808,13 +808,13 @@ void main() {
       expect(page.toString(), equals('Page(items: 1, statusCode: 200)'));
     });
 
-    test('the first rel parameter of a link counts even when it is empty', tags: ['merged277'], () {
+    test('the first rel parameter of a link counts even when it is empty', () {
       expect(LinkHeader.next('</items?page=2>; rel=""; rel="next"'), isNull);
       expect(LinkHeader.next('</items?page=2>; rel="next"; rel="prev"'), equals('/items?page=2'));
       expect(LinkHeader.next('</items?page=2>; rel="last\tnext"'), equals('/items?page=2'));
     });
 
-    test('an empty or blank next URL in the body ends the list after one request', tags: ['pagination034'], () async {
+    test('an empty or blank next URL in the body ends the list after one request', () async {
       for (final next in ['', '  ']) {
         var requests = 0;
         final pages = PaginatorFactory.ofNextUrl<String, List<String>>(
@@ -833,7 +833,7 @@ void main() {
       }
     });
 
-    test('white space around a next link is trimmed, line breaks included', tags: ['pagination035'], () async {
+    test('white space around a next link is trimmed, line breaks included', () async {
       final urls = <String?>[];
       final pages = PaginatorFactory.ofNextUrl<String, List<String>>(
         baseUrl: 'http://localhost/items',
@@ -850,7 +850,7 @@ void main() {
       expect(urls, equals([null, 'http://localhost/items?page=2']));
     });
 
-    test('a next URL in the body is followed and a next URL on another origin is refused', tags: ['pagination029'], () async {
+    test('a next URL in the body is followed and a next URL on another origin is refused', () async {
       final server = await _nextUrlServer(3);
       try {
         expect(await _namesOf(_petApi(server).listPetNextUrlPages(null).items()),
@@ -882,7 +882,7 @@ void main() {
       }
     });
 
-    test('a request url on a pages method is the first page only, and the next pages are requested as the document says', tags: ['pagination960'], () async {
+    test('a request url on a pages method is the first page only, and the next pages are requested as the document says', () async {
       final server = await _catalogServer(3, 1);
       addTearDown(server.close);
       final catalog = _petApi(server).listPetCatalogPages(

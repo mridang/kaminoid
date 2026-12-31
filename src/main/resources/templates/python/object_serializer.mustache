@@ -122,8 +122,8 @@ _STRICT_LEAF_ADAPTERS: dict[str, TypeAdapter[Any]] = {
 _UUID_LEAF: Any = CanonicalUuid
 _UUID_ADAPTER: TypeAdapter[Any] = TypeAdapter(CanonicalUuid)
 # Text and timestamp leaves whose array elements and map values keep a null in its own
-# position on decode (catalogue serialization065). Numbers and booleans refuse it, as they
-# do in a map and in a nested list (serializationobject122), so a list and a map agree.
+# position on decode. Numbers and booleans refuse it, as they
+# do in a map and in a nested list, so a list and a map agree.
 _NULLABLE_LEAF_TYPES: tuple[Any, ...] = (
     str,
     StrictStr,
@@ -745,7 +745,7 @@ class ObjectSerializer:
         The typed-adapter path already rejects a ``null`` element, so the
         element-wise path of a nested container (``List[List[Int32]]``)
         must too, instead of letting ``null`` through untouched.
-        A timestamp keeps its null, as a text element does (serialization065).
+        A timestamp keeps its null, as a text element does.
         A failure leaves its path in ``trail``, which starts with ``segment``.
         """
         try:

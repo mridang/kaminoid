@@ -39,7 +39,6 @@ fn invalid_argument_text<T>(result: Result<T, ConfigurationException>) -> String
     }
 }
 #[test]
-/* bhv: auth007 */
 fn an_authenticator_reads_only_the_environment_variables_it_is_told_to_read() {
     with_variables(&[("AUTH_UNREAD_TOKEN", Some("value-that-must-not-be-read"))], || {
         assert!(BearerAuthenticator::new("https://api.example.com", "").is_err());

@@ -23,7 +23,6 @@ import (
 	apierrors "{{packageName}}/pkg/errors"
 )
 
-// bhv: lifecycle012
 func TestClient_AClientCanBeBuiltWithAnAuthenticatorAlone(t *testing.T) {
 	t.Parallel()
 	authenticator := mustBearer(t, "{{{basePathLiteral}}}", "test-token")
@@ -35,7 +34,6 @@ func TestClient_AClientCanBeBuiltWithAnAuthenticatorAlone(t *testing.T) {
 	}
 }
 
-// bhv: lifecycle030
 func TestClient_TheBaseURLComesFromTheDefaultAuthenticatorThenTheFirstSchemeCredential(t *testing.T) {
 	t.Parallel()
 	var seenPath string
@@ -54,7 +52,6 @@ func TestClient_TheBaseURLComesFromTheDefaultAuthenticatorThenTheFirstSchemeCred
 	}
 }
 
-// bhv: lifecycle010
 func TestClient_AClientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions(t *testing.T) {
 	t.Parallel()
 	// A nil transport must fall back to the default builder output, so the
@@ -72,7 +69,6 @@ func TestClient_AClientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions(t *t
 // RFC 7230 §3.2.6 and bearer-no-empty-token-guard: New{{clientClassName}}WithToken
 // forwards the Bearer constructor's ErrInvalidBearerToken for an empty,
 // whitespace-only, CRLF-bearing or non-ASCII token instead of panicking.
-// bhv: lifecycle017
 func TestClient_AClientBuiltWithATokenProviderAsksItForTheToken(t *testing.T) {
 	t.Parallel()
 	var seen []string
@@ -132,7 +128,6 @@ func TestClient_ATokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentTo
 	}
 }
 
-// bhv: lifecycle002
 func TestClient_AnAPIKeyInHeaderModeRejectsCRLFAndNonASCIICharacters(t *testing.T) {
 	t.Parallel()
 	// RFC 7230 §3.2.6 — ApiKeyAuthenticator's Header location must
@@ -152,7 +147,6 @@ func TestClient_AnAPIKeyInHeaderModeRejectsCRLFAndNonASCIICharacters(t *testing.
 	}
 }
 
-// bhv: lifecycle001
 func TestClient_TheClientExposesEveryAPIGroup(t *testing.T) {
 	t.Parallel()
 	authenticator := mustBearer(t, "{{{basePathLiteral}}}", "test-token")
@@ -170,7 +164,6 @@ func TestClient_TheClientExposesEveryAPIGroup(t *testing.T) {
 // short group name (client.Pet, client.Store) to match the other SDKs, not the
 // type-suffixed name (client.PetApi). Pin the canonical accessors explicitly so
 // a regression in the field naming is caught regardless of the generic loop above.
-// bhv: merged231
 func TestClient_ClientSubAccessorsUseShortGroupNames(t *testing.T) {
 	t.Parallel()
 	authenticator := mustBearer(t, "{{{basePathLiteral}}}", "test-token")
@@ -187,7 +180,6 @@ func TestClient_ClientSubAccessorsUseShortGroupNames(t *testing.T) {
 
 // ── Credentials: the argument wins, then the environment, read once ──
 
-// bhv: authbearer010
 func TestClient_AClientBuiltWithoutATokenReadsItFromTheEnvironment(t *testing.T) {
 	var seen string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -213,7 +205,6 @@ func TestClient_AClientBuiltWithoutATokenReadsItFromTheEnvironment(t *testing.T)
 
 // TestClient_AClientBuiltWithNoCredentialAtAllIsRefused pins that a client built with no credential at all, neither a
 // host nor a scheme credential, is refused with ErrMissingCredential.
-// bhv: lifecycle026
 func TestClient_AClientBuiltWithNoCredentialAtAllIsRefused(t *testing.T) {
 	t.Setenv("{{envBaseUrlVariable}}", "")
 
@@ -229,7 +220,6 @@ func TestClient_AClientBuiltWithNoCredentialAtAllIsRefused(t *testing.T) {
 // TestClient_AnExplicitHostAndTokenWinOverTheEnvironment pins that an explicit host and token both win over the
 // environment: the request reaches the explicit host with the explicit token, and
 // the host named in the environment receives nothing.
-// bhv: lifecycle028
 func TestClient_AnExplicitHostAndTokenWinOverTheEnvironment(t *testing.T) {
 	var envHits int
 	envServer := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -260,7 +250,6 @@ func TestClient_AnExplicitHostAndTokenWinOverTheEnvironment(t *testing.T) {
 	}
 }
 
-// bhv: auth037
 func TestClient_ATokenOrCredentialsProviderIsAskedAgainForEachRequest(t *testing.T) {
 	t.Parallel()
 	var seen []string
@@ -294,7 +283,6 @@ func TestClient_ATokenOrCredentialsProviderIsAskedAgainForEachRequest(t *testing
 }
 
 
-// bhv: lifecycle013
 func TestClient_FailsWhenTheClientIsBuiltWithNoTokenAndNoVariable(t *testing.T) {
 	t.Setenv("{{envBaseUrlVariable}}", "")
 
@@ -308,7 +296,6 @@ func TestClient_FailsWhenTheClientIsBuiltWithNoTokenAndNoVariable(t *testing.T) 
 }
 
 
-// bhv: lifecycle003
 func TestClient_TheAPIKeyAuthenticatorInQueryModeAcceptsNonASCIICharacters(t *testing.T) {
 	t.Parallel()
 	queryAuth := mustApiKey(t, "{{{basePathLiteral}}}", "api_key", "kéy", auth.ApiKeyLocationQuery)
@@ -318,7 +305,6 @@ func TestClient_TheAPIKeyAuthenticatorInQueryModeAcceptsNonASCIICharacters(t *te
 }
 
 
-// bhv: lifecycle005
 func TestClient_ABearerAuthenticatorRefusesAnEmptyToken(t *testing.T) {
 	t.Parallel()
 	authenticator, err := auth.NewBearerAuthenticator("{{{basePathLiteral}}}", "")
@@ -331,7 +317,6 @@ func TestClient_ABearerAuthenticatorRefusesAnEmptyToken(t *testing.T) {
 }
 
 
-// bhv: mocking001
 func TestClient_EveryAPIGroupHasAnInterfaceListingItsOperationsAndTheWithHttpInfoVariants(t *testing.T) {
 	t.Parallel()
 {{#goClient.apiGroups}}
@@ -345,7 +330,6 @@ func TestClient_EveryAPIGroupHasAnInterfaceListingItsOperationsAndTheWithHttpInf
 {{/goClient.apiGroups}}
 }
 
-// bhv: mocking002
 func TestClient_TheGroupInterfaceListsExactlyThePublicOperationsOfTheGroupClass(t *testing.T) {
 	t.Parallel()
 {{#goClient.apiGroups}}
@@ -377,7 +361,6 @@ type fake{{classname}} struct {
 }
 
 {{/goClient.apiGroups}}
-// bhv: mocking007
 func TestClient_TheTopLevelClientInterfaceExposesEveryGroupAsItsGroupInterfacePlusClose(t *testing.T) {
 	t.Parallel()
 	client, err := {{packageName}}.New{{clientClassName}}WithToken("http://api.invalid", "test-token", nil)
@@ -395,7 +378,6 @@ func TestClient_TheTopLevelClientInterfaceExposesEveryGroupAsItsGroupInterfacePl
 	}
 }
 
-// bhv: mocking008
 func TestClient_AFakeClientBuiltFromFakeGroupsNeverOpensAConnectionAndClosingItDoesNotFail(t *testing.T) {
 	t.Parallel()
 	client := &{{packageName}}.{{clientClassName}}{
@@ -412,7 +394,6 @@ func TestClient_AFakeClientBuiltFromFakeGroupsNeverOpensAConnectionAndClosingItD
 	}
 }
 
-// bhv: hooks010
 func TestClient_AHookSetOnTheConfigurationStillFiresWhenTheCallerSuppliedTheTransport(t *testing.T) {
 	t.Parallel()
 	var seen atomic.Value
@@ -442,7 +423,6 @@ func TestClient_AHookSetOnTheConfigurationStillFiresWhenTheCallerSuppliedTheTran
 }
 
 // The groups share one configuration, so the hook that fires for one is held by all of them.
-// bhv: hooks023
 func TestClient_TheCallHookReachesEveryAPIGroupOfTheClient(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -470,7 +450,6 @@ func TestClient_TheCallHookReachesEveryAPIGroupOfTheClient(t *testing.T) {
 }
 
 // Every constructor and factory hands the configured call hook to the client it builds.
-// bhv: merged236
 func TestClient_EveryClientFactoryPassesTheCallHookOnToTheClientItBuilds(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -507,7 +486,6 @@ func TestClient_EveryClientFactoryPassesTheCallHookOnToTheClientItBuilds(t *test
 }
 
 // A token provider takes precedence over the same token read from the environment.
-// bhv: auth038
 func TestClient_APassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken(t *testing.T) {
 	t.Setenv("{{envTokenVariable}}", "env-token")
 	var seen string
@@ -530,7 +508,6 @@ func TestClient_APassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken(t *t
 }
 
 // An environment variable that is set but empty counts as unset.
-// bhv: auth040
 func TestClient_AnEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset(t *testing.T) {
 	t.Setenv("{{envTokenVariable}}", "")
 	client, err := {{packageName}}.New{{clientClassName}}WithToken("{{{basePathLiteral}}}", "", nil)
@@ -540,7 +517,6 @@ func TestClient_AnEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset(t *testin
 }
 
 // A token passed to the constructor takes precedence over the same environment variable.
-// bhv: auth041
 func TestClient_AValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable(t *testing.T) {
 	t.Setenv("{{envTokenVariable}}", "env-token")
 	var seen string
@@ -580,7 +556,6 @@ func (rt *lifecycleRoundTripper) RoundTrip(req *http.Request) (*http.Response, e
 }
 
 // An injected transport is shared by every API group of a client.
-// bhv: merged134
 func TestClient_AnInjectedTransportIsSharedByEveryAPIGroupOfAClient(t *testing.T) {
 	t.Parallel()
 	rt := &lifecycleRoundTripper{}
@@ -604,7 +579,6 @@ func TestClient_AnInjectedTransportIsSharedByEveryAPIGroupOfAClient(t *testing.T
 }
 
 // A client built with a caller-supplied transport sends its requests through that transport.
-// bhv: lifecycle042
 func TestClient_AClientBuiltWithACallerSuppliedHTTPTransportSendsItsRequestsThroughIt(t *testing.T) {
 	t.Parallel()
 	rt := &lifecycleRoundTripper{}
@@ -650,7 +624,6 @@ func (rt *tokenAwareRoundTripper) RoundTrip(req *http.Request) (*http.Response, 
 
 
 // Takes one optional credential per security scheme, named after it.
-// bhv: lifecycle015
 func TestClient_TakesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt(t *testing.T) {
 	t.Parallel()
 	authenticator := reflect.TypeOf((*{{packageName}}.Authenticator)(nil)).Elem()
@@ -687,7 +660,6 @@ func TestClient_EachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName(t
 }
 
 // After Close, a new request fails with the closed-client error and never reaches the network.
-// bhv: lifecycle043
 func TestClient_AfterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -710,7 +682,6 @@ func TestClient_AfterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesT
 }
 
 // A request in flight when the client is closed, retries included, still completes.
-// bhv: lifecycle044
 func TestClient_ARequestInFlightWhenTheClientIsClosedRetriesIncludedStillCompletes(t *testing.T) {
 	t.Parallel()
 	started := make(chan struct{}, 1)
@@ -758,7 +729,6 @@ func (d *closableDoer) Close() error {
 }
 
 // Closing the SDK client does not close an HTTP client the caller supplied, which keeps sending requests.
-// bhv: lifecycle045
 func TestClient_ClosingTheSDKClientDoesNotCloseAnHTTPClientOrSessionTheCallerSupplied(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -794,7 +764,6 @@ func TestClient_ClosingTheSDKClientDoesNotCloseAnHTTPClientOrSessionTheCallerSup
 
 
 // A call cancelled while it waits to retry sends nothing more once it is cancelled.
-// bhv: transport084
 func TestClient_ACancelledCallWaitingToRetrySendsNothingMoreAfterTheCancel(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -820,7 +789,6 @@ func TestClient_ACancelledCallWaitingToRetrySendsNothingMoreAfterTheCancel(t *te
 }
 
 // A timeout still raises the network timeout error when the call's context is supplied but never cancelled.
-// bhv: transport085
 func TestClient_ATimeoutStillRaisesTheNetworkTimeoutErrorWhenAnUnusedCancellationTokenIsSupplied(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -846,7 +814,6 @@ func TestClient_ATimeoutStillRaisesTheNetworkTimeoutErrorWhenAnUnusedCancellatio
 
 
 // Every error raised for a request, including a network failure, carries that request's method and path.
-// bhv: errors092
 func TestClient_EveryRequestErrorIncludingNetworkAndTimeoutFailuresCarriesMethodAndPath(t *testing.T) {
 	t.Parallel()
 	transport, err := {{packageName}}.NewTransportOptionsBuilder().RoundTripper(refusingTransport()).Build()
@@ -867,7 +834,6 @@ func TestClient_EveryRequestErrorIncludingNetworkAndTimeoutFailuresCarriesMethod
 }
 
 // A path prefix on a relative base URL is part of the request path an error reports, and the query is not.
-// bhv: misc021
 func TestClient_TheRequestPathAnErrorReportsKeepsTheBaseURLPathPrefixAndDropsTheQuery(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -888,7 +854,6 @@ func TestClient_TheRequestPathAnErrorReportsKeepsTheBaseURLPathPrefixAndDropsThe
 }
 
 // A transport failure keeps the underlying transport error reachable as its cause, not only its status.
-// bhv: misc024
 func TestClient_ATransportFailureKeepsTheUnderlyingTransportErrorReachableAsItsCause(t *testing.T) {
 	t.Parallel()
 	transport, err := {{packageName}}.NewTransportOptionsBuilder().RoundTripper(refusingTransport()).Build()
@@ -911,7 +876,6 @@ func TestClient_ATransportFailureKeepsTheUnderlyingTransportErrorReachableAsItsC
 
 
 // A request whose deadline has already passed raises a timeout error and never reaches the transport.
-// bhv: misc030
 func TestClient_ARequestWhoseDeadlineHasAlreadyPassedRaisesATimeoutErrorAndSendsNothing(t *testing.T) {
 	t.Parallel()
 	hits := make(chan struct{}, 1)
@@ -946,7 +910,6 @@ func TestClient_ARequestWhoseDeadlineHasAlreadyPassedRaisesATimeoutErrorAndSends
 }
 
 // A call whose context is already cancelled before it starts is rejected with a cancellation error, not a timeout error.
-// bhv: misc035
 func TestClient_ACallWhoseSignalIsAlreadyAbortedIsRejectedWithAnAbortErrorNotATimeout(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -968,7 +931,6 @@ func TestClient_ACallWhoseSignalIsAlreadyAbortedIsRejectedWithAnAbortErrorNotATi
 }
 
 // An operation that declares no security never sends the client's default credential.
-// bhv: misc064
 func TestClient_AnOperationThatDeclaresNoSecurityNeverSendsTheClientsDefaultCredential(t *testing.T) {
 	t.Parallel()
 	var gotAuth string
@@ -992,7 +954,6 @@ func TestClient_AnOperationThatDeclaresNoSecurityNeverSendsTheClientsDefaultCred
 }
 
 // Scheme credentials are copied when the API is built, so later changes to the caller's value do not affect it.
-// bhv: misc065
 func TestClient_SchemeCredentialsAreCopiedWhenTheAPIIsBuiltSoLaterMapChangesDoNotReachIt(t *testing.T) {
 	t.Parallel()
 	var gotAuth string
@@ -1021,7 +982,6 @@ func TestClient_SchemeCredentialsAreCopiedWhenTheAPIIsBuiltSoLaterMapChangesDoNo
 }
 
 // A token provider's value is sent as the bearer credential on the authenticated request.
-// bhv: misc066
 func TestClient_ATokenProvidersValueIsSentAsTheBearerCredentialOnTheAuthenticatedRequest(t *testing.T) {
 	t.Parallel()
 	var gotAuth string
@@ -1046,7 +1006,6 @@ func TestClient_ATokenProvidersValueIsSentAsTheBearerCredentialOnTheAuthenticate
 }
 
 // When a token provider raises an error, the request fails with that same error.
-// bhv: misc067
 func TestClient_WhenATokenProviderRaisesAnErrorTheRequestFailsWithThatSameError(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("vault unavailable")
@@ -1063,7 +1022,6 @@ func TestClient_WhenATokenProviderRaisesAnErrorTheRequestFailsWithThatSameError(
 }
 
 // An API key configured for a header is never sent at a query or cookie location.
-// bhv: misc057
 func TestClient_AnAPIKeyConfiguredForOneLocationIsNeverSentAtAnotherLocation(t *testing.T) {
 	t.Parallel()
 	key, err := auth.NewApiKeyHeaderAuthenticator("https://api.example.com", "header-key")
@@ -1079,7 +1037,6 @@ func TestClient_AnAPIKeyConfiguredForOneLocationIsNeverSentAtAnotherLocation(t *
 }
 
 // An empty string passed for a credential counts as not passed, so the value is read from its environment variable.
-// bhv: misc068
 func TestClient_AnEnvironmentCredentialThatIsSetButEmptyCountsAsUnsetAndAnEmptyValueIsRefused(t *testing.T) {
 	t.Setenv("{{envTokenVariable}}", "env-token")
 	var gotAuth string
@@ -1103,7 +1060,6 @@ func TestClient_AnEnvironmentCredentialThatIsSetButEmptyCountsAsUnsetAndAnEmptyV
 }
 
 // Every generated authenticator wrapper class exists for a security scheme the spec declares.
-// bhv: misc073
 func TestClient_TheClientProvidesAGeneratedWrapperClassForEverySecuritySchemeTheSpecDeclares(t *testing.T) {
 	t.Parallel()
 	var _ *auth.PetStoreBasicAuthenticator
@@ -1116,7 +1072,6 @@ func TestClient_TheClientProvidesAGeneratedWrapperClassForEverySecuritySchemeThe
 	var _ *auth.SessionCookieAuthenticator
 }
 
-// bhv: misc152
 func TestClient_ACallWhoseCancelSignalIsAlreadyAbortedRejectsAtOnceAndSendsNothing(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -1142,7 +1097,6 @@ func TestClient_ACallWhoseCancelSignalIsAlreadyAbortedRejectsAtOnceAndSendsNothi
 }
 
 // A client-level context given to the transport options aborts a request already in flight.
-// bhv: transport083
 func TestClient_ACancellationSuppliedAtClientLevelAbortsARequestThatIsAlreadyInFlight(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1244,7 +1198,6 @@ func TestClient_CancellingRequestsOnTheUnderlyingHTTPClientSurfacesTheCancellati
 	}
 }
 
-// bhv: streaming021
 func TestClient_ClosingTheClientCancelsOpenStreamsAndTheNextReadRaisesTheClosedClientError(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
@@ -1332,7 +1285,6 @@ func answerJSON(text string) func(w http.ResponseWriter, r *http.Request) {
 }
 
 // The request method sends the method, the path under the base URL and the headers it was given, and returns the status, the headers, the raw body and the decoded JSON of the response.
-// bhv: options806
 func TestClient_TheRequestMethodSendsTheMethodThePathUnderTheBaseURLAndTheHeadersItWasGivenAndReturnsTheStatusTheHeadersTheRawBodyAndTheDecodedJSONOfTheResponse(t *testing.T) {
 	t.Parallel()
 	client, calls, _ := newUndocumentedClient(t, nil, func(w http.ResponseWriter, r *http.Request) {
@@ -1372,7 +1324,6 @@ func TestClient_TheRequestMethodSendsTheMethodThePathUnderTheBaseURLAndTheHeader
 }
 
 // The request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body.
-// bhv: options807
 func TestClient_TheRequestMethodSendsABodyAsJSONWithTheContentTypeApplicationJsonRepeatsTheKeyOfAListQueryValueLeavesOutANullQueryValueAndSendsNoBodyForANullBody(t *testing.T) {
 	t.Parallel()
 	client, calls, _ := newUndocumentedClient(t, nil, answerJSON(`{}`))
@@ -1407,7 +1358,6 @@ func TestClient_TheRequestMethodSendsABodyAsJSONWithTheContentTypeApplicationJso
 }
 
 // The request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header.
-// bhv: options808
 func TestClient_TheRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRetriesOfTheClientAsADocumentedCallDoesAndAHeaderItIsGivenWinsOverADefaultHeader(t *testing.T) {
 	t.Parallel()
 	transport, err := {{packageName}}.NewTransportOptionsBuilder().DefaultHeader("X-Default", "d").DefaultHeader("X-Both", "default").Build()
@@ -1443,7 +1393,6 @@ func TestClient_TheRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRe
 }
 
 // The request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises.
-// bhv: options809
 func TestClient_TheRequestMethodRaisesTheTypedErrorOfTheStatusForANon2xxAnswerTheSameTypeADocumentedCallRaises(t *testing.T) {
 	t.Parallel()
 	client, _, _ := newUndocumentedClient(t, nil, func(w http.ResponseWriter, r *http.Request) {
@@ -1465,7 +1414,6 @@ func TestClient_TheRequestMethodRaisesTheTypedErrorOfTheStatusForANon2xxAnswerTh
 }
 
 // The request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message.
-// bhv: options810
 func TestClient_TheRequestMethodRefusesAnUnknownHTTPMethodAndAPathThatNeitherStartsWithASlashNorIsAnAbsoluteURLBeforeAnyRequestWithTheCanonicalMessage(t *testing.T) {
 	t.Parallel()
 	client, calls, _ := newUndocumentedClient(t, nil, answerJSON(`{}`))
@@ -1488,7 +1436,6 @@ func TestClient_TheRequestMethodRefusesAnUnknownHTTPMethodAndAPathThatNeitherSta
 }
 
 // The request method sends the default query parameters, also to an absolute URL, and its own query wins over a default of the same name.
-// bhv: options972
 func TestClient_TheRequestMethodSendsTheDefaultQueryParametersAndLetsItsOwnQueryWin(t *testing.T) {
 	t.Parallel()
 	client, calls, address := newUndocumentedClient(t, nil, answerJSON(`{}`), {{packageName}}.WithDefaultQueryParams(map[string]any{"version": 2, "tenant": "one"}))
@@ -1507,7 +1454,6 @@ func TestClient_TheRequestMethodSendsTheDefaultQueryParametersAndLetsItsOwnQuery
 }
 
 // The request method reports the call to the call hook with the operation id request and the path as the URL template.
-// bhv: options811
 func TestClient_TheRequestMethodReportsTheCallToTheCallHookWithTheOperationIdRequestAndThePathAsTheURLTemplate(t *testing.T) {
 	t.Parallel()
 	hook := &hookRecorder{}
@@ -1527,7 +1473,6 @@ func TestClient_TheRequestMethodReportsTheCallToTheCallHookWithTheOperationIdReq
 }
 
 // The url template of a request keeps the query written in its path.
-// bhv: merged339
 func TestClient_TheURLTemplateOfARequestKeepsTheQueryWrittenInItsPath(t *testing.T) {
 	t.Parallel()
 	hook := &hookRecorder{}
@@ -1546,7 +1491,6 @@ func TestClient_TheURLTemplateOfARequestKeepsTheQueryWrittenInItsPath(t *testing
 }
 
 // The request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error.
-// bhv: options812
 func TestClient_TheRequestMethodEndsACallThatWasCancelledBeforeOrDuringTheRequestWithTheCancellationErrorOfTheLanguageAndAPerCallTimeoutShorterThanTheAnswerRaisesTheNetworkTimeoutError(t *testing.T) {
 	t.Parallel()
 	client, calls, _ := newUndocumentedClient(t, nil, func(w http.ResponseWriter, r *http.Request) {
@@ -1585,7 +1529,6 @@ func TestClient_TheRequestMethodEndsACallThatWasCancelledBeforeOrDuringTheReques
 }
 
 // The request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand.
-// bhv: options813
 func TestClient_TheRequestMethodSendsAnAbsoluteURLAsItIsAndAPathWithAQueryKeepsItAndAppendsTheQueryItWasGivenWithAnAmpersand(t *testing.T) {
 	t.Parallel()
 	client, calls, _ := newUndocumentedClient(t, nil, answerJSON(`{}`))
@@ -1608,7 +1551,6 @@ func TestClient_TheRequestMethodSendsAnAbsoluteURLAsItIsAndAPathWithAQueryKeepsI
 }
 
 // The request method sends an absolute URL on another origin than the base URL without the credential of the client, and never treats a URL that hides its host behind user information as the base URL.
-// bhv: options950
 func TestClient_TheRequestMethodSendsAnAbsoluteUrlOnAnotherOriginWithoutTheClientCredentialAndNeverSendsTheCredentialToAUrlThatHidesItsHostBehindUserInformation(t *testing.T) {
 	t.Parallel()
 	client, calls, address := newUndocumentedClient(t, nil, answerJSON(`{}`))
@@ -1635,7 +1577,6 @@ func TestClient_TheRequestMethodSendsAnAbsoluteUrlOnAnotherOriginWithoutTheClien
 }
 
 // The request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other.
-// bhv: options951
 func TestClient_TheRequestMethodSendsTheCredentialOfTheClientToAnAbsoluteUrlOnTheOriginOfTheBaseUrlAndToTheOriginsTheCallAllowsAndToNoOther(t *testing.T) {
 	t.Parallel()
 	client, calls, address := newUndocumentedClient(t, nil, answerJSON(`{}`))
@@ -1659,7 +1600,6 @@ func TestClient_TheRequestMethodSendsTheCredentialOfTheClientToAnAbsoluteUrlOnTh
 	}
 }
 
-// bhv: merged232
 func TestClient_ClosingAClientReleasesItsTransportAtOnce(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1682,7 +1622,6 @@ func TestClient_ClosingAClientReleasesItsTransportAtOnce(t *testing.T) {
 	}
 }
 
-// bhv: merged239
 func TestClient_EveryNamedClientFactoryPassesTheDefaultQueryParametersOn(t *testing.T) {
 	t.Parallel()
 	seen := make(chan string, 2)

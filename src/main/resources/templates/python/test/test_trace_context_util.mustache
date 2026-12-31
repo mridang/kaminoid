@@ -22,38 +22,32 @@ class TestInjectTraceContext:
     """Tests for inject_trace_context function."""
 
 
-    @pytest.mark.bhv("tracing003")
     def test_empty_headers_do_not_cause_exception(self) -> None:
         headers: dict[str, str] = {}
         inject_trace_context(headers)
         assert len(headers) == 0
 
-    @pytest.mark.bhv("tracing001")
     def test_does_not_inject_traceparent_without_otel(self) -> None:
         headers: dict[str, str] = {}
         inject_trace_context(headers)
         assert 'traceparent' not in headers
 
-    @pytest.mark.bhv("tracing002")
     def test_does_not_inject_tracestate_without_otel(self) -> None:
         headers: dict[str, str] = {}
         inject_trace_context(headers)
         assert 'tracestate' not in headers
 
-    @pytest.mark.bhv("tracing010")
     def test_adding_trace_context_preserves_the_authorization_header(self) -> None:
         headers: dict[str, str] = {'Authorization': 'Bearer token123'}
         inject_trace_context(headers)
         assert headers['Authorization'] == 'Bearer token123'
 
 
-    @pytest.mark.bhv("tracing012")
     def test_preserves_x_request_id_header(self) -> None:
         headers: dict[str, str] = {'X-Request-ID': 'req-12345'}
         inject_trace_context(headers)
         assert headers['X-Request-ID'] == 'req-12345'
 
-    @pytest.mark.bhv("tracing009")
     def test_adding_trace_context_preserves_all_existing_headers(self) -> None:
         headers: dict[str, str] = {
             'Authorization': 'Bearer token',
@@ -66,7 +60,6 @@ class TestInjectTraceContext:
         assert headers['Content-Type'] == 'application/json'
         assert headers['X-Request-ID'] == 'abc-123'
 
-    @pytest.mark.bhv("tracing006")
     def test_injects_traceparent_when_a_span_is_active(self) -> None:
         tracer, exporter = _sdk_tracer()
         headers: dict[str, str] = {}
@@ -76,7 +69,6 @@ class TestInjectTraceContext:
         assert headers['traceparent'] == f'00-{ctx.trace_id:032x}-{ctx.span_id:016x}-{ctx.trace_flags:02x}'
         assert [s.name for s in exporter.get_finished_spans()] == ['request']
 
-    @pytest.mark.bhv("tracing005")
     def test_includes_tracestate_when_present_on_the_active_span(self) -> None:
         tracer, _ = _sdk_tracer()
         parent = _remote_parent(TraceState([('vendor', 'value')]))
@@ -85,7 +77,6 @@ class TestInjectTraceContext:
             inject_trace_context(headers)
         assert headers['tracestate'] == 'vendor=value'
 
-    @pytest.mark.bhv("tracing008")
     def test_omits_tracestate_when_empty_on_the_active_span(self) -> None:
         tracer, _ = _sdk_tracer()
         headers: dict[str, str] = {}
@@ -94,7 +85,6 @@ class TestInjectTraceContext:
         assert 'traceparent' in headers
         assert 'tracestate' not in headers
 
-    @pytest.mark.bhv("tracing004")
     def test_formats_trace_flags_correctly_on_the_active_span(self) -> None:
         sampled, _ = _sdk_tracer()
         unsampled, _ = _sdk_tracer(ALWAYS_OFF)
@@ -112,7 +102,6 @@ class TestInjectTraceContext:
         assert int(sampled_flags, 16) & TraceFlags.SAMPLED == TraceFlags.SAMPLED
         assert int(unsampled_flags, 16) & TraceFlags.SAMPLED == 0
 
-    @pytest.mark.bhv("misc002")
     def test_a_trace_propagator_the_caller_registers_injects_trace_context_and_keeps_existing_headers(self) -> None:
         tracer, _ = _sdk_tracer()
         original = propagate.get_global_textmap()

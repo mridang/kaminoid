@@ -28,7 +28,7 @@ test('an HTTPS request with certificate verification off is made', function (): 
     /** @var array<string, mixed> $json */
     $json = json_decode($response->body, true);
     expect($json['method'])->toBe('GET');
-})->group('transport018');
+});
 
 test('with TLS verification disabled a certificate that fails validation is accepted', function (): void {
     /* Reach the fixture server by its IP address, which its certificate does not name, so a host name
@@ -45,7 +45,7 @@ test('with TLS verification disabled a certificate that fails validation is acce
     $response = $client->sendRequest('GET', 'https://' . $address . ':' . ($parts['port'] ?? 443) . '/test/echo', [], null);
 
     expect($response->statusCode)->toBe(200);
-})->group('transport062');
+});
 
 // -- Custom CA bundle --
 
@@ -78,7 +78,7 @@ test('a CA bundle file trusts every certificate it contains', function (): void 
     } finally {
         unlink($bundle);
     }
-})->group('transport066');
+});
 
 test('a pinned CA file holding only a root accepts a server that also sends the intermediate', function (): void {
     /* The CA file holds only the root; the fixture server presents its leaf and the intermediate. */
@@ -95,7 +95,7 @@ test('a pinned CA file holding only a root accepts a server that also sends the 
     $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
 
     expect($response->statusCode)->toBe(200);
-})->group('misc033');
+});
 
 test('makes HTTPS request with custom CA cert', function (): void {
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
@@ -113,7 +113,7 @@ test('makes HTTPS request with custom CA cert', function (): void {
     /** @var array<string, mixed> $json */
     $json = json_decode($response->body, true);
     expect($json['method'])->toBe('GET');
-})->group('transport017');
+});
 
 // -- HTTP proxy --
 
@@ -132,7 +132,7 @@ test('makes HTTP request through proxy', function (): void {
     /** @var array<string, mixed> $json */
     $json = json_decode($response->body, true);
     expect($json['method'])->toBe('GET');
-})->group('transport015');
+});
 
 test('percent escapes in a proxy URLs user information are decoded before the credentials are sent', function (): void {
     $transport = TransportOptions::builder()
@@ -145,7 +145,7 @@ test('percent escapes in a proxy URLs user information are decoded before the cr
     $pass = rawurldecode((string) ($parts['pass'] ?? ''));
     expect($user)->toBe('us@er');
     expect($pass)->toBe('p+ss+x');
-})->group('transport076');
+});
 
 test('a cross origin redirect never removes the proxy credential applied to every request', function (): void {
     $proxy = RawServer::serve(<<<'PHP'
@@ -171,7 +171,7 @@ test('a cross origin redirect never removes the proxy credential applied to ever
         return trim($match[1] ?? '');
     }, $proxy->heads());
     expect($credentials)->toBe(['Basic dXNlcjpwYXNz', 'Basic dXNlcjpwYXNz']);
-})->group('misc128');
+});
 
 // -- HTTP proxy with TLS --
 
@@ -198,7 +198,7 @@ test('ignores ambient proxy environment variables when no proxy is configured', 
     }
 
     expect($response->statusCode)->toBe(200);
-})->group('transport009');
+});
 
 test('an HTTPS request through a proxy with certificate verification off is made', function (): void {
     $chasmUrl = getenv('CHASM_INTERNAL_HTTPS_URL') ?: '';
@@ -216,7 +216,7 @@ test('an HTTPS request through a proxy with certificate verification off is made
     /** @var array<string, mixed> $json */
     $json = json_decode($response->body, true);
     expect($json['method'])->toBe('GET');
-})->group('transport016');
+});
 
 // -- Request timeout --
 
@@ -226,7 +226,7 @@ test('the timeout is one budget for every redirect hop', function (): void {
 
     expect(fn () => $client->sendRequest('GET', $chasmUrl . '/test/redirect/chain/1', [], null))
         ->toThrow(\{{invokerPackage}}\Errors\NetworkTimeoutException::class);
-})->group('redirects009');
+});
 
 test('a redirect chain that completes inside the timeout budget returns its final response.', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -235,7 +235,7 @@ test('a redirect chain that completes inside the timeout budget returns its fina
     $response = $client->sendRequest('GET', $chasmUrl . '/test/redirect/chain/1', [], null);
 
     expect($response->statusCode)->toBe(200);
-})->group('redirects002');
+});
 
 test('times out on slow endpoint', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -251,7 +251,7 @@ test('times out on slow endpoint', function (): void {
             expect($e::class)->toBe(\{{invokerPackage}}\Errors\NetworkTimeoutException::class);
             expect($e)->toBeInstanceOf(\{{invokerPackage}}\Errors\NetworkException::class);
         });
-})->group('transport024');
+});
 
 // -- User-Agent header --
 
@@ -269,7 +269,7 @@ test('the configured User-Agent header is sent', function (): void {
     /** @var array{headers: array<string, string>} $json */
     $json = json_decode($response->body, true);
     expect($json['headers']['user-agent'])->toBe('MyApp/1.0');
-})->group('transport012');
+});
 
 test('a caller header in any letter case suppresses the injected User-Agent and X Request ID', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -288,7 +288,7 @@ test('a caller header in any letter case suppresses the injected User-Agent and 
     expect($json['headers']['user-agent'])->toBe('MyApp');
     expect($json['headers']['x-request-id'])->toBe('abc');
     expect($response->body)->not->toContain('(php)');
-})->group('transport003');
+});
 
 // -- X-Request-ID injection --
 
@@ -308,7 +308,7 @@ test('injects request id header', function (): void {
     expect($json['headers'])->toHaveKey('x-request-id');
     expect($json['headers']['x-request-id'])->toBeString();
     expect($json['headers']['x-request-id'])->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-})->group('transport013');
+});
 
 test('generates unique request ids', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -330,7 +330,7 @@ test('generates unique request ids', function (): void {
     $requestId2 = $json2['headers']['x-request-id'];
 
     expect($requestId2)->not->toBe($requestId1);
-})->group('transport007');
+});
 
 // -- Default headers --
 
@@ -348,7 +348,7 @@ test('includes transport default headers', function (): void {
     /** @var array{headers: array<string, string>} $json */
     $json = json_decode($response->body, true);
     expect($json['headers']['x-custom'])->toBe('custom-value');
-})->group('transport010');
+});
 
 test('each Set-Cookie response line stays its own value, in order, and get returns the first', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -360,7 +360,7 @@ test('each Set-Cookie response line stays its own value, in order, and get retur
         'b=2; Expires=Thu, 22 Oct 2026 07:28:00 GMT; Path=/',
     ]);
     expect($response->headers->getFirstHeader('set-cookie'))->toBe('a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/');
-})->group('transport097');
+});
 
 test('a cookie set by one response is not sent back on the next request of the same client', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -372,7 +372,7 @@ test('a cookie set by one response is not sent back on the next request of the s
     /** @var array<string, mixed> $json */
     $json = json_decode($response->body, true);
     expect($json['headers'])->not->toHaveKey('cookie');
-})->group('merged338');
+});
 
 test('caller headers override transport defaults', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -393,7 +393,7 @@ test('caller headers override transport defaults', function (): void {
     /** @var array{headers: array<string, string>} $json */
     $json = json_decode($response->body, true);
     expect($json['headers']['accept'])->toBe('application/json');
-})->group('options004');
+});
 
 // -- Redirect handling --
 
@@ -408,7 +408,7 @@ test('a redirect response is returned to the caller when following redirects is 
     $response = $client->sendRequest('GET', $chasmUrl . '/test/redirect/302', [], null);
 
     expect($response->statusCode)->toBe(302);
-})->group('redirects008');
+});
 
 test('plain requests are still honoured when maxRedirects is set', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -422,7 +422,7 @@ test('plain requests are still honoured when maxRedirects is set', function (): 
     $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
 
     expect($response->statusCode)->toBe(200);
-})->group('merged254');
+});
 
 test('a redirect that turns the follow-up into a GET drops the body and its length', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -431,7 +431,7 @@ test('a redirect that turns the follow-up into a GET drops the body and its leng
     /** @var array<string, mixed> $json */
     $json = json_decode($response->body, true);
     expect($json['body'])->toBe('');
-})->group('misc223');
+});
 
 test('a 303 redirect switches the method to GET and drops the body', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -454,7 +454,7 @@ test('a 303 redirect switches the method to GET and drops the body', function ()
     $json = json_decode($response->body, true);
     expect($json['method'])->toBe('GET');
     expect($json['body'])->toBe('');
-})->group('redirects005');
+});
 
 /**
  * T-new-3: multipart bodies must be replayed across 307 redirects per
@@ -476,7 +476,7 @@ test('a multipart body is replayed on a 307 redirect', function (): void {
     $json = json_decode($response->body, true);
     expect($json['method'])->toBe('POST');
     expect($json['body'])->not->toBe('');
-})->group('retries012');
+});
 
 // -- Max redirects --
 
@@ -489,7 +489,7 @@ test('respects max Redirects limit', function (): void {
     $client = new DefaultApiClient($transport);
     expect($client)->toBeInstanceOf(DefaultApiClient::class);
     expect($transport->maxRedirects)->toBe(5);
-})->group('redirects006');
+});
 
 /*
  * One client instance serves 50 calls, each sending its own X-Call-Id, and the
@@ -514,7 +514,7 @@ test('one client shared by 50 concurrent calls returns each call the response to
     }
 
     expect($echoed)->toBe(array_map(static fn (int $i): string => 'call-' . $i, range(0, 49)));
-})->group('transport800');
+});
 
 // -- Wave E: redirect counting is per-request, not shared per-client --
 
@@ -674,7 +674,7 @@ test('concurrent requests do not share their redirect budget', function (): void
         @unlink($routerFile);
         @unlink($logFile);
     }
-})->group('redirects003');
+});
 
 // -- Multipart body --
 
@@ -692,7 +692,7 @@ test('sends multipart form data', function (): void {
     expect($echoed['body'])->toContain('A test file');
     expect($echoed['body'])->toContain('Content-Disposition: form-data; name="file"');
     expect($echoed['body'])->toContain('file content');
-})->group('serializationwire027');
+});
 
 /**
  * W-new-2: multipart field-name validation must run on every branch (not
@@ -707,7 +707,7 @@ test('multipart field name with crlf rejected on string value', function (): voi
 
     expect(fn () => $client->sendRequest('POST', $chasmUrl . '/test/echo', [], $badFields))
         ->toThrow(\InvalidArgumentException::class);
-})->group('serializationwire026');
+});
 
 // -- HTTP compression --
 
@@ -722,7 +722,7 @@ test('decompresses gzip response', function (): void {
 
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toContain('userId');
-})->group('transport005');
+});
 
 test('a br response is decoded with the SDK codec where available or a registered br decoder', function (): void {
     if (!function_exists('brotli_uncompress')) {
@@ -739,7 +739,7 @@ test('a br response is decoded with the SDK codec where available or a registere
 
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toContain('userId');
-})->group('transport004');
+});
 
 test('a zstd response from the fixture server is decompressed', function (): void {
     if (!function_exists('zstd_uncompress')) {
@@ -756,7 +756,16 @@ test('a zstd response from the fixture server is decompressed', function (): voi
 
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toContain('userId');
-})->group('transport006');
+});
+
+/** A gzip body of two members (RFC 1952 section 2.2), the first of exactly the length given, by its file name field. */
+function gzipInTwoMembers(string $data, int $firstLength): string
+{
+    $first = (string) gzencode(substr($data, 0, 9));
+    $name = str_repeat('n', $firstLength - strlen($first) - 1) . "\0";
+
+    return "\x1f\x8b\x08\x08" . substr($first, 4, 6) . $name . substr($first, 10) . gzencode(substr($data, 9));
+}
 
 test('a compressed body is decoded the same whether it is read buffered or streamed', function (string $encoding, \Closure $compress): void {
     $content = '{"text":"' . str_repeat('x', 200000) . '"}';
@@ -779,8 +788,12 @@ test('a compressed body is decoded the same whether it is read buffered or strea
     expect($stream->readAll())->toBe($content);
 })->with([
     'gzip in two members' => ['gzip', static fn (string $data): string => gzencode(substr($data, 0, 9)) . gzencode(substr($data, 9))],
+    /* The first member fills the first written piece, less the bytes named: the second one starts in
+     * the next piece, or its two opening bytes are split between the pieces. */
+    'gzip in two members that part between two reads' => ['gzip', static fn (string $data): string => gzipInTwoMembers($data, 150)],
+    'gzip in two members with the opening bytes in two reads' => ['gzip', static fn (string $data): string => gzipInTwoMembers($data, 149)],
     'deflate' => ['deflate', static fn (string $data): string => (string) gzcompress($data)],
-])->group('transport097');
+]);
 
 test('every built in transport sends the same request line, headers and body for one call', function (TransportOptions $options, array $expected): void {
     $factory = new \Nyholm\Psr7\Factory\Psr17Factory();
@@ -859,7 +872,7 @@ test('authenticating proxy refuses a request without credentials', function (): 
     $response = $client->sendRequest('GET', getenv('CHASM_INTERNAL_HTTP_URL') . '/test/echo', [], null);
 
     expect($response->statusCode)->toBe(407);
-})->group('transport059');
+});
 
 test('server certificates are verified and requests go through the configured proxy', function (): void {
     $echo = getenv('CHASM_HTTPS_URL') . '/test/echo';
@@ -895,7 +908,7 @@ test('with certificate verification on an address the certificate does not name 
             expect($e->getStatusCode())->toBe(0);
             expect($e->getMessage())->toMatch('/certificate|SSL/i');
         });
-})->group('transport025');
+});
 
 test('a configured CA certificate replaces the system trust store so an unrelated CA is rejected', function (): void {
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
@@ -928,7 +941,7 @@ test('a configured CA certificate replaces the system trust store so an unrelate
     } finally {
         unlink($path);
     }
-})->group('langphp064');
+});
 
 test('per call options override the options object and unset ones fall through to its value', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -943,20 +956,20 @@ test('per call options override the options object and unset ones fall through t
     /** @var array<string, array<string, string>> $fallThroughJson */
     $fallThroughJson = json_decode($fallThrough->body, true);
     expect($fallThroughJson['headers']['accept'] ?? null)->toBe('text/plain');
-})->group('misc050');
+});
 
 test('with redirects followed a 302 is followed to its target and the final 200 is returned', function (): void {
     $chasmUrl = (string) getenv('CHASM_HTTP_URL');
     $client = new DefaultApiClient(TransportOptions::builder()->followRedirects(true)->maxRedirects(5)->build());
     $response = $client->sendRequest('GET', $chasmUrl . '/test/redirect/302', [], null);
     expect($response->statusCode)->toBe(200);
-})->group('misc226');
+});
 
 test('a multipart form upload sends its file part with the file content in the request', function (): void {
     $chasmUrl = (string) getenv('CHASM_HTTP_URL');
     $response = (new DefaultApiClient())->sendRequest('POST', $chasmUrl . '/test/echo', [], ['file' => 'file content']);
     expect($response->body)->toContain('file content');
-})->group('misc240');
+});
 
 test('a self signed endpoint is reached when certificate verification is off and rejected when on', function (): void {
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
@@ -968,7 +981,7 @@ test('a self signed endpoint is reached when certificate verification is off and
     $on = new DefaultApiClient(TransportOptions::builder()->verifySsl(true)->build());
     expect(fn (): mixed => $on->sendRequest('GET', $chasmUrl . '/test/echo', [], null))
         ->toThrow(\{{invokerPackage}}\Errors\NetworkException::class);
-})->group('misc269');
+});
 
 test('with no proxy configured the client connects directly even when a proxy variable is set', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -993,7 +1006,7 @@ test('with no proxy configured the client connects directly even when a proxy va
     }
 
     expect($response->statusCode)->toBe(200);
-})->group('misc271');
+});
 
 // -- HTTP/2 (D1151) --
 
@@ -1024,13 +1037,13 @@ test('a call to a server that offers HTTP/2 over TLS uses HTTP/2 for the request
     $client = new DefaultApiClient(alpnOptions()->build());
 
     expect(alpnProtocol($client, getenv('HTTP2_URL') ?: ''))->toBe('HTTP/2.0');
-})->group('alpn001');
+});
 
 test('a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds', function (): void {
     $client = new DefaultApiClient(alpnOptions()->build());
 
     expect(alpnProtocol($client, getenv('HTTP1_TLS_URL') ?: ''))->toBe('HTTP/1.1');
-})->group('alpn002');
+});
 
 test('a plain http call uses HTTP/1.1 for the request', function (): void {
     $client = new DefaultApiClient();
@@ -1041,13 +1054,13 @@ test('a plain http call uses HTTP/1.1 for the request', function (): void {
     /** @var array{headers: array<string, string>} $json */
     $json = json_decode($client->sendRequest('GET', $url . '/test/echo', [], null)->body, true);
     expect($json['headers'])->not->toHaveKey('upgrade');
-})->group('alpn003');
+});
 
 test('with http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1 for the request', function (): void {
     $client = new DefaultApiClient(alpnOptions()->http1Only(true)->build());
 
     expect(alpnProtocol($client, getenv('HTTP2_URL') ?: ''))->toBe('HTTP/1.1');
-})->group('alpn004');
+});
 
 test('a header of an HTTP/2 response is found by its name in any case', function (): void {
     $client = new DefaultApiClient(alpnOptions()->build());
@@ -1057,7 +1070,7 @@ test('a header of an HTTP/2 response is found by its name in any case', function
         expect($response->headers->getFirstHeader($name))->toBe('HTTP/2.0');
     }
     expect($response->headers->getFirstHeader(':status'))->toBeNull();
-})->group('alpn005');
+});
 
 test('a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds', function (): void {
     $url = getenv('HTTP2_URL') ?: '';
@@ -1073,7 +1086,7 @@ test('a call that exceeds its timeout over HTTP/2 fails alone, and a call that r
     expect($beside->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
     expect($beside->readAll())->toContain($payload);
     expect(alpnProtocol($client, $url))->toBe('HTTP/2.0');
-})->group('alpn007');
+});
 
 test('cancelling one call over HTTP/2 leaves a call that runs beside it to succeed', function (): void {
     $url = getenv('HTTP2_URL') ?: '';
@@ -1089,7 +1102,7 @@ test('cancelling one call over HTTP/2 leaves a call that runs beside it to succe
     expect($beside->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
     expect($beside->readAll())->toContain($payload);
     expect(alpnProtocol($client, $url))->toBe('HTTP/2.0');
-})->group('alpn008');
+});
 
 test('calls over the concurrent-stream limit of an HTTP/2 connection all succeed', function (): void {
     $url = getenv('HTTP2_URL') ?: '';
@@ -1106,7 +1119,7 @@ test('calls over the concurrent-stream limit of an HTTP/2 connection all succeed
         expect($call->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
         expect($call->readAll())->toContain($payload);
     }
-})->group('alpn014');
+});
 
 test('a streamed request body sent over HTTP/2 arrives whole', function (): void {
     $client = new DefaultApiClient(alpnOptions()->build());
@@ -1127,10 +1140,10 @@ test('a streamed request body sent over HTTP/2 arrives whole', function (): void
     /** @var array{body: string} $json */
     $json = json_decode($response->body, true);
     expect($json['body'])->toBe($payload);
-})->group('alpn011');
+});
 
 test('a call through an HTTP proxy to a server that offers HTTP/2 succeeds', function (): void {
     $client = new DefaultApiClient(alpnOptions()->proxy(getenv('PROXY_URL') ?: null)->build());
 
     expect(alpnProtocol($client, getenv('HTTP2_INTERNAL_URL') ?: ''))->toBe('HTTP/2.0');
-})->group('alpn012');
+});

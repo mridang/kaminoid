@@ -72,17 +72,17 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
     private final List<Map<String, Object>> schemeAuthTests = new ArrayList<>();
 
     /**
-     * The behaviour token of the empty-variable failure test of each named scheme authenticator:
-     * authscheme003 to authscheme008 name the scheme, so one test name carries one id.
+     * The case name of the empty-variable failure test of each named scheme authenticator: the
+     * scheme authenticators named here each get one such test, and no two tests share a name.
      */
-    private static final Map<String, String> EMPTY_VARIABLE_BHV = Map.of(
-            "PetStoreBasicAuthenticator", "authscheme003",
-            "AdminBasicAuthenticator", "authscheme004",
-            "ApiKeyHeaderAuthenticator", "authscheme005",
-            "ApiKeyQueryAuthenticator", "authscheme006",
-            "SessionCookieAuthenticator", "authscheme007",
-            "SsoAuthAuthenticator", "authscheme008",
-            "ServiceTokenAuthenticator", "authscheme011");
+    private static final Map<String, String> EMPTY_VARIABLE_CASE = Map.of(
+            "PetStoreBasicAuthenticator", "petStoreBasic",
+            "AdminBasicAuthenticator", "adminBasic",
+            "ApiKeyHeaderAuthenticator", "apiKeyHeader",
+            "ApiKeyQueryAuthenticator", "apiKeyQuery",
+            "SessionCookieAuthenticator", "sessionCookie",
+            "SsoAuthAuthenticator", "ssoAuth",
+            "ServiceTokenAuthenticator", "secondBearer");
 
     protected String sourceFolder = "src";
     protected String packageName = "OpenApi";
@@ -715,10 +715,9 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         if (metadataUrlLiteral != null) {
             entry.put("oauth2MetadataUrlLiteral", metadataUrlLiteral);
         }
-        final String emptyVariableBhv = EMPTY_VARIABLE_BHV.getOrDefault((String) entry.get("className"), "");
-        entry.put("emptyVariableBhv", emptyVariableBhv);
-        entry.put("hasEmptyVariableBhv", !emptyVariableBhv.isEmpty());
-        entry.put("emptyVariableName", emptyVariableTestName(emptyVariableBhv));
+        final String emptyVariableCase = EMPTY_VARIABLE_CASE.getOrDefault((String) entry.get("className"), "");
+        entry.put("hasEmptyVariableBhv", !emptyVariableCase.isEmpty());
+        entry.put("emptyVariableName", emptyVariableTestName(emptyVariableCase));
         entry.put("authNamespace", authNamespace(spec));
         entry.put("isBasic", spec.kind() == SchemeKind.BASIC);
         entry.put("isBearer", spec.kind() == SchemeKind.BEARER);

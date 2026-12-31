@@ -5,7 +5,6 @@ import Testing
 
 @Suite final class ApiResultTests {
 
-    // bhv: results001
     @Test("an API result allows null data for an empty response")
     func testAnApiResultAllowsNullDataForAnEmptyResponse() {
         let result = ApiResult<String>(
@@ -21,7 +20,6 @@ import Testing
     }
 
 
-    // bhv: results002
     @Test("an API result exposes the response headers it was built with")
     func testAnApiResultExposesTheResponseHeadersItWasBuiltWith() {
         let result = ApiResult(statusCode: 200, data: 1, rawBody: "1", headers: ["X-Trace": "abc"])
@@ -42,7 +40,6 @@ import Testing
         #expect(result.headers.value(forName: "Location") == "/resources/7")
     }
 
-    // bhv: results004
     @Test("an API result exposes the deserialized data")
     func testAnAPIResultExposesTheDeserializedData() {
         let result = ApiResult<String>(statusCode: 200, data: "payload", rawBody: "\"payload\"", headers: [:])
@@ -50,7 +47,6 @@ import Testing
     }
 
 
-    // bhv: results003
     @Test("exposes status code data raw body and headers")
     func testExposesStatusCodeDataRawBodyAndHeaders() {
         let result = ApiResult(statusCode: 201, data: "payload", rawBody: "\"payload\"", headers: ["X-A": "1"])
@@ -63,7 +59,6 @@ import Testing
     // MARK: - Behaviour catalogue: result headers
 
     /* The headers a result exposes are a copy taken when it is built, so later source changes do not show. */
-    // bhv: results006
     @Test("the headers of an API result are a read only copy taken when the result is built")
     func testTheHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt() {
         var source = ["X-Trace": ["1"]]
@@ -84,14 +79,12 @@ import Testing
 }
 
 extension ApiResultTests {
-    // bhv: merged054
     @Test("a declared list header reads every line of a repeated header.")
     func testADeclaredListHeaderReadsEveryLineOfARepeatedHeader() {
         let headers = ResponseHeaders(lines: ["X-Tags": ["a", "", "b"]])
         #expect(headers.values(forName: "X-Tags") == ["a", "", "b"])
     }
 
-    // bhv: merged287
     @Test("the header collection matches names without regard to letter case")
     func testTheHeaderCollectionMatchesNamesWithoutRegardToLetterCase() {
         let headers: ResponseHeaders = ["Content-Type": "application/json"]
@@ -99,7 +92,6 @@ extension ApiResultTests {
         #expect(headers.values(forName: "content-type") == ["application/json"])
     }
 
-    // bhv: merged320
     @Test("the response headers give the first value of a header whatever the letter case of its name")
     func testTheResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName() {
         let headers = ResponseHeaders(lines: ["Set-Thing": ["first", "second"]])
@@ -107,14 +99,12 @@ extension ApiResultTests {
         #expect(headers.value(forName: "SET-THING") == "first")
     }
 
-    // bhv: merged321
     @Test("the response headers list their names in lower case in the order they arrived")
     func testTheResponseHeadersListTheirNamesInLowerCaseInTheOrderTheyArrived() {
         let headers = ResponseHeaders(lines: ["X-Trace": ["1"], "Content-Type": ["text/plain"]])
         #expect(Set(headers.names) == ["x-trace", "content-type"])
     }
 
-    // bhv: merged322
     @Test("the response headers say whether they are empty and give a copy without the named header")
     func testTheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeader() {
         #expect(ResponseHeaders(lines: [:]).isEmpty)

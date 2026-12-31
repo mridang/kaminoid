@@ -8,57 +8,47 @@ from {{packageName}}.auth.bearer_authenticator import BearerAuthenticator
 
 class TestBearerAuthenticator:
 
-    @pytest.mark.bhv("merged005")
     def test_a_bearer_token_with_ordinary_punctuation_is_accepted_and_sent(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='abc.def-123')
 
         assert auth.get_auth_headers()['Authorization'] == 'Bearer abc.def-123'
 
-    @pytest.mark.bhv("authbearer009")
     def test_raw_token_is_prefixed_with_bearer(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='xyz')
         assert auth.get_auth_headers()['Authorization'] == 'Bearer xyz'
 
-    @pytest.mark.bhv("authbearer001")
     def test_the_bearer_authenticator_names_itself_with_the_token_masked(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='s3cret-token')
 
         assert repr(auth).startswith('BearerAuthenticator(')
         assert 's3cret-token' not in repr(auth)
 
-    @pytest.mark.bhv("authbearer015")
     def test_token_that_merely_begins_with_the_word_bearer_is_kept_whole(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='bearerish')
         assert auth.get_auth_headers()['Authorization'] == 'Bearer bearerish'
 
-    @pytest.mark.bhv("authbearer029")
     def test_a_bearer_token_with_an_inner_space_or_tab_is_sent_as_it_is(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='abc def\tghi')
         assert auth.get_auth_headers()['Authorization'] == 'Bearer abc def\tghi'
 
-    @pytest.mark.bhv("authbearer003")
     def test_already_prefixed_token_is_not_doubled(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='Bearer xyz')
         assert auth.get_auth_headers()['Authorization'] == 'Bearer xyz'
 
-    @pytest.mark.bhv("authbearer007")
     def test_a_lowercase_bearer_prefix_on_the_token_is_stripped(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='bearer xyz')
         assert auth.get_auth_headers()['Authorization'] == 'Bearer xyz'
 
-    @pytest.mark.bhv("authbearer008")
     def test_mixed_case_bearer_prefix_is_stripped(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='BeArEr xyz')
         assert auth.get_auth_headers()['Authorization'] == 'Bearer xyz'
 
-    @pytest.mark.bhv("authbearer004")
     def test_doubled_bearer_prefix_is_stripped_only_once(self) -> None:
         twice = BearerAuthenticator(host='https://api.example.com', token='Bearer Bearer xyz')
         assert twice.get_auth_headers()['Authorization'] == 'Bearer Bearer xyz'
         lookalike = BearerAuthenticator(host='https://api.example.com', token='bearerxyz')
         assert lookalike.get_auth_headers()['Authorization'] == 'Bearer bearerxyz'
 
-    @pytest.mark.bhv("auth037")
     def test_a_token_or_credentials_provider_is_asked_again_for_each_request(self) -> None:
         tokens = iter(['first', 'second'])
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: next(tokens))
@@ -66,14 +56,12 @@ class TestBearerAuthenticator:
         assert auth.get_auth_headers()['Authorization'] == 'Bearer first'
         assert auth.get_auth_headers()['Authorization'] == 'Bearer second'
 
-    @pytest.mark.bhv("misc017")
     def test_a_construction_error_for_rejected_credentials_never_includes_the_rejected_value(self) -> None:
         with pytest.raises(ValueError) as exc_info:
             BearerAuthenticator(host='https://api.example.com', token='tok\r\nInjected: yes')
         assert 'tok\r\nInjected' not in str(exc_info.value)
         assert 'Injected' not in str(exc_info.value)
 
-    @pytest.mark.bhv("merged233")
     def test_concurrent_reads_of_a_token_provider_each_receive_the_same_token(self) -> None:
         import concurrent.futures
 
@@ -84,13 +72,11 @@ class TestBearerAuthenticator:
 
         assert all(h == {'Authorization': 'Bearer shared'} for h in headers)
 
-    @pytest.mark.bhv("misc066")
     def test_a_token_providers_value_is_sent_as_the_bearer_credential_on_the_authenticated_request(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'live')
 
         assert auth.get_auth_headers() == {'Authorization': 'Bearer live'}
 
-    @pytest.mark.bhv("misc067")
     def test_when_a_token_provider_raises_an_error_the_request_fails_with_that_same_error(self) -> None:
         def failing() -> str:
             raise ValueError('provider boom')
@@ -99,18 +85,15 @@ class TestBearerAuthenticator:
         with pytest.raises(ValueError, match='provider boom'):
             auth.get_auth_headers()
 
-    @pytest.mark.bhv("misc060")
     def test_supplying_both_an_api_key_and_an_api_key_provider_is_refused(self) -> None:
         with pytest.raises(ValueError, match='Pass either token or token_provider, not both'):
             BearerAuthenticator(host='https://api.example.com', token='explicit', token_provider=lambda: 'p')
 
-    @pytest.mark.bhv("authbearer005")
     def test_empty_token_is_rejected_at_construction(self) -> None:
         with pytest.raises(ValueError) as error:
             BearerAuthenticator(host="https://api.example.com", token="")
         assert str(error.value) == "Bearer token must not be empty"
 
-    @pytest.mark.bhv("authbearer017")
     def test_whitespace_only_token_is_rejected_at_construction(self) -> None:
         for token in ["   ", "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", " ", "\n", "\r", "  \n"]:
             with pytest.raises(ValueError) as error:
@@ -118,39 +101,33 @@ class TestBearerAuthenticator:
             assert str(error.value) == "Bearer token must not be empty"
 
     @pytest.mark.parametrize('blank', ['\t', '\f', '\v', ' \f '])
-    @pytest.mark.bhv("merged045")
     def test_a_credential_made_only_of_control_or_whitespace_characters_is_reported_as_empty(self, blank: str) -> None:
         with pytest.raises(ValueError, match='Bearer token must not be empty'):
             BearerAuthenticator(host='https://api.example.com', token=blank)
 
-    @pytest.mark.bhv("authbearer016")
     def test_unicode_space_is_not_blank_so_the_printable_ascii_check_rejects_it(self) -> None:
         # U+00A0 is not ASCII whitespace, so it is not the "empty" error; the
         # printable-ASCII rule rejects it instead.
         with pytest.raises(ValueError, match='printable ASCII'):
             BearerAuthenticator(host='https://api.example.com', token='\u00a0')
 
-    @pytest.mark.bhv("authbearer012")
     def test_rejects_crlf_and_non_ascii_characters_that_rfc_7230_forbids(self) -> None:
         for token in ["abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\x01cd", "tok\x7f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\x01", "tok\x7fen", " 　"]:
             with pytest.raises(ValueError) as error:
                 BearerAuthenticator(host="https://api.example.com", token=token)
             assert str(error.value) == "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
 
-    @pytest.mark.bhv("authbearer022")
     def test_a_bearer_authenticator_rejects_a_non_ascii_token_at_construction(self) -> None:
         for token in ["ñoño", "töken", "tökén", "café-token", "abc\x7fdef", "abc\x00def", "abc\rdef"]:
             with pytest.raises(ValueError) as error:
                 BearerAuthenticator(host="https://api.example.com", token=token)
             assert str(error.value) == "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
 
-    @pytest.mark.bhv("auth033")
     def test_printing_dumping_or_debugging_an_authenticator_never_reveals_its_secret(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='supersecret')
         assert 'supersecret' not in repr(auth)
         assert 'supersecret' not in str(auth)
 
-    @pytest.mark.bhv("authbearer011")
     def test_the_string_form_of_a_bearer_authenticator_masks_the_token(self) -> None:
         """The repr masks the token as ``***`` and never leaks its value."""
         auth = BearerAuthenticator(host='https://api.example.com', token='xyz')
@@ -158,14 +135,12 @@ class TestBearerAuthenticator:
         assert 'token=xyz' not in rendered
         assert '***' in rendered
 
-    @pytest.mark.bhv("misc204")
     def test_a_client_built_without_a_required_host_or_token_fails_at_once_with_a_missing_credential_error(self) -> None:
         with pytest.raises(ValueError):
             BearerAuthenticator(host='https://api.example.com')
 
 
 class TestBearerRedactedRepr:
-    @pytest.mark.bhv("authbearer013")
     def test_the_redacted_repr_shows_the_host_and_masks_the_token(self) -> None:
         auth = BearerAuthenticator(host="https://api.example.com", token="xyz")
 
@@ -182,7 +157,6 @@ class TestBearerSchemeWrappers:
             ("service_token_authenticator", "ServiceTokenAuthenticator"),
         ],
     )
-    @pytest.mark.bhv("authbearer006")
     def test_generated_scheme_wrapper_emits_a_bearer_header_and_masks_the_token(
         self, module: str, name: str
     ) -> None:
@@ -199,13 +173,11 @@ class TestBearerSchemeWrappers:
 
 
 class TestBearerTokenProvider:
-    @pytest.mark.bhv("misc194")
     def test_a_token_from_a_token_provider_is_sent_under_the_same_bearer_prefix_rule_as_a_static_token(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'abc')
 
         assert auth.get_auth_headers()['Authorization'] == 'Bearer abc'
 
-    @pytest.mark.bhv("authbearer014")
     def test_token_provider_is_called_for_every_request(self) -> None:
         tokens = iter(['one', 'two'])
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: next(tokens))
@@ -213,14 +185,12 @@ class TestBearerTokenProvider:
         assert auth.get_auth_headers()['Authorization'] == 'Bearer one'
         assert auth.get_auth_headers()['Authorization'] == 'Bearer two'
 
-    @pytest.mark.bhv("authbearer002")
     def test_a_provider_result_is_validated_like_a_fixed_token(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: '  ')
 
         with pytest.raises(ValueError, match='must not be empty'):
             auth.get_auth_headers()
 
-    @pytest.mark.bhv("authbearer010")
     def test_a_client_built_without_a_token_reads_it_from_the_environment(
         self, environment: Any
     ) -> None:
@@ -233,7 +203,6 @@ class TestBearerTokenProvider:
 
         assert auth.get_auth_headers() == {'Authorization': 'Bearer env-token'}
 
-    @pytest.mark.bhv("authbearer025")
     def test_the_environment_variable_is_read_once_at_construction(
         self, environment: Any
     ) -> None:
@@ -247,7 +216,6 @@ class TestBearerTokenProvider:
 
         assert auth.get_auth_headers() == {'Authorization': 'Bearer first'}
 
-    @pytest.mark.bhv("merged179")
     def test_a_resolved_credential_does_not_follow_later_changes_to_the_environment(
         self, environment: Any
     ) -> None:
@@ -262,7 +230,6 @@ class TestBearerTokenProvider:
         assert auth.get_auth_headers() == {'Authorization': 'Bearer env-token'}
 
 
-    @pytest.mark.bhv("auth016")
     def test_every_debug_or_repr_form_of_an_authenticator_masks_its_secrets_and_names_its_own_type(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'secret-value')
 
@@ -271,14 +238,12 @@ class TestBearerTokenProvider:
 
 
 class TestBearerBehaviours:
-    @pytest.mark.bhv("auth004")
     def test_an_authenticator_with_no_credential_source_is_refused_at_construction(self) -> None:
         with pytest.raises(ValueError):
             BearerAuthenticator(host='https://api.example.com')
         with pytest.raises(ValueError):
             BearerAuthenticator(host='https://api.example.com', token_provider=None)
 
-    @pytest.mark.bhv("auth009")
     def test_an_empty_or_control_character_key_or_token_is_refused_however_it_is_supplied(self) -> None:
         with pytest.raises(ValueError):
             BearerAuthenticator(host='https://api.example.com', token='abc\r\ndef')
@@ -286,7 +251,6 @@ class TestBearerBehaviours:
             BearerAuthenticator(host='https://api.example.com', token='abc\x00def')
 
 
-    @pytest.mark.bhv("auth012")
     def test_each_rejected_credential_raises_a_message_that_states_why_it_was_refused(self) -> None:
         with pytest.raises(ValueError, match='must not be empty'):
             BearerAuthenticator(host='https://api.example.com', token='   ')

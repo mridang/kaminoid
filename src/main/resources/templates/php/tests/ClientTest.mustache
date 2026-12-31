@@ -36,7 +36,7 @@ test('a client can be built with an authenticator alone', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
 
     expect($client)->toBeInstanceOf({{clientClassName}}::class);
-})->group('lifecycle012');
+});
 
 test('a client can be built with an authenticator and null transport options', function (): void {
     // A null transport must fall back to the default builder output, so
@@ -44,7 +44,7 @@ test('a client can be built with an authenticator and null transport options', f
     $client = new {{clientClassName}}($this->authenticator, null);
 
     expect($client)->toBeInstanceOf({{clientClassName}}::class);
-})->group('lifecycle010');
+});
 
 test('a bearer authenticator refuses an empty token', function (): void {
     // An empty / whitespace-only token would emit "Authorization: Bearer "
@@ -53,7 +53,7 @@ test('a bearer authenticator refuses an empty token', function (): void {
         ->toThrow(\InvalidArgumentException::class);
     expect(fn () => new BearerAuthenticator('{{{basePathLiteral}}}', '   '))
         ->toThrow(\InvalidArgumentException::class);
-})->group('lifecycle005');
+});
 
 test('an API key in header mode rejects CRLF and non-ASCII characters', function (): void {
     // RFC 7230 §3.2.6 — header field-value is HTAB / SP / VCHAR.
@@ -64,13 +64,13 @@ test('an API key in header mode rejects CRLF and non-ASCII characters', function
         ->toThrow(\InvalidArgumentException::class);
     expect(fn () => new ApiKeyAuthenticator('/api/v3', 'X-Api-Key', 'kéy', ApiKeyLocation::HEADER))
         ->toThrow(\InvalidArgumentException::class);
-})->group('lifecycle002');
+});
 
 test('the API key authenticator in query mode accepts non-ASCII characters', function (): void {
     // Non-header locations accept arbitrary chars.
     $auth = new ApiKeyAuthenticator('{{{basePathLiteral}}}', 'api_key', 'kéy', ApiKeyLocation::QUERY);
     expect($auth->getQueryParams())->toBe(['api_key' => 'kéy']);
-})->group('lifecycle003');
+});
 
 test('the client exposes every API group', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
@@ -82,7 +82,7 @@ test('the client exposes every API group', function (): void {
 {{/operations}}
 {{/apis}}
 {{/apiInfo}}
-})->group('lifecycle001');
+});
 
 test('client sub accessors use short group names', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
@@ -95,7 +95,7 @@ test('client sub accessors use short group names', function (): void {
 {{/operations}}
 {{/apis}}
 {{/apiInfo}}
-})->group('merged231');
+});
 
 test('an injected transport is shared by every api group of a client', function (): void {
     // A custom ApiClient passed to the facade must be the exact instance every
@@ -128,7 +128,7 @@ test('an injected transport is shared by every api group of a client', function 
 {{/operations}}
 {{/apis}}
 {{/apiInfo}}
-})->group('merged134');
+});
 
 test('a client built with a token provider asks it for the token', function (): void {
     /* The facade's withToken() takes a static string; a rotating token goes
@@ -153,7 +153,7 @@ test('a client built with a token provider asks it for the token', function (): 
     }
 
     expect($seen)->toBe(['Bearer one', 'Bearer two']);
-})->group('lifecycle017');
+});
 
 test('close on a client with a supplied transport leaves that transport usable', function (): void {
     $stub = new class implements ApiClient {
@@ -187,7 +187,7 @@ test('close on a client with a supplied transport leaves that transport usable',
     $stub->sendRequest('GET', 'http://example.com/ping', [], null);
     expect($stub->closes)->toBe(0);
     expect($stub->sent)->toBe(1);
-})->group('lifecycle007');
+});
 
 test('fails when the client is built with no token and no variable', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
@@ -205,7 +205,7 @@ test('fails when the client is built with no token and no variable', function ()
 {{/operations}}
 {{/apis}}
 {{/apiInfo}}
-})->group('lifecycle013');
+});
 
 /**
  * A transport that counts how often it was asked to send and to close.
@@ -268,7 +268,7 @@ test('closing the client cancels open streams and the next read raises the close
     expect(fn (): mixed => $open->invoke($api, 'GET', '/items/events', [], [], null, ['application/octet-stream'], null))
         ->toThrow(\LogicException::class, 'ApiClient has been closed and can no longer send requests');
 {{/phpSupport.firstGroups}}
-})->group('streaming021');
+});
 
 test('closing a client never closes a transport the caller supplied', function (): void {
     [$transport, $counts] = newRecordingTransport();
@@ -277,7 +277,7 @@ test('closing a client never closes a transport the caller supplied', function (
     $client->close();
 
     expect($counts->closes)->toBe(0);
-})->group('lifecycle009');
+});
 
 test('a client that has not been closed still sends its requests', function (): void {
     [$transport, $counts] = newRecordingTransport();
@@ -289,12 +289,12 @@ test('a client that has not been closed still sends its requests', function (): 
     $method->invoke($api, 'GET', '/ping', [], [], null, ['application/json'], null, null);
 {{/phpSupport.firstGroups}}
     expect($counts->sent)->toBe(1);
-})->group('merged035');
+});
 
 test('a client built with no credential at all is refused', function (): void {
     expect(fn () => new {{clientClassName}}())
         ->toThrow(\InvalidArgumentException::class, 'at least one security scheme');
-})->group('lifecycle026');
+});
 
 {{#phpSupport.firstSchemeCredentials}}
 test('a client constructor takes the credential of each scheme.', function (): void {
@@ -305,7 +305,7 @@ test('a client constructor takes the credential of each scheme.', function (): v
     $property = (new \ReflectionClass(\{{apiPackage}}\BaseApi::class))->getProperty('schemeAuthenticators');
     expect($property->getValue($client->{{clientPropertyName}}))->toBe([{{{schemeLiteral}}} => $credential]);
 {{/phpSupport.firstGroups}}
-})->group('lifecycle015');
+});
 
 {{/phpSupport.firstSchemeCredentials}}
 test('a caller supplied HTTP client is the one every request is sent through unchanged', function (): void {
@@ -336,7 +336,7 @@ test('a caller supplied HTTP client is the one every request is sent through unc
         }
     }
     expect($stub->requests)->toHaveCount(count($clients));
-})->group('transport081');
+});
 
 test('a supplied HTTP client conflicts with sdk proxy and tls settings', function (TransportOptions $options): void {
     $factory = new Psr17Factory();
@@ -344,7 +344,7 @@ test('a supplied HTTP client conflicts with sdk proxy and tls settings', functio
 
     expect(fn () => {{clientClassName}}::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class, 'do not combine it with');
-})->group('lifecycle024')->with([
+})->with([
     'proxy' => [fn () => TransportOptions::builder()->proxy('http://proxy:3128')->build()],
     'ca bundle' => [fn () => TransportOptions::builder()->caCertPath('/tmp/ca.pem')->build()],
     'tls verification off' => [fn () => TransportOptions::builder()->verifySsl(false)->build()],
@@ -357,7 +357,7 @@ test('turning off certificate verification fails at construction on a client tha
 
     expect(fn () => {{clientClassName}}::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class, 'do not combine it with');
-})->group('transport079');
+});
 
 test('a proxy setting the client cannot apply fails construction rather than being dropped', function (): void {
     $factory = new Psr17Factory();
@@ -366,7 +366,7 @@ test('a proxy setting the client cannot apply fails construction rather than bei
 
     expect(fn () => {{clientClassName}}::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class);
-})->group('transport080');
+});
 
 /**
  * A transport that records the URL and the headers of the last request it was asked to send.
@@ -424,7 +424,7 @@ test('an explicit host and token win over the environment', function (): void {
     } finally {
         putenv($previous === false ? $name : $name . '=' . $previous);
     }
-})->group('lifecycle028');
+});
 
 {{/phpSupport.bearerSchemes}}
 
@@ -441,7 +441,7 @@ test('the base URL comes from the default authenticator then the first scheme cr
     expect($property->getValue($withDefault->{{clientPropertyName}}))->toHaveProperty('baseUrl', 'https://default.example.com');
     expect($property->getValue($schemeOnly->{{clientPropertyName}}))->toHaveProperty('baseUrl', 'https://scheme.example.com');
 {{/phpSupport.firstGroups}}
-})->group('lifecycle030');
+});
 
 {{/phpSupport.firstSchemeCredentials}}
 
@@ -480,7 +480,7 @@ test('a credential that sends HTTP requests uses the clients transport', functio
 
     expect($credential->getAuthHeaders())->toBe(['Authorization' => 'Bearer token-1']);
     expect($transport->sent)->toBe(1);
-})->group('auth025');
+});
 
 test('a caller transport with no close operation is valid and closing repeatedly succeeds', function (): void {
     $psr18 = new StubPsr18Client(
@@ -495,7 +495,7 @@ test('a caller transport with no close operation is valid and closing repeatedly
     $transport->sendRequest('GET', 'http://example.com/ping', [], null);
 
     expect($psr18->requests)->toHaveCount(1);
-})->group('lifecycle038');
+});
 
 test('a client with no host or an empty token is refused at construction', function (): void {
     expect(fn () => {{clientClassName}}::withToken('', 'valid-token'))
@@ -504,7 +504,7 @@ test('a client with no host or an empty token is refused at construction', funct
         ->toThrow(\InvalidArgumentException::class);
     expect({{clientClassName}}::withToken('{{{basePathLiteral}}}', 'valid-token'))
         ->toBeInstanceOf({{clientClassName}}::class);
-})->group('lifecycle039');
+});
 
 test('leaving the languages scoped disposal construct closes the client and its transport', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
@@ -517,7 +517,7 @@ test('leaving the languages scoped disposal construct closes the client and its 
     expect(fn () => $transport->sendRequest('GET', 'http://example.com/ping', [], null))
         ->toThrow(\LogicException::class, 'closed');
 {{/phpSupport.firstGroups}}
-})->group('lifecycle040');
+});
 
 test('every API group has an interface listing its operations and the with http info variants', function (): void {
 {{#apiInfo}}
@@ -536,7 +536,7 @@ test('every API group has an interface listing its operations and the with http 
 {{/operations}}
 {{/apis}}
 {{/apiInfo}}
-})->group('mocking001');
+});
 
 /**
  * @param class-string $class
@@ -564,7 +564,7 @@ test('the group interface lists exactly the public operations of the group class
 {{/operations}}
 {{/apis}}
 {{/apiInfo}}
-})->group('mocking002');
+});
 
 test('the top level client interface exposes every group as its group interface plus close', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
@@ -584,7 +584,7 @@ test('the top level client interface exposes every group as its group interface 
     $client->close();
 
     expect(fn () => $client->pet->getPetById(1))->toThrow(\LogicException::class, 'closed');
-})->group('mocking007');
+});
 
 test('a fake client built from fake groups never opens a connection and closing it does not fail', function (): void {
     $fake = new class implements \{{invokerPackage}}\{{clientInterfaceName}} {
@@ -618,7 +618,7 @@ test('a fake client built from fake groups never opens a connection and closing 
     $fake->close();
 
     expect($fake->closed)->toBe(2);
-})->group('mocking008');
+});
 
 test('the call hook reaches every API group of the client', function (): void {
     $hook = new RecordingCallHook();
@@ -642,7 +642,7 @@ test('the call hook reaches every API group of the client', function (): void {
         }
     }
     expect($configs)->not->toBe([]);
-})->group('hooks023');
+});
 
 test('closing the SDK client does not close an HTTP client or session the caller supplied', function (): void {
     [$transport, $counts] = newRecordingTransport();
@@ -652,7 +652,7 @@ test('closing the SDK client does not close an HTTP client or session the caller
     expect(fn () => $transport->sendRequest('GET', 'http://example.com/ping', [], null))
         ->not->toThrow(\LogicException::class);
     expect($counts->closes)->toBe(0);
-})->group('lifecycle045');
+});
 
 test('supplying your own HTTP client with SDK proxy or TLS settings is a conflict', function (TransportOptions $options): void {
     $factory = new Psr17Factory();
@@ -667,7 +667,7 @@ test('supplying your own HTTP client with SDK proxy or TLS settings is a conflic
     $redirects = TransportOptions::builder()->followRedirects(false)->maxRedirects(3)->build();
     expect({{clientClassName}}::withHttpClient($this->authenticator, $stub, $factory, $factory, $redirects))
         ->toBeInstanceOf({{clientClassName}}::class);
-})->group('lifecycle041')->with([
+})->with([
     'proxy' => [TransportOptions::builder()->proxy('http://proxy:3128')->build()],
     'ca bundle' => [TransportOptions::builder()->caCertPath('/tmp/ca.pem')->build()],
     'tls verification off' => [TransportOptions::builder()->verifySsl(false)->build()],
@@ -682,7 +682,7 @@ test('http1Only combined with a caller-supplied HTTP client is refused at constr
             \InvalidArgumentException::class,
             'A supplied ClientInterface owns its protocol settings; do not combine it with http1Only'
         );
-})->group('alpn013');
+});
 
 test('a custom HTTP connection with TLS verification disabled is refused when options are built', function (): void {
     $factory = new Psr17Factory();
@@ -691,21 +691,21 @@ test('a custom HTTP connection with TLS verification disabled is refused when op
 
     expect(fn () => {{clientClassName}}::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class, 'verifySsl');
-})->group('misc042');
+});
 
 test('a client reports itself as closed only after close has been called on it', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
     expect($client->isClosed())->toBeFalse();
     $client->close();
     expect($client->isClosed())->toBeTrue();
-})->group('misc188');
+});
 
 test('calling close on a client that is already closed does nothing and raises no error', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
     $client->close();
     $client->close();
     expect($client->isClosed())->toBeTrue();
-})->group('misc203');
+});
 
 {{#phpSupport.bearerSchemes}}
 test('a client built without a required host or token fails at once with a missing credential error', function (): void {
@@ -718,7 +718,7 @@ test('a client built without a required host or token fails at once with a missi
     } finally {
         putenv($previous === false ? $name : $name . '=' . $previous);
     }
-})->group('misc204');
+});
 
 {{/phpSupport.bearerSchemes}}
 
@@ -735,7 +735,7 @@ test('each API group of a client holds the default and scheme credentials it was
     expect($authenticator->getValue($client->{{clientPropertyName}}))->toBe($default);
     expect(array_values((array) $schemes->getValue($client->{{clientPropertyName}})))->toBe([$scheme]);
 {{/phpSupport.firstGroups}}
-})->group('misc072');
+});
 {{/phpSupport.firstSchemeCredentials}}
 
 {{#phpSupport.wrapperTests}}
@@ -743,7 +743,7 @@ test('the client provides a generated wrapper class for every security scheme th
 {{#schemeCredentials}}
     expect(class_exists('{{{escapedClassFqcn}}}'))->toBeTrue();
 {{/schemeCredentials}}
-})->group('misc073');
+});
 
 test('no two security schemes share a credential environment variable', function (): void {
     $names = [];
@@ -754,7 +754,7 @@ test('no two security schemes share a credential environment variable', function
 
     expect($strings)->toBe($names);
     expect(array_unique($strings))->toBe($strings);
-})->group('merged248');
+});
 {{/phpSupport.wrapperTests}}
 
 test('each security scheme credential is optional and is passed only by its name', function (): void {
@@ -776,7 +776,7 @@ test('a credential keyed to a scheme the API does not declare is refused when th
 
     expect(fn () => (new \ReflectionClass({{clientClassName}}::class))->newInstanceArgs(['undeclaredScheme' => $credential]))
         ->toThrow(\Error::class, 'undeclaredScheme');
-})->group('misc075');
+});
 
 test('a caller supplied HTTP client or connection pool receives the SDKs request', function (): void {
     $factory = new Psr17Factory();
@@ -806,7 +806,7 @@ test('a caller supplied HTTP client or connection pool receives the SDKs request
         }
     }
     expect($stub->requests)->toHaveCount(count($clients));
-})->group('transport092');
+});
 
 test('the third global server keeps its hostile text unchanged', function (): void {
     $server = Servers::all()[2];
@@ -817,14 +817,14 @@ test('the third global server keeps its hostile text unchanged', function (): vo
     expect($tenant->defaultValue)->toBe('o\'neil');
     expect($tenant->description)->toBe('Tenant\'s "id"');
     expect($tenant->enumValues)->toBe(['o\'neil', 'a&b']);
-})->group('servers013');
+});
 
 test('a server URL with special characters in its defaults and enum values resolves them raw', function (): void {
     $server = Servers::all()[2];
 
     expect($server->getUrl())->toBe('https://o\'neil.example.com/api');
     expect($server->getUrl(['tenant' => 'a&b']))->toBe('https://a&b.example.com/api');
-})->group('servers021');
+});
 
 test('the generated server list and its variables cannot be changed after creation', function (): void {
     $server = Servers::all()[2];
@@ -837,13 +837,13 @@ test('the generated server list and its variables cannot be changed after creati
         $variables['tenant'] = new ServerVariable(defaultValue: 'x');
         (new \ReflectionProperty(ServerConfiguration::class, 'variables'))->setValue($server, $variables);
     })->toThrow(\Error::class);
-})->group('servers028');
+});
 
 test('the version constant is the version the default user agent names', function (): void {
     expect({{clientClassName}}::VERSION)->toMatch('/^\d+\.\d+/');
     expect((string) TransportOptions::builder()->build()->userAgent)->toContain('/' . {{clientClassName}}::VERSION . ' ');
     expect((string) (new TransportOptions())->userAgent)->toContain('/' . {{clientClassName}}::VERSION . ' ');
-})->group('options940');
+});
 
 /** A raw server that reads the body of every request and answers it with a JSON object. */
 function requestEchoServer(): RawServer
@@ -878,7 +878,7 @@ test('the request method sends the method, the path under the base URL and the h
     expect($result->headers->getFirstHeader('x-revision'))->toBe('r9');
     expect($result->rawBody)->toBe('{"id":7,"tags":["a","b"],"owner":null}');
     expect($result->data)->toBe(['id' => 7, 'tags' => ['a', 'b'], 'owner' => null]);
-})->group('options806');
+});
 
 test('the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body', function (): void {
     $server = requestEchoServer();
@@ -892,7 +892,7 @@ test('the request method sends a body as JSON with the content type application/
     expect($server->body(1))->toBe('{"name":"x","none":null,"list":[1,2]}');
     expect($server->header('Content-Type', 1))->toBeNull();
     expect($server->body(2))->toBe('');
-})->group('options807');
+});
 
 test('the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header', function (): void {
     $server = RawServer::serve(<<<'PHP'
@@ -919,7 +919,7 @@ test('the request method applies the authenticator, the default headers and the 
         expect($server->header('X-Default', $attempt))->toBe('kept');
         expect($server->header('X-Wins', $attempt))->toBe('call');
     }
-})->group('options808');
+});
 
 test('the request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises', function (): void {
     $server = RawServer::serve(<<<'PHP'
@@ -947,7 +947,7 @@ test('the request method raises the typed error of the status for a non-2xx answ
 
     expect($documented)->not->toBeNull();
     expect($documented === null ? null : $documented::class)->toBe(NotFoundException::class);
-})->group('options809');
+});
 
 test('the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message', function (): void {
     $transport = new CapturingApiClient();
@@ -960,7 +960,7 @@ test('the request method refuses an unknown HTTP method and a path that neither 
     expect(fn () => $client->request('GET', 'ftp://example.com/items'))
         ->toThrow(\InvalidArgumentException::class, "{{{undocumented.pathMessage}}}");
     expect($transport->capturedUrl)->toBe('');
-})->group('options810');
+});
 
 test('the request method sends the default query parameters and lets its own query win', function (): void {
     $transport = new CapturingApiClient();
@@ -976,7 +976,7 @@ test('the request method sends the default query parameters and lets its own que
 
     $client->request('GET', 'https://other.example.com/y');
     expect($transport->capturedUrl)->toBe('https://other.example.com/y?tenant=one&version=2');
-})->group('options972');
+});
 
 test('every named client factory passes the default query parameters on', function (): void {
     $transport = new CapturingApiClient();
@@ -995,7 +995,7 @@ test('every named client factory passes the default query parameters on', functi
         $client->request('GET', '/x');
         expect($transport->capturedUrl)->toBe('https://api.example.com/x?tenant=one');
     }
-})->group('merged239');
+});
 
 test('every client factory passes the call hook on to the client it builds', function (): void {
     $hook = new RecordingCallHook();
@@ -1030,7 +1030,7 @@ test('every client factory passes the call hook on to the client it builds', fun
             }
         }
     }
-})->group('merged236');
+});
 
 test('the request method reports the call to the call hook with the operation id request and the path as the URL template', function (): void {
     $hook = new RecordingCallHook();
@@ -1042,7 +1042,7 @@ test('the request method reports the call to the call hook with the operation id
     expect($hook->infos[0]->operationId)->toBe('{{{undocumented.hookOperationId}}}');
     expect($hook->infos[0]->urlTemplate)->toBe('/preview/items/7');
     expect($hook->infos[0]->method)->toBe('GET');
-})->group('options811');
+});
 
 test('the url template of a request keeps the query written in its path', function (): void {
     $hook = new RecordingCallHook();
@@ -1052,7 +1052,7 @@ test('the url template of a request keeps the query written in its path', functi
 
     expect($hook->infos)->toHaveCount(1);
     expect($hook->infos[0]->urlTemplate)->toBe('/preview/items?limit=2');
-})->group('merged339');
+});
 
 test('the request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error', function (): void {
     $transport = new CapturingApiClient();
@@ -1076,7 +1076,7 @@ test('the request method ends a call that was cancelled before or during the req
     $client = new {{clientClassName}}(new BearerAuthenticator($slow->url(''), 'test-token'));
     expect(fn () => $client->request('GET', '/items', null, null, null, new RequestOptions(timeout: 300, maxRetries: 0)))
         ->toThrow(NetworkTimeoutException::class);
-})->group('options812');
+});
 
 test('the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand', function (): void {
     $server = requestEchoServer();
@@ -1088,7 +1088,7 @@ test('the request method sends an absolute URL as it is, and a path with a query
 
     expect(explode(' ', $server->heads()[0])[1])->toBe('/other?a=1&b=2');
     expect(explode(' ', $server->heads()[1])[1])->toBe('/p?a=1&b=2');
-})->group('options813');
+});
 
 test('the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information', function (): void {
     $server = requestEchoServer();
@@ -1108,7 +1108,7 @@ test('the request method sends an absolute url on another origin without the cli
     foreach ($server->heads() as $head) {
         expect($head)->not->toContain('Bearer test-token');
     }
-})->group('options950');
+});
 
 test('the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other', function (): void {
     $server = requestEchoServer();
@@ -1124,7 +1124,7 @@ test('the request method sends the credential of the client to an absolute URL o
     expect($other->hits())->toBe(2);
     expect($other->header('Authorization', 0))->toBe('Bearer test-token');
     expect($other->header('Authorization', 1))->toBeNull();
-})->group('options951');
+});
 
 test('a client built without a call hook has none on any api group', function (): void {
     $client = new {{clientClassName}}($this->authenticator);
@@ -1146,7 +1146,7 @@ test('a client built without a call hook has none on any api group', function ()
             expect($config->getCallHook())->toBeNull();
         }
     }
-})->group('merged032');
+});
 
 test('the generated docs show how to stub the transport in tests', function (): void {
     $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
@@ -1159,14 +1159,14 @@ test('the generated docs show how to stub the transport in tests', function (): 
         ->toContain('a test double')
         ->toContain('in `Psr18ApiClient` and pass it to the client facade');
     expect(substr($readme, (int) $testing, 800))->toContain('a hand-written fake: no mocking library, no network.');
-})->group('merged280');
+});
 
 test('the generated readme documents schema constraints and cancellation', function (): void {
     $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
 
     expect($readme)->toContain('### Schema constraints');
     expect($readme)->toContain('### Cancellation');
-})->group('merged282');
+});
 
 test('the makefile test target also runs the hand written spec directory', function (): void {
     $phpunit = (string) file_get_contents(dirname(__DIR__) . '/phpunit.xml');
@@ -1233,40 +1233,40 @@ test('the generated usage notes import only from the published package', functio
     foreach ($matches[1] as $import) {
         expect(str_starts_with($import, '{{invokerPackage}}\\') || str_starts_with($import, 'Psr\\'))->toBeTrue();
     }
-})->group('merged285');
+});
 
 test('the generated usage notes show error handling with real arguments', function (): void {
     $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
 
     expect(preg_match('/catch \(\w+ \$\w+\)/', $readme))->toBe(1);
     expect($readme)->not->toContain('...)');
-})->group('merged286');
+});
 
 test('the generated docs cancel through the per call option only', function (): void {
     $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
 
     expect($readme)->toContain('Options(cancellationToken: $token));');
     expect($readme)->not->toContain('Options()->cancellationToken(');
-})->group('merged279');
+});
 
 test('the readme names the request context that errors carry', function (): void {
     $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
 
     expect($readme)->toContain('getRequestMethod()');
     expect($readme)->toContain('getRequestPath()');
-})->group('merged313');
+});
 
 test('the skill documents the credential of each security scheme.', function (): void {
     $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
 
     expect($skills)->toContain('### Credentials per security scheme');
-})->group('merged326');
+});
 
 test('the error handling example defines a function taking the client and the operation.', function (): void {
     $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
 
     expect(preg_match('/function \w+\(Client \$client, [^)]*\$adoption/', $skills))->toBe(1);
-})->group('merged268');
+});
 
 test('the error handling example ends with the base error arm.', function (): void {
     $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
@@ -1275,7 +1275,7 @@ test('the error handling example ends with the base error arm.', function (): vo
 
     expect(preg_match_all('/catch \((\w+) \$e\)/', $section, $arms))->toBeGreaterThan(0);
     expect(end($arms[1]))->toBe('{{rootErrorClassName}}');
-})->group('merged269');
+});
 
 test('an invalid per call timeout retry count or header set is refused with an argument error', function (): void {
     foreach ([0, -5] as $timeout) {
@@ -1293,7 +1293,7 @@ test('text xml and javascript content types are text while pdf and png are not',
     foreach (['application/pdf', 'image/png'] as $binary) {
         expect(\{{invokerPackage}}\ByteStream::isTextMediaType($binary))->toBeFalse();
     }
-})->group('merged261');
+});
 
 test('the error handling example in the skills guide passes real arguments', function (): void {
     $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
@@ -1309,7 +1309,7 @@ test('the error handling example in the skills guide passes real arguments', fun
     foreach ($arguments as $argument) {
         expect($argument)->toMatch('/^\$\w+$/');
     }
-})->group('merged270');
+});
 
 test('the error handling example leaves no undefined variable.', function (): void {
     $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
@@ -1324,7 +1324,7 @@ test('the error handling example leaves no undefined variable.', function (): vo
     preg_match_all('/catch \(\w+ \$(\w+)\)/', $fence[1], $caught);
     $declared = array_merge($parameters[1], $caught[1]);
     expect(array_values(array_diff($used[1], $declared)))->toBe([]);
-})->group('merged271');
+});
 
 test('the error handling example parses as written.', function (): void {
     $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
@@ -1337,7 +1337,7 @@ test('the error handling example parses as written.', function (): void {
     exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($file) . ' 2>&1', $output, $status);
     unlink($file);
     expect($status)->toBe(0);
-})->group('merged272');
+});
 
 test('the generated server list cannot be changed after creation', function (): void {
     $servers = Servers::all();

@@ -145,7 +145,6 @@ async def _open(client: HttpxApiClient, url: str) -> ByteStream:
 
 
 class TestConcurrency:
-    @pytest.mark.bhv("langpython243")
     async def test_calls_on_the_async_transport_wait_side_by_side_without_a_worker_thread_each(
         self, server: _Server
     ) -> None:
@@ -169,7 +168,6 @@ class TestConcurrency:
         assert [result.status_code for result in results] == [200] * calls
         client.close()
 
-    @pytest.mark.bhv("langpython244")
     def test_a_client_with_the_async_transport_works_on_one_event_loop_after_another(self) -> None:
         client = HttpxApiClient(_options().build())
 
@@ -186,7 +184,6 @@ class TestConcurrency:
 
 
 class TestTheSameRequest:
-    @pytest.mark.bhv("langpython245")
     async def test_every_built_in_transport_sends_the_same_request_line_headers_and_body_for_one_call(self, server: _Server) -> None:
         async def pieces() -> AsyncIterator[bytes]:
             yield b'one'
@@ -255,7 +252,6 @@ class TestTheSameRequest:
         assert first == second
         assert first[0] == 'GET http://api.example.com/things?n=1 HTTP/1.1'
 
-    @pytest.mark.bhv("langpython246")
     async def test_the_async_transport_follows_a_redirect_and_drops_the_credentials_at_another_origin(
         self, server: _Server
     ) -> None:
@@ -277,7 +273,6 @@ class TestTheSameRequest:
         assert 'Authorization' not in server.requests[1].headers
         client.close()
 
-    @pytest.mark.bhv("langpython247")
     async def test_server_certificates_are_verified_and_requests_go_through_the_configured_proxy(
         self,
         chasm_https_url: Any,
@@ -311,7 +306,6 @@ _CODECS: Dict[str, Callable[[bytes], bytes]] = {
 
 class TestResponses:
     @pytest.mark.parametrize('encoding', list(_CODECS))
-    @pytest.mark.bhv("langpython248")
     async def test_a_compressed_body_is_decoded_the_same_whether_it_is_read_buffered_or_streamed(
         self, server: _Server, encoding: str
     ) -> None:
@@ -329,7 +323,6 @@ class TestResponses:
         assert await stream.read_all() == content
         client.close()
 
-    @pytest.mark.bhv("langpython249")
     async def test_a_corrupt_compressed_body_on_the_async_transport_is_an_api_error_with_the_real_status(
         self, server: _Server
     ) -> None:
@@ -343,7 +336,6 @@ class TestResponses:
         assert (buffered.value.status_code, streamed.value.status_code) == (200, 200)
         client.close()
 
-    @pytest.mark.bhv("langpython250")
     async def test_a_body_that_ends_early_after_the_headers_raises_a_network_error_buffered_or_streamed(
         self, server: _Server
     ) -> None:
@@ -357,7 +349,6 @@ class TestResponses:
             await stream.read()
         client.close()
 
-    @pytest.mark.bhv("langpython251")
     async def test_a_body_that_passes_the_response_size_limit_stops_being_read_and_raises_the_too_large_error(
         self, server: _Server
     ) -> None:
@@ -369,7 +360,6 @@ class TestResponses:
 
 class TestTimeoutsAndCancellation:
     @pytest.mark.parametrize('sent', [b'', _response(b'half', length=8)])
-    @pytest.mark.bhv("langpython252")
     async def test_the_timeout_of_the_async_transport_covers_the_headers_and_the_body(
         self, server: _Server, sent: bytes
     ) -> None:
@@ -380,7 +370,6 @@ class TestTimeoutsAndCancellation:
         assert time.monotonic() - started < 5
         await asyncio.wait_for(server.dropped.wait(), 5)
 
-    @pytest.mark.bhv("langpython253")
     async def test_a_streamed_body_on_the_async_transport_that_falls_silent_raises_the_idle_timeout(
         self, server: _Server
     ) -> None:
@@ -393,7 +382,6 @@ class TestTimeoutsAndCancellation:
         await asyncio.wait_for(server.dropped.wait(), 5)
         client.close()
 
-    @pytest.mark.bhv("langpython254")
     async def test_cancelling_the_call_or_the_client_token_ends_the_request_in_flight_and_drops_its_connection(
         self, server: _Server
     ) -> None:
@@ -422,7 +410,6 @@ class TestTimeoutsAndCancellation:
 
 
 
-    @pytest.mark.bhv("langpython259")
     async def test_two_reads_at_the_same_time_on_one_streamed_body_take_turns_and_each_gets_its_own_bytes(self, server: _Server) -> None:
         head = _response(b'one', length=6)
 
@@ -437,7 +424,6 @@ class TestTimeoutsAndCancellation:
         assert await asyncio.gather(stream.read(3), stream.read(3)) == [b'one', b'two']
         client.close()
 
-    @pytest.mark.bhv("langpython260")
     async def test_a_blocking_read_of_an_async_transport_body_works_on_a_thread_and_is_refused_on_the_loop(
         self, server: _Server
     ) -> None:
@@ -450,7 +436,6 @@ class TestTimeoutsAndCancellation:
 
 
 class TestLifecycle:
-    @pytest.mark.bhv("langpython256")
     async def test_closing_the_client_ends_open_streams_lets_a_running_call_finish_and_refuses_a_new_one(
         self, server: _Server
     ) -> None:
@@ -477,7 +462,6 @@ class TestLifecycle:
             await _api(client, server.url)._request('GET', '/things')
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("langpython257")
     def test_the_async_transport_is_off_by_default_and_chosen_with_the_transport_options(self) -> None:
         assert TransportOptions.builder().build().async_transport is False
         assert 'async_transport=True' in repr(_options().build())
@@ -490,7 +474,6 @@ class TestLifecycle:
         with pytest.raises(ValueError, match='pool_manager'):
             {{clientClassName}}.with_token('https://api.example.com', 'token', _options().pool_manager(object()).build())
 
-    @pytest.mark.bhv("langpython258")
     def test_a_missing_optional_library_raises_an_error_naming_the_package_to_install(self) -> None:
         # An interpreter of its own, in which httpx2 cannot be imported.
         program = (

@@ -834,7 +834,7 @@ module {{moduleName}}
             # drops the body and is allowed. The empty body substituted for a
             # bodyless POST/PUT/PATCH (the Content-Length: 0 workaround above)
             # is not a body either, so it is followed like the other SDKs do.
-            # misc124: a 301 or 302 is refused across the downgrade whenever the
+            # A 301 or 302 is refused across the downgrade whenever the
             # original request carried a body, even though the follow-up drops it.
             replays_body = !rewrite_to_get && !next_body.nil? && !next_body.to_s.empty?
             body_sent = !current_body.nil? && !current_body.to_s.empty?
@@ -1011,7 +1011,7 @@ module {{moduleName}}
     end
 
     # Whether an error, or any error it wraps or was raised from, is an OpenSSL
-    # or Faraday SSL error (misc170).
+    # or Faraday SSL error.
     def tls_failure?(error)
       seen = error
       while seen

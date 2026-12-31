@@ -37,7 +37,6 @@ func expectInvalidApiKey(t *testing.T, value string, location auth.ApiKeyLocatio
 	}
 }
 
-// bhv: authapikey014
 func TestApiKeyAuthenticator_AValidHeaderApiKeyIsSentInTheRequestHeaders(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "X-API-Key", "abc123", auth.ApiKeyLocationHeader)
@@ -48,7 +47,6 @@ func TestApiKeyAuthenticator_AValidHeaderApiKeyIsSentInTheRequestHeaders(t *test
 }
 
 
-// bhv: authapikey013
 func TestApiKeyAuthenticator_AValidCookieAPIKeyIsAddedToTheRequestCookies(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "session", "abc123", auth.ApiKeyLocationCookie)
@@ -60,7 +58,6 @@ func TestApiKeyAuthenticator_AValidCookieAPIKeyIsAddedToTheRequestCookies(t *tes
 
 // A non-header location accepts non-ASCII characters because only the HTTP
 // header value is subject to the RFC 7230 printable-ASCII rule.
-// bhv: authapikey009
 func TestApiKeyAuthenticator_TheQueryLocationAcceptsANonASCIIAPIKey(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "api_key", "kéy", auth.ApiKeyLocationQuery)
@@ -71,7 +68,6 @@ func TestApiKeyAuthenticator_TheQueryLocationAcceptsANonASCIIAPIKey(t *testing.T
 }
 
 // Empty or whitespace-only API keys are caller mistakes at every location.
-// bhv: authapikey017
 func TestApiKeyAuthenticator_AnAPIKeyMadeOnlyOfWhitespaceIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -93,7 +89,6 @@ func TestApiKeyAuthenticator_AnAPIKeyMadeOnlyOfWhitespaceIsRefusedAtConstruction
 }
 
 // Only ASCII whitespace counts as blank: a Unicode space is a valid key.
-// bhv: authapikey001
 func TestApiKeyAuthenticator_AUnicodeSpaceIsNotBlankAndIsAValidQueryKey(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"\u00a0", "\u2003"} {
@@ -106,7 +101,6 @@ func TestApiKeyAuthenticator_AUnicodeSpaceIsNotBlankAndIsAValidQueryKey(t *testi
 
 // CR/LF/NUL are forbidden at every location to prevent header/cookie/query
 // injection.
-// bhv: auth009
 func TestApiKeyAuthenticator_AnEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -126,7 +120,6 @@ func TestApiKeyAuthenticator_AnEmptyOrControlCharacterKeyOrTokenIsRefusedHowever
 // RFC 7230 §3.2.6 — a header-location key must reject anything outside
 // printable ASCII + TAB to prevent silent UTF-8 mangling that varies per HTTP
 // lib.
-// bhv: authapikey008
 func TestApiKeyAuthenticator_HEADERLocationRejectsANonASCIIKey(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "kéy", auth.ApiKeyLocationHeader)
@@ -134,7 +127,6 @@ func TestApiKeyAuthenticator_HEADERLocationRejectsANonASCIIKey(t *testing.T) {
 
 // The rejection reads as the canonical sentence the other SDKs use, with the
 // key name quoted.
-// bhv: auth012
 func TestApiKeyAuthenticator_EachRejectedCredentialRaisesAMessageThatStatesWhyItWasRefused(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -156,7 +148,6 @@ func TestApiKeyAuthenticator_EachRejectedCredentialRaisesAMessageThatStatesWhyIt
 
 // authenticator-secret-in-default-string-repr: the API key must not leak
 // through the default string/format representation.
-// bhv: authapikey010
 func TestApiKeyAuthenticator_TheStringFormOfAnAPIKeyAuthenticatorMasksTheKey(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "X-API-Key", "abc123", auth.ApiKeyLocationHeader)
@@ -182,7 +173,6 @@ type keyEmitter interface {
 // Each per-scheme wrapper fixes the key name and the location its security
 // scheme declares: the key is emitted there and nowhere else, an empty key is
 // refused up front, and the printed form names the wrapper and masks the key.
-// bhv: authapikey007
 func TestApiKeyAuthenticator_GeneratedSchemeWrappersEmitTheirKeyAtTheirSpecLocation(t *testing.T) {
 	t.Parallel()
 	const host = "https://api.example.com"
@@ -263,7 +253,6 @@ func TestApiKeyAuthenticator_GeneratedSchemeWrappersEmitTheirKeyAtTheirDeclaredL
 
 // The printed form shows the non-secret fields, host, key name and location, and
 // masks only the key.
-// bhv: authapikey012
 func TestApiKeyAuthenticator_TheRedactedReprShowsTheNonSecretFieldsAndMasksTheKey(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "X-API-Key", "abc123", auth.ApiKeyLocationHeader)
@@ -274,28 +263,24 @@ func TestApiKeyAuthenticator_TheRedactedReprShowsTheNonSecretFieldsAndMasksTheKe
 }
 
 // A CR/LF in a cookie key is refused at construction, as at every location.
-// bhv: authapikey002
 func TestApiKeyAuthenticator_ACROrLFInACookieAPIKeyIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "abc\r\n", auth.ApiKeyLocationCookie)
 }
 
 // A CR/LF in a query key is refused at construction.
-// bhv: authapikey003
 func TestApiKeyAuthenticator_ACROrLFInAQueryAPIKeyIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "abc\r\n", auth.ApiKeyLocationQuery)
 }
 
 // A CR in a header key is refused at construction, as a CR/LF is.
-// bhv: authapikey018
 func TestApiKeyAuthenticator_RejectsACRInAHeaderAPIKeyValueAtConstruction(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "abc\r", auth.ApiKeyLocationHeader)
 }
 
 // An API key authenticator refuses an empty key at construction and never renders the key.
-// bhv: authapikey020
 func TestApiKeyAuthenticator_EveryAPIKeyWrapperValidatesEagerlyAndRedactsTheKey(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "", auth.ApiKeyLocationHeader)
@@ -309,21 +294,18 @@ func TestApiKeyAuthenticator_EveryAPIKeyWrapperValidatesEagerlyAndRedactsTheKey(
 }
 
 // An empty cookie key is refused at construction.
-// bhv: authapikey004
 func TestApiKeyAuthenticator_AnEmptyCookieAPIKeyIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "", auth.ApiKeyLocationCookie)
 }
 
 // An empty header key is refused at construction.
-// bhv: authapikey005
 func TestApiKeyAuthenticator_AnEmptyHeaderAPIKeyIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "", auth.ApiKeyLocationHeader)
 }
 
 // An empty query key is refused at construction.
-// bhv: authapikey006
 func TestApiKeyAuthenticator_AnEmptyQueryAPIKeyIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "", auth.ApiKeyLocationQuery)
@@ -331,7 +313,6 @@ func TestApiKeyAuthenticator_AnEmptyQueryAPIKeyIsRefusedAtConstruction(t *testin
 
 // Only ASCII whitespace counts as blank: a key made of form feed, vertical tab or
 // mixed ASCII whitespace is an empty key.
-// bhv: authapikey011
 func TestApiKeyAuthenticator_RejectsAKeyMadeOnlyOfASCIIWhitespaceSuchAsAVerticalTab(t *testing.T) {
 	t.Parallel()
 	for _, blank := range []string{"\f", "\v", " \t\r\n"} {
@@ -340,7 +321,6 @@ func TestApiKeyAuthenticator_RejectsAKeyMadeOnlyOfASCIIWhitespaceSuchAsAVertical
 }
 
 // A valid query key is exposed under its parameter name in the query params.
-// bhv: authapikey015
 func TestApiKeyAuthenticator_AValidQueryAPIKeyIsExposedInTheQueryParametersAndNotInTheHeaders(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "api_key", "abc123", auth.ApiKeyLocationQuery)
@@ -350,7 +330,6 @@ func TestApiKeyAuthenticator_AValidQueryAPIKeyIsExposedInTheQueryParametersAndNo
 }
 
 // The key is emitted at the one location its authenticator was built for and at neither of the other two.
-// bhv: authapikey022
 func TestApiKeyAuthenticator_AnAPIKeyIsSentOnlyAtItsOwnLocationAndNotAtTheOtherTwo(t *testing.T) {
 	t.Parallel()
 	const key = "abc123"
@@ -387,7 +366,6 @@ func TestApiKeyAuthenticator_AnAPIKeyIsSentOnlyAtItsOwnLocationAndNotAtTheOtherT
 }
 
 // A cookie value is not held to the header's printable-ASCII rule, so a non-ASCII key is accepted and sent only as a cookie.
-// bhv: authapikey023
 func TestApiKeyAuthenticator_ACookieKeyAcceptsANonASCIIValue(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "session", "kéy", auth.ApiKeyLocationCookie)
@@ -400,7 +378,6 @@ func TestApiKeyAuthenticator_ACookieKeyAcceptsANonASCIIValue(t *testing.T) {
 }
 
 // The authenticator never prints its key, even when it is nested inside another value.
-// bhv: authapikey026
 func TestApiKeyAuthenticator_AnAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput(t *testing.T) {
 	t.Parallel()
 	secret := "key-" + "material-" + "7733"
@@ -415,7 +392,6 @@ func TestApiKeyAuthenticator_AnAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultD
 	}
 }
 
-// bhv: auth006
 func TestApiKeyAuthenticator_AnAPIKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewApiKeyAuthenticator("https://api.example.com", "X-Custom-Key", "key-value", auth.ApiKeyLocationHeader)
@@ -427,7 +403,6 @@ func TestApiKeyAuthenticator_AnAPIKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDec
 	}
 }
 
-// bhv: auth018
 func TestApiKeyAuthenticator_ASecretPassedToAnAuthenticatorNeverAppearsInAStackTraceErrorMessageOrDump(t *testing.T) {
 	t.Parallel()
 	_, err := auth.NewApiKeyAuthenticator("https://api.example.com", "X-Key", "bad\nSECRET-KEY-VALUE", auth.ApiKeyLocationHeader)
@@ -440,7 +415,6 @@ func TestApiKeyAuthenticator_ASecretPassedToAnAuthenticatorNeverAppearsInAStackT
 }
 
 // A generic API-key authenticator built without a key reads no environment value and fails.
-// bhv: auth007
 func TestApiKeyAuthenticator_AnAuthenticatorReadsOnlyTheEnvironmentVariablesItIsToldToRead(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewApiKeyAuthenticator("https://api.example.com", "X-Key", "", auth.ApiKeyLocationHeader)
@@ -453,7 +427,6 @@ func TestApiKeyAuthenticator_AnAuthenticatorReadsOnlyTheEnvironmentVariablesItIs
 }
 
 // The header key is sent under its fixed name and value, exactly as passed.
-// bhv: auth031
 func TestApiKeyAuthenticator_AnAPIKeySenderPutsItsKeyInTheFixedHeaderNameAndValueExactlyOnTheWire(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "X-Fixed-Key", "fixed-value-42", auth.ApiKeyLocationHeader)
@@ -464,7 +437,6 @@ func TestApiKeyAuthenticator_AnAPIKeySenderPutsItsKeyInTheFixedHeaderNameAndValu
 }
 
 // The session-cookie authenticator sends its key under the SESSION_ID cookie name.
-// bhv: auth032
 func TestSessionCookieAuthenticator_TheSessionCookieAuthenticatorSendsTheSESSIONIDCookieWithExactNameAndValue(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewSessionCookieAuthenticator("https://api.example.com", "cookie-key-1")
@@ -478,7 +450,6 @@ func TestSessionCookieAuthenticator_TheSessionCookieAuthenticatorSendsTheSESSION
 }
 
 // Printing an authenticator with any verb never reveals the key.
-// bhv: auth033
 func TestApiKeyAuthenticator_PrintingDumpingOrDebuggingAnAuthenticatorNeverRevealsItsSecret(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "X-API-Key", "s3cret-key-value", auth.ApiKeyLocationHeader)
@@ -490,7 +461,6 @@ func TestApiKeyAuthenticator_PrintingDumpingOrDebuggingAnAuthenticatorNeverRevea
 }
 
 // An empty or blank key is refused when the authenticator is built.
-// bhv: auth034
 func TestApiKeyAuthenticator_AnAPIKeyAuthenticatorRejectsAnEmptyOrBlankKeyAtConstruction(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"", " ", "\t\n"} {
@@ -502,7 +472,6 @@ func TestApiKeyAuthenticator_AnAPIKeyAuthenticatorRejectsAnEmptyOrBlankKeyAtCons
 }
 
 // A header value with a control or DEL character is refused rather than sent mangled.
-// bhv: auth035
 func TestApiKeyAuthenticator_AHeaderValueWithAControlOrNonASCIICharacterIsRejectedWithAnError(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"abc\x01def", "abc\x1bdef", "abc\x7fdef"} {
@@ -511,7 +480,6 @@ func TestApiKeyAuthenticator_AHeaderValueWithAControlOrNonASCIICharacterIsReject
 }
 
 // A key supplied through a provider function is obtained again for each request, whichever location the key is sent in.
-// bhv: auth005
 func TestApiKeyAuthenticator_AKeyFromAProviderFunctionIsObtainedAgainForEachRequest(t *testing.T) {
 	t.Parallel()
 	for _, location := range []auth.ApiKeyLocation{auth.ApiKeyLocationHeader, auth.ApiKeyLocationQuery, auth.ApiKeyLocationCookie} {
@@ -554,7 +522,6 @@ func TestApiKeyAuthenticator_AKeyFromAProviderFunctionIsObtainedAgainForEachRequ
 }
 
 // A key that a provider function returns is checked like a fixed key each time it is obtained: an unusable one is refused with ErrInvalidApiKey.
-// bhv: merged085
 func TestApiKeyAuthenticator_AKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUnusable(t *testing.T) {
 	t.Parallel()
 	for _, key := range []string{"", "   ", "abc\r\ndef", "kéy"} {
@@ -570,7 +537,6 @@ func TestApiKeyAuthenticator_AKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUn
 	}
 }
 
-// bhv: authsecret001
 func TestApiKeyAuthenticator_ACredentialGivenAsASecretIsSentAsItsPlainValueAndNeverPrinted(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewApiKeyAuthenticatorFromSecret("https://api.example.com", "api_key", secret.New{{secretTypeName}}("abc123"), auth.ApiKeyLocationQuery)
@@ -585,7 +551,6 @@ func TestApiKeyAuthenticator_ACredentialGivenAsASecretIsSentAsItsPlainValueAndNe
 	}
 }
 
-// bhv: merged170
 func TestApiKeyAuthenticator_AQueryKeyFromAProviderFunctionIsObtainedOncePerCall(t *testing.T) {
 	t.Parallel()
 	calls := 0
@@ -606,7 +571,6 @@ func TestApiKeyAuthenticator_AQueryKeyFromAProviderFunctionIsObtainedOncePerCall
 	}
 }
 
-// bhv: merged340
 func TestApiKeyAuthenticator_TwoAuthenticatorsWithEqualCredentialsAreNeverEqual(t *testing.T) {
 	t.Parallel()
 	a := mustApiKey(t, "https://api.example.com", "api_key", "abc123", auth.ApiKeyLocationQuery)

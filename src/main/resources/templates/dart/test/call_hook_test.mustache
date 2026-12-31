@@ -63,7 +63,7 @@ CallInfo _info() => CallInfo.of(
 
 void main() {
   group('chainCallHooks', () {
-    test('a later hook that refuses the call finishes the observers already started and the caller gets its error', tags: ['hooks025'], () {
+    test('a later hook that refuses the call finishes the observers already started and the caller gets its error', () {
       final log = <String>[];
       final outcomes = <CallOutcome>[];
       final refusal = StateError('refused');
@@ -93,7 +93,7 @@ void main() {
       expect(chainCallHooks(const []), isA<CallHook>());
     });
 
-    test('chained hooks start in order finish their observers in reverse and skip a no op hook', tags: ['hooks020'], () {
+    test('chained hooks start in order finish their observers in reverse and skip a no op hook', () {
       final log = <String>[];
       final hook = chainCallHooks([_Step('a', log), _Step('b', log), _Step('c', log)]);
 
@@ -124,7 +124,7 @@ void main() {
       );
     });
 
-    test('a failing observer does not stop the other observers from finishing', tags: ['merged069'], () {
+    test('a failing observer does not stop the other observers from finishing', () {
       final log = <String>[];
       final hook = chainCallHooks([_Step('a', log), _ThrowingStep(), _Step('b', log)]);
       final observer = hook.start(_info(), <String, String>{})!;
@@ -133,7 +133,7 @@ void main() {
       expect(log, equals(['start a', 'start b', 'finish b', 'finish a']));
     });
 
-    test('a hook sees the headers as edited by the hooks before it', tags: ['hooks024'], () {
+    test('a hook sees the headers as edited by the hooks before it', () {
       final reader = _Reader();
 
       chainCallHooks([_Setter('X-One', '1'), reader]).start(_info(), <String, String>{});
@@ -143,7 +143,7 @@ void main() {
   });
 
   group('LoggingCallHook', () {
-    test('the logging hook writes one debug record with the agreed fields', tags: ['logging001'], () {
+    test('the logging hook writes one debug record with the agreed fields', () {
       final records = _logged(logging.Level.FINE);
 
       expect(records.map((record) => record.level), equals([logging.Level.FINE]));
@@ -153,13 +153,13 @@ void main() {
       );
     });
 
-    test('no record of the logging hook holds a query string a header value or a credential', tags: ['logging002'], () {
+    test('no record of the logging hook holds a query string a header value or a credential', () {
       final text = _logged(logging.Level.ALL).map((record) => '${record.message} ${record.object}').join();
 
       expect(text, isNot(contains('hidden-value')));
     });
 
-    test('the logging hook writes one warning record for a retry', tags: ['logging003'], () {
+    test('the logging hook writes one warning record for a retry', () {
       final (logger, records) = _recordingLogger(logging.Level.FINE);
       final observer = LoggingCallHook(logger).start(_info(), <String, String>{});
 
@@ -185,7 +185,7 @@ void main() {
 
   group('chains of call hooks that observe nothing', () {
 
-    test('a chain of no hooks does nothing', tags: ['merged029'], () {
+    test('a chain of no hooks does nothing', () {
       final hook = chainCallHooks([]);
 
       expect(hook.start(_info(), <String, String>{}), isNull);
@@ -193,7 +193,7 @@ void main() {
   });
 
   group('a chain with one hook that observes nothing', () {
-    test('a call hook chain returns no observer when no hook returns one', tags: ['merged018'], () {
+    test('a call hook chain returns no observer when no hook returns one', () {
       final log = <String>[];
       final hook = chainCallHooks([_Step('a', log, observes: false)]);
 

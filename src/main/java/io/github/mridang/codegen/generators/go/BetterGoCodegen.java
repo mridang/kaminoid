@@ -97,17 +97,16 @@ public class BetterGoCodegen extends AbstractBetterCodegen {
     private static final Pattern WRAPPER_TYPE = Pattern.compile("\\bDateTime\\b");
 
     /**
-     * The behaviour id of the environment-failure test of each named scheme authenticator:
-     * authscheme004 to authscheme008 name the scheme, so each test carries one id in its `// bhv:` line.
+     * The case of the environment-failure test that names its variable, per scheme class.
      */
-    private static final Map<String, String> FAILS_NAMING_IDS = new HashMap<>();
+    private static final Map<String, String> FAILS_NAMING_CASES = new HashMap<>();
 
     static {
-        FAILS_NAMING_IDS.put("AdminBasicAuthenticator", "authscheme004");
-        FAILS_NAMING_IDS.put("ApiKeyHeaderAuthenticator", "authscheme005");
-        FAILS_NAMING_IDS.put("ApiKeyQueryAuthenticator", "authscheme006");
-        FAILS_NAMING_IDS.put("SessionCookieAuthenticator", "authscheme007");
-        FAILS_NAMING_IDS.put("SsoAuthAuthenticator", "authscheme008");
+        FAILS_NAMING_CASES.put("AdminBasicAuthenticator", "adminBasic");
+        FAILS_NAMING_CASES.put("ApiKeyHeaderAuthenticator", "apiKeyHeader");
+        FAILS_NAMING_CASES.put("ApiKeyQueryAuthenticator", "apiKeyQuery");
+        FAILS_NAMING_CASES.put("SessionCookieAuthenticator", "sessionCookie");
+        FAILS_NAMING_CASES.put("SsoAuthAuthenticator", "ssoAuth");
     }
 
 
@@ -919,34 +918,34 @@ public class BetterGoCodegen extends AbstractBetterCodegen {
             final Map<String, Object> ctx) {
         final Map<String, Object> entry = new HashMap<>();
         entry.put("className", spec.className());
-        /* D190: authscheme700 reads the metadata URL constant of the first scheme that declares one. */
+        /* D190: the metadata URL test reads the metadata URL constant of the first scheme that declares one. */
         entry.put(
                 "metadataUrlTest",
                 Boolean.TRUE.equals(ctx.get("hasOAuth2MetadataUrl"))
                         && claimFirstScheme("metadata_url", spec));
         entry.put("oauth2MetadataUrl", ctx.get("oauth2MetadataUrl"));
-        entry.put("failsNamingId", nullIfEmpty(FAILS_NAMING_IDS.getOrDefault((String) entry.get("className"), "")));
+        entry.put("failsNamingCase", nullIfEmpty(FAILS_NAMING_CASES.getOrDefault((String) entry.get("className"), "")));
         entry.put("failsNamingSchemeName", camelName(emptyVariableTestName(
-                FAILS_NAMING_IDS.getOrDefault((String) entry.get("className"), ""))));
+                FAILS_NAMING_CASES.getOrDefault((String) entry.get("className"), ""))));
         entry.put("package", spec.isOAuth() ? "oauth" : "auth");
         final boolean isBasic = spec.kind() == SchemeKind.BASIC;
         entry.put("isBasic", isBasic);
-        /* The basic-credential behaviours carry one behaviour id each, so only the
-         * first Basic scheme names its tests with them (one test per id). */
+        /* Each basic-credential behaviour is one named test, so only the first Basic scheme
+         * names its tests after them. */
         final boolean firstBasic = isBasic && schemeAuthTests.stream().noneMatch(e -> Boolean.TRUE.equals(e.get("isBasic")));
         entry.put("firstBasic", firstBasic);
-        /* The api-key behaviour ids name the first API-key scheme only, so one test name carries one id. */
+        /* Each API-key behaviour is one named test, so only the first API-key scheme names its tests after them. */
         entry.put(
                 "firstApiKey",
                 spec.kind() == SchemeKind.API_KEY
                         && schemeAuthTests.stream().noneMatch(e -> Boolean.TRUE.equals(e.get("firstApiKey"))));
-        /* authscheme001 names the first scheme that does not carry the basic id, so one
-         * test name never carries two behaviour ids. */
+        /* The scheme-independent env test names the first scheme that does not carry the basic case, so one
+         * scheme never owns both named tests. */
         entry.put(
                 "firstEnvScheme",
                 !firstBasic && schemeAuthTests.stream().noneMatch(e -> Boolean.TRUE.equals(e.get("firstEnvScheme"))));
-        /* The explicit-credential and reads-once behaviours carry one id each, so only the
-         * first Bearer and the first API-key scheme name their tests with those ids. */
+        /* The explicit-credential and reads-once behaviours are one named test each, so only the
+         * first Bearer and the first API-key scheme name their tests after them. */
         final boolean firstBearer = isBearer && schemeAuthTests.stream().noneMatch(e -> Boolean.TRUE.equals(e.get("firstBearer")));
         entry.put("firstBearer", firstBearer);
         final boolean isApiKey = spec.kind() == SchemeKind.API_KEY;
@@ -963,15 +962,15 @@ public class BetterGoCodegen extends AbstractBetterCodegen {
             vars.add(var);
         }
         entry.put("envVars", vars);
-        /* The environment-variable rejection carries one behaviour id per scheme kind: the four
-         * OAuth2 flows, the second bearer and the second API-key scheme. */
+        /* The environment-variable rejection is named per scheme kind: the four OAuth2 flows,
+         * the second bearer and the second API-key scheme. */
         final long bearersBefore = schemeAuthTests.stream().filter(e -> Boolean.TRUE.equals(e.get("isBearer"))).count();
         final long apiKeysBefore = schemeAuthTests.stream().filter(e -> Boolean.TRUE.equals(e.get("isApiKey"))).count();
         entry.put(
-                "failsId",
-                nullIfEmpty(failsNamingId(spec.baseClass(), isBearer && bearersBefore == 1, isApiKey && apiKeysBefore == 1)));
+                "failsCase",
+                nullIfEmpty(failsNamingCase(spec.baseClass(), isBearer && bearersBefore == 1, isApiKey && apiKeysBefore == 1)));
         entry.put("failsNamingName", camelName(emptyVariableTestName(
-                Objects.toString(entry.get("failsId"), ""))));
+                Objects.toString(entry.get("failsCase"), ""))));
         schemeAuthTests.add(entry);
     }
 
@@ -980,33 +979,33 @@ public class BetterGoCodegen extends AbstractBetterCodegen {
         return NamingConvention.PASCAL_CASE.apply(sentence.replace(' ', '_'));
     }
 
-    /** Null for an absent id, so the template's section tests a real id and not an empty string. */
-    private static @Nullable String nullIfEmpty(final String id) {
-        return id.isEmpty() ? null : id;
+    /** Null for an absent case, so the template's section tests a real case and not an empty string. */
+    private static @Nullable String nullIfEmpty(final String caseName) {
+        return caseName.isEmpty() ? null : caseName;
     }
 
-    /** The behaviour id that names a scheme's FailsNamingAVariableThatIsEmptyOrUnset test, or empty. */
-    private static String failsNamingId(final String baseClass, final boolean secondBearer, final boolean secondApiKey) {
+    /** The case that names a scheme's FailsNamingAVariableThatIsEmptyOrUnset test, or empty. */
+    private static String failsNamingCase(final String baseClass, final boolean secondBearer, final boolean secondApiKey) {
         switch (baseClass) {
             case "OAuth2ClientCredentialsAuthenticator" -> {
-                return "authscheme013";
+                return "clientCredentials";
             }
             case "OAuth2PasswordAuthenticator" -> {
-                return "authscheme014";
+                return "password";
             }
             case "OAuth2AuthorizationCodeAuthenticator" -> {
-                return "authscheme015";
+                return "authorizationCode";
             }
             case "OAuth2ImplicitAuthenticator" -> {
-                return "authscheme016";
+                return "implicit";
             }
             default -> {}
         }
         if (secondBearer) {
-            return "authscheme011";
+            return "secondBearer";
         }
         if (secondApiKey) {
-            return "authscheme012";
+            return "internalApiKey";
         }
         return "";
     }

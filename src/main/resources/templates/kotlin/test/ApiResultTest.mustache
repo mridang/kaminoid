@@ -5,13 +5,11 @@ package {{invokerPackage}}
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ApiResultTest {
 
     @Test
-    @Tag("results003")
     @DisplayName("exposes status code data raw body and headers")
     fun exposesStatusCodeDataRawBodyAndHeaders() {
         val result = ApiResult(
@@ -27,7 +25,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("results001")
     @DisplayName("an API result allows null data for an empty response")
     fun anApiResultAllowsNullDataForAnEmptyResponse() {
         val result = ApiResult<String>(
@@ -76,7 +73,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("serialization079")
     @DisplayName("copying a model with named changes returns a new instance with only those fields changed")
     fun copyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFieldsChanged() {
         val original = ApiResult(200, "x", "raw", ResponseHeaders.of(mapOf("h" to listOf("v"))))
@@ -88,7 +84,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("results002")
     @DisplayName("an API result exposes the response headers it was built with")
     fun anApiResultExposesTheResponseHeadersItWasBuiltWith() {
         val result = ApiResult(200, "x", "raw", ResponseHeaders.of(mapOf("X-Request-ID" to listOf("abc"))))
@@ -96,7 +91,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("results004")
     @DisplayName("an API result exposes the deserialized data")
     fun anApiResultExposesTheDeserializedData() {
         val result = ApiResult(200, 42, "42", ResponseHeaders.of(emptyMap()))
@@ -107,7 +101,6 @@ class ApiResultTest {
 
 
     @Test
-    @Tag("merged108")
     @DisplayName("an api result cannot be changed after it is built")
     fun anApiResultCannotBeChangedAfterItIsBuilt() {
         val result = ApiResult(200, "value", "\"value\"", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
@@ -117,7 +110,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("merged287")
     @DisplayName("the header collection matches names without regard to letter case")
     fun theHeaderCollectionMatchesNamesWithoutRegardToLetterCase() {
         val headers = ResponseHeaders.of(mapOf("X-Trace" to listOf("abc")))
@@ -127,7 +119,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("merged320")
     @DisplayName("the response headers give the first value of a header whatever the letter case of its name")
     fun theResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName() {
         val headers = ResponseHeaders.of(mapOf("Set-Cookie" to listOf("a=1", "b=2")))
@@ -136,7 +127,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("merged321")
     @DisplayName("the response headers list their names lower cased in the order they arrived")
     fun theResponseHeadersListTheirNamesLowerCasedInTheOrderTheyArrived() {
         val headers = ResponseHeaders.of(linkedMapOf("Content-Type" to listOf("text/plain"), "X-Trace" to listOf("abc")))
@@ -144,7 +134,6 @@ class ApiResultTest {
     }
 
     @Test
-    @Tag("merged322")
     @DisplayName("the response headers say whether they are empty and give a copy without the named headers")
     fun theResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders() {
         val headers = ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"), "X-Trace" to listOf("abc")))

@@ -1031,13 +1031,23 @@ class DefaultApiClient internal constructor(
          * the response is held open like a stream's instead of being read whole by Ktor. */
         val capped = !stream && transportOptions.maxResponseBytes != null
         if (!stream && !capped) {
-            return Hop(
+            val send: suspend () -> HttpResponse = {
                 httpClient.request(url) {
                     budget.applyTo(this)
                     configure()
-                },
-                null,
-            )
+                }
+            }
+            /* D232: the engine times a buffered hop in real time, so a clock that keeps its own
+             * deadlines also bounds it here. */
+            val remaining = if (clock is DeadlineClock) budget.remainingMillis() else null
+            val response =
+                if (remaining == null || remaining <= 0) {
+                    send()
+                } else {
+                    withClockDeadline(clock, remaining.milliseconds, send)
+                        ?: throw budget.responseExpired(java.util.concurrent.TimeoutException("no complete response"))
+                }
+            return Hop(response, null)
         }
         val ready = kotlinx.coroutines.CompletableDeferred<HttpResponse>()
         val release = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -1577,6 +1587,13 @@ internal class TimeoutBudget(private val clock: Clock, private val timeoutMillis
     fun expired(cause: Throwable): NetworkTimeoutException =
         NetworkTimeoutException(
             "Request timed out: no response headers within the $timeoutMillis ms timeout",
+            java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },
+        )
+
+    /** The error of an end-to-end timeout that ran out before a buffered response was complete. */
+    fun responseExpired(cause: Throwable): NetworkTimeoutException =
+        NetworkTimeoutException(
+            "Request timed out: no complete response within the $timeoutMillis ms timeout",
             java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },
         )
 

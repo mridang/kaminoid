@@ -58,7 +58,6 @@ template dart/client.mustache
 template dart/clock.mustache
 template dart/configuration.mustache
 template dart/constraint_validator.mustache
-template dart/dart_test.mustache
 template dart/default_api_client.mustache
 template dart/default_api_client_io.mustache
 template dart/default_api_client_web.mustache

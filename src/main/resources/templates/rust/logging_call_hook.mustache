@@ -352,7 +352,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: logging001 */
     fn the_logging_hook_writes_one_debug_record_with_the_agreed_fields() {
         let records = logged(Level::Debug);
 
@@ -363,13 +362,11 @@ mod tests {
     }
 
     #[test]
-    /* bhv: logging002 */
     fn no_record_of_the_logging_hook_holds_a_query_string_a_header_value_or_a_credential() {
         assert!(!format!("{:?}", logged(Level::Trace)).contains("hidden-value"));
     }
 
     #[test]
-    /* bhv: logging003 */
     fn the_logging_hook_writes_one_warning_record_for_a_retry() {
         let logger = recording(Level::Debug);
         let mut observer = LoggingCallHook::with_logger(logger.clone())

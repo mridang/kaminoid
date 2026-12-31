@@ -448,7 +448,7 @@ let modelClassRegistry: ReadonlySet<unknown> | undefined;
  * `__propertyNames`). A plain object whose keys are all among them is a
  * request-body literal shaped like a model, and keeps the order the caller
  * wrote; any other plain object is a map, written with its keys in ascending
- * order (serialization012).
+ * order.
  */
 let globalPropertyNames: ReadonlySet<string> | undefined;
 
@@ -1519,7 +1519,7 @@ export class ObjectSerializer {
         }
         /**
          * Map keys are written in ascending order, so equal data always gives
-         * identical output (serialization012). A plain object whose keys are all
+         * identical output. A plain object whose keys are all
          * model property names is a request-body literal shaped like a model and
          * keeps its order, unless a model holds it: there it is a map. The merged
          * fields of an anyOf keep their order everywhere.
@@ -1918,6 +1918,12 @@ export class ObjectSerializer {
         }
       }
 
+      /* A model is a JSON object: a string, number, boolean or array given for one is the wrong type. */
+      if (typeof json !== 'object' || Array.isArray(json)) {
+        throw new TypeError(
+          `Expected a JSON object for ${cls.name} but received ${Array.isArray(json) ? 'array' : typeof json}`
+        );
+      }
       const instance = readTree(json, () => plainToInstance(cls, json, { excludeExtraneousValues: true }));
       /**
        * Gap S: validate the plain-instance so the model's primitive-type
