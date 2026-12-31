@@ -36,6 +36,11 @@ interface PythonSpec extends LanguageSpec, DockerImageSpec {
      * docs target needs. Installed once with the shared container, with
      * retries because the package mirror is flaky on CI runners. */
     return List.of(
+        /* pip runs as root here and turns its cache off ("The cache has been disabled")
+         * when the cache folder is not owned by root. The mounted folder belongs to the
+         * runner user, and a restored cache is extracted as that user too, so it is handed
+         * to root before pip runs. */
+        "mkdir -p /root/.cache/python/pip && chown -R root:root /root/.cache/python/pip",
         "for i in 1 2 3 4 5; do apk add --update-cache make && break;"
             + " echo \"apk attempt $i failed; retrying\" >&2; sleep 3; done;"
             + " command -v make > /dev/null || { echo \"make missing after retries\" >&2; exit 1; }",

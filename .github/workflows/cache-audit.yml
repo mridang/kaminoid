@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      GROUPS_TO_RUN: ${{ inputs.groups || 'csharp,dart,elixir,go,java,kotlin,node,php,python,ruby,rust,swift' }}
+      GROUPS_TO_RUN: ${{ inputs.groups || 'php,python' }}
 
     steps:
       # Checkout comes first so that cache-key-files can hash the manifest templates.

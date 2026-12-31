@@ -47,10 +47,20 @@ interface PhpSpec extends LanguageSpec, DockerImageSpec {
          * Content-Encodings with; installing them lets the brotli and zstd
          * decompression tests run instead of skipping. `yes ''` accepts the
          * default (bundled library) answer to each extension's prompt. */
-        "for i in 1 2 3 4 5; do apk add --update-cache $PHPIZE_DEPS"
+        /* The compiled extensions are kept in the cache volume, in a folder named after the
+         * PHP extension directory (which carries the PHP API number). A later run copies them
+         * back and enables them, so pecl, the compiler packages and the network are only
+         * needed on the first run for a given PHP build. */
+        "d=$(php-config --extension-dir); c=/root/.cache/php/ext/$(basename $d);"
+            + " if [ -f $c/pcov.so ] && [ -f $c/brotli.so ] && [ -f $c/zstd.so ]; then"
+            + " cp $c/pcov.so $c/brotli.so $c/zstd.so $d/ && docker-php-ext-enable pcov brotli zstd;"
+            + " else"
+            + " for i in 1 2 3 4 5; do apk add --update-cache $PHPIZE_DEPS"
             + " && (yes '' | pecl install pcov brotli zstd)"
             + " && docker-php-ext-enable pcov brotli zstd && break;"
             + " echo \"pecl setup attempt $i failed; retrying\" >&2; sleep 3; done;"
+            + " mkdir -p $c && cp $d/pcov.so $d/brotli.so $d/zstd.so $c/ 2> /dev/null || true;"
+            + " fi;"
             + " for ext in pcov brotli zstd; do php -m | grep -qi \"^$ext$\""
             + " || { echo \"$ext missing after retries\" >&2; exit 1; }; done",
         /* The docs spec runs phpDocumentor, pinned to v3.10.0 and checked against the SHA-256
