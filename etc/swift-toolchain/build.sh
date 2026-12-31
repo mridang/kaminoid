@@ -20,7 +20,7 @@
 # It only deletes parts of the release and adds clang-shim. Nothing in it is specific to the generated SDKs.
 set -euo pipefail
 
-profile=core; out=/opt/swift-slim; version=6.2.4; tarball=""; docs=0; lean=0; distro=ubuntu2204; arch="$(uname -m)"
+profile=core; out=/opt/miniswift; version=6.2.4; tarball=""; docs=0; lean=0; distro=ubuntu2204; arch="$(uname -m)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --profile) profile=$2; shift 2;;
@@ -59,9 +59,11 @@ u="$out/usr"
 [ -x "$u/bin/swift-frontend" ] || { echo "not a Swift toolchain: $tarball" >&2; exit 1; }
 
 # Developer tooling: IDE server, debugger, documentation, wasm runner, tools nothing here calls.
+# (llvm-ar stays: Swift 6.4's build engine runs it to make static libraries. A host that has its own llvm-ar hides
+# the mistake of removing it, which is how it was missed; test in a clean container.)
 if [ "$docs" = 1 ]; then keep_docs="docc swift-symbolgraph-extract"; else keep_docs=""; fi
 for f in sourcekit-lsp lldb-server clangd docc swift-build-sdk-interfaces wasmkit lldb-dap lldb \
-         llvm-objdump llvm-symbolizer swift-help plutil swift-demangle llvm-ar llvm-ranlib \
+         llvm-objdump llvm-symbolizer swift-help plutil swift-demangle \
          swift-api-digester swift-symbolgraph-extract swift-synthesize-interface swift-cache-tool \
          swift-legacy-driver swiftc-legacy-driver swift-experimental-sdk lldb-argdumper repl_swift; do
   case " $keep_docs " in *" $f "*) continue;; esac

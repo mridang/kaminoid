@@ -87,8 +87,8 @@ jobs:
         run: ./smoke.sh /nonexistent
       - name: Removal leaves nothing behind
         run: |
-          apt-get purge -y swift-slim-clang swift-slim-docs swift-slim swift-slim-format swift-slim-runtime
-          test ! -e /usr/lib/swift-slim
+          apt-get purge -y miniswift-clang miniswift-docs miniswift miniswift-format miniswift-runtime
+          test ! -e /usr/lib/miniswift
 
   test-rpm:
     needs: build
@@ -111,8 +111,8 @@ jobs:
         run: ./smoke.sh /nonexistent
       - name: Removal leaves nothing behind
         run: |
-          rpm -e swift-slim-clang swift-slim-docs swift-slim swift-slim-format swift-slim-runtime
-          test ! -e /usr/lib/swift-slim
+          rpm -e miniswift-clang miniswift-docs miniswift miniswift-format miniswift-runtime
+          test ! -e /usr/lib/miniswift
 
   test-archlinux:
     needs: build
@@ -135,8 +135,8 @@ jobs:
         run: ./smoke.sh /nonexistent
       - name: Removal leaves nothing behind
         run: |
-          pacman -Rns --noconfirm swift-slim-clang swift-slim-docs swift-slim swift-slim-format swift-slim-runtime
-          test ! -e /usr/lib/swift-slim
+          pacman -Rns --noconfirm miniswift-clang miniswift-docs miniswift miniswift-format miniswift-runtime
+          test ! -e /usr/lib/miniswift
 
   test-nix:
     needs: build
@@ -152,9 +152,45 @@ jobs:
           nix-build nix -A toolchainWithDocs -I nixpkgs=https://releases.nixos.org/nixos/25.05/nixos-25.05.813814.ac62194c3917/nixexprs.tar.xz -o result
           ./smoke.sh "$(readlink -f result)"
 
+  # The honest test: a clean container has none of the tools a development machine happens to carry (llvm-ar and zip
+  # were both missed on one until this job existed).
+  images:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: packages }
+      - name: Build the images for this runner's architecture
+        run: ./docker/build-images.sh --packages packages/deb --platforms "linux/$(dpkg --print-architecture)"
+      - name: Smoke test inside the toolchain image
+        run: docker run --rm -v "$PWD":/mini:ro miniswift:latest bash -c 'cd /tmp && /mini/smoke.sh /nonexistent'
+      - name: The format image lints and has no compiler
+        run: docker run --rm miniswift:format sh -c 'swift-format --version && ! command -v swiftc'
+
+  publish-images:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [images]
+    runs-on: ubuntu-24.04
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: packages }
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Build and push both architectures
+        run: ./docker/build-images.sh --packages packages/deb --platforms linux/amd64,linux/arm64 --name "ghcr.io/${GITHUB_REPOSITORY_OWNER}/miniswift" --push
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test-deb, test-rpm, test-archlinux, test-nix]
+    needs: [test-deb, test-rpm, test-archlinux, test-nix, images]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

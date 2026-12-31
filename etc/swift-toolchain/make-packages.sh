@@ -7,13 +7,13 @@
 #   rpm  UBI 9 tarball        (glibc 2.34): RHEL, Rocky, Alma 9 and newer, Fedora, Amazon Linux 2023
 #   archlinux  the Ubuntu 22.04 tarball (glibc 2.35; Arch is newer), as a pacman package. NOT RUN ON ARCH: see README.
 #
-# Packages (all install under /usr/lib/swift-slim/usr, the layout of the official toolchain; /usr/bin gets links for
+# Packages (all install under /usr/lib/miniswift/usr, the layout of the official toolchain; /usr/bin gets links for
 # tools with unique names):
-#   swift-slim-runtime  Swift standard library, Foundation, ICU
-#   swift-slim-format   swift-format
-#   swift-slim          compiler, SwiftPM, Testing, coverage, gcc-based clang shim
-#   swift-slim-docs     DocC
-#   swift-slim-clang    the real clang, for packages with C or C++ dependencies
+#   miniswift-runtime  Swift standard library, Foundation, ICU
+#   miniswift-format   swift-format
+#   miniswift          compiler, SwiftPM, Testing, coverage, gcc-based clang shim
+#   miniswift-docs     DocC
+#   miniswift-clang    the real clang, for packages with C or C++ dependencies
 #
 # No package has a maintainer script: installing and removing only adds and removes files.
 set -euo pipefail
@@ -29,7 +29,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; mkdir -p "$out"; out="$(cd "$out" && pwd)
 [ -n "$cache" ] || cache="$(mktemp -d)"; mkdir -p "$cache"
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 # The official layout is <root>/usr/bin, <root>/usr/lib ...; SwiftPM from Swift 6.3 finds its own libraries by it.
-dest=/usr/lib/swift-slim/usr; rel=1
+dest=/usr/lib/miniswift/usr; rel=1
 # Fixed file times: without this nfpm gives symlinks a date in 2042. Default to the commit time of this directory.
 if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then SOURCE_DATE_EPOCH="$(git -C "$here" log -1 --format=%ct -- . 2>/dev/null || true)"; [ -n "$SOURCE_DATE_EPOCH" ] || SOURCE_DATE_EPOCH=1700000000; fi
 export SOURCE_DATE_EPOCH
@@ -67,25 +67,25 @@ check_system_libs() { # tree arch(x86_64|aarch64)
 # dependencies per format
 dep_runtime_deb='libc6 (>= 2.35), libstdc++6, libgcc-s1, zlib1g, libcurl4 | libcurl4t64, libxml2, libsqlite3-0, libncurses6, libtinfo6, libuuid1, tzdata'
 dep_runtime_rpm='glibc >= 2.34, libstdc++, libgcc, zlib, libcurl, libxml2, sqlite-libs, ncurses-libs, libuuid, tzdata'
-dep_compiler_deb='gcc, binutils, libc6-dev, libstdc++-11-dev | libstdc++-12-dev | libstdc++-13-dev | libstdc++-14-dev | libstdc++-15-dev, git'
-dep_compiler_rpm='gcc, binutils, glibc-devel, libstdc++-devel, git'
+dep_compiler_deb='gcc, g++, binutils, zip, unzip, zlib1g-dev, libc6-dev, git'
+dep_compiler_rpm='gcc, gcc-c++, binutils, zip, unzip, zlib-devel, glibc-devel, git'
 dep_runtime_arch='glibc, gcc-libs, zlib, curl, libxml2-legacy, sqlite, ncurses, util-linux-libs, tzdata'
-dep_compiler_arch='gcc, binutils, git'
+dep_compiler_arch='gcc, binutils, zip, unzip, git'
 
 write_nfpm() { # fmt pkgname arch stage description links...
   local fmt=$1 name=$2 arch=$3 stage=$4 desc=$5; shift 5
   local pin_deb="(= ${version}-${rel})" pin_rpm="= ${version}-${rel}" rt_deb rt_rpm cp_deb cp_rpm
   local deb_deps="" rpm_deps="" arch_deps="" pin_arch="=${version}-${rel}"
   case "$name" in
-    swift-slim-runtime) deb_deps="$dep_runtime_deb"; rpm_deps="$dep_runtime_rpm"; arch_deps="$dep_runtime_arch";;
-    swift-slim-format) deb_deps="swift-slim-runtime $pin_deb"; rpm_deps="swift-slim-runtime $pin_rpm"; arch_deps="swift-slim-runtime$pin_arch";;
-    swift-slim) deb_deps="swift-slim-runtime $pin_deb, swift-slim-format $pin_deb, $dep_compiler_deb"; rpm_deps="swift-slim-runtime $pin_rpm, swift-slim-format $pin_rpm, $dep_compiler_rpm"; arch_deps="swift-slim-runtime$pin_arch, swift-slim-format$pin_arch, $dep_compiler_arch";;
-    swift-slim-docs|swift-slim-clang) deb_deps="swift-slim $pin_deb"; rpm_deps="swift-slim $pin_rpm"; arch_deps="swift-slim$pin_arch";;
+    miniswift-runtime) deb_deps="$dep_runtime_deb"; rpm_deps="$dep_runtime_rpm"; arch_deps="$dep_runtime_arch";;
+    miniswift-format) deb_deps="miniswift-runtime $pin_deb"; rpm_deps="miniswift-runtime $pin_rpm"; arch_deps="miniswift-runtime$pin_arch";;
+    miniswift) deb_deps="miniswift-runtime $pin_deb, miniswift-format $pin_deb, $dep_compiler_deb"; rpm_deps="miniswift-runtime $pin_rpm, miniswift-format $pin_rpm, $dep_compiler_rpm"; arch_deps="miniswift-runtime$pin_arch, miniswift-format$pin_arch, $dep_compiler_arch";;
+    miniswift-docs|miniswift-clang) deb_deps="miniswift $pin_deb"; rpm_deps="miniswift $pin_rpm"; arch_deps="miniswift$pin_arch";;
   esac
   local f="$work/$name-$arch-$fmt.yaml"
   {
     echo "name: $name"; echo "arch: $arch"; echo "platform: linux"; echo "version: $version"; echo "release: \"$rel\""
-    echo "section: devel"; echo "priority: optional"; echo "maintainer: Swift slim packaging <noreply@example.invalid>"
+    echo "section: devel"; echo "priority: optional"; echo "maintainer: miniswift packaging <noreply@example.invalid>"
     echo "description: |"; echo "  $desc"
     echo "homepage: https://www.swift.org"; echo "license: Apache-2.0"
     echo "overrides:"
@@ -94,10 +94,10 @@ write_nfpm() { # fmt pkgname arch stage description links...
     echo "  archlinux:"; echo "    depends:"; echo "$arch_deps" | tr ',' '\n' | sed 's/^ *//' | sed 's/^/      - "/; s/$/"/'
     echo "deb:"; echo "  compression: xz"; echo "rpm:"; echo "  compression: xz"
     echo "contents:"
-    # rpm only removes directories that the package declares; without this /usr/lib/swift-slim stays behind
-    echo "  - dst: /usr/lib/swift-slim"; echo "    type: dir"
+    # rpm only removes directories that the package declares; without this /usr/lib/miniswift stays behind
+    echo "  - dst: /usr/lib/miniswift"; echo "    type: dir"
     echo "  - src: $stage/"; echo "    dst: $dest"; echo "    type: tree"
-    for l in "$@"; do echo "  - src: ../lib/swift-slim/usr/bin/$l"; echo "    dst: /usr/bin/$l"; echo "    type: symlink"; done
+    for l in "$@"; do echo "  - src: ../lib/miniswift/usr/bin/$l"; echo "    dst: /usr/bin/$l"; echo "    type: symlink"; done
   } > "$f"
   echo "$f"
 }
@@ -131,11 +131,11 @@ for arch in ${arches//,/ }; do
       [ "$(distro_for "$fmt")" = "$distro" ] || continue
       mkdir -p "$out/$fmt"
       emit() { "$nfpm" package --config "$1" --packager "$fmt" --target "$out/$fmt/" > /dev/null; }
-      emit "$(write_nfpm "$fmt" swift-slim-runtime "$arch" "$s_rt" "Swift runtime libraries (standard library, Foundation, ICU)")"
-      emit "$(write_nfpm "$fmt" swift-slim-format "$arch" "$s_fm" "swift-format from the Swift $version release" swift-format)"
-      emit "$(write_nfpm "$fmt" swift-slim "$arch" "$s_cc" "Swift $version compiler, SwiftPM and test runner without IDE tooling" swift swiftc swift-build swift-test swift-run swift-package)"
-      emit "$(write_nfpm "$fmt" swift-slim-docs "$arch" "$s_dc" "DocC for the slim Swift toolchain" docc)"
-      emit "$(write_nfpm "$fmt" swift-slim-clang "$arch" "$s_cl" "clang for the slim Swift toolchain (C and C++ package dependencies)")"
+      emit "$(write_nfpm "$fmt" miniswift-runtime "$arch" "$s_rt" "Swift runtime libraries (standard library, Foundation, ICU)")"
+      emit "$(write_nfpm "$fmt" miniswift-format "$arch" "$s_fm" "swift-format from the Swift $version release" swift-format)"
+      emit "$(write_nfpm "$fmt" miniswift "$arch" "$s_cc" "Swift $version compiler, SwiftPM and test runner without IDE tooling" swift swiftc swift-build swift-test swift-run swift-package)"
+      emit "$(write_nfpm "$fmt" miniswift-docs "$arch" "$s_dc" "DocC for the slim Swift toolchain" docc)"
+      emit "$(write_nfpm "$fmt" miniswift-clang "$arch" "$s_cl" "clang for the slim Swift toolchain (C and C++ package dependencies)")"
     done
     rm -rf "$tree" "$work"/stage-*-"$id"
   done

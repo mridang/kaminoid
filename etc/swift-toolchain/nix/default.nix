@@ -14,7 +14,7 @@ let
   arch = {
     x86_64-linux = "x86_64";
     aarch64-linux = "aarch64";
-  }.${stdenv.hostPlatform.system} or (throw "swift-slim supports x86_64-linux and aarch64-linux, not ${stdenv.hostPlatform.system}");
+  }.${stdenv.hostPlatform.system} or (throw "miniswift supports x86_64-linux and aarch64-linux, not ${stdenv.hostPlatform.system}");
   tarball = versions.tarballs.ubuntu2204.${arch};
 
   src = pkgs.fetchurl {
@@ -23,7 +23,7 @@ let
   };
 
   # build.sh and the shim, copied into the store so that the build does not depend on the checkout
-  scripts = pkgs.runCommandLocal "swift-slim-scripts" { } ''
+  scripts = pkgs.runCommandLocal "miniswift-scripts" { } ''
     mkdir -p $out
     cp ${../build.sh} $out/build.sh
     cp ${../clang-shim} $out/clang-shim
@@ -66,8 +66,8 @@ let
       for t in swift-package swift-driver; do
         wrapProgram $out/usr/bin/$t \
           --prefix PATH : ${lib.makeBinPath [ stdenv.cc pkgs.binutils pkgs.git ]} \
-          --set-default SWIFT_SLIM_CC ${stdenv.cc}/bin/gcc \
-          --set-default SWIFT_SLIM_CXX ${stdenv.cc}/bin/g++
+          --set-default MINISWIFT_CC ${stdenv.cc}/bin/gcc \
+          --set-default MINISWIFT_CXX ${stdenv.cc}/bin/g++
       done
     '';
 
@@ -82,8 +82,8 @@ let
   };
 in
 {
-  format = mk { pname = "swift-slim-format"; profile = "format"; description = "swift-format from the official Swift release"; };
-  toolchain = mk { pname = "swift-slim"; profile = "core"; description = "Pruned official Swift toolchain: build, test, format, publish"; };
-  toolchainWithDocs = mk { pname = "swift-slim-docs"; profile = "core"; docs = true; description = "Pruned official Swift toolchain with DocC"; };
-  toolchainWithClang = mk { pname = "swift-slim-clang"; profile = "full"; docs = true; description = "Pruned official Swift toolchain with DocC and the real clang"; };
+  format = mk { pname = "miniswift-format"; profile = "format"; description = "swift-format from the official Swift release"; };
+  toolchain = mk { pname = "miniswift"; profile = "core"; description = "Pruned official Swift toolchain: build, test, format, publish"; };
+  toolchainWithDocs = mk { pname = "miniswift-docs"; profile = "core"; docs = true; description = "Pruned official Swift toolchain with DocC"; };
+  toolchainWithClang = mk { pname = "miniswift-clang"; profile = "full"; docs = true; description = "Pruned official Swift toolchain with DocC and the real clang"; };
 }

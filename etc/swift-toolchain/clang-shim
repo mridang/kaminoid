@@ -2,11 +2,11 @@
 # SwiftPM and swiftc call `clang` to link and to compile C targets. This one file is installed as `clang`
 # (and `clang++`, a symlink to it) by the compiler package.
 #
-# * When the real compiler is installed next to it (the swift-slim-clang package ships bin/clang-<llvm version>), it runs that.
+# * When the real compiler is installed next to it (the miniswift-clang package ships bin/clang-<llvm version>), it runs that.
 #   Installing or removing that package therefore needs no maintainer script and leaves nothing behind.
 # * Otherwise it hands the work to the system gcc, dropping the flags only clang understands, so the toolchain
 #   does not need its own 137 MB clang. gcc cannot compile C that relies on clang semantics (swift-nio's
-#   CNIOAtomics does); such a package needs swift-slim-clang.
+#   CNIOAtomics does); such a package needs miniswift-clang.
 dir="$(dirname "$(readlink -f "$0")")"
 name="$(basename "$0")"
 
@@ -24,8 +24,8 @@ cleanup() { [ -z "$tmpfiles" ] || rm -f $tmpfiles; }
 trap cleanup EXIT INT TERM
 
 have_gold=0; command -v ld.gold >/dev/null 2>&1 && have_gold=1
-# SWIFT_SLIM_CC / SWIFT_SLIM_CXX choose the compilers (the Nix package sets them); the default is the system gcc.
-cc="${SWIFT_SLIM_CC:-gcc}"; [ "$name" = clang++ ] && cc="${SWIFT_SLIM_CXX:-g++}"
+# MINISWIFT_CC / MINISWIFT_CXX choose the compilers (the Nix package sets them); the default is the system gcc.
+cc="${MINISWIFT_CC:-gcc}"; [ "$name" = clang++ ] && cc="${MINISWIFT_CXX:-g++}"
 
 skip=0; orig=$#
 for a in "$@"; do
