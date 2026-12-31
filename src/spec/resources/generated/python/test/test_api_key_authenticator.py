@@ -14,6 +14,7 @@ import pytest
 from petstore_client.auth.api_key_authenticator import ApiKeyAuthenticator
 from petstore_client.auth.api_key_location import ApiKeyLocation
 from petstore_client.auth.basic_authenticator import BasicAuthenticator
+from petstore_client.secret_string import SecretString
 
 
 class TestApiKeyAuthenticator:
@@ -27,6 +28,18 @@ class TestApiKeyAuthenticator:
             location=ApiKeyLocation.HEADER,
         )
         assert auth.get_auth_headers() == {"X-API-Key": "abc123"}
+
+    def test_a_credential_given_as_a_secret_is_sent_plain_and_never_printed(
+        self,
+    ) -> None:
+        auth = ApiKeyAuthenticator(
+            host="https://api.example.com",
+            key_param_name="X-API-Key",
+            api_key=SecretString("abc123"),
+            location=ApiKeyLocation.HEADER,
+        )
+        assert auth.get_auth_headers()["X-API-Key"] == "abc123"
+        assert "abc123" not in repr(auth)
 
     def test_an_api_key_configured_for_one_location_is_never_sent_at_another_location(
         self,
@@ -264,12 +277,23 @@ class TestApiKeyRedactedRepr:
         auth = ApiKeyAuthenticator(
             host="https://api.example.com",
             key_param_name="X-API-Key",
-            api_key="abc123",
+            api_key="top-secret-api-key",
             location=ApiKeyLocation.HEADER,
         )
 
-        assert "abc123" not in str(auth)
-        assert "abc123" not in repr(auth)
+        assert "top-secret-api-key" not in str(auth)
+        assert "top-secret-api-key" not in repr(auth)
+        assert "top-secret-api-key" not in f"{auth}"
+
+        from petstore_client.auth.api_key_header_authenticator import (
+            ApiKeyHeaderAuthenticator,
+        )
+
+        header_auth = ApiKeyHeaderAuthenticator(
+            "https://api.example.com", "top-secret-value-42"
+        )
+        for text in (repr(header_auth), str(header_auth), f"{header_auth}"):
+            assert "top-secret-value-42" not in text
 
     def test_the_redacted_repr_shows_the_non_secret_fields_and_masks_the_key(
         self,
@@ -356,7 +380,25 @@ def _api_key_wrapper(module: str, name: str) -> Any:
 
 
 class TestApiKeySchemeWrappers:
-    def test_an_explicit_api_key_wins_over_the_environment_variable_and_a_key_provider_can_supply_the_key(
+    def test_an_api_key_header_authenticator_reads_a_non_empty_value_from_its_own_environment_variable(
+        self, environment: Any
+    ) -> None:
+        wrapper = _api_key_wrapper(
+            "api_key_header_authenticator", "ApiKeyHeaderAuthenticator"
+        )
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", "from-environment"
+        )
+
+        assert wrapper("https://api.example.com").get_auth_headers() == {
+            "X-API-Key": "from-environment"
+        }
+
+        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", "")
+        with pytest.raises(ValueError):
+            wrapper("https://api.example.com")
+
+    def test_an_explicit_api_key_wins_over_the_environment_and_a_provider_supplies_the_key(
         self, environment: Any
     ) -> None:
         environment.set(
@@ -396,17 +438,6 @@ class TestApiKeySchemeWrappers:
         assert emitted.pop(where) == {key_name: "abc123"}
         assert all(value == {} for value in emitted.values())
         assert auth.get_host() == "https://api.example.com"
-
-    def test_generated_scheme_wrappers_emit_their_key_at_their_declared_location_only(
-        self,
-    ) -> None:
-        auth = _api_key_wrapper(
-            "api_key_query_authenticator", "ApiKeyQueryAuthenticator"
-        )("https://api.example.com", "k1")
-
-        assert auth.get_query_params() == {"api_key": "k1"}
-        assert auth.get_auth_headers() == {}
-        assert auth.get_cookie_params() == {}
 
     @pytest.mark.parametrize(("module", "name", "key_name", "where"), _API_KEY_WRAPPERS)
     def test_wrappers_reject_an_empty_key_at_construction(
@@ -497,19 +528,21 @@ class TestApiKeyBehaviours:
             {"name": "key-2"},
         ]
 
-    def test_a_key_that_a_provider_function_returns_is_refused_when_it_is_unusable(
-        self,
-    ) -> None:
+    def test_supplying_both_an_api_key_and_an_api_key_provider_is_refused(self) -> None:
         with pytest.raises(
             ValueError, match="Pass either api_key or api_key_provider, not both"
         ):
             ApiKeyAuthenticator(
                 "https://api.example.com",
-                "X-Key",
-                "k",
+                "X-API-Key",
+                "a",
                 ApiKeyLocation.HEADER,
-                api_key_provider=lambda: "live",
+                api_key_provider=lambda: "b",
             )
+
+    def test_a_key_that_a_provider_function_returns_is_refused_when_it_is_unusable(
+        self,
+    ) -> None:
         with pytest.raises(
             ValueError, match="API key value for 'X-Key' must not be empty"
         ):

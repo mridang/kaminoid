@@ -210,7 +210,7 @@ final class ConstraintValidator
     /** Refuse a number below a limit; the arguments are those of {@see multipleOf()}. */
     public static function minimum(int|float|null $value, int|float $limit, string $path, string $rule): void
     {
-        if ($value !== null && $value < $limit) {
+        if ($value !== null && (is_nan($value) || $value < $limit)) {
             self::refuse($path, $rule);
         }
     }
@@ -218,7 +218,7 @@ final class ConstraintValidator
     /** Refuse a number above a limit; the arguments are those of {@see multipleOf()}. */
     public static function maximum(int|float|null $value, int|float $limit, string $path, string $rule): void
     {
-        if ($value !== null && $value > $limit) {
+        if ($value !== null && (is_nan($value) || $value > $limit)) {
             self::refuse($path, $rule);
         }
     }
@@ -226,7 +226,7 @@ final class ConstraintValidator
     /** Refuse a number at or below a limit; the arguments are those of {@see multipleOf()}. */
     public static function exclusiveMinimum(int|float|null $value, int|float $limit, string $path, string $rule): void
     {
-        if ($value !== null && $value <= $limit) {
+        if ($value !== null && (is_nan($value) || $value <= $limit)) {
             self::refuse($path, $rule);
         }
     }
@@ -234,7 +234,7 @@ final class ConstraintValidator
     /** Refuse a number at or above a limit; the arguments are those of {@see multipleOf()}. */
     public static function exclusiveMaximum(int|float|null $value, int|float $limit, string $path, string $rule): void
     {
-        if ($value !== null && $value >= $limit) {
+        if ($value !== null && (is_nan($value) || $value >= $limit)) {
             self::refuse($path, $rule);
         }
     }

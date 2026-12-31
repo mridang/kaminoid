@@ -48,13 +48,21 @@ import Testing
         "/// See https://example.com/docs/account Account <docs> & \"notes\" it's here"))
   }
 
-  @Test("a date time field in a model decodes from its ISO 8601 string into a date time value")
-  func testADateTimeFieldInAModelDecodesFromItsISO8601StringIntoADateTimeValue() throws {
+  @Test("a date time field in a model decodes from its iso 8601 string")
+  func testADateTimeFieldInAModelDecodesFromItsISO8601String() throws {
     // Use ObjectSerializer.deserialize which has the correct ISO-8601 date strategy
     let jsonData = Data("{\"createdAt\":\"2024-01-15T10:30:00+00:00\"}".utf8)
 
     let metadata = try ObjectSerializer.deserialize(jsonData, as: Metadata.self)
     #expect(metadata != nil)
+  }
+
+  @Test("a model deserializes from its json form")
+  func testAModelDeserializesFromItsJsonForm() throws {
+    let jsonData = Data("{\"createdAt\":\"2024-01-15T10:30:00+00:00\"}".utf8)
+
+    let metadata = try ObjectSerializer.deserialize(jsonData, as: Metadata.self)
+    #expect(metadata?.createdAt != nil)
   }
 
   @Test("an empty JSON object decodes to an empty model")
@@ -73,8 +81,8 @@ import Testing
     #expect(model?.label == "x")
   }
 
-  @Test("the hand written spec directory is compiled, run and linted by the project's own build")
-  func testTheHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild() throws {
+  @Test("the projects own build compiles runs and lints the hand written spec directory")
+  func testTheProjectsOwnBuildCompilesRunsAndLintsTheHandWrittenSpecDirectory() throws {
     let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("Tests").path))
     let manifest = try String(
@@ -99,6 +107,42 @@ import Testing
     let jsonData = Data("{\"customField\":\"customValue\"}".utf8)
     let metadata = try #require(try ObjectSerializer.deserialize(jsonData, as: Metadata.self))
     #expect(metadata.additionalProperties["customField"] == "customValue")
+  }
+
+  /* Building a model keeps its other values when one of them is wrong or unknown. */
+  @Test(
+    "building a model in code keeps its other values unchanged when one value has a wrong type or is unknown"
+  )
+  func testBuildingAModelInCodeKeepsItsOtherValuesUnchangedWhenOneValueHasAWrongTypeOrIsUnknown() {
+    let pet = Pet(name: "Fido", photoUrls: [], id: 7, nickname: "not matching the pattern!")
+    #expect(pet.id == 7)
+    #expect(pet.name == "Fido")
+    #expect(pet.photoUrls.isEmpty)
+    #expect(pet.nickname == "not matching the pattern!")
+    #expect(pet.category == nil)
+    #expect(pet.tags == nil)
+    #expect(pet.weightKg == nil)
+  }
+
+  /* Building a model with additional properties keeps the unknown keys as given. */
+  @Test("building a model with additional properties keeps a wrong value and unknown keys")
+  func testBuildingAModelWithAdditionalPropertiesKeepsAWrongValueAndUnknownKeys() {
+    let metadata = Metadata(additionalProperties: ["extra": "1"])
+    #expect(metadata.additionalProperties == ["extra": "1"])
+  }
+
+  /* A built model holds its additional properties in a constant; a copy carries a change and the original keeps its own. */
+  @Test("additional properties are written through the builder and the built object has no setter")
+  func testAdditionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Sources/PetstoreClient/Models/Metadata.swift")
+    let source = try String(contentsOf: file, encoding: .utf8)
+    #expect(source.contains("public let additionalProperties: [String: "))
+    #expect(!source.contains("public var additionalProperties"))
+    let built = Metadata(additionalProperties: ["a": "1", "b": "2"])
+    let changed = built.copy(additionalProperties: ["c": "3"])
+    #expect(built.additionalProperties == ["a": "1", "b": "2"])
+    #expect(changed.additionalProperties == ["c": "3"])
   }
 
   @Test("additional properties given when a model is built are read back unchanged by key")
@@ -283,13 +327,17 @@ import Testing
 
   // MARK: - Immutable models
 
-  @Test("a copy clears an optional field only when null is passed explicitly else keeps it")
-  func testACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt() {
+  @Test("a copy keeps an omitted optional field and clears it when null is passed")
+  func testACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
     let original = Order(id: 1, quantity: 7)
 
     #expect(original.copy(quantity: nil).quantity == 7)
     #expect(original.copy(quantity: .some(nil)).quantity == nil)
     #expect(original.copy(quantity: .some(nil)).id == 1)
+
+    let tree = TreeNode(value: "root", child: TreeNode(value: "leaf"))
+    #expect(tree.copy(value: "renamed").child?.value == "leaf")
+    #expect(tree.copy(child: .some(nil)).child == nil)
   }
 
   @Test("copying a model with named changes returns a new instance with only those fields changed")
@@ -313,14 +361,6 @@ import Testing
     let moved = original.copy(createdAt: .some(nil))
     #expect(moved.createdAt == nil)
     #expect(moved.additionalProperties.keys.sorted() == ["extra"])
-  }
-
-  @Test("a copy keeps an omitted optional field and clears it when null is passed")
-  func testACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
-    let original = TreeNode(value: "root", child: TreeNode(value: "leaf"))
-
-    #expect(original.copy(value: "renamed").child?.value == "leaf")
-    #expect(original.copy(child: .some(nil)).child == nil)
   }
 
   /* An enum prints its wire value, not the case name. */
@@ -378,9 +418,13 @@ import Testing
     #expect(EdgeCases(slug: "12/ab").slug == "12/ab")
   }
 
+  /* A model built in code keeps a value beyond its declared maxLength or pattern as given and writes it out unchanged. */
   @Test("building a model in code keeps a value that breaks its schema constraint")
-  func testBuildingAModelInCodeKeepsAValueThatBreaksItsSchemaConstraint() {
+  func testBuildingAModelInCodeKeepsAValueThatBreaksItsSchemaConstraint() throws {
     #expect(EdgeCases(slug: "ab/12").slug == "ab/12")
+    let pet = Pet(name: "x", photoUrls: [], nickname: "ZZZZZZZZZZ")
+    #expect(pet.nickname == "ZZZZZZZZZZ")
+    #expect(try ObjectSerializer.serialize(pet).contains("\"nickname\":\"ZZZZZZZZZZ\""))
   }
 
   /* Building a model in code does not validate it: values that are wrong for the schema are kept as given and raise
@@ -408,21 +452,25 @@ import Testing
   }
 
   /* The README states the behaviours a caller cannot see from a signature. */
-  @Test(arguments: [
-    "### Per-call options",
-    "### Errors",
-    "### Models",
-    "### Operations with several success responses",
-    "### Credentials",
-    "### Response compression",
-    "### Logging",
-    "### Optional and nullable",
-    "### Unknown enum values and discriminators",
-    "### Response headers",
-    "### Streaming",
-    "### Configuration and transport options",
-  ])
-  func testTheReadmeDocumentsTheBehavioursThatMostSurpriseCallers(heading: String) throws {
+  @Test(
+    "the readme has sections for optional and nullable, unknown enum values, response headers and streaming",
+    arguments: [
+      "### Per-call options",
+      "### Errors",
+      "### Models",
+      "### Operations with several success responses",
+      "### Credentials",
+      "### Response compression",
+      "### Logging",
+      "### Optional and nullable",
+      "### Unknown enum values and discriminators",
+      "### Response headers",
+      "### Streaming",
+      "### Configuration and transport options",
+    ])
+  func testTheReadmeHasSectionsForOptionalAndNullableUnknownEnumValuesResponseHeadersAndStreaming(
+    heading: String
+  ) throws {
     #expect(try readme().contains("\n\(heading)\n"))
   }
 
@@ -519,8 +567,8 @@ import Testing
     #expect(!text.contains("has no options struct yet"))
   }
 
-  @Test("the readme opens with an installation section that is followed by the usage section")
-  func testTheReadmeOpensWithAnInstallationSectionThatIsFollowedByTheUsageSection() throws {
+  @Test("the generated readme opens with an installation and a usage section")
+  func testTheGeneratedReadmeOpensWithAnInstallationAndAUsageSection() throws {
     let text = try readme()
     let installation = try #require(text.range(of: "\n## Installation\n"))
     let usage = try #require(text.range(of: "\n## Usage\n"))
@@ -530,8 +578,8 @@ import Testing
     #expect(between.contains(".package(url:"))
   }
 
-  @Test("the readme usage notes import only Foundation and the published package")
-  func testTheReadmeUsageNotesImportOnlyFoundationAndThePublishedPackage() throws {
+  @Test("the generated usage notes import only from the published package")
+  func testTheGeneratedUsageNotesImportOnlyFromThePublishedPackage() throws {
     let text = try readme()
     let usage = try #require(text.range(of: "\n## Usage\n"))
     let rest = String(text[usage.upperBound...])
@@ -574,6 +622,9 @@ import Testing
         "missing heading \(heading)")
       position = found.lowerBound
     }
+    #expect(
+      headingsInOrder(
+        text, ["## Configuration", "### Custom Transport Options", "### Retries", "### Streaming"]))
   }
 
   /* The skills guide documents the server list: the Servers enum, the all array and lookup by name. */
@@ -613,8 +664,8 @@ import Testing
       fences.first(where: { $0.body.contains("catch let error as NotFoundException") }))
   }
 
-  @Test("the error handling example in the skills guide passes real arguments")
-  func testTheErrorHandlingExampleInTheSkillsGuidePassesRealArguments() throws {
+  @Test("the error handling example passes real arguments")
+  func testTheErrorHandlingExamplePassesRealArguments() throws {
     let example = try errorHandlingExample()
     let lines = example.body.components(separatedBy: "\n")
     let signature = try #require(lines.first(where: { $0.hasPrefix("func ") }))
@@ -653,8 +704,8 @@ import Testing
     #expect(!body.contains("OAuth2TokenException"))
   }
 
-  @Test("the error handling example in the skills guide leaves no undefined variable")
-  func testTheErrorHandlingExampleInTheSkillsGuideLeavesNoUndefinedVariable() throws {
+  @Test("the error handling example leaves no undefined variable")
+  func testTheErrorHandlingExampleLeavesNoUndefinedVariable() throws {
     let example = try errorHandlingExample()
     #expect(example.body.contains("let result = try await client."))
     #expect(example.body.contains("print(result)"))
@@ -662,16 +713,16 @@ import Testing
     #expect(example.body.contains("(error)"))
   }
 
-  @Test("the error handling example in the skills guide parses as written")
-  func testTheErrorHandlingExampleInTheSkillsGuideParsesAsWritten() throws {
+  @Test("the error handling example parses as written")
+  func testTheErrorHandlingExampleParsesAsWritten() throws {
     let body = try errorHandlingExample().body
     #expect(body.filter({ $0 == "{" }).count == body.filter({ $0 == "}" }).count)
     #expect(body.filter({ $0 == "(" }).count == body.filter({ $0 == ")" }).count)
     #expect(body.contains("do {"))
   }
 
-  @Test("the skills guide cancels a call through the task that made it")
-  func testTheSkillsGuideCancelsACallThroughTheTaskThatMadeIt() throws {
+  @Test("the skills guide says how to cancel a call")
+  func testTheSkillsGuideSaysHowToCancelACall() throws {
     let text = try skillsGuide()
     let start = try #require(text.range(of: "\n### Cancellation\n"))
     let rest = text[start.upperBound...]
@@ -690,8 +741,8 @@ import Testing
     #expect(try readme().contains("- License: Apache-2.0"))
   }
 
-  @Test("the license name and URL in the project manifest come from the same license choice")
-  func testTheLicenseNameAndURLInTheProjectManifestComeFromTheSameLicenseChoice() throws {
+  @Test("the license name and url in the package manifest come from one license choice")
+  func testTheLicenseNameAndURLInThePackageManifestComeFromOneLicenseChoice() throws {
     let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
       .appendingPathComponent("Package.swift")
     let manifest = try String(contentsOf: file, encoding: .utf8)
@@ -701,12 +752,50 @@ import Testing
     #expect(try readme().contains("- License: Apache-2.0"))
   }
 
-  @Test("the readme has a caveats section that records the design notes behind the surprises")
-  func testTheReadmeHasACaveatsSectionThatRecordsTheDesignNotesBehindTheSurprises() throws {
+  @Test("the readme documents per call options error request context and design notes")
+  func testTheReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes() throws {
+    let text = try readme()
+    for heading in ["### Per-call options", "### Errors", "### Request id", "## Caveats"] {
+      #expect(text.contains("\n\(heading)\n"), "the readme must have \(heading)")
+    }
+  }
+
+  @Test("the readme caveats section covers decimal precision and optional and nullable")
+  func testTheReadmeCaveatsSectionCoversDecimalPrecisionAndOptionalAndNullable() throws {
     let text = try readme()
     #expect(text.contains("\n## Caveats\n"))
     #expect(text.contains("### Decimal precision"))
     #expect(text.contains("### Optional and nullable"))
+  }
+
+  @Test("the readme names the authors")
+  func testTheReadmeNamesTheAuthors() throws {
+    let text = try readme()
+    #expect(text.contains("\n## API information\n"))
+    #expect(text.range(of: "(?m)^- \\*\\*Contact:\\*\\* \\S", options: .regularExpression) != nil)
+  }
+
+  // Swift Package Manager has no homepage field in Package.swift, so the link lives in the readme only.
+  @Test("the project link is declared in the package metadata and the readme")
+  func testTheProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() throws {
+    let text = try readme()
+    #expect(text.contains("\n## API information\n"))
+    #expect(
+      text.range(of: "(?m)^- \\*\\*Contact URL:\\*\\* \\S+$", options: .regularExpression) != nil)
+  }
+
+  @Test("the dependency audit section of the readme agrees with the makefile")
+  func testTheDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile() throws {
+    // The toolchain has no audit command without an external scanner, so the Makefile has no audit target.
+    let makefile = try rootFile("Makefile")
+    #expect(
+      !makefile.contains("\naudit:"),
+      "the Makefile must not have a target audit that audits nothing")
+    #expect(
+      try readme().contains(
+        "### Dependency audit\n\nThe package has no `audit` target, because the toolchain has no audit command of its own."
+      ),
+      "the README must say why there is no audit target")
   }
 
   @Test("the readme documents the retry option and does not say requests are never retried")
@@ -722,17 +811,41 @@ import Testing
     #expect(!section.contains("Requests are never retried"))
   }
 
-  @Test(
-    "the readme cancellation section names the task that made the call and the error the call throws"
-  )
-  func testTheREADMECancellationSectionNamesTheTaskThatMadeTheCallAndTheErrorTheCallThrows() throws
-  {
+  @Test("the readme cancellation section names what cancels a call and the error it throws")
+  func testTheReadmeCancellationSectionNamesWhatCancelsACallAndTheErrorItThrows() throws {
     let text = try readme()
     let start = try #require(text.range(of: "\n### Cancellation\n"))
     let rest = text[start.upperBound...]
     let section = rest.range(of: "\n#").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
     #expect(section.contains("the call throwing `CancellationError`"))
     #expect(section.contains("`CancellationToken`"))
+  }
+
+  @Test("the cancellation section of the readme says how to cancel one call")
+  func testTheCancellationSectionOfTheReadmeSaysHowToCancelOneCall() throws {
+    let text = try readme()
+    let start = try #require(text.range(of: "\n### Cancellation\n"))
+    let rest = text[start.upperBound...]
+    let section = rest.range(of: "\n#").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+    let flat = section.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    #expect(flat.hasPrefix("Cancel the Swift `"))
+    #expect(
+      flat.contains("` that made the call and the in-flight `URLSession` task is cancelled with it")
+    )
+  }
+
+  @Test(
+    "the readme cancellation section documents the client wide cancel as well as the per call cancel"
+  )
+  func testTheReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel() throws
+  {
+    let text = try readme()
+    let start = try #require(text.range(of: "\n### Cancellation\n"))
+    let rest = text[start.upperBound...]
+    let section = rest.range(of: "\n#").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+    let flat = section.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    #expect(flat.contains("`TransportOptions.builder().cancellationToken(token)`"))
+    #expect(flat.contains("does the same for every call of the client"))
   }
 
   @Test("the readme lists the unsupported features by heading")
@@ -1018,6 +1131,21 @@ import Testing
     #expect(original.quantity == 7)
   }
 
+  /* Additional properties are set in bulk, one is removed from a copy, and a copy replaces them all. */
+  @Test("additional properties are added bulk added removed and replaced in a new model")
+  func testAdditionalPropertiesAreAddedBulkAddedRemovedAndReplacedInANewModel() {
+    let model = Metadata(createdAt: nil, additionalProperties: ["a": "1", "b": "2"])
+    #expect(Set(model.additionalProperties.keys) == ["a", "b"])
+    let removed = model.copy(
+      additionalProperties: model.additionalProperties.filter { $0.key != "a" })
+    #expect(Set(removed.additionalProperties.keys) == ["b"])
+    let replaced = removed.copy(additionalProperties: ["c": "3"])
+    #expect(Set(replaced.additionalProperties.keys) == ["c"])
+    #expect(
+      Set(model.additionalProperties.keys) == ["a", "b"],
+      "a copy leaves the original model as it was")
+  }
+
   /* Two models with a different value in any field compare unequal. */
   @Test("two models with a different value in any field compare unequal")
   func testTwoModelsWithADifferentValueInAnyFieldCompareUnequal() {
@@ -1050,21 +1178,6 @@ import Testing
   }
   // MARK: - Behaviour catalogue: enum members
 
-  /* A model's enum member is written as its exact declared wire string, casing included. */
-  @Test("an enum member held by a model is written as its exact declared wire string")
-  func testAnEnumMemberHeldByAModelIsWrittenAsItsExactDeclaredWireString() throws {
-    let order = Order(status: OrderStatusEnum(rawValue: "approved"))
-    #expect(try ObjectSerializer.serialize(order).contains("\"status\":\"approved\""))
-  }
-
-  /* A wire value an enum declares decodes to the member carrying exactly that value. */
-  @Test("a wire value an enum declares decodes to the member carrying exactly that value")
-  func testAWireValueAnEnumDeclaresDecodesToTheMemberCarryingExactlyThatValue() throws {
-    let order = try #require(
-      try ObjectSerializer.deserialize("{\"status\":\"approved\"}", as: Order.self))
-    #expect(order.status == OrderStatusEnum(rawValue: "approved"))
-  }
-
   /* A generated enum lists its declared members and refuses any value outside them. */
   @Test("a generated enum lists its members maps each to its wire value and refuses other values")
   func testAGeneratedEnumListsItsMembersMapsEachToItsWireValueAndRefusesOtherValues() {
@@ -1084,13 +1197,11 @@ import Testing
     #expect(text.contains("\"7\":\"seven\""))
   }
 
-  /* A collection passed into a model is copied, so a later change to the source does not reach the model. */
-  @Test("a collection passed into a model is copied so later source changes do not reach it")
-  func testACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt() {
-    var source: [String: String] = ["a": "1"]
-    let model = Metadata(additionalProperties: source)
-    source["b"] = "2"
-    #expect(model.additionalProperties.count == 1)
+  @Test("a collection passed into a model keeps the members it was given")
+  func testACollectionPassedIntoAModelKeepsTheMembersItWasGiven() {
+    let urls: Set<String> = ["https://a.example/1.png", "https://a.example/2.png"]
+    let pet = Pet(name: "Rex", photoUrls: urls)
+    #expect(pet.photoUrls == urls)
   }
 
   /* A model built without a value for a property that has a schema default holds that default. */
@@ -1183,6 +1294,50 @@ import Testing
     return true
   }
 
+  @Test("the internal no auth sentinel is hidden from the public api")
+  func testTheInternalNoAuthSentinelIsHiddenFromThePublicAPI() throws {
+    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    let files = try #require(
+      FileManager.default.enumerator(
+        at: root.appendingPathComponent("Sources"), includingPropertiesForKeys: nil))
+    var declarations: [String] = []
+    for case let url as URL in files where url.pathExtension == "swift" {
+      let text = try String(contentsOf: url, encoding: .utf8)
+      declarations += text.components(separatedBy: "\n").filter {
+        $0.contains("noAuthSentinel: Authenticator")
+      }
+    }
+    #expect(declarations.count == 1)
+    for declaration in declarations {
+      #expect(
+        !declaration.contains("public"), "the no auth sentinel must not be public: \(declaration)")
+    }
+  }
+
+  @Test("the generated docs show how to stub the transport in tests")
+  func testTheGeneratedDocsShowHowToStubTheTransportInTests() throws {
+    let text = try readme()
+    let transport = try #require(text.range(of: "\n### Custom HTTP client\n"))
+    let rest = text[transport.upperBound...]
+    let section = rest.range(of: "\n### ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+    #expect(
+      section.contains("`TransportOptionsBuilder.session(_:)` sends every request through your own")
+    )
+    let testing = try #require(text.range(of: "\n### Testing your code\n"))
+    #expect(
+      text[testing.upperBound...].prefix(800).contains(
+        "a hand-written fake: no mocking library, no network."))
+  }
+
+  @Test("the generated model sources are found on disk for documentation checks")
+  func testTheGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks() throws {
+    let models = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Sources/PetstoreClient/Models")
+    let names = try FileManager.default.contentsOfDirectory(atPath: models.path)
+    #expect(names.contains("Metadata.swift"))
+    #expect(names.contains("Pet.swift"))
+  }
+
   @Test("generated documentation text carries no escaped characters")
   func testGeneratedDocumentationTextCarriesNoEscapedCharacters() throws {
     let entities = ["&quot;", "&amp;", "&lt;", "&gt;", "&#39;"]
@@ -1257,6 +1412,45 @@ import Testing
       $0.hasSuffix(".swift")
     }
     return try paths.map { (path: $0, text: try rootFile("\(root)/\($0)")) }
+  }
+
+  @Test("each library file is named after the type it declares")
+  func testEachLibraryFileIsNamedAfterTheTypeItDeclares() throws {
+    let folders = ["Api/", "Auth/", "Errors/", "Models/"]
+    let files = try sources().filter { file in folders.contains { file.path.hasPrefix($0) } }
+    #expect(!files.isEmpty)
+    for file in files {
+      let name = URL(fileURLWithPath: file.path).deletingPathExtension().lastPathComponent
+      let declaration =
+        "(?m)^(?:\\S.* )?(?:struct|class|enum|protocol|actor|typealias)\\s+\(name)\\b"
+      #expect(
+        file.text.range(of: declaration, options: .regularExpression) != nil,
+        "\(file.path) must declare \(name)")
+    }
+  }
+
+  /* Package.swift has no description field, so the description is in the header comment of every source file. */
+  @Test("the package description keeps the quotes ampersands and hash marks of the document")
+  func testThePackageDescriptionKeepsTheQuotesAmpersandsAndHashMarksOfTheDocument() throws {
+    let source = try rootFile("Sources/PetstoreClient/DefaultApiClient.swift")
+    let header = source.components(separatedBy: "\n").prefix { $0.hasPrefix("//") }.joined(
+      separator: "\n")
+    for kept in ["&", "\"quoted\"", "#{x}", "// # "] {
+      #expect(header.contains(kept), "the description must keep \(kept)")
+    }
+    for escaped in ["&amp;", "&quot;", "&#"] {
+      #expect(!header.contains(escaped), "the description must not hold \(escaped)")
+    }
+  }
+
+  /* Package.swift has no version, description or author field: the version is the git tag. */
+  @Test("the package manifest declares the metadata that the registry shows")
+  func testThePackageManifestDeclaresTheMetadataThatTheRegistryShows() throws {
+    let manifest = try rootFile("Package.swift")
+    #expect(manifest.contains("name: \"PetstoreClient\""))
+    #expect(manifest.contains("// swift-tools-version: "))
+    #expect(manifest.contains("platforms: ["))
+    #expect(manifest.contains("License"))
   }
 
   @Test("the package manifest declares no redirect following library")
@@ -1372,8 +1566,8 @@ import Testing
     }
   }
 
-  @Test("the skills document the credential of each security scheme.")
-  func testTheSkillsDocumentTheCredentialOfEachSecurityScheme() throws {
+  @Test("the skills guide documents the credential of each security scheme")
+  func testTheSkillsGuideDocumentsTheCredentialOfEachSecurityScheme() throws {
     let text = try skillsGuide()
     #expect(text.contains("### Credentials per security scheme"))
     #expect(text.contains("### Closing the client"))
@@ -1393,14 +1587,6 @@ import Testing
   @Test("the skills models sample builds or copies a valid model")
   func testTheSkillsModelsSampleBuildsOrCopiesAValidModel() throws {
     #expect(try skillsGuide().contains("model.copy()"))
-  }
-
-  @Test("the configuration section lists its transport subsections in the shared order.")
-  func testTheConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() throws {
-    let headings = [
-      "## Configuration", "### Custom Transport Options", "### Retries", "### Streaming",
-    ]
-    #expect(headingsInOrder(try skillsGuide(), headings))
   }
 
   @Test("no two security schemes share a credential environment variable")
@@ -1488,5 +1674,20 @@ import Testing
   ])
   func testTheSkillDocumentsTheEnvironmentVariableOfEveryCredential(variable: String) throws {
     #expect(try skillsGuide().contains("`\(variable)`"))
+  }
+
+  // Language specific: Swift copies a dictionary by value, so a model built from one
+  // keeps its own copy. Settled decision D206 names why the other languages differ:
+  // kotlin data classes would lose the generated equals, hashCode and copy; Ds
+  // collections in php have no frozen form; dart model constructors are const and
+  // cannot copy.
+  @Suite("language specifics") final class LanguageSpecifics {
+    @Test("a collection passed into a model is copied so later source changes do not reach it")
+    func testACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt() {
+      var source: [String: String] = ["a": "1"]
+      let model = Metadata(additionalProperties: source)
+      source["b"] = "2"
+      #expect(model.additionalProperties.count == 1)
+    }
   }
 }

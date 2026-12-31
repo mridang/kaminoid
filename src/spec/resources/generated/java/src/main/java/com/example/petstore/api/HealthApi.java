@@ -111,6 +111,8 @@ public class HealthApi extends BaseApi implements HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/ping
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -136,6 +138,8 @@ public class HealthApi extends BaseApi implements HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/ping
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -160,6 +164,8 @@ public class HealthApi extends BaseApi implements HealthApiInterface {
    * Reports that the service is up, with a body that names no model
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/ping
    *
    * <p>Response 200 example: Example {@code pong}
    *
@@ -187,6 +193,8 @@ public class HealthApi extends BaseApi implements HealthApiInterface {
    * and body.
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/ping
    *
    * <p>Response 200 example: Example {@code pong}
    *
@@ -281,6 +289,8 @@ public class HealthApi extends BaseApi implements HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/probe/{probe}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -307,6 +317,8 @@ public class HealthApi extends BaseApi implements HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/probe/{probe}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -332,6 +344,8 @@ public class HealthApi extends BaseApi implements HealthApiInterface {
    * Probes one component, whose path parameter is an inline union with no schema name
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/probe/{probe}
    *
    * <p>Response 200 example: Example {@code ok}
    *
@@ -360,6 +374,8 @@ public class HealthApi extends BaseApi implements HealthApiInterface {
    * status code, headers and body.
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/probe/{probe}
    *
    * <p>Response 200 example: Example {@code ok}
    *

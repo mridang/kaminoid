@@ -292,23 +292,6 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     _(auth.auth_headers['Authorization']).must_equal 'Bearer oidc_tok'
   end
 
-  it 'get auth headers returns bearer after exchange' do
-    client = FakeOidcClient.new([discovery_response, token_response])
-    auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
-      'https://api.example.com',
-      'https://auth.example.com/.well-known/openid-configuration',
-      'my_client_id',
-      'my_client_secret',
-      'https://app.example.com/callback',
-      %w[openid]
-    )
-    auth.api_client = client
-
-    auth.exchange_code('oidc_code_123')
-    headers = auth.auth_headers
-    _(headers['Authorization']).must_equal 'Bearer oidc_tok'
-  end
-
   it 'a call without an injected api client raises an error' do
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',
@@ -457,7 +440,7 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     assert_raises(Petstore::Client::Errors::SerializationException) { auth.build_authorization_url }
   end
 
-  it 'a discovery document that is not a JSON object raises a serialization error without the body' do
+  it 'a non-object JSON discovery document raises a serialization error without the body' do
     client = FakeOidcClient.new([{ status: 200, body: '["secret-text"]' }])
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',
@@ -480,20 +463,36 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
       'https://app.example.com/callback', %w[openid]
     )
     auth.api_client = client
+
+    error = assert_raises(Petstore::Client::Errors::SerializationException) { auth.build_authorization_url }
+
+    _(error).must_be_instance_of Petstore::Client::Errors::SerializationException
+  end
+
+  it 'a discovery document that does not parse raises a serialization error without parser detail' do
+    client = FakeOidcClient.new([{ status: 200, body: '<html>not json</html>' }])
+    auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
+      'https://api.example.com',
+      'https://auth.example.com/.well-known/openid-configuration',
+      'my_client_id', 'my_client_secret',
+      'https://app.example.com/callback', %w[openid]
+    )
+    auth.api_client = client
     err = assert_raises(Petstore::Client::Errors::SerializationException) { auth.build_authorization_url }
     _(err).must_be_instance_of Petstore::Client::Errors::SerializationException
     _(err.message).must_equal 'OIDC discovery document is not valid JSON'
     _(err.cause).must_be_nil
   end
 
-  it 'a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built' do
+  it 'a discovery request answered with a 503 is retried and the authorization url built' do
     answers = [[503, { 'retry-after' => '0' }, 'busy'],
+               [503, { 'retry-after' => '0' }, 'busy'],
                [200, { 'content-type' => 'application/json' }, discovery_response[:body].to_json]]
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.get('/.well-known/openid-configuration') { answers.shift }
     end
     connection = Faraday.new('https://auth.example.com') { |f| f.adapter :test, stubs }
-    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(1).build
+    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(2).build
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',
       'https://auth.example.com/.well-known/openid-configuration',
@@ -504,6 +503,24 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
 
     _(auth.build_authorization_url).must_include 'https://auth.example.com/'
     _(answers).must_be_empty
+
+    token_sent = 0
+    token_stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.post('/token') do
+        token_sent += 1
+        [503, {}, 'busy']
+      end
+    end
+    token_transport = Petstore::Client::TransportOptions.builder
+                                                       .connection(Faraday.new('https://auth.example.com') { |f| f.adapter :test, token_stubs })
+                                                       .max_retries(1).build
+    token_client = Petstore::Client::Auth::AuthServerClient.new(Petstore::Client::DefaultApiClient.new(token_transport))
+    refused = assert_raises(Petstore::Client::Errors::OAuth2ServerException) do
+      token_client.post_form('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+    end
+
+    _(refused.status_code).must_equal 503
+    _(token_sent).must_equal 1
   end
 
   it 'a failed discovery request reports its method and path in the error' do
@@ -773,6 +790,14 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     _(client.discovery_count).must_equal 1
   end
 
+  it 'the OpenID Connect authenticator is safe under concurrent use' do
+    client = SlowDiscoveryClient.new(discovery_response[:body])
+    auth = oidc_authenticator(client)
+
+    urls = Array.new(32) { Thread.new { auth.build_authorization_url } }.map(&:value)
+    urls.each { |url| _(url).must_include 'https://auth.example.com/authorize?' }
+  end
+
   it 'a call waiting for discovery leaves when its own cancellation fires' do
     asked = Queue.new
     server = RawServer.serve do |self_server, socket, _hit, head|
@@ -839,6 +864,27 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     auth.api_client = client
     err = _(-> { auth.build_authorization_url }).must_raise Petstore::Client::Errors::NotFoundException
     _(err.status_code).must_equal 404
+  end
+
+  it 'a discovery response with a failing status raises the matching error class' do
+    {
+      401 => Petstore::Client::Errors::UnauthorizedException,
+      403 => Petstore::Client::Errors::ForbiddenException,
+      404 => Petstore::Client::Errors::NotFoundException,
+      429 => Petstore::Client::Errors::TooManyRequestsException,
+      503 => Petstore::Client::Errors::ServiceUnavailableException
+    }.each do |status, expected|
+      client = FakeOidcClient.new([{ status: status, body: '{"error":"failing"}' }])
+      auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
+        'https://api.example.com',
+        'https://auth.example.com/.well-known/openid-configuration',
+        'my_client_id', 'my_client_secret',
+        'https://app.example.com/callback', %w[openid]
+      )
+      auth.api_client = client
+      err = _(-> { auth.build_authorization_url }).must_raise expected
+      _(err.status_code).must_equal status
+    end
   end
 
   it 'a discovery response without a usable max age is cached for the default lifetime' do

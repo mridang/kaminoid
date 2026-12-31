@@ -41,6 +41,8 @@ module Petstore::Client
       # Generated operation methods pass NO_AUTH for security:[] operations
       # and the result of {#scheme_authenticator} for the others. Callers never
       # construct or see this value.
+      #
+      # @api private
       NO_AUTH = ::Object.new.freeze
 
       # The most of an error body a stream call reads before it raises the error.

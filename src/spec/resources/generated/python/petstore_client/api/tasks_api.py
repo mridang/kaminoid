@@ -105,6 +105,8 @@ class TasksApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Task
         :raises ApiException: if fails to make API call
+
+        GET /tasks/current
         """
         result = await self.get_current_task_with_http_info(
             options=options,

@@ -1979,7 +1979,16 @@ class BaseApi {
   /// Only the RFC 3986 unreserved set `A-Za-z0-9-._~` stays literal, so
   /// `! ' ( ) *` are percent-encoded like in every other SDK.
   String _encodeFormComponent(String s) =>
-      encodeRfc3986QueryComponent(s, spaceToPlus: true);
+      encodeRfc3986QueryComponent(_wellFormed(s), spaceToPlus: true);
+
+  /* A lone surrogate has no UTF-8 form: it is refused, not replaced. */
+  String _wellFormed(String text) {
+    if (text.runes.any((rune) => rune >= 0xD800 && rune <= 0xDFFF)) {
+      throw const SerializationException(
+          'A form field holds a lone surrogate character, which has no UTF-8 form');
+    }
+    return text;
+  }
 
   /// Builds the query string from [queryParams], omitting null values.
   String _buildQueryString(Map<String, Object?> queryParams) {
@@ -2110,7 +2119,7 @@ class BaseApi {
             allowReserved = true;
           }
           final encode = allowReserved
-              ? encodeQueryAllowingReserved
+              ? (String text) => encodeQueryAllowingReserved(_wellFormed(text))
               : _encodeFormComponent;
           /* An object field styled by its Encoding Object (style form,
            * explode true) contributes one field per property. */

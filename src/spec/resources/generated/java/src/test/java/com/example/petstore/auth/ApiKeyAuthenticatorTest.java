@@ -147,9 +147,8 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @DisplayName(
-      "a key made only of control characters reports as empty not as a control character failure")
-  void credentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty() {
+  @DisplayName("a credential made only of control or whitespace characters is reported as empty")
+  void aCredentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty() {
     for (ApiKeyLocation location : ApiKeyLocation.values()) {
       for (String blank : new String[] {"\n", "\r\n", "\t", "\013", "\f"}) {
         IllegalArgumentException ex =
@@ -189,6 +188,15 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
+  @DisplayName("a key that a provider function returns is refused when it is unusable")
+  void aKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUnusable() {
+    ApiKeyAuthenticator auth =
+        new ApiKeyAuthenticator(
+            "https://api.example.com", "X-API-Key", () -> "  ", ApiKeyLocation.HEADER);
+    assertThrows(IllegalArgumentException.class, auth::getAuthHeaders);
+  }
+
+  @Test
   @DisplayName("a Unicode space is not blank and is a valid query key")
   void unicodeSpaceIsNotBlankAndIsAValidQueryKey() {
     for (String key : new String[] {"\u00a0", "\u2003"}) {
@@ -217,20 +225,6 @@ class ApiKeyAuthenticatorTest {
             .toString();
     assertTrue(printed.contains("ApiKeyAuthenticator"));
     assertFalse(printed.contains("s3cr3t-key"));
-  }
-
-  @Test
-  @DisplayName("an empty or control character key or token is refused however it is supplied")
-  void anEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied() {
-    IllegalArgumentException ex =
-        assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                new ApiKeyAuthenticator(
-                    "https://api.example.com", "X-API-Key", "\0", ApiKeyLocation.QUERY));
-    assertEquals(
-        "API key value for 'X-API-Key' contains forbidden control characters (CR/LF/NUL)",
-        ex.getMessage());
   }
 
   @Test
@@ -393,8 +387,8 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @DisplayName("a credential given as a secret is sent as its plain value and never printed")
-  void secretKeyIsSentAsTheSameValue() {
+  @DisplayName("a credential given as a secret is sent plain and never printed")
+  void aCredentialGivenAsASecretIsSentPlainAndNeverPrinted() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com",

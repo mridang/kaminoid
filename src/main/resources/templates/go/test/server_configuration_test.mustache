@@ -4,7 +4,6 @@ package {{packageName}}_test
 import (
 	"reflect"
 	"errors"
-	"strings"
 	"testing"
 
 	"{{packageName}}/pkg"
@@ -69,6 +68,22 @@ func TestServerConfiguration_RejectsOverrideValueOutsideTheVariableEnum(t *testi
 	var root apierrors.{{rootErrorClassName}}
 	if errors.As(err, &root) {
 		t.Errorf("a server variable outside its enum must not be a {{rootErrorClassName}}, got %T", err)
+	}
+}
+
+// A string holds no nil in Go: the empty string is the value that stands for none, and it is refused rather than replaced by the default.
+func TestServerConfiguration_PassingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted(t *testing.T) {
+	t.Parallel()
+	server := {{packageName}}.NewServerConfiguration(
+		"https://{env}.example.com",
+		"",
+		map[string]{{packageName}}.ServerVariable{
+			"env": {{packageName}}.NewServerVariable("prod", "", []string{"prod", "staging"}),
+		},
+	)
+
+	if resolved, err := server.URL(map[string]string{"env": ""}); !errors.Is(err, {{packageName}}.ErrInvalidServerVariable) {
+		t.Errorf("expected ErrInvalidServerVariable, got %q and %v", resolved, err)
 	}
 }
 
@@ -479,24 +494,22 @@ func TestServerConfiguration_AServerBuiltWithAFixedURLReportsExactlyThatURLUncha
 	}
 }
 
-
-// A variable with no override uses its default value in the URL.
-func TestServerConfiguration_WhenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL(t *testing.T) {
+// A nil map is the empty map in Go, so URL cannot tell a null set apart: it never puts one in the URL and uses the defaults.
+func TestServerConfiguration_ANullSetOfServerVariableOverridesIsRefusedWhenTheURLIsBuilt(t *testing.T) {
 	t.Parallel()
-	server := {{packageName}}.NewServerConfiguration(
-		"https://{env}.example.com/api",
-		"Test server",
-		map[string]{{packageName}}.ServerVariable{
-			"env": {{packageName}}.NewServerVariable("staging", "", []string{}),
-		},
-	)
-
-	got, err := server.URL(map[string]string{})
-	if err != nil || got != "https://staging.example.com/api" {
-		t.Errorf("expected the default in the URL, got %q and %v", got, err)
+	server := {{packageName}}.NewServerConfiguration("https://{env}.example.com", "", map[string]{{packageName}}.ServerVariable{
+		"env": {{packageName}}.NewServerVariable("prod", "", []string{"prod", "staging"}),
+	})
+	var overrides map[string]string
+	got, err := server.URL(overrides)
+	if err != nil || got != "https://prod.example.com" {
+		t.Errorf("expected the default in the URL for a nil map, got %q and %v", got, err)
+	}
+	empty, err := server.URL(map[string]string{})
+	if err != nil || empty != got {
+		t.Errorf("expected a nil map and an empty one to give the same URL, got %q and %q, %v", got, empty, err)
 	}
 }
-
 
 // A value containing backslash sequences is inserted into the URL exactly as given.
 func TestServerConfiguration_AValueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven(t *testing.T) {
@@ -515,7 +528,7 @@ func TestServerConfiguration_AValueContainingBackslashSequencesIsInsertedIntoThe
 	}
 }
 
-func TestServerConfiguration_AVariableDefaultValueDrivesTheSubstitutedServerURL(t *testing.T) {
+func TestServerConfiguration_AServerVariableWithoutAnOverrideUsesItsDefaultValueInTheUrl(t *testing.T) {
 	t.Parallel()
 	server := {{packageName}}.NewServerConfiguration("https://{region}.example.com", "", map[string]{{packageName}}.ServerVariable{
 		"region": {{packageName}}.NewServerVariable("eu", "", nil),
@@ -523,5 +536,16 @@ func TestServerConfiguration_AVariableDefaultValueDrivesTheSubstitutedServerURL(
 	got, err := server.URL(nil)
 	if err != nil || got != "https://eu.example.com" {
 		t.Errorf("expected the default to fill the URL, got %q and %v", got, err)
+	}
+	withEmptyOverrides := {{packageName}}.NewServerConfiguration(
+		"https://{env}.example.com/api",
+		"Test server",
+		map[string]{{packageName}}.ServerVariable{
+			"env": {{packageName}}.NewServerVariable("staging", "", []string{}),
+		},
+	)
+	got, err = withEmptyOverrides.URL(map[string]string{})
+	if err != nil || got != "https://staging.example.com/api" {
+		t.Errorf("expected the default in the URL, got %q and %v", got, err)
 	}
 }

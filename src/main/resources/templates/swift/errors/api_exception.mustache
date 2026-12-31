@@ -59,7 +59,7 @@ public class ApiException: {{rootErrorClassName}}, LocalizedError, @unchecked Se
         self.errorBody = errorBody
         self.underlyingError = underlyingError
         self.requestMethod = requestMethod
-        self.requestPath = requestPath.map { ApiException.pathWithoutQuery($0) }
+        self.requestPath = requestPath.map { ApiException.pathOfRequestURL($0) }
     }
 
     /// The path without its query string or fragment.
@@ -74,7 +74,7 @@ public class ApiException: {{rootErrorClassName}}, LocalizedError, @unchecked Se
     /// string: `https://host/v1/items/7?key=x` is `/v1/items/7`.
     static func pathOfRequestURL(_ url: String) -> String {
         var rest = Substring(ApiException.pathWithoutQuery(url))
-        if let scheme = rest.range(of: "://") {
+        if !rest.hasPrefix("/"), let scheme = rest.range(of: "://") {
             rest = rest[scheme.upperBound...]
             if let slash = rest.firstIndex(of: "/") {
                 rest = rest[slash...]
@@ -90,7 +90,7 @@ public class ApiException: {{rootErrorClassName}}, LocalizedError, @unchecked Se
     func attachRequest(method: String, path: String) {
         guard requestMethod == nil, !method.isEmpty, !path.isEmpty else { return }
         requestMethod = method
-        requestPath = ApiException.pathWithoutQuery(path)
+        requestPath = ApiException.pathOfRequestURL(path)
     }
 
     /// Whether repeating the request can succeed: the status is 408, 409, 429
@@ -410,7 +410,7 @@ public class ApiException: {{rootErrorClassName}}, LocalizedError, @unchecked Se
             statusCode: statusCode, body: body, markedField: markedField, description: description)
         var shownPath: String?
         if let method = requestMethod, !method.isEmpty, let path = requestPath, !path.isEmpty {
-            shownPath = ApiException.pathWithoutQuery(path)
+            shownPath = ApiException.pathOfRequestURL(path)
         }
         let method: String? = shownPath == nil ? nil : requestMethod
 

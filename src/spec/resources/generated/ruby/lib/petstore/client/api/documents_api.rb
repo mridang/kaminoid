@@ -38,6 +38,8 @@ module Petstore::Client
       # @param options [SearchDocumentsOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [DocumentShapes]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /search/documents</tt>
       def search_documents(options = nil)
         result = search_documents_with_http_info(options)
         # This operation declares a non-void return type. When the server

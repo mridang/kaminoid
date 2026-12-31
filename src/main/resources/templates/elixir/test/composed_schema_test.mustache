@@ -66,7 +66,7 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert err.message == "Failed to deserialize JSON: Missing discriminator property 'foodType' in PetFood"
     end
 
-    test "an array body where an object model is expected raises a serialization error" do
+    test "an array body where a discriminated union is expected raises a serialization error" do
       err =
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.deserialize("[1,2]", "PetFood")
@@ -157,6 +157,18 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       refute first == other
     end
 
+    test "a composed wrapper cannot be reassigned and equal wrappers hash equally" do
+      json = ~s({"foodType":"dry","weightKg":2.5})
+      food = {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
+      again = {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
+
+      assert %{{moduleName}}.Models.DryFood{} = food
+      changed = %{food | weight_kg: 3.0}
+      assert food.weight_kg == 2.5
+      assert changed.weight_kg == 3.0
+      assert MapSet.size(MapSet.new([food, again])) == 1
+    end
+
     test "a subtype whose discriminator key is absent is filled with the mapping default" do
       result = {{moduleName}}.ObjectSerializer.deserialize(~s({"weightKg":2.5}), "DryFood")
 
@@ -201,7 +213,7 @@ defmodule {{moduleName}}.ComposedSchemaTest do
     assert built == {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood")
   end
 
-    test "a union wrapper serializes to the bare variant payload and reading it back restores the value" do
+    test "a union wrapper serializes to its bare variant payload and reads back the value" do
       dry = %{{moduleName}}.Models.DryFood{weight_kg: 2.5, food_type: "dry"}
       wrapped = {{moduleName}}.Models.PetFood.from_dry_food(dry)
       json = {{moduleName}}.ObjectSerializer.serialize(wrapped)
@@ -222,12 +234,18 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       end
     end
 
-    test "a one Of wrappers typed accessor returns the held variant and nothing for the other" do
+    test "a one of wrappers typed accessor returns the held variant and nothing for the other" do
       dry = %{{moduleName}}.Models.DryFood{weight_kg: 2.5, food_type: "dry"}
       wrapped = {{moduleName}}.Models.PetFood.from_dry_food(dry)
 
       assert {{moduleName}}.Models.PetFood.as_dry_food(wrapped) == dry
       assert {{moduleName}}.Models.PetFood.as_wet_food(wrapped) == nil
+
+      wet = %{{moduleName}}.Models.WetFood{volume_ml: 400, food_type: "wet"}
+      wrapped_wet = {{moduleName}}.Models.PetFood.from_wet_food(wet)
+
+      assert {{moduleName}}.Models.PetFood.as_wet_food(wrapped_wet) == wet
+      assert {{moduleName}}.Models.PetFood.as_dry_food(wrapped_wet) == nil
     end
 
     test "a subtype payload without its discriminator decodes as the variant its mapping names" do
@@ -259,6 +277,62 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert {{moduleName}}.Models.PetFood.from_dry_food(dry) === dry
     end
 
+    # A union value is the variant itself, so a null union is nil and there is no wrapper to build from it.
+    test "building a union wrapper from a value never validates it or throws even for null" do
+      food = {{moduleName}}.Models.PetFood.from_dry_food(%{{moduleName}}.Models.DryFood{food_type: "dry", weight_kg: -1})
+
+      assert {{moduleName}}.Models.PetFood.dry_food?(food)
+      assert {{moduleName}}.Models.PetFood.as_dry_food(food).weight_kg == -1
+
+      for held <- [nil, "not a food"] do
+        assert {{moduleName}}.Models.PetFood.as_dry_food(held) == nil
+        assert {{moduleName}}.Models.PetTreatment.actual_instance(held) == held
+      end
+    end
+
+    # A union value is the variant itself, so the match is a `case` on its struct (D1103).
+    test "match calls the function of the variant the union holds and returns its result" do
+      describe_food = fn food ->
+        case food do
+          %{{moduleName}}.Models.DryFood{weight_kg: weight} -> "dry #{weight}"
+          %{{moduleName}}.Models.WetFood{} -> "wet"
+        end
+      end
+
+      assert describe_food.({{moduleName}}.ObjectSerializer.deserialize(~s({"foodType":"dry","weightKg":2.5}), "PetFood")) == "dry 2.5"
+      assert describe_food.({{moduleName}}.ObjectSerializer.deserialize(~s({"foodType":"wet","volumeMl":400}), "PetFood")) == "wet"
+
+      slot =
+        case {{moduleName}}.ObjectSerializer.deserialize(~s({"text":"a"}), "SlotChoice") do
+          %{{moduleName}}.Models.TextChoice{text: text} -> "text #{text}"
+          %{{moduleName}}.Models.NumberChoice{} -> "number"
+        end
+
+      assert slot == "text a"
+    end
+
+    # The match is a `case` of the language, so the error is raised by the clause of the decoded variant.
+    test "an error thrown by a match handler reaches the caller of match" do
+      food = {{moduleName}}.ObjectSerializer.deserialize(~s({"foodType":"dry","weightKg":2.5}), "PetFood")
+
+      assert_raise RuntimeError, "handler failed for 2.5", fn ->
+        case food do
+          %{{moduleName}}.Models.DryFood{weight_kg: weight} -> raise "handler failed for #{weight}"
+          %{{moduleName}}.Models.WetFood{} -> "wet"
+        end
+      end
+    end
+
+    # A scalar variant is the plain value, so two of one type are told apart only by their place in the union.
+    test "two union variants of the same type each have their own factory and accessor" do
+      assert {{moduleName}}.Models.IdOrCode.openapi_one_of() == [:"String.t()", :"String.t()"]
+      assert {{moduleName}}.Models.IdOrCode.build("a1") == "a1"
+
+      seconds = {{moduleName}}.Models.DossierSeconds.build(45.0)
+      assert {{moduleName}}.Models.DossierSeconds.matched_instances(seconds) == [45.0, 45.0]
+      assert {{moduleName}}.Models.DossierSeconds.actual_instance(seconds) == 45.0
+    end
+
     test "a union body that cannot be decoded raises the serialization error such as a bad discriminator" do
       # A non-string discriminator, a discriminator key that differs in case
       # (so it is missing), and a null discriminator each fail to decode.
@@ -273,15 +347,7 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       end
     end
 
-    test "a union wrappers typed accessor returns the variant it holds and nothing for the others" do
-      wet = %{{moduleName}}.Models.WetFood{volume_ml: 400, food_type: "wet"}
-      wrapped = {{moduleName}}.Models.PetFood.from_wet_food(wet)
-
-      assert {{moduleName}}.Models.PetFood.as_wet_food(wrapped) == wet
-      assert {{moduleName}}.Models.PetFood.as_dry_food(wrapped) == nil
-    end
-
-    test "a union wrapper built with no variant holds no instance so every is accessor is false" do
+    test "a union wrapper built with no variant answers false for every variant check" do
       refute {{moduleName}}.Models.PetFood.dry_food?(nil)
       refute {{moduleName}}.Models.PetFood.wet_food?(nil)
       assert {{moduleName}}.Models.PetFood.as_dry_food(nil) == nil
@@ -424,7 +490,20 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert serialized == json
     end
 
-    test "a union that holds no instance is refused when it is serialized with an error naming the union" do
+    # A struct cannot override `==`, so models are compared with `ObjectSerializer.equal?/2`.
+    test "an anyOf value that holds two matching variants equals one built from a single variant with the same json" do
+      surgery = %{{moduleName}}.Models.Surgery{procedure_name: "P", notes: "n"}
+      twice = %{{moduleName}}.AnyOfComposite{instances: [surgery, surgery]}
+      once = {{moduleName}}.Models.PetTreatment.from_surgery(surgery)
+      other = {{moduleName}}.Models.PetTreatment.from_surgery(%{{moduleName}}.Models.Surgery{procedure_name: "Q", notes: "n"})
+
+      assert {{moduleName}}.ObjectSerializer.serialize(twice) == {{moduleName}}.ObjectSerializer.serialize(once)
+      assert {{moduleName}}.ObjectSerializer.equal?(twice, once)
+      assert {{moduleName}}.ObjectSerializer.equal?(once, twice)
+      refute {{moduleName}}.ObjectSerializer.equal?(twice, other)
+    end
+
+    test "a union with no instance is refused when serialized with an error naming it" do
       error =
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.serialize(%{{moduleName}}.AnyOfComposite{})
@@ -499,7 +578,7 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       end
     end
 
-    test "a base64 string or an empty array is refused by a union with no byte variant" do
+    test "a union without a byte variant refuses base64 text and an empty array" do
       for json <- [~s("YWJj"), "[]"], union <- ["SlotChoice", "PetTreatment"] do
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.deserialize(json, union)
@@ -510,6 +589,12 @@ defmodule {{moduleName}}.ComposedSchemaTest do
     test "decoding a union value that matches none of its candidates raises a serialization error" do
       assert_raise {{moduleName}}.Errors.SerializationException, fn ->
         {{moduleName}}.ObjectSerializer.deserialize(~s({"unexpected":"shape"}), "PetTreatment")
+      end
+
+      json = ~s({"unrelatedKey":"value","anotherUnknown":123})
+
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(json, "PetTreatment")
       end
     end
 
@@ -522,9 +607,26 @@ defmodule {{moduleName}}.ComposedSchemaTest do
       assert_raise {{moduleName}}.Errors.SerializationException, fn ->
         {{moduleName}}.ObjectSerializer.deserialize(json, "PetTreatment")
       end
+
+      candidates = [fn _ -> raise "no match" end]
+
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.resolve_any_of(%{}, candidates)
+      end
+
+      assert {{moduleName}}.ObjectSerializer.match_any_of(%{}, candidates) == :no_match
     end
 
-    test "a payload that breaks a variants schema is not accepted as that variant and fails" do
+    test "an anyOf value decoded from data that matches two variants equals the value a factory builds from it" do
+      decoded = {{moduleName}}.ObjectSerializer.deserialize("45", "DossierSeconds")
+      built = {{moduleName}}.Models.DossierSeconds.build(45)
+
+      assert length({{moduleName}}.Models.DossierSeconds.matched_instances(decoded)) == 2
+      assert decoded == built
+      assert :erlang.phash2(decoded) == :erlang.phash2(built)
+    end
+
+    test "a payload breaking a variant schema is refused as that variant" do
       for json <- [
             ~s({"foodType":3,"weightKg":2.5}),
             ~s({"FoodType":"dry","weightKg":2.5}),
@@ -810,7 +912,17 @@ defmodule {{moduleName}}.ComposedSchemaTest do
              ~s({"drugName":"Amoxicillin","dosage":"5mg","notes":"second","procedureName":"Spay","durationMinutes":45})
   end
 
-  test "a union prints the value it holds rather than its type name" do
+  test "the accessor of a value type variant not held is empty rather than zero" do
+    text = {{moduleName}}.Models.ReadingLevel.build("high")
+    number = {{moduleName}}.Models.ReadingLevel.build(0)
+
+    assert {{moduleName}}.Models.ReadingLevel.actual_instance(text) == "high"
+    assert {{moduleName}}.Models.ReadingLevel.matched_instances(text) == ["high"]
+    assert {{moduleName}}.Models.ReadingLevel.matched_instances(number) == [0]
+    assert {{moduleName}}.Models.ReadingLevel.matched_instances(nil) == []
+  end
+
+  test "a union prints the value it holds" do
     medication = %{{moduleName}}.Models.Medication{drug_name: "Ibuprofen-7", dosage: "2mg"}
     union = {{moduleName}}.Models.PetTreatment.from_medication(medication)
 

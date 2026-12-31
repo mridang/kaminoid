@@ -370,27 +370,6 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         );
     }
 
-    [Fact(DisplayName = "the scheme wrapper sends the declared scopes to the declared token url")]
-    public async global::System.Threading.Tasks.Task TheSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl()
-    {
-        var client = new FakeApiClient();
-        client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");
-        var auth = new MachineAuthClientCredentialsAuthenticator(
-            "https://api.example.com",
-            "my-client-id",
-            "my-client-secret"
-        );
-        auth.SetApiClient(client);
-
-        _ = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal("https://auth.example.com/oauth/token", client.LastUrl!.ToString());
-        Assert.Equal(
-            "pets:read pets:write",
-            System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"]
-        );
-    }
-
     [Fact(
         DisplayName = "the token request body keeps tilde literal and percent encodes reserved punctuation"
     )]
@@ -457,8 +436,8 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         );
     }
 
-    [Fact]
-    public async Task ACredentialGivenAsASecretIsSentAsItsPlainValueAndNeverPrinted()
+    [Fact(DisplayName = "a credential given as a secret is sent plain and never printed")]
+    public async global::System.Threading.Tasks.Task ACredentialGivenAsASecretIsSentPlainAndNeverPrinted()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");

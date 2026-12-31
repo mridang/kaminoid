@@ -100,6 +100,29 @@ test('builds authorization url from discovery', function (): void {
     expect($url)->toContain('scope=openid%20profile');
 });
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a discovery response with a failing status raises the matching error class', function (int $status, string $errorClass): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(new ApiHttpResponse($status, '{"error":"failing"}', new ResponseHeaders([])));
+    $authenticator = new OpenIdConnectAuthenticator(
+        'https://api.example.com',
+        'https://auth.example.com/.well-known/openid-configuration',
+        'my-client-id',
+        'my-client-secret',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient($client);
+
+    expect(fn (): string => $authenticator->buildAuthorizationUrl('state-123'))->toThrow($errorClass);
+})->with([
+    [401, \PetstoreClient\Errors\UnauthorizedException::class],
+    [403, \PetstoreClient\Errors\ForbiddenException::class],
+    [404, \PetstoreClient\Errors\NotFoundException::class],
+    [429, \PetstoreClient\Errors\TooManyRequestsException::class],
+    [503, \PetstoreClient\Errors\ServiceUnavailableException::class],
+]);
+
 test('discovery follows a redirect and carries none of the transport default headers', function (): void {
     $seen = [];
     $factory = function (string $method, string $url, array $options) use (&$seen): MockResponse {
@@ -371,7 +394,7 @@ test('obtains token after code exchange', function (): void {
     expect($tokenRequest['body'] ?? '')->toContain('code=oidc-code-123');
 });
 
-test('get auth headers returns bearer after exchange', function (): void {
+test('the auth headers carry the bearer token after a code exchange', function (): void {
     $client = new MockTokenApiClient();
     // Discovery document
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
@@ -1010,7 +1033,7 @@ test('after the cached discovery document expires later calls use the newly fetc
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a discovery document that does not parse raises the serialization error with no parser detail', function (string $body, string $message): void {
+test('a discovery document that does not parse raises a serialization error without parser detail', function (string $body, string $message): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, $body, new ResponseHeaders(['Content-Type' => 'text/html'])));
     $authenticator = makeOpenIdConnectAuthenticatorForErrors($client);
@@ -1024,11 +1047,11 @@ test('a discovery document that does not parse raises the serialization error wi
 ]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built', function (): void {
+test('a discovery request answered with a 503 is retried and the authorization url built', function (?TransportOptions $transport, int $failures): void {
     $sent = [];
-    $factory = function (string $method, string $url) use (&$sent): MockResponse {
+    $factory = function (string $method, string $url) use (&$sent, $failures): MockResponse {
         $sent[] = $method . ' ' . $url;
-        if ($method === 'POST' || count($sent) === 1) {
+        if ($method === 'POST' || count($sent) <= $failures) {
             return new MockResponse('', ['http_code' => 503]);
         }
 
@@ -1038,7 +1061,6 @@ test('a discovery request answered with a 503 is sent again under the transport 
             'token_endpoint' => 'https://auth.example.com/token',
         ]));
     };
-    $transport = TransportOptions::builder()->maxRetries(2)->build();
     $authenticator = new OpenIdConnectAuthenticator(
         'https://api.example.com',
         'https://auth.example.com/.well-known/openid-configuration',
@@ -1052,13 +1074,15 @@ test('a discovery request answered with a 503 is sent again under the transport 
     expect($authenticator->buildAuthorizationUrl())->toStartWith('https://auth.example.com/authorize?');
     expect(fn () => $authenticator->exchangeCode('code'))->toThrow(OAuth2ServerException::class);
     expect($sent)->toBe([
-        'GET https://auth.example.com/.well-known/openid-configuration',
-        'GET https://auth.example.com/.well-known/openid-configuration',
+        ...array_fill(0, $failures + 1, 'GET https://auth.example.com/.well-known/openid-configuration'),
         'POST https://auth.example.com/token',
     ]);
-});
+})->with([
+    'one failure under a set retry limit' => [TransportOptions::builder()->maxRetries(2)->build(), 1],
+    'two failures under the default retry limit' => [null, 2],
+]);
 
-test('a discovery document that is not a JSON object raises a serialization error without the body', function (): void {
+test('a non-object json discovery document raises a serialization error without the body', function (): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, '"leaked-body"', new ResponseHeaders(['Content-Type' => 'application/json'])));
@@ -1442,36 +1466,40 @@ test('a token restored before discovery authenticates without a code exchange, a
         ->toThrow(new \LogicException('Must call exchangeCode() before making API requests'));
 });
 
-test('a call waiting for discovery leaves when its own cancellation fires', function (): void {
-    $server = RawServer::serve(<<<'PHP'
-        holdUntilGone($socket);
-        gone();
-        PHP);
-    $authenticator = new OpenIdConnectAuthenticator(
-        'https://api.example.com',
-        $server->url('/.well-known/openid-configuration'),
-        'my-client-id',
-        'my-client-secret',
-        'https://app.example.com/callback',
-        []
-    );
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $authenticator->setApiClient(new \PetstoreClient\DefaultApiClient(TransportOptions::builder()->timeout(20000)->maxRetries(0)->build()));
-    $token = new \PetstoreClient\CancellationToken();
-    \PetstoreClient\CancellationScope::cancelAfter($token, 300);
-    $started = microtime(true);
-    $caught = null;
-
-    try {
+// language specifics: PHP has no scheduler for fibers, so a call here waits on a
+// real socket and leaves through its own cancellation token, not through another call.
+describe('language specifics', function (): void {
+    test('a call waiting for discovery leaves when its own cancellation fires', function (): void {
+        $server = RawServer::serve(<<<'PHP'
+            holdUntilGone($socket);
+            gone();
+            PHP);
+        $authenticator = new OpenIdConnectAuthenticator(
+            'https://api.example.com',
+            $server->url('/.well-known/openid-configuration'),
+            'my-client-id',
+            'my-client-secret',
+            'https://app.example.com/callback',
+            []
+        );
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        \PetstoreClient\CancellationScope::run($token, static fn (): string => $authenticator->buildAuthorizationUrl('state'));
-    } catch (\Throwable $e) {
-        $caught = $e;
-    }
+        $authenticator->setApiClient(new \PetstoreClient\DefaultApiClient(TransportOptions::builder()->timeout(20000)->maxRetries(0)->build()));
+        $token = new \PetstoreClient\CancellationToken();
+        \PetstoreClient\CancellationScope::cancelAfter($token, 300);
+        $started = microtime(true);
+        $caught = null;
 
-    expect(microtime(true) - $started)->toBeLessThan(5.0);
-    expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\CancelledException::class);
-    expect($caught?->getMessage())->toBe('The call was cancelled');
-    expect($server->awaitClientGone())->toBeTrue();
-    expect($server->hits())->toBe(1);
+        try {
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            \PetstoreClient\CancellationScope::run($token, static fn (): string => $authenticator->buildAuthorizationUrl('state'));
+        } catch (\Throwable $e) {
+            $caught = $e;
+        }
+
+        expect(microtime(true) - $started)->toBeLessThan(5.0);
+        expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\CancelledException::class);
+        expect($caught?->getMessage())->toBe('The call was cancelled');
+        expect($server->awaitClientGone())->toBeTrue();
+        expect($server->hits())->toBe(1);
+    });
 });

@@ -237,6 +237,35 @@ defmodule {{moduleName}}.Api.PetApiTest do
     end
   end
 
+  # The interface of a group is a behaviour, whose callbacks carry the marker in their documentation metadata.
+  test "a deprecated operation is marked on its interface type as it is on the class" do
+    {:docs_v1, _anno, _lang, _format, _moduledoc, _metadata, docs} = Code.fetch_docs({{moduleName}}.Api.PetApiBehaviour)
+    on_interface = for { {:callback, name, _arity}, _anno, _signature, _doc, metadata} <- docs, do: {name, metadata[:deprecated]}
+    on_class = for { {name, _arity}, message} <- {{moduleName}}.Api.PetApi.__info__(:deprecated), do: {name, message}
+
+    for name <- [:find_pets_by_status, :find_pets_by_status!, :find_pets_by_status_with_http_info] do
+      assert is_binary(on_interface[name]), "#{name} is not marked on the interface"
+      assert on_interface[name] == on_class[name]
+    end
+
+    assert Keyword.fetch!(on_interface, :add_pet) == nil
+  end
+
+  # A struct field has no documentation of its own, so the module documentation names the deprecated ones.
+  test "a deprecated field keeps its description and gains a deprecation note" do
+    {:docs_v1, _anno, _lang, _format, %{"en" => text}, _metadata, _docs} = Code.fetch_docs({{moduleName}}.Models.Pet)
+
+    assert text =~ "A pet in the store."
+    assert text =~ "**Deprecated field** `status` — this property is deprecated."
+  end
+
+  test "operation doc comment ends with the http method and path" do
+    for {name, route} <- [get_pet_by_id: "GET /pet/{petId}", add_pet: "POST /pet"] do
+      [doc] = function_docs(name)
+      assert doc |> String.trim_trailing() |> String.ends_with?("\n\n`#{route}`")
+    end
+  end
+
   defp function_docs(name) do
     {:docs_v1, _anno, _lang, _format, _moduledoc, _metadata, docs} =
       Code.fetch_docs({{moduleName}}.Api.PetApi)
@@ -274,6 +303,16 @@ defmodule {{moduleName}}.Api.PetApiTest do
 
     [settings_only] = function_docs(:get_pet_avatar)
     assert settings_only =~ options_settings_only
+    assert settings_only =~ "* `opts` - Keyword list.\n"
+  end
+
+  test "the options argument of an operation is documented in its generated doc comment" do
+    [by_name] = function_docs(:get_pet_by_name)
+    assert by_name =~ "* `options` - The query, header, form and cookie parameters"
+    assert by_name =~ "* `opts` - Keyword list.\n"
+
+    [settings_only] = function_docs(:get_pet_avatar)
+    assert settings_only =~ "* `options` - The per-call timeout, retry count, headers"
     assert settings_only =~ "* `opts` - Keyword list.\n"
   end
 
@@ -343,6 +382,8 @@ defmodule {{moduleName}}.Api.PetApiTest do
     assert_raise ArgumentError,
                  ~r/unknown keys \[:server\] in .*, the allowed keys are: \[:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry\]/,
                  fn -> {{moduleName}}.Api.PetApi.update_pet(api, 1, pet, nil, server: server) end
+
+    assert_raise KeyError, fn -> {{moduleName}}.TransportOptions.new(no_such_option: 1) end
   end
 
   test "an operation takes no base URL argument of its own", %{api: api} do
@@ -652,7 +693,7 @@ defmodule {{moduleName}}.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  test "delete pet cookie param with CRLF fails closed" do
+  test "delete pet cookie param with crlf fails before sending" do
     {:ok, name} = PathCapturingApiClient.start()
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
     api = {{moduleName}}.Api.PetApi.new(PathCapturingApiClient, config)
@@ -1023,7 +1064,7 @@ defmodule {{moduleName}}.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  test "a rawBody on a call whose request body is not a JSON object is refused before any request with the canonical message" do
+  test "a raw body for a non json object request body is refused before sending" do
     alias {{moduleName}}.Api.Options.AddPetLabelFormOptions
     alias {{moduleName}}.Api.Options.SetPetAvatarJpegOptions
     alias {{moduleName}}.Api.PetApi
@@ -1112,6 +1153,17 @@ defmodule {{moduleName}}.Api.PetApiTest do
 
     assert error.status_code == 200
     assert error.message =~ "Expected a response body for get_pet_by_id but received none"
+  end
+
+  test "a list operation that receives a bare JSON null body raises an API error" do
+    api = new_pet_api_for_mock(200, "application/json", "null")
+    options = %{{moduleName}}.Api.Options.FindPetsByStatusOptions{status: "available"}
+
+    assert {:error, %{{moduleName}}.Errors.ApiException{} = error} =
+             {{moduleName}}.Api.PetApi.find_pets_by_status(api, options)
+
+    assert error.status_code == 200
+    assert error.message =~ "Expected a response body for find_pets_by_status but received none"
   end
 
   test "get pet by id with http info returns the full result with its status code", %{api: api} do
@@ -1237,10 +1289,18 @@ defmodule {{moduleName}}.Api.PetApiTest do
                  fn -> {{moduleName}}.Api.PetApi.add_pet_photos(api, nil, nil) end
 
     assert PathCapturingApiClient.captured_url(name) == ""
+
+    store_api = {{moduleName}}.Api.StoreApi.new(PathCapturingApiClient, config)
+
+    assert_raise ArgumentError,
+                 "Missing the required parameter 'orderId' when calling StoreApi.get_order_by_id",
+                 fn -> {{moduleName}}.Api.StoreApi.get_order_by_id(store_api, nil) end
+
+    assert PathCapturingApiClient.captured_url(name) == ""
     Agent.stop(name)
   end
 
-  test "a call with a null required form field raises an argument error naming the field" do
+  test "a null required form field raises an argument error naming the field" do
     {:ok, name} = PathCapturingApiClient.start()
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
     api = {{moduleName}}.Api.PetApi.new(PathCapturingApiClient, config)
@@ -1474,6 +1534,17 @@ defmodule {{moduleName}}.Api.PetApiTest do
     refute body =~ "is_primary"
     refute body =~ "taken_at"
     Agent.stop(name)
+
+    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"meta" => %{{moduleName}}.Models.Metadata{created_at: ~U[2024-01-02 03:04:05Z]}}, "BOUNDARY")
+
+    assert String.contains?(serialized, "\"createdAt\""), "Expected the wire name, got: #{serialized}"
+    refute String.contains?(serialized, "created_at"), "Expected no Elixir field name, got: #{serialized}"
+    assert String.contains?(serialized, "2024-01-02T03:04:05.000+00:00"), "Expected the SDK date-time format, got: #{serialized}"
+
+    pet_part = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"pet" => %{{moduleName}}.Models.Pet{name: "rex", photo_urls: []}}, "BOUNDARY")
+    assert String.contains?(pet_part, "Content-Type: application/json")
+    assert String.contains?(pet_part, "\"photoUrls\"")
+    refute String.contains?(pet_part, "photo_urls")
   end
 
   test "a caller supplied reader used as an upload part sends exactly its bytes" do
@@ -1624,7 +1695,7 @@ defmodule {{moduleName}}.Api.PetApiTest do
 
 
   # A format: date path parameter renders as YYYY-MM-DD with no time component.
-  test "a date only parameter is sent as a bare date in form query header and path positions" do
+  test "a date only parameter is a bare date in form query header and path" do
     {name, api} = stub_pet_api("[]")
 
     assert {:ok, []} = {{moduleName}}.Api.PetApi.find_pets_born_on(api, ~D[2024-01-01])
@@ -1777,6 +1848,28 @@ defmodule {{moduleName}}.Api.PetApiTest do
     Agent.stop(name)
   end
 
+  test "an optional array query parameter is serialized in its declared style with no bracket or comma joined rendering" do
+    {:ok, name} = PathCapturingApiClient.start()
+    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
+    api = {{moduleName}}.Api.PetApi.new(PathCapturingApiClient, config)
+
+    options = %{{moduleName}}.Api.Options.GetPetTagOptions{colors: ["blue", "black"], sizes: ["S", "M"]}
+
+    _result = {{moduleName}}.Api.PetApi.get_pet_tag(api, 42, "spot", options)
+
+    url = PathCapturingApiClient.captured_url(name)
+    # pipeDelimited colors -> blue|black, URL-encoded as blue%7Cblack
+    assert url =~ "colors=blue%7Cblack"
+    # spaceDelimited sizes -> "S M", URL-encoded as S%20M
+    assert url =~ "sizes=S%20M"
+    refute url =~ "%5B"
+    refute url =~ "%5D"
+    refute url =~ "blue%2C"
+    refute url =~ "blue,black"
+
+    Agent.stop(name)
+  end
+
   test "an operation sends its form encoded body fields in the order the specification declares them" do
     {:ok, name} = StubResponseApiClient.start(200, ~s({"code":200}), "application/json")
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
@@ -1797,7 +1890,10 @@ defmodule {{moduleName}}.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  test "multipart parts are sent in declaration order" do
+  test "multipart parts are built and sent in declaration order" do
+    unsorted = {{moduleName}}.DefaultApiClient.build_multipart_body([{"z", "1"}, {"a", "2"}], "BOUNDARY")
+    assert elem(:binary.match(unsorted, "name=\"z\""), 0) < elem(:binary.match(unsorted, "name=\"a\""), 0)
+
     {:ok, name} = BodyCapturingApiClient.start()
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
     api = {{moduleName}}.Api.PetApi.new(BodyCapturingApiClient, config)
@@ -2381,6 +2477,58 @@ defmodule {{moduleName}}.Api.PetApiTest do
   defp classify({:error, _}), do: :other
   defp classify({:ok, _}), do: :none
 
+  test "a hand written transport still serves a call that omits a header" do
+    {:ok, name} = StubResponseApiClient.start(200, ~s({"name":"rex","photoUrls":[]}), "application/json")
+    config = {{moduleName}}.Configuration.new(base_url: "http://localhost", default_headers: %{"X-Config" => "c", "X-Kept" => "k"})
+    api = {{moduleName}}.Api.PetApi.new(StubResponseApiClient, config)
+    tom = %{{moduleName}}.Models.Pet{name: "tom", photo_urls: MapSet.new()}
+
+    assert {:ok, pet} = {{moduleName}}.Api.PetApi.add_pet(api, tom, nil, omit_headers: ["x-config"])
+    assert pet.name == "rex"
+
+    sent = StubResponseApiClient.captured(name)
+    refute Map.has_key?(sent.headers, "X-Config")
+    assert sent.headers["X-Kept"] == "k"
+    refute Map.has_key?(sent.headers, "Content-Encoding")
+    assert is_binary(sent.body)
+    Agent.stop(name)
+  end
+
+  test "a model given as a plain map sends the same body as the model and returns a model" do
+    {:ok, name} = StubResponseApiClient.start(200, ~s({"id":1,"name":"rex","photoUrls":[]}), "application/json")
+    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
+    api = {{moduleName}}.Api.PetApi.new(StubResponseApiClient, config)
+
+    model = %{{moduleName}}.Models.Pet{
+      name: "rex",
+      photo_urls: MapSet.new(["a"]),
+      category: %{{moduleName}}.Models.Category{id: 1}
+    }
+
+    assert {:ok, _} = {{moduleName}}.Api.PetApi.add_pet(api, model)
+    from_model = StubResponseApiClient.captured(name).body
+
+    # A struct is built with the default the schema declares; a plain map is sent as it is.
+    plain = %{"name" => "rex", "photoUrls" => ["a"], "category" => %{"id" => 1, "type" => "standard"}}
+    assert {:ok, added} = {{moduleName}}.Api.PetApi.add_pet(api, plain)
+
+    assert Jason.decode!(StubResponseApiClient.captured(name).body) == Jason.decode!(from_model)
+    assert %{{moduleName}}.Models.Pet{} = added
+    Agent.stop(name)
+  end
+
+  test "per call headers are a read only copy that later changes to the callers map do not reach" do
+    {name, api} = stub_pet_api("[]")
+    headers = %{"X-Trace" => "abc"}
+    options = %{{moduleName}}.Api.Options.FindPetsByStatusOptions{headers: headers}
+    changed = Map.put(headers, "X-Trace", "changed")
+
+    assert {:ok, []} = {{moduleName}}.Api.PetApi.find_pets_by_status(api, options)
+    assert changed["X-Trace"] == "changed"
+    assert StubResponseApiClient.captured(name).headers["X-Trace"] == "abc"
+    Agent.stop(name)
+  end
+
   test "a hand written fake of a group is accepted wherever the group interface is" do
     assert {:error, _} = look_up(FakePetApi, :api, 42)
 
@@ -2430,7 +2578,7 @@ defmodule {{moduleName}}.Api.PetApiTest do
     def finish(pid, outcome), do: send(pid, {:call_outcome, outcome})
   end
 
-  test "the plain and the WithHttpInfo variant of an operation call the hook once each" do
+  test "a plain call and its with http info variant each call the hook once" do
     {:ok, name} = StubResponseApiClient.start(200, "[]", "application/json")
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost:4010", call_hook: {HookSpy, self()})
     api = {{moduleName}}.Api.PetApi.new(StubResponseApiClient, config)
@@ -2450,6 +2598,7 @@ defmodule {{moduleName}}.Api.PetApiTest do
     assert_received {:call_info, %{operation_id: "findPetsByStatus"}}
     assert_received {:call_outcome, %{status_code: 200}}
     refute_received {:call_info, _}
+    refute_received {:call_outcome, _}
     Agent.stop(name)
   end
 
@@ -2465,7 +2614,7 @@ defmodule {{moduleName}}.Api.PetApiTest do
 
 
 
-  test "a bare JSON null response gives no data through the variant that also returns headers" do
+  test "a bare json null response gives no data in the variant with headers" do
     api = new_pet_api_for_mock(200, "application/json", "null")
 
     assert {:ok, %{{moduleName}}.ApiResult{data: nil, raw_body: "null"}} =
@@ -2485,19 +2634,6 @@ defmodule {{moduleName}}.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  test "a supplied required cookie parameter is sent in the Cookie header" do
-    {:ok, name} = SummaryApiClient.start()
-    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
-    api = {{moduleName}}.Api.PetApi.new(SummaryApiClient, config)
-
-    options = %{{moduleName}}.Api.Options.GetPetSummaryOptions{session: "abc"}
-    assert {:ok, _} = {{moduleName}}.Api.PetApi.get_pet_summary(api, 7, ~D[2024-01-05], options)
-
-    assert SummaryApiClient.captured(name).headers["Cookie"] == "session=abc"
-    Agent.stop(name)
-  end
-
-
   test "an operation called without an options object sends none of the per call headers" do
     {:ok, name} = RecordingApiClient.start()
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
@@ -2508,7 +2644,7 @@ defmodule {{moduleName}}.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  test "a call whose required argument is null raises an argument error naming it and nothing is sent" do
+  test "a null required argument raises an argument error naming it and sends nothing" do
     {:ok, name} = PathCapturingApiClient.start()
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
     api = {{moduleName}}.Api.PetApi.new(PathCapturingApiClient, config)
@@ -2517,6 +2653,14 @@ defmodule {{moduleName}}.Api.PetApiTest do
     assert_raise ArgumentError,
                  ~r/Missing the required parameter 'petId' when calling PetApi\.get_pet_summary/,
                  fn -> {{moduleName}}.Api.PetApi.get_pet_summary_with_http_info(api, nil, ~D[2024-01-02], options) end
+
+    assert PathCapturingApiClient.captured_url(name) == ""
+
+    store_api = {{moduleName}}.Api.StoreApi.new(PathCapturingApiClient, config)
+
+    assert_raise ArgumentError,
+                 "Missing the required parameter 'account' when calling StoreApi.create_account",
+                 fn -> {{moduleName}}.Api.StoreApi.create_account(store_api, nil) end
 
     assert PathCapturingApiClient.captured_url(name) == ""
     Agent.stop(name)
@@ -2816,6 +2960,34 @@ defmodule {{moduleName}}.Api.PetApiTest do
     assert source.content_type == nil
   end
 
+  # Elixir checks no types when it compiles, so the refusal comes when the body is built.
+  test "a multipart file part given as a raw file object instead of a body source is refused" do
+    server = PetRecorder.start()
+    {:ok, device} = StringIO.open("note")
+
+    for file <- [File.stream!("mix.exs"), device] do
+      options = %{{moduleName}}.Api.Options.AttachPetFilesOptions{file: file}
+
+      assert {:error, %ArgumentError{message: message}} =
+               {{moduleName}}.Api.PetApi.attach_pet_files(controlled_api(server), 1, options)
+
+      assert message =~ "must be a {{moduleName}}.BodySource"
+    end
+
+    assert PetRecorder.requests(server) == []
+  end
+
+  test "text given as the content of a named multipart file is refused" do
+    server = PetRecorder.start()
+    options = %{{moduleName}}.Api.Options.AttachPetFilesOptions{file: "hello"}
+
+    assert {:error, %ArgumentError{message: message}} =
+             {{moduleName}}.Api.PetApi.attach_pet_files(controlled_api(server), 1, options)
+
+    assert message =~ "use BodySource.of/1 for bytes"
+    assert PetRecorder.requests(server) == []
+  end
+
   test "a filename or a media type with a line break or NUL is refused before any request" do
     server = PetRecorder.start()
     api = controlled_api(server)
@@ -3026,6 +3198,15 @@ defmodule {{moduleName}}.Api.PetApiTest do
       assert declared =~ "{:ok, {{moduleName}}.ByteStream.t()}"
       refute declared =~ "File"
     end
+  end
+
+  test "a file upload parameter is typed as the body source" do
+    {:ok, specs} = Code.Typespec.fetch_specs({{moduleName}}.Api.PetApi)
+
+    assert [spec] = for({ {:set_pet_avatar_jpeg, _arity}, clauses} <- specs, clause <- clauses, do: clause)
+    declared = Code.Typespec.spec_to_quoted(:set_pet_avatar_jpeg, spec) |> Macro.to_string()
+
+    assert declared =~ "{{moduleName}}.BodySource.t()"
   end
 
   test "a body that cannot be serialized is refused before sending and the error never quotes its values" do

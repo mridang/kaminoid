@@ -310,14 +310,26 @@ _PEM_CERTIFICATE = re.compile(
 _PEM_CERTIFICATE_BEGIN = re.compile(r'-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----')
 
 
-def _ca_certificate_fault(text: str) -> Optional[str]:
-    """Why the text of a CA file is refused (D79), or ``None`` when every certificate in it can be read.
+def _der_certificate(data: bytes) -> Optional[bytes]:
+    """``data`` when the bytes of a CA file have no PEM marker, so they can only be a DER certificate."""
+    return None if b'-----BEGIN ' in data else data
+
+
+def _ca_certificate_fault(data: bytes) -> Optional[str]:
+    """Why the bytes of a CA file are refused (D79), or ``None`` when every certificate in it can be read.
+
+    A file with no PEM marker is one DER certificate, or it has no PEM blocks.
 
     Each block is parsed on its own, because OpenSSL skips a damaged block that stands beside a
     good one, and a certificate that is silently skipped is a TLS failure later.
     """
-    if '-----BEGIN ' not in text:
-        return 'no PEM blocks found'
+    if _der_certificate(data) is not None:
+        try:
+            ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=data)
+        except (ssl.SSLError, ValueError):
+            return 'no PEM blocks found'
+        return None
+    text = data.decode('latin-1')
     begun = len(_PEM_CERTIFICATE_BEGIN.findall(text))
     if begun == 0:
         return 'no X.509 certificate found in a PEM block'
@@ -1062,19 +1074,21 @@ class DefaultApiClient:
             kwargs: Dict[str, Any] = {'maxsize': 10}
 
             # --- TLS / SSL ---
+            ca_data = b''
             if transport_options.ca_cert_path:
                 # Gap T4: fail fast on a user-supplied CA cert that cannot be
                 # read or parsed rather than silently falling back to the
                 # system trust store. If the caller explicitly asked for SSL
                 # pinning we must not pretend it succeeded -- validate the
-                # PEM eagerly at construction, even when verify_ssl is False.
+                # file eagerly at construction, even when verify_ssl is False.
                 try:
-                    with open(transport_options.ca_cert_path, encoding='latin-1') as handle:
-                        fault = _ca_certificate_fault(handle.read())
+                    with open(transport_options.ca_cert_path, 'rb') as handle:
+                        ca_data = handle.read()
                 except OSError as e:
                     raise ValueError(
                         f'failed to read CA certificate from "{transport_options.ca_cert_path}": {e}'
                     ) from e
+                fault = _ca_certificate_fault(ca_data)
                 if fault is not None:
                     raise ValueError(
                         f'failed to parse CA certificate from "{transport_options.ca_cert_path}": {fault}'
@@ -1083,7 +1097,11 @@ class DefaultApiClient:
                 kwargs['cert_reqs'] = 'CERT_NONE'
                 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
             elif transport_options.ca_cert_path:
-                kwargs['ca_certs'] = transport_options.ca_cert_path
+                der = _der_certificate(ca_data)
+                if der is None:
+                    kwargs['ca_certs'] = transport_options.ca_cert_path
+                else:
+                    kwargs['ca_cert_data'] = der
                 kwargs['cert_reqs'] = 'CERT_REQUIRED'
 
             # --- Proxy ---

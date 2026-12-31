@@ -2667,6 +2667,8 @@ class PetApi(BaseApi):
         :return: Pet
         :raises ApiException: if fails to make API call
         :raises BadRequestException: on HTTP 400
+
+        POST /pet
         """
         result = await self.add_pet_with_http_info(
             pet=pet,
@@ -2817,6 +2819,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        POST /pet/{petId}/label
         """
         result = await self.add_pet_label_with_http_info(
             pet_id,
@@ -2953,6 +2957,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        POST /pet/{petId}/label
         """
         result = await self.add_pet_label_form_with_http_info(
             pet_id,
@@ -3084,6 +3090,8 @@ class PetApi(BaseApi):
         :return: List[Photo]
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        POST /pet/{petId}/photos
         """
         result = await self.add_pet_photos_with_http_info(
             pet_id,
@@ -3254,6 +3262,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetTreatment
         :raises ApiException: if fails to make API call
+
+        POST /pet/{petId}/treatment
         """
         result = await self.add_pet_treatment_with_http_info(
             pet_id,
@@ -3416,6 +3426,8 @@ class PetApi(BaseApi):
         :param pet_id:  (required)
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        POST /pet/{petId}/notes/append
         """
         result = await self.append_pet_note_with_http_info(
             pet_id,
@@ -3536,6 +3548,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: ApiResponse
         :raises ApiException: if fails to make API call
+
+        POST /pet/{petId}/attachments
         """
         result = await self.attach_pet_files_with_http_info(
             pet_id,
@@ -3700,6 +3714,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: ApiResponse
         :raises ApiException: if fails to make API call
+
+        POST /pet/{petId}/images
         """
         result = await self.attach_pet_image_with_http_info(
             pet_id,
@@ -3874,6 +3890,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Adoption
         :raises ApiException: if fails to make API call
+
+        POST /adoptions
         """
         result = await self.create_adoption_with_http_info(
             adoption=adoption,
@@ -4022,6 +4040,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises BadRequestException: on HTTP 400
+
+        DELETE /pet/{petId}
         """
         result = await self.delete_pet_with_http_info(
             pet_id,
@@ -4175,6 +4195,8 @@ class PetApi(BaseApi):
         :return: ByteStream
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /pet/{petId}/documents/{documentId}
         """
         result = await self.download_pet_document_with_http_info(
             pet_id,
@@ -4327,6 +4349,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: List[Pet]
         :raises ApiException: if fails to make API call
+
+        GET /pet/born-on/{bornOn}
         """
         result = await self.find_pets_born_on_with_http_info(
             born_on,
@@ -4486,6 +4510,8 @@ class PetApi(BaseApi):
 
         .. seealso::
             `Find out more about filtering <https://example.com/docs/filtering>`_
+
+        GET /pet/findByStatus
         """
         result = await self.find_pets_by_status_with_http_info(
             options=options,
@@ -4708,6 +4734,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Pet
         :raises ApiException: if fails to make API call
+
+        GET /pet/{petId}/external
         """
         result = await self.get_external_pet_info_with_http_info(
             pet_id,
@@ -4871,6 +4899,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Pet
         :raises ApiException: if fails to make API call
+
+        GET /pet/{petId}/multi
         """
         result = await self.get_multi_server_pet_info_with_http_info(
             pet_id,
@@ -5034,6 +5064,8 @@ class PetApi(BaseApi):
         :return: ByteStream
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /pet/{petId}/avatar
         """
         result = await self.get_pet_avatar_with_http_info(
             pet_id,
@@ -5168,6 +5200,8 @@ class PetApi(BaseApi):
         :return: bytes
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /pet/{petId}/avatar/thumbnail
         """
         result = await self.get_pet_avatar_thumbnail_with_http_info(
             pet_id,
@@ -5341,6 +5375,8 @@ class PetApi(BaseApi):
 
         .. deprecated::
             This operation is deprecated.
+
+        GET /pet/{petId}
         """
         result = await self.get_pet_by_id_with_http_info(
             pet_id,
@@ -5523,6 +5559,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Pet
         :raises ApiException: if fails to make API call
+
+        GET /pet/byName/{name}
         """
         result = await self.get_pet_by_name_with_http_info(
             name,
@@ -5713,6 +5751,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Pet
         :raises ApiException: if fails to make API call
+
+        GET /pet/byNote
         """
         result = await self.get_pet_by_note_with_http_info(
             options=options,
@@ -5880,6 +5920,8 @@ class PetApi(BaseApi):
         :return: PetPassport
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /pet/{petId}/passport
         """
         result = await self.get_pet_passport_with_http_info(
             pet_id,
@@ -6042,6 +6084,8 @@ class PetApi(BaseApi):
         :return: ByteStream
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /pet/{petId}/photos/{photoId}
         """
         result = await self.get_pet_photo_with_http_info(
             pet_id,
@@ -6198,6 +6242,8 @@ class PetApi(BaseApi):
         :return: ByteStream
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /pet/{petId}/photos/{photoId}
         """
         result = await self.get_pet_photo_jpeg_with_http_info(
             pet_id,
@@ -6354,6 +6400,8 @@ class PetApi(BaseApi):
         :return: ByteStream
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /pet/{petId}/photos/{photoId}
         """
         result = await self.get_pet_photo_png_with_http_info(
             pet_id,
@@ -6513,6 +6561,8 @@ class PetApi(BaseApi):
 
         Response 200 example: Example
         # >>> hello
+
+        GET /pet/{petId}/summary/{asOf}
         """
         result = await self.get_pet_summary_with_http_info(
             pet_id,
@@ -6736,6 +6786,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Pet
         :raises ApiException: if fails to make API call
+
+        GET /pet/{petId}/tag/{tagName}
         """
         result = await self.get_pet_tag_with_http_info(
             pet_id,
@@ -7064,6 +7116,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Pet
         :raises ApiException: if fails to make API call
+
+        GET /pet/{petId}/staging
         """
         result = await self.get_staging_pet_info_with_http_info(
             pet_id,
@@ -7220,6 +7274,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetArchivePage
         :raises ApiException: if fails to make API call
+
+        GET /pet/archive
         """
         result = await self.list_pet_archive_with_http_info(
             options=options,
@@ -7359,6 +7415,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetCatalogPage
         :raises ApiException: if fails to make API call
+
+        GET /pet/catalog
         """
         result = await self.list_pet_catalog_with_http_info(
             options=options,
@@ -7574,6 +7632,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetEventPage
         :raises ApiException: if fails to make API call
+
+        GET /pet/events
         """
         result = await self.list_pet_events_with_http_info(
             options=options,
@@ -7753,6 +7813,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: List[Pet]
         :raises ApiException: if fails to make API call
+
+        GET /pet/feed
         """
         result = await self.list_pet_feed_with_http_info(
             options=options,
@@ -7929,6 +7991,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetMatchPage
         :raises ApiException: if fails to make API call
+
+        GET /pet/matches
         """
         result = await self.list_pet_matches_with_http_info(
             options=options,
@@ -8068,6 +8132,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetNextUrlPage
         :raises ApiException: if fails to make API call
+
+        GET /pet/next
         """
         result = await self.list_pet_next_url_with_http_info(
             options=options,
@@ -8248,6 +8314,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetNotePage
         :raises ApiException: if fails to make API call
+
+        GET /pet/notes
         """
         result = await self.list_pet_notes_with_http_info(
             options=options,
@@ -8425,6 +8493,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetOffsetPage
         :raises ApiException: if fails to make API call
+
+        GET /pet/offsets
         """
         result = await self.list_pet_offsets_with_http_info(
             options=options,
@@ -8623,6 +8693,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetPageNumberPage
         :raises ApiException: if fails to make API call
+
+        GET /pet/pages
         """
         result = await self.list_pet_page_numbers_with_http_info(
             options=options,
@@ -8815,6 +8887,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetAfterPage
         :raises ApiException: if fails to make API call
+
+        GET /pet/after
         """
         result = await self.list_pets_after_with_http_info(
             options=options,
@@ -9014,6 +9088,8 @@ class PetApi(BaseApi):
         :param post_note_request:  (required)
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        POST /notes
         """
         result = await self.post_note_with_http_info(
             post_note_request=post_note_request,
@@ -9115,6 +9191,8 @@ class PetApi(BaseApi):
         :param post_note_request:  (required)
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        POST /notes
         """
         result = await self.post_note_xml_with_http_info(
             post_note_request=post_note_request,
@@ -9221,6 +9299,8 @@ class PetApi(BaseApi):
         :return: Pet
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /pet/{petId}/machine-read
         """
         result = await self.read_pet_as_machine_with_http_info(
             pet_id,
@@ -9386,6 +9466,8 @@ class PetApi(BaseApi):
         :param pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields:  (required)
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        POST /pet/{petId}/catalog-entries
         """
         result = await self.record_pet_catalog_entry_with_http_info(
             pet_id,
@@ -9528,6 +9610,8 @@ class PetApi(BaseApi):
         :param pet_id:  (required)
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        POST /pet/{petId}/webhooks
         """
         result = await self.register_pet_webhook_with_http_info(
             pet_id,
@@ -9691,6 +9775,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        POST /pet/{petId}/reminder
         """
         result = await self.schedule_pet_reminder_with_http_info(
             pet_id,
@@ -9859,6 +9945,8 @@ class PetApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: PetNotePage
         :raises ApiException: if fails to make API call
+
+        GET /pet/search
         """
         result = await self.search_pets_by_owner_with_http_info(
             options=options,
@@ -10121,6 +10209,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        PUT /pet/{petId}/avatar
         """
         result = await self.set_pet_avatar_with_http_info(
             pet_id,
@@ -10259,6 +10349,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        PUT /pet/{petId}/avatar
         """
         result = await self.set_pet_avatar_jpeg_with_http_info(
             pet_id,
@@ -10397,6 +10489,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        PUT /pet/{petId}/avatar
         """
         result = await self.set_pet_avatar_png_with_http_info(
             pet_id,
@@ -10535,6 +10629,8 @@ class PetApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        PUT /pet/{petId}/avatar/thumbnail
         """
         result = await self.set_pet_avatar_thumbnail_with_http_info(
             pet_id,
@@ -10671,6 +10767,8 @@ class PetApi(BaseApi):
         :return: ApiResponse
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        POST /pet/{petId}/preferences
         """
         result = await self.set_pet_preferences_with_http_info(
             pet_id,
@@ -10880,6 +10978,8 @@ class PetApi(BaseApi):
         :raises ApiException: if fails to make API call
         :raises BadRequestException: on HTTP 400
         :raises NotFoundException: on HTTP 404
+
+        PUT /pet/{petId}
         """
         result = await self.update_pet_with_http_info(
             pet_id,
@@ -11053,6 +11153,8 @@ class PetApi(BaseApi):
         :param pet_profile_update:  (required)
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        PATCH /pet/{petId}/profile
         """
         result = await self.update_pet_profile_with_http_info(
             pet_id,
@@ -11184,6 +11286,8 @@ class PetApi(BaseApi):
         :return: ApiResponse
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        POST /pet/{petId}/certificate
         """
         result = await self.upload_pet_certificate_with_http_info(
             pet_id,
@@ -11348,6 +11452,8 @@ class PetApi(BaseApi):
         :return: ApiResponse
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        POST /pet/{petId}/documents
         """
         result = await self.upload_pet_document_with_http_info(
             pet_id,
@@ -11526,6 +11632,8 @@ class PetApi(BaseApi):
         :return: ApiResponse
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        POST /pet/{petId}/documents
         """
         result = await self.upload_pet_document_octet_with_http_info(
             pet_id,
@@ -11702,6 +11810,8 @@ class PetApi(BaseApi):
         :return: ByteStream
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        PUT /pet/{petId}/scan
         """
         result = await self.upload_pet_scan_with_http_info(
             pet_id,

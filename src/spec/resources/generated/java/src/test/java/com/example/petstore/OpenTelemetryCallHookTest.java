@@ -139,11 +139,8 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @DisplayName(
-      "a 2xx response sets the method, URL template, server address and status code on the span and"
-          + " leaves the span status unset")
-  void
-      a2xxResponseSetsTheMethodUrlTemplateServerAddressAndStatusCodeOnTheSpanAndLeavesTheSpanStatusUnset() {
+  @DisplayName("a 2xx response sets method url server and status attributes with span status unset")
+  void a2xxResponseSetsMethodUrlServerAndStatusAttributesWithSpanStatusUnset() {
     run(
         OpenTelemetryCallHook.create(otel),
         INFO,
@@ -159,9 +156,8 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @DisplayName(
-      "a 4xx or 5xx response sets the error type to the status code and marks the span as an error")
-  void a4xxOr5xxResponseSetsTheErrorTypeToTheStatusCodeAndMarksTheSpanAsAnError() {
+  @DisplayName("a 4xx or 5xx status becomes the error type and marks the span failed")
+  void a4xxOr5xxStatusBecomesTheErrorTypeAndMarksTheSpanFailed() {
     run(
         OpenTelemetryCallHook.create(otel),
         INFO,
@@ -339,8 +335,8 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @DisplayName("the request count instrument carries a name and a unit but no description")
-  void theRequestCountInstrumentCarriesANameAndAUnitButNoDescription() {
+  @DisplayName("metric instruments carry a name and a unit but no description")
+  void metricInstrumentsCarryANameAndAUnitButNoDescription() {
     run(
         OpenTelemetryCallHook.create(otel),
         INFO,
@@ -415,9 +411,8 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @DisplayName(
-      "a propagator handed to the adapter writes the trace headers instead of the global one")
-  void propagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfTheGlobalOne() {
+  @DisplayName("a propagator handed to the adapter writes trace headers instead of the global one")
+  void aPropagatorHandedToTheAdapterWritesTraceHeadersInsteadOfTheGlobalOne() {
     GlobalOpenTelemetry.set(otel);
     OpenTelemetrySdk marked =
         OpenTelemetrySdk.builder()

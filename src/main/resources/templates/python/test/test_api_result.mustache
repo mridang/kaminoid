@@ -33,7 +33,7 @@ class TestApiResult:
         assert result.data == {'id': 2}
 
 
-    def test_an_api_result_exposes_the_deserialized_value_as_its_data(self) -> None:
+    def test_an_api_result_exposes_the_deserialized_model_as_its_data(self) -> None:
         payload = Payload(id=7, name='sample')
 
         result = ApiResult(
@@ -115,7 +115,7 @@ class TestSharedResponseHeaderLookup:
         assert headers.get('X-TRACE') == 'first'
         assert headers.get('X-Trace') != 'second'
 
-    def test_the_response_headers_list_their_names_in_lower_case_in_the_order_they_arrived(self) -> None:
+    def test_the_response_headers_list_their_names_in_lower_case(self) -> None:
         headers = ResponseHeaders([('Content-Type', 'application/json'), ('X-B', '1'), ('X-A', '2')])
         assert list(headers) == ['content-type', 'x-b', 'x-a']
 
@@ -134,7 +134,10 @@ class TestSharedResponseHeaderLookup:
         assert len(result.headers) == 0
         assert not result.headers
 
-    def test_the_response_headers_say_whether_they_are_empty(self) -> None:
+    def test_the_response_headers_say_whether_they_are_empty_and_give_a_copy_without_the_named_headers(self) -> None:
         assert not ResponseHeaders()
         assert not ResponseHeaders({})
-        assert bool(ResponseHeaders([('Content-Type', 'application/json')]))
+        headers = ResponseHeaders({'content-type': 'application/json', 'x-id': '7'})
+        assert headers
+        assert list(headers.without('X-ID')) == ['content-type']
+        assert list(headers) == ['content-type', 'x-id']

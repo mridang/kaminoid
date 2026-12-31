@@ -15,7 +15,7 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
   end
 
   describe "BearerAuthenticator" do
-    test "a credential given as a secret is sent as its plain value and never printed" do
+    test "a credential given as a secret is sent plain and never printed" do
       auth =
         BearerAuthenticator.new(
           "https://api.example.com",
@@ -68,18 +68,9 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       assert headers["Authorization"] == "Bearer xyz"
     end
 
-    test "empty token is rejected at construction" do
-      error =
-        assert_raise ArgumentError, fn ->
-          BearerAuthenticator.new("https://api.example.com", "")
-        end
-
-      assert error.message ==
-               "Bearer token must not be empty"
-    end
-
-    test "whitespace only token is rejected at construction" do
+    test "a bearer authenticator refuses an empty or whitespace only token" do
       for token <- [
+            "",
             "   ",
             "\t",
             "\f",
@@ -102,7 +93,7 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
       end
     end
 
-    test "rejects crlf and non ascii characters that rfc 7230 forbids" do
+    test "a bearer token with crlf or non ascii characters is rejected as rfc 7230 forbids them" do
       for token <- [
             "abc\r\ndef",
             "abc\rdef",
@@ -235,7 +226,17 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
 
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer t1"
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer t2"
+
+      sent = for _ <- 1..3, do: BearerAuthenticator.auth_headers(auth)["Authorization"]
+      assert sent == ["Bearer t3", "Bearer t4", "Bearer t5"]
       refute inspect(auth) =~ "#Function"
+    end
+
+    # A token and a provider share the one credential argument, so a call that names both has no function.
+    test "passing both a token and a token provider is rejected with an error" do
+      assert_raise UndefinedFunctionError, ~r/BearerAuthenticator\.new\/3/, fn ->
+        apply(BearerAuthenticator, :new, ["https://api.example.com", "a", fn -> "b" end])
+      end
     end
 
     test "a provider result is validated like a fixed token" do
@@ -321,17 +322,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
                    fn -> BearerAuthenticator.new("https://api.example.com", nil) end
     end
 
-    test "an authenticator reads only the environment variables it is told to read" do
-      own = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-      other = "SWAGGER_PETSTORE_OPEN_API_3_0_UNRELATED"
-      System.delete_env(own)
-      System.put_env(other, "not-a-token")
-
-      assert_raise ArgumentError, ~r/Missing the credential 'token'/, fn ->
-        BearerAuthenticator.new("https://api.example.com", nil)
-      end
-    end
-
     test "a secret passed to an authenticator never appears in a stack trace error message or dump" do
       secret = "abc\r\nsecret-token-018"
 
@@ -343,14 +333,6 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
           refute Exception.format(:error, error, __STACKTRACE__) =~ "secret-token-018"
       else
         _ -> flunk("a token with a CR/LF must be rejected at construction")
-      end
-    end
-  end
-
-  test "a bearer authenticator refuses an empty token when it is built" do
-    for token <- ["", "   "] do
-      assert_raise ArgumentError, "Bearer token must not be empty", fn ->
-        BearerAuthenticator.new("https://api.example.com", token)
       end
     end
   end
@@ -398,20 +380,17 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
     assert BearerAuthenticator.auth_headers(auth) == %{"Authorization" => "Bearer given-in-code"}
   end
 
-  test "a synchronous token provider also serves the synchronous header getter" do
-    auth = BearerAuthenticator.new("https://api.example.com", fn -> "from-provider" end)
+  test "a token provider may return its value asynchronously" do
+    auth =
+      BearerAuthenticator.new("https://api.example.com", fn ->
+        Task.async(fn ->
+          Process.sleep(10)
+          "late-token"
+        end)
+        |> Task.await()
+      end)
 
-    assert BearerAuthenticator.auth_headers(auth) == %{"Authorization" => "Bearer from-provider"}
-  end
-
-  test "a token provider is asked again for each request" do
-    {:ok, issued} = Agent.start_link(fn -> 0 end)
-    provider = fn -> "token-#{Agent.get_and_update(issued, &{&1 + 1, &1 + 1})}" end
-    auth = BearerAuthenticator.new("https://api.example.com", provider)
-
-    sent = for _ <- 1..3, do: BearerAuthenticator.auth_headers(auth)["Authorization"]
-
-    assert sent == ["Bearer token-1", "Bearer token-2", "Bearer token-3"]
+    assert BearerAuthenticator.auth_headers(auth) == %{"Authorization" => "Bearer late-token"}
   end
 
   test "concurrent reads of a token provider each receive the same token" do

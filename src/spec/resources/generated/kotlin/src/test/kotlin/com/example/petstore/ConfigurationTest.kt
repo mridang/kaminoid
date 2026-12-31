@@ -355,6 +355,16 @@ class ConfigurationTest {
         }
 
         @Test
+        @DisplayName("the configuration builder refuses a call hook that cannot start a call")
+        fun theConfigurationBuilderRefusesACallHookThatCannotStartACall() {
+            // The compiler refuses such a value, so the call goes through reflection.
+            val callHook = Configuration.Builder::class.java.getMethod("callHook", CallHook::class.java)
+            assertThrowsExactly(IllegalArgumentException::class.java) {
+                callHook.invoke(Configuration.builder(), Any())
+            }
+        }
+
+        @Test
         @DisplayName("the string form of a configuration does not print the call hook")
         fun theStringFormOfAConfigurationDoesNotPrintTheCallHook() {
             val hook =

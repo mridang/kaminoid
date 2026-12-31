@@ -6,6 +6,14 @@ require 'minitest/autorun'
 require '{{gemName}}'
 
 describe {{moduleName}}::ServerConfiguration do
+  it 'a null set of server variable overrides is refused when the URL is built' do
+    config = {{moduleName}}::ServerConfiguration.new(
+      url_template: 'https://{env}.example.com',
+      variables: { 'env' => {{moduleName}}::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging]) }
+    )
+    _ { config.url(nil) }.must_raise NoMethodError # steep:ignore ArgumentTypeMismatch
+  end
+
   it 'a server without a description is allowed' do
     config = {{moduleName}}::ServerConfiguration.new(url_template: 'https://api.example.com')
     _(config.description).must_be_nil
@@ -17,7 +25,7 @@ describe {{moduleName}}::ServerConfiguration do
   end
 
 
-  it 'when no override is supplied for a variable its default value is used in the URL' do
+  it 'a server variable without an override uses its default value in the url' do
     config = {{moduleName}}::ServerConfiguration.new(
       url_template: 'https://{env}.example.com',
       variables: { 'env' => {{moduleName}}::ServerVariable.new(default_value: 'prod') }
@@ -193,6 +201,7 @@ describe {{moduleName}}::ServerConfiguration, 'a configuration cannot change aft
     _(-> { config.variables['extra'] = {{moduleName}}::ServerVariable.new(default_value: 'x') }).must_raise FrozenError
     _(config.variables.keys).must_equal(['env'])
     _(config.variables['env'].enum_values).must_be :frozen?
+    _({{moduleName}}::Servers::ALL).must_be :frozen?
   end
 end
 
@@ -239,10 +248,4 @@ describe {{moduleName}}::ServerConfiguration, 'variables are not shared with the
   end
 
 
-end
-
-describe {{moduleName}}::Servers, 'the generated server list' do
-  it 'the generated server list cannot be changed after creation' do
-    _({{moduleName}}::Servers::ALL).must_be :frozen?
-  end
 end

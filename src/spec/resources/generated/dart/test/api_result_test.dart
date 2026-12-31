@@ -26,6 +26,18 @@ void main() {
       expect(result.headers.value('content-type'), equals('application/json'));
     });
 
+    test('a result built without headers has an empty header collection', () {
+      final result = ApiResult<String>(
+        statusCode: 200,
+        data: null,
+        rawBody: '',
+        headers: ResponseHeaders.empty,
+      );
+
+      expect(result.headers.isEmpty, isTrue);
+      expect(result.headers.names, isEmpty);
+    });
+
     test('an API result allows null data for an empty response', () {
       final result = ApiResult<String>(
         statusCode: 204,

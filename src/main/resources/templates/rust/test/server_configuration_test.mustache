@@ -152,6 +152,34 @@ fn looking_up_a_server_by_a_name_that_no_server_has_fails_listing_the_known_name
 
 
 #[test]
+fn a_per_operation_server_variable_value_outside_its_enum_is_rejected() {
+    let mut variables = HashMap::new();
+    variables.insert(
+        "env".to_string(),
+        ServerVariable::new(
+            "api".to_string(),
+            String::new(),
+            vec!["api".to_string(), "staging".to_string()],
+        ),
+    );
+    let server = ServerConfiguration::new(
+        "https://{env}.example.com".to_string(),
+        String::new(),
+        variables,
+    );
+    let mut overrides = HashMap::new();
+    overrides.insert("env".to_string(), "dev".to_string());
+
+    assert_eq!(
+        server.url(&overrides),
+        Err(ConfigurationException::InvalidServerVariable(
+            "Invalid value 'dev' for server variable 'env'. Allowed values: [api, staging]"
+                .to_string()
+        ))
+    );
+}
+
+#[test]
 fn default_value_outside_the_enum_is_rejected() {
     let mut variables = HashMap::new();
     variables.insert(
@@ -329,9 +357,12 @@ fn two_server_variables_built_with_the_same_default_description_and_allowed_valu
 fn the_generated_server_list_and_its_variables_cannot_be_changed_after_creation() {
     let mut first = {{packageName}}::servers::all_servers();
     let count = first.len();
+    let variable_counts: Vec<usize> = first.iter().map(|server| server.variables().len()).collect();
     first.clear();
     let second = {{packageName}}::servers::all_servers();
     assert_eq!(second.len(), count, "a change to one list must not change the generated servers");
+    let second_counts: Vec<usize> = second.iter().map(|server| server.variables().len()).collect();
+    assert_eq!(second_counts, variable_counts, "a change to one list must not change the variables of its servers");
 }
 
 
@@ -367,7 +398,7 @@ fn server_from_template(template: &str, variables: Vec<(&str, ServerVariable)>) 
 
 
 #[test]
-fn when_no_override_is_supplied_for_a_variable_its_default_value_is_used_in_the_url() {
+fn a_server_variable_without_an_override_uses_its_default_value_in_the_url() {
     let server = server_from_template(
         "https://{env}.example.com",
         vec![("env", ServerVariable::new("prod".to_string(), String::new(), vec![]))],
@@ -387,6 +418,29 @@ fn passing_null_for_an_enum_variable_is_rejected_with_an_error_instead_of_being_
     );
     let overrides = HashMap::from([("env".to_string(), "other".to_string())]);
     assert!(server.url(&overrides).is_err(), "a value outside the enum must be rejected");
+}
+
+/// Whether the compiler takes a `T` where the overrides are given.
+struct Overrides<T>(std::marker::PhantomData<T>);
+
+trait RefusedOverrides {
+    const ACCEPTED: bool = false;
+}
+
+impl<T> RefusedOverrides for Overrides<T> {}
+
+impl<T: std::borrow::Borrow<HashMap<String, String>>> Overrides<T> {
+    const ACCEPTED: bool = true;
+}
+
+/// The URL is built from a map only, so the compiler refuses an absent one.
+#[test]
+fn a_null_set_of_server_variable_overrides_is_refused_when_the_url_is_built() {
+    let accepted =
+        [Overrides::<HashMap<String, String>>::ACCEPTED, Overrides::<Option<HashMap<String, String>>>::ACCEPTED];
+    assert_eq!([true, false], accepted);
+    let server = server_from_template("https://api.example.com", vec![]);
+    assert_eq!(Ok("https://api.example.com".to_string()), server.url(&HashMap::new()));
 }
 
 #[test]
@@ -425,11 +479,3 @@ fn editing_the_variables_map_from_a_server_configuration_does_not_change_the_con
     assert!(!server.variables().contains_key("extra"));
 }
 
-#[test]
-fn the_generated_server_list_cannot_be_changed_after_creation() {
-    let mut first = {{packageName}}::servers::all_servers();
-    let count = first.len();
-    first.clear();
-    let second = {{packageName}}::servers::all_servers();
-    assert_eq!(second.len(), count, "a change to one list must not change the generated servers");
-}

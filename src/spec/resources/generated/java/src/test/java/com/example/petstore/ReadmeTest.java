@@ -114,6 +114,25 @@ class ReadmeTest {
   }
 
   @Test
+  @DisplayName("the generated readme opens with an installation and a usage section")
+  void theGeneratedReadmeOpensWithAnInstallationAndAUsageSection() throws IOException {
+    String readme = readme();
+    int install = readme.indexOf("\n## Installation\n");
+    int usage = readme.indexOf("\n## Usage\n");
+    assertTrue(
+        install >= 0 && usage >= 0 && install < usage,
+        "expected ## Installation before ## Usage, got " + install + " and " + usage);
+    String installation = readme.substring(install, usage);
+    assertTrue(installation.contains("<groupId>com.example.petstore</groupId>"), installation);
+    assertTrue(installation.contains("<artifactId>petstore-client</artifactId>"), installation);
+    assertTrue(
+        flattened().contains("Errors derive from `ApiException`"),
+        "the usage section must name the root error");
+    assertTrue(
+        readme.contains("[SKILLS.md](SKILLS.md)"), "the usage section must link the skills guide");
+  }
+
+  @Test
   @DisplayName("the readme carries its sections in the shared order")
   void theREADMECarriesTheSharedSectionsInTheSharedOrder() throws IOException {
     String readme = readme();
@@ -198,8 +217,8 @@ class ReadmeTest {
   }
 
   @Test
-  @DisplayName("the README shows how to stub the transport in tests with a custom HTTP client")
-  void theREADMEShowsHowToStubTheTransportInTestsWithACustomHttpClient() throws IOException {
+  @DisplayName("the generated docs show how to stub the transport in tests")
+  void theGeneratedDocsShowHowToStubTheTransportInTests() throws IOException {
     String readme = flattened();
     int start = readme.indexOf("### Custom HTTP client");
     assertTrue(start >= 0, "expected the README to contain the heading ### Custom HTTP client");
@@ -412,19 +431,45 @@ class ReadmeTest {
   }
 
   @Test
-  @DisplayName(
-      "the cancellation section says interrupting the calling thread cancels that one call")
-  void theCancellationSectionSaysInterruptingTheCallingThreadCancelsThatOneCall()
-      throws IOException {
+  @DisplayName("the cancellation section of the readme says how to cancel one call")
+  void theCancellationSectionOfTheReadmeSaysHowToCancelOneCall() throws IOException {
     String readme = flattened();
     assertTrue(
         readme.contains(
             "Interrupt the calling thread (`Future.cancel(true)`, an executor shutdown, or"
                 + " `Thread.interrupt()`)."));
+  }
+
+  @Test
+  @DisplayName("the readme cancellation section names what cancels a call and the error it throws")
+  void theReadmeCancellationSectionNamesWhatCancelsACallAndTheErrorItThrows() throws IOException {
+    String readme = flattened();
     assertTrue(
         readme.contains(
             "The call throws `java.util.concurrent.CancellationException`, with the"
                 + " `InterruptedException` as its cause"));
+  }
+
+  @Test
+  @DisplayName(
+      "the readme cancellation section documents the client wide cancel as well as the per call"
+          + " cancel")
+  void theReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel()
+      throws IOException {
+    String readme = flattened();
+    int start = readme.indexOf("### Cancellation");
+    assertTrue(start >= 0, "expected the README to contain the heading ### Cancellation");
+    int end = readme.indexOf(" ### ", start + 4);
+    String cancellation = end < 0 ? readme.substring(start) : readme.substring(start, end);
+    assertTrue(
+        cancellation.contains("Interrupt the calling thread"),
+        "the per call cancel must be documented");
+    assertTrue(
+        cancellation.contains("TransportOptions.builder().cancellationToken(token)"),
+        "the client wide cancel token must be documented");
+    assertTrue(
+        cancellation.contains("cancels every call of the client"),
+        "the client wide cancel must say it covers every call of the client");
   }
 
   @Test
@@ -515,5 +560,52 @@ class ReadmeTest {
     assertTrue(
         readme.indexOf("\n- **License:** ") < readme.indexOf("\n## Requirements\n"),
         "the license must sit in the package section");
+  }
+
+  @Test
+  @DisplayName(
+      "the readme has sections for optional and nullable, unknown enum values, response headers and"
+          + " streaming")
+  void theREADMEHasSectionsForOptionalAndNullableUnknownEnumValuesResponseHeadersAndStreaming()
+      throws IOException {
+    String readme = readme();
+    for (String heading :
+        java.util.List.of(
+            "### Optional and nullable",
+            "### Unknown enum values and discriminators",
+            "### Response headers",
+            "### Streaming")) {
+      assertTrue(
+          readme.contains("\n" + heading + "\n"),
+          "expected the README to contain the heading " + heading);
+    }
+  }
+
+  @Test
+  @DisplayName("the readme caveats section covers decimal precision and optional and nullable")
+  void theREADMECaveatsSectionCoversDecimalPrecisionAndOptionalAndNullable() throws IOException {
+    String readme = readme();
+    int caveats = readme.indexOf("\n## Caveats\n");
+    assertTrue(caveats >= 0, "expected the README to contain the heading ## Caveats");
+    assertTrue(
+        readme.indexOf("\n### Decimal precision\n", caveats) > caveats,
+        "expected Decimal precision under Caveats");
+    assertTrue(
+        readme.indexOf("\n### Optional and nullable\n", caveats) > caveats,
+        "expected Optional and nullable under Caveats");
+  }
+
+  @Test
+  @DisplayName("the readme names the request context that errors carry")
+  void theREADMENamesTheRequestContextThatErrorsCarry() throws IOException {
+    String readme = readme();
+    int start = readme.indexOf("\n### Errors\n");
+    assertTrue(start >= 0, "expected the README to contain the heading ### Errors");
+    int end = readme.indexOf("\n### Operations with several success responses\n", start);
+    assertTrue(end > start, "expected the section after ### Errors");
+    String errors = readme.substring(start, end);
+    assertTrue(
+        errors.contains("`getRequestMethod()`") && errors.contains("`getRequestPath()`"),
+        "the readme must name the request method and path that errors carry");
   }
 }

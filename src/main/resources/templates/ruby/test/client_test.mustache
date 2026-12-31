@@ -57,19 +57,6 @@ describe 'Client' do
 
 
 
-  it 'a bearer authenticator refuses an empty token' do
-    # bearer-no-empty-token-guard: an empty/whitespace token would emit a
-    # bare "Authorization: Bearer " header, sending the request
-    # unauthenticated, so the constructor must reject it.
-    _(-> {
-      {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', '')
-    }).must_raise ArgumentError
-
-    _(-> {
-      {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', '   ')
-    }).must_raise ArgumentError
-  end
-
   it 'an API key in header mode rejects CRLF and non-ASCII characters' do
     # RFC 7230 section 3.2.6: a header value must not carry CR or LF, or the
     # key would inject a second header.
@@ -178,20 +165,36 @@ describe 'Client' do
     client.instance_variables.map { |name| client.instance_variable_get(name) }.grep({{moduleName}}::Api::BaseApi)
   end
 
-  it 'takes one optional keyword credential per security scheme named after it' do
+  it 'each security scheme credential is optional and is passed only by its name' do
     keywords = {{moduleName}}::{{clientClassName}}.instance_method(:initialize).parameters
                                                   .filter_map { |kind, name| name if kind == :key }
 
     _(keywords).must_equal %i[{{#rubyClientSchemes}}{{argName}} {{/rubyClientSchemes}}call_hook default_query_params clock]
-  end
 
-  it 'each security scheme credential is optional and is passed only by its name' do
     parameters = {{moduleName}}::{{clientClassName}}.instance_method(:initialize).parameters
 
 {{#rubyClientSchemes}}
     _(parameters).must_include %i[key {{argName}}]
 {{/rubyClientSchemes}}
   end
+
+  it 'a client constructor takes the credential of each scheme' do
+    server, seen = request_server(json_reply(200, '{}'))
+    keywords = {{moduleName}}::{{clientClassName}}.instance_method(:initialize).parameters.filter_map { |kind, name| name if kind == :key }
+    credentials = (keywords - %i[call_hook default_query_params clock]).to_h do |name|
+      [name, {{moduleName}}::Auth::BearerAuthenticator.new(server.url(''), "token-#{name}")]
+    end
+    client = {{moduleName}}::{{clientClassName}}.new(nil, nil, **credentials)
+
+    stored = api_groups_of(client).map { |api| api.instance_variable_get(:@scheme_authenticators).values }.reject(&:empty?)
+    _(stored).wont_be_empty
+    _(stored.uniq).must_equal [credentials.values]
+    _(client.request('GET', '/things').status_code).must_equal 200
+    _(seen.length).must_equal 1
+  ensure
+    server&.close
+  end
+
 
   it 'a cancel signal set on the client or on a call cancels the same in flight request' do
     authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
@@ -242,11 +245,21 @@ describe 'Client' do
     _(stored.first[{{#rubyFirstSchemes}}'{{{schemeId}}}'{{/rubyFirstSchemes}}]).must_be_same_as credential
   end
 
-  it 'a credential keyed to a scheme the API does not declare is refused when the client is built' do
-    credential = {{moduleName}}::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
-    constructor = :new
+  it 'a bearer authenticator refuses an empty or whitespace only token' do
+    ['', '   '].each do |token|
+      _ { {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', token) }.must_raise ArgumentError
+    end
+  end
 
-    _ { {{moduleName}}::{{clientClassName}}.public_send(constructor, nil, nil, undeclared_scheme: credential) }.must_raise ArgumentError
+  describe 'language specifics' do
+    # Limit: keyword arguments are resolved at run time, so an undeclared scheme
+    # name can reach the constructor in Ruby; in statically typed languages it is a compile error.
+    it 'a credential keyed to a scheme the API does not declare is refused when the client is built' do
+      credential = {{moduleName}}::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
+      constructor = :new
+
+      _ { {{moduleName}}::{{clientClassName}}.public_send(constructor, nil, nil, undeclared_scheme: credential) }.must_raise ArgumentError
+    end
   end
 
 
@@ -326,7 +339,7 @@ describe 'Client' do
     server&.close
   end
 
-  it 'a request after close fails with the closed client error and never reaches the transport' do
+  it 'a request after close fails with the closed client error and is never sent' do
     reached = []
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.get('/ping') do
@@ -504,9 +517,6 @@ describe 'Client' do
     _(interface_methods(source, '{{apiInterfaceName}}'))
       .must_equal {{moduleName}}::Api::{{classname}}.public_instance_methods(false).map(&:to_s).sort
 {{/rubyGroups}}
-  end
-
-  it 'the Sorbet definitions declare exactly the public operations of every group class' do
     rbi_dir = File.expand_path('../rbi', File.dirname(__FILE__))
 {{#rubyGroups}}
     source = File.read(Dir.glob(File.join(rbi_dir, '**', '{{classFilename}}.rbi')).fetch(0))

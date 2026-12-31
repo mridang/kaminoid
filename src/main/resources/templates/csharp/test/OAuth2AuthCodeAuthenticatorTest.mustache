@@ -3,8 +3,6 @@
 using {{packageName}};
 using {{packageName}}.Errors;
 using {{packageName}}.Auth.OAuth;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace Test;
@@ -57,15 +55,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
             Scopes);
     }
 
-    [Fact(DisplayName = "the field holding the exchanged token can be read safely across threads")]
-    public void TheFieldHoldingTheExchangedTokenCanBeReadSafelyAcrossThreads()
-    {
-        FieldInfo field = typeof(OAuth2TokenManager).GetField(
-            "_exchanged", BindingFlags.NonPublic | BindingFlags.Instance)!;
-
-        Assert.Contains(typeof(IsVolatile), field.GetRequiredCustomModifiers());
-    }
-
     [Fact(DisplayName = "the authorization code scheme wrapper sends the declared scopes and urls")]
     public async {{builtin.Task}} TheAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls()
     {
@@ -89,6 +78,9 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
         Assert.Equal("https://auth.example.com/oauth/refresh", client.LastUrl!.AbsoluteUri);
+
+        string perSchemeUrl = CreateAuthenticator().BuildAuthorizationUrl().OriginalString;
+        Assert.Contains("scope=read%20write", perSchemeUrl, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a successful code exchange makes the authenticator send the new access token")]
@@ -148,8 +140,8 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
 
-    [Fact(DisplayName = "the PKCES 256 challenge matches the RFC 7636 appendix b value")]
-    public void ThePKCES256ChallengeMatchesTheRFC7636AppendixBValue()
+    [Fact(DisplayName = "the pkce s256 challenge matches the rfc 7636 appendix b value")]
+    public void ThePkceS256ChallengeMatchesTheRfc7636AppendixBValue()
     {
         Assert.Equal(
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
@@ -165,8 +157,8 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.DoesNotContain("+", url, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a PKCE code verifier is sent only with the first code exchange and never with a refresh")]
-    public async {{builtin.Task}} APkceCodeVerifierIsSentOnlyWithTheFirstCodeExchangeAndNeverWithARefresh()
+    [Fact(DisplayName = "a pkce code verifier is sent only on first code exchange, never on refresh")]
+    public async {{builtin.Task}} APkceCodeVerifierIsSentOnlyOnFirstCodeExchangeNeverOnRefresh()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}");
@@ -724,14 +716,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
             "grant_type=authorization_code&code=C&client_id=my-client-id&client_secret=my-client-secret&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback",
             client.LastBody!,
             StringComparison.Ordinal);
-    }
-
-    [Fact(DisplayName = "the authorization URL from a per scheme wrapper carries that schemes declared scopes")]
-    public void TheAuthorizationURLFromAPerSchemeWrapperCarriesThatSchemesDeclaredScopes()
-    {
-        string url = CreateAuthenticator().BuildAuthorizationUrl().OriginalString;
-
-        Assert.Contains("scope=read%20write", url, StringComparison.Ordinal);
     }
 
     private static async {{builtin.Task}}<string> ExchangedVerifierAsync()

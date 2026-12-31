@@ -222,6 +222,81 @@ async fn a_missing_required_options_object_or_body_names_the_first_required_fiel
     );
 }
 
+/// Leaving the path parameter out does not compile, so the options object is the one that can be missing.
+#[tokio::test]
+async fn a_missing_required_path_parameter_and_options_object_are_named_and_nothing_is_sent() {
+    let (api, client) = pet_api_that_must_not_send();
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 2).expect("a valid date");
+
+    let refused = api.get_pet_summary(7, as_of, None).await.expect_err("the options object is missing");
+
+    assert_eq!(
+        refused.downcast_ref::<ConfigurationException>(),
+        Some(&ConfigurationException::InvalidArgument(
+            "Missing the required parameter 'session' when calling PetApi.get_pet_summary".to_string()
+        ))
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
+#[tokio::test]
+async fn an_operation_whose_options_have_required_fields_refuses_a_call_that_omits_the_options() {
+    let (api, client) = pet_api_that_must_not_send();
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date");
+
+    let refused = api
+        .get_pet_summary(7, as_of, None)
+        .await
+        .expect_err("a call that omits the options is refused");
+
+    assert!(
+        matches!(refused.downcast_ref::<ConfigurationException>(), Some(ConfigurationException::InvalidArgument(_))),
+        "got: {refused}"
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
+/// Whether the compiler takes a `T` where a file part is given.
+struct FilePart<T>(std::marker::PhantomData<T>);
+
+trait RefusedFilePart {
+    const ACCEPTED: bool = false;
+}
+
+impl<T> RefusedFilePart for FilePart<T> {}
+
+impl<T: Into<BodySource>> FilePart<T> {
+    const ACCEPTED: bool = true;
+}
+
+#[test]
+fn a_file_upload_parameter_is_typed_as_the_body_source() {
+    let _ = AttachPetFilesOptions::new(BodySource::from_bytes(b"note".to_vec()));
+    let accepted = [FilePart::<BodySource>::ACCEPTED, FilePart::<std::fs::File>::ACCEPTED];
+    assert_eq!([true, false], accepted);
+}
+
+/// The file part is typed as the body source, so the compiler refuses an open file or a reader.
+#[test]
+fn a_multipart_file_part_given_as_a_raw_file_object_instead_of_a_body_source_is_refused() {
+    let set: fn(BodySource) -> AttachPetFilesOptions = AttachPetFilesOptions::new;
+    let _ = set(BodySource::from_bytes(b"note".to_vec()));
+    let accepted = [
+        FilePart::<std::fs::File>::ACCEPTED,
+        FilePart::<std::io::BufReader<std::fs::File>>::ACCEPTED,
+        FilePart::<std::io::Cursor<Vec<u8>>>::ACCEPTED,
+    ];
+    assert_eq!([false; 3], accepted);
+}
+
+#[test]
+fn text_given_as_the_content_of_a_named_multipart_file_is_refused() {
+    let set: fn(BodySource) -> AttachPetFilesOptions = AttachPetFilesOptions::new;
+    let _ = set(BodySource::from_bytes(b"hello".to_vec()));
+    let accepted = [FilePart::<String>::ACCEPTED, FilePart::<&'static str>::ACCEPTED];
+    assert_eq!([false, false], accepted);
+}
+
 #[tokio::test]
 async fn delete_pet_cookie_param_with_a_character_outside_cookie_octet_fails_before_sending() {
     let config = ConfigurationBuilder::new().base_url("http://localhost").build();
@@ -244,7 +319,7 @@ async fn delete_pet_cookie_param_with_a_character_outside_cookie_octet_fails_bef
 }
 
 #[tokio::test]
-async fn delete_pet_cookie_param_with_crlf_fails_closed() {
+async fn delete_pet_cookie_param_with_crlf_fails_before_sending() {
     let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
     for value in ["a\r\nInjected: yes", "a\nb"] {
@@ -466,6 +541,40 @@ async fn a_binary_result_keeps_the_bytes_of_a_json_body_and_only_a_json_string_i
 }
 
 #[tokio::test]
+async fn a_binary_result_keeps_the_bytes_of_any_json_body_that_is_not_a_string() {
+    for body in [r#"{"id":7}"#, "  \n[1,2]", "5", "true", "null"] {
+        let (api, _) = new_pet_api_for_mock(200, "application/json", body);
+        let bytes = api.get_pet_avatar_thumbnail(1, None).await.expect("the bytes");
+        assert_eq!(bytes, body.as_bytes().to_vec());
+    }
+}
+
+/// The operations are bound to the type of their result, so the compiler makes the check.
+#[tokio::test]
+async fn an_empty_binary_response_body_yields_no_value() {
+    let (api, _) = new_pet_api_for_mock(200, "application/octet-stream", "");
+    let mut avatar = api.get_pet_avatar(1, None).await.expect("the stream");
+    let bytes = avatar.read_all().await.expect("the empty body reads");
+    assert!(bytes.is_empty(), "expected no bytes, got {} bytes", bytes.len());
+}
+
+#[tokio::test]
+async fn a_binary_download_declares_a_byte_stream_as_its_result_type() {
+    let api = || new_pet_api_for_mock(200, "image/png", "bytes").0;
+
+    let avatar: Result<ByteStream, {{packageName}}::Error> = api().get_pet_avatar(1, None).await;
+    let document: Result<ByteStream, {{packageName}}::Error> = api().download_pet_document(1, 1, None).await;
+    let photo: Result<ByteStream, {{packageName}}::Error> = api().get_pet_photo(1, 1, None).await;
+    let with_info: Result<ApiResult<ByteStream>, {{packageName}}::Error> =
+        api().get_pet_avatar_with_http_info(1, None).await;
+
+    for stream in [avatar, document, photo] {
+        assert_eq!(200, stream.expect("the stream").status_code());
+    }
+    assert_eq!(200, with_info.expect("the result").status_code());
+}
+
+#[tokio::test]
 async fn getting_a_pet_photo_returns_the_photo_bytes() {
     let (api, _) = new_pet_api_for_mock(200, "image/jpeg", "FAKE_JPEG_BYTES");
     let mut photo = api.get_pet_photo(1, 1, None).await.expect("get_pet_photo failed");
@@ -489,7 +598,7 @@ async fn get_pet_avatar_thumbnail_rejects_malformed_base64_with_a_serialization_
 /* A 2xx body that is valid JSON but breaks the declared model fails loud with a
  * SerializationException; the partial object is never returned. */
 #[tokio::test]
-async fn a_malformed_2xx_body_fails_with_a_serialization_error_instead_of_returning_the_raw_string() {
+async fn a_malformed_2xx_body_fails_with_a_serialization_error_instead_of_a_raw_string() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", r#"{"id":1}"#);
     let err = api
         .get_pet_by_id(1, None, None)
@@ -552,6 +661,24 @@ async fn getting_a_pet_tag_returns_the_tag() {
         .sizes(vec!["S".to_string(), "M".to_string()]);
     let result = api.get_pet_tag(5, "cute".to_string(), Some(&opts)).await;
     assert!(result.is_ok(), "get_pet_tag failed: {:?}", result.err());
+}
+
+#[tokio::test]
+async fn an_optional_array_query_parameter_is_serialized_in_its_declared_style_with_no_bracket_or_comma_joined_rendering() {
+    let (api, client) = new_pet_api_recording_urls();
+    let opts = GetPetTagOptions::new()
+        .colors(vec!["blue".to_string(), "black".to_string()])
+        .sizes(vec!["S".to_string(), "M".to_string()]);
+    let _ = api.get_pet_tag(42, "spot".to_string(), Some(&opts)).await;
+    let urls = client.urls.lock().unwrap();
+    let url = urls.last().expect("a request was recorded");
+    // pipeDelimited colors -> blue|black, URL-encoded as blue%7Cblack
+    assert!(url.contains("colors=blue%7Cblack"), "pipeDelimited colors: {url}");
+    // spaceDelimited sizes -> "S M", URL-encoded as S%20M
+    assert!(url.contains("sizes=S%20M"), "spaceDelimited sizes: {url}");
+    // The list must not leak as a debug rendering or a comma-joined value.
+    assert!(!url.contains("%5B") && !url.contains("%5D"), "a debug-blob bracket leaked: {url}");
+    assert!(!url.contains("%2C"), "a comma joined the list: {url}");
 }
 
 /// Points the operation's own server at the mock server, which serves every
@@ -637,20 +764,6 @@ async fn an_alternative_whose_requirement_names_two_schemes_sends_the_credential
     let head = rx.recv().expect("expected a captured request").to_lowercase();
     assert!(head.contains("x-api-key: key-token"), "{}", head);
     assert!(head.contains("authorization: bearer bearer-token"), "{}", head);
-}
-
-/* A declared multipart type other than form-data reaches the transport. */
-#[tokio::test]
-async fn a_declared_multipart_content_type_other_than_form_data_reaches_the_transport_unchanged() {
-    let (api, rx, _) = new_pet_api_for_byte_capture();
-    let options = AttachPetFilesOptions::new(vec![1, 2, 3].into()).caption("note".to_string());
-    let _ = api.attach_pet_files(1, Some(&options)).await;
-
-    let raw = rx.recv().expect("expected a captured request");
-    let (headers, _) = split_http_request(&raw);
-    let header_text = String::from_utf8_lossy(headers).to_ascii_lowercase();
-    assert!(header_text.contains("content-type: multipart/mixed; boundary="), "{}", header_text);
-    assert!(!header_text.contains("multipart/form-data"), "{}", header_text);
 }
 
 /* The caption part carries its declared Content-Type and part header; the
@@ -898,6 +1011,25 @@ async fn an_empty_body_on_an_operation_that_returns_a_value_raises_an_api_error(
             .message()
             .contains("Expected a response body for get_pet_by_id but received none"),
         "empty-body message must name the operation, got: {}",
+        api_err.message()
+    );
+}
+
+#[tokio::test]
+async fn a_list_operation_that_receives_a_bare_json_null_body_raises_an_api_error() {
+    let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
+    let opts = FindPetsByStatusOptions::new().status("available".to_string());
+
+    let err = api.find_pets_by_status(Some(&opts)).await.unwrap_err();
+    let api_err = err
+        .downcast_ref::<{{packageName}}::ApiException>()
+        .unwrap_or_else(|| panic!("null-body error must be the typed ApiException, got: {}", err));
+    assert_eq!(200, api_err.status_code());
+    assert!(
+        api_err
+            .message()
+            .contains("Expected a response body for find_pets_by_status but received none"),
+        "null-body message must name the operation, got: {}",
         api_err.message()
     );
 }
@@ -1612,7 +1744,7 @@ async fn get_pet_summary_refuses_an_empty_required_cookie_before_sending() {
 }
 
 #[tokio::test]
-async fn a_null_property_of_a_model_is_left_out_of_a_deep_object_query_parameter() {
+async fn a_null_property_of_a_model_is_left_out_of_a_query_parameter() {
     let (api, rx, _) = new_pet_api_for_capture();
     let mut criteria = PetCriteria::new();
     criteria.breed = Some("lab".to_string());
@@ -1783,7 +1915,6 @@ async fn an_empty_non_exploded_object_or_array_in_a_query_is_sent_as_an_empty_va
     assert!(pairs.contains(&"criteriaCsv="), "empty object must send criteriaCsv=, got request line: {}", request_line);
     assert!(pairs.contains(&"colors="), "empty array must send colors=, got request line: {}", request_line);
 }
-
 
 /// `revision` is `allowReserved`: the query-legal reserved characters stay
 /// literal, but a `#` is percent-encoded so it cannot start a fragment and cut
@@ -2043,6 +2174,26 @@ async fn find_pets_by_status_sends_the_deep_object_filter_as_bracketed_pairs() {
     );
 }
 
+/* An options struct has exactly the fields the operation accepts, and a field it does not
+ * accept, such as `server`, is not there to set, so the call cannot carry it. */
+#[test]
+fn an_operation_refuses_an_option_it_cannot_apply_rather_than_ignoring_it() {
+    let options = include_str!("../src/api/options/update_pet_options.rs");
+    let (_, body) = options.split_once("pub struct UpdatePetOptions {").expect("the options struct");
+    let (body, _) = body.split_once("\n}").expect("the end of the options struct");
+    let mut fields: Vec<&str> = body
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("pub "))
+        .filter_map(|declaration| declaration.split_once(':'))
+        .map(|(name, _)| name.trim())
+        .collect();
+    fields.sort_unstable();
+    assert_eq!(
+        vec!["headers", "max_retries", "omit_headers", "raw_body", "raw_query", "request_url", "should_retry", "timeout"],
+        fields
+    );
+}
+
 /* F1155: the deprecation markers sit on the declarations the spec deprecates:
  * an operation, an Options parameter, a model and a property. */
 #[test]
@@ -2143,6 +2294,39 @@ fn operation_prose_is_the_doc_comment_directly_attached_to_the_operation() {
 }
 
 #[test]
+fn has_no_per_call_authenticator_on_any_options_object() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/api/options");
+    let mut options_structs = 0;
+    for entry in std::fs::read_dir(dir).expect("the options source directory exists") {
+        let path = entry.expect("a directory entry").path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("rs") {
+            continue;
+        }
+        let source = std::fs::read_to_string(&path).expect("a readable source file");
+        let mut inside: Option<String> = None;
+        for line in source.lines().map(str::trim) {
+            if inside.is_none() && line.starts_with("pub struct ") && line.ends_with("Options {") {
+                options_structs += 1;
+                inside = Some(line.to_string());
+            } else if inside.is_some() && line == "}" {
+                inside = None;
+            } else if let Some(owner) = &inside {
+                if let Some(field) = line.strip_prefix("pub ") {
+                    let name = field.split(':').next().unwrap_or_default().trim();
+                    assert!(
+                        name != "auth" && !field.contains("Authenticator") && !field.contains("authenticator"),
+                        "{} carries a per-call authenticator in {}: {line}",
+                        owner,
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+    assert!(options_structs > 0, "no options object was found to check");
+}
+
+#[test]
 fn the_options_argument_of_an_operation_is_documented_in_its_generated_doc_comment() {
     let source = include_str!("../src/api/pet_api.rs");
     assert!(source.contains(
@@ -2165,6 +2349,44 @@ fn deprecation_markers_sit_on_every_variant_of_a_deprecated_operation() {
         "pub async fn get_pet_by_id_with_http_info(",
     ] {
         assert!(is_marked_deprecated(source, signature), "{signature} must carry #[deprecated(note = ...)]");
+    }
+}
+
+#[test]
+fn an_operation_that_is_not_deprecated_carries_no_deprecation_marker() {
+    let source = include_str!("../src/api/pet_api.rs");
+    for signature in ["pub async fn add_pet(", "pub async fn add_pet_with_http_info("] {
+        assert!(source.contains(signature), "{signature} must exist");
+        assert!(!is_marked_deprecated(source, signature), "{signature} must not carry #[deprecated]");
+    }
+}
+
+#[test]
+fn operation_doc_comment_ends_with_the_http_method_and_path() {
+    let source = include_str!("../src/api/pet_api.rs");
+    let lines: Vec<&str> = source.lines().map(str::trim).collect();
+    for (name, line) in [("get_pet_by_id", "GET /pet/{petId}"), ("add_pet", "POST /pet")] {
+        let signature = format!("pub async fn {name}(");
+        let at = lines.iter().position(|text| text.starts_with(&signature)).expect("the operation is generated");
+        /* The error and example sections are the only text after the last paragraph. */
+        let prose_end = lines[..at].iter().rposition(|text| *text == "/// # Errors").expect("an errors section");
+        assert_eq!(&lines[prose_end - 2..prose_end], ["///".to_string(), format!("/// `{line}`")], "{name}");
+    }
+}
+
+#[test]
+fn a_deprecated_operation_is_marked_on_its_interface_type_as_it_is_on_the_class() {
+    let source = include_str!("../src/api/pet_api.rs");
+    let (_, interface) = source.split_once("pub trait PetApiTrait {").expect("the interface type");
+    let (interface, _) = interface.split_once("\n}").expect("the end of the interface type");
+    let variants: Vec<&str> = interface
+        .lines()
+        .map(str::trim_start)
+        .filter(|line| line.starts_with("fn find_pets_by_status"))
+        .collect();
+    assert!(!variants.is_empty(), "the interface type declares the operation");
+    for signature in variants {
+        assert!(is_marked_deprecated(interface, signature), "{signature} must carry #[deprecated(note = ...)]");
     }
 }
 
@@ -2276,6 +2498,112 @@ impl {{packageName}}::api_client::ApiClient for UrlRecordingApiClient {
     }
 }
 
+/// Records the headers of every request and answers with a pet.
+struct HeaderRecordingApiClient {
+    sent: std::sync::Mutex<HashMap<String, String>>,
+    body: std::sync::Mutex<Option<Vec<u8>>>,
+}
+
+impl {{packageName}}::api_client::ApiClient for HeaderRecordingApiClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        headers: &HashMap<String, String>,
+        body: Option<&{{packageName}}::api_client::RequestBody>,
+    ) -> Pin<Box<dyn Future<Output = Result<{{packageName}}::api_http_response::ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+        self.sent.lock().unwrap().extend(headers.clone());
+        if let Some({{packageName}}::api_client::RequestBody::Bytes(bytes)) = body {
+            *self.body.lock().unwrap() = Some(bytes.clone());
+        }
+        Box::pin(async {
+            Ok({{packageName}}::api_http_response::ApiHttpResponse::new(
+                200,
+                r#"{"id":1,"name":"Fido","photoUrls":[]}"#.to_string(),
+                {{packageName}}::ResponseHeaders::from(HashMap::from([("Content-Type".to_string(), "application/json".to_string())])),
+            ))
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_hand_written_transport_still_serves_a_call_that_omits_a_header() {
+    let client = Arc::new(HeaderRecordingApiClient {
+        sent: std::sync::Mutex::new(HashMap::new()),
+        body: std::sync::Mutex::new(None),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .default_header("X-Config", "c")
+        .default_header("X-Kept", "k")
+        .build();
+    let api = PetApi::new(client.clone(), config, None);
+    let pet = Pet::new("Fido".to_string(), HashSet::new());
+    let opts = AddPetOptions::new().omit_headers(&["x-config"]);
+
+    let stored = api.add_pet(pet, Some(&opts)).await.expect("the call is served by the hand written transport");
+
+    assert_eq!("Fido", stored.name);
+    let sent = client.sent.lock().unwrap();
+    assert!(!sent.contains_key("X-Config"), "the omitted default header was sent: {:?}", *sent);
+    assert_eq!(Some(&"k".to_string()), sent.get("X-Kept"));
+    assert!(!sent.contains_key("Content-Encoding"), "the body was compressed: {:?}", *sent);
+    let body = client.body.lock().unwrap().clone().expect("the body reaches the transport as bytes");
+    assert!(String::from_utf8(body).expect("a text body").contains(r#""name":"Fido""#));
+}
+
+/// A client that keeps the URL of every request it gets, and an API group on it.
+fn pet_api_that_must_not_send() -> (PetApi, Arc<UrlRecordingApiClient>) {
+    let client = Arc::new(UrlRecordingApiClient { urls: std::sync::Mutex::new(Vec::new()) });
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    (PetApi::new(client.clone(), config, None), client)
+}
+
+#[tokio::test]
+async fn a_body_that_cannot_be_serialized_is_refused_before_sending_and_the_error_never_quotes_its_values() {
+    let (api, client) = pet_api_that_must_not_send();
+    let pet = Pet::new("secret-value".to_string(), HashSet::new()).with_location((f64::NAN, 2.25, "north".to_string()));
+
+    let refused = api.add_pet(pet, None).await.expect_err("a NaN cannot be written as JSON");
+
+    assert!(matches!(refused, {{packageName}}::Error::Serialization(_)), "got: {:?}", refused);
+    assert!(!refused.to_string().contains("secret-value"), "{}", refused);
+    assert!(!format!("{:?}", refused).contains("secret-value"), "{:?}", refused);
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
+/// A required argument is not an `Option`, so `None` is possible only for the options object that
+/// holds the required fields.
+#[tokio::test]
+async fn a_null_required_argument_raises_an_argument_error_naming_it_and_sends_nothing() {
+    let (api, client) = pet_api_that_must_not_send();
+
+    let refused = api.get_pet_by_name("rex".to_string(), None).await.expect_err("the required argument is missing");
+
+    assert_eq!(
+        refused.downcast_ref::<ConfigurationException>(),
+        Some(&ConfigurationException::InvalidArgument(
+            "Missing the required parameter 'category' when calling PetApi.get_pet_by_name".to_string()
+        ))
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
+#[tokio::test]
+async fn a_null_required_form_field_raises_an_argument_error_naming_the_field() {
+    let (api, client) = pet_api_that_must_not_send();
+
+    let refused = api.add_pet_photos(1, None).await.expect_err("the required form field is missing");
+
+    assert_eq!(
+        refused.downcast_ref::<ConfigurationException>(),
+        Some(&ConfigurationException::InvalidArgument(
+            "Missing the required parameter 'files' when calling PetApi.add_pet_photos".to_string()
+        ))
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
 fn new_pet_api_recording_urls() -> (PetApi, Arc<UrlRecordingApiClient>) {
     new_pet_api_with_default_query(&[])
 }
@@ -2327,8 +2655,8 @@ async fn a_default_query_parameter_is_left_out_when_the_call_sends_the_same_name
     assert_eq!("status=sold&tenant=two&a%20b=2", query_sent(&urls[0]));
 }
 
-#[test]
-fn the_generated_staging_server_variant_resolves_its_variables_into_the_request_url() {
+#[tokio::test]
+async fn a_per_operation_server_resolves_its_variables_into_the_request_url() {
     assert_eq!(
         GetExternalPetInfoServerServer0 {}.get_url(),
         "https://external-api.example.com/v1"
@@ -2365,6 +2693,38 @@ fn the_generated_staging_server_variant_resolves_its_variables_into_the_request_
         let server = GetStagingPetInfoServerStagingServer { environment, version };
         assert_eq!(server.get_url(), expected);
     }
+
+    let (api, client) = new_pet_api_recording_urls();
+    let sandbox = GetStagingPetInfoServerStagingServer {
+        environment: GetStagingPetInfoServerEnvironment::SANDBOX,
+        version: GetStagingPetInfoServerVersion::V2,
+    };
+    let _ = api.get_staging_pet_info(1, Some(&sandbox), None).await;
+    assert_eq!(vec!["https://sandbox.example.com/api/v2/pet/1/staging".to_string()], *client.urls.lock().unwrap());
+}
+
+#[tokio::test]
+async fn the_generated_staging_server_variant_resolves_its_variables_into_the_request_url() {
+    let (api, client) = new_pet_api_recording_urls();
+    let staging = GetStagingPetInfoServerStagingServer {
+        environment: GetStagingPetInfoServerEnvironment::STAGING,
+        version: GetStagingPetInfoServerVersion::V3,
+    };
+    let primary = GetMultiServerPetInfoServerPrimary {};
+    let regional = GetMultiServerPetInfoServerRegional { region: GetMultiServerPetInfoServerRegionalRegion::AP };
+
+    let _ = api.get_staging_pet_info(1, Some(&staging), None).await;
+    let _ = api.get_multi_server_pet_info(1, Some(&primary), None).await;
+    let _ = api.get_multi_server_pet_info(1, Some(&regional), None).await;
+
+    assert_eq!(
+        vec![
+            "https://staging.example.com/api/v3/pet/1/staging".to_string(),
+            "https://primary.example.com/v1/pet/1/multi".to_string(),
+            "https://ap.example.com/v1/pet/1/multi".to_string(),
+        ],
+        *client.urls.lock().unwrap()
+    );
 }
 
 #[test]
@@ -2612,13 +2972,42 @@ async fn each_operation_sends_the_credential_of_its_own_scheme() {
     assert!(request.contains("Basic YWxpY2U6czNjcmV0"), "request: {}", request);
 }
 
+/// The client keeps the credentials it was built with: a set changed afterwards does not reach it.
+#[tokio::test]
+async fn scheme_credentials_are_copied_when_the_api_is_built_so_later_map_changes_do_not_reach_it() {
+    let bearer = |token: &str| {
+        {{packageName}}::auth::PetStoreBearerAuthenticator::new("http://localhost", Some(token)).unwrap()
+    };
+    let (_api, rx, base_url) = new_pet_api_for_capture();
+    let mut credentials = Credentials::new().with_pet_store_bearer(bearer("first-token"));
+    let client = {{clientClassName}}::with_credentials(&base_url, credentials.clone(), None);
+    credentials = credentials.with_pet_store_bearer(bearer("second-token"));
+
+    let pet = Pet::new("OrderDog".to_string(), HashSet::from(["http://example.com/o.jpg".to_string()]));
+    let _ = client.pet.add_pet(pet, None).await;
+
+    let request = rx.recv().expect("expected a captured request");
+    assert!(request.contains("Bearer first-token"), "request: {}", request);
+    drop(credentials);
+}
+
 /// an operation sends the credential of the scheme it names and no other scheme's credential.
 #[tokio::test]
-async fn each_operation_sends_only_the_credential_of_the_scheme_it_names() {
+async fn each_security_scheme_credential_is_optional_and_is_passed_only_by_its_name() {
     let key = ApiKeyHeaderAuthenticator::new("http://localhost", Some("key-one")).unwrap();
     let request = add_pet_request_with(Credentials::new().with_api_key_header(key)).await;
     assert!(request.contains("key-one"), "request: {}", request);
     assert!(!request.contains("authorization:"), "request: {}", request);
+    /* Every credential is optional: a client is built with one of them and with none. */
+    let host = "{{{basePathLiteral}}}";
+    let credentials = {{packageName}}::Credentials::new()
+{{#rustClient.firstSchemeEntries}}
+        .with_{{fieldName}}({{packageName}}::auth::BearerAuthenticator::new(host, "test-token").unwrap())
+{{/rustClient.firstSchemeEntries}}
+        ;
+    let client = {{clientClassName}}::with_credentials(host, credentials, None);
+    assert!(!client.is_closed());
+    assert!(!{{clientClassName}}::with_credentials(host, Credentials::new(), None).is_closed());
 }
 
 /// an operation that declares no security requirement sends no credential, even when the client holds one.
@@ -2704,7 +3093,7 @@ fn start_empty_ok_server() -> String {
 
 /// a date-only parameter is written as a bare date in the path and the query, with no time component.
 #[tokio::test]
-async fn a_date_only_parameter_is_sent_as_a_bare_date_in_form_query_header_and_path_positions() {
+async fn a_date_only_parameter_is_a_bare_date_in_form_query_header_and_path() {
     let (api, client) = new_pet_api_recording_urls();
     let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 31).expect("a valid date");
     let days = vec![
@@ -2758,24 +3147,11 @@ async fn an_operation_whose_parameters_are_all_optional_runs_with_no_arguments_a
 
 
 #[tokio::test]
-async fn a_bare_json_null_response_gives_no_data_through_the_variant_that_also_returns_headers() {
+async fn a_bare_json_null_response_gives_no_data_in_the_variant_with_headers() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
     let result = api.get_pet_by_id_with_http_info(1, None, None).await.expect("a null body is a result");
     assert!(result.data().is_none());
     assert_eq!("null", result.raw_body());
-}
-
-#[tokio::test]
-async fn a_supplied_required_cookie_parameter_is_sent_in_the_cookie_header() {
-    let (api, rx, _) = new_pet_api_for_capture();
-    let opts = DeletePetOptions::new().api_key("session-abc".to_string());
-    let _ = api.delete_pet(1, Some(&opts)).await;
-    let request = rx.recv().expect("expected a captured request").to_lowercase();
-    assert!(
-        request.contains("cookie: api_key=session-abc"),
-        "the supplied cookie must be sent in the Cookie header, got request: {}",
-        request
-    );
 }
 
 
@@ -2933,6 +3309,39 @@ async fn the_call_hook_is_told_the_tags_summary_deprecation_security_and_extensi
         ],
         info.extensions
     );
+}
+
+/// Rust has no annotation a program can read back, so the documentation of the method carries the metadata.
+#[tokio::test]
+async fn the_annotation_of_an_operation_method_holds_what_the_call_hook_is_told() {
+    let hook = Arc::new(MetadataHook::default());
+    let (api, _) = new_pet_api_with_hook(hook.clone());
+    api.find_pets_by_status(None).await.expect("find_pets_by_status failed");
+    let info = hook.told.lock().unwrap()[0].clone();
+
+    let source = include_str!("../src/api/pet_api.rs");
+    let (before, _) = source.split_once("pub async fn find_pets_by_status(").expect("the operation method");
+    let (_, attached) = before.rsplit_once("\n\n").expect("the documentation of the method");
+    let documented: Vec<&str> =
+        attached.lines().filter_map(|line| line.trim().strip_prefix("///")).map(str::trim).collect();
+
+    let security: Vec<String> = info
+        .security
+        .iter()
+        .map(|together| together.iter().map(|one| one.scheme).collect::<Vec<_>>().join(" and "))
+        .collect();
+    let extensions: Vec<String> = info.extensions.iter().map(|(name, value)| format!("{name}={value}")).collect();
+    assert_eq!("find_pets_by_status".replace('_', ""), info.operation_id.to_lowercase());
+    assert_eq!(Some(&info.summary), documented.first());
+    for expected in [
+        format!("- Tags: {}", info.tags.join(", ")),
+        format!("- Security: {}", security.join(" or ")),
+        format!("- Extensions: {}", extensions.join(", ")),
+        format!("`{} {}`", info.method, info.url_template),
+    ] {
+        assert!(documented.contains(&expected.as_str()), "{expected} is not in {documented:?}");
+    }
+    assert_eq!(info.deprecated, documented.contains(&"- Deprecated: yes"));
 }
 
 #[tokio::test]

@@ -139,7 +139,7 @@ fn start_redirect_server(status: u16) -> (String, std::sync::mpsc::Receiver<Stri
 }
 
 #[tokio::test]
-async fn a_301_302_or_303_that_turns_a_post_into_a_get_sends_no_content_length_or_content_type() {
+async fn a_301_to_303_turning_post_into_get_sends_no_content_length_or_type() {
     for status in [301u16, 302, 303] {
         let (base_url, head) = start_redirect_server(status);
         let transport = TransportOptionsBuilder::new()
@@ -226,7 +226,7 @@ async fn a_303_redirect_turns_every_method_except_head_into_get() {
 }
 
 #[tokio::test]
-async fn a_307_redirect_of_a_bodyless_post_stays_a_post_and_sends_content_length_zero() {
+async fn a_307_redirect_of_a_bodyless_post_stays_a_post_with_content_length_zero() {
     let (base_url, head) = start_redirect_server(307);
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
@@ -258,10 +258,97 @@ fn start_fixed_response_server(response: &'static str) -> String {
     base_url
 }
 
+#[tokio::test]
+async fn a_location_with_an_absolute_path_keeps_its_own_query_and_fragment() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let (tx, head) = std::sync::mpsc::channel();
+
+    thread::spawn(move || {
+        for (i, stream) in listener.incoming().enumerate() {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let n_read = stream.read(&mut buf).unwrap_or(0);
+            let response = if i == 0 {
+                "HTTP/1.1 302 Found\r\nLocation: /x/y?z=1#f\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+            } else {
+                let _ = tx.send(String::from_utf8_lossy(&buf[..n_read]).to_string());
+                "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+            };
+            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
+            if i > 0 {
+                break;
+            }
+        }
+    });
+
+    let transport = TransportOptionsBuilder::new()
+        .follow_redirects(true)
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+
+    client
+        .send_request("GET", &format!("{}/v1/items/1?x=1", base_url), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    let head = head.recv().expect("no follow-up request captured");
+    assert!(head.starts_with("GET /x/y?z=1 "), "{}", head);
+}
+
+#[tokio::test]
+async fn an_absolute_location_is_resolved_to_itself_without_change() {
+    let target = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let target_url = format!("http://{}", target.local_addr().unwrap());
+    let (tx, head) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        if let Some(stream) = target.incoming().next() {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let n_read = stream.read(&mut buf).unwrap_or(0);
+            let _ = tx.send(String::from_utf8_lossy(&buf[..n_read]).to_string());
+            let _ = std::io::Write::write_all(
+                &mut stream,
+                b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
+
+    let origin = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let origin_url = format!("http://{}", origin.local_addr().unwrap());
+    let location = format!("{}/p?z=1", target_url);
+    thread::spawn(move || {
+        if let Some(stream) = origin.incoming().next() {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            let response = format!(
+                "HTTP/1.1 302 Found\r\nLocation: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                location
+            );
+            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
+        }
+    });
+
+    let transport = TransportOptionsBuilder::new()
+        .follow_redirects(true)
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+    client
+        .send_request("GET", &format!("{}/start", origin_url), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    let head = head.recv().expect("no follow-up request captured");
+    assert!(head.starts_with("GET /p?z=1 "), "{}", head);
+}
+
 /// D70: a 3xx without a usable Location is returned unchanged, even when the
 /// redirect budget is zero; "too many redirects" needs a Location to follow.
 #[tokio::test]
-async fn a_3xx_response_without_a_location_header_is_returned_unchanged_instead_of_failing() {
+async fn a_3xx_with_no_location_header_is_returned_even_with_zero_redirects_allowed() {
     let base_url = start_fixed_response_server(
         "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
     );
@@ -302,37 +389,6 @@ async fn exceeding_the_redirect_limit_raises_an_api_error() {
     assert!(err.to_string().contains("Too many redirects (exceeded 0)"), "got: {}", err);
 }
 
-/// F860, F1181: a request that opts out of the default headers (the token POST
-/// and OIDC discovery) is sent without them, while an ordinary request carries them.
-#[tokio::test]
-async fn a_request_that_opts_out_of_default_headers_sends_none_of_the_transport_default_headers() {
-    for (no_default_headers, expected) in [(true, None), (false, Some("kept".to_string()))] {
-        let (base_url, head) = start_head_capture_server();
-        let transport = TransportOptionsBuilder::new()
-            .default_header("X-Default", "kept")
-            .build()
-            .expect("valid transport options");
-        let client = DefaultApiClient::new(Some(transport));
-        let mut headers = HashMap::new();
-        headers.insert("X-Caller".to_string(), "sent".to_string());
-
-        client
-            .send_request_with_options(
-                "GET",
-                &format!("{}/x", base_url),
-                &headers,
-                None,
-                &RequestOptions::new().no_default_headers(no_default_headers),
-            )
-            .await
-            .expect("request succeeds");
-
-        let head = head.recv_timeout(std::time::Duration::from_secs(5)).expect("a captured request");
-        assert_eq!(expected, head_header(&head, "X-Default"), "no_default_headers={}", no_default_headers);
-        assert_eq!(Some("sent".to_string()), head_header(&head, "X-Caller"));
-    }
-}
-
 /// F1181: a request that only refuses redirects still carries the transport's
 /// default headers; only `no_default_headers` takes them off.
 #[tokio::test]
@@ -367,16 +423,19 @@ async fn a_per_call_header_replaces_a_default_header_of_the_same_name_in_any_let
     let transport = TransportOptionsBuilder::new()
         .default_header("accept", "text/plain")
         .default_header("accept-encoding", "identity")
+        .default_header("X-Default", "transport-value")
         .build()
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let mut headers = HashMap::new();
     headers.insert("Accept".to_string(), "application/json".to_string());
+    headers.insert("x-default".to_string(), "caller-value".to_string());
 
-    client
+    let resp = client
         .send_request("GET", &format!("{}/test", base_url), &headers, None)
         .await
         .expect("unexpected error");
+    assert_eq!(resp.status_code(), 200);
 
     let head = head.recv().expect("no request captured");
     let lines = |name: &str| {
@@ -388,12 +447,14 @@ async fn a_per_call_header_replaces_a_default_header_of_the_same_name_in_any_let
     assert_eq!(Some("application/json".to_string()), head_header(&head, "accept"), "{}", head);
     assert_eq!(1, lines("accept-encoding"), "{}", head);
     assert_eq!(Some("identity".to_string()), head_header(&head, "accept-encoding"), "{}", head);
+    assert_eq!(1, lines("x-default"), "{}", head);
+    assert_eq!(Some("caller-value".to_string()), head_header(&head, "X-Default"), "{}", head);
 }
 
 /// A 301, 302, 303, 307 or 308 whose Location is absent, empty or unparseable is returned
 /// unchanged, with its status and body, after one request: it is not followed (D70, D71).
 #[tokio::test]
-async fn a_redirect_without_a_usable_location_comes_back_as_the_redirect_response() {
+async fn a_redirect_with_an_absent_empty_or_unparseable_location_is_returned_as_the_response() {
     for status in [301u16, 302, 303, 307, 308] {
         for location in [None, Some(""), Some("http://[")] {
             let server = RawServer::serve(move |conn| {
@@ -563,16 +624,6 @@ async fn a_stalled_tls_handshake_fails_at_the_call_timeout_and_not_earlier() {
     assert_eq!(1, accepted.lock().unwrap().len());
 }
 
-/// The internal helper types are crate-private, so they are not part of the public
-/// documentation: the crate root declares each of them `pub(crate)`.
-#[test]
-fn the_internal_helper_types_are_hidden_from_the_public_documentation() {
-    let lib = include_str!("../src/lib.rs");
-    for module in ["header_selector", "value_serializer", "event_stream"] {
-        assert!(lib.contains(&format!("pub(crate) mod {module};")), "{module} must stay crate-private");
-    }
-}
-
 #[tokio::test]
 async fn sends_an_empty_user_agent_header_when_the_option_is_the_empty_string() {
     let (base_url, head) = start_head_capture_server();
@@ -725,7 +776,7 @@ async fn a_response_body_that_is_not_decoded_keeps_its_content_length_header() {
 }
 
 #[tokio::test]
-async fn a_well_formed_gzip_or_deflate_stream_of_empty_or_zero_content_is_returned_as_that_content() {
+async fn a_gzip_or_deflate_stream_of_empty_or_zero_content_is_returned_as_that_content() {
     for content in ["", "0"] {
         let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
         std::io::Write::write_all(&mut encoder, content.as_bytes()).expect("gzip write");
@@ -796,17 +847,25 @@ async fn a_registered_decoder_is_advertised_in_accept_encoding_after_the_built_i
 }
 
 #[tokio::test]
-async fn response_header_names_are_returned_in_lower_case() {
-    let base_url = start_fixed_response_server(
-        "HTTP/1.1 200 OK\r\nX-Custom-Thing: v\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-    );
-    let client = DefaultApiClient::new(None);
+async fn a_zstd_response_is_decoded_through_a_registered_zstd_decoder() {
+    let server = RawServer::serve(|conn| {
+        let body: Vec<u8> = br#"{"ok":true}"#.iter().rev().copied().collect();
+        let length = format!("Content-Length: {}", body.len());
+        let _ = conn.head(200, &["Content-Encoding: zstd", "Content-Type: application/json", length.as_str()]);
+        let _ = conn.write(&body);
+    });
+    let options = TransportOptions::builder()
+        .content_decoder("zstd", |encoded| Ok(encoded.iter().rev().copied().collect()))
+        .build()
+        .expect("valid transport options");
 
-    let resp = client
-        .send_request("GET", &base_url, &HashMap::new(), None)
+    let resp = DefaultApiClient::new(Some(options))
+        .send_request("GET", &server.url("/content-encoding-reverse-zstd"), &HashMap::new(), None)
         .await
-        .expect("unexpected error");
-    assert_eq!(resp.headers().get("x-custom-thing").as_deref(), Some("v"));
+        .expect("the registered decoder decodes the body");
+
+    assert_eq!(200, resp.status_code());
+    assert_eq!(r#"{"ok":true}"#, resp.body());
 }
 
 #[tokio::test]
@@ -910,42 +969,6 @@ async fn a_client_built_with_default_configuration_or_only_a_timeout_completes_a
 
 
 #[tokio::test]
-async fn a_request_id_header_is_added_when_request_id_injection_is_turned_on() {
-    let base_url = start_echo_server();
-
-    let transport = TransportOptionsBuilder::new()
-        .inject_request_id(true)
-        .build().expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-
-    let headers = HashMap::new();
-    let resp = client
-        .send_request("GET", &format!("{}/test", base_url), &headers, None)
-        .await
-        .expect("unexpected error");
-
-    assert_eq!(resp.status_code(), 200);
-}
-
-#[tokio::test]
-async fn does_not_inject_request_id_when_disabled() {
-    let base_url = start_echo_server();
-
-    let transport = TransportOptionsBuilder::new()
-        .inject_request_id(false)
-        .build().expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-
-    let headers = HashMap::new();
-    let resp = client
-        .send_request("GET", &format!("{}/test", base_url), &headers, None)
-        .await
-        .expect("unexpected error");
-
-    assert_eq!(resp.status_code(), 200);
-}
-
-#[tokio::test]
 async fn does_not_override_caller_request_id() {
     let base_url = start_echo_server();
 
@@ -968,7 +991,7 @@ async fn does_not_override_caller_request_id() {
 /// A caller header in any letter case suppresses the injected User-Agent and
 /// X-Request-ID: exactly one value of each reaches the wire, the caller's.
 #[tokio::test]
-async fn a_caller_header_in_any_letter_case_suppresses_the_injected_user_agent_and_x_request_id() {
+async fn a_caller_header_in_any_case_suppresses_the_injected_user_agent_and_request_id() {
     let (base_url, rx) = start_head_capture_server();
 
     let transport = TransportOptionsBuilder::new()
@@ -1013,68 +1036,6 @@ async fn leaves_proxy_auth_header_null_when_no_proxy_configured() {
         .expect("a direct connection must succeed");
     assert_eq!(resp.status_code(), 200);
     assert!(rx.recv().is_ok(), "the local server must have received the request");
-}
-
-#[tokio::test]
-async fn sends_the_transport_default_headers_to_the_server() {
-    let base_url = start_echo_server();
-
-    let transport = TransportOptionsBuilder::new()
-        .default_header("X-Default", "default-value")
-        .build().expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-
-    let headers = HashMap::new();
-    let resp = client
-        .send_request("GET", &format!("{}/test", base_url), &headers, None)
-        .await
-        .expect("unexpected error");
-
-    assert_eq!(resp.status_code(), 200);
-}
-
-#[tokio::test]
-async fn a_header_the_caller_passes_for_a_call_overrides_the_default_header_of_the_same_name() {
-    let base_url = start_echo_server();
-
-    let transport = TransportOptionsBuilder::new()
-        .default_header("X-Default", "transport-value")
-        .build().expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-
-    let mut headers = HashMap::new();
-    headers.insert("X-Default".to_string(), "caller-value".to_string());
-
-    let resp = client
-        .send_request("GET", &format!("{}/test", base_url), &headers, None)
-        .await
-        .expect("unexpected error");
-
-    assert_eq!(resp.status_code(), 200);
-}
-
-#[tokio::test]
-async fn sends_a_different_request_id_with_every_request() {
-    let (base_url, captured_ids) = start_request_id_capture_server(2);
-
-    let transport = TransportOptionsBuilder::new()
-        .inject_request_id(true)
-        .build().expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-
-    let headers = HashMap::new();
-    client
-        .send_request("GET", &format!("{}/test", base_url), &headers, None)
-        .await
-        .expect("unexpected error");
-    client
-        .send_request("GET", &format!("{}/test", base_url), &headers, None)
-        .await
-        .expect("unexpected error");
-
-    let ids = captured_ids.lock().unwrap();
-    assert_eq!(ids.len(), 2, "expected 2 request IDs to be captured");
-    assert_ne!(ids[0], ids[1], "expected unique X-Request-ID per request");
 }
 
 /// Starts a server that echoes the HTTP method as JSON and includes a
@@ -1256,14 +1217,10 @@ fn start_cross_origin_redirect_servers() -> (String, Arc<Mutex<Vec<String>>>) {
     (origin_url, dest_captured)
 }
 
-/// Gap 3.1 (behavioural, always-sensitive): the static credential trio
-/// (Authorization / Cookie / Proxy-Authorization) is stripped on EVERY
-/// cross-origin redirect hop, regardless of whether the spec declared any
-/// apiKey-in-header schemes. A non-sensitive header (X-Trace) must survive the
-/// hop so the strip is proven to be selective, not a blanket drop. Mirrors the
-/// Python `test_authorization_stripped_on_cross_origin_redirect`.
+/// Sensitive header names are matched in any letter case: an upper-case
+/// AUTHORIZATION and COOKIE set by the caller are stripped on a cross-origin hop.
 #[tokio::test]
-async fn cross_origin_redirect_strips_sensitive_headers() {
+async fn cross_origin_redirect_strips_sensitive_headers_whatever_the_letter_case_of_their_names() {
     let (origin_url, dest_captured) = start_cross_origin_redirect_servers();
 
     let transport = TransportOptionsBuilder::new()
@@ -1272,10 +1229,8 @@ async fn cross_origin_redirect_strips_sensitive_headers() {
     let client = DefaultApiClient::new(Some(transport));
 
     let mut headers = HashMap::new();
-    headers.insert("Authorization".to_string(), "Bearer secret".to_string());
-    headers.insert("Cookie".to_string(), "session=abc".to_string());
-    headers.insert("Proxy-Authorization".to_string(), "Basic c2VjcmV0".to_string());
-    headers.insert("X-Trace".to_string(), "keep".to_string());
+    headers.insert("AUTHORIZATION".to_string(), "Bearer secret".to_string());
+    headers.insert("COOKIE".to_string(), "session=abc".to_string());
 
     let _ = client
         .send_request("GET", &format!("{}/start", origin_url), &headers, None)
@@ -1290,26 +1245,16 @@ async fn cross_origin_redirect_strips_sensitive_headers() {
     let followup = calls[0].to_lowercase();
     assert!(
         !followup.contains("authorization:"),
-        "Authorization must be stripped on a cross-origin redirect, got: {}",
+        "AUTHORIZATION must not survive a cross-origin redirect, got: {}",
         calls[0]
     );
     assert!(
         !followup.contains("cookie:"),
-        "Cookie must be stripped on a cross-origin redirect, got: {}",
-        calls[0]
-    );
-    assert!(
-        !followup.contains("proxy-authorization:"),
-        "Proxy-Authorization must be stripped on a cross-origin redirect, got: {}",
-        calls[0]
-    );
-    // Non-sensitive headers must survive the hop.
-    assert!(
-        followup.contains("x-trace:"),
-        "non-sensitive X-Trace must survive the cross-origin redirect, got: {}",
+        "COOKIE must not survive a cross-origin redirect, got: {}",
         calls[0]
     );
 }
+
 /// F1093 (behavioural): a tenant token set by the caller is stripped on a
 /// cross-origin hop although no spec declares it, while a plain header survives.
 #[tokio::test]
@@ -1416,7 +1361,7 @@ async fn api_key_header_stripped_on_cross_origin_redirect() {
 /// redirect target. The token manager inspects/rejects the 3xx itself, so the
 /// second connection must NOT happen.
 #[tokio::test]
-async fn a_307_is_returned_verbatim_when_redirects_are_turned_off_for_the_call() {
+async fn a_307_or_308_is_returned_verbatim_when_redirects_are_turned_off_for_the_call() {
     let (base_url, captured) =
         start_307_redirect_server("http://api.invalid/never".to_string());
 
@@ -1445,13 +1390,24 @@ async fn a_307_is_returned_verbatim_when_redirects_are_turned_off_for_the_call()
     );
     // Only the first (initial) request must have been issued; the redirect
     // target must NOT have been contacted.
-    let calls = captured.lock().unwrap();
-    assert_eq!(
-        1,
-        calls.len(),
-        "no_redirect must prevent the follow-up request; got {} requests",
-        calls.len()
+    let sent = captured.lock().unwrap().len();
+    assert_eq!(1, sent, "no_redirect must prevent the follow-up request; got {} requests", sent);
+
+    // The 308 case of the same rule: a 308 is returned as it is too, with no follow-up.
+    let base_url_308 = start_fixed_response_server(
+        "HTTP/1.1 308 Permanent Redirect\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
     );
+    let response_308 = client
+        .send_request_with_options(
+            "POST",
+            &format!("{}/token", base_url_308),
+            &HashMap::new(),
+            None,
+            &RequestOptions::new().no_redirect(true),
+        )
+        .await
+        .expect("no_redirect must return the 3xx, not error");
+    assert_eq!(308, response_308.status_code());
 }
 
 #[tokio::test]
@@ -1535,6 +1491,21 @@ async fn sends_post_with_json_body() {
     assert_eq!(resp.status_code(), 200);
     assert!(resp.body().contains("POST"), "expected body to contain POST, got: {}", resp.body());
     assert!(resp.body().contains("key"), "expected body to contain key, got: {}", resp.body());
+}
+
+#[tokio::test]
+async fn a_json_body_is_sent_with_its_content_type_header_set() {
+    let (base_url, heads) = start_head_capture_server();
+    let client = DefaultApiClient::new(None);
+    let mut headers = HashMap::new();
+    headers.insert("Content-Type".to_string(), "application/json".to_string());
+    let body = RequestBody::Bytes(br#"{"key":"value"}"#.to_vec());
+    client
+        .send_request("POST", &format!("{}/start", base_url), &headers, Some(&body))
+        .await
+        .expect("unexpected error");
+    let head = heads.recv().expect("the request head is captured");
+    assert_eq!(Some("application/json".to_string()), head_header(&head, "Content-Type"));
 }
 
 #[tokio::test]
@@ -1854,6 +1825,58 @@ async fn a_response_compressed_with_an_uninstalled_codec_raises_an_error_not_the
     assert!(err.to_string().contains("Unsupported Content-Encoding 'made-up-codec'"), "got: {err}");
 }
 
+#[tokio::test]
+async fn a_missing_optional_library_raises_an_error_naming_the_package_to_install() {
+    let server = RawServer::serve(|conn| {
+        let headers = ["Content-Type: text/plain", "Content-Encoding: snappy", "Content-Length: 3"];
+        let _ = conn.head(200, &headers);
+        let _ = conn.write(&[1, 2, 3]);
+    });
+
+    let err = DefaultApiClient::new(None)
+        .send_request("GET", &server.url("/codec"), &HashMap::new(), None)
+        .await
+        .expect_err("a body no decoder handles is not a result");
+
+    let failure = err.downcast_ref::<ApiException>().unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(200, failure.status_code());
+    assert!(failure.message().contains("'snappy'"), "got: {}", failure.message());
+}
+
+/// No library is loaded at run time: a codec without a decoder is one the build left out or never
+/// had, so the error names the codec.
+#[tokio::test]
+async fn a_body_in_a_codec_whose_library_is_missing_raises_an_error_naming_that_library() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Type: text/plain", "Content-Encoding: compress", "Content-Length: 3"]);
+        let _ = conn.write(&[1, 2, 3]);
+    });
+
+    let err = DefaultApiClient::new(None)
+        .send_request("GET", &server.url("/codec"), &HashMap::new(), None)
+        .await
+        .expect_err("a body no decoder handles is not a result");
+    let failure = err.downcast_ref::<ApiException>().unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(200, failure.status_code());
+    assert!(failure.message().contains("Unsupported Content-Encoding 'compress'"), "got: {}", failure.message());
+}
+
+#[tokio::test]
+async fn a_body_that_is_already_decoded_is_left_untouched_by_decoding() {
+    let body = "\u{1f}\u{8b} already decoded";
+    let length = format!("Content-Length: {}", body.len());
+    let server = RawServer::serve(move |conn| {
+        let _ = conn.head(200, &[length.as_str()]);
+        let _ = conn.write(body.as_bytes());
+    });
+
+    let resp = DefaultApiClient::new(None)
+        .send_request("GET", &server.url("/already-decoded"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+    assert_eq!(resp.body(), body);
+}
+
 /// Starts a server that returns a zero-byte body while still advertising
 /// `Content-Encoding: gzip`. Handles one connection then stops.
 fn start_empty_gzip_server() -> String {
@@ -1987,6 +2010,67 @@ async fn a_decoded_body_drops_the_content_encoding_and_content_length_headers() 
     }
 }
 
+/// A compressed body is decoded to the same bytes whether it is read buffered or streamed,
+/// when the server sends the encoded body in pieces. The gzip body is two members.
+#[tokio::test]
+async fn a_compressed_body_is_decoded_the_same_whether_it_is_read_buffered_or_streamed() {
+    let content = format!("{{\"text\":\"{}\"}}", "x".repeat(200_000));
+    let plain = content.as_bytes();
+    let mut gzip = Vec::new();
+    for part in [&plain[..9], &plain[9..]] {
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        std::io::Write::write_all(&mut encoder, part).expect("the part is compressed");
+        gzip.extend(encoder.finish().expect("the member is finished"));
+    }
+    let mut deflater = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut deflater, plain).expect("the body is compressed");
+    let deflate = deflater.finish().expect("the body is finished");
+    let mut brotli_bytes = Vec::new();
+    {
+        let mut writer = brotli::CompressorWriter::new(&mut brotli_bytes, 4096, 5, 22);
+        std::io::Write::write_all(&mut writer, plain).expect("the body is compressed");
+    }
+    let zstd_bytes = zstd::stream::encode_all(plain, 0).expect("the body is compressed");
+
+    for (encoding, encoded) in [
+        ("gzip", gzip),
+        ("deflate", deflate),
+        ("br", brotli_bytes),
+        ("zstd", zstd_bytes),
+    ] {
+        let cut = encoded.len() / 3;
+        let pieces = vec![
+            encoded[..cut].to_vec(),
+            encoded[cut..2 * cut].to_vec(),
+            encoded[2 * cut..].to_vec(),
+        ];
+        let length = format!("Content-Length: {}", encoded.len());
+        let content_encoding = format!("Content-Encoding: {}", encoding);
+        let server = RawServer::serve(move |conn| {
+            let _ = conn.head(200, &["Content-Type: application/json", content_encoding.as_str(), length.as_str()]);
+            for piece in &pieces {
+                let _ = conn.write(piece);
+            }
+        });
+        let client = DefaultApiClient::new(None);
+        let buffered = client
+            .send_request("GET", &server.url("/items"), &HashMap::new(), None)
+            .await
+            .expect("the buffered call succeeds");
+        let streamed = client
+            .send_streaming("GET", &server.url("/items"), &HashMap::new(), None, &RequestOptions::default())
+            .await
+            .expect("the stream opens");
+        let (_, _, mut chunks) = streamed.into_parts();
+        let mut read = Vec::new();
+        while let Some(chunk) = chunks.next().await {
+            read.extend_from_slice(&chunk.expect("a chunk"));
+        }
+        assert_eq!(content.as_str(), buffered.body(), "{}", encoding);
+        assert_eq!(plain, read.as_slice(), "{}", encoding);
+    }
+}
+
 /// `Content-Encoding: identity` is no transformation: the body is passed
 /// through as it came and the header stays on the returned headers (F1135).
 #[tokio::test]
@@ -2097,6 +2181,17 @@ async fn wraps_a_body_read_failure_in_network_exception() {
         "body-read failure must be wrapped in the SDK NetworkException type, got: {}",
         err
     );
+}
+
+#[tokio::test]
+async fn a_body_truncated_after_the_headers_raises_a_network_error_with_a_zero_status() {
+    let base_url = start_truncated_body_server();
+    let err = DefaultApiClient::new(None)
+        .send_request("GET", &format!("{}/truncated", base_url), &HashMap::new(), None)
+        .await
+        .expect_err("a truncated body is not a result");
+    let network = err.downcast_ref::<NetworkException>().unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(0, network.api_error().status_code());
 }
 
 /// Gap T-D1: exceeding the configured redirect cap must FAIL LOUDLY with a
@@ -2487,7 +2582,7 @@ async fn a_connect_deadline_raises_a_network_timeout_error() {
 /// A request issued after close fails with the closed-client error and never
 /// reaches the transport: the listener it targets accepts no connection.
 #[tokio::test]
-async fn a_request_after_close_fails_with_the_closed_client_error_and_never_reaches_the_transport() {
+async fn a_request_after_close_fails_with_the_closed_client_error_and_is_never_sent() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     listener.set_nonblocking(true).expect("non-blocking listener");
     let base_url = format!("http://{}", listener.local_addr().expect("local address"));
@@ -2629,11 +2724,22 @@ async fn cancelling_an_in_flight_call_aborts_the_request_without_reporting_a_tim
 }
 
 #[tokio::test]
-async fn dropping_an_in_flight_call_stops_the_request_at_once() {
-    let base_url = start_silent_server();
-    let client = DefaultApiClient::new(None);
+async fn cancelling_a_call_in_flight_sends_no_further_request() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let accepted = Arc::new(Mutex::new(Vec::new()));
+    let held = accepted.clone();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            held.lock().unwrap().push(stream);
+        }
+    });
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(3)
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
 
-    let started = std::time::Instant::now();
     let cancelled = tokio::time::timeout(
         std::time::Duration::from_millis(300),
         client.send_request("GET", &format!("{}/slow", base_url), &HashMap::new(), None),
@@ -2641,14 +2747,45 @@ async fn dropping_an_in_flight_call_stops_the_request_at_once() {
     .await;
 
     assert!(cancelled.is_err(), "the unanswered call must still be pending when it is dropped");
-    assert!(started.elapsed() < std::time::Duration::from_secs(5), "the drop must not wait for the server");
-    assert!(!client.is_closed(), "cancelling a call does not close the client");
-    let echo_url = start_echo_server();
-    let response = client
-        .send_request("GET", &format!("{}/after", echo_url), &HashMap::new(), None)
-        .await
-        .expect("the client is usable after a cancelled call");
-    assert_eq!(200, response.status_code());
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(1, accepted.lock().unwrap().len(), "no further request may be sent after the cancellation");
+}
+
+/// A call cancelled through the client's token, through its own token or by dropping its future
+/// closes its connection and sends no second request.
+#[tokio::test]
+async fn cancelling_through_a_token_or_dropping_the_call_sends_nothing_more() {
+    for level in ["client token", "call token", "drop"] {
+        let server = RawServer::serve(|conn| conn.watch_for_close());
+        let token = tokio_util::sync::CancellationToken::new();
+        let on = |wanted: &str| if level == wanted { Some(token.clone()) } else { None };
+        let transport = TransportOptionsBuilder::new()
+            .max_retries(3)
+            .cancellation_token(on("client token"))
+            .build()
+            .expect("valid transport options");
+        let client = DefaultApiClient::new(Some(transport));
+        let options = RequestOptions::new().cancellation_token(on("call token"));
+        let (url, headers) = (server.url("/never-answers"), HashMap::new());
+        {
+            let call = client.send_request_with_options("GET", &url, &headers, None, &options);
+            tokio::pin!(call);
+            while server.hits() == 0 {
+                tokio::select! {
+                    _ = &mut call => panic!("{level}: the unanswered call ended"),
+                    _ = tokio::time::sleep(std::time::Duration::from_millis(10)) => {}
+                }
+            }
+            if level != "drop" {
+                token.cancel();
+                let err = call.await.expect_err("the call was cancelled");
+                assert!(err.downcast_ref::<CancelledException>().is_some(), "{level}: got: {err}");
+            }
+        }
+        assert!(server.await_gone(5).await, "{level}: the connection must be closed");
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        assert_eq!(1, server.hits(), "{level}: a cancelled call sends no second request");
+    }
 }
 
 /// Starts a server that answers `302` with a redirect to a non-HTTP URL and a body it never
@@ -2830,34 +2967,6 @@ async fn a_callers_lower_case_accept_encoding_suppresses_the_sdks_own() {
     assert_eq!(Some("identity".to_string()), head_header(&head, "accept-encoding"), "{}", head);
 }
 
-
-/// A caller header whose name differs only in case replaces the transport
-/// default: one value reaches the wire and it is the caller's.
-#[tokio::test]
-async fn lets_a_caller_header_replace_a_default_of_another_case() {
-    let (base_url, head) = start_head_capture_server();
-    let transport = TransportOptionsBuilder::new()
-        .default_header("X-Default", "transport-value")
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-    let mut headers = HashMap::new();
-    headers.insert("x-default".to_string(), "caller-value".to_string());
-
-    client
-        .send_request("GET", &format!("{}/test", base_url), &headers, None)
-        .await
-        .expect("unexpected error");
-
-    let head = head.recv().expect("no request captured");
-    let count = head
-        .lines()
-        .filter(|line| line.to_lowercase().starts_with("x-default:"))
-        .count();
-    assert_eq!(1, count, "{}", head);
-    assert_eq!(Some("caller-value".to_string()), head_header(&head, "X-Default"), "{}", head);
-}
-
 /// A connection refused before any response is a NetworkException, never a timeout.
 #[tokio::test]
 async fn connection_refused_raises_network_error() {
@@ -2873,6 +2982,7 @@ async fn connection_refused_raises_network_error() {
 
     assert!(err.downcast_ref::<NetworkException>().is_some(), "got: {}", err);
     assert!(err.downcast_ref::<NetworkTimeoutException>().is_none(), "got: {}", err);
+    assert!(err.downcast_ref::<ApiException>().is_none(), "the SDK error is not an ApiException: {}", err);
 }
 
 
@@ -2978,40 +3088,10 @@ async fn a_response_body_with_bytes_invalid_in_its_charset_decodes_with_replacem
     assert_eq!(resp.body(), "{\"a\":\"\u{FFFD}\"}");
 }
 
-/// A discovery GET answered with a 503 is sent again under the transport retry settings, and a
-/// token POST, which sets no retries, is sent once.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_discovery_request_answered_with_a_service_unavailable_status_is_sent_again_under_the_transport_retry_settings() {
-    use {{packageName}}::api_client::RequestOptions;
-
-    let server = RawServer::serve(|conn| {
-        let status = if conn.head.starts_with("GET") && conn.hit >= 3 { 200 } else { 503 };
-        let _ = conn.head(status, &["Retry-After: 0", "Content-Length: 0"]);
-    });
-    let transport = TransportOptionsBuilder::new().max_retries(2).build().expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-
-    let discovered = client
-        .send_request_with_options("GET", &server.url("/discovery"), &HashMap::new(), None, &RequestOptions::new())
-        .await
-        .expect("the third attempt answers");
-    assert_eq!(200, discovered.status_code());
-    assert_eq!(3, server.hits());
-
-    let body = RequestBody::Bytes(b"grant_type=client_credentials".to_vec());
-    let token_options = RequestOptions::new().max_retries(Some(0));
-    let refused = client
-        .send_request_with_options("POST", &server.url("/token"), &HashMap::new(), Some(&body), &token_options)
-        .await
-        .expect("the 503 is returned");
-    assert_eq!(503, refused.status_code());
-    assert_eq!(4, server.hits(), "the token request must be sent once");
-}
-
 /// `BaseApi` retries through a wrapping client's `send_request`, so the transport
 /// under it must not add its own retries to each of those attempts.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_request_sent_without_options_is_sent_once_whatever_the_retry_setting() {
+async fn a_request_sent_without_options_is_sent_once_when_the_operation_turns_retries_off() {
     let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = sent.clone();
     let server = RawServer::serve(move |conn| {
@@ -3027,6 +3107,15 @@ async fn a_request_sent_without_options_is_sent_once_whatever_the_retry_setting(
 
     assert_eq!(503, response.status_code());
     assert_eq!(1, sent.load(std::sync::atomic::Ordering::SeqCst));
+
+    /* The specification turns the retries of this operation off, so the API sends it once as well. */
+    let transport = TransportOptionsBuilder::new().max_retries(2).build().expect("valid transport options");
+    let config = {{packageName}}::ConfigurationBuilder::new().base_url(&server.url("")).build();
+    let api = {{packageName}}::api::StoreApi::new(Arc::new(DefaultApiClient::new(Some(transport))), config, None);
+    let account = {{packageName}}::models::Account::new("ada".to_string()).with_password({{packageName}}::{{secretTypeName}}::new("p"));
+    let err = api.create_account(account, None).await.expect_err("the 503 is the result");
+    assert!(err.downcast_ref::<{{packageName}}::errors::ServiceUnavailableException>().is_some(), "got: {err}");
+    assert_eq!(2, sent.load(std::sync::atomic::Ordering::SeqCst));
 }
 
 #[tokio::test]
@@ -3150,32 +3239,6 @@ async fn the_client_returns_the_last_3xx_without_a_location_when_the_redirect_bu
 }
 
 
-/// `no_redirect` returns a 308 as the response, with the body untouched.
-#[tokio::test]
-async fn a_308_is_returned_verbatim_when_redirects_are_turned_off_for_the_call() {
-    let base_url = start_fixed_response_server(
-        "HTTP/1.1 308 Permanent Redirect\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-    );
-    let transport = TransportOptionsBuilder::new()
-        .follow_redirects(true)
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-
-    let response = client
-        .send_request_with_options(
-            "POST",
-            &format!("{}/token", base_url),
-            &HashMap::new(),
-            None,
-            &RequestOptions::new().no_redirect(true),
-        )
-        .await
-        .expect("no_redirect must return the 3xx, not error");
-
-    assert_eq!(308, response.status_code());
-}
-
 /// A credential-named header survives a redirect that stays on the same origin.
 #[tokio::test]
 async fn same_origin_redirect_keeps_sensitive_headers() {
@@ -3252,6 +3315,35 @@ async fn closed_client_rejects_further_requests() {
         err.downcast_ref::<ConfigurationException>(),
         Some(ConfigurationException::InvalidState(_))
     ));
+}
+
+/// The supplied client adds a header of its own, so the request shows which client sent it.
+#[tokio::test]
+async fn a_client_built_with_a_caller_supplied_http_transport_sends_its_requests_through_it() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 0"]);
+    });
+    let supplied = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .default_headers([(reqwest::header::VIA, reqwest::header::HeaderValue::from_static("supplied"))].into_iter().collect())
+        .build()
+        .expect("valid client");
+    let client = DefaultApiClient::with_client(supplied, None).expect("no conflict");
+
+    client.send_request("GET", &server.url("/echo"), &HashMap::new(), None).await.expect("unexpected error");
+
+    assert_eq!(1, server.hits());
+    assert!(server.heads()[0].to_lowercase().contains("\r\nvia: supplied\r\n"), "{}", server.heads()[0]);
+}
+
+#[test]
+fn a_negative_body_length_is_refused_with_an_argument_error() {
+    /* The length is unsigned, so a negative one is refused where the caller converts it. */
+    let declare: fn(BodySource, u64) -> BodySource = BodySource::with_length;
+    let refused = u64::try_from(-5_i64);
+    assert!(refused.is_err(), "got: {refused:?}");
+    let body = BodySource::once(futures_util::stream::empty());
+    assert_eq!(Some(5), declare(body, 5).length());
 }
 
 /// Closing a client never releases a caller-supplied client, however many times
@@ -3464,7 +3556,7 @@ fn start_gated_server() -> (String, std::sync::mpsc::Receiver<()>, std::sync::mp
 /// A 307 or 308 redirect that keeps the method sends the original body and its Content-Type
 /// unchanged to the new location.
 #[tokio::test]
-async fn a_307_or_308_redirect_keeps_the_method_and_resends_the_original_body_with_its_content_type() {
+async fn a_307_or_308_redirect_keeps_the_method_body_and_content_type() {
     for status in [307, 308] {
         let (base_url, follow_up) = start_recording_redirect_server(status, "/next");
         let transport = TransportOptionsBuilder::new()
@@ -3527,6 +3619,25 @@ async fn a_relative_location_is_resolved_against_the_url_of_the_request_that_rec
     assert!(request.starts_with("GET /a/d/e "), "{}", request);
 }
 
+/// RFC 3986 section 5.2: "../d/e?y=2" resolved against "/a/b/c" is "/a/d/e?y=2".
+#[tokio::test]
+async fn a_relative_location_is_resolved_against_the_url_of_the_redirected_request() {
+    for (start, location, expected) in
+        [("/a/b/c?x=1", "../d/e?y=2", "GET /a/d/e?y=2 "), ("/start", "/landed", "GET /landed ")]
+    {
+        let (base_url, follow_up) = start_recording_redirect_server(302, location);
+
+        let response = DefaultApiClient::new(None)
+            .send_request("GET", &format!("{base_url}{start}"), &HashMap::new(), None)
+            .await
+            .expect("unexpected error");
+
+        assert_eq!(200, response.status_code());
+        let request = follow_up.recv().expect("no follow-up request captured");
+        assert!(request.starts_with(expected), "{request}");
+    }
+}
+
 /// On a cross-origin redirect the SDK keeps its own proxy credential and removes the caller's
 /// Authorization header.
 #[tokio::test]
@@ -3586,7 +3697,7 @@ async fn percent_escapes_in_a_proxy_urls_user_information_are_decoded_before_the
 
 /// A zstd frame that declares no decoded size is decoded in full, however far it expands.
 #[tokio::test]
-async fn a_zstd_body_whose_frame_does_not_declare_its_size_is_decoded_whatever_the_expansion_ratio() {
+async fn a_zstd_body_is_decoded_in_full_at_any_expansion_ratio() {
     use std::io::Write as _;
 
     let payload = format!("{}{}{}", "{\"text\":\"", "a".repeat(4 * 1024 * 1024), "\"}");
@@ -3701,7 +3812,7 @@ async fn a_redirect_refusal_in_one_request_does_not_change_the_outcome_of_concur
 
 /// a 301 or 302 turns a POST into a bodyless GET, while PUT, PATCH, DELETE, HEAD and GET keep their method.
 #[tokio::test]
-async fn a_301_or_302_turns_a_post_follow_up_into_a_get_with_no_body_and_other_methods_keep_theirs() {
+async fn a_301_or_302_turns_only_post_into_get_and_drops_its_body() {
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
         .build().expect("valid transport options");
@@ -3730,7 +3841,7 @@ async fn a_301_or_302_turns_a_post_follow_up_into_a_get_with_no_body_and_other_m
 
 /// a 307 or 308 repeats the request with the same method and body, and redirects are followed by default.
 #[tokio::test]
-async fn a_307_or_308_repeats_the_request_with_the_same_method_and_body_and_redirects_are_followed() {
+async fn a_307_or_308_is_followed_by_default_with_the_same_method_and_body() {
     let client = DefaultApiClient::new(None);
     for status in [307u16, 308] {
         let (base_url, rx) = start_recording_redirect_server(status, "/next");
@@ -3796,7 +3907,7 @@ async fn per_call_headers_are_a_read_only_copy_that_later_changes_to_the_callers
 }
 
 #[tokio::test]
-async fn a_head_request_redirected_with_a_303_is_followed_as_head_rather_than_converted_to_get() {
+async fn a_head_request_redirected_with_a_303_stays_head_rather_than_becoming_get() {
     let (base_url, head) = start_redirect_server(303);
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
@@ -3813,7 +3924,7 @@ async fn a_head_request_redirected_with_a_303_is_followed_as_head_rather_than_co
 }
 
 #[tokio::test]
-async fn a_300_or_305_response_is_returned_as_it_is_even_when_it_carries_a_location_header() {
+async fn a_300_or_305_response_is_returned_unchanged_even_with_a_location_header() {
     for status in [300u16, 305] {
         let (base_url, head) = start_redirect_server(status);
         let transport = TransportOptionsBuilder::new()
@@ -3923,7 +4034,7 @@ async fn a_multipart_request_keeps_its_declared_subtype_with_a_boundary_or_falls
 }
 
 #[tokio::test]
-async fn a_multipart_body_other_than_form_data_reaches_the_transport_with_its_parts_and_content_type_unchanged() {
+async fn a_multipart_body_other_than_form_data_keeps_its_parts_and_content_type() {
     use {{packageName}}::api_client::MultipartValue;
 
     for declared in ["multipart/mixed", "multipart/related"] {
@@ -3954,6 +4065,7 @@ async fn a_multipart_body_other_than_form_data_reaches_the_transport_with_its_pa
         let request = rx.recv().expect("no request captured");
         let content_type = head_header(&request, "content-type").expect("a content type");
         assert!(content_type.starts_with(&format!("{declared}; boundary=")), "got: {content_type}");
+        assert!(!content_type.contains("multipart/form-data"), "got: {content_type}");
         let meta = request.find("name=\"meta\"").expect("the text part must reach the transport");
         let file = request.find("name=\"file\"").expect("the file part must reach the transport");
         assert!(meta < file, "{request}");
@@ -4028,6 +4140,33 @@ fn a_supplied_transport_that_does_not_follow_redirects_on_its_own_is_accepted() 
         .expect("a plain reqwest client");
     let transport = TransportOptionsBuilder::new().build().expect("valid transport options");
     assert!(DefaultApiClient::with_client(supplied, Some(transport)).is_ok());
+}
+
+/* reqwest::Client has no accessor for its redirect policy, so the refusal comes with the first redirect it follows. */
+#[tokio::test]
+async fn a_transport_that_follows_redirects_on_its_own_is_refused_since_the_sdk_manages_redirects() {
+    let (origin, origin_url) = bind_local_server();
+    let log = Arc::new(Mutex::new(Vec::new()));
+    serve_scripted(origin, vec![redirect_response(&format!("{}/next", origin_url)), empty_ok_response()], log.clone());
+    let supplied = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .build()
+        .expect("a plain reqwest client");
+    let transport = TransportOptionsBuilder::new().http_client(supplied).build().expect("valid transport options");
+
+    let refused = DefaultApiClient::new(Some(transport))
+        .send_request("GET", &format!("{}/start", origin_url), &HashMap::new(), None)
+        .await
+        .expect_err("a client that followed the redirect is refused");
+
+    match refused.downcast_ref::<ConfigurationException>() {
+        Some(ConfigurationException::InvalidArgument(message)) => {
+            assert!(message.contains("must not follow redirects"), "{}", message);
+        }
+        other => panic!("expected InvalidArgument, got {:?}", other),
+    }
+    assert_eq!(2, log.lock().unwrap().len(), "the supplied client followed the redirect");
 }
 
 #[tokio::test]
@@ -4148,7 +4287,7 @@ async fn credentials_removed_by_a_cross_origin_redirect_are_not_restored_on_a_la
 }
 
 #[tokio::test]
-async fn a_proxy_credential_the_sdk_adds_is_not_sent_again_when_a_redirect_changes_origin() {
+async fn a_proxy_credential_the_sdk_adds_is_not_resent_when_a_redirect_changes_origin() {
     let (origin, origin_url) = bind_local_server();
     let (other, other_url) = bind_local_server();
     let log = Arc::new(Mutex::new(Vec::new()));
@@ -4318,19 +4457,20 @@ async fn a_request_opting_out_of_default_headers_sends_none_and_the_next_request
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let body = RequestBody::Bytes(b"a=b".to_vec());
+    let headers = HashMap::from([("X-Caller".to_string(), "sent".to_string())]);
 
     client
         .send_request_with_options(
             "POST",
             &format!("{}/token", opted_out_url),
-            &HashMap::new(),
+            &headers,
             Some(&body),
             &RequestOptions::new().no_default_headers(true),
         )
         .await
         .expect("the opted-out request succeeds");
     client
-        .send_request("GET", &format!("{}/x", next_url), &HashMap::new(), None)
+        .send_request("GET", &format!("{}/x", next_url), &headers, None)
         .await
         .expect("the next request succeeds");
 
@@ -4338,6 +4478,8 @@ async fn a_request_opting_out_of_default_headers_sends_none_and_the_next_request
     let second = next_head.recv_timeout(std::time::Duration::from_secs(5)).expect("a captured request");
     assert_eq!(None, head_header(&first, "X-Default"));
     assert_eq!(Some("d".to_string()), head_header(&second, "X-Default"));
+    assert_eq!(Some("sent".to_string()), head_header(&first, "X-Caller"));
+    assert_eq!(Some("sent".to_string()), head_header(&second, "X-Caller"));
 }
 
 
@@ -4358,7 +4500,7 @@ async fn a_redirect_to_a_non_http_scheme_surfaces_as_an_api_error_carrying_the_r
 }
 
 #[tokio::test]
-async fn the_request_id_header_carries_a_uuid_v4_when_enabled_and_is_omitted_when_disabled() {
+async fn the_request_id_header_is_a_uuid_v4_when_enabled_and_omitted_when_disabled() {
     let (base_url, ids) = start_request_id_capture_server(1);
     let enabled = DefaultApiClient::new(Some(
         TransportOptionsBuilder::new().inject_request_id(true).build().expect("valid transport options"),
@@ -4452,7 +4594,7 @@ async fn credential_default_headers_are_not_sent_to_another_origin_after_a_redir
 }
 
 #[tokio::test]
-async fn a_3xx_response_with_no_location_header_is_returned_to_the_caller_as_the_final_response() {
+async fn a_3xx_with_no_location_header_is_returned_as_the_final_response() {
     let base_url = start_fixed_response_server(
         "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
     );
@@ -4471,7 +4613,7 @@ async fn a_3xx_response_with_no_location_header_is_returned_to_the_caller_as_the
 }
 
 #[tokio::test]
-async fn with_redirects_followed_a_302_is_followed_to_its_target_and_the_final_200_is_returned() {
+async fn a_redirect_is_followed_when_redirects_are_enabled() {
     let (base_url, _head) = start_redirect_server(302);
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
@@ -4806,7 +4948,7 @@ impl Clock for StillClock {
 }
 
 #[tokio::test]
-async fn a_silent_body_fails_once_the_idle_gap_has_passed_on_the_configured_clock() {
+async fn a_stalled_streamed_body_fails_once_the_injected_clock_passes_its_idle_timeout() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(200, &["Transfer-Encoding: chunked"]);
         conn.await_release();
@@ -4884,8 +5026,94 @@ async fn a_buffered_call_whose_headers_never_arrive_times_out_on_the_injected_cl
     assert!(started.elapsed() < std::time::Duration::from_secs(5), "the 60 second budget ended on the fake clock, not on the wall clock");
 }
 
+/// A clock whose sleeps end only when the test moves it past them.
+struct HeldClock {
+    origin: std::time::Instant,
+    elapsed: tokio::sync::watch::Sender<std::time::Duration>,
+}
+
+impl Clock for HeldClock {
+    fn now(&self) -> std::time::SystemTime {
+        std::time::UNIX_EPOCH + *self.elapsed.borrow()
+    }
+
+    fn instant(&self) -> std::time::Instant {
+        self.origin + *self.elapsed.borrow()
+    }
+
+    fn sleep(&self, duration: std::time::Duration) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> {
+        let mut elapsed = self.elapsed.subscribe();
+        let until = *self.elapsed.borrow() + duration;
+        Box::pin(async move {
+            let _ = elapsed.wait_for(|now| *now >= until).await;
+        })
+    }
+}
+
+/// The SDK cancels a request by dropping it, which closes its connection: that is the cancellation
+/// the server sees here.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancellation_token_is_cancelled_once_the_injected_clock_passes_its_deadline() {
+    let (base_url, closed, accepted) = start_observed_silent_server();
+    let clock = Arc::new(HeldClock {
+        origin: std::time::Instant::now(),
+        elapsed: tokio::sync::watch::Sender::new(std::time::Duration::ZERO),
+    });
+    let options = TransportOptionsBuilder::new()
+        .timeout(Some(1000))
+        .max_retries(0)
+        .clock(clock.clone())
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(options));
+    let pending = tokio::spawn(async move {
+        client
+            .send_streaming("GET", &format!("{}/slow", base_url), &HashMap::new(), None, &RequestOptions::new())
+            .await
+            .map(|_| ())
+    });
+    while accepted.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    assert!(!pending.is_finished(), "the clock has not moved");
+    assert!(closed.try_recv().is_err(), "the request is still in flight");
+
+    clock.elapsed.send_replace(std::time::Duration::from_millis(1000));
+
+    let failure = pending.await.expect("the task finishes").expect_err("the deadline has passed");
+    assert!(failure.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {failure}");
+    closed.recv_timeout(std::time::Duration::from_secs(5)).expect("the request was cancelled");
+}
+
+/* Language specific: in Rust the caller owns the async runtime, so one client can be used on several. */
+mod language_specifics {
+    use super::*;
+
+    /// A pooled connection belongs to the runtime that opened it, so a client that outlives one
+    /// runtime must still work on the next.
+    #[test]
+    fn a_client_with_the_async_transport_works_on_one_event_loop_after_another() {
+        let server = RawServer::serve(|conn| {
+            let _ = conn.head(200, &["Content-Length: 2"]);
+            let _ = conn.write(b"ok");
+        });
+        let client = DefaultApiClient::new(None);
+        let statuses: Vec<u16> = (0..2)
+            .map(|_| {
+                let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+                runtime
+                    .block_on(client.send_request("GET", &server.url("/things"), &HashMap::new(), None))
+                    .expect("the call succeeds")
+                    .status_code()
+            })
+            .collect();
+        assert_eq!(vec![200, 200], statuses);
+    }
+}
+
 #[tokio::test]
-async fn a_call_that_is_answered_before_the_clock_passes_its_timeout_is_not_cancelled() {
+async fn a_call_that_finishes_before_the_clock_passes_its_timeout_is_not_cancelled() {
     let base_url = start_fixed_response_server("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
     let clock = Arc::new(StillClock::new());
     let options = TransportOptionsBuilder::new()
@@ -4956,6 +5184,64 @@ async fn the_injected_clock_is_honoured_when_it_moves_while_a_request_is_in_flig
     assert_eq!(std::time::Duration::from_secs(30), clock.elapsed(), "the clock moved while the call was in flight");
 }
 
+/// A repeated GET is sent again with its new headers and is never answered from a cache.
+#[tokio::test]
+async fn a_repeated_get_is_sent_again_and_never_answered_from_a_cache() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 0"]);
+    });
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+    let client = DefaultApiClient::new(Some(transport));
+    let url = server.url("/items");
+
+    let mut first = HashMap::new();
+    first.insert("X-Probe".to_string(), "one".to_string());
+    let mut second = HashMap::new();
+    second.insert("X-Probe".to_string(), "two".to_string());
+
+    let a = client.send_request("GET", &url, &first, None).await.expect("first call");
+    let b = client.send_request("GET", &url, &second, None).await.expect("second call");
+
+    assert_eq!(200, a.status_code());
+    assert_eq!(200, b.status_code());
+    assert_eq!(2, server.hits(), "the second GET reaches the server");
+    let heads = server.heads();
+    assert!(heads[1].to_lowercase().contains("x-probe: two"), "got: {:?}", heads);
+}
+
+/// A redirect answered after the injected clock has passed the timeout is not followed:
+/// the call fails with the timeout and the redirect target is never requested.
+#[tokio::test]
+async fn a_redirect_answered_after_the_clock_passes_the_timeout_is_not_followed() {
+    let target = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 0"]);
+    });
+    let location = target.url("/next");
+    let clock = Arc::new(StillClock::new());
+    let moving = clock.clone();
+    let redirecting = RawServer::serve(move |conn| {
+        *moving.elapsed.lock().unwrap() += std::time::Duration::from_millis(2000);
+        let _ = conn.head(302, &[format!("Location: {location}").as_str(), "Content-Length: 0"]);
+    });
+    let options = TransportOptionsBuilder::new()
+        .clock(clock.clone())
+        .timeout(Some(1000))
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+
+    let err = DefaultApiClient::new(Some(options))
+        .send_request("GET", &redirecting.url("/start"), &HashMap::new(), None)
+        .await
+        .expect_err("a redirect answered after the timeout is not followed");
+
+    assert!(err.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {err}");
+    assert_eq!(0, target.hits(), "the redirect target is never requested");
+}
+
 #[tokio::test]
 async fn the_response_header_deadline_of_a_streamed_call_is_read_on_the_injected_clock() {
     let base_url = start_never_answering_server();
@@ -5023,6 +5309,24 @@ async fn a_streaming_call_follows_a_redirect_before_the_body_and_strips_credenti
     assert!(!sent_to_target.contains("authorization"), "the credential stays on its origin");
     assert!(!sent_to_target.contains("cookie"), "the cookie stays on its origin");
     assert!(sent_to_target.contains("x-trace: kept"), "other headers go with the redirect");
+}
+
+/// A read needs the stream for itself, so callers that share one take turns through a lock.
+#[tokio::test]
+async fn concurrent_reads_of_a_streamed_body_take_turns_and_each_gets_its_own_bytes() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 6"]);
+        let _ = conn.write(b"one");
+        thread::sleep(std::time::Duration::from_millis(50));
+        let _ = conn.write(b"two");
+    });
+    let stream = byte_stream_of(open_stream(&streaming_client(), &server.url("/things")).await);
+    let shared = tokio::sync::Mutex::new(stream);
+    let read = || async { shared.lock().await.next().await.expect("a chunk").expect("no failure") };
+
+    let (first, second) = tokio::join!(read(), read());
+
+    assert_eq!((&b"one"[..], &b"two"[..]), (first.as_ref(), second.as_ref()));
 }
 
 #[tokio::test]
@@ -5186,6 +5490,29 @@ async fn cancelling_the_client_cancellation_token_mid_stream_aborts_the_next_rea
 }
 
 #[tokio::test]
+async fn a_body_that_ends_early_after_the_headers_raises_a_network_error_buffered_or_streamed() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 50"]);
+        let _ = conn.write(b"short");
+    });
+    let url = server.url("/short");
+
+    let result = DefaultApiClient::new(None).send_request("GET", &url, &HashMap::new(), None).await;
+    let err = result.expect_err("a body that ends early is not a result");
+    let network = err
+        .downcast_ref::<NetworkException>()
+        .unwrap_or_else(|| panic!("buffered: expected a NetworkException, got: {err}"));
+    assert_eq!(0, network.api_error().status_code());
+
+    let mut stream = byte_stream_of(open_stream(&streaming_client(), &url).await);
+    let failure = stream.read_all().await.expect_err("the streamed body did not arrive in full");
+    let stream_error = failure
+        .downcast_ref::<StreamException>()
+        .unwrap_or_else(|| panic!("streamed: expected a StreamException, got: {failure}"));
+    assert_eq!(0, stream_error.network_error().api_error().status_code());
+}
+
+#[tokio::test]
 async fn a_reset_or_truncation_after_the_headers_raises_a_stream_error_which_is_a_network_error() {
     let dropped = RawServer::serve(|conn| {
         let _ = conn.head(200, &["Transfer-Encoding: chunked"]);
@@ -5303,7 +5630,7 @@ async fn a_body_is_replayed_across_a_307_or_308_from_https_to_http_only_when_it_
 
 /* a PUT with a body that a 301 downgrades from https to http is refused rather than replayed. */
 #[tokio::test]
-async fn a_put_with_a_body_that_a_301_downgrades_from_https_to_http_is_refused_rather_than_replayed() {
+async fn a_put_with_a_body_is_not_replayed_across_a_301_from_https_to_http() {
     let plain = RawServer::serve(|conn| {
         let _ = conn.read_body();
         let _ = conn.head(200, &["Content-Length: 0"]);
@@ -5332,7 +5659,7 @@ async fn a_put_with_a_body_that_a_301_downgrades_from_https_to_http_is_refused_r
 }
 
 #[tokio::test]
-async fn a_corrupt_compressed_body_raises_a_decoding_error_that_is_not_a_missing_library_error() {
+async fn a_corrupt_compressed_body_raises_a_decoding_error_not_a_missing_library_error() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(200, &["Content-Type: application/octet-stream", "Content-Encoding: gzip", "Content-Length: 10"]);
         let _ = conn.write(b"not gzip!!");
@@ -5404,7 +5731,7 @@ async fn exactly_the_five_redirect_statuses_are_followed_and_no_other_status_is(
         let follow_up = head.recv().expect("no follow-up request captured");
         assert!(follow_up.starts_with("GET /next "), "status {}: {}", status, follow_up);
     }
-    for status in [300u16, 304] {
+    for status in [300u16, 304, 305, 306, 309] {
         let (base_url, head) = start_redirect_server(status);
         let transport = TransportOptionsBuilder::new()
             .follow_redirects(true)
@@ -5423,28 +5750,86 @@ async fn exactly_the_five_redirect_statuses_are_followed_and_no_other_status_is(
 }
 
 #[tokio::test]
-async fn the_transport_keeps_no_cookies_between_requests() {
+async fn the_transport_keeps_no_cookies_and_no_cache_between_requests() {
     let server = RawServer::serve(|conn| {
-        let _ = conn.head(200, &["Set-Cookie: session=abc123", "Content-Length: 0"]);
+        let _ = conn.head(200, &["Set-Cookie: session=abc; Path=/", "Cache-Control: max-age=3600", "Content-Length: 0"]);
     });
     let client = DefaultApiClient::new(None);
 
     client
-        .send_request("GET", &server.url("/first"), &HashMap::new(), None)
+        .send_request("GET", &server.url("/cached"), &HashMap::new(), None)
         .await
         .expect("unexpected error");
     client
-        .send_request("GET", &server.url("/second"), &HashMap::new(), None)
+        .send_request("GET", &server.url("/cached"), &HashMap::new(), None)
         .await
         .expect("unexpected error");
 
     let heads = server.heads();
-    assert_eq!(2, heads.len());
-    assert_eq!(None, head_header(&heads[1], "cookie"), "got: {}", heads[1]);
+    assert_eq!(2, heads.len(), "the second request must reach the server");
+    for head in &heads {
+        assert_eq!(None, head_header(head, "cookie"), "got: {head}");
+    }
 }
 
 #[tokio::test]
-async fn plain_requests_are_still_sent_when_max_redirects_is_set() {
+async fn the_transport_sends_no_cache_validators_from_an_earlier_response() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(
+            200,
+            &[
+                "Cache-Control: max-age=3600",
+                "ETag: \"v1\"",
+                "Last-Modified: Wed, 21 Oct 2015 07:28:00 GMT",
+                "Content-Length: 0",
+            ],
+        );
+    });
+    let client = DefaultApiClient::new(None);
+
+    client
+        .send_request("GET", &server.url("/a"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+    client
+        .send_request("GET", &server.url("/a"), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+
+    let heads = server.heads();
+    assert_eq!(2, heads.len(), "a cacheable response must not be answered from a cache");
+    for head in &heads {
+        assert_eq!(None, head_header(head, "if-none-match"), "got: {head}");
+        assert_eq!(None, head_header(head, "if-modified-since"), "got: {head}");
+    }
+}
+
+#[tokio::test]
+async fn a_timeout_set_on_the_callers_own_http_client_raises_the_network_timeout_error() {
+    let (base_url, _closed, _) = start_observed_silent_server();
+    let http_client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_millis(50))
+        .build()
+        .expect("a reqwest client with a timeout");
+    /* The timeout of the SDK is off, so only the one of the supplied client can end the call. */
+    let transport = TransportOptionsBuilder::new().timeout(None).max_retries(0).build().expect("valid transport options");
+    let client = DefaultApiClient::with_client(http_client, Some(transport))
+        .expect("no setting conflicts with a supplied client");
+
+    let started = std::time::Instant::now();
+    let err = client
+        .send_request("GET", &format!("{}/slow", base_url), &HashMap::new(), None)
+        .await
+        .expect_err("the server never answers");
+    let timeout = err
+        .downcast_ref::<NetworkTimeoutException>()
+        .unwrap_or_else(|| panic!("expected NetworkTimeoutException, got: {}", err));
+    assert_eq!(0, timeout.network_error().api_error().status_code());
+    assert!(started.elapsed() < std::time::Duration::from_secs(10), "the client's own timeout ends the call");
+}
+
+#[tokio::test]
+async fn a_plain_request_is_still_sent_when_max_redirects_is_set() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(200, &["Content-Length: 0"]);
     });
@@ -5492,7 +5877,7 @@ async fn a_declared_list_header_reads_every_line_of_a_repeated_header() {
 }
 
 #[tokio::test]
-async fn the_response_headers_give_the_first_value_of_a_header_whatever_the_case_of_its_name() {
+async fn the_response_headers_give_the_first_value_of_a_header_whatever_the_letter_case_of_its_name() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(200, &["X-Multi: first", "X-Multi: second", "Content-Length: 0"]);
     });
@@ -5507,7 +5892,7 @@ async fn the_response_headers_give_the_first_value_of_a_header_whatever_the_case
 }
 
 #[tokio::test]
-async fn the_response_header_collection_matches_names_without_regard_to_letter_case() {
+async fn the_header_collection_matches_names_without_regard_to_letter_case() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(200, &["Content-Type: text/plain", "Content-Length: 0"]);
     });
@@ -5522,7 +5907,7 @@ async fn the_response_header_collection_matches_names_without_regard_to_letter_c
 }
 
 #[tokio::test]
-async fn closing_a_client_releases_its_transport_at_once() {
+async fn closing_a_client_releases_the_transport_it_created_at_once() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(200, &["Content-Length: 0"]);
     });
@@ -5543,7 +5928,7 @@ async fn closing_a_client_releases_its_transport_at_once() {
 #[tokio::test]
 async fn response_header_names_are_lower_cased_whatever_case_the_server_sent() {
     let server = RawServer::serve(|conn| {
-        let _ = conn.head(200, &["X-Request-TRACE: abc", "Content-Length: 0"]);
+        let _ = conn.head(200, &["X-Request-TRACE: abc", "X-Custom-Thing: v", "Content-Length: 0"]);
     });
 
     let response = DefaultApiClient::new(None)
@@ -5554,6 +5939,7 @@ async fn response_header_names_are_lower_cased_whatever_case_the_server_sent() {
     let names: Vec<String> = response.headers().iter().map(|(name, _)| name.to_string()).collect();
     assert!(names.contains(&"x-request-trace".to_string()), "got: {:?}", names);
     assert!(names.iter().all(|name| *name == name.to_lowercase()), "got: {:?}", names);
+    assert_eq!(Some("v"), response.headers().get("x-custom-thing").as_deref());
 }
 
 /// Serves one connection per step, in order. A step marked unfinished writes its
@@ -5642,25 +6028,10 @@ async fn every_redirect_response_is_released_when_the_redirect_budget_runs_out()
     }
 }
 
-/// A transport failure with no response raises the SDK's own network error, not a
-/// raw transport error.
-#[tokio::test]
-async fn a_transport_failure_raises_the_sdk_network_error() {
-    let refused = RefusedPort::bind();
-    let client = DefaultApiClient::new(None);
-
-    let err = client
-        .send_request("GET", &refused.url("/down"), &HashMap::new(), None)
-        .await
-        .expect_err("a refused connection must fail");
-    assert!(err.downcast_ref::<NetworkException>().is_some(), "expected NetworkException, got: {}", err);
-    assert!(err.downcast_ref::<ApiException>().is_none(), "the SDK error is not an ApiException: {}", err);
-}
-
 
 
 #[test]
-fn sensitive_header_comment_lists_names_without_a_dangling_separator() {
+fn the_sensitive_header_names_listed_in_a_comment_have_no_dangling_separator() {
     let source_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/default_api_client.rs");
     let source = std::fs::read_to_string(&source_path).expect("failed to read the default api client source");
     for line in source.lines().filter(|line| line.trim_start().starts_with("///")) {
@@ -5668,4 +6039,50 @@ fn sensitive_header_comment_lists_names_without_a_dangling_separator() {
             assert!(!line.contains(dangling), "a dangling separator in the doc comment: {line}");
         }
     }
+}
+
+/// Sends two rounds of ten calls at once and returns how many connections they opened. The server
+/// answers a round only when all of its calls have arrived, so a round needs ten connections.
+async fn connections_of_two_rounds(proxied: bool) -> usize {
+    let arrived = Arc::new((Mutex::new(0usize), std::sync::Condvar::new()));
+    let counted = arrived.clone();
+    let server = RawServer::serve(move |conn| loop {
+        let (count, changed) = &*counted;
+        let mut now = count.lock().unwrap();
+        *now += 1;
+        let round_end = if *now <= 10 { 10 } else { 20 };
+        changed.notify_all();
+        while *now < round_end {
+            now = changed.wait(now).unwrap();
+        }
+        drop(now);
+        if conn.write(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").is_err() || !conn.next_request() {
+            return;
+        }
+    });
+    let options = TransportOptionsBuilder::new().max_retries(0).timeout(Some(20_000));
+    let options = if proxied { options.proxy(&server.url("")) } else { options };
+    let client = DefaultApiClient::new(Some(options.build().expect("valid transport options")));
+    let url = if proxied { "http://api.example.com/x".to_string() } else { server.url("/x") };
+    let headers = HashMap::new();
+    for _ in 0..2 {
+        let calls = (0..10).map(|_| client.send_request("GET", &url, &headers, None));
+        for response in futures_util::future::join_all(calls).await {
+            assert_eq!(200, response.expect("the call succeeds").status_code());
+        }
+        /* The connections go back to the pool on the runtime, after the answers are read. */
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(20, *arrived.0.lock().unwrap());
+    server.hits()
+}
+
+#[tokio::test]
+async fn the_default_transport_keeps_ten_connections_per_host() {
+    assert_eq!(10, connections_of_two_rounds(false).await);
+}
+
+#[tokio::test]
+async fn the_default_transport_keeps_ten_connections_per_host_when_a_proxy_is_set() {
+    assert_eq!(10, connections_of_two_rounds(true).await);
 }

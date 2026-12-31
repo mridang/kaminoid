@@ -16,7 +16,7 @@ defmodule PetstoreClient.HeaderSelectorTest do
       assert PetstoreClient.HeaderSelector.json_mime?("application/json; charset=UTF-8") == true
     end
 
-    test "returns true for APPLICATION JSON in any case" do
+    test "application json in any letter case is recognised as a json media type" do
       assert PetstoreClient.HeaderSelector.json_mime?("APPLICATION/JSON") == true
     end
 

@@ -67,32 +67,6 @@ OAuth2AuthorizationCodeAuthenticator _createAuthenticator() {
 }
 
 void main() {
-  group('authorization code input', () {
-    test(
-      'an empty authorization code is refused with the canonical message',
-      () async {
-        final auth = OAuth2AuthorizationCodeAuthenticator(
-          '/api/v3',
-          'client-id',
-          'client-secret',
-          'https://auth.example.test/authorize',
-          'https://auth.example.test/token',
-          'https://app.example.test/callback',
-          ['read'],
-        );
-        await expectLater(
-          auth.exchangeCode('   '),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              'Authorization code must not be empty',
-            ),
-          ),
-        );
-      },
-    );
-  });
   group('OAuth2AuthorizationCodeAuthenticator', () {
     test(
       'the configured authorization endpoint and redirect URI reach the URL exactly as configured',
@@ -204,7 +178,13 @@ void main() {
       );
       await expectLater(
         auth.exchangeCode('   '),
-        throwsA(isA<ArgumentError>()),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            'Authorization code must not be empty',
+          ),
+        ),
       );
     });
 
@@ -580,13 +560,35 @@ void main() {
       expect('?'.allMatches(url).length, equals(1));
     });
 
-    test('the PKCES 256 challenge matches the RFC 7636 appendix b value', () {
+    test('the pkce s256 challenge matches the rfc 7636 appendix b value', () {
       expect(
         OAuth2AuthorizationCodeAuthenticator.pkceChallenge(
           'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
         ),
         equals('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'),
       );
+    });
+
+    test('the sha256 digest matches the published known answers', () {
+      // SHA-256 known answers (FIPS 180-4), checked through the S256 challenge,
+      // which is the unpadded base64url encoding of the digest of the verifier.
+      final cases = <String, String>{
+        '': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        'abc':
+            'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+        'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq':
+            '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1',
+      };
+      cases.forEach((input, hex) {
+        final digest = <int>[
+          for (var i = 0; i < hex.length; i += 2)
+            int.parse(hex.substring(i, i + 2), radix: 16),
+        ];
+        expect(
+          OAuth2AuthorizationCodeAuthenticator.pkceChallenge(input),
+          equals(base64Url.encode(digest).replaceAll('=', '')),
+        );
+      });
     });
 
     test(
@@ -829,12 +831,13 @@ void main() {
         auth.setApiClient(client);
 
         final url = auth.buildAuthorizationUrl();
-        expect(url, startsWith('https://auth.example.com/authorize?'));
         expect(
           url,
-          contains('redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback'),
+          startsWith(
+            'https://auth.example.com/authorize?response_type=code&client_id=my-client-id&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&scope=pets%3Aread%20pets%3Awrite&code_challenge=',
+          ),
         );
-        expect(url, contains('scope=pets%3Aread%20pets%3Awrite'));
+        expect(url, endsWith('&code_challenge_method=S256'));
 
         await auth.exchangeCode('auth-code-xyz');
         await auth.authHeadersAsync();
@@ -864,44 +867,6 @@ void main() {
         final headers = await auth.authHeadersAsync();
 
         expect(headers['Authorization'], equals('Bearer tok1'));
-      },
-    );
-
-    test(
-      'the authorization code scheme wrapper sends the spec scopes and urls',
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
-        );
-        client.enqueue('{"access_token":"tok2","expires_in":3600}');
-        final auth = UserAuthAuthorizationCodeAuthenticator(
-          host: 'https://api.example.com',
-          clientId: 'cid',
-          clientSecret: 'sec',
-          redirectUri: 'https://app.example.com/callback',
-        );
-        auth.setApiClient(client);
-
-        final url = auth.buildAuthorizationUrl();
-        expect(
-          url,
-          startsWith(
-            'https://auth.example.com/authorize?response_type=code&client_id=cid&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&scope=pets%3Aread%20pets%3Awrite&code_challenge=',
-          ),
-        );
-        expect(url, endsWith('&code_challenge_method=S256'));
-
-        await auth.exchangeCode('auth-code-xyz');
-        await auth.authHeadersAsync();
-
-        expect(
-          client.urls,
-          equals([
-            'https://auth.example.com/oauth/token',
-            'https://auth.example.com/oauth/refresh',
-          ]),
-        );
       },
     );
 
@@ -945,7 +910,7 @@ void main() {
     );
 
     test(
-      'a PKCE code verifier is sent only with the first code exchange and never with a refresh',
+      'a pkce code verifier is sent only on first code exchange, never on refresh',
       () async {
         final client = _FakeApiClient();
         client.enqueue(

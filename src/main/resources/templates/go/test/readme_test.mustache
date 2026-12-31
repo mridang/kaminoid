@@ -93,6 +93,18 @@ func TestReadme_TheInternalMultipartBodyFactoryIsHiddenFromThePublicDocumentatio
 	}
 }
 
+func TestReadme_TheInternalNoAuthSentinelIsHiddenFromThePublicApi(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(readSourceFile(t, "../pkg/base_api.go"), "var noAuth Authenticator") {
+		t.Fatal("expected the no auth sentinel to be declared unexported as noAuth")
+	}
+	for name := range exportedNames(t, "../pkg/*.go") {
+		if strings.Contains(name, "NoAuth") {
+			t.Errorf("expected the no auth sentinel to be hidden from the public api, found %s", name)
+		}
+	}
+}
+
 func TestReadme_TheErrorFactoryForAnUnusableResponseIsNotPartOfThePublicSurface(t *testing.T) {
 	t.Parallel()
 	names := exportedNames(t, "../pkg/errors/*.go")
@@ -404,7 +416,7 @@ func TestMakefile_TheGeneratedProjectRunsItsHandWrittenSpecDirectoryTogetherWith
 	}
 }
 
-func TestMakefile_TheHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild(t *testing.T) {
+func TestMakefile_TheProjectsOwnBuildCompilesRunsAndLintsTheHandWrittenSpecDirectory(t *testing.T) {
 	t.Parallel()
 	if info, err := os.Stat("../spec"); err != nil || !info.IsDir() {
 		t.Fatalf("expected the spec directory to exist, got %v", err)
@@ -442,22 +454,6 @@ func TestReadme_TheGeneratedReadmeDocumentsSchemaConstraintsAndCancellation(t *t
 	}
 	if !strings.Contains(readme, "`ctx context.Context` as its first parameter") {
 		t.Errorf("expected the README to document the ctx parameter")
-	}
-}
-
-func TestReadme_TheInstallCommandInTheSkillsGuideUsesTheManifestPackageName(t *testing.T) {
-	t.Parallel()
-	module := ""
-	for _, line := range strings.Split(readSourceFile(t, "../go.mod"), "\n") {
-		if strings.HasPrefix(line, "module ") {
-			module = strings.TrimSpace(strings.TrimPrefix(line, "module "))
-		}
-	}
-	if module == "" {
-		t.Fatal("expected a module line in go.mod")
-	}
-	if !strings.Contains(readSourceFile(t, "../SKILLS.md"), "go get "+module+"\n") {
-		t.Errorf("expected the SKILLS.md install command to use the module %q", module)
 	}
 }
 
@@ -504,7 +500,7 @@ func TestReadme_TheGeneratedUsageNotesImportOnlyFromThePublishedPackage(t *testi
 	}
 }
 
-func TestReadme_TheGeneratedReadmeDocumentsPerCallOptionsErrorsCancellationAndDesignNotes(t *testing.T) {
+func TestReadme_TheReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	for _, heading := range []string{"### Per-call options", "### Errors", "### Cancellation", "## Caveats"} {
@@ -514,15 +510,7 @@ func TestReadme_TheGeneratedReadmeDocumentsPerCallOptionsErrorsCancellationAndDe
 	}
 }
 
-func TestReadme_TheGeneratedReadmeDocumentsTheCredentialPerSecurityScheme(t *testing.T) {
-	t.Parallel()
-	readme := readSourceFile(t, "../README.md")
-	if !strings.Contains(readme, "### Credentials per security scheme") {
-		t.Error("expected the README to document the credential per security scheme")
-	}
-}
-
-func TestReadme_TheGeneratedReadmeListsTheLicenseInThePackageSection(t *testing.T) {
+func TestReadme_TheReadmeListsTheLicenseInThePackageSection(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "**License:**") {
@@ -530,7 +518,7 @@ func TestReadme_TheGeneratedReadmeListsTheLicenseInThePackageSection(t *testing.
 	}
 }
 
-func TestReadme_TheGeneratedReadmeListsTheUnsupportedFeaturesByHeading(t *testing.T) {
+func TestReadme_TheReadmeListsTheUnsupportedFeaturesByHeading(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "## Not supported") || !strings.Contains(readme, "### Webhooks and callbacks") {
@@ -538,7 +526,7 @@ func TestReadme_TheGeneratedReadmeListsTheUnsupportedFeaturesByHeading(t *testin
 	}
 }
 
-func TestReadme_TheGeneratedReadmeMakesNoClaimAboutHowOtherSDKsBehave(t *testing.T) {
+func TestReadme_TheReadmeMakesNoClaimAboutHowOtherSDKsBehave(t *testing.T) {
 	t.Parallel()
 	readme := strings.ToLower(readSourceFile(t, "../README.md"))
 	if strings.Contains(readme, "other sdk") || strings.Contains(readme, "other languages") {
@@ -546,7 +534,7 @@ func TestReadme_TheGeneratedReadmeMakesNoClaimAboutHowOtherSDKsBehave(t *testing
 	}
 }
 
-func TestReadme_TheGeneratedReadmeNamesTheVersioningPolicyThePackageFollows(t *testing.T) {
+func TestReadme_TheReadmeNamesTheVersioningPolicyThePackageFollows(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "### Versioning") {
@@ -554,7 +542,8 @@ func TestReadme_TheGeneratedReadmeNamesTheVersioningPolicyThePackageFollows(t *t
 	}
 }
 
-func TestReadme_TheGeneratedReadmeSaysEveryOperationTakesAnOptionsArgument(t *testing.T) {
+// The Go idiom passes the options as variadic RequestOption values, which is the options argument of every operation.
+func TestReadme_TheReadmeSaysEveryOperationTakesAnOptionsObject(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "Every operation takes any number of `RequestOption` values") {
@@ -562,7 +551,7 @@ func TestReadme_TheGeneratedReadmeSaysEveryOperationTakesAnOptionsArgument(t *te
 	}
 }
 
-func TestReadme_TheGeneratedSkillDocumentsTheCredentialOfEachSecurityScheme(t *testing.T) {
+func TestReadme_TheSkillsGuideDocumentsTheCredentialOfEachSecurityScheme(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
 	if !strings.Contains(skills, "### Credentials per security scheme") {
@@ -570,7 +559,7 @@ func TestReadme_TheGeneratedSkillDocumentsTheCredentialOfEachSecurityScheme(t *t
 	}
 }
 
-func TestReadme_TheGeneratedSkillDocumentsEveryGeneratedServer(t *testing.T) {
+func TestReadme_TheSkillsGuideDocumentsEveryGeneratedServer(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
 	if !strings.Contains(skills, "## Servers") {
@@ -578,7 +567,7 @@ func TestReadme_TheGeneratedSkillDocumentsEveryGeneratedServer(t *testing.T) {
 	}
 }
 
-func TestReadme_TheGeneratedSkillNamesTheAuthenticatorSeamOfTheLanguage(t *testing.T) {
+func TestReadme_TheSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
 	if !strings.Contains(skills, "Authenticator") {
@@ -586,7 +575,7 @@ func TestReadme_TheGeneratedSkillNamesTheAuthenticatorSeamOfTheLanguage(t *testi
 	}
 }
 
-func TestReadme_TheGeneratedSkillTypesMultipartFileParametersAsTheBodySource(t *testing.T) {
+func TestReadme_TheSkillsGuideTypesMultipartFileParametersAsTheBodySource(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
 	if !strings.Contains(skills, "## Binary / File Uploads") || !strings.Contains(skills, "`BodySource`") {
@@ -602,7 +591,32 @@ func TestMakefile_TheMakefileCarriesADependencyAuditTarget(t *testing.T) {
 	}
 }
 
-func TestManifest_TheManifestDeclaresTheGoVersionFloorItRequires(t *testing.T) {
+// The Dependency audit section of the README names the make target that the Makefile declares.
+func TestReadme_TheDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile(t *testing.T) {
+	t.Parallel()
+	makefile := readSourceFile(t, "../Makefile")
+	readme := readSourceFile(t, "../README.md")
+	const heading = "\n### Dependency audit\n"
+	start := strings.Index(readme, heading)
+	if start < 0 {
+		t.Fatal("expected the README to carry a Dependency audit section")
+	}
+	section := readme[start+len(heading):]
+	if end := strings.Index(section, "\n### "); end >= 0 {
+		section = section[:end]
+	}
+	if !regexp.MustCompile(`(?m)^audit:`).MatchString(makefile) {
+		t.Error("expected the Makefile to declare the audit target")
+	}
+	if !strings.Contains(section, "make audit") {
+		t.Errorf("expected the Dependency audit section to run make audit, got %q", section)
+	}
+	if !strings.Contains(section, "govulncheck") {
+		t.Errorf("expected the Dependency audit section to name govulncheck, got %q", section)
+	}
+}
+
+func TestManifest_TheManifestDeclaresTheLanguageVersionFloorItRequires(t *testing.T) {
 	t.Parallel()
 	manifest := readSourceFile(t, "../go.mod")
 	if !regexp.MustCompile(`(?m)^go 1\.26\.0$`).MatchString(manifest) {
@@ -681,7 +695,7 @@ func TestManifest_EveryRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageM
 	}
 }
 
-func TestReadme_TheGeneratedModelSourcesAreFoundOnDiskForTheDocumentationChecks(t *testing.T) {
+func TestReadme_TheGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks(t *testing.T) {
 	t.Parallel()
 	source := readSourceFile(t, "../pkg/models/pet.go")
 	if !strings.Contains(source, "package models") {
@@ -689,7 +703,7 @@ func TestReadme_TheGeneratedModelSourcesAreFoundOnDiskForTheDocumentationChecks(
 	}
 }
 
-func TestReadme_TheOperationDocCommentDocumentsItsCallOptionsArgument(t *testing.T) {
+func TestReadme_TheOptionsArgumentOfAnOperationIsDocumentedInItsGeneratedDocComment(t *testing.T) {
 	t.Parallel()
 	source := readSourceFile(t, "../pkg/pet_api.go")
 	start := strings.Index(source, "func (a *PetApi) GetPetById(")
@@ -716,7 +730,18 @@ func TestManifest_ThePackageManifestDeclaresAValidPackageName(t *testing.T) {
 	}
 }
 
-func TestReadme_TheReadmeAndTheSkillUseTheManifestPackageName(t *testing.T) {
+func TestSkills_TheInstallCommandInTheSkillsGuideUsesTheManifestPackageName(t *testing.T) {
+	t.Parallel()
+	module := regexp.MustCompile(`(?m)^module (\S+)$`).FindStringSubmatch(readSourceFile(t, "../go.mod"))
+	if module == nil {
+		t.Fatal("expected a module line in go.mod")
+	}
+	if !strings.Contains(readSourceFile(t, "../SKILLS.md"), "go get "+module[1]+"\n") {
+		t.Errorf("expected the SKILLS.md install command to use the module %q", module[1])
+	}
+}
+
+func TestReadme_TheReadmeAndTheSkillsGuideUseTheManifestPackageName(t *testing.T) {
 	t.Parallel()
 	if readme := readSourceFile(t, "../README.md"); !strings.Contains(readme, "go get {{packageName}}") {
 		t.Error("expected the README install command to name the manifest package")
@@ -724,9 +749,50 @@ func TestReadme_TheReadmeAndTheSkillUseTheManifestPackageName(t *testing.T) {
 	if skills := readSourceFile(t, "../SKILLS.md"); !strings.Contains(skills, "{{packageName}}/pkg") {
 		t.Error("expected the skill to import the manifest package")
 	}
+	module := ""
+	for _, line := range strings.Split(readSourceFile(t, "../go.mod"), "\n") {
+		if strings.HasPrefix(line, "module ") {
+			module = strings.TrimSpace(strings.TrimPrefix(line, "module "))
+		}
+	}
+	if module == "" {
+		t.Fatal("expected a module line in go.mod")
+	}
+	if !strings.Contains(readSourceFile(t, "../SKILLS.md"), "go get "+module+"\n") {
+		t.Errorf("expected the SKILLS.md install command to use the module %q", module)
+	}
+	readme := readSourceFile(t, "../README.md")
+	if !strings.Contains(readme, "go get "+module) {
+		t.Errorf("expected the README to install %s", module)
+	}
+	if !strings.Contains(readSourceFile(t, "../SKILLS.md"), module+"/pkg") {
+		t.Errorf("expected the skills guide to import %s", module)
+	}
+	if strings.Contains(readme, "dead code") {
+		t.Error("expected the README not to mention dead code")
+	}
 }
 
-func TestReadme_TheReadmeCarriesItsTopLevelSectionsInTheSharedOrder(t *testing.T) {
+// The package description is the package comment, where Go keeps it, and it holds the text of the document unescaped.
+func TestReadme_ThePackageDescriptionKeepsTheQuotesAmpersandsAndHashMarksOfTheDocument(t *testing.T) {
+	t.Parallel()
+	_, comment, found := strings.Cut(readSourceFile(t, "../pkg/doc.go"), "// Package {{packageName}} ")
+	if !found {
+		t.Fatal("expected a package comment in doc.go")
+	}
+	for _, kept := range []string{`&`, `"quoted"`, `#{x}`, "// # "} {
+		if !strings.Contains(comment, kept) {
+			t.Errorf("expected the package comment to keep %q, got %q", kept, comment)
+		}
+	}
+	for _, escaped := range []string{"&amp;", "&quot;", "&#"} {
+		if strings.Contains(comment, escaped) {
+			t.Errorf("expected no %q in the package comment, got %q", escaped, comment)
+		}
+	}
+}
+
+func TestReadme_TheReadmeCarriesItsSectionsInTheSharedOrder(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	position := -1
@@ -757,6 +823,9 @@ func TestReadme_TheReadmeAndTheSkillsGuideDescribeAGracefulClose(t *testing.T) {
 
 func TestReadme_TheReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme(t *testing.T) {
 	t.Parallel()
+	if readme := readSourceFile(t, "../README.md"); !strings.Contains(readme, "### Credentials per security scheme") {
+		t.Error("expected the README to document the credential per security scheme")
+	}
 	for _, name := range []string{"../README.md", "../SKILLS.md"} {
 		text := readSourceFile(t, name)
 		for _, envName := range []string{
@@ -771,17 +840,35 @@ func TestReadme_TheReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme(
 	}
 }
 
-func TestReadme_TheReadmeDocumentsTheBehavioursThatMostSurpriseCallers(t *testing.T) {
+func TestReadme_TheReadmeHasSectionsForOptionalAndNullableUnknownEnumValuesResponseHeadersAndStreaming(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
-	for _, want := range []string{"## Caveats", "### Decimal precision", "### Optional and nullable", "### Unknown enum values and discriminators", "### Response headers", "### Schema constraints"} {
+	for _, want := range []string{"## Caveats", "### Decimal precision", "### Optional and nullable", "### Unknown enum values and discriminators", "### Response headers", "### Streaming", "### Schema constraints"} {
 		if !strings.Contains(readme, want) {
 			t.Errorf("expected the README to document the caveat %q", want)
 		}
 	}
 }
 
-func TestManifest_TheLicenseNameAndURLInTheManifestComeFromTheSameLicenseChoice(t *testing.T) {
+// The caveats section of the README holds the decimal precision and the optional and nullable notes, so a reader meets them where the surprises are listed.
+func TestReadme_TheReadmeCaveatsSectionCoversDecimalPrecisionAndOptionalAndNullable(t *testing.T) {
+	t.Parallel()
+	readme := readSourceFile(t, "../README.md")
+	_, caveats, found := strings.Cut(readme, "\n## Caveats\n")
+	if !found {
+		t.Fatal("expected the README to carry a Caveats section")
+	}
+	if next := strings.Index(caveats, "\n## "); next >= 0 {
+		caveats = caveats[:next]
+	}
+	for _, want := range []string{"### Decimal precision", "### Optional and nullable"} {
+		if !strings.Contains(caveats, want) {
+			t.Errorf("expected the Caveats section to cover %q", want)
+		}
+	}
+}
+
+func TestManifest_TheLicenseNameAndURLInThePackageManifestComeFromOneLicenseChoice(t *testing.T) {
 	t.Parallel()
 	manifest := readSourceFile(t, "../go.mod")
 	readme := readSourceFile(t, "../README.md")
@@ -795,7 +882,7 @@ func TestManifest_TheLicenseNameAndURLInTheManifestComeFromTheSameLicenseChoice(
 	}
 }
 
-func TestManifest_EveryDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheManifest(t *testing.T) {
+func TestManifest_EveryDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheProjectManifest(t *testing.T) {
 	t.Parallel()
 	manifest := readSourceFile(t, "../go.mod")
 	var required []string
@@ -839,7 +926,7 @@ func TestManifest_EveryDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheM
 	}
 }
 
-func TestSkills_TheSkillsModelsSampleCopiesAValidModelOfTheModelsPackage(t *testing.T) {
+func TestSkills_TheSkillsModelsSampleBuildsOrCopiesAValidModel(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
 	_, bodies := goFences(skills[strings.Index(skills, "\n## Models\n"):])
@@ -871,7 +958,7 @@ func TestReadme_NoTwoSecuritySchemesShareACredentialEnvironmentVariable(t *testi
 }
 
 // The README names the contact of the specification, as a Contact line of the API information.
-func TestReadme_TheREADMENamesTheContactOfTheSpecification(t *testing.T) {
+func TestReadme_TheReadmeNamesTheAuthors(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !regexp.MustCompile(`(?m)^- \*\*Contact:\*\* \S`).MatchString(readme) {
@@ -880,7 +967,7 @@ func TestReadme_TheREADMENamesTheContactOfTheSpecification(t *testing.T) {
 }
 
 // The README names the request method and path that an error carries, as RequestMethod() and RequestPath().
-func TestReadme_TheREADMENamesTheRequestMethodAndPathThatErrorsCarry(t *testing.T) {
+func TestReadme_TheReadmeNamesTheRequestContextThatErrorsCarry(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "`RequestMethod()` and `RequestPath()`") {
@@ -889,7 +976,7 @@ func TestReadme_TheREADMENamesTheRequestMethodAndPathThatErrorsCarry(t *testing.
 }
 
 // No line of the comment above isSecretHeaderName ends with a comma or leaves a separator before a full stop.
-func TestReadme_TheSecretHeaderCommentListsNamesWithoutADanglingSeparator(t *testing.T) {
+func TestReadme_TheSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "pkg", "configuration.go"))
 	if err != nil {
@@ -943,7 +1030,7 @@ func TestReadme_TheDocumentationLinkIsDeclaredInThePackageMetadataAndTheREADME(t
 {{/goDocs.texts.documentationUrl}}
 {{#goDocs.texts.issueTrackerUrl}}
 
-func TestReadme_TheProjectAndIssueTrackerLinksAreDeclaredInThePackageMetadataAndTheREADME(t *testing.T) {
+func TestReadme_TheIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheREADME(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
 	if !strings.Contains(readme, "- Issue tracker: {{{.}}}") {
@@ -952,20 +1039,43 @@ func TestReadme_TheProjectAndIssueTrackerLinksAreDeclaredInThePackageMetadataAnd
 }
 {{/goDocs.texts.issueTrackerUrl}}
 
-func TestReadme_TheReadmeAndTheSkillsGuideUseTheManifestPackageName(t *testing.T) {
+// The README cancellation section documents the client wide cancel as well as the per call cancel.
+func TestReadme_TheReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel(t *testing.T) {
 	t.Parallel()
-	declared := regexp.MustCompile(`(?m)^module (\S+)$`).FindStringSubmatch(readSourceFile(t, "../go.mod"))
-	if declared == nil {
-		t.Fatal("expected go.mod to declare a module")
+	readme := strings.Join(strings.Fields(readSourceFile(t, "../README.md")), " ")
+	if !strings.Contains(readme, "`NewTransportOptionsBuilder().Context(ctx)` sets a client-level context") {
+		t.Error("expected the README cancellation section to document the client-level context")
 	}
-	readme := readSourceFile(t, "../README.md")
-	if !strings.Contains(readme, "go get "+declared[1]) {
-		t.Errorf("expected the README to install %s", declared[1])
+	if !strings.Contains(readme, "cancelling it cancels every call of the client in flight") {
+		t.Error("expected the README cancellation section to say the client-level cancel reaches every call")
 	}
-	if skills := readSourceFile(t, "../SKILLS.md"); !strings.Contains(skills, declared[1]+"/pkg") {
-		t.Errorf("expected the skills guide to import %s", declared[1])
+}
+
+// readmeCancellationSection returns the Cancellation section of the README with its line breaks folded.
+func readmeCancellationSection(t *testing.T) string {
+	t.Helper()
+	_, section, found := strings.Cut(readSourceFile(t, "../README.md"), "\n### Cancellation\n")
+	if !found {
+		t.Fatal("expected a Cancellation section in the README")
 	}
-	if strings.Contains(readme, "dead code") {
-		t.Error("expected the README not to mention dead code")
+	if end := strings.Index(section, "\n#"); end >= 0 {
+		section = section[:end]
+	}
+	return strings.Join(strings.Fields(section), " ")
+}
+
+func TestReadme_TheCancellationSectionOfTheReadmeSaysHowToCancelOneCall(t *testing.T) {
+	t.Parallel()
+	const want = "Every operation takes a `ctx context.Context` as its first parameter. Cancelling it aborts the request"
+	if !strings.Contains(readmeCancellationSection(t), want) {
+		t.Errorf("expected the README cancellation section to say %q", want)
+	}
+}
+
+// The cancellation section of the README names what cancels a call, and the error it throws.
+func TestReadme_TheReadmeCancellationSectionNamesWhatCancelsACallAndTheErrorItThrows(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(readmeCancellationSection(t), "Cancelling it aborts the request, and the error satisfies `errors.Is(err, context.Canceled)`") {
+		t.Error("expected the README cancellation section to name the call cancel and the error it throws")
 	}
 }

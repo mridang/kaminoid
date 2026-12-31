@@ -22,7 +22,7 @@ func TestHeaderSelector_ReturnsTrueForApplicationJsonWithACharset(t *testing.T) 
 	}
 }
 
-func TestHeaderSelector_ReturnsTrueForAPPLICATIONJSONInAnyCase(t *testing.T) {
+func TestHeaderSelector_ApplicationJsonInAnyLetterCaseIsRecognisedAsAJsonMediaType(t *testing.T) {
 	t.Parallel()
 	if !newHeaderSelector().isJSONMIME("APPLICATION/JSON") {
 		t.Error("expected APPLICATION/JSON to be a JSON MIME type")
@@ -66,6 +66,14 @@ func TestHeaderSelector_ANullMediaTypeIsNotAJSONMediaType(t *testing.T) {
 	var unset string
 	if newHeaderSelector().isJSONMIME(unset) {
 		t.Error("expected an unset media type not to be a JSON MIME type")
+	}
+}
+
+func TestHeaderSelector_DefaultsContentTypeToApplicationJsonWhenEmpty(t *testing.T) {
+	t.Parallel()
+	headers := newHeaderSelector().selectHeaders([]string{"application/json"}, "", false)
+	if got := headers["Content-Type"]; got != "application/json" {
+		t.Errorf("expected Content-Type application/json, got %q", got)
 	}
 }
 
@@ -227,11 +235,11 @@ func TestHeaderSelector_DoesNotSetContentTypeHeaderWhenMultipart(t *testing.T) {
 	}
 }
 
-func TestHeaderSelector_DefaultsContentTypeToApplicationJsonWhenEmpty(t *testing.T) {
+func TestHeaderSelector_TheContentTypeDefaultsToApplicationJsonWhenNoneIsGiven(t *testing.T) {
 	t.Parallel()
 	hs := newHeaderSelector()
 
-	headers := hs.selectHeaders([]string{"application/json"}, "", false)
+	headers := hs.selectHeaders(nil, "", false)
 
 	if headers["Content-Type"] != "application/json" {
 		t.Errorf("expected default Content-Type 'application/json', got %q", headers["Content-Type"])
@@ -260,7 +268,7 @@ func TestHeaderSelector_FiltersOutEmptyEntries(t *testing.T) {
 	}
 }
 
-func TestHeaderSelector_TextXMLAndScriptContentTypesAreTextWhileJSONAndBinaryTypesAreNot(t *testing.T) {
+func TestHeaderSelector_TextXmlAndJavascriptContentTypesAreTextWhilePdfAndPngAreNot(t *testing.T) {
 	t.Parallel()
 	hs := newHeaderSelector()
 
@@ -270,10 +278,14 @@ func TestHeaderSelector_TextXMLAndScriptContentTypesAreTextWhileJSONAndBinaryTyp
 	}{
 		{"text/plain", true},
 		{"TEXT/HTML; charset=utf-8", true},
+		{"text/xml", true},
 		{"application/xml", true},
+		{"text/javascript", true},
 		{"application/javascript", true},
 		{"application/atom+xml", true},
 		{"application/json", false},
+		{"application/pdf", false},
+		{"image/png", false},
 		{"application/octet-stream", false},
 		{"", false},
 	}
@@ -284,6 +296,15 @@ func TestHeaderSelector_TextXMLAndScriptContentTypesAreTextWhileJSONAndBinaryTyp
 				t.Errorf("isTextMIME(%q) = %v, want %v", tc.input, result, tc.expected)
 			}
 		})
+	}
+
+	// The transport decides the same way whether a body is text.
+	for contentType, expected := range map[string]bool{
+		"text/xml": true, "text/javascript": true, "application/javascript": true, "application/pdf": false, "image/png": false,
+	} {
+		if result := isTextContentType(contentType); result != expected {
+			t.Errorf("isTextContentType(%q) = %v, want %v", contentType, result, expected)
+		}
 	}
 }
 

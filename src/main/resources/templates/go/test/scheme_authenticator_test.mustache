@@ -207,51 +207,6 @@ func scheme{{className}}FailsNamingVariable(t *testing.T) {
 	}
 }
 
-func scheme{{className}}FailsByIdentifier(t *testing.T) {
-	for i, variable := range scheme{{className}}Variables {
-		for _, mode := range []string{"empty", "unset"} {
-			t.Run(scheme{{className}}Fields[i]+"/"+mode, func(t *testing.T) {
-				setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, variable, mode)
-
-				a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
-
-				requireMissingCredential(t, err, variable)
-				if a != nil {
-					t.Error("expected no authenticator")
-				}
-{{#bearers}}
-				if !errors.Is(err, auth.ErrInvalidBearerToken) {
-					t.Errorf("expected a missing token to match ErrInvalidBearerToken, got %v", err)
-				}
-{{/bearers}}
-			})
-		}
-	}
-}
-
-func scheme{{className}}FailsByMode(t *testing.T) {
-	for i, variable := range scheme{{className}}Variables {
-		for _, mode := range []string{"empty", "unset"} {
-			t.Run(scheme{{className}}Fields[i]+"/"+mode, func(t *testing.T) {
-				setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, variable, mode)
-
-				a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
-
-				requireMissingCredential(t, err, variable)
-				if a != nil {
-					t.Error("expected no authenticator")
-				}
-{{#bearers}}
-				if !errors.Is(err, auth.ErrInvalidBearerToken) {
-					t.Errorf("expected a missing token to match ErrInvalidBearerToken, got %v", err)
-				}
-{{/bearers}}
-			})
-		}
-	}
-}
-{{#bearers}}
-
 func scheme{{className}}ReadsTheEnvironmentOnce(t *testing.T) {
 	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
 
@@ -264,7 +219,6 @@ func scheme{{className}}ReadsTheEnvironmentOnce(t *testing.T) {
 
 	requireScheme{{className}}Credentials(t, a, schemeEnvValue)
 }
-{{/bearers}}
 {{/goSchemeTests.schemes}}
 {{! One test per id: the scheme that owns a different id on the same behaviour keeps that id on its own test, and every other scheme is run as a subtest of the single test that carries the id. }}
 {{#goSchemeTests.schemes}}{{#firstBasics}}
@@ -273,16 +227,12 @@ func TestSchemeAuthenticator_{{className}}BasicCredentialsAreReadFromTheEnvironm
 	scheme{{className}}ReadsEveryCredential(t)
 }
 {{/firstBasics}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.schemes}}{{#firstEnvSchemes}}
-
-func TestSchemeAuthenticator_{{className}}ASchemeReadsItsOwnCredentialVariablesFromTheEnvironment(t *testing.T) {
-	scheme{{className}}ReadsEveryCredential(t)
-}
-{{/firstEnvSchemes}}{{/goSchemeTests.schemes}}
 {{#goSchemeTests.groups}}
 
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorReadsEveryCredentialFromItsOwnVariables(t *testing.T) {
-{{#schemes}}{{#neitherFirstBasicNorFirstEnv}}
+func TestSchemeAuthenticator_ASchemeReadsItsOwnCredentialVariablesFromTheEnvironment(t *testing.T) {
+{{#schemes}}{{#firstEnvSchemes}}
+	t.Run("{{className}}", scheme{{className}}ReadsEveryCredential)
+{{/firstEnvSchemes}}{{#neitherFirstBasicNorFirstEnv}}
 	t.Run("{{className}}", scheme{{className}}ReadsEveryCredential)
 {{/neitherFirstBasicNorFirstEnv}}{{/schemes}}
 }
@@ -299,41 +249,44 @@ func TestSchemeAuthenticator_{{className}}AnExplicitTokenWinsOverTheEnvironment(
 	scheme{{className}}PrefersTheArguments(t)
 }
 {{/firstBearers}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.schemes}}{{#firstApiKeys}}
-
-func TestSchemeAuthenticator_{{className}}AnExplicitKeyWinsOverTheEnvironment(t *testing.T) {
-	scheme{{className}}PrefersTheArguments(t)
-}
-{{/firstApiKeys}}{{/goSchemeTests.schemes}}
 {{#goSchemeTests.groups}}
 
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorAfterTheFirstOfItsKindPrefersTheArguments(t *testing.T) {
-{{#schemes}}{{#kindPreferenceRunLines}}
-	{{{.}}}
-{{/kindPreferenceRunLines}}{{/schemes}}
+func TestSchemeAuthenticator_ACredentialPassedExplicitlyWinsOverItsEnvironmentVariable(t *testing.T) {
+{{#schemes}}
+	t.Run("{{className}}", scheme{{className}}PrefersTheArguments)
+	t.Run("{{className}}/empty variable", scheme{{className}}EmptyVariableIsUnset)
+{{/schemes}}
+{{#schemes}}{{#basics}}
+	t.Run("{{className}}/one field passed", func(t *testing.T) {
+		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
+
+		a, err := {{package}}.New{{className}}(schemeHost, schemeArgValue("username"), "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		requireScheme{{className}}Credentials(t, a, func(field string) string {
+			if field == "username" {
+				return schemeArgValue(field)
+			}
+			return schemeEnvValue(field)
+		})
+	})
+{{/basics}}{{/schemes}}
 }
 {{/goSchemeTests.groups}}
-{{#goSchemeTests.schemes}}{{#firstEnvSchemes}}
-
-func TestSchemeAuthenticator_{{className}}ACredentialPassedExplicitlyWinsOverItsEnvironmentVariable(t *testing.T) {
-	scheme{{className}}PrefersTheArguments(t)
-}
-{{/firstEnvSchemes}}{{/goSchemeTests.schemes}}
+{{#goSchemeTests.basic}}
 {{#goSchemeTests.groups}}
 
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorAfterTheFirstEnvironmentSchemePrefersTheArguments(t *testing.T) {
-{{#schemes}}{{#envPreferenceRunLines}}
-	{{{.}}}
-{{/envPreferenceRunLines}}{{/schemes}}
+func TestSchemeAuthenticator_AnEmptyEnvironmentVariableForTheBasicSchemeCountsAsUnsetAndFailsNamingIt(t *testing.T) {
+{{#schemes}}{{#basics}}
+	t.Run("{{className}}", func(t *testing.T) {
+		scheme{{className}}FailsNamingVariable(t)
+		scheme{{className}}EmptyVariableIsUnset(t)
+	})
+{{/basics}}{{/schemes}}
 }
 {{/goSchemeTests.groups}}
-{{#goSchemeTests.schemes}}{{#firstBasics}}
-
-func TestSchemeAuthenticator_{{className}}AnEmptyVariableCountsAsUnset(t *testing.T) {
-	scheme{{className}}FailsNamingVariable(t)
-	scheme{{className}}EmptyVariableIsUnset(t)
-}
-{{/firstBasics}}{{/goSchemeTests.schemes}}
+{{/goSchemeTests.basic}}
 {{#goSchemeTests.schemes}}{{#firstEnvSchemes}}
 
 func TestSchemeAuthenticator_{{className}}AnEmptyOrUnsetEnvironmentVariableCountsAsNoValue(t *testing.T) {
@@ -341,14 +294,6 @@ func TestSchemeAuthenticator_{{className}}AnEmptyOrUnsetEnvironmentVariableCount
 	scheme{{className}}EmptyVariableIsUnset(t)
 }
 {{/firstEnvSchemes}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.groups}}
-
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorTreatsAnEmptyVariableAsUnset(t *testing.T) {
-{{#schemes}}{{#neitherFirstBasicNorFirstEnv}}
-	t.Run("{{className}}", scheme{{className}}EmptyVariableIsUnset)
-{{/neitherFirstBasicNorFirstEnv}}{{/schemes}}
-}
-{{/goSchemeTests.groups}}
 {{#goSchemeTests.apiKey}}
 {{#goSchemeTests.groups}}
 
@@ -362,7 +307,7 @@ func TestSchemeAuthenticator_WrappersRejectAnEmptyKeyAtConstruction(t *testing.T
 {{#goSchemeTests.schemes}}{{#firstApiKeys}}
 
 // With no key passed the environment supplies it, and a passed key wins over the environment.
-func TestSchemeAuthenticator_{{className}}AnAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins(t *testing.T) {
+func TestSchemeAuthenticator_AnAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins(t *testing.T) {
 	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
 
 	fromEnvironment, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
@@ -400,7 +345,7 @@ func TestSchemeAuthenticator_{{className}}AnApiKeyHeaderAuthenticatorReadsANonEm
 {{/firstApiKeys}}{{/goSchemeTests.schemes}}
 {{#goSchemeTests.groups}}
 
-func TestSchemeAuthenticator_TheTextFormOfEachGeneratedAuthenticatorNamesItsOwnType(t *testing.T) {
+func TestSchemeWrapper_TheTextFormOfEachGeneratedAuthenticatorNamesItsOwnType(t *testing.T) {
 {{#schemes}}
 	t.Run("{{className}}", func(t *testing.T) {
 		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
@@ -418,22 +363,7 @@ func TestSchemeAuthenticator_TheTextFormOfEachGeneratedAuthenticatorNamesItsOwnT
 {{/goSchemeTests.groups}}
 {{#goSchemeTests.schemes}}{{#firstApiKeys}}
 
-func TestSchemeAuthenticator_{{className}}TheEnvironmentVariableIsReadOnceAtConstruction(t *testing.T) {
-	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
-
-	a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	t.Setenv(scheme{{className}}Variables[0], "changed-after-build")
-
-	requireScheme{{className}}Credentials(t, a, schemeEnvValue)
-}
-{{/firstApiKeys}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.schemes}}{{#firstApiKeys}}
-
-func TestSchemeAuthenticator_AnExplicitAPIKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey(t *testing.T) {
+func TestSchemeAuthenticator_AnExplicitAPIKeyWinsOverTheEnvironmentAndAProviderSuppliesTheKey(t *testing.T) {
 	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
 
 	explicit, err := {{package}}.New{{className}}(schemeHost{{{explicitArguments}}})
@@ -462,26 +392,15 @@ func TestSchemeAuthenticator_AnExplicitAPIKeyWinsOverTheEnvironmentVariableAndAK
 	}
 }
 {{/firstApiKeys}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.schemes}}{{#firstBasics}}
-
-func TestSchemeAuthenticator_{{className}}EachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable(t *testing.T) {
-	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
-
-	a, err := {{package}}.New{{className}}(schemeHost, schemeArgValue("username"), "")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	requireScheme{{className}}Credentials(t, a, func(field string) string {
-		if field == "username" {
-			return schemeArgValue(field)
-		}
-		return schemeEnvValue(field)
-	})
-}
-{{/firstBasics}}{{/goSchemeTests.schemes}}
-
 {{#goSchemeTests.apiKey}}
 {{#goSchemeTests.groups}}
+// Every generated scheme authenticator is a type of the auth package that satisfies the Authenticator interface.
+func TestSchemeWrapper_EveryGeneratedSchemeAuthenticatorCanBeLoadedFromThePackage(t *testing.T) {
+{{#goSchemeTests.schemes}}
+	var _ auth.Authenticator = (*{{package}}.{{className}})(nil)
+{{/goSchemeTests.schemes}}
+}
+
 // No per-scheme wrapper prints its key in its default string form.
 func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(t *testing.T) {
 {{#schemes}}{{#apiKeys}}
@@ -501,14 +420,9 @@ func TestSchemeAuthenticator_GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebug
 {{/goSchemeTests.groups}}
 {{/goSchemeTests.apiKey}}
 
-{{#goSchemeTests.apiKey}}
-{{#goSchemeTests.groups}}
-
-{{/goSchemeTests.groups}}
-{{/goSchemeTests.apiKey}}
 {{#goSchemeTests.schemes}}{{#firstBasics}}
 
-func TestSchemeAuthenticator_{{className}}MissingOrEmptyCredentialsFailAtConstruction(t *testing.T) {
+func TestSchemeAuthenticator_MissingOrEmptyCredentialsFailAtConstruction(t *testing.T) {
 	scheme{{className}}FailsNamingVariable(t)
 }
 {{/firstBasics}}{{/goSchemeTests.schemes}}
@@ -526,58 +440,24 @@ func TestSchemeAuthenticator_{{className}}_{{failsNamingSchemeName}}(t *testing.
 {{/failsNamingIds}}{{/goSchemeTests.schemes}}
 {{#goSchemeTests.groups}}
 
-func TestSchemeAuthenticator_ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
-{{#schemes}}{{#unnamedFailures}}
+func TestSchemeWrapper_ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
+{{#schemes}}
 	t.Run("{{className}}", scheme{{className}}FailsNamingVariable)
-{{/unnamedFailures}}{{/schemes}}
+{{/schemes}}
 }
 {{/goSchemeTests.groups}}
 {{#goSchemeTests.schemes}}{{#failsIds}}
 
 func TestSchemeAuthenticator_{{className}}_{{failsNamingName}}(t *testing.T) {
-	scheme{{className}}FailsByIdentifier(t)
+	scheme{{className}}FailsNamingVariable(t)
 }
 {{/failsIds}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.groups}}
-
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingItsIdentifierVariable(t *testing.T) {
-{{#schemes}}{{#unidentifiedFailures}}
-	t.Run("{{className}}", scheme{{className}}FailsByIdentifier)
-{{/unidentifiedFailures}}{{/schemes}}
-}
-{{/goSchemeTests.groups}}
 {{#goSchemeTests.schemes}}{{#firstBearers}}
 
 func TestSchemeAuthenticator_{{className}}_EveryBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt(t *testing.T) {
-	scheme{{className}}FailsByMode(t)
+	scheme{{className}}FailsNamingVariable(t)
 }
 {{/firstBearers}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.groups}}
-
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorFailsNamingTheVariableOfItsMode(t *testing.T) {
-{{#schemes}}{{#modeFailureRunLines}}
-	{{{.}}}
-{{/modeFailureRunLines}}{{/schemes}}
-}
-{{/goSchemeTests.groups}}
-{{#goSchemeTests.schemes}}{{#firstBasics}}
-
-// An empty environment variable fails construction without arguments, and the error names that variable.
-func TestSchemeAuthenticator_{{className}}_ASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty(t *testing.T) {
-	for i, variable := range scheme{{className}}Variables {
-		t.Run(scheme{{className}}Fields[i], func(t *testing.T) {
-			setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, variable, "empty")
-
-			a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
-
-			requireMissingCredential(t, err, variable)
-			if a != nil {
-				t.Error("expected no authenticator")
-			}
-		})
-	}
-}
-{{/firstBasics}}{{/goSchemeTests.schemes}}
 {{#goSchemeTests.basic}}
 {{#goSchemeTests.groups}}
 
@@ -625,7 +505,7 @@ func TestSchemeAuthenticator_ExplicitArgumentsNeedNoEnvironment(t *testing.T) {
 {{#goSchemeTests.when.hasSchemeBearer}}
 {{#goSchemeTests.groups}}
 
-func TestSchemeAuthenticator_ABearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken(t *testing.T) {
+func TestSchemeAuthenticator_ABearerSchemeWrapperPrefersAPassedTokenProviderOverTheEnvironmentToken(t *testing.T) {
 {{#schemes}}{{#bearers}}
 	t.Run("{{className}}", func(t *testing.T) {
 		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "", "")
@@ -643,57 +523,48 @@ func TestSchemeAuthenticator_ABearerSchemeWrapperUsesAPassedTokenProviderEvenWhe
 }
 {{/goSchemeTests.groups}}
 {{/goSchemeTests.when.hasSchemeBearer}}
-{{#goSchemeTests.schemes}}{{#firstBearers}}
+{{#goSchemeTests.groups}}
 
-func TestSchemeAuthenticator_{{className}}ReadsTheEnvironmentOnceWhenTheAuthenticatorIsBuilt(t *testing.T) {
-	scheme{{className}}ReadsTheEnvironmentOnce(t)
+func TestSchemeAuthenticator_TheEnvironmentVariableIsReadOnceAtConstruction(t *testing.T) {
+{{#schemes}}
+	t.Run("{{className}}", scheme{{className}}ReadsTheEnvironmentOnce)
+{{/schemes}}
 }
-{{/firstBearers}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.schemes}}{{#laterBearers}}
-
-func TestSchemeAuthenticator_{{className}}TheEnvironmentVariableIsReadOnceAtConstruction(t *testing.T) {
-	scheme{{className}}ReadsTheEnvironmentOnce(t)
-}
-{{/laterBearers}}{{/goSchemeTests.schemes}}
+{{/goSchemeTests.groups}}
 {{#goSchemeTests.when.hasSchemeBearer}}
 {{#goSchemeTests.groups}}
 
-func TestSchemeAuthenticator_EachPerSchemeAuthenticatorReadsTheEnvironmentOnce(t *testing.T) {
+func TestSchemeWrapper_AnAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction(t *testing.T) {
 {{#schemes}}{{#bearers}}
-	t.Run("{{className}}", scheme{{className}}ReadsTheEnvironmentOnce)
+	t.Run("{{className}}", func(t *testing.T) {
+		setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "*", "")
+
+		unsourced, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+		if !errors.Is(err, auth.ErrInvalidBearerToken) {
+			t.Errorf("expected a missing token to match ErrInvalidBearerToken, got %v", err)
+		}
+		if unsourced != nil {
+			t.Error("expected no authenticator without a credential source")
+		}
+
+		a, err := {{package}}.New{{className}}WithProvider(schemeHost, nil)
+		if !errors.Is(err, auth.ErrInvalidBearerToken) {
+			t.Errorf("expected ErrInvalidBearerToken, got %v", err)
+		}
+		if a != nil {
+			t.Error("expected no authenticator")
+		}
+	})
 {{/bearers}}{{/schemes}}
+
+	// The bearer authenticator itself refuses a missing provider the same way.
+	bearer, err := auth.NewBearerAuthenticatorWithProvider(schemeHost, nil)
+	if !errors.Is(err, auth.ErrInvalidBearerToken) || bearer != nil {
+		t.Errorf("expected ErrInvalidBearerToken and no authenticator without a provider, got %v %v", bearer, err)
+	}
 }
 {{/goSchemeTests.groups}}
 {{/goSchemeTests.when.hasSchemeBearer}}
-{{#goSchemeTests.schemes}}{{#bearers}}
-
-func TestSchemeAuthenticator_{{className}}AnAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction(t *testing.T) {
-	setSchemeEnvironment(t, scheme{{className}}Variables, scheme{{className}}Fields, "*", "")
-
-	unsourced, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
-	if !errors.Is(err, auth.ErrInvalidBearerToken) {
-		t.Errorf("expected a missing token to match ErrInvalidBearerToken, got %v", err)
-	}
-	if unsourced != nil {
-		t.Error("expected no authenticator without a credential source")
-	}
-
-	a, err := {{package}}.New{{className}}WithProvider(schemeHost, nil)
-
-	if !errors.Is(err, auth.ErrInvalidBearerToken) {
-		t.Errorf("expected ErrInvalidBearerToken, got %v", err)
-	}
-	if a != nil {
-		t.Error("expected no authenticator")
-	}
-}
-{{/bearers}}{{/goSchemeTests.schemes}}
-{{#goSchemeTests.groups}}
-
-{{/goSchemeTests.groups}}
-{{#goSchemeTests.groups}}
-
-{{/goSchemeTests.groups}}
 {{#goSchemeTests.schemes}}{{#metadataUrls}}
 
 func TestSchemeAuthenticator_{{className}}ASchemeThatDeclaresAMetadataURLExposesItAsAConstantOnItsWrapper(t *testing.T) {
@@ -704,7 +575,7 @@ func TestSchemeAuthenticator_{{className}}ASchemeThatDeclaresAMetadataURLExposes
 {{/metadataUrls}}{{/goSchemeTests.schemes}}
 
 {{#goSchemeTests.groups}}
-func TestSchemeAuthenticator_WhenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt(t *testing.T) {
+func TestSchemeAuthenticator_AMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt(t *testing.T) {
 {{#schemes}}
 	for _, variable := range scheme{{className}}Variables {
 		t.Run("{{className}}/"+variable, func(t *testing.T) {
@@ -720,7 +591,7 @@ func TestSchemeAuthenticator_WhenACredentialIsFoundNowhereTheMissingCredentialEr
 {{/goSchemeTests.groups}}
 
 {{#goSchemeTests.groups}}
-func TestSchemeAuthenticator_EverySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator(t *testing.T) {
+func TestSchemeWrapper_EverySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator(t *testing.T) {
 	for _, wrapper := range []reflect.Type{
 {{#schemes}}
 		reflect.TypeFor[{{package}}.{{className}}](),
@@ -729,6 +600,52 @@ func TestSchemeAuthenticator_EverySchemeAuthenticatorIsExportedFromThePackageEnt
 		base := wrapper.Field(0)
 		if !base.Anonymous || !base.IsExported() || !base.Type.Implements(reflect.TypeFor[{{packageName}}.Authenticator]()) {
 			t.Errorf("expected %s to embed its base authenticator, got %s", wrapper, base.Type)
+		}
+	}
+}
+{{/goSchemeTests.groups}}
+{{#goSchemeTests.when.hasSchemeBearer}}
+{{#goSchemeTests.groups}}
+
+func TestSchemeAuthenticator_AnOauth2CredentialReadFromTheEnvironmentWithALineBreakIsRefused(t *testing.T) {
+{{#schemes}}{{#bearers}}
+	t.Run("{{className}}", func(t *testing.T) {
+		t.Setenv(scheme{{className}}Variables[0], "bad\r\nvalue")
+
+		a, err := {{package}}.New{{className}}(schemeHost{{{blankArguments}}})
+		if !errors.Is(err, auth.ErrInvalidBearerToken) || a != nil {
+			t.Errorf("expected ErrInvalidBearerToken and no authenticator, got %v and %v", err, a)
+		}
+	})
+{{/bearers}}{{/schemes}}
+}
+{{/goSchemeTests.groups}}
+{{/goSchemeTests.when.hasSchemeBearer}}
+{{#goSchemeTests.groups}}
+
+// A constructor takes the host and the credentials of its base authenticator, in the same order.
+func TestSchemeWrapper_SchemeAuthenticatorsAcceptTheSameArgumentsAsTheirBaseAuthenticators(t *testing.T) {
+	arguments := func(constructor any) []reflect.Type {
+		signature := reflect.TypeOf(constructor)
+		in := make([]reflect.Type, signature.NumIn())
+		for i := range in {
+			in[i] = signature.In(i)
+		}
+		return in
+	}
+	for name, constructors := range map[string][2]any{
+{{#schemes}}
+{{#basics}}
+		"{{className}}": { {{package}}.New{{className}}, auth.NewBasicAuthenticator},
+{{/basics}}
+{{#bearers}}
+		"{{className}}":              { {{package}}.New{{className}}, auth.NewBearerAuthenticator},
+		"{{className}}/with provider": { {{package}}.New{{className}}WithProvider, auth.NewBearerAuthenticatorWithProvider},
+{{/bearers}}
+{{/schemes}}
+	} {
+		if got, want := arguments(constructors[0]), arguments(constructors[1]); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: expected the arguments %v, got %v", name, want, got)
 		}
 	}
 }

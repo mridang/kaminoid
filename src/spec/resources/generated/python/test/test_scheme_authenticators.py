@@ -434,7 +434,7 @@ class TestSchemeAuthenticatorEnvironment:
             _scheme_class(module, name)(HOST, **_explicit(variables))
         ).startswith(name + "(")
 
-    def test_an_empty_variable_counts_as_unset(
+    def test_an_empty_environment_variable_for_the_basic_scheme_counts_as_unset_and_fails_naming_it(
         self,
         environment: Any,
         module: str,
@@ -481,7 +481,7 @@ class TestSchemeAuthenticatorEnvironment:
         if api_key:
             assert authenticator.api_key.expose() == values[0]
 
-    def test_when_a_credential_is_found_nowhere_the_missing_credential_error_names_the_variable_that_should_have_supplied_it(
+    def test_a_missing_credential_error_names_the_variable_that_should_have_supplied_it(
         self,
         environment: Any,
         module: str,
@@ -551,14 +551,20 @@ class TestBearerSchemeAuthenticator:
         assert auth.get_auth_headers() == base.get_auth_headers()
         assert repr(auth).startswith(name + "(")
 
-    def test_a_passed_token_provider_is_used_even_when_the_environment_holds_a_token(
+    def test_a_bearer_scheme_wrapper_prefers_a_passed_token_provider_over_the_environment_token(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]
     ) -> None:
-        environment.set(variables[0][1], "from-environment")
+        for value in (None, "from-environment"):
+            if value is None:
+                environment.unset(variables[0][1])
+            else:
+                environment.set(variables[0][1], value)
 
-        authenticator = _scheme_class(module, name)(HOST, token_provider=lambda: "live")
+            authenticator = _scheme_class(module, name)(
+                HOST, token_provider=lambda: "live"
+            )
 
-        assert authenticator.get_auth_headers()["Authorization"] == "Bearer live"
+            assert authenticator.get_auth_headers() == {"Authorization": "Bearer live"}
 
     def test_an_empty_environment_variable_for_a_second_bearer_scheme_counts_as_unset_and_fails_naming_it(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]

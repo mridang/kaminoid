@@ -43,6 +43,11 @@ import javax.net.ssl.X509TrustManager
 private const val MAX_CALLS = 1000
 private const val MAX_CALLS_PER_HOST = 100
 
+/* How many unused connections stay open for the next calls, and for how long. OkHttp's own default
+ * of 5 would close half of the connections that ten calls at once opened. */
+private const val MAX_IDLE_CONNECTIONS = 10
+private const val IDLE_CONNECTION_MINUTES = 5L
+
 // The name a `Retry-After: 0` of a 503 travels under inside OkHttp, see [hideImmediateRetry].
 private const val HELD_RETRY_AFTER = "X-Sdk-Held-Retry-After"
 
@@ -181,7 +186,7 @@ private fun buildOkHttpClient(options: TransportOptions): OkHttpClient {
                     maxRequests = MAX_CALLS
                     maxRequestsPerHost = MAX_CALLS_PER_HOST
                 },
-            ).connectionPool(ConnectionPool())
+            ).connectionPool(ConnectionPool(MAX_IDLE_CONNECTIONS, IDLE_CONNECTION_MINUTES, TimeUnit.MINUTES))
             // The SDK's own timeouts are set per call; OkHttp's 10 s defaults must not cut in.
             .connectTimeout(0, TimeUnit.MILLISECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)

@@ -111,7 +111,7 @@ mod {{module}} {
     }
 
     #[test]
-    fn when_a_credential_is_found_nowhere_the_missing_credential_error_names_the_variable_that_should_have_supplied_it() {
+    fn a_missing_credential_error_names_the_variable_that_should_have_supplied_it() {
         with_variables(&unset_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
             assert_eq!(text, "The credential is required: pass it or set {{firstEnvName}}");
@@ -208,7 +208,7 @@ mod {{module}} {
     }
 
     #[test]
-    fn an_empty_variable_counts_as_unset() {
+    fn an_empty_environment_variable_for_the_basic_scheme_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
             assert!(text.contains("{{firstEnvName}}"), "{}", text);
@@ -253,7 +253,7 @@ mod {{module}} {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn an_explicit_api_key_wins_over_the_environment_variable_and_a_key_provider_can_supply_the_key() {
+    async fn an_explicit_api_key_wins_over_the_environment_and_a_provider_supplies_the_key() {
         async fn sent_keys(auth: &dyn Authenticator) -> Vec<String> {
             let headers = auth.auth_headers().await;
             headers.into_values().chain(auth.query_params().into_values()).chain(auth.cookie_params().into_values()).collect()
@@ -295,7 +295,7 @@ mod {{module}} {
 
 {{#rust.when.bearerIdOnce}}
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_bearer_scheme_wrapper_uses_a_passed_token_provider_even_when_the_environment_holds_a_token() {
+    async fn a_bearer_scheme_wrapper_prefers_a_passed_token_provider_over_the_environment_token() {
         for variables in [unset_all(), set_all()] {
             let auth = with_variables(&variables, || {
                 {{className}}::with_token_provider(
@@ -378,17 +378,22 @@ mod {{module}} {
         });
     }
 
+    /* F862: a token provider is called for every request, so a renewed token is
+     * picked up, and the value it returns is sent as the bearer credential. */
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_token_provider_is_asked_again_for_each_request() {
+    async fn token_provider_is_called_for_every_request() {
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = calls.clone();
         let auth = {{className}}::with_token_provider(
             "https://api.example.com",
-            std::sync::Arc::new(|| Ok("from-provider".to_string())),
+            std::sync::Arc::new(move || {
+                Ok(format!("tok{}", counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1))
+            }),
         );
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer from-provider")
-        );
+        let first = auth.auth_headers().await;
+        let second = auth.auth_headers().await;
+        assert_eq!(first.get("Authorization").map(|s| s.as_str()), Some("Bearer tok1"));
+        assert_eq!(second.get("Authorization").map(|s| s.as_str()), Some("Bearer tok2"));
     }
 {{/rust.when.bearerWithTests}}
 {{#rust.blankLinesAfterBearer}}

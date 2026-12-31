@@ -2247,20 +2247,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_read_that_stays_silent_ends_at_the_idle_gap_on_the_client_clock() {
-        let clock = WaitingClock::new();
-        let outcome = race_clock(
-            std::future::pending::<u8>(),
-            Duration::from_millis(300),
-            &clock,
-        )
-        .await;
-        assert_eq!(None, outcome, "the silence outlasted the idle gap");
-        assert_eq!(Duration::from_millis(300), clock.elapsed());
-    }
-
-    #[tokio::test]
-    async fn a_read_that_is_ready_is_returned_without_moving_the_client_clock() {
+    async fn a_streamed_chunk_that_is_ready_is_returned_without_moving_the_client_clock() {
         let clock = WaitingClock::new();
         let outcome =
             race_clock(std::future::ready(7_u8), Duration::from_millis(300), &clock).await;
@@ -2319,8 +2306,7 @@ mod tests {
     /* F1093: the redirect strip also covers any header the redaction rule calls
      * a credential, not only the spec's own names. */
     #[test]
-    fn credential_bearing_header_names_are_recognised_in_any_letter_case_and_ordinary_names_are_not(
-    ) {
+    fn credential_header_names_match_in_any_letter_case_and_ordinary_names_do_not() {
         for (name, sensitive) in [
             ("X-Tenant-Token", true),
             ("x-auth-token", true),
@@ -2391,20 +2377,10 @@ mod tests {
         );
     }
 
-    /* Exactly these five statuses are followed; every other code, including 300
-     * and 304, ends the chain with the response itself. */
-    #[test]
-    fn exactly_the_five_redirect_statuses_are_followed_and_no_other_status_is() {
-        let followed: Vec<u16> = (0u16..600)
-            .filter(|code| is_redirect_status(*code))
-            .collect();
-        assert_eq!(followed, vec![301, 302, 303, 307, 308]);
-    }
-
     /* D13: a refusal carries the headers of the response that arrived, so the
      * helper keeps every name lower-case and keeps every repeated line in order. */
     #[test]
-    fn response_headers_repeated_on_the_wire_are_returned_with_every_value_present() {
+    fn a_repeated_response_header_is_returned_with_every_value_in_order() {
         let mut headers = reqwest::header::HeaderMap::new();
         headers.append("Location", "http://b.example/y".parse().unwrap());
         headers.append("Set-Cookie", "a=1".parse().unwrap());
@@ -2471,7 +2447,7 @@ mod tests {
 
     /* A 307 that stays on one scheme, or upgrades HTTP to HTTPS, never sends the body in cleartext. */
     #[test]
-    fn a_307_redirect_that_stays_on_one_scheme_or_upgrades_to_https_is_not_refused() {
+    fn a_307_redirect_that_keeps_the_scheme_or_upgrades_to_https_is_not_refused() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
         assert!(!is_https_to_http_body_replay(
@@ -2492,7 +2468,7 @@ mod tests {
 
     /* A 301 or 302 redirect from HTTPS to plain HTTP that carries a body is refused, while a 303 is followed. */
     #[test]
-    fn a_303_from_https_to_http_is_followed_while_a_301_or_302_that_carries_a_body_is_refused() {
+    fn a_303_from_https_to_http_is_followed_301_or_302_with_body_refused() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
 
@@ -2513,7 +2489,7 @@ mod tests {
      * The predicate gates the body-replay guard in `send_request_with_options`
      * and traffics in `reqwest::Url`, so it can only be exercised in-crate. */
     #[test]
-    fn a_308_from_https_to_http_with_a_body_raises_an_error_since_the_body_is_never_replayed() {
+    fn a_308_from_https_to_http_with_a_body_raises_an_error_without_resending_it() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
         let https2 = reqwest::Url::parse("https://example.com/y").unwrap();
@@ -2655,7 +2631,7 @@ mod tests {
 
     /* A 307 that downgrades HTTPS to HTTP with a PUT body is refused. */
     #[test]
-    fn a_downgrade_from_https_to_http_with_a_body_to_replay_is_refused_on_a_307_redirect() {
+    fn a_downgrade_to_http_with_a_replayable_body_is_refused_on_a_307_redirect() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
         assert!(is_https_to_http_body_replay(
@@ -2705,7 +2681,7 @@ mod tests {
     }
 
     #[test]
-    fn for_301_302_303_307_and_308_redirects_the_follow_up_method_and_body_match_the_rfc() {
+    fn after_each_redirect_status_the_follow_up_method_and_body_match_the_rfc() {
         for status in [307u16, 308] {
             for m in ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] {
                 assert_eq!(redirect_next_method(status, m), m);
@@ -2721,6 +2697,10 @@ mod tests {
         for m in ["GET", "POST", "PUT", "PATCH", "DELETE"] {
             assert_eq!(redirect_next_method(303, m), "GET");
         }
+        let followed: Vec<u16> = (0u16..600)
+            .filter(|code| is_redirect_status(*code))
+            .collect();
+        assert_eq!(followed, vec![301, 302, 303, 307, 308]);
     }
 
     /* ── Redirect origin comparison ──
@@ -2803,6 +2783,17 @@ mod tests {
         assert_eq!(mime_for_filename("payload.json"), "application/json");
         assert_eq!(mime_for_filename("notes.txt"), "text/plain");
         assert_eq!(mime_for_filename("index.html"), "text/html");
+        let fields = [(
+            "report.pdf".to_string(),
+            MultipartValue::File(BodySource::from_bytes(b"%PDF-1.4".to_vec())),
+        )];
+        let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
+        let text = String::from_utf8_lossy(&body);
+        assert!(
+            text.contains("Content-Type: application/pdf\r\n"),
+            "{}",
+            text
+        );
     }
 
     /* ── multipart-file-part-contenttype-from-extension (behavior 4) ──
@@ -2849,51 +2840,6 @@ mod tests {
         assert!(
             body_str.contains("filename=\"a\\\"b.txt\""),
             "an embedded quote must be backslash-escaped in the part filename, got: {}",
-            body_str
-        );
-    }
-
-    #[test]
-    fn multipart_file_part_content_type_follows_the_filename_extension() {
-        let fields = [(
-            "data.json".to_string(),
-            MultipartValue::File(BodySource::from_bytes(b"{}".to_vec())),
-        )];
-        let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
-        let body_str = String::from_utf8_lossy(&body);
-        assert!(
-            body_str.contains("Content-Type: application/json\r\n"),
-            ".json file part must derive application/json Content-Type, got: {}",
-            body_str
-        );
-    }
-
-    #[test]
-    fn multipart_file_without_extension_defaults_to_octet_stream() {
-        let fields = [(
-            "file".to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3])),
-        )];
-        let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
-        let body_str = String::from_utf8_lossy(&body);
-        assert!(
-            body_str.contains("Content-Type: application/octet-stream\r\n"),
-            "extension-less file part must fall back to application/octet-stream, got: {}",
-            body_str
-        );
-    }
-
-    #[test]
-    fn multipart_file_with_pdf_extension_sets_application_pdf_content_type() {
-        let fields = [(
-            "report.pdf".to_string(),
-            MultipartValue::File(BodySource::from_bytes(b"%PDF-1.4".to_vec())),
-        )];
-        let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
-        let body_str = String::from_utf8_lossy(&body);
-        assert!(
-            body_str.contains("Content-Type: application/pdf\r\n"),
-            ".pdf file part must derive application/pdf Content-Type, got: {}",
             body_str
         );
     }
@@ -2950,7 +2896,7 @@ mod tests {
     }
 
     #[test]
-    fn multipart_primitive_parts_are_plain_text_and_only_models_are_json() {
+    fn primitive_multipart_parts_are_sent_as_plain_text_and_only_model_parts_are_sent_as_json() {
         let fields = [
             ("count".to_string(), MultipartValue::Text("3".to_string())),
             (
@@ -2996,7 +2942,7 @@ mod tests {
      * through `serialize_multipart_body` (the lowest-level multipart writer the
      * operation ultimately drives) and asserts on the captured body bytes. */
     #[test]
-    fn multipart_model_part_uses_wire_property_names_and_date_time_format() {
+    fn a_model_sent_as_a_multipart_part_uses_its_wire_property_names_and_the_sdk_date_format() {
         use crate::date_time::DateTime;
 
         /* Build a PhotoMetadata exactly as a caller of the multipart operation would,
@@ -3068,6 +3014,23 @@ mod tests {
             "JSON object part must carry a `Content-Type: application/json` header, body: {}",
             body_str
         );
+        /* (5) An instant without a fraction is written with one of three digits. */
+        let metadata: crate::models::Metadata =
+            serde_json::from_str(r#"{"createdAt":"2024-01-02T03:04:05Z"}"#)
+                .expect("the model decodes");
+        let part = object_serializer::serialize(&metadata).expect("the model part serializes");
+        let body = serialize_multipart_body(
+            &[("metadata".to_string(), MultipartValue::Json(part))],
+            "BOUNDARY",
+        )
+        .unwrap();
+        let text = String::from_utf8_lossy(&body);
+        assert!(
+            text.contains("\"createdAt\":\"2024-01-02T03:04:05.000+00:00\""),
+            "{}",
+            text
+        );
+        assert!(!text.contains("created_at"), "{}", text);
     }
     #[test]
     fn the_charset_in_a_response_content_type_is_honoured_matched_by_parameter_name_only() {
@@ -3110,7 +3073,7 @@ mod tests {
     }
 
     #[test]
-    fn a_multipart_field_or_file_name_with_a_nul_byte_or_line_break_is_refused_before_sending() {
+    fn a_multipart_field_or_file_name_with_a_nul_or_line_break_is_refused() {
         assert!(validate_multipart_field_name("bad\0name").is_err());
         assert!(validate_multipart_field_name("bad\r\nname").is_err());
         assert!(validate_multipart_filename("file\nname.txt").is_err());
@@ -3125,7 +3088,7 @@ mod tests {
     }
 
     #[test]
-    fn a_multipart_field_name_with_a_line_break_or_nul_is_refused_at_every_depth() {
+    fn a_multipart_name_with_a_line_break_or_nul_is_refused_at_every_depth() {
         use crate::api_client::NestedBody;
         use crate::errors::configuration_exception::ConfigurationException;
 
@@ -3177,8 +3140,7 @@ mod tests {
     }
 
     #[test]
-    fn a_byte_stream_or_raw_binary_value_sent_as_a_multipart_part_is_a_file_part_with_exactly_its_bytes(
-    ) {
+    fn a_stream_or_binary_multipart_part_is_a_file_part_with_its_exact_bytes() {
         let bytes = vec![0u8, 255, 10, 13, 0x41];
         let fields = [(
             "upload.bin".to_string(),
@@ -3256,34 +3218,6 @@ mod tests {
         assert_eq!(
             "filename=\"__ *~.pdf\"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf",
             build_filename_directive("日本 *~.pdf")
-        );
-    }
-
-    /// Non-ASCII multipart filenames must use RFC 5987 filename*=UTF-8''<pct>
-    /// rather than raw UTF-8 inside the quoted filename="" form.
-    #[test]
-    fn a_non_ascii_multipart_filename_is_sent_with_an_rfc_5987_encoded_form() {
-        let directive = build_filename_directive("日本.pdf");
-        assert!(
-            directive.contains("filename*=UTF-8''"),
-            "expected RFC 5987 filename*=UTF-8'' directive, got: {}",
-            directive
-        );
-        assert!(
-            directive.contains("%E6%97%A5%E6%9C%AC"),
-            "expected percent-encoded UTF-8 bytes for 日本, got: {}",
-            directive
-        );
-        assert!(
-            directive.starts_with("filename=\""),
-            "expected ASCII fallback filename=\"...\" prefix, got: {}",
-            directive
-        );
-        let reserved = build_filename_directive("résumé+a&b.pdf");
-        assert!(
-            reserved.ends_with("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"),
-            "got: {}",
-            reserved
         );
     }
 
@@ -3453,6 +3387,13 @@ mod tests {
         assert_eq!(decoded, "Tag");
     }
 
+    #[test]
+    fn an_explicit_utf_16le_charset_label_decodes_without_sniffing_the_byte_order_mark() {
+        /* The explicit `utf-16le` label is little-endian even with no BOM: "AB" as UTF-16LE. */
+        let decoded = decode_text_body(b"A\x00B\x00", "text/plain; charset=utf-16le");
+        assert_eq!(decoded, "AB");
+    }
+
     /* ── Sensitive-header allowlist ── */
 
     /// API-key header names declared in the OpenAPI spec must be added
@@ -3515,7 +3456,7 @@ mod tests {
     }
 
     #[test]
-    fn a_response_body_with_bytes_invalid_in_its_charset_decodes_each_bad_byte_to_u_fffd() {
+    fn a_response_body_with_bytes_invalid_in_its_charset_decodes_each_bad_byte_to_ufffd() {
         assert_eq!(
             decode_text_body(&[b'a', 0xFF, b'b'], "text/plain; charset=utf-8"),
             "a\u{FFFD}b"
@@ -3540,7 +3481,7 @@ mod tests {
     }
 
     #[test]
-    fn each_element_of_a_multipart_array_field_is_sent_as_its_own_part_in_order() {
+    fn each_element_of_a_multipart_array_is_sent_as_its_own_part_in_order() {
         let items = MultipartValue::List(vec![
             MultipartValue::Text("a".to_string()),
             MultipartValue::Text("b".to_string()),
@@ -3666,6 +3607,21 @@ mod tests {
         ] {
             assert_eq!(media_type, mime_for_filename(name), "{name}");
         }
+        for (name, media_type) in [
+            ("data.json", "application/json"),
+            ("file", "application/octet-stream"),
+        ] {
+            let fields = [(
+                name.to_string(),
+                MultipartValue::File(BodySource::from_bytes(b"{}".to_vec())),
+            )];
+            let body = serialize_multipart_body(&fields, "B").unwrap();
+            let text = String::from_utf8_lossy(&body);
+            assert!(
+                text.contains(&format!("Content-Type: {media_type}\r\n")),
+                "{name}: {text}"
+            );
+        }
     }
 
     #[test]
@@ -3694,24 +3650,15 @@ mod tests {
             "got: {}",
             directive
         );
-    }
-
-    #[test]
-    fn primitive_multipart_parts_are_sent_as_plain_text_and_only_model_parts_are_sent_as_json() {
-        let fields = [
-            ("count".to_string(), MultipartValue::Text("3".to_string())),
-            (
-                "meta".to_string(),
-                MultipartValue::Json("{\"a\":1}".to_string()),
-            ),
-        ];
-        let body = serialize_multipart_body(&fields, "B").unwrap();
-        let text = String::from_utf8_lossy(&body);
-        assert!(text.contains("name=\"count\"\r\n\r\n3\r\n"), "{}", text);
+        let cjk = build_filename_directive("日本.pdf");
+        assert!(cjk.contains("filename*=UTF-8''"), "got: {}", cjk);
+        assert!(cjk.contains("%E6%97%A5%E6%9C%AC"), "got: {}", cjk);
+        assert!(cjk.starts_with("filename=\""), "got: {}", cjk);
+        let reserved = build_filename_directive("résumé+a&b.pdf");
         assert!(
-            text.contains("Content-Type: application/json\r\n"),
-            "{}",
-            text
+            reserved.ends_with("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"),
+            "got: {}",
+            reserved
         );
     }
 }

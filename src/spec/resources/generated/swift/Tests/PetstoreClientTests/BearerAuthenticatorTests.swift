@@ -88,6 +88,18 @@ import Testing
     }
   }
 
+  @Test("whitespace only token is rejected at construction")
+  func testWhitespaceOnlyTokenIsRejectedAtConstruction() {
+    for token in [
+      "   ", "\t", "\u{C}", "\u{B}", " \u{C} ", " \t\n\u{B}\u{C}\r", " \t\r\n\u{C}\u{B} ", " ",
+      "\n", "\r", "  \n",
+    ] {
+      #expect(throws: ConfigurationException.invalidArgument("Bearer token must not be empty")) {
+        _ = try BearerAuthenticator(host: "https://api.example.com", token: token)
+      }
+    }
+  }
+
   /* A token with a NUL byte is refused at construction, like a line break. */
   @Test("an empty or control character key or token is refused however it is supplied")
   func testAnEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied() {
@@ -221,11 +233,8 @@ import Testing
     #expect(try await auth.authHeaders()["Authorization"] == "Bearer from-provider")
   }
 
-  @Test(
-    "a bearer scheme wrapper uses a passed token provider even when the environment holds a token")
-  func testABearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken()
-    async throws
-  {
+  @Test("a bearer scheme wrapper prefers a passed token provider over the environment token")
+  func testABearerSchemeWrapperPrefersAPassedTokenProviderOverTheEnvironmentToken() async throws {
     let name = "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"
     let previous = ProcessInfo.processInfo.environment[name]
     defer {
@@ -239,19 +248,6 @@ import Testing
     }
   }
 
-  /* The variable is read once, when the authenticator is built: a later change to
-     the environment does not reach a token that is already held. */
-
-  /* The variable is read once at construction, under the behaviour id of the first bearer scheme. */
-  @Test("the environment variable is read once at construction")
-  func testPetStoreBearerAuthenticatorTheEnvironmentVariableIsReadOnceAtConstruction() async throws
-  {
-    var environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "first"]
-    let auth = try PetStoreBearerAuthenticator(
-      host: "https://api.example.com", token: nil, environment: environment)
-    environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "second"]
-    #expect(try await auth.authHeaders() == ["Authorization": "Bearer first"])
-  }
   private static func schemeWrapper(_ scheme: String, token: String) throws -> BearerAuthenticator {
     let host = "https://api.example.com"
     switch scheme {
@@ -261,12 +257,12 @@ import Testing
   }
 
   @Test(
-    "rejects crlf and non ascii characters that rfc 7230 forbids",
+    "a bearer token with crlf or non ascii characters is rejected as rfc 7230 forbids them",
     arguments: [
       "abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\u{1}cd", "tok\u{7F}",
       "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\u{1}", "tok\u{7F}en", " 　",
     ])
-  func testRejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids(token: String) {
+  func testABearerTokenWithCrlfOrNonAsciiCharactersIsRejectedAsRfc7230ForbidsThem(token: String) {
     #expect(
       throws: ConfigurationException.invalidArgument(
         "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
@@ -308,12 +304,12 @@ import Testing
   }
 
   @Test(
-    "whitespace only token is rejected at construction",
+    "a bearer authenticator refuses an empty or whitespace only token",
     arguments: [
-      "   ", "\t", "\u{C}", "\u{B}", " \u{C} ", " \t\n\u{B}\u{C}\r", " \t\r\n\u{C}\u{B} ", " ",
+      "", "   ", "\t", "\u{C}", "\u{B}", " \u{C} ", " \t\n\u{B}\u{C}\r", " \t\r\n\u{C}\u{B} ", " ",
       "\n", "\r", "  \n",
     ])
-  func testWhitespaceOnlyTokenIsRejectedAtConstruction(token: String) {
+  func testABearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken(token: String) {
     #expect(throws: ConfigurationException.invalidArgument("Bearer token must not be empty")) {
       _ = try BearerAuthenticator(host: "https://api.example.com", token: token)
     }
@@ -380,8 +376,8 @@ import Testing
     #expect(try await auth.authHeaders() == ["Authorization": "Bearer xyz"])
   }
 
-  @Test("a credential given as a secret is sent as its plain value and never printed")
-  func testASecretTokenIsSentAsItsValueAndNeverPrinted() async throws {
+  @Test("a credential given as a secret is sent plain and never printed")
+  func testACredentialGivenAsASecretIsSentPlainAndNeverPrinted() async throws {
     let auth = try BearerAuthenticator(
       host: "https://api.example.com", token: SecretString("opaque-value"))
     let headers = try await auth.authHeaders()

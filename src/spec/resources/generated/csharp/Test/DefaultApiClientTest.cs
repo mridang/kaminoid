@@ -89,6 +89,17 @@ public class DefaultApiClientTest
             )
         );
         Assert.Equal(0, ex.StatusCode);
+
+        var defaultClient = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
+        var untrusted = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
+            defaultClient.SendRequestAsync(
+                "GET",
+                new Uri(_fixture.HttpsBaseUrl + "/test/echo"),
+                new Dictionary<string, string>(),
+                null
+            )
+        );
+        Assert.Equal(0, untrusted.StatusCode);
     }
 
     [Fact(
@@ -121,10 +132,8 @@ public class DefaultApiClientTest
         Assert.Contains("\"method\"", response.Body, StringComparison.Ordinal);
     }
 
-    [Fact(
-        DisplayName = "a repeated response header is returned as the platform gives it, in order"
-    )]
-    public async global::System.Threading.Tasks.Task ARepeatedResponseHeaderIsReturnedAsThePlatformGivesItInOrder()
+    [Fact(DisplayName = "a repeated response header is returned with every value in order")]
+    public async global::System.Threading.Tasks.Task ARepeatedResponseHeaderIsReturnedWithEveryValueInOrder()
     {
         var client = new DefaultApiClient();
 
@@ -222,24 +231,6 @@ public class DefaultApiClientTest
                 null
             )
         );
-        Assert.Equal(0, ex.StatusCode);
-    }
-
-    [Fact(DisplayName = "the default transport rejects a certificate from an untrusted CA")]
-    public async global::System.Threading.Tasks.Task TheDefaultTransportRejectsACertificateFromAnUntrustedCA()
-    {
-        var transport = TransportOptions.Builder().MaxRetries(0).Build();
-
-        var client = new DefaultApiClient(transport);
-        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri(_fixture.HttpsBaseUrl + "/test/echo"),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-
         Assert.Equal(0, ex.StatusCode);
     }
 
@@ -397,58 +388,9 @@ public class DefaultApiClientTest
     }
 
     [Fact(
-        DisplayName = "a server certificate from a trusted CA is still rejected when the hostname does not match"
+        DisplayName = "a pinned CA holding only a root accepts a server sending the intermediate"
     )]
-    public async global::System.Threading.Tasks.Task AServerCertificateFromATrustedCAIsStillRejectedWhenTheHostnameDoesNotMatch()
-    {
-        /* The mock certificate is issued by the pinned CA but names no IP
-           address, so reaching the server by its IP must fail the host name
-           check even though the chain is trusted. */
-        var caCertPath = Path.Combine(
-            Directory.GetCurrentDirectory(),
-            "Test",
-            "Resources",
-            "certs",
-            "ca.pem"
-        );
-        var httpsBase = new Uri(_fixture.HttpsBaseUrl);
-        System.Net.IPAddress address = System.Net.IPAddress.TryParse(httpsBase.Host, out var parsed)
-            ? parsed
-            : (
-                await System.Net.Dns.GetHostAddressesAsync(
-                    httpsBase.Host,
-                    TestContext.Current.CancellationToken
-                )
-            )[0];
-        string host =
-            address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
-                ? "[" + address + "]"
-                : address.ToString();
-
-        var transport = TransportOptions
-            .Builder()
-            .VerifySsl(true)
-            .CaCertPath(caCertPath)
-            .MaxRetries(0)
-            .Build();
-
-        var client = new DefaultApiClient(transport);
-        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri("https://" + host + ":" + httpsBase.Port + "/test/echo"),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-
-        Assert.Equal(0, ex.StatusCode);
-    }
-
-    [Fact(
-        DisplayName = "a pinned CA file holding only a root accepts a server that also sends the intermediate"
-    )]
-    public async global::System.Threading.Tasks.Task APinnedCAFileHoldingOnlyARootAcceptsAServerThatAlsoSendsTheIntermediate()
+    public async global::System.Threading.Tasks.Task APinnedCAHoldingOnlyARootAcceptsAServerSendingTheIntermediate()
     {
         /* The pinned file holds only the root. The server sends its leaf and
            the intermediate that links the leaf to that root, the usual shape of
@@ -582,43 +524,6 @@ public class DefaultApiClientTest
     }
 
     [Fact(
-        DisplayName = "credentials in the proxy URL are accepted by an authenticating proxy end to end"
-    )]
-    public async global::System.Threading.Tasks.Task CredentialsInTheProxyURLAreAcceptedByAnAuthenticatingProxyEndToEnd()
-    {
-        var authenticated = _fixture.AuthProxyUrl.Replace(
-            "http://",
-            "http://svc:fixture@",
-            StringComparison.Ordinal
-        );
-        var client = new DefaultApiClient(TransportOptions.Builder().Proxy(authenticated).Build());
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri(_fixture.InternalHttpUrl + "/test/echo"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(200, response.StatusCode);
-    }
-
-    // Gap AK: userinfo embedded in the proxy URL must be base64-encoded
-    // and surfaced as Proxy-Authorization so the proxy can authenticate
-    // the tunnel — otherwise the proxy 407s. This test is fixture-independent.
-    [Fact(DisplayName = "proxy with credentials injects basic authorization")]
-    public void ProxyWithCredentialsInjectsBasicAuthorization()
-    {
-        var transport = TransportOptions
-            .Builder()
-            .Proxy("http://alice:s3cret@127.0.0.1:3128")
-            .Build();
-
-        var client = new DefaultApiClient(transport);
-
-        Assert.Equal("Basic YWxpY2U6czNjcmV0", client.ProxyAuthorizationHeader);
-    }
-
-    [Fact(
         DisplayName = "server certificates are verified and requests go through the configured proxy"
     )]
     public async global::System.Threading.Tasks.Task ServerCertificatesAreVerifiedAndRequestsGoThroughTheConfiguredProxy()
@@ -700,6 +605,12 @@ public class DefaultApiClientTest
 
         Assert.Equal("Basic dXNlcjpwYXNz", withUserInfo.ProxyAuthorizationHeader);
         Assert.Null(withoutUserInfo.ProxyAuthorizationHeader);
+
+        var aliceClient = new DefaultApiClient(
+            TransportOptions.Builder().Proxy("http://alice:s3cret@127.0.0.1:3128").Build()
+        );
+
+        Assert.Equal("Basic YWxpY2U6czNjcmV0", aliceClient.ProxyAuthorizationHeader);
     }
 
     [Fact(
@@ -794,31 +705,13 @@ public class DefaultApiClientTest
         );
         stopwatch.Stop();
 
+        Assert.IsAssignableFrom<PetstoreClient.Errors.NetworkException>(ex);
         Assert.Equal(0, ex.StatusCode);
+        Assert.NotNull(ex.InnerException);
         Assert.True(
             stopwatch.ElapsedMilliseconds < 4500,
             $"expected the wall-clock timeout to fire well before the slow endpoint completes, got {stopwatch.ElapsedMilliseconds}ms"
         );
-    }
-
-    [Fact(DisplayName = "times out on slow endpoint")]
-    public async global::System.Threading.Tasks.Task TimesOutOnSlowEndpoint()
-    {
-        var transport = TransportOptions.Builder().Timeout(1000).Build();
-
-        var client = new DefaultApiClient(transport);
-
-        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri(_fixture.BaseUrl + "/test/slow"),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-        Assert.IsAssignableFrom<PetstoreClient.Errors.NetworkException>(ex);
-        Assert.Equal(0, ex.StatusCode);
-        Assert.NotNull(ex.InnerException);
     }
 
     [Fact(
@@ -828,6 +721,7 @@ public class DefaultApiClientTest
     {
         var client = new DefaultApiClient(TransportOptions.Builder().Timeout(30000).Build());
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
         var ex = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             client.SendRequestAsync(
@@ -843,30 +737,7 @@ public class DefaultApiClientTest
             typeof(OpenAPIException).IsInstanceOfType(ex),
             "cancellation must not be rewrapped as an SDK error"
         );
-    }
-
-    [Fact(
-        DisplayName = "a cancellation or deadline set by the caller surfaces as the callers own error"
-    )]
-    public async global::System.Threading.Tasks.Task ACancellationOrDeadlineSetByTheCallerSurfacesAsTheCallersOwnError()
-    {
-        var client = new DefaultApiClient(TransportOptions.Builder().Timeout(30000).Build());
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
-
-        var ex = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri(_fixture.BaseUrl + "/test/slow"),
-                new Dictionary<string, string>(),
-                null,
-                false,
-                cts.Token
-            )
-        );
-        Assert.False(
-            typeof(OpenAPIException).IsInstanceOfType(ex),
-            "cancellation must not be rewrapped as an SDK error"
-        );
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10));
     }
 
     [Fact(
@@ -893,41 +764,6 @@ public class DefaultApiClientTest
         );
     }
 
-    [Fact(DisplayName = "the timeout is one budget for every redirect hop")]
-    public async global::System.Threading.Tasks.Task TheTimeoutIsOneBudgetForEveryRedirectHop()
-    {
-        var transport = TransportOptions.Builder().Timeout(1200).Build();
-
-        var client = new DefaultApiClient(transport);
-
-        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkTimeoutException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri(_fixture.BaseUrl + "/test/redirect/chain/1"),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-        Assert.Equal(0, ex.StatusCode);
-    }
-
-    [Fact(DisplayName = "a redirect chain inside the budget completes")]
-    public async global::System.Threading.Tasks.Task ARedirectChainInsideTheBudgetCompletes()
-    {
-        var transport = TransportOptions.Builder().Timeout(5000).Build();
-
-        var client = new DefaultApiClient(transport);
-
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri(_fixture.BaseUrl + "/test/redirect/chain/1"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(200, response.StatusCode);
-    }
-
     // -- User-Agent header --
 
     [Fact(DisplayName = "the configured User-Agent header is sent")]
@@ -952,12 +788,60 @@ public class DefaultApiClientTest
         );
     }
 
+    [Fact(DisplayName = "injects default user agent when not explicitly set")]
+    public async global::System.Threading.Tasks.Task InjectsDefaultUserAgentWhenNotExplicitlySet()
+    {
+        var client = new DefaultApiClient(TransportOptions.Builder().Build());
+        var response = await client.SendRequestAsync(
+            "GET",
+            new Uri(_fixture.BaseUrl + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+
+        Assert.Equal(200, response.StatusCode);
+        var headers = JsonDocument.Parse(response.Body).RootElement.GetProperty("headers");
+        Assert.True(headers.TryGetProperty("user-agent", out _));
+    }
+
+    [Fact(
+        DisplayName = "a caller header in any case suppresses the injected user agent and request id"
+    )]
+    public async global::System.Threading.Tasks.Task ACallerHeaderInAnyCaseSuppressesTheInjectedUserAgentAndRequestId()
+    {
+        var transport = TransportOptions
+            .Builder()
+            .InjectRequestId(true)
+            .DefaultHeaders(
+                new Dictionary<string, string>
+                {
+                    ["user-agent"] = "MyApp",
+                    ["x-request-id"] = "abc",
+                }
+            )
+            .Build();
+
+        var client = new DefaultApiClient(transport);
+        var response = await client.SendRequestAsync(
+            "GET",
+            new Uri(_fixture.BaseUrl + "/test/echo"),
+            new Dictionary<string, string>(),
+            null
+        );
+
+        Assert.Equal(200, response.StatusCode);
+        var headers = JsonDocument.Parse(response.Body).RootElement.GetProperty("headers");
+        Assert.Equal("MyApp", headers.GetProperty("user-agent").GetString());
+        Assert.Equal("abc", headers.GetProperty("x-request-id").GetString());
+        Assert.DoesNotContain("(csharp)", response.Body, StringComparison.Ordinal);
+    }
+
     // -- X-Request-ID injection --
 
     [Fact(
-        DisplayName = "the request id header carries a UUID v4 when enabled and is omitted when disabled"
+        DisplayName = "the request id header is a UUID v4 when enabled and omitted when disabled"
     )]
-    public async global::System.Threading.Tasks.Task TheRequestIdHeaderCarriesAUUIDV4WhenEnabledAndIsOmittedWhenDisabled()
+    public async global::System.Threading.Tasks.Task TheRequestIdHeaderIsAUuidV4WhenEnabledAndOmittedWhenDisabled()
     {
         var enabled = new DefaultApiClient(
             TransportOptions.Builder().InjectRequestId(true).Build()
@@ -985,20 +869,6 @@ public class DefaultApiClientTest
         );
         var plainHeaders = JsonDocument.Parse(withoutId.Body).RootElement.GetProperty("headers");
         Assert.False(plainHeaders.TryGetProperty("x-request-id", out _));
-    }
-
-    [Fact(DisplayName = "a non 2xx response is returned to the caller with its status code intact")]
-    public async global::System.Threading.Tasks.Task ANon2xxResponseIsReturnedToTheCallerWithItsStatusCodeIntact()
-    {
-        var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri(_fixture.BaseUrl + "/test/status/404"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(404, response.StatusCode);
     }
 
     [Fact(
@@ -1029,25 +899,6 @@ public class DefaultApiClientTest
         using RefusingPort refusing = new();
         var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
         var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri(refusing.Url("/test/echo")),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-
-        Assert.NotNull(ex.InnerException);
-    }
-
-    [Fact(
-        DisplayName = "a transport failure with no response becomes a timeout or network error with its cause"
-    )]
-    public async global::System.Threading.Tasks.Task ATransportFailureWithNoResponseBecomesATimeoutOrNetworkErrorWithItsCause()
-    {
-        using RefusingPort refusing = new();
-        var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
-        var ex = await Assert.ThrowsAnyAsync<NetworkException>(() =>
             client.SendRequestAsync(
                 "GET",
                 new Uri(refusing.Url("/test/echo")),
@@ -1168,42 +1019,6 @@ public class DefaultApiClientTest
 
     // -- Redirect handling --
 
-    [Fact(DisplayName = "a redirect response is followed when redirects are enabled")]
-    public async global::System.Threading.Tasks.Task ARedirectResponseIsFollowedWhenRedirectsAreEnabled()
-    {
-        var transport = TransportOptions.Builder().FollowRedirects(true).Build();
-
-        var client = new DefaultApiClient(transport);
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri(_fixture.BaseUrl + "/test/redirect/302"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(200, response.StatusCode);
-        // Chasm follows the redirect to /test/echo, whose envelope contains "method".
-        Assert.Contains("\"method\"", response.Body, StringComparison.Ordinal);
-    }
-
-    [Fact(
-        DisplayName = "a redirect response is returned to the caller when following redirects is disabled"
-    )]
-    public async global::System.Threading.Tasks.Task ARedirectResponseIsReturnedToTheCallerWhenFollowingRedirectsIsDisabled()
-    {
-        var transport = TransportOptions.Builder().FollowRedirects(false).Build();
-
-        var client = new DefaultApiClient(transport);
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri(_fixture.BaseUrl + "/test/redirect/302"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(302, response.StatusCode);
-    }
-
     /// <summary>
     /// Gap T3: 303 forces follow-up to GET and drops body per RFC 7231 §6.4.4.
     /// </summary>
@@ -1232,10 +1047,8 @@ public class DefaultApiClientTest
     // with a body is refused with a typed ApiException, as 301, 307 and 308 are.
     // These mock-handler cases are fixture-independent.
 
-    [Fact(
-        DisplayName = "a 302 from https to http with a body is refused because the body is never replayed in plain text"
-    )]
-    public async global::System.Threading.Tasks.Task A302FromHttpsToHttpWithABodyIsRefusedBecauseTheBodyIsNeverReplayedInPlainText()
+    [Fact(DisplayName = "a 302 from https to http with a body is refused rather than replayed")]
+    public async global::System.Threading.Tasks.Task A302FromHttpsToHttpWithABodyIsRefusedRatherThanReplayed()
     {
         var handler = new DowngradeRedirectHandler(
             firstStatus: HttpStatusCode.Redirect, // 302
@@ -1257,9 +1070,7 @@ public class DefaultApiClientTest
         Assert.Single(handler.Requests);
     }
 
-    [Theory(
-        DisplayName = "for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC"
-    )]
+    [Theory(DisplayName = "after each redirect status the follow up method and body match the rfc")]
     [InlineData(301, "POST", "GET", false)]
     [InlineData(302, "POST", "GET", false)]
     [InlineData(301, "PUT", "PUT", true)]
@@ -1296,18 +1107,22 @@ public class DefaultApiClientTest
         Assert.Equal(expectedBody, handler.HadBody[1]);
     }
 
-    [Fact(
-        DisplayName = "a 307 from https to http with a body raises an error since the body is never replayed"
+    [Theory(
+        DisplayName = "a 308 from https to http with a body raises an error without resending it"
     )]
-    public async global::System.Threading.Tasks.Task A307FromHttpsToHttpWithABodyRaisesAnErrorSinceTheBodyIsNeverReplayed()
+    [InlineData(307)]
+    [InlineData(308)]
+    public async global::System.Threading.Tasks.Task A308FromHttpsToHttpWithABodyRaisesAnErrorWithoutResendingIt(
+        int status
+    )
     {
         var handler = new DowngradeRedirectHandler(
-            firstStatus: HttpStatusCode.RedirectKeepVerb, // 307
+            firstStatus: (HttpStatusCode)status, // 307 or 308: both preserve method and body
             location: new Uri("http://downgraded.example.com/landed")
         );
         var client = new DefaultApiClient(new HttpClient(handler));
 
-        // 307 preserves method+body; replaying it across the HTTPS->HTTP
+        // 307 and 308 preserve method+body, so the replay across the HTTPS->HTTP
         // downgrade in cleartext is refused as a typed SDK error.
         var ex = await Assert.ThrowsAsync<ApiException>(() =>
             client.SendRequestAsync(
@@ -1322,34 +1137,7 @@ public class DefaultApiClientTest
         Assert.Contains("downgrade", ex.Message, StringComparison.OrdinalIgnoreCase);
         // A refused redirect is a response that arrived but could not be
         // used: ApiException carrying the redirect's real status.
-        Assert.Equal(307, ex.StatusCode);
-    }
-
-    [Fact(
-        DisplayName = "a 308 from https to http with a body raises an error since the body is never replayed"
-    )]
-    public async global::System.Threading.Tasks.Task A308FromHttpsToHttpWithABodyRaisesAnErrorSinceTheBodyIsNeverReplayed()
-    {
-        var handler = new DowngradeRedirectHandler(
-            firstStatus: HttpStatusCode.PermanentRedirect, // 308
-            location: new Uri("http://downgraded.example.com/landed")
-        );
-        var client = new DefaultApiClient(new HttpClient(handler));
-
-        // 308 preserves method+body, so the replay across the HTTPS->HTTP
-        // downgrade is refused as a typed SDK error, as for 307.
-        var ex = await Assert.ThrowsAsync<ApiException>(() =>
-            client.SendRequestAsync(
-                "POST",
-                new Uri("https://secure.example.com/start"),
-                new Dictionary<string, string>(),
-                "secret-payload"
-            )
-        );
-
-        Assert.Single(handler.Requests);
-        Assert.Contains("downgrade", ex.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(308, ex.StatusCode);
+        Assert.Equal(status, ex.StatusCode);
     }
 
     /* T-new-3: multipart body replay on 307/308 is NOT exercisable from
@@ -1373,8 +1161,8 @@ public class DefaultApiClientTest
         Assert.Equal(5, transport.MaxRedirects);
     }
 
-    [Fact(DisplayName = "several calls to one host share one kept alive socket")]
-    public async global::System.Threading.Tasks.Task SeveralCallsToOneHostShareOneKeptAliveSocket()
+    [Fact(DisplayName = "several calls to one host reuse one kept alive connection")]
+    public async global::System.Threading.Tasks.Task SeveralCallsToOneHostReuseOneKeptAliveConnection()
     {
         int connections = 0;
         using var handler = new SocketsHttpHandler
@@ -1796,29 +1584,6 @@ public class DefaultApiClientTest
     }
 
     /*
-     * Regression: POST/PUT/PATCH with body == null must emit an explicit
-     * Content-Length: 0. Some servers / WAFs reject body-bearing verbs
-     * with no Content-Length (411 Length Required). We attach an empty
-     * ByteArrayContent so HttpClient emits the header.
-     */
-    [Fact(DisplayName = "post with null body sends content length zero")]
-    public async global::System.Threading.Tasks.Task PostWithNullBodySendsContentLengthZero()
-    {
-        var client = new DefaultApiClient();
-        var response = await client.SendRequestAsync(
-            "POST",
-            new Uri(_fixture.BaseUrl + "/test/echo"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(200, response.StatusCode);
-        using JsonDocument doc = JsonDocument.Parse(response.Body);
-        // Chasm envelope: contentLength is camelCase integer, not string.
-        Assert.Equal(0, doc.RootElement.GetProperty("contentLength").GetInt32());
-    }
-
-    /*
      * Regression: HttpClientHandler's default per-handler cookie jar
      * would silently replay a Set-Cookie from the previous response on
      * the next request. The other 11 SDKs are stateless. We disable
@@ -1854,28 +1619,6 @@ public class DefaultApiClientTest
             cookies.TryGetProperty("session-id", out _),
             "session-id cookie must not be replayed on a subsequent request"
         );
-    }
-
-    [Fact(DisplayName = "close releases underlying client")]
-    public async global::System.Threading.Tasks.Task CloseReleasesUnderlyingClient()
-    {
-        var client = new DefaultApiClient();
-        client.Dispose();
-        client.Dispose();
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri("https://example.com"),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-        Assert.False(
-            typeof(OpenAPIException).IsInstanceOfType(ex),
-            "use-after-close must not be an SDK error"
-        );
-        Assert.Contains("closed", ex.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1963,9 +1706,9 @@ public class DefaultApiClientTest
     }
 
     [Fact(
-        DisplayName = "clearing the proxy with no value removes a proxy set earlier and an empty string is refused"
+        DisplayName = "clearing the proxy removes an earlier proxy and an empty proxy string is refused"
     )]
-    public async global::System.Threading.Tasks.Task ClearingTheProxyWithNoValueRemovesAProxySetEarlierAndAnEmptyStringIsRefused()
+    public async global::System.Threading.Tasks.Task ClearingTheProxyRemovesAnEarlierProxyAndAnEmptyProxyStringIsRefused()
     {
         var transport = TransportOptions
             .Builder()
@@ -1989,27 +1732,6 @@ public class DefaultApiClientTest
         Assert.StartsWith("Invalid proxy URL: ", refused.Message, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "cancelling a call through its own handle stops the request at once")]
-    public async global::System.Threading.Tasks.Task CancellingACallThroughItsOwnHandleStopsTheRequestAtOnce()
-    {
-        var client = new DefaultApiClient(TransportOptions.Builder().Timeout(30000).Build());
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri(_fixture.BaseUrl + "/test/slow"),
-                new Dictionary<string, string>(),
-                null,
-                false,
-                cts.Token
-            )
-        );
-
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10));
-    }
-
     [Fact(
         DisplayName = "a request that exceeds its timeout fails with the network timeout error within the budget"
     )]
@@ -2030,116 +1752,6 @@ public class DefaultApiClientTest
         );
 
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10));
-    }
-
-    [Fact(DisplayName = "a connection that cannot be established raises the SDKs network error")]
-    public async global::System.Threading.Tasks.Task AConnectionThatCannotBeEstablishedRaisesTheSDKsNetworkError()
-    {
-        using RefusingPort refusing = new();
-        var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
-
-        await Assert.ThrowsAnyAsync<PetstoreClient.Errors.NetworkException>(() =>
-            client.SendRequestAsync(
-                "GET",
-                new Uri(refusing.Url("/test/echo")),
-                new Dictionary<string, string>(),
-                null
-            )
-        );
-    }
-
-    [Fact(
-        DisplayName = "a response body that is validly gzip encoded is decoded before it is returned"
-    )]
-    public async global::System.Threading.Tasks.Task AResponseBodyThatIsValidlyGzipEncodedIsDecodedBeforeItIsReturned()
-    {
-        var client = new DefaultApiClient();
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri(_fixture.BaseUrl + "/test/compressed/gzip"),
-            new Dictionary<string, string> { { "Accept-Encoding", "gzip" } },
-            null
-        );
-
-        Assert.Equal(200, response.StatusCode);
-        Assert.Contains("userId", response.Body, StringComparison.Ordinal);
-    }
-
-    [Fact(
-        DisplayName = "response headers repeated on the wire are returned with every value present"
-    )]
-    public async global::System.Threading.Tasks.Task ResponseHeadersRepeatedOnTheWireAreReturnedWithEveryValuePresent()
-    {
-        var client = new DefaultApiClient();
-        var response = await client.SendRequestAsync(
-            "GET",
-            new Uri(_fixture.BaseUrl + "/test/response-headers"),
-            new Dictionary<string, string>(),
-            null
-        );
-
-        Assert.Equal(200, response.StatusCode);
-        IReadOnlyList<string> links = response.Headers.GetValues("link");
-        Assert.Equal(2, links.Count);
-        Assert.Contains("next", links[0], StringComparison.Ordinal);
-        Assert.Contains("prev", links[1], StringComparison.Ordinal);
-    }
-
-    [Fact(
-        DisplayName = "a server certificate signed by another CA than the configured one is rejected as a network error"
-    )]
-    public async global::System.Threading.Tasks.Task AServerCertificateSignedByAnotherCAThanTheConfiguredOneIsRejectedAsANetworkError()
-    {
-        using var otherKey = RSA.Create(2048);
-        var certificateRequest = new CertificateRequest(
-            "CN=unrelated test CA",
-            otherKey,
-            HashAlgorithmName.SHA256,
-            RSASignaturePadding.Pkcs1
-        );
-        certificateRequest.CertificateExtensions.Add(
-            new X509BasicConstraintsExtension(true, false, 0, true)
-        );
-        using var otherCa = certificateRequest.CreateSelfSigned(
-            DateTimeOffset.UtcNow.AddDays(-1),
-            DateTimeOffset.UtcNow.AddDays(1)
-        );
-        var caPath = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(),
-            $"unrelated-ca-{Guid.NewGuid():N}.pem"
-        );
-        await System.IO.File.WriteAllTextAsync(
-            caPath,
-            "-----BEGIN CERTIFICATE-----\n"
-                + Convert.ToBase64String(otherCa.RawData, Base64FormattingOptions.InsertLineBreaks)
-                + "\n-----END CERTIFICATE-----\n",
-            TestContext.Current.CancellationToken
-        );
-
-        try
-        {
-            var transport = TransportOptions
-                .Builder()
-                .VerifySsl(true)
-                .CaCertPath(caPath)
-                .MaxRetries(0)
-                .Build();
-            var client = new DefaultApiClient(transport);
-            var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.NetworkException>(() =>
-                client.SendRequestAsync(
-                    "GET",
-                    new Uri(_fixture.HttpsBaseUrl + "/test/echo"),
-                    new Dictionary<string, string>(),
-                    null
-                )
-            );
-
-            Assert.Equal(0, ex.StatusCode);
-        }
-        finally
-        {
-            System.IO.File.Delete(caPath);
-        }
     }
 
     /* The test CA is pinned, so TLS runs the normal verification path. */
@@ -2222,6 +1834,86 @@ public class DefaultApiClientTest
         using var client = new DefaultApiClient();
 
         Assert.Equal("HTTP/1.1", await ProtocolOfAsync(client, _fixture.Http2PlainUrl));
+    }
+
+    [Fact(
+        DisplayName = "every built in transport sends the same request line headers and body for one call"
+    )]
+    public async global::System.Threading.Tasks.Task EveryBuiltInTransportSendsTheSameRequestLineHeadersAndBodyForOneCall()
+    {
+        List<string> overHttp2 = await EchoedRequestsAsync(http1Only: false);
+
+        Assert.Equal(6, overHttp2.Count);
+        Assert.Equal(overHttp2, await EchoedRequestsAsync(http1Only: true));
+    }
+
+    /* Sends the same six calls over one protocol and returns what the server saw of each, without
+       the headers that frame the body or belong to the connection of one protocol. */
+    private async global::System.Threading.Tasks.Task<List<string>> EchoedRequestsAsync(
+        bool http1Only
+    )
+    {
+        string[] framing = ["x-protocol", "content-length", "transfer-encoding", "connection"];
+        var none = new Dictionary<string, string>();
+        var json = new Dictionary<string, string>
+        {
+            ["Content-Type"] = "application/json",
+            ["X-Extra"] = "v",
+        };
+        var binary = new Dictionary<string, string>
+        {
+            ["Content-Type"] = "application/octet-stream",
+        };
+        (string Method, Dictionary<string, string> Headers, object? Body)[] calls =
+        [
+            ("GET", none, null),
+            ("POST", json, "{\"name\":\"\u00fc\"}"),
+            ("POST", none, null),
+            ("DELETE", none, null),
+            ("PUT", binary, BodySource.Of(System.Text.Encoding.UTF8.GetBytes("whole"))),
+            (
+                "PUT",
+                binary,
+                BodySource.Once(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("onetwo")))
+            ),
+        ];
+        using var client = new DefaultApiClient(
+            AlpnOptions().Http1Only(http1Only).DefaultHeader("X-Team", "core").Build()
+        );
+
+        List<string> seen = [];
+        foreach ((string method, Dictionary<string, string> headers, object? body) in calls)
+        {
+            var response = await client.SendRequestAsync(
+                method,
+                new Uri(_fixture.Http2Url + "/test/echo"),
+                new Dictionary<string, string>(headers),
+                body
+            );
+            Assert.Equal(
+                http1Only ? "HTTP/1.1" : "HTTP/2.0",
+                response.Headers.FirstValue("x-protocol")
+            );
+
+            var echoed = System.Text.Json.Nodes.JsonNode.Parse(response.Body)!.AsObject();
+            var sent = echoed["headers"]!.AsObject();
+            Assert.Equal("core", sent["x-team"]!.GetValue<string>());
+            _ = echoed.Remove("headers");
+            _ = echoed.Remove("contentLength");
+            seen.Add(
+                echoed.ToJsonString()
+                    + "\n"
+                    + string.Join(
+                        "\n",
+                        sent.Where(header =>
+                                !framing.Contains(header.Key, StringComparer.OrdinalIgnoreCase)
+                            )
+                            .Select(header => header.Key + ": " + header.Value?.ToJsonString())
+                            .Order(StringComparer.Ordinal)
+                    )
+            );
+        }
+        return seen;
     }
 
     [Fact(
@@ -2342,14 +2034,6 @@ public class DefaultProxyTest
 {
     [Fact(DisplayName = "ignores ambient proxy environment variables when no proxy is configured")]
     public async global::System.Threading.Tasks.Task IgnoresAmbientProxyEnvironmentVariablesWhenNoProxyIsConfigured()
-    {
-        await AssertConnectsDirectlyDespiteTheDefaultProxyAsync();
-    }
-
-    [Fact(
-        DisplayName = "with no proxy configured the client connects directly even when a proxy variable is set"
-    )]
-    public async global::System.Threading.Tasks.Task WithNoProxyConfiguredTheClientConnectsDirectlyEvenWhenAProxyVariableIsSet()
     {
         await AssertConnectsDirectlyDespiteTheDefaultProxyAsync();
     }

@@ -212,6 +212,27 @@ void main() {
     );
 
     test(
+      'a json lines stream asks the server for the json lines media type',
+      () async {
+        String? accept;
+        final serverUrl = await mount((request) {
+          accept = request.headers.value('Accept');
+          request.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType('application', 'x-ndjson')
+            ..write('{"id":1}\n')
+            ..close();
+        });
+        final api = _storeApiFor(serverUrl);
+
+        final items = await (await api.exportOrdersStream(null)).toList();
+
+        expect(items, hasLength(1));
+        expect(accept, equals('application/x-ndjson'));
+      },
+    );
+
+    test(
       'a binary success body beside a JSON one is the bytes member of the union',
       () async {
         var calls = 0;
@@ -484,6 +505,22 @@ void main() {
     );
 
     test(
+      'a request sent without options is sent once when the operation turns retries off',
+      () async {
+        var hits = 0;
+        final serverUrl = await unavailable(() => hits++);
+        await expectLater(
+          _storeApiFor(serverUrl).createAccount(
+            const Account(username: 'u', password: SecretString('p')),
+            null,
+          ),
+          throwsA(isA<ApiException>()),
+        );
+        expect(hits, equals(1));
+      },
+    );
+
+    test(
       'the shouldRetry of the per call options decides for that call only',
       () async {
         var hits = 0;
@@ -510,8 +547,10 @@ void main() {
       'test get order by tracking id puts the lowercase uuid in the path',
       () async {
         String? path;
+        String? session;
         final serverUrl = await mount((request) {
           path = request.uri.path;
+          session = request.uri.queryParameters['sessionId'];
           request.response
             ..statusCode = 200
             ..headers.contentType = ContentType.json
@@ -538,6 +577,7 @@ void main() {
             '/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f',
           ),
         );
+        expect(session, equals('1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'));
       },
     );
 
@@ -576,27 +616,24 @@ void main() {
       expect(contentType, isNull);
     });
 
-    test(
-      'a call with a null body and an order still sends the json body',
-      () async {
-        var body = '';
-        String? contentType;
-        final serverUrl = await mount((request) async {
-          body = await utf8.decoder.bind(request).join();
-          contentType = request.headers.value('content-type');
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1}')
-            ..close();
-        });
+    test('a call with an order sends the order as a json body', () async {
+      var body = '';
+      String? contentType;
+      final serverUrl = await mount((request) async {
+        body = await utf8.decoder.bind(request).join();
+        contentType = request.headers.value('content-type');
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{"id":1}')
+          ..close();
+      });
 
-        await _storeApiFor(serverUrl).placeOrder(Order(), null);
+      await _storeApiFor(serverUrl).placeOrder(Order(), null);
 
-        expect(contentType, startsWith('application/json'));
-        expect(jsonDecode(body), isA<Map<String, dynamic>>());
-      },
-    );
+      expect(contentType, startsWith('application/json'));
+      expect(jsonDecode(body), isA<Map<String, dynamic>>());
+    });
 
     test(
       'place order with http info returns the full result with its status code',
@@ -610,6 +647,16 @@ void main() {
         expect(result.rawBody, isNotEmpty);
       },
     );
+
+    test('a declared list header reads every line of a repeated header', () {
+      final headers = GetMemoResponseHeaders.from(
+        ResponseHeaders({
+          'X-LABELS': ['a, b', 'c'],
+        }),
+      );
+
+      expect(headers.xLabels, equals(['a', 'b', 'c']));
+    });
 
     test(
       'typed response headers read each declared header in its type leaving absent ones empty',
@@ -758,6 +805,37 @@ void main() {
     );
 
     test(
+      'a map operation that receives a bare JSON null body raises an API error',
+      () async {
+        final serverUrl = await mount((request) {
+          request.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('null')
+            ..close();
+        });
+
+        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+        final api = StoreApi(apiClient: DefaultApiClient(), config: config);
+
+        await expectLater(
+          api.getInventory(null),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.statusCode, 'statusCode', equals(200))
+                .having(
+                  (e) => e.message,
+                  'message',
+                  equals(
+                    'Expected a response body for getInventory but received none',
+                  ),
+                ),
+          ),
+        );
+      },
+    );
+
+    test(
       'an options object for an operation with no parameters accepts timeout headers and retries',
       () async {
         String? perCall;
@@ -787,17 +865,6 @@ void main() {
     );
 
     test(
-      'an operation with no parameters is called without any argument',
-      () async {
-        /* Every operation takes its options, so null stands for no argument at all. */
-        expect(
-          await _newStoreApiForIntegration().getInventory(null),
-          isA<Map<String, int>>(),
-        );
-      },
-    );
-
-    test(
       'a per call options object carries the call settings and no authenticator',
       () {
         const options = GetInventoryOptions(
@@ -814,28 +881,9 @@ void main() {
     );
 
     test(
-      'a null required argument is refused by name before the request is sent',
-      () {
-        final client = _RecordingApiClient();
-        final api = _recordingStoreApi(client);
-
-        expect(
-          () => (api as dynamic).createAccount(null, null),
-          throwsA(
-            isA<TypeError>().having(
-              (e) => e.toString(),
-              'message',
-              contains("'account'"),
-            ),
-          ),
-        );
-        expect(client.urls, isEmpty);
-      },
-    );
-
-    test(
       'an operation with no parameters can be called with no argument and returns its result',
       () async {
+        /* Every operation takes its options, so null stands for no argument at all. */
         final serverUrl = await mount((request) {
           request.response
             ..statusCode = 200
@@ -849,6 +897,7 @@ void main() {
 
         final inventory = await api.getInventory(null);
 
+        expect(inventory, isA<Map<String, int>>());
         expect(inventory['available'], equals(3));
       },
     );
@@ -1011,7 +1060,7 @@ void main() {
      * element like a single primitive; a quoted number, a fractional for an
      * integer or a null raises the SDK SerializationException. */
     test(
-      'an array response with an element of the wrong type raises a serialization error',
+      'a response element of the wrong type raises a serialization error',
       () async {
         for (final bad in const [
           '{"available":"abc"}',
@@ -1294,7 +1343,7 @@ void main() {
     }
 
     test(
-      'a length counts code points so three astral characters are within a maximum of five characters',
+      'a string length counts code points so astral characters are within the maximum',
       () async {
         final client = _RecordingApiClient();
 
@@ -1317,7 +1366,15 @@ void main() {
     );
 
     test(
-      'an integer above two to the power fifty three keeps its exact value.',
+      'a nan is refused by a numeric bound before the request is sent',
+      () => expectRefusedByConstraint(
+        const Allowance(ratio: double.nan),
+        'ratio must be greater than 0',
+      ),
+    );
+
+    test(
+      'an integer bound above 2 to the power 53 is compared exactly',
       () => expectRefusedByConstraint(
         const Allowance(tier: AllowanceTier(serial: 18014398509481984)),
         'tier.serial must be less than or equal to 18014398509481983',
@@ -1355,28 +1412,60 @@ void main() {
       });
     }
 
+    test('the first item of a list is counted as index zero', () async {
+      await expectRefusedByConstraint(
+        const Allowance(parts: [AllowanceTier(level: -1)]),
+        'parts[0].level must be greater than or equal to 0',
+      );
+    });
+
+    test('a body within every constraint is sent', () async {
+      final client = _RecordingApiClient();
+      final api = _validatingStoreApi(client);
+
+      await api.submitAllowance(
+        const Allowance(
+          label: 'abc',
+          count: 10,
+          ratio: 0.5,
+          step: 15,
+          codes: ['a', 'b', 'c'],
+          limits: {'a': 1, 'b': 2},
+          tier: AllowanceTier(level: 0, name: 'abc'),
+          parts: [AllowanceTier(level: 1), AllowanceTier()],
+        ),
+        null,
+      );
+      await api.submitAllowance(const Allowance(tier: AllowanceTier()), null);
+
+      expect(client.methods, equals(['POST', 'POST']));
+    });
+
     test(
       'a body within every constraint is sent and null or absent values are not checked',
       () async {
         final client = _RecordingApiClient();
         final api = _validatingStoreApi(client);
+        const tier = AllowanceTier(level: 1, name: 'abc');
 
         await api.submitAllowance(
           const Allowance(
             label: 'abc',
-            count: 10,
+            count: 5,
             ratio: 0.5,
-            step: 15,
-            codes: ['a', 'b', 'c'],
-            limits: {'a': 1, 'b': 2},
-            tier: AllowanceTier(level: 0, name: 'abc'),
-            parts: [AllowanceTier(level: 1), AllowanceTier()],
+            step: 10,
+            codes: ['a'],
+            limits: {'a': 1},
+            tier: tier,
+            parts: [tier],
           ),
           null,
         );
-        await api.submitAllowance(const Allowance(tier: AllowanceTier()), null);
+        expect(client.methods, hasLength(1));
 
-        expect(client.methods, equals(['POST', 'POST']));
+        await api.submitAllowance(const Allowance(), null);
+        await api.submitAllowance(const Allowance(tier: AllowanceTier()), null);
+        expect(client.methods, hasLength(3));
       },
     );
   });

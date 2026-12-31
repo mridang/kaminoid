@@ -14,7 +14,7 @@ from {{packageName}}.api.options.list_pet_feed_options import ListPetFeedOptions
 from {{packageName}}.api.options.list_pet_next_url_options import ListPetNextUrlOptions
 from {{packageName}}.api.pet_api import PetApi
 from {{packageName}}.api.store_api import StoreApi
-from {{packageName}}.api_http_response import ApiHttpResponse, ResponseHeaders
+from {{packageName}}.api_http_response import ResponseHeaders
 from {{packageName}}.api_result import ApiResult
 from {{packageName}}.auth.authenticator import Authenticator
 from {{packageName}}.auth.bearer_authenticator import BearerAuthenticator
@@ -450,7 +450,7 @@ class TestPagedLists:
             await items.__anext__()
         assert len(server.seen) == 2
 
-    async def test_a_503_on_the_second_page_is_retried_under_the_retry_rules_and_iteration_continues(
+    async def test_a_503_on_the_second_page_is_retried_and_iteration_continues(
         self, raw_server: Any
     ) -> None:
         server = _PagedServer(

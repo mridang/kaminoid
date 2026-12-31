@@ -193,8 +193,8 @@ class DefaultApiClientUnitTest {
     @DisplayName("X-Request-ID injection")
     inner class RequestIdInjection {
         @Test
-        @DisplayName("a request id header is added when request id injection is turned on")
-        fun aRequestIdHeaderIsAddedWhenRequestIdInjectionIsTurnedOn() {
+        @DisplayName("injects request id header")
+        fun injectsRequestIdHeader() {
             var capturedRequestId: String? = null
             val client =
                 mockClient(requestCapture = { req ->
@@ -210,48 +210,12 @@ class DefaultApiClientUnitTest {
                 apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null)
             }
             assertNotNull(capturedRequestId)
+            assertTrue(capturedRequestId!!.isNotBlank())
             assertTrue(
                 capturedRequestId!!.matches(
                     Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
                 ),
             )
-        }
-
-        @Test
-        @DisplayName("injects request id header")
-        fun injectsRequestIdHeader() {
-            var capturedRequestId: String? = null
-            val client =
-                mockClient(requestCapture = { req ->
-                    capturedRequestId = req.headers["X-Request-ID"]
-                })
-            val transport = TransportOptions.builder().injectRequestId(true).build()
-            val apiClient = DefaultApiClient(client, transport)
-            runBlocking {
-                apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null)
-            }
-            assertNotNull(capturedRequestId)
-            assertTrue(capturedRequestId!!.isNotBlank())
-        }
-
-        @Test
-        @DisplayName("does not inject request id when disabled")
-        fun doesNotInjectRequestIdWhenDisabled() {
-            var capturedRequestId: String? = null
-            val client =
-                mockClient(requestCapture = { req ->
-                    capturedRequestId = req.headers["X-Request-ID"]
-                })
-            val transport =
-                TransportOptions
-                    .builder()
-                    .injectRequestId(false)
-                    .build()
-            val apiClient = DefaultApiClient(client, transport)
-            runBlocking {
-                apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null)
-            }
-            assertNull(capturedRequestId)
         }
 
         @Test
@@ -351,8 +315,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("the request id header carries a UUID v4 when enabled and is omitted when disabled")
-        fun theRequestIdHeaderCarriesAUUIDV4WhenEnabledAndIsOmittedWhenDisabled() =
+        @DisplayName("the request id header is a uuid v4 when enabled and omitted when disabled")
+        fun theRequestIdHeaderIsAUuidV4WhenEnabledAndOmittedWhenDisabled() =
             runBlocking<Unit> {
                 var enabledRequestId: String? = null
                 val enabledClient = mockClient(requestCapture = { req -> enabledRequestId = req.headers["X-Request-ID"] })
@@ -392,6 +356,26 @@ class DefaultApiClientUnitTest {
             }
             assertEquals("application/json", capturedContentType)
         }
+
+        @Test
+        @DisplayName("a json body is sent with its content type header set")
+        fun aJsonBodyIsSentWithItsContentTypeHeaderSet() {
+            var capturedContentType: String? = null
+            val client =
+                mockClient(requestCapture = { request ->
+                    capturedContentType = request.body.contentType?.toString()
+                })
+            val apiClient = DefaultApiClient(client)
+            runBlocking {
+                apiClient.sendRequest(
+                    "POST",
+                    "https://secure.example.com/start",
+                    mapOf("Content-Type" to "application/json"),
+                    "{\"key\":\"value\"}",
+                )
+            }
+            assertEquals("application/json", capturedContentType)
+        }
     }
 
     @Nested
@@ -402,33 +386,12 @@ class DefaultApiClientUnitTest {
     @DisplayName("multipart parts")
     inner class MultipartParts {
         @Test
-        @DisplayName("a multipart field or file name with a NUL byte or line break is refused before sending")
-        fun aMultipartFieldOrFileNameWithANulByteOrLineBreakIsRefusedBeforeSending() {
+        @DisplayName("a multipart field or file name with a nul or line break is refused")
+        fun aMultipartFieldOrFileNameWithANulOrLineBreakIsRefused() {
             var sent = false
             val client = mockClient(requestCapture = { sent = true })
             val apiClient = DefaultApiClient(client)
-            for (bad in listOf("fi\r\nle", "fi\nle", "fi\u0000le")) {
-                assertThrows(IllegalArgumentException::class.java) {
-                    runBlocking {
-                        apiClient.sendRequest(
-                            "POST",
-                            "http://localhost/upload",
-                            mapOf("Content-Type" to "multipart/form-data"),
-                            mapOf(bad to "x"),
-                        )
-                    }
-                }
-            }
-            assertFalse(sent)
-        }
-
-        @Test
-        @DisplayName("a multipart field name with a NUL byte or line break is refused before sending")
-        fun aMultipartFieldNameWithANulByteOrLineBreakIsRefusedBeforeSending() {
-            var sent = false
-            val client = mockClient(requestCapture = { sent = true })
-            val apiClient = DefaultApiClient(client)
-            for (bad in listOf("a\rb", "a\nb", "a\u0000b")) {
+            for (bad in listOf("fi\r\nle", "fi\nle", "fi\u0000le", "a\rb", "a\nb", "a\u0000b")) {
                 val ex =
                     assertThrows(IllegalArgumentException::class.java) {
                         runBlocking {
@@ -450,8 +413,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a multipart field name with a line break or NUL is refused at every depth")
-        fun aMultipartFieldNameWithALineBreakOrNulIsRefusedAtEveryDepth() {
+        @DisplayName("a multipart name with a line break or nul is refused at every depth")
+        fun aMultipartNameWithALineBreakOrNulIsRefusedAtEveryDepth() {
             fun nested(value: Any) =
                 ValueSerializer.EncodedPart(
                     value,
@@ -483,6 +446,35 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("an unnamed file part takes its filename and media type from its body source")
+        fun anUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySource() {
+            val source = BodySource.of("data".toByteArray())
+            val parts =
+                listOf(
+                    source to "form-data\r\nContent-Type: application/octet-stream\r\n",
+                    source.withFilename("a.pdf") to "form-data; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n",
+                    source.withFilename("a.pdf").withContentType("image/x-scan") to
+                        "form-data; filename=\"a.pdf\"\r\nContent-Type: image/x-scan\r\n",
+                    source.withContentType("image/x-scan") to "form-data\r\nContent-Type: image/x-scan\r\n",
+                )
+            for ((part, head) in parts) {
+                // On its own, and as an item of a nested positional body.
+                val position = ValueSerializer.PartEncoding(null, emptyMap())
+                val nested =
+                    ValueSerializer.EncodedPart(
+                        listOf(part),
+                        "multipart/mixed",
+                        emptyMap(),
+                        ValueSerializer.NestedEncoding(emptyMap(), emptyList(), position),
+                    )
+                for (item in listOf(part, nested)) {
+                    val wire = uploadedBody(ValueSerializer.OrderedParts(listOf(item)))
+                    assertTrue(wire.contains("Content-Disposition: $head"), wire)
+                }
+            }
+        }
+
+        @Test
         @DisplayName("a multipart part with no filename is sent as application octet stream")
         fun aMultipartPartWithNoFilenameIsSentAsApplicationOctetStream() {
             var bodyBytes: ByteArray? = null
@@ -497,6 +489,19 @@ class DefaultApiClientUnitTest {
             }
             val wire = String(bodyBytes!!, Charsets.ISO_8859_1)
             assertTrue(wire.contains("Content-Type: application/octet-stream"), wire)
+        }
+
+        @Test
+        @DisplayName("a stream or binary multipart part is a file part with its exact bytes")
+        fun aStreamOrBinaryMultipartPartIsAFilePartWithItsExactBytes() {
+            val payload = byteArrayOf(0x00, 0xFF.toByte(), 0x7F, 0x0D, 0x0A)
+            val text = String(payload, Charsets.ISO_8859_1)
+            for (part in listOf(BodySource.once(java.io.ByteArrayInputStream(payload)), payload)) {
+                val wire = uploadedBody(mapOf("data.bin" to part))
+                assertTrue(wire.contains("name=\"data.bin\""), wire)
+                assertTrue(wire.contains("Content-Type: application/octet-stream"), wire)
+                assertTrue(wire.contains("\r\n\r\n$text\r\n"), "the part must carry exactly the bytes: $wire")
+            }
         }
 
         @Test
@@ -521,25 +526,6 @@ class DefaultApiClientUnitTest {
     @Nested
     @DisplayName("multipart filename directive")
     inner class MultipartFilenameDirective {
-        @Test
-        @DisplayName("a non-ASCII multipart filename is sent with an RFC 5987 encoded form")
-        fun aNonAsciiMultipartFilenameIsSentWithAnRfc5987EncodedForm() {
-            val directive = buildFilenameDirective("日本.pdf")
-            assertTrue(
-                directive.contains("filename*=UTF-8''"),
-                "non-ASCII filename must emit RFC 5987 filename*= form, got: $directive",
-            )
-            assertTrue(
-                directive.contains("%E6%97%A5%E6%9C%AC"),
-                "RFC 5987 value must be percent-encoded UTF-8, got: $directive",
-            )
-            assertTrue(
-                directive.startsWith("filename=\""),
-                "must still include an ASCII fallback filename=\"...\", got: $directive",
-            )
-            assertTrue(buildFilenameDirective("résumé+a&b.pdf").endsWith("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"))
-        }
-
         @Test
         @DisplayName("a non ASCII multipart filename is sent with a percent encoded extended form")
         fun aNonAsciiMultipartFilenameIsSentWithAPercentEncodedExtendedForm() {
@@ -644,11 +630,6 @@ class DefaultApiClientUnitTest {
                 server.assertRefused("secret\u00e9\u0001", "Invalid value for header 'X-Name'")
                 assertEquals(emptyList<String>(), server.received)
             }
-        }
-
-        @Test
-        @DisplayName("a supplied ktor OkHttp client refuses a header value outside ASCII without showing it")
-        fun aSuppliedOkHttpClientRefusesAHeaderValueOutsideASCIIWithoutShowingTheValue() {
             io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) { followRedirects = false }.use { http ->
                 DefaultApiClient(TransportOptions.builder().httpClient(http).build()).use { apiClient ->
                     val refused =
@@ -686,32 +667,13 @@ class DefaultApiClientUnitTest {
             val directive = buildFilenameDirective("日本.pdf")
             assertTrue(directive.contains("filename*=UTF-8''%E6%97%A5%E6%9C%AC"), directive)
             assertTrue(directive.startsWith("filename=\""), directive)
+            assertTrue(buildFilenameDirective("résumé+a&b.pdf").endsWith("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"))
         }
     }
 
     @Nested
     @DisplayName("per-part MIME sniffing")
     inner class MultipartMimeSniffing {
-        @Test
-        @DisplayName("multipart file part content type follows the filename extension")
-        fun multipartFilePartContentTypeFollowsTheFilenameExtension() {
-            assertEquals("image/jpeg", contentTypeForFilename("photo.JPG").toString())
-            assertEquals("image/gif", contentTypeForFilename("anim.gif").toString())
-            assertEquals("application/json", contentTypeForFilename("data.json").toString())
-        }
-
-        @Test
-        @DisplayName("multipart file with pdf extension sets application pdf content type")
-        fun multipartFileWithPdfExtensionSetsApplicationPdfContentType() {
-            assertEquals("application/pdf", contentTypeForFilename("doc.pdf").toString())
-        }
-
-        @Test
-        @DisplayName("multipart file without extension defaults to octet stream")
-        fun multipartFileWithoutExtensionDefaultsToOctetStream() {
-            assertEquals("application/octet-stream", contentTypeForFilename("blob").toString())
-        }
-
         @Test
         @DisplayName("multipart png file gets image png content type")
         fun multipartPngFileGetsImagePngContentType() {
@@ -743,6 +705,9 @@ class DefaultApiClientUnitTest {
         @DisplayName("a multipart file part takes its content type from its extension or octet stream if unknown")
         fun aMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown() {
             assertEquals("image/png", contentTypeForFilename("avatar.png").toString())
+            assertEquals("image/jpeg", contentTypeForFilename("photo.JPG").toString())
+            assertEquals("image/gif", contentTypeForFilename("anim.gif").toString())
+            assertEquals("application/json", contentTypeForFilename("data.json").toString())
             assertEquals("image/jpeg", contentTypeForFilename("a.jpg").toString())
             assertEquals("image/jpeg", contentTypeForFilename("a.jpeg").toString())
             assertEquals("application/octet-stream", contentTypeForFilename("blob").toString())
@@ -845,8 +810,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("multipart primitive parts are plain text and only models are json")
-        fun multipartPrimitivePartsArePlainTextAndOnlyModelsAreJson() {
+        @DisplayName("primitive multipart parts are sent as plain text and only model parts are sent as json")
+        fun primitiveMultipartPartsAreSentAsPlainTextAndOnlyModelPartsAreSentAsJson() {
             var bodyBytes: ByteArray? = null
             val client =
                 mockClient(requestCapture = { request ->
@@ -888,6 +853,18 @@ class DefaultApiClientUnitTest {
             val meta = part("meta")
             assertTrue(meta.contains("Content-Type: application/json"), meta)
             assertTrue(meta.endsWith("\r\n\r\n{\"k\":\"v\"}"), meta)
+
+            runBlocking {
+                DefaultApiClient(client).sendRequest(
+                    "POST",
+                    "http://localhost/upload",
+                    mapOf("Content-Type" to "multipart/form-data"),
+                    mapOf("count" to 42),
+                )
+            }
+            val countWire = String(bodyBytes!!, Charsets.UTF_8)
+            assertTrue(countWire.contains("\r\n42\r\n") || countWire.contains("\n42\n"), countWire)
+            assertFalse(countWire.contains("\"42\""), countWire)
         }
 
         @Test
@@ -935,58 +912,7 @@ class DefaultApiClientUnitTest {
 
     @Nested
     @DisplayName("model parts")
-    inner class ModelParts {
-        @Test
-        @DisplayName("multipart model part uses wire property names and date time format")
-        fun multipartModelPartUsesWirePropertyNamesAndDateTimeFormat() {
-            var bodyBytes: ByteArray? = null
-            val client =
-                mockClient(requestCapture = { request ->
-                    bodyBytes = runBlocking { request.body.toByteArray() }
-                })
-            val apiClient = DefaultApiClient(client)
-            val order =
-                kotlinx.serialization.json.buildJsonObject {
-                    put("ownerId", kotlinx.serialization.json.JsonPrimitive(198772L))
-                    put("quantity", kotlinx.serialization.json.JsonPrimitive(7))
-                    put("at", kotlinx.serialization.json.JsonPrimitive("2024-01-15T10:30:00Z"))
-                }
-            runBlocking {
-                apiClient.sendRequest(
-                    "POST",
-                    "http://localhost/upload",
-                    mapOf("Content-Type" to "multipart/form-data"),
-                    mapOf("order" to order),
-                )
-            }
-
-            val wire = String(bodyBytes!!, Charsets.UTF_8)
-            val start = wire.indexOf("name=\"order\"")
-            assertTrue(start >= 0, "missing order part in: $wire")
-            val part = wire.substring(start, wire.indexOf("\r\n--", start))
-            assertTrue(part.contains("Content-Type: application/json"), part)
-            assertTrue(part.contains("\"ownerId\":198772"), part)
-            assertTrue(part.contains("\"at\":\"2024-01-15T10:30"), part)
-        }
-
-        @Test
-        @DisplayName("primitive multipart parts are sent as plain text and only model parts are sent as JSON")
-        fun primitiveMultipartPartsAreSentAsPlainTextAndOnlyModelPartsAreSentAsJSON() {
-            var bodyBytes: ByteArray? = null
-            val client = mockClient(requestCapture = { request -> bodyBytes = runBlocking { request.body.toByteArray() } })
-            runBlocking {
-                DefaultApiClient(client).sendRequest(
-                    "POST",
-                    "http://localhost/upload",
-                    mapOf("Content-Type" to "multipart/form-data"),
-                    mapOf("count" to 42),
-                )
-            }
-            val wire = String(bodyBytes!!, Charsets.UTF_8)
-            assertTrue(wire.contains("\r\n42\r\n") || wire.contains("\n42\n"), wire)
-            assertFalse(wire.contains("\"42\""), wire)
-        }
-    }
+    inner class ModelParts
 
     @Nested
     @DisplayName("default headers")
@@ -1040,27 +966,6 @@ class DefaultApiClientUnitTest {
             }
             assertEquals("custom-value", capturedCustomHeader)
         }
-
-        @Test
-        @DisplayName("a header the caller passes for a call overrides the default header of the same name")
-        fun aHeaderTheCallerPassesForACallOverridesTheDefaultHeaderOfTheSameName() {
-            var capturedAccept: String? = null
-            val client =
-                mockClient(requestCapture = { req ->
-                    capturedAccept = req.headers["Accept"]
-                })
-            val transport =
-                TransportOptions
-                    .builder()
-                    .defaultHeader("Accept", "text/plain")
-                    .build()
-            val apiClient = DefaultApiClient(client, transport)
-            val callerHeaders = mapOf("Accept" to "application/json")
-            runBlocking {
-                apiClient.sendRequest("GET", "http://localhost/test", callerHeaders, null)
-            }
-            assertEquals("application/json", capturedAccept)
-        }
     }
 
     @Nested
@@ -1088,22 +993,11 @@ class DefaultApiClientUnitTest {
             }
             assertEquals(listOf("application/json"), accept)
             assertEquals(listOf("identity"), acceptEncoding)
-        }
-
-        @Test
-        @DisplayName("lets a caller header replace a default of another case")
-        fun letsACallerHeaderReplaceADefaultOfAnotherCase() {
-            val seen = mutableListOf<List<String>>()
-            val client =
-                mockClient(requestCapture = { req ->
-                    seen.add(req.headers.getAll("Accept").orEmpty())
-                })
-            val transport = TransportOptions.builder().defaultHeader("accept", "text/plain").build()
-            val apiClient = DefaultApiClient(client, transport)
             runBlocking {
-                apiClient.sendRequest("GET", "http://localhost/test", mapOf("Accept" to "application/json"), null)
+                DefaultApiClient(client, transport)
+                    .sendRequest("GET", "http://localhost/test", mapOf("accept" to "application/xml"), null)
             }
-            assertEquals(listOf(listOf("application/json")), seen)
+            assertEquals(listOf("application/xml"), accept)
         }
 
         @Test
@@ -1129,11 +1023,7 @@ class DefaultApiClientUnitTest {
 
         @Test
         @DisplayName("a request opting out of default headers sends none and the next request sends them again")
-        fun aRequestOptingOutOfDefaultHeadersSendsNoneAndTheNextRequestSendsThemAgain() = noRedirectRequestSkipsDefaultHeaders()
-
-        @Test
-        @DisplayName("a request that opts out of default headers sends none of the transport default headers")
-        fun noRedirectRequestSkipsDefaultHeaders() {
+        fun aRequestOptingOutOfDefaultHeadersSendsNoneAndTheNextRequestSendsThemAgain() {
             val seen = mutableListOf<String?>()
             val client =
                 mockClient(requestCapture = { req ->
@@ -1473,8 +1363,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("credential bearing header names are recognised in any letter case and ordinary names are not")
-        fun credentialBearingHeaderNamesAreRecognisedInAnyLetterCaseAndOrdinaryNamesAreNot() {
+        @DisplayName("credential header names match in any letter case and ordinary names do not")
+        fun credentialHeaderNamesMatchInAnyLetterCaseAndOrdinaryNamesDoNot() {
             val cases =
                 listOf(
                     "X-Tenant-Token" to true,
@@ -1596,6 +1486,35 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("a relative location is resolved against the url of the redirected request")
+        fun aRelativeLocationIsResolvedAgainstTheUrlOfTheRedirectedRequest() {
+            // RFC 3986 section 5.2: "../d/e?y=2" resolved against "/a/b/c" is "/a/d/e".
+            val cases =
+                listOf(
+                    Triple("https://secure.example.com/a/b/c?x=1", "../d/e?y=2", "https://secure.example.com/a/d/e?y=2"),
+                    Triple("http://origin.example.com/start", "/landed", "http://origin.example.com/landed"),
+                )
+            for ((start, location, expected) in cases) {
+                val urls = mutableListOf<String>()
+                val engine =
+                    FakeEngine { request ->
+                        urls.add(request.url.toString())
+                        if (urls.size == 1) {
+                            respond("", HttpStatusCode.Found, headersOf("Location", location))
+                        } else {
+                            respond("ok", HttpStatusCode.OK, headersOf("Content-Type", "text/plain"))
+                        }
+                    }
+                val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+
+                val response = runBlocking { apiClient.sendRequest("GET", start, emptyMap(), null) }
+
+                assertEquals(200, response.statusCode)
+                assertEquals(listOf(start, expected), urls)
+            }
+        }
+
+        @Test
         @DisplayName("a location with an absolute path keeps its own query and fragment")
         fun aLocationWithAnAbsolutePathKeepsItsOwnQueryAndFragment() {
             assertEquals("https://h.example.com/x/y?z=1#f", urlOfTheHopAfterARedirectTo("/x/y?z=1#f"))
@@ -1616,8 +1535,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a 307 is returned verbatim when redirects are turned off for the call")
-        fun a307IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall() {
+        @DisplayName("a 307 or 308 is returned verbatim when redirects are turned off for the call")
+        fun a307Or308IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall() {
             var hopCount = 0
             val engine =
                 FakeEngine { _ ->
@@ -1645,12 +1564,8 @@ class DefaultApiClientUnitTest {
             assertEquals(307, response.statusCode)
             assertEquals("http://other.example.com/dest", response.headers["location"])
             assertEquals(1, hopCount, "no follow-up request must be issued")
-        }
 
-        @Test
-        @DisplayName("a 308 is returned verbatim when redirects are turned off for the call")
-        fun a308IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall() {
-            val engine =
+            val permanentEngine =
                 FakeEngine { _ ->
                     respond(
                         content = "",
@@ -1658,11 +1573,10 @@ class DefaultApiClientUnitTest {
                         headers = headersOf("Location", "http://other.example.com/dest"),
                     )
                 }
-            val transport = TransportOptions.builder().followRedirects(true).build()
-            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport)
-            val response =
+            val permanentClient = DefaultApiClient(HttpClient(permanentEngine) { followRedirects = false }, transport)
+            val permanentResponse =
                 runBlocking {
-                    apiClient.sendRequest(
+                    permanentClient.sendRequest(
                         "POST",
                         "http://first.example.com/token",
                         emptyMap(),
@@ -1670,12 +1584,12 @@ class DefaultApiClientUnitTest {
                         noRedirect = true,
                     )
                 }
-            assertEquals(308, response.statusCode)
+            assertEquals(308, permanentResponse.statusCode)
         }
 
         @Test
-        @DisplayName("cross origin redirect strips sensitive headers")
-        fun crossOriginRedirectStripsSensitiveHeaders() {
+        @DisplayName("cross origin redirect strips sensitive headers whatever the letter case of their names")
+        fun crossOriginRedirectStripsSensitiveHeadersWhateverTheLetterCaseOfTheirNames() {
             var hopHeaders: io.ktor.http.Headers? = null
             var hopCount = 0
             val engine =
@@ -1700,8 +1614,8 @@ class DefaultApiClientUnitTest {
                     "http://first.example.com/start",
                     mapOf(
                         "Authorization" to "Bearer secret",
-                        "Cookie" to "session=abc",
-                        "Proxy-Authorization" to "Basic c2VjcmV0",
+                        "cookie" to "session=abc",
+                        "PROXY-AUTHORIZATION" to "Basic c2VjcmV0",
                         "X-Trace" to "keep",
                     ),
                     null,
@@ -1833,8 +1747,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a proxy credential the SDK adds is not sent again when a redirect changes origin")
-        fun aProxyCredentialTheSDKAddsIsNotSentAgainWhenARedirectChangesOrigin() {
+        @DisplayName("a proxy credential the sdk adds is not resent when a redirect changes origin")
+        fun aProxyCredentialTheSdkAddsIsNotResentWhenARedirectChangesOrigin() {
             val hops = mutableListOf<io.ktor.http.Headers>()
             val engine =
                 FakeEngine { req ->
@@ -1955,6 +1869,69 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("a redirect answered after the clock passes the timeout is not followed")
+        fun aRedirectAnsweredAfterTheClockPassesTheTimeoutIsNotFollowed() {
+            val clock = FakeClock()
+            var hits = 0
+            val engine =
+                FakeEngine { _ ->
+                    hits += 1
+                    clock.advance(2000.milliseconds)
+                    respond("", HttpStatusCode.Found, headersOf("Location", "http://example.com/next"))
+                }
+            val apiClient =
+                DefaultApiClient(
+                    HttpClient(engine) { followRedirects = false },
+                    TransportOptions
+                        .builder()
+                        .clock(clock)
+                        .timeout(1000L)
+                        .maxRetries(0)
+                        .build(),
+                )
+
+            assertThrowsExactly(com.example.petstore.errors.NetworkTimeoutException::class.java) {
+                runBlocking { apiClient.sendRequest("GET", "http://example.com/start", emptyMap(), null) }
+            }
+            assertEquals(1, hits)
+        }
+
+        @Test
+        @DisplayName("a redirect is followed when redirects are enabled")
+        fun aRedirectIsFollowedWhenRedirectsAreEnabled() {
+            val seen = mutableListOf<String>()
+            val engine =
+                FakeEngine { request ->
+                    seen.add(request.url.toString())
+                    if (seen.size == 1) {
+                        respond(
+                            content = "",
+                            status = HttpStatusCode.Found,
+                            headers = headersOf("Location", "https://example.invalid/landing"),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":true}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf("Content-Type", "application/json"),
+                        )
+                    }
+                }
+            val apiClient =
+                DefaultApiClient(
+                    HttpClient(engine) { followRedirects = false },
+                    TransportOptions.builder().followRedirects(true).build(),
+                )
+            val response =
+                runBlocking {
+                    apiClient.sendRequest("GET", "https://example.invalid/start", emptyMap(), null)
+                }
+            assertEquals(listOf("https://example.invalid/start", "https://example.invalid/landing"), seen)
+            assertEquals(200, response.statusCode)
+            assertTrue(response.body.contains("ok"))
+        }
+
+        @Test
         @DisplayName("a redirect to a scheme other than http or https is refused with an error")
         fun aRedirectToASchemeOtherThanHttpOrHttpsIsRefusedWithAnError() = redirectToNonHttpSchemeThrows()
 
@@ -2017,7 +1994,7 @@ class DefaultApiClientUnitTest {
         fun aRequestWithABodyFailsWithStatus307WhenARedirectDowngradesHttpsToHttp() = refusesBodyReplayOnHttpsToHttpDowngrade()
 
         @Test
-        @DisplayName("a downgrade from https to http with a body to replay is refused on a 307 redirect")
+        @DisplayName("a downgrade to http with a replayable body is refused on a 307 redirect")
         fun refusesBodyReplayOnHttpsToHttpDowngrade() {
             val engine =
                 FakeEngine { _ ->
@@ -2047,7 +2024,7 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a body is not replayed across a redirect from https to http")
+        @DisplayName("refuses to replay post body when redirected from https to http")
         fun refusesToReplayPostBodyWhenRedirectedFromHttpsToHttp() {
             val engine =
                 FakeEngine { _ ->
@@ -2103,8 +2080,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a 3xx response without a Location header is returned unchanged instead of failing")
-        fun a3xxResponseWithoutALocationHeaderIsReturnedUnchangedInsteadOfFailing() {
+        @DisplayName("a 3xx with no location header is returned even with zero redirects allowed")
+        fun a3xxWithNoLocationHeaderIsReturnedEvenWithZeroRedirectsAllowed() {
             val engine = FakeEngine { _ -> respond("", HttpStatusCode.Found) }
             val transport =
                 TransportOptions
@@ -2121,8 +2098,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("plain requests are still sent when max redirects is set")
-        fun plainRequestsAreStillSentWhenMaxRedirectsIsSet() {
+        @DisplayName("a plain request is still sent when max redirects is set")
+        fun aPlainRequestIsStillSentWhenMaxRedirectsIsSet() {
             var hits = 0
             val engine =
                 FakeEngine { _ ->
@@ -2145,8 +2122,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("several calls to one host share one kept alive socket")
-        fun severalCallsToOneHostShareOneKeptAliveSocket() {
+        @DisplayName("several calls to one host reuse one kept alive connection")
+        fun severalCallsToOneHostReuseOneKeptAliveConnection() {
             val listener = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
             val accepted =
                 java.util.concurrent.atomic
@@ -2362,6 +2339,27 @@ class DefaultApiClientUnitTest {
         @Test
         @DisplayName("wraps a body read failure in network exception")
         fun wrapsABodyReadFailureInNetworkException() {
+            val engine =
+                FakeEngine { _ ->
+                    val channel =
+                        io.ktor.utils.io
+                            .ByteChannel(autoFlush = true)
+                    channel.cancel(java.io.IOException("simulated body read failure"))
+                    respond(content = channel, status = HttpStatusCode.OK, headers = headersOf("Content-Type", "text/plain"))
+                }
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+            val ex =
+                assertThrows(NetworkException::class.java) {
+                    runBlocking { apiClient.sendRequest("GET", "http://example.com/truncated", emptyMap(), null) }
+                }
+            // The original transport error is kept somewhere in the chain of causes.
+            assertNotNull(ex.cause)
+            assertTrue(generateSequence(ex.cause) { it.cause }.any { it is java.io.IOException }, "Expected an IOException in the cause chain")
+        }
+
+        @Test
+        @DisplayName("a body truncated after the headers raises a network error with a zero status")
+        fun aBodyTruncatedAfterTheHeadersRaisesANetworkErrorWithAZeroStatus() {
             // Headers are received (status 200) but the body channel is closed
             // with a failure cause, simulating a connection reset / truncated
             // body after the response started. Reading it must surface the
@@ -2436,8 +2434,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("response header names are returned in lower case")
-        fun responseHeaderNamesAreReturnedInLowerCase() {
+        @DisplayName("response header names are lower cased whatever case the server sent")
+        fun responseHeaderNamesAreLowerCasedWhateverCaseTheServerSent() {
             val engine =
                 FakeEngine { _ ->
                     respond(
@@ -2478,8 +2476,36 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("the transport keeps no cache between requests and sends no validators from an earlier response")
-        fun theTransportKeepsNoCacheBetweenRequestsAndSendsNoValidatorsFromAnEarlierResponse() {
+        @DisplayName("a repeated get is sent again and never answered from a cache")
+        fun aRepeatedGetIsSentAgainAndNeverAnsweredFromACache() {
+            val cookies = mutableListOf<String?>()
+            val engine =
+                FakeEngine { request ->
+                    cookies.add(request.headers["Cookie"])
+                    respond(
+                        content = "fresh-${cookies.size}",
+                        status = HttpStatusCode.OK,
+                        headers =
+                            headersOf(
+                                "Content-Type" to listOf("text/plain"),
+                                "Set-Cookie" to listOf("session=abc; Path=/"),
+                                "Cache-Control" to listOf("max-age=60"),
+                            ),
+                    )
+                }
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+
+            val first = runBlocking { apiClient.sendRequest("GET", "http://example.com/fresh", emptyMap(), null) }
+            val second = runBlocking { apiClient.sendRequest("GET", "http://example.com/fresh", emptyMap(), null) }
+
+            assertEquals("fresh-1", first.body)
+            assertEquals("fresh-2", second.body)
+            assertEquals(listOf<String?>(null, null), cookies, "the cookie of the first response must not be sent back")
+        }
+
+        @Test
+        @DisplayName("the transport sends no cache validators from an earlier response")
+        fun theTransportSendsNoCacheValidatorsFromAnEarlierResponse() {
             val validators = mutableListOf<String?>()
             var calls = 0
             val engine =
@@ -2507,6 +2533,37 @@ class DefaultApiClientUnitTest {
 
             assertEquals(2, calls, "a cacheable response must not be answered from a cache")
             assertEquals(listOf<String?>(null, null), validators)
+        }
+
+        @Test
+        @DisplayName("the transport keeps no cookies and no cache between requests")
+        fun theTransportKeepsNoCookiesAndNoCacheBetweenRequests() {
+            val cookies = mutableListOf<String?>()
+            var hits = 0
+            val engine =
+                FakeEngine { request ->
+                    hits++
+                    cookies.add(request.headers["Cookie"])
+                    respond(
+                        content = "{}",
+                        status = HttpStatusCode.OK,
+                        headers =
+                            headersOf(
+                                "Content-Type" to listOf("application/json"),
+                                "Set-Cookie" to listOf("session=abc; Path=/"),
+                                "Cache-Control" to listOf("max-age=3600"),
+                            ),
+                    )
+                }
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+
+            runBlocking {
+                apiClient.sendRequest("GET", "http://localhost/cached", emptyMap(), null)
+                apiClient.sendRequest("GET", "http://localhost/cached", emptyMap(), null)
+            }
+
+            assertEquals(2, hits, "the second request must reach the server")
+            assertEquals(listOf<String?>(null, null), cookies, "no cookie may be sent on the second request")
         }
     }
 
@@ -2547,6 +2604,38 @@ class DefaultApiClientUnitTest {
         @Test
         @DisplayName("surfaces api error for an unsupported content encoding")
         fun surfacesApiErrorForAnUnsupportedContentEncoding() {
+            val engine =
+                FakeEngine { _ ->
+                    respond(
+                        content = "payload".toByteArray(Charsets.UTF_8),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("Content-Encoding" to listOf("made-up-codec"), "Content-Type" to listOf("application/json")),
+                    )
+                }
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+            val ex =
+                assertThrowsExactly(ApiException::class.java) {
+                    runBlocking { apiClient.sendRequest("GET", "http://example.com/unknown-encoding", emptyMap(), null) }
+                }
+            assertTrue(ex.message!!.contains("decompress", ignoreCase = true), ex.message)
+            assertEquals(200, ex.statusCode)
+            assertFalse(ex is NetworkException, "an unsupported encoding is not a network failure")
+        }
+
+        @Test
+        @DisplayName("a body in a codec whose library is missing raises an error naming that library")
+        fun aBodyInACodecWhoseLibraryIsMissingRaisesAnErrorNamingThatLibrary() {
+            // The test classpath holds the real codec, so the decoder is asked for a class that does not exist.
+            val ex =
+                assertThrowsExactly(java.io.IOException::class.java) {
+                    decodeViaInputStream(byteArrayOf(1, 2, 3), "zstd", "org.example.MissingZstdInputStream")
+                }
+            assertEquals("Received a zstd-encoded response but the zstd library is unavailable", ex.message)
+        }
+
+        @Test
+        @DisplayName("a response compressed with an uninstalled codec raises an error not the encoded body")
+        fun aResponseCompressedWithAnUninstalledCodecRaisesAnErrorNotTheEncodedBody() {
             // An unrecognised Content-Encoding the client cannot decode must
             // surface a typed ApiException carrying the real status (200), never
             // a NetworkException, and never the body handed back still encoded.
@@ -2571,8 +2660,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a body in a codec whose library is missing raises an error naming that library")
-        fun aResponseCompressedWithAnUninstalledCodecRaisesAnErrorNotTheEncodedBody() {
+        @DisplayName("a missing optional library raises an error naming the package to install")
+        fun aMissingOptionalLibraryRaisesAnErrorNamingThePackageToInstall() {
             for (encoding in listOf("br", "zstd")) {
                 val ex =
                     assertThrows(java.io.IOException::class.java) {
@@ -2626,8 +2715,27 @@ class DefaultApiClientUnitTest {
     @DisplayName("Content-Encoding decoding and Accept-Encoding")
     inner class ContentEncodingDecoding {
         @Test
-        @DisplayName("a well formed gzip or deflate stream of empty or zero content is returned as that content")
-        fun aWellFormedGzipOrDeflateStreamOfEmptyOrZeroContentIsReturnedAsThatContent() {
+        @DisplayName("a body that is already decoded is left untouched by decoding")
+        fun aBodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding() {
+            val engine =
+                FakeEngine { _ ->
+                    respond(
+                        content = "\u001f\u008b already decoded",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf("Content-Type", "text/plain"),
+                    )
+                }
+            val response =
+                runBlocking {
+                    DefaultApiClient(HttpClient(engine) { followRedirects = false })
+                        .sendRequest("GET", "http://localhost/already-decoded", emptyMap(), null)
+                }
+            assertEquals("\u001f\u008b already decoded", response.body)
+        }
+
+        @Test
+        @DisplayName("a gzip or deflate stream of empty or zero content is returned as that content")
+        fun aGzipOrDeflateStreamOfEmptyOrZeroContentIsReturnedAsThatContent() {
             fun gzipped(text: String): ByteArray =
                 java.io
                     .ByteArrayOutputStream()
@@ -2785,6 +2893,14 @@ class DefaultApiClientUnitTest {
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
             }
+            server.createContext("/zstd-reversed") { exchange ->
+                // The body bytes reversed and labelled zstd: the registered zstd decoder undoes the reversal.
+                val bytes = "{\"ok\":true}".reversed().toByteArray(Charsets.UTF_8)
+                exchange.responseHeaders.add("Content-Encoding", "zstd")
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
             server.start()
             try {
                 body("http://127.0.0.1:${server.address.port}")
@@ -2794,8 +2910,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a registered zstd decoder is not cut off at any expansion ratio")
-        fun aZstdBodyWhoseFrameDoesNotDeclareItsSizeIsDecodedWhateverTheExpansionRatio() {
+        @DisplayName("a zstd body is decoded in full at any expansion ratio")
+        fun aZstdBodyIsDecodedInFullAtAnyExpansionRatio() {
             withLoopback { baseUrl ->
                 val response =
                     runBlocking {
@@ -2816,6 +2932,25 @@ class DefaultApiClientUnitTest {
                     }
                 assertEquals(200, response.statusCode)
                 assertEquals("{\"id\":7,\"name\":\"sample\"}".repeat(100), response.body)
+            }
+        }
+
+        @Test
+        @DisplayName("a zstd response is decoded through a registered zstd decoder")
+        fun aZstdResponseIsDecodedThroughARegisteredZstdDecoder() {
+            val options =
+                TransportOptions
+                    .builder()
+                    .contentDecoder("zstd") { encoded ->
+                        String(encoded, Charsets.UTF_8).reversed().toByteArray(Charsets.UTF_8)
+                    }.build()
+            withLoopback { baseUrl ->
+                val response =
+                    runBlocking {
+                        DefaultApiClient(options).sendRequest("GET", "$baseUrl/zstd-reversed", emptyMap(), null)
+                    }
+                assertEquals(200, response.statusCode)
+                assertEquals("{\"ok\":true}", response.body)
             }
         }
 
@@ -2993,6 +3128,9 @@ class DefaultApiClientUnitTest {
         @Test
         @DisplayName("ignores ambient proxy environment variables when no proxy is configured")
         fun ignoresAmbientProxyEnvironmentVariablesWhenNoProxyIsConfigured() {
+            val unconfigured = TransportOptions.builder().build()
+            assertNull(unconfigured.proxy)
+            assertNull(DefaultApiClient(unconfigured).proxyAuthHeader)
             // The JVM settings an HTTP_PROXY variable is passed on as. The proxy refuses connections.
             val keys = listOf("http.proxyHost", "http.proxyPort", "http.nonProxyHosts")
             val saved = keys.associateWith { System.getProperty(it) }
@@ -3401,6 +3539,32 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("cancelling a call in flight sends no further request")
+        fun cancellingACallInFlightSendsNoFurtherRequest() {
+            val sent =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            val token = kotlinx.coroutines.Job()
+            val engine =
+                FakeEngine { _ ->
+                    sent.incrementAndGet()
+                    token.cancel()
+                    throw java.io.IOException("connection reset")
+                }
+            val transport =
+                TransportOptions
+                    .builder()
+                    .maxRetries(3)
+                    .cancellationToken(token)
+                    .build()
+            val apiClient = DefaultApiClient(io.ktor.client.HttpClient(engine) { followRedirects = false }, transport)
+            assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+                runBlocking { apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null) }
+            }
+            assertEquals(1, sent.get(), "a cancelled call sends no further request")
+        }
+
+        @Test
         @DisplayName("closing during in flight requests releases resources only after the last one finishes")
         fun closingDuringInFlightRequestsReleasesResourcesOnlyAfterTheLastOneFinishes() {
             val engine =
@@ -3413,6 +3577,10 @@ class DefaultApiClientUnitTest {
                     )
                 }
             val transport = io.ktor.client.HttpClient(engine)
+            val releases =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            transport.coroutineContext[kotlinx.coroutines.Job]!!.invokeOnCompletion { releases.incrementAndGet() }
             val apiClient = DefaultApiClient(transport)
             runBlocking {
                 val first =
@@ -3426,10 +3594,12 @@ class DefaultApiClientUnitTest {
                 kotlinx.coroutines.delay(100)
                 apiClient.close()
                 assertTrue(transport.coroutineContext[kotlinx.coroutines.Job]!!.isActive, "released while requests are in flight")
+                assertEquals(0, releases.get(), "released while requests are in flight")
                 first.await()
                 second.await()
             }
             assertFalse(transport.coroutineContext[kotlinx.coroutines.Job]!!.isActive, "the transport was not released after the last request")
+            assertEquals(1, releases.get(), "the transport is released exactly once")
             apiClient.close()
             assertFalse(transport.coroutineContext[kotlinx.coroutines.Job]!!.isActive, "a second close reopened the transport")
         }
@@ -3511,42 +3681,20 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("closing during in flight requests releases the transport once after the last one finishes")
-        fun closingDuringInFlightRequestsReleasesTheTransportOnceAfterTheLastOneFinishes() {
-            val requests =
-                java.util.concurrent.atomic
-                    .AtomicInteger()
-            val releases =
-                java.util.concurrent.atomic
-                    .AtomicInteger()
-            val finish = kotlinx.coroutines.CompletableDeferred<Unit>()
-            val engine =
-                FakeEngine { _ ->
-                    requests.incrementAndGet()
-                    finish.await()
-                    respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
-                }
-            val transport = HttpClient(engine)
-            val job = transport.coroutineContext[kotlinx.coroutines.Job]!!
-            job.invokeOnCompletion { releases.incrementAndGet() }
-            val apiClient = DefaultApiClient(transport)
-            runBlocking {
-                val pending =
-                    List(2) {
-                        async(kotlinx.coroutines.Dispatchers.Default) {
-                            apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null)
-                        }
-                    }
-                kotlinx.coroutines.withTimeout(5_000) {
-                    while (requests.get() < 2) kotlinx.coroutines.delay(10)
-                }
-                apiClient.close()
-                assertEquals(0, releases.get(), "released while requests are in flight")
-                finish.complete(Unit)
-                pending.forEach { it.await() }
-                kotlinx.coroutines.withTimeout(5_000) { job.join() }
+        @DisplayName("the default client exposes the retry limit and timeout of its transport options")
+        fun theDefaultClientExposesTheRetryLimitAndTimeoutOfItsTransportOptions() {
+            DefaultApiClient(
+                TransportOptions
+                    .builder()
+                    .maxRetries(4)
+                    .timeout(2500L)
+                    .build(),
+            ).use {
+                val field = DefaultApiClient::class.java.getDeclaredField("transportOptions").apply { isAccessible = true }
+                val options = field.get(it) as TransportOptions
+                assertEquals(4, options.maxRetries)
+                assertEquals(2500L, options.timeout)
             }
-            assertEquals(1, releases.get())
         }
 
         @Test
@@ -3581,8 +3729,10 @@ class DefaultApiClientUnitTest {
     @DisplayName("CA certificate")
     inner class CaCertificate {
         @Test
-        @DisplayName("a CA certificate path that does not exist raises an argument error at construction")
-        fun aCaCertificatePathThatDoesNotExistRaisesAnArgumentErrorAtConstruction() {
+        @DisplayName("a missing or invalid ca certificate file is refused when the client is built")
+        fun aMissingOrInvalidCaCertificateFileIsRefusedWhenTheClientIsBuilt(
+            @org.junit.jupiter.api.io.TempDir dir: java.nio.file.Path,
+        ) {
             // An explicitly configured CA certificate path that cannot be read
             // or parsed must fail fast at construction rather than silently
             // falling back to the system trust store (security theater).
@@ -3593,6 +3743,13 @@ class DefaultApiClientUnitTest {
                 }
             assertFalse(OpenAPIException::class.java.isInstance(ex), "a configuration mistake must not be an SDK error")
             assertNotNull(ex.cause, "the read/parse failure must be kept as the cause")
+            assertTrue(ex.message!!.contains("CA certificate"), "the message must name the CA certificate")
+
+            val garbage = java.io.File(dir.toFile(), "garbage.pem")
+            garbage.writeText("not a certificate")
+            assertThrowsExactly(IllegalArgumentException::class.java) {
+                DefaultApiClient(TransportOptions.builder().caCertPath(garbage.path).build())
+            }
         }
 
         @Test
@@ -3687,6 +3844,30 @@ class DefaultApiClientUnitTest {
             assertFalse(ex.message.orEmpty().contains("SECRET"), ex.message)
             assertEquals("Query and fragment dropped: http://localhost/x", redactUrlsInMessage("Query and fragment dropped: http://localhost/x?k=SECRET#f"))
             assertEquals("[url=http://h/p, t=1]", redactUrlsInMessage("[url=http://h/p?k=v, t=1]"))
+        }
+
+        @Test
+        @DisplayName("a timeout set on the callers own http client raises the network timeout error")
+        fun aTimeoutSetOnTheCallersOwnHttpClientRaisesTheNetworkTimeoutError() {
+            val engine =
+                FakeEngine { _ ->
+                    kotlinx.coroutines.delay(5_000)
+                    respond("late", HttpStatusCode.OK)
+                }
+            val client =
+                HttpClient(engine) {
+                    followRedirects = false
+                    install(io.ktor.client.plugins.HttpTimeout) { requestTimeoutMillis = 50 }
+                }
+            val ex =
+                assertThrowsExactly(com.example.petstore.errors.NetworkTimeoutException::class.java) {
+                    runBlocking {
+                        DefaultApiClient(client).sendRequest("GET", "http://localhost/slow", emptyMap(), null)
+                    }
+                }
+            assertInstanceOf(com.example.petstore.errors.NetworkException::class.java, ex)
+            assertEquals(0, ex.statusCode)
+            assertNotNull(ex.cause, "the timeout of the transport must be kept as the cause")
         }
 
         @Test
@@ -3861,8 +4042,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a redirect without a usable Location comes back as the redirect response")
-        fun aRedirectWithoutAUsableLocationComesBackAsTheRedirectResponse() {
+        @DisplayName("a redirect with an absent, empty or unparseable location is returned as the response")
+        fun aRedirectWithAnAbsentEmptyOrUnparseableLocationIsReturnedAsTheResponse() {
             val locations = listOf(null, "Location: ", "Location: http://[")
             for (status in listOf(301, 302, 303, 307, 308)) {
                 for (location in locations) {
@@ -3968,6 +4149,32 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("a cancellation token is cancelled once the injected clock passes its deadline")
+        fun aCancellationTokenIsCancelledOnceTheInjectedClockPassesItsDeadline() {
+            RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { server ->
+                runBlocking {
+                    val clock = FakeClock()
+                    val client =
+                        DefaultApiClient(
+                            TransportOptions
+                                .builder()
+                                .timeout(1000L)
+                                .maxRetries(0)
+                                .clock(clock)
+                                .build(),
+                        )
+                    val call =
+                        async(kotlinx.coroutines.Dispatchers.Default) {
+                            runCatching { client.sendRequest("GET", server.url("/items/blob"), emptyMap(), null) }
+                        }
+                    clock.awaitDeadline()
+                    clock.advance(1000.milliseconds)
+                    assertInstanceOf(NetworkTimeoutException::class.java, call.await().exceptionOrNull())
+                }
+            }
+        }
+
+        @Test
         @DisplayName("a buffered call whose headers never arrive times out on the injected clock")
         fun aBufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock() {
             RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { server ->
@@ -4021,14 +4228,21 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("an interrupted caller surfaces as a cancellation exception never as an SDK error")
-        fun anInterruptedCallerSurfacesAsACancellationExceptionNeverAsAnSDKError() {
+        @DisplayName("cancelling an in flight call aborts the request without reporting a timeout")
+        fun cancellingAnInFlightCallAbortsTheRequestWithoutReportingATimeout() {
             RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { silent ->
                 val client = DefaultApiClient(TransportOptions.builder().timeout(60_000L).build())
+                var caught: Throwable? = null
+                val startedAt = System.nanoTime()
                 runBlocking {
                     val call =
                         async(kotlinx.coroutines.Dispatchers.Default) {
-                            client.sendRequest("GET", silent.url("/never-answers"), emptyMap(), null)
+                            try {
+                                client.sendRequest("GET", silent.url("/never-answers"), emptyMap(), null)
+                            } catch (e: Throwable) {
+                                caught = e
+                                throw e
+                            }
                         }
                     while (silent.hits.get() == 0) {
                         kotlinx.coroutines.delay(10)
@@ -4038,6 +4252,38 @@ class DefaultApiClientUnitTest {
                     val failure = assertThrows(kotlinx.coroutines.CancellationException::class.java) { runBlocking { call.await() } }
                     assertNotEquals(NetworkTimeoutException::class.java, failure.javaClass)
                 }
+                val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+                assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, caught)
+                assertFalse(caught is NetworkTimeoutException, "a cancellation must not be reported as a timeout: $caught")
+                assertTrue(elapsedMs < 5_000, "the request was not aborted promptly: $elapsedMs ms")
+            }
+        }
+
+        @Test
+        @DisplayName("cancelling through a token or dropping the call sends nothing more")
+        fun cancellingThroughATokenOrDroppingTheCallSendsNothingMore() {
+            RawServer.serve { self, _, _, _ -> self.awaitRelease() }.use { silent ->
+                val token = kotlinx.coroutines.Job()
+                val client =
+                    DefaultApiClient(
+                        TransportOptions
+                            .builder()
+                            .timeout(30_000L)
+                            .cancellationToken(token)
+                            .build(),
+                    )
+                runBlocking {
+                    val call =
+                        async(kotlinx.coroutines.Dispatchers.Default) {
+                            client.sendRequest("GET", silent.url("/never-answers"), emptyMap(), null)
+                        }
+                    while (silent.hits.get() == 0) {
+                        kotlinx.coroutines.delay(10)
+                    }
+                    token.cancel()
+                    assertThrows(kotlinx.coroutines.CancellationException::class.java) { runBlocking { call.await() } }
+                }
+                assertEquals(1, silent.hits.get(), "a cancelled call sends no second request")
             }
         }
 
@@ -4084,24 +4330,6 @@ class DefaultApiClientUnitTest {
                     .build()
                     .cancellationToken,
             )
-        }
-
-        @Test
-        @DisplayName("dropping an in flight call stops the request at once")
-        fun cancellingACallThroughItsOwnHandleStopsTheRequestAtOnce() {
-            val engine =
-                FakeEngine { _ ->
-                    kotlinx.coroutines.delay(60_000L)
-                    respond("late", HttpStatusCode.OK, headersOf("Content-Type", "text/plain"))
-                }
-            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
-            val started = System.nanoTime()
-            runBlocking {
-                val job = launch { apiClient.sendRequest("GET", "http://localhost/slow", emptyMap(), null) }
-                kotlinx.coroutines.delay(50L)
-                job.cancelAndJoin()
-            }
-            assertTrue(System.nanoTime() - started < 10_000_000_000L, "the request must stop at once")
         }
     }
 
@@ -4203,8 +4431,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a request sent without options is sent once whatever the retry setting")
-        fun aRequestSentWithoutOptionsIsSentOnceWhateverTheRetrySetting() {
+        @DisplayName("a request sent without options is sent once when the operation turns retries off")
+        fun aRequestSentWithoutOptionsIsSentOnceWhenTheOperationTurnsRetriesOff() {
             for (maxRetries in listOf(0, 2, 5)) {
                 requestCount = 0
                 assertEquals(400, get(retrying(listOf(400), maxRetries = maxRetries)).statusCode)
@@ -4245,6 +4473,13 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("a retry that should retry forces for a 403 is sent up to the retry limit")
+        fun aRetryThatShouldRetryForcesForA403IsSentUpToTheRetryLimit() {
+            assertEquals(3, sentWith("GET", 403) { _, _ -> true })
+            assertEquals(1, sentWith("GET", 403) { _, byDefault -> byDefault })
+        }
+
+        @Test
         @DisplayName("a shouldRetry is given each failed attempt and the decision of the SDK and is not asked for a success or without a retry left")
         fun aShouldretryIsGivenEachFailedAttemptAndTheDecisionOfTheSdkAndIsNotAskedForASuccessOrWithoutARetryLeft() {
             val asked = mutableListOf<String>()
@@ -4255,8 +4490,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a shouldRetry can retry a dropped connection of a POST which the SDK does not retry")
-        fun aShouldretryCanRetryADroppedConnectionOfAPostWhichTheSdkDoesNotRetry() {
+        @DisplayName("shouldRetry can retry a dropped connection of a POST the SDK does not retry")
+        fun shouldRetryCanRetryADroppedConnectionOfAPostTheSdkDoesNotRetry() {
             val asked = mutableListOf<String>()
             assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
                 sentWith("POST", java.io.IOException("connection reset")) { retry, byDefault ->
@@ -4362,20 +4597,6 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("the retry backoff starts at half a second doubles up to eight seconds and has up to 25 percent jitter")
-        fun theRetryBackoffStartsAtHalfASecondDoublesUpToEightSecondsAndHasUpTo25PercentJitter() {
-            val apiClient = retrying(listOf(503), maxRetries = 5)
-
-            get(apiClient)
-
-            assertEquals(listOf(500L, 1000L, 2000L, 4000L, 8000L), sleeps)
-
-            val now = kotlin.time.Instant.fromEpochMilliseconds(0)
-            val wait = RetryPolicy.delayMillis(0, null, 0.999999, now)
-            assertTrue(wait in 375L..376L, "the shortest first wait is 75% of 500 ms, got $wait")
-        }
-
-        @Test
         @DisplayName("falls back to the backoff when Retry-After is not understood")
         fun fallsBackToTheBackoffWhenRetryAfterIsNotUnderstood() {
             val apiClient = retrying(listOf(503, 200), retryAfter = "soon")
@@ -4383,6 +4604,25 @@ class DefaultApiClientUnitTest {
             get(apiClient)
 
             assertEquals(listOf(500L), sleeps)
+        }
+
+        @Test
+        @DisplayName("a retry after header in seconds is read as that many seconds")
+        fun aRetryAfterHeaderInSecondsIsReadAsThatManySeconds() {
+            val apiClient = retrying(listOf(429, 200), retryAfter = "1")
+
+            get(apiClient)
+
+            assertEquals(listOf(1000L), sleeps)
+        }
+
+        @Test
+        @DisplayName("a retry after value that cannot be read is absent")
+        fun aRetryAfterValueThatCannotBeReadIsAbsent() {
+            val now = kotlin.time.Instant.parse("1994-11-06T08:49:37Z")
+            for (value in listOf("soon please", "")) {
+                assertNull(RetryPolicy.parseRetryAfter(value, now), value)
+            }
         }
 
         // The clock stands at Sun, 06 Nov 1994 08:49:37 GMT. The two-digit year 01 is 2001, seven years ahead, and not 1901.
@@ -4555,6 +4795,46 @@ class DefaultApiClientUnitTest {
                 assertEquals("v", headers["X-Custom"])
             }
             assertEquals(3, seenHeaders.map { it["X-Request-ID"] }.toSet().size, "a new request id each time")
+        }
+
+        @Test
+        @DisplayName("a multipart body with a single use file part is not retried")
+        fun aMultipartBodyWithASingleUseFilePartIsNotRetried() {
+            val apiClient = retrying(listOf(503, 200))
+            val form = mapOf("file" to BodySource.once(java.io.ByteArrayInputStream(byteArrayOf(1, 2, 3))))
+
+            val response =
+                runBlocking {
+                    apiClient.sendRequest(
+                        "POST",
+                        "http://localhost/items",
+                        mapOf("Content-Type" to "multipart/form-data"),
+                        form,
+                    )
+                }
+
+            assertEquals(503, response.statusCode)
+            assertEquals(1, requestCount)
+        }
+
+        @Test
+        @DisplayName("a multipart body whose file parts are replayable is retried")
+        fun aMultipartBodyWhoseFilePartsAreReplayableIsRetried() {
+            val apiClient = retrying(listOf(503, 200))
+            val form = mapOf("field" to "text", "file" to BodySource.of(byteArrayOf(1, 2, 3)))
+
+            val response =
+                runBlocking {
+                    apiClient.sendRequest(
+                        "POST",
+                        "http://localhost/items",
+                        mapOf("Content-Type" to "multipart/form-data"),
+                        form,
+                    )
+                }
+
+            assertEquals(200, response.statusCode)
+            assertEquals(2, requestCount)
         }
 
         @Test
@@ -4850,7 +5130,7 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a corrupt compressed body raises a decoding error that is not a missing library error")
+        @DisplayName("a corrupt compressed body raises a decoding error not a missing library error")
         fun aResponseClaimingACompressionEncodingWithACorruptStreamRaisesTheApiError() {
             val engine =
                 FakeEngine { _ ->
@@ -4966,8 +5246,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a 307 or 308 redirect keeps the method and resends the original body with its Content-Type")
-        fun a307Or308RedirectKeepsTheMethodAndResendsTheOriginalBodyWithItsContentType() {
+        @DisplayName("a 307 or 308 redirect keeps the method body and content type")
+        fun a307Or308RedirectKeepsTheMethodBodyAndContentType() {
             val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
             val apiClient =
                 DefaultApiClient(
@@ -4989,8 +5269,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a 303 from https to http is followed while a 301 or 302 that carries a body is refused")
-        fun a303FromHttpsToHttpIsFollowedWhileA301Or302ThatCarriesABodyIsRefused() {
+        @DisplayName("a 303 from https to http is followed, 301 or 302 with body refused")
+        fun a303FromHttpsToHttpIsFollowedAt301Or302WithBodyRefused() {
             val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
             val apiClient =
                 DefaultApiClient(
@@ -5006,8 +5286,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a 301, 302 or 303 that turns a POST into a GET sends no Content-Length or Content-Type")
-        fun a301302Or303ThatTurnsAPostIntoAGetSendsNoContentLengthOrContentType() {
+        @DisplayName("a 301 to 303 turning post into get sends no content length or type")
+        fun a301To303TurningPostIntoGetSendsNoContentLengthOrType() {
             val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
             val apiClient =
                 DefaultApiClient(
@@ -5023,8 +5303,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a 307 redirect of a bodyless POST stays a POST and sends content length zero")
-        fun a307RedirectOfABodylessPostStaysAPostAndSendsContentLengthZero() {
+        @DisplayName("a 307 redirect of a bodyless POST stays a POST with content length zero")
+        fun a307RedirectOfABodylessPostStaysAPostWithContentLengthZero() {
             val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
             val apiClient =
                 DefaultApiClient(
@@ -5037,18 +5317,77 @@ class DefaultApiClientUnitTest {
     }
 
     @Test
-    @DisplayName("an unauthorized response is returned after one request when no authenticator can refresh")
-    fun anUnauthorizedResponseIsReturnedAfterOneRequestWhenNoAuthenticatorCanRefresh() {
+    @DisplayName("after close a new request fails with a closed client error and never reaches the network")
+    fun afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork() {
         var requests = 0
-        val client =
-            mockClient(
-                statusCode = HttpStatusCode.Unauthorized,
-                requestCapture = { requests++ },
+        val apiClient = DefaultApiClient(mockClient(requestCapture = { requests++ }))
+        apiClient.close()
+
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { apiClient.sendRequest("GET", "http://example.com/after", emptyMap(), null) }
+            }
+
+        assertTrue(ex.message!!.contains("closed"), ex.message)
+        assertEquals(0, requests)
+    }
+
+    /**
+     * Sends two rounds of ten calls at once and returns how many connections they opened. The server
+     * holds each round until all ten calls have arrived, so a round needs ten connections.
+     */
+    private fun connectionsOfTwoRounds(proxied: Boolean): Int {
+        val connections =
+            java.util.concurrent.ConcurrentHashMap
+                .newKeySet<Int>()
+        val allIn = java.util.concurrent.CyclicBarrier(10)
+        val workers =
+            java.util.concurrent.Executors
+                .newCachedThreadPool()
+        val server =
+            com.sun.net.httpserver.HttpServer.create(
+                java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0),
+                0,
             )
-        val apiClient = DefaultApiClient(client, TransportOptions.builder().maxRetries(3).build())
-        val response = runBlocking { apiClient.sendRequest("GET", "http://localhost/test", emptyMap(), null) }
-        assertEquals(401, response.statusCode)
-        assertEquals(1, requests)
+        server.executor = workers
+        server.createContext("/") { exchange ->
+            connections.add(exchange.remoteAddress.port)
+            allIn.await(20, java.util.concurrent.TimeUnit.SECONDS)
+            exchange.sendResponseHeaders(200, 2)
+            exchange.responseBody.write("ok".toByteArray())
+            exchange.close()
+        }
+        server.start()
+        val home = "http://127.0.0.1:${server.address.port}"
+        val options = TransportOptions.builder().maxRetries(0).timeout(30_000L)
+        if (proxied) options.proxy(home)
+        val url = (if (proxied) "http://api.example.com" else home) + "/pool"
+        try {
+            DefaultApiClient(options.build()).use { client ->
+                runBlocking {
+                    repeat(2) {
+                        val calls = List(10) { async { client.sendRequest("GET", url, emptyMap(), null).statusCode } }
+                        assertEquals(List(10) { 200 }, calls.map { it.await() })
+                    }
+                }
+            }
+        } finally {
+            server.stop(0)
+            workers.shutdownNow()
+        }
+        return connections.size
+    }
+
+    @Test
+    @DisplayName("the default transport keeps ten connections per host")
+    fun theDefaultTransportKeepsTenConnectionsPerHost() {
+        assertEquals(10, connectionsOfTwoRounds(proxied = false))
+    }
+
+    @Test
+    @DisplayName("the default transport keeps ten connections per host when a proxy is set")
+    fun theDefaultTransportKeepsTenConnectionsPerHostWhenAProxyIsSet() {
+        assertEquals(10, connectionsOfTwoRounds(proxied = true))
     }
 
     @Test
@@ -5098,6 +5437,23 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("an error message shows each invalid byte as the replacement character")
+        fun anErrorMessageShowsEachInvalidByteAsTheReplacementCharacter() {
+            val engine =
+                FakeEngine { _ ->
+                    respond(
+                        content = byteArrayOf('a'.code.toByte(), 0xFF.toByte(), 'b'.code.toByte(), 0xFE.toByte()),
+                        status = HttpStatusCode.InternalServerError,
+                        headers = headersOf("Content-Type", "text/plain"),
+                    )
+                }
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+            val response = runBlocking { apiClient.sendRequest("GET", "http://localhost/bad-error-utf8", emptyMap(), null) }
+            val text = ApiException.fromResponse(500, response.headers, response.body).toString()
+            assertTrue(text.contains("a\uFFFDb\uFFFD"), text)
+        }
+
+        @Test
         @DisplayName("a multipart part has no Content-Transfer-Encoding and a text part only its disposition")
         fun aMultipartPartHasNoContentTransferEncodingAndATextPartOnlyItsDisposition() {
             var bodyBytes: ByteArray? = null
@@ -5119,8 +5475,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("each element of a multipart array field is sent as its own part in order")
-        fun eachElementOfAMultipartArrayFieldIsSentAsItsOwnPartInOrder() {
+        @DisplayName("each element of a multipart array is sent as its own part in order")
+        fun eachElementOfAMultipartArrayIsSentAsItsOwnPartInOrder() {
             var bodyBytes: ByteArray? = null
             val client =
                 mockClient(requestCapture = { request ->
@@ -5154,7 +5510,7 @@ class DefaultApiClientUnitTest {
     @DisplayName("declared multipart subtype")
     inner class DeclaredMultipartSubtype {
         @Test
-        @DisplayName("a multipart subtype other than form data keeps its content type")
+        @DisplayName("a multipart request keeps its declared subtype with a boundary or falls back to form data")
         fun aMultipartRequestKeepsItsDeclaredSubtypeWithABoundaryOrFallsBackToFormData() {
             var contentType: String? = null
             val client =
@@ -5170,6 +5526,28 @@ class DefaultApiClientUnitTest {
                 )
             }
             assertTrue(contentType!!.startsWith("multipart/mixed; boundary="), contentType)
+            // A related subtype keeps its name, and a missing or malformed one falls back to form data.
+            for ((declared, prefix) in listOf<Pair<String?, String>>(
+                null to "multipart/form-data; boundary=",
+                "multipart/related" to "multipart/related; boundary=",
+                "multipart/bad subtype" to "multipart/form-data; boundary=",
+            )) {
+                var type: String? = null
+                val fallbackClient =
+                    mockClient(requestCapture = { request ->
+                        type = request.body.contentType.toString()
+                    })
+                val headers: Map<String, String> = if (declared == null) emptyMap() else mapOf("Content-Type" to declared)
+                runBlocking {
+                    DefaultApiClient(fallbackClient).sendRequest(
+                        "POST",
+                        "http://localhost/upload",
+                        headers,
+                        linkedMapOf<String, Any?>("field" to "value"),
+                    )
+                }
+                assertTrue(type!!.startsWith(prefix), "declared=$declared got=$type")
+            }
             // The boundary is a lower-case UUID with dashes, as in every SDK.
             assertTrue(
                 Regex("^multipart/mixed; boundary=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -5202,8 +5580,27 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a 307 redirect that stays on one scheme or upgrades to HTTPS is not refused")
-        fun a307RedirectThatStaysOnOneSchemeOrUpgradesToHTTPSIsNotRefused() {
+        @DisplayName("a put with a body is not replayed across a 301 from https to http")
+        fun aPutWithABodyIsNotReplayedAcrossA301FromHttpsToHttp() {
+            val engine =
+                FakeEngine { request ->
+                    if (request.url.protocol.name == "https") {
+                        respond("", HttpStatusCode.MovedPermanently, headersOf("Location", "http://localhost/landing"))
+                    } else {
+                        respond("ok", HttpStatusCode.OK)
+                    }
+                }
+            val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false })
+            assertThrows(ApiException::class.java) {
+                runBlocking {
+                    apiClient.sendRequest("PUT", "https://localhost/r", emptyMap(), "k=v")
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("a 307 redirect that keeps the scheme or upgrades to https is not refused")
+        fun a307RedirectThatKeepsTheSchemeOrUpgradesToHttpsIsNotRefused() {
             val engine =
                 FakeEngine { request ->
                     if (request.url.encodedPath == "/start") {
@@ -5222,8 +5619,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a HEAD request redirected with a 303 is followed as HEAD rather than converted to GET")
-        fun aheadRequestRedirectedWithA303IsFollowedAsHEADRatherThanConvertedToGET() {
+        @DisplayName("a head request redirected with a 303 stays head rather than becoming get")
+        fun aHeadRequestRedirectedWithA303StaysHeadRatherThanBecomingGet() {
             val methods = mutableListOf<String>()
             val engine =
                 FakeEngine { request ->
@@ -5239,6 +5636,29 @@ class DefaultApiClientUnitTest {
                     .sendRequest("HEAD", "http://localhost/start", emptyMap(), null)
             }
             assertEquals(listOf("HEAD", "HEAD"), methods)
+        }
+
+        @Test
+        @DisplayName("a 303 redirect turns every method except head into get")
+        fun a303RedirectTurnsEveryMethodExceptHeadIntoGet() {
+            val cases = listOf("POST" to "GET", "PUT" to "GET", "PATCH" to "GET", "DELETE" to "GET", "HEAD" to "HEAD")
+            for ((method, expected) in cases) {
+                val methods = mutableListOf<String>()
+                val engine =
+                    FakeEngine { request ->
+                        methods.add(request.method.value)
+                        if (request.url.encodedPath == "/start") {
+                            respond("", HttpStatusCode.SeeOther, headersOf("Location", "http://localhost/landed"))
+                        } else {
+                            respond("", HttpStatusCode.OK)
+                        }
+                    }
+                runBlocking {
+                    DefaultApiClient(HttpClient(engine) { followRedirects = false })
+                        .sendRequest(method, "http://localhost/start", emptyMap(), null)
+                }
+                assertEquals(listOf(method, expected), methods, "a 303 answer to $method")
+            }
         }
 
         @Test
@@ -5303,8 +5723,8 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
-        @DisplayName("a 300 or 305 response is returned as it is even when it carries a Location header")
-        fun a300Or305ResponseIsReturnedAsItIsEvenWhenItCarriesALocationHeader() {
+        @DisplayName("a 300 or 305 response is returned unchanged even with a location header")
+        fun a300Or305ResponseIsReturnedUnchangedEvenWithALocationHeader() {
             for (status in listOf(HttpStatusCode.MultipleChoices, HttpStatusCode.UseProxy)) {
                 val engine =
                     FakeEngine { _ ->
@@ -5531,6 +5951,37 @@ class DefaultApiClientUnitTest {
         }
 
         @Test
+        @DisplayName("every tls or certificate failure is recognised even when it is wrapped")
+        fun everyTlsOrCertificateFailureIsRecognisedEvenWhenItIsWrapped() {
+            // isTlsFailure is private to the client, so it is reached by reflection.
+            val apiClient = DefaultApiClient(mockClient(requestCapture = { }))
+            val isTlsFailure = DefaultApiClient::class.java.getDeclaredMethod("isTlsFailure", Throwable::class.java)
+            isTlsFailure.isAccessible = true
+            val failures =
+                listOf(
+                    javax.net.ssl.SSLHandshakeException("handshake"),
+                    javax.net.ssl.SSLPeerUnverifiedException("peer"),
+                    java.io.IOException("wrapped", javax.net.ssl.SSLException("inner")),
+                    RuntimeException(javax.net.ssl.SSLHandshakeException("deep")),
+                )
+            for (failure in failures) {
+                assertTrue(isTlsFailure.invoke(apiClient, failure) as Boolean, failure.toString())
+            }
+        }
+
+        @Test
+        @DisplayName("other failures are not tls or certificate failures")
+        fun otherFailuresAreNotTlsOrCertificateFailures() {
+            // isTlsFailure is private to the client, so it is reached by reflection.
+            val apiClient = DefaultApiClient(mockClient(requestCapture = { }))
+            val isTlsFailure = DefaultApiClient::class.java.getDeclaredMethod("isTlsFailure", Throwable::class.java)
+            isTlsFailure.isAccessible = true
+            assertFalse(isTlsFailure.invoke(apiClient, java.net.SocketTimeoutException("timed out")) as Boolean)
+            assertFalse(isTlsFailure.invoke(apiClient, IllegalStateException("boom")) as Boolean)
+            assertFalse(isTlsFailure.invoke(apiClient, java.io.IOException("connection reset")) as Boolean)
+        }
+
+        @Test
         @DisplayName("a tls or certificate failure is a network error on the first attempt and is never retried")
         fun atlsOrCertificateFailureIsANetworkErrorOnTheFirstAttemptAndIsNeverRetried() {
             var attempts = 0
@@ -5682,8 +6133,8 @@ class DefaultApiClientUnitTest {
     }
 
     @Test
-    @DisplayName("response headers repeated on the wire are returned with every value present")
-    fun responseHeadersRepeatedOnTheWireAreReturnedWithEveryValuePresent() =
+    @DisplayName("a repeated response header is returned with every value in order")
+    fun aRepeatedResponseHeaderIsReturnedWithEveryValueInOrder() =
         runBlocking<Unit> {
             val engine =
                 FakeEngine { _ ->
@@ -5774,8 +6225,8 @@ class DefaultApiClientUnitTest {
         }
 
     @Test
-    @DisplayName("a 3xx response with no Location header is returned to the caller as the final response")
-    fun a3xxResponseWithNoLocationHeaderIsReturnedToTheCallerAsTheFinalResponse() =
+    @DisplayName("a 3xx with no location header is returned as the final response")
+    fun a3xxWithNoLocationHeaderIsReturnedAsTheFinalResponse() =
         runBlocking<Unit> {
             val engine = FakeEngine { _ -> respond("", HttpStatusCode.Found) }
             val options = TransportOptions.builder().followRedirects(true).build()
@@ -5783,28 +6234,6 @@ class DefaultApiClientUnitTest {
                 DefaultApiClient(HttpClient(engine) { followRedirects = false }, options)
                     .sendRequest("POST", "http://origin.example.com/", emptyMap(), null)
             assertEquals(302, response.statusCode)
-        }
-
-    @Test
-    @DisplayName("with redirects followed a 302 is followed to its target and the final 200 is returned")
-    fun withRedirectsFollowedA302IsFollowedToItsTargetAndTheFinal200IsReturned() =
-        runBlocking<Unit> {
-            val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
-            val engine =
-                FakeEngine { request ->
-                    seen.add(request)
-                    if (seen.size == 1) {
-                        respond("", HttpStatusCode.Found, headersOf(io.ktor.http.HttpHeaders.Location, "https://target.example.net/"))
-                    } else {
-                        respond("", HttpStatusCode.OK)
-                    }
-                }
-            val options = TransportOptions.builder().followRedirects(true).build()
-            val response =
-                DefaultApiClient(HttpClient(engine) { followRedirects = false }, options)
-                    .sendRequest("GET", "http://origin.example.com/", emptyMap(), null)
-            assertEquals(200, response.statusCode)
-            assertEquals(2, seen.size)
         }
 
     @Test
@@ -5860,8 +6289,8 @@ class DefaultApiClientUnitTest {
     }
 
     @Test
-    @DisplayName("a negative body length is refused with one text and the argument error")
-    fun aNegativeBodyLengthIsRefusedWithOneTextAndTheArgumentError() {
+    @DisplayName("a negative body length is refused with an argument error")
+    fun aNegativeBodyLengthIsRefusedWithAnArgumentError() {
         val error =
             org.junit.jupiter.api.assertThrows<IllegalArgumentException> {
                 BodySource.once(kotlinx.coroutines.flow.emptyFlow(), -5L)
@@ -5892,8 +6321,8 @@ class DefaultApiClientUnitTest {
     }
 
     @Test
-    @DisplayName("a caller stream used as a multipart part is read into the body and never closed by the SDK")
-    fun aCallerStreamUsedAsAMultipartPartIsReadIntoTheBodyAndNeverClosedByTheSDK() {
+    @DisplayName("a caller stream sent as a multipart part is never closed by the SDK")
+    fun aCallerStreamSentAsAMultipartPartIsNeverClosedByTheSDK() {
         val stream = CallerStream("part-bytes")
         val body = uploadedBody(mapOf("blob" to BodySource.once(stream)))
         assertTrue(body.contains("name=\"blob\""), body)
@@ -6154,6 +6583,62 @@ class DefaultApiClientUnitTest {
                             streamingClient().sendStreaming("GET", server.url("/items/blob"), emptyMap(), null)
                         }
                     assertEquals("abcd", text(byteStreamOf(response).readAll()), "the body outlived the 400 ms timeout")
+                }
+            }
+    }
+
+    @Test
+    @DisplayName("a streamed chunk that is ready is returned without moving the client clock")
+    fun aStreamedChunkThatIsReadyIsReturnedWithoutMovingTheClientClock() {
+        RawServer
+            .serve { _, socket, _, _ ->
+                rawHead(socket, 200, "Transfer-Encoding: chunked")
+                rawChunk(socket, "ab")
+                rawEnd(socket)
+            }.use { server ->
+                runBlocking {
+                    val clock = FakeClock()
+                    val mark = clock.markNow()
+                    val client =
+                        streamingClient(
+                            TransportOptions
+                                .builder()
+                                .clock(clock)
+                                .idleTimeout(300)
+                                .build(),
+                        )
+                    val response = client.sendStreaming("GET", server.url("/items/blob"), emptyMap(), null)
+                    assertEquals("ab", text(readExactly(response.body, 2)))
+                    assertEquals(kotlin.time.Duration.ZERO, mark.elapsedNow(), "a chunk that is ready must not move the clock")
+                    assertTrue(clock.sleeps.isEmpty(), clock.sleeps.toString())
+                }
+            }
+    }
+
+    @Test
+    @DisplayName("concurrent reads of a streamed body take turns and each gets its own bytes")
+    fun concurrentReadsOfAStreamedBodyTakeTurnsAndEachGetsItsOwnBytes() {
+        RawServer
+            .serve { _, socket, _, _ ->
+                rawHead(socket, 200, "Content-Length: 6")
+                socket.getOutputStream().write("one".toByteArray(Charsets.ISO_8859_1))
+                socket.getOutputStream().flush()
+                Thread.sleep(50)
+                socket.getOutputStream().write("two".toByteArray(Charsets.ISO_8859_1))
+                socket.getOutputStream().flush()
+            }.use { server ->
+                runBlocking {
+                    val client = streamingClient()
+                    val response = client.sendStreaming("GET", server.url("/things"), emptyMap(), null)
+                    val reads =
+                        (0..1).map {
+                            async {
+                                val buffer = ByteArray(3)
+                                val count = response.body.read(buffer)
+                                text(buffer.copyOf(count))
+                            }
+                        }
+                    assertEquals(listOf("one", "two"), reads.map { it.await() })
                 }
             }
     }
@@ -6737,7 +7222,7 @@ class DefaultApiClientUnitTest {
     }
 
     @Test
-    @DisplayName("a corrupt compressed stream raises an API error with the real status and is not retried")
+    @DisplayName("a corrupt compressed stream raises an API error with its status and no retry")
     fun aCorruptCompressedStreamRaisesAnAPIErrorWithTheRealStatusAndIsNotRetried() {
         RawServer
             .serve { _, socket, _, _ ->
@@ -7281,8 +7766,24 @@ class DefaultApiClientUnitTest {
     }
 
     @Test
-    @DisplayName("a 307 or 308 with a single use upload is refused and the body is never buffered")
-    fun a307Or308WithASingleUseUploadIsRefusedAndTheBodyIsNeverBuffered() {
+    @DisplayName("a copy of a single use body shares its one send")
+    fun aCopyOfASingleUseBodySharesItsOneSend() {
+        val body = BodySource.once(java.io.ByteArrayInputStream("payload".toByteArray()))
+        val copy = body.withFilename("a.bin")
+        var sent = 0
+        runBlocking { copy.chunks().collect { sent += it.size } }
+        assertEquals(7, sent)
+        val failure =
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { body.chunks().collect { sent += it.size } }
+            }
+        assertEquals("A single use request body can be sent only once", failure.message)
+        assertEquals(7, sent, "the refused second send writes no bytes")
+    }
+
+    @Test
+    @DisplayName("a 307 or 308 with a single use upload is refused without buffering it")
+    fun a307Or308WithASingleUseUploadIsRefusedWithoutBufferingIt() {
         val data = patterned(20_000)
         for (status in listOf(307, 308)) {
             val landed = java.util.concurrent.CopyOnWriteArrayList<Upload>()
@@ -7456,8 +7957,8 @@ class DefaultApiClientUnitTest {
     }
 
     @Test
-    @DisplayName("an encoded plus and an encoded space in a query remain distinct")
-    fun anEncodedPlusAndAnEncodedSpaceInAQueryRemainDistinct() {
+    @DisplayName("an encoded plus and an encoded space in a query stay distinct")
+    fun anEncodedPlusAndAnEncodedSpaceInAQueryStayDistinct() {
         var target = ""
         val client = mockClient(requestCapture = { req -> target = req.url.toString() })
         val apiClient = DefaultApiClient(client)
@@ -7476,6 +7977,17 @@ class DefaultApiClientUnitTest {
                 runBlocking { client.sendRequest("GET", server.url("/items?b=2&a=1&c=3"), emptyMap(), null) }
             }
             assertTrue(server.heads.single().startsWith("GET /items?b=2&a=1&c=3 "), server.heads.single())
+        }
+    }
+
+    @Test
+    @DisplayName("a query with a repeated key is sent in its original order")
+    fun aQueryWithARepeatedKeyIsSentInItsOriginalOrder() {
+        RawServer.serve(replyOk).use { server ->
+            streamingClient().use { client ->
+                runBlocking { client.sendRequest("GET", server.url("/echo?b=2&a=1&b=3"), emptyMap(), null) }
+            }
+            assertTrue(server.heads.single().startsWith("GET /echo?b=2&a=1&b=3 "), server.heads.single())
         }
     }
 

@@ -54,8 +54,10 @@ public static class HeaderSelectorTest
             Assert.True(HeaderSelector.IsJsonMime("application/json; charset=UTF-8"));
         }
 
-        [Fact(DisplayName = "returns true for APPLICATION JSON in any case")]
-        public void ReturnsTrueForAPPLICATIONJSONInAnyCase()
+        [Fact(
+            DisplayName = "application json in any letter case is recognised as a json media type"
+        )]
+        public void ApplicationJsonInAnyLetterCaseIsRecognisedAsAJsonMediaType()
         {
             Assert.True(HeaderSelector.IsJsonMime("APPLICATION/JSON"));
         }

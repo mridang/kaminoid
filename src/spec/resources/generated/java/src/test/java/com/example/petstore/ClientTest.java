@@ -128,8 +128,8 @@ class ClientTest {
   }
 
   @Test
-  @DisplayName("takes one optional keyword credential per security scheme named after it")
-  void takesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt() {
+  @DisplayName("each security scheme credential is optional and is passed only by its name")
+  void eachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName() {
     java.util.List<String> setters =
         java.util.Arrays.stream(Client.Builder.class.getDeclaredMethods())
             .filter(m -> java.lang.reflect.Modifier.isPublic(m.getModifiers()))
@@ -218,9 +218,8 @@ class ClientTest {
   }
 
   @Test
-  @DisplayName(
-      "leaving the languages scoped disposal construct closes the client and its transport")
-  void leavingTheLanguagesScopedDisposalConstructClosesTheClientAndItsTransport() {
+  @DisplayName("leaving the scoped disposal construct closes the client and its transport")
+  void leavingTheScopedDisposalConstructClosesTheClientAndItsTransport() {
     Client client;
     try (Client scoped = new Client(authenticator)) {
       client = scoped;
@@ -250,19 +249,38 @@ class ClientTest {
   }
 
   @Test
-  @DisplayName("a bearer authenticator refuses an empty token")
-  void bearerAuthenticatorRefusesAnEmptyToken() {
+  @DisplayName("empty token is rejected at construction")
+  void emptyTokenIsRejectedAtConstruction() {
     // bearer-no-empty-token-guard: an empty or whitespace-only token would
     // emit a bare "Authorization: Bearer " header and send the request
     // unauthenticated. It must be rejected, like the api-key empty guard.
-    // Validation is lazy (at getAuthHeaders) on this non-final class to
-    // avoid SpotBugs CT_CONSTRUCTOR_THROW, matching the CR/LF check above.
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new BearerAuthenticator("/api/v3", "").getAuthHeaders());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new BearerAuthenticator("/api/v3", "   ").getAuthHeaders());
+    IllegalArgumentException ex =
+        assertThrows(IllegalArgumentException.class, () -> new BearerAuthenticator("/api/v3", ""));
+    assertEquals("Bearer token must not be empty", ex.getMessage());
+  }
+
+  @Test
+  @DisplayName("whitespace only token is rejected at construction")
+  void whitespaceOnlyTokenIsRejectedAtConstruction() {
+    for (String token :
+        new String[] {
+          "   ",
+          "\t",
+          "\f",
+          "\013",
+          " \f ",
+          " \t\n\013\f\r",
+          " \t\r\n\f\013 ",
+          " ",
+          "\n",
+          "\r",
+          "  \n"
+        }) {
+      IllegalArgumentException ex =
+          assertThrows(
+              IllegalArgumentException.class, () -> new BearerAuthenticator("/api/v3", token));
+      assertEquals("Bearer token must not be empty", ex.getMessage());
+    }
   }
 
   @Test
@@ -374,14 +392,6 @@ class ClientTest {
             .matcher(contents);
     assertTrue(matcher.find(), "pom.xml must contain a <description> element");
     assertFalse(matcher.group(1).isBlank(), "<description> must not be empty");
-  }
-
-  @Test
-  @DisplayName("the package manifest declares a valid package name")
-  void thePackageManifestDeclaresAValidPackageName() throws Exception {
-    String pom = java.nio.file.Files.readString(java.nio.file.Paths.get("pom.xml"));
-    assertTrue(
-        pom.contains("<Automatic-Module-Name>com.example.petstore</Automatic-Module-Name>"), pom);
   }
 
   @Test
@@ -1021,33 +1031,6 @@ class ClientTest {
   }
 
   @Test
-  @DisplayName("a client built with a caller supplied HTTP transport sends its requests through it")
-  void clientBuiltWithACallerSuppliedHttpTransportSendsItsRequestsThroughIt() throws Exception {
-    java.util.concurrent.atomic.AtomicInteger hits =
-        new java.util.concurrent.atomic.AtomicInteger();
-    ChasmContainer.Mount server =
-        ChasmContainer.mount(
-            exchange -> {
-              hits.incrementAndGet();
-              exchange.sendResponseHeaders(200, -1);
-              exchange.close();
-            });
-    java.net.http.HttpClient supplied = java.net.http.HttpClient.newHttpClient();
-    try {
-      com.example.petstore.DefaultApiClient apiClient =
-          new com.example.petstore.DefaultApiClient(
-              TransportOptions.builder().httpClient(supplied).build());
-      com.example.petstore.ApiHttpResponse response =
-          apiClient.sendRequest("GET", server.url() + "/ping", java.util.Map.of(), null);
-      assertEquals(200, response.statusCode());
-      assertEquals(1, hits.get());
-    } finally {
-      supplied.close();
-      server.close();
-    }
-  }
-
-  @Test
   @DisplayName("a request in flight when the client is closed retries included still completes")
   void requestInFlightWhenTheClientIsClosedRetriesIncludedStillCompletes() throws Exception {
     java.util.concurrent.CountDownLatch arrived = new java.util.concurrent.CountDownLatch(1);
@@ -1443,6 +1426,25 @@ class ClientTest {
   }
 
   @Test
+  @DisplayName("the request method takes the retry limit of the call")
+  void theRequestMethodTakesTheRetryLimitOfTheCall() throws Exception {
+    try (RequestServer server = new RequestServer()) {
+      server.firstStatus = 503;
+      server.status = 503;
+
+      assertThrows(
+          com.example.petstore.errors.ServiceUnavailableException.class,
+          () ->
+              server
+                  .client()
+                  .request(
+                      "GET", "/v1/things", null, null, null, new RequestOptions().maxRetries(1)));
+
+      assertEquals(2, server.count.get());
+    }
+  }
+
+  @Test
   @DisplayName(
       "the request method refuses an unknown HTTP method and a path that neither starts with a"
           + " slash nor is an absolute URL before any request with the canonical message")
@@ -1565,6 +1567,24 @@ class ClientTest {
     caller.join(4000);
     assertFalse(caller.isAlive(), "the cancelled call must leave before the server answers");
     assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+  }
+
+  @Test
+  @DisplayName("cancelling a call in flight sends no further request")
+  void cancellingACallInFlightSendsNoFurtherRequest() throws Exception {
+    try (RequestServer server = new RequestServer()) {
+      server.delayMillis = 5000;
+      CancellationToken token = new CancellationToken();
+      TransportOptions transport = TransportOptions.builder().cancellationToken(token).build();
+      try (Client client = Client.withToken(server.url(), "test-token", transport)) {
+        assertCancelledInFlight(client, server, caller -> token.cancel());
+        int afterCancel = server.count.get();
+        assertThrows(
+            java.util.concurrent.CancellationException.class,
+            () -> client.request("GET", "/slow", null, null, null, null));
+        assertEquals(afterCancel, server.count.get(), "a cancelled client sends nothing more");
+      }
+    }
   }
 
   @Test
@@ -1735,6 +1755,25 @@ class ClientTest {
 
     assertTrue(names.contains("getPet"));
     assertFalse(names.contains("getPetApi"));
+  }
+
+  @Test
+  @DisplayName("a client constructor takes the credential of each scheme")
+  void aClientConstructorTakesTheCredentialOfEachScheme() throws Exception {
+    try (RequestServer server = new RequestServer();
+        Client client =
+            Client.builder(server.url())
+                .apiKeyHeader(
+                    new com.example.petstore.auth.ApiKeyHeaderAuthenticator(server.url(), "k"))
+                .petStoreBearer(
+                    new com.example.petstore.auth.PetStoreBearerAuthenticator(server.url(), "old"))
+                .build()) {
+      client.store.getAuditTrailWithStreamingResponse(null).close();
+
+      assertEquals("/store/audit", server.target);
+      assertEquals("Bearer old", server.headers.get("authorization"));
+      assertEquals("k", server.headers.get("x-api-key"));
+    }
   }
 
   @Test

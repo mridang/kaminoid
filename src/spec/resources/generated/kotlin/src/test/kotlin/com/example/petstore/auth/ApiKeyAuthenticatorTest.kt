@@ -259,17 +259,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("generated scheme wrappers emit their key at their declared location only")
-    fun generatedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly() =
-        runBlocking {
-            val query = ApiKeyQueryAuthenticator("https://api.example.com", "k1")
-
-            assertEquals(mapOf("api_key" to "k1"), query.getQueryParams())
-            assertTrue(query.getAuthHeaders().isEmpty())
-            assertTrue(query.getCookieParams().isEmpty())
-        }
-
-    @Test
     @DisplayName("generated scheme wrappers emit their key at their spec location")
     fun generatedSchemeWrappersEmitTheirKeyAtTheirSpecLocation() =
         runBlocking {
@@ -406,6 +395,102 @@ class ApiKeyAuthenticatorTest {
                 runBlocking { auth.getAuthHeaders() }
             }
         assertEquals("first", headers["X-API-Key"])
+
+        val bearerEnv = mutableMapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "first")
+        val bearerHeaders =
+            withEnvironment(bearerEnv) {
+                val auth = PetStoreBearerAuthenticator("https://api.example.com")
+                bearerEnv["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"] = "second"
+                runBlocking { auth.getAuthHeaders() }
+            }
+        assertEquals("Bearer first", bearerHeaders["Authorization"])
+    }
+
+    private fun environmentOf(
+        scheme: String,
+        vararg fields: String,
+    ): Map<String, String> = fields.associate { "SWAGGER_PETSTORE_OPEN_API_3_0_${scheme}_$it" to "env-$it" }
+
+    @Test
+    @DisplayName("a scheme reads its own credential variables from the environment")
+    fun aSchemeReadsItsOwnCredentialVariablesFromTheEnvironment() {
+        val host = "https://api.example.com"
+
+        val bearers =
+            listOf<Pair<String, () -> Authenticator>>(
+                "PET_STORE_BEARER" to { PetStoreBearerAuthenticator(host) },
+                "SERVICE_TOKEN" to { ServiceTokenAuthenticator(host) },
+            )
+        for ((scheme, make) in bearers) {
+            val auth = withEnvironment(environmentOf(scheme, "TOKEN"), make)
+            assertEquals("Bearer env-TOKEN", runBlocking { auth.getAuthHeaders() }["Authorization"], scheme)
+        }
+
+        val apiKeys =
+            listOf<Pair<String, () -> Authenticator>>(
+                "API_KEY_HEADER" to { ApiKeyHeaderAuthenticator(host) },
+                "INTERNAL_API_KEY" to { InternalApiKeyAuthenticator(host) },
+                "API_KEY_QUERY" to { ApiKeyQueryAuthenticator(host) },
+                "SESSION_COOKIE" to { SessionCookieAuthenticator(host) },
+                "API_KEY" to { ApiKeySchemeAuthenticator(host) },
+            )
+        for ((scheme, make) in apiKeys) {
+            val auth = withEnvironment(environmentOf(scheme, "API_KEY"), make)
+            val carried = runBlocking { auth.getAuthHeaders() }.values + auth.getQueryParams().values + auth.getCookieParams().values
+            assertTrue("env-API_KEY" in carried, scheme)
+        }
+
+        val digest = withEnvironment(environmentOf("ARCHIVE_DIGEST", "USERNAME", "PASSWORD")) { ArchiveDigestAuthenticator(host) }
+        assertTrue(digest.toString().contains("username=env-USERNAME"), digest.toString())
+
+        val clients =
+            listOf<Pair<String, () -> Authenticator>>(
+                "MACHINE_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .MachineAuthClientCredentialsAuthenticator(host)
+                },
+                "LEGACY_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .LegacyAuthPasswordAuthenticator(host)
+                },
+                "USER_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .UserAuthAuthorizationCodeAuthenticator(host)
+                },
+                "BROWSER_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .BrowserAuthImplicitAuthenticator(host)
+                },
+                "DEVICE_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .DeviceAuthDeviceAuthorizationAuthenticator(host)
+                },
+                "ADOPTION_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .AdoptionAuthAuthorizationCodeAuthenticator(host)
+                },
+                "PKCE_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .PkceAuthAuthorizationCodeAuthenticator(host)
+                },
+                "ADOPTION_CLIENT_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .AdoptionClientAuthClientCredentialsAuthenticator(host)
+                },
+                "SSO_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .SsoAuthAuthenticator(host)
+                },
+                "PARTNER_AUTH" to {
+                    com.example.petstore.auth.oauth
+                        .PartnerAuthClientCredentialsAuthenticator(host)
+                },
+            )
+        for ((scheme, make) in clients) {
+            val env = environmentOf(scheme, "CLIENT_ID", "CLIENT_SECRET", "USERNAME", "PASSWORD", "REDIRECT_URI")
+            val auth = withEnvironment(env, make)
+            assertTrue(auth.toString().contains("clientId=env-CLIENT_ID"), auth.toString())
+        }
     }
 
     @Test
@@ -483,8 +568,8 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @DisplayName("an explicit API key wins over the environment variable and a key provider can supply the key")
-    fun anExplicitAPIKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey() =
+    @DisplayName("an explicit API key wins over the environment and a provider supplies the key")
+    fun anExplicitAPIKeyWinsOverTheEnvironmentAndAProviderSuppliesTheKey() =
         runBlocking {
             val fromEnvironment =
                 withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY" to "from-environment")) {
@@ -509,8 +594,8 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @DisplayName("when a credential is found nowhere, the missing-credential error names the variable that should have supplied it")
-    fun whenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
+    @DisplayName("a missing credential error names the variable that should have supplied it")
+    fun aMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
         val ex =
             withEnvironment(emptyMap()) {
                 assertThrows(IllegalArgumentException::class.java) {
@@ -518,6 +603,32 @@ class ApiKeyAuthenticatorTest {
                 }
             }
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"), ex.message)
+        val basic =
+            withEnvironment(emptyMap()) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    AdminBasicAuthenticator("https://api.example.com", null, "from-env")
+                }
+            }
+        assertEquals(
+            "A value for the Basic auth username is required: pass one or set SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+            basic.message,
+        )
+        val bearer =
+            withEnvironment(emptyMap()) {
+                assertThrows(IllegalArgumentException::class.java) { PetStoreBearerAuthenticator("https://api.example.com") }
+            }
+        assertEquals(
+            "A bearer token is required: pass one, pass a tokenProvider or set SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+            bearer.message,
+        )
+        val apiKey =
+            withEnvironment(emptyMap()) {
+                assertThrows(IllegalArgumentException::class.java) { ApiKeyHeaderAuthenticator("https://api.example.com") }
+            }
+        assertEquals(
+            "An API key for 'X-API-Key' is required: pass one, pass an apiKeyProvider or set SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+            apiKey.message,
+        )
     }
 
     @Test
@@ -697,7 +808,7 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @DisplayName("a credential given as a secret is sent as its plain value and never printed")
+    @DisplayName("a credential given as a secret is sent plain and never printed")
     fun aSecretKeyIsSentAsTheSameValue() =
         runBlocking {
             val auth =

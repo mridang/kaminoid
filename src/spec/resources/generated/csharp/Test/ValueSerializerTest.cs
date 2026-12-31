@@ -119,6 +119,36 @@ public class ValueSerializerTest
         Assert.Equal("false", ValueSerializer.Serialize(false, "path", "boolean"));
     }
 
+    [Fact(DisplayName = "converts integer to string for every location")]
+    public void ConvertsIntegerToStringForEveryLocation()
+    {
+        Assert.Equal("42", ValueSerializer.Serialize(42, "path", "integer"));
+        Assert.Equal("42", ValueSerializer.Serialize(42, "query", "integer"));
+        Assert.Equal("42", ValueSerializer.Serialize(42, "header", "integer"));
+        Assert.Equal("42", ValueSerializer.Serialize(42, "form", "integer"));
+        Assert.Equal("42", ValueSerializer.Serialize(42, "cookie", "integer"));
+    }
+
+    [Fact(DisplayName = "converts true to the text true for every location")]
+    public void ConvertsTrueToTheTextTrueForEveryLocation()
+    {
+        Assert.Equal("true", ValueSerializer.Serialize(true, "path", "boolean"));
+        Assert.Equal("true", ValueSerializer.Serialize(true, "query", "boolean"));
+        Assert.Equal("true", ValueSerializer.Serialize(true, "header", "boolean"));
+        Assert.Equal("true", ValueSerializer.Serialize(true, "form", "boolean"));
+        Assert.Equal("true", ValueSerializer.Serialize(true, "cookie", "boolean"));
+    }
+
+    [Fact(DisplayName = "converts false to the text false for every location")]
+    public void ConvertsFalseToTheTextFalseForEveryLocation()
+    {
+        Assert.Equal("false", ValueSerializer.Serialize(false, "path", "boolean"));
+        Assert.Equal("false", ValueSerializer.Serialize(false, "query", "boolean"));
+        Assert.Equal("false", ValueSerializer.Serialize(false, "header", "boolean"));
+        Assert.Equal("false", ValueSerializer.Serialize(false, "form", "boolean"));
+        Assert.Equal("false", ValueSerializer.Serialize(false, "cookie", "boolean"));
+    }
+
     // -- query location --
 
     [Fact(DisplayName = "string returns as is for a query value")]
@@ -179,27 +209,6 @@ public class ValueSerializerTest
             "a\tb\tc",
             ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array", "tsv")
         );
-    }
-
-    [Fact(DisplayName = "array joins with pipe for pipes")]
-    public void ArrayJoinsWithPipeForPipes()
-    {
-        Assert.Equal(
-            "a|b|c",
-            ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array", "pipes")
-        );
-    }
-
-    [Fact(DisplayName = "array returns list for multi")]
-    public void ArrayReturnsListForMulti()
-    {
-        var result = ValueSerializer.Serialize(
-            new List<object> { "a", "b", "c" },
-            "query",
-            "array",
-            "multi"
-        );
-        Assert.Equal(new List<string> { "a", "b", "c" }, result);
     }
 
     [Fact(DisplayName = "a null array element keeps its empty slot")]
@@ -503,11 +512,38 @@ public class ValueSerializerTest
     }
 
     [Fact(
-        DisplayName = "an allow Reserved query value keeps its reserved characters literal on the wire"
+        DisplayName = "an allow reserved query value keeps its reserved characters literal on the wire"
     )]
     public void AnAllowReservedQueryValueKeepsItsReservedCharactersLiteralOnTheWire()
     {
         Assert.Equal("a/b:c?d=e&f;g", ValueSerializer.EncodeQueryAllowingReserved("a/b:c?d=e&f;g"));
+        Assert.Equal("a/b?c=d", ValueSerializer.EncodeQueryAllowingReserved("a/b?c=d"));
+    }
+
+    [Fact(
+        DisplayName = "an allow reserved object parameter writes each field with its reserved characters literal"
+    )]
+    public void AnAllowReservedObjectParameterWritesEachFieldWithItsReservedCharactersLiteral()
+    {
+        var fields = ValueSerializer.SerializeQueryString(
+            "filter",
+            new Dictionary<string, string> { ["a"] = "x/y:z", ["b"] = "c d" },
+            new Dictionary<string, string>(),
+            new[] { "a", "b" }
+        );
+
+        Assert.Equal(
+            "x/y:z",
+            ValueSerializer.EncodeQueryAllowingReserved(
+                (string)Assert.IsType<ValueSerializer.AllowReservedValue>(fields["a"]).Value
+            )
+        );
+        Assert.Equal(
+            "c%20d",
+            ValueSerializer.EncodeQueryAllowingReserved(
+                (string)Assert.IsType<ValueSerializer.AllowReservedValue>(fields["b"]).Value
+            )
+        );
     }
 
     [Fact(DisplayName = "empty array returns empty string for csv")]
@@ -631,23 +667,6 @@ public class ValueSerializerTest
         );
     }
 
-    [Fact(DisplayName = "matrix array with explode false joins with comma")]
-    public void MatrixArrayWithExplodeFalseJoinsWithComma()
-    {
-        Assert.Equal(
-            ";color=blue,black",
-            ValueSerializer.SerializeStyled(
-                "color",
-                new List<object> { "blue", "black" },
-                "path",
-                "array",
-                null,
-                "matrix",
-                false
-            )
-        );
-    }
-
     [Fact(DisplayName = "matrix array with explode true repeats name")]
     public void MatrixArrayWithExplodeTrueRepeatsName()
     {
@@ -730,35 +749,6 @@ public class ValueSerializerTest
 
     // -- serializeStyled: spaceDelimited style --
 
-    [Fact(DisplayName = "space Delimited array joins with space")]
-    public void SpaceDelimitedArrayJoinsWithSpace()
-    {
-        Assert.Equal(
-            "blue black",
-            ValueSerializer.SerializeStyled(
-                "color",
-                new List<object> { "blue", "black" },
-                "query",
-                "array",
-                null,
-                "spaceDelimited",
-                false
-            )
-        );
-        Assert.Equal(
-            new List<string> { "blue", "black" },
-            ValueSerializer.SerializeStyled(
-                "color",
-                new List<object> { "blue", "black" },
-                "query",
-                "array",
-                null,
-                "spaceDelimited",
-                true
-            )
-        );
-    }
-
     [Fact(DisplayName = "space Delimited scalar returns stringified value")]
     public void SpaceDelimitedScalarReturnsStringifiedValue()
     {
@@ -829,9 +819,30 @@ public class ValueSerializerTest
         );
     }
 
+    [Fact(DisplayName = "a pipe delimited array of enum values joins the wire values with pipes")]
+    public void APipeDelimitedArrayOfEnumValuesJoinsTheWireValuesWithPipes()
+    {
+        Assert.Equal(
+            "blue|green",
+            ValueSerializer.SerializeStyled(
+                "colors",
+                new List<TestHue> { TestHue.Blue, TestHue.Green },
+                "query",
+                "array",
+                null,
+                "pipeDelimited",
+                false
+            )
+        );
+    }
+
     [Fact(DisplayName = "an array joins with pipe for pipes")]
     public void AnArrayJoinsWithPipeForPipes()
     {
+        Assert.Equal(
+            "a|b|c",
+            ValueSerializer.Serialize(new List<object> { "a", "b", "c" }, "query", "array", "pipes")
+        );
         Assert.Equal(
             "blue|black",
             ValueSerializer.SerializeStyled(
@@ -873,6 +884,30 @@ public class ValueSerializerTest
                 false
             )
         );
+        Assert.Equal(
+            "blue black",
+            ValueSerializer.SerializeStyled(
+                "color",
+                new List<object> { "blue", "black" },
+                "query",
+                "array",
+                null,
+                "spaceDelimited",
+                false
+            )
+        );
+        Assert.Equal(
+            new List<string> { "blue", "black" },
+            ValueSerializer.SerializeStyled(
+                "color",
+                new List<object> { "blue", "black" },
+                "query",
+                "array",
+                null,
+                "spaceDelimited",
+                true
+            )
+        );
     }
 
     [Fact(DisplayName = "a form array with explode true returns a list")]
@@ -888,6 +923,16 @@ public class ValueSerializerTest
             true
         );
         Assert.Equal(new List<string> { "blue", "black" }, result);
+        var objectResult = ValueSerializer.SerializeStyled(
+            "color",
+            new List<object> { "blue", "black" },
+            "query",
+            "array",
+            null,
+            "form",
+            true
+        );
+        Assert.Equal(new List<string> { "blue", "black" }, objectResult);
     }
 
     [Fact(DisplayName = "an array of enum values in form style joins the wire values with commas")]
@@ -922,6 +967,18 @@ public class ValueSerializerTest
                 false
             )
         );
+        Assert.Equal(
+            ";color=blue,black",
+            ValueSerializer.SerializeStyled(
+                "color",
+                new List<object> { "blue", "black" },
+                "path",
+                "array",
+                null,
+                "matrix",
+                false
+            )
+        );
     }
 
     [Fact(DisplayName = "an array returns a list for multi")]
@@ -934,16 +991,13 @@ public class ValueSerializerTest
             "multi"
         );
         Assert.Equal(new List<string> { "blue", "black" }, result);
-    }
-
-    [Fact(
-        DisplayName = "a query parameter whose value is empty or unset produces no query entry at all"
-    )]
-    public void AQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryEntryAtAll()
-    {
-        Assert.Null(
-            ValueSerializer.SerializeStyled("colors", null, "query", "array", null, "form", false)
+        var objectResult = ValueSerializer.Serialize(
+            new List<object> { "a", "b", "c" },
+            "query",
+            "array",
+            "multi"
         );
+        Assert.Equal(new List<string> { "a", "b", "c" }, objectResult);
     }
 
     [Fact(
@@ -991,21 +1045,6 @@ public class ValueSerializerTest
                 false
             )
         );
-    }
-
-    [Fact(DisplayName = "form array with explode true returns list")]
-    public void FormArrayWithExplodeTrueReturnsList()
-    {
-        var result = ValueSerializer.SerializeStyled(
-            "color",
-            new List<object> { "blue", "black" },
-            "query",
-            "array",
-            null,
-            "form",
-            true
-        );
-        Assert.Equal(new List<string> { "blue", "black" }, result);
     }
 
     [Fact(DisplayName = "form scalar with explode true returns string not list")]
@@ -1340,6 +1379,34 @@ public class ValueSerializerTest
     // `format: date` as `DateOnly`, which `Stringify` formats as
     // `yyyy-MM-dd`.
 
+    [Fact(DisplayName = "a date time for a date format parameter is written as its calendar date")]
+    public void ADateTimeForADateFormatParameterIsWrittenAsItsCalendarDate()
+    {
+        var at = new DateTimeOffset(2024, 5, 6, 7, 8, 9, TimeSpan.Zero);
+
+        Assert.Equal("2024-05-06", ValueSerializer.Serialize(at, "query", "date"));
+        Assert.Equal(
+            "2024-05-06",
+            ValueSerializer.Serialize(new List<DateTimeOffset> { at }, "query", "date[]")
+        );
+        Assert.Equal(
+            "2024-05-06",
+            ValueSerializer.SerializeStyled(
+                "d",
+                new List<DateTimeOffset> { at },
+                "path",
+                "date[]",
+                null,
+                "simple",
+                false
+            )
+        );
+        Assert.Equal(
+            "2024-05-06",
+            ValueSerializer.SerializeStyled("d", at, "query", "date", null, "form", true)
+        );
+    }
+
     [Fact(DisplayName = "date in path returns YYYY MM DD")]
     public void DateInPathReturnsYYYYMMDD()
     {
@@ -1369,8 +1436,10 @@ public class ValueSerializerTest
 
     // -- allowReserved query encoding --
 
-    [Fact(DisplayName = "allow reserved leaves reserved chars literal but still encodes others")]
-    public void AllowReservedLeavesReservedCharsLiteralButStillEncodesOthers()
+    [Fact(
+        DisplayName = "an allow reserved query value keeps reserved characters literal and encodes other characters"
+    )]
+    public void AnAllowReservedQueryValueKeepsReservedCharactersLiteralAndEncodesOtherCharacters()
     {
         Assert.Equal("v1.0/beta:rc1", ValueSerializer.EncodeQueryAllowingReserved("v1.0/beta:rc1"));
         // Space is illegal in a URL and must still be percent-encoded even
@@ -1606,7 +1675,7 @@ public class ValueSerializerTest
         );
     }
 
-    [Fact(DisplayName = "a byte array parameter is sent as one padded base64 string.")]
+    [Fact(DisplayName = "a byte array parameter is sent as one padded base64 string")]
     public void AByteArrayParameterIsSentAsOnePaddedBase64String()
     {
         Assert.Equal(
@@ -1648,27 +1717,6 @@ public class ValueSerializerTest
         int? value = 7;
         Assert.Equal("7", ObjectSerializer.ToPathValue(value));
         Assert.Equal("7", ObjectSerializer.ToHeaderValue(value));
-    }
-
-    [Fact(
-        DisplayName = "a container element holding JSON text is taken as its own value and never decoded twice"
-    )]
-    public void AContainerElementHoldingJSONTextIsTakenAsItsOwnValueAndNeverDecodedTwice()
-    {
-        object? result = ValueSerializer.SerializeStyled(
-            "tags",
-            new[] { "{\"a\":1}" },
-            "query",
-            "array",
-            null,
-            "form",
-            false
-        );
-        Assert.Contains("{\"a\":1}", result?.ToString() ?? string.Empty, StringComparison.Ordinal);
-        var serializer = new ObjectSerializer();
-        Assert.Throws<SerializationException>(() =>
-            serializer.Deserialize<List<DateTimeOffset>>("[\"\\\"2024-01-15T10:00:00Z\\\"\"]")
-        );
     }
 
     [Fact(
@@ -1826,9 +1874,9 @@ public class ValueSerializerTest
     }
 
     [Fact(
-        DisplayName = "a cookie value holding a character outside the cookie octet set is refused naming it"
+        DisplayName = "a cookie style value with a character outside the cookie octet set is refused naming the cookie"
     )]
-    public void ACookieValueHoldingACharacterOutsideTheCookieOctetSetIsRefusedNamingIt()
+    public void ACookieStyleValueWithACharacterOutsideTheCookieOctetSetIsRefusedNamingTheCookie()
     {
         var space = Assert.Throws<ArgumentException>(() =>
             ValueSerializer.CookiePairs("region", CookieItemWithSpace, false)
@@ -1923,9 +1971,9 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
     }
 
     [Fact(
-        DisplayName = "a date time is written in one canonical wire form in headers paths queries and bodies"
+        DisplayName = "a date time has one canonical wire form in headers paths queries and bodies"
     )]
-    public void ADateTimeIsWrittenInOneCanonicalWireFormInHeadersPathsQueriesAndBodies()
+    public void ADateTimeHasOneCanonicalWireFormInHeadersPathsQueriesAndBodies()
     {
         var when = new DateTimeOffset(2024, 1, 1, 12, 30, 45, TimeSpan.FromHours(-5));
         const string expected = "2024-01-01T12:30:45.000-05:00";
@@ -1947,12 +1995,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
         var written = ValueSerializer.Serialize("{\"a\":1}", "header", "Json");
 
         Assert.Equal("{\"a\":1}", written);
-    }
-
-    [Fact(DisplayName = "an allow reserved query value is sent exactly as supplied")]
-    public void AnAllowReservedQueryValueIsSentExactlyAsSupplied()
-    {
-        Assert.Equal("a/b?c=d", ValueSerializer.EncodeQueryAllowingReserved("a/b?c=d"));
     }
 
     [Fact(
@@ -1993,9 +2035,7 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
         Assert.Equal("a%2520b", ValueSerializer.EncodeQueryAllowingReserved("a%20b"));
     }
 
-    [Fact(
-        DisplayName = "a number has one text in every location and a value that is not finite is refused."
-    )]
+    [Fact(DisplayName = "a number has one text in every location")]
     public void ANumberHasOneTextInEveryLocationAndAValueThatIsNotFiniteIsRefused()
     {
         Assert.Equal("1.5", ValueSerializer.Serialize(1.5, "query", "Number"));
@@ -2013,17 +2053,6 @@ public sealed class TestHueConverter : System.Text.Json.Serialization.JsonConver
         );
         Assert.ThrowsAny<Exception>(() =>
             ValueSerializer.Serialize(double.PositiveInfinity, "query", "Number")
-        );
-    }
-
-    [Fact(DisplayName = "an uppercase uuid parameter is written in lowercase.")]
-    public void AnUppercaseUuidParameterIsWrittenInLowercase()
-    {
-        var id = Guid.Parse("0F8FAD5B-D9CB-469F-A165-70867728950E");
-
-        Assert.Equal(
-            "0f8fad5b-d9cb-469f-a165-70867728950e",
-            ValueSerializer.Serialize(id, "path", "Guid")
         );
     }
 

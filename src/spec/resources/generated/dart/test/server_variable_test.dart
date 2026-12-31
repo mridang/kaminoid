@@ -56,6 +56,24 @@ void main() {
     );
 
     test(
+      'changing the allowed values a server variable was built from does not change them',
+      () {
+        // A variable is a constant, so the list it was built from is one too and
+        // refuses the change instead of the variable keeping a copy.
+        const allowed = ['api', 'staging'];
+        const variable = ServerVariable(
+          defaultValue: 'api',
+          enumValues: allowed,
+        );
+
+        expect(() => allowed.add('prod'), throwsUnsupportedError);
+        expect(() => allowed[0] = 'changed', throwsUnsupportedError);
+
+        expect(variable.enumValues, equals(['api', 'staging']));
+      },
+    );
+
+    test(
       'two server variables built with the same default description and allowed values are equal',
       () {
         const first = ServerVariable(

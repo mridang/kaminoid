@@ -739,7 +739,7 @@ test('invalidate access token drops the access token and keeps the refresh token
     expect($headers['Authorization'])->toBe('Bearer access2');
 });
 
-test('the authorization code scheme wrapper sends the spec scopes and urls', function (): void {
+test('the authorization code scheme wrapper sends the declared scopes and urls', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $authenticator = new UserAuthAuthorizationCodeAuthenticator('https://api.example.com', 'my-client-id', 'my-client-secret', 'https://app.example.com/callback');
 
@@ -815,7 +815,7 @@ function pkceChallengeOf(OAuth2AuthorizationCodeAuthenticator $authenticator): s
     return rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
 }
 
-test('the PKCES 256 challenge matches the RFC 7636 appendix b value', function (): void {
+test('the pkce s256 challenge matches the rfc 7636 appendix b value', function (): void {
     $authenticator = makePkceAuthenticator('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');
 
     $url = $authenticator->buildAuthorizationUrl('s');
@@ -824,6 +824,39 @@ test('the PKCES 256 challenge matches the RFC 7636 appendix b value', function (
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(rtrim(strtr(base64_encode(hash('sha256', 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk', true)), '+/', '-_'), '='))
         ->toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+});
+
+test('the sha256 digest matches the published known answers', function (string $input, string $hex): void {
+    expect(bin2hex(hash('sha256', $input, true)))->toBe($hex);
+})->with([
+    'the empty input' => ['', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
+    'the input abc' => ['abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    'the two block input' => ['abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq', '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'],
+]);
+
+test('shared authenticator state is safe under concurrent use', function (): void {
+    // PHP runs one fiber at a time, so fifty started fibers read the shared state in turn.
+    $authenticator = makePkceAuthenticator('v');
+    $authenticator->restoreToken(new OAuth2Token(new SecretString('t'), null, new \DateTimeImmutable('+1 hour')));
+    $calls = [];
+    for ($i = 0; $i < 50; $i++) {
+        $calls[] = new \Fiber(static function () use ($authenticator): ?string {
+            \Fiber::suspend();
+
+            return $authenticator->getAuthHeaders()['Authorization'] ?? null;
+        });
+    }
+    foreach ($calls as $call) {
+        $call->start();
+    }
+    $sent = [];
+    foreach ($calls as $call) {
+        $call->resume();
+        $sent[] = $call->getReturn();
+    }
+
+    expect($sent)->toBe(array_fill(0, 50, 'Bearer t'));
 });
 
 test('the authorization URL encodes spaces between scopes as %20 and never as a plus sign', function (): void {
@@ -845,7 +878,7 @@ test('the authorization URL and token request bodies keep one fixed parameter or
     );
 });
 
-test('a PKCE code verifier is sent only with the first code exchange and never with a refresh', function (): void {
+test('a pkce code verifier is sent only on first code exchange, never on refresh', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
         'access_token' => 'access1',

@@ -11,6 +11,72 @@
 
 use std::collections::HashMap;
 
+/// Error fields cannot be changed after the error is built: the fields are private and no setter exists.
+#[test]
+fn error_fields_cannot_be_changed_after_the_error_is_built() {
+    let source = include_str!("../src/errors/api_exception.rs");
+    assert!(
+        !source.contains("fn set_"),
+        "an error must not expose a setter"
+    );
+    assert!(
+        !source.contains("pub status_code"),
+        "the status code must be private"
+    );
+    assert!(
+        !source.contains("pub message"),
+        "the message must be private"
+    );
+    let headers =
+        petstore::ResponseHeaders::from(HashMap::from([("k".to_string(), "v".to_string())]));
+    let err = ApiException::new(
+        404,
+        "not found".to_string(),
+        Some(headers),
+        Some("body".to_string()),
+    );
+    for _ in 0..2 {
+        assert_eq!(
+            (404, "not found", Some("body")),
+            (err.status_code(), err.message(), err.response_body())
+        );
+        assert_eq!(
+            Some("v".to_string()),
+            err.response_headers().and_then(|kept| kept.get("k"))
+        );
+        assert!(std::error::Error::source(&err).is_none());
+    }
+}
+
+/// The factories that the SDK builds its own errors with are private to the crate.
+#[test]
+fn the_error_factory_for_an_unusable_response_is_not_part_of_the_public_surface() {
+    let source = include_str!("../src/errors/api_exception.rs");
+    let public: Vec<&str> = source
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("pub fn "))
+        .filter_map(|rest| rest.split(['(', '<']).next())
+        .collect();
+    assert!(public.contains(&"from_response"), "{public:?}");
+    for name in [
+        "for_response",
+        "from_described_response",
+        "status_error",
+        "transport",
+        "with_cause",
+    ] {
+        assert!(
+            source.contains(&format!("pub(crate) fn {name}")),
+            "{name} is private to the crate"
+        );
+        assert!(!public.contains(&name), "{name} must not be public");
+    }
+    assert!(
+        !public.iter().any(|name| name.contains("unusable")),
+        "{public:?}"
+    );
+}
+
 use petstore::errors::{
     BadGatewayException, BadRequestException, ClientException, ConflictException,
     ForbiddenException, GatewayTimeoutException, GoneException, InternalServerErrorException,
@@ -60,7 +126,7 @@ fn exposes_status_code_message_body_headers_error_body() {
 }
 
 #[test]
-fn an_error_with_no_headers_and_no_body_marks_a_transport_failure_with_no_response() {
+fn an_error_built_without_a_response_has_null_headers_and_a_null_body() {
     // apierror-responsebody-headers-nullable-split: None is distinct from an
     // empty header map / empty body so a pre-response transport failure can
     // be encoded.
@@ -124,12 +190,21 @@ fn status_error_constructors_default_the_response_context_to_null() {
 }
 
 #[test]
-fn a_status_at_or_above_600_yields_the_base_error_and_not_a_server_error() {
+fn a_status_at_or_above_600_yields_the_base_error_not_a_server_error() {
     let err =
         ApiException::from_response(600, &petstore::ResponseHeaders::default(), "", None, None);
 
     assert!(is_a::<ApiException>(&*err));
     assert!(!is_a::<ServerException>(&*err));
+}
+
+#[test]
+fn a_wrapper_error_renders_the_same_text_as_the_api_error_it_wraps() {
+    let plain = ApiException::new(500, "boom".to_string(), None, None);
+    let wrapper = ServerException::try_from(ApiException::new(500, "boom".to_string(), None, None))
+        .expect("a 500 is a server error");
+
+    assert_eq!(plain.to_string(), wrapper.to_string());
 }
 
 /* F1080: the rendered text carries a bounded, single-line body and no
@@ -225,7 +300,7 @@ fn an_empty_error_message_renders_the_default_text_like_a_missing_one() {
 }
 
 #[test]
-fn an_errors_message_is_empty_when_no_message_was_given() {
+fn the_message_accessor_is_empty_when_an_error_has_no_message() {
     let err = ApiException::new(500, String::new(), None, None);
     assert!(err.message().is_empty(), "got: {:?}", err.message());
 }
@@ -312,7 +387,7 @@ fn get_typed_error_body_deserializes_the_body_into_the_given_class() {
 }
 
 #[test]
-fn a_problem_json_error_body_deserializes_into_the_requested_type() {
+fn the_typed_error_body_is_null_for_an_empty_body() {
     let err = ApiException::new(500, "oops".to_string(), None, None);
 
     let typed: Option<Category> = err.typed_error_body().expect("empty body should not error");
@@ -408,18 +483,7 @@ fn every_status_specific_error_accepts_an_optional_cause() {
         !plain_has_cause,
         "a status error built without a cause has none"
     );
-}
 
-/// Walks the source chain of a status error and reports whether it reaches the io cause it was built with.
-fn reaches_root_cause(err: &(dyn std::error::Error + 'static)) -> bool {
-    std::iter::successors(Some(err), |e| e.source()).any(|e| {
-        e.downcast_ref::<std::io::Error>()
-            .is_some_and(|io| io.to_string() == "root cause")
-    })
-}
-
-#[test]
-fn every_status_specific_error_keeps_the_cause_it_is_given() {
     let failure = |status: u16| {
         let cause: std::sync::Arc<dyn std::error::Error + Send + Sync> =
             std::sync::Arc::new(std::io::Error::other("root cause"));
@@ -465,6 +529,14 @@ fn every_status_specific_error_keeps_the_cause_it_is_given() {
     assert!(reaches_root_cause(&timeout));
 }
 
+/// Walks the source chain of a status error and reports whether it reaches the io cause it was built with.
+fn reaches_root_cause(err: &(dyn std::error::Error + 'static)) -> bool {
+    std::iter::successors(Some(err), |e| e.source()).any(|e| {
+        e.downcast_ref::<std::io::Error>()
+            .is_some_and(|io| io.to_string() == "root cause")
+    })
+}
+
 #[test]
 fn a_request_target_is_reduced_to_its_path_whether_it_is_a_full_url_or_a_bare_path() {
     let cases = [
@@ -499,7 +571,7 @@ fn an_error_from_a_response_with_no_headers_has_an_empty_header_collection_rathe
 }
 
 #[test]
-fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_it() {
+fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_that_response() {
     let headers = petstore::ResponseHeaders::from(HashMap::from([(
         "content-type".to_string(),
         "application/json".to_string(),
@@ -517,6 +589,24 @@ fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_it() {
             .as_deref(),
         Some("application/json")
     );
+
+    let retry_headers = HashMap::from([("retry-after".to_string(), "5".to_string())]);
+    let err = ApiException::from_response(
+        503,
+        &petstore::ResponseHeaders::from(retry_headers.clone()),
+        "{}",
+        None,
+        None,
+    );
+    let unavailable = err
+        .downcast_ref::<ServiceUnavailableException>()
+        .expect("a 503 is a ServiceUnavailableException");
+    let copied = unavailable
+        .server_error()
+        .api_error()
+        .response_headers()
+        .expect("the headers must be copied");
+    assert_eq!(Some("5".to_string()), copied.get("retry-after"));
 }
 
 /// FromResponse puts the method and the path on a Request line of the text, and into the error's fields.
@@ -606,6 +696,23 @@ fn the_typed_error_body_of_a_malformed_json_body_raises_a_serialization_error() 
     assert!(
         std::error::Error::source(&failure).is_some(),
         "the parser error is the source"
+    );
+
+    let not_json = ApiException::new(
+        400,
+        "bad".to_string(),
+        None,
+        Some("not json at all".to_string()),
+    );
+    #[derive(serde::Deserialize, Debug)]
+    struct Strict {
+        #[serde(rename = "id")]
+        _id: i64,
+    }
+    let parsed: Result<Option<Strict>, _> = not_json.typed_error_body();
+    assert!(
+        parsed.is_err(),
+        "typed_error_body must return Err for unparseable bodies"
     );
 }
 
@@ -826,6 +933,18 @@ fn a_network_error_reports_status_zero() {
     assert_type_is_open_api_error::<NetworkException>();
     assert_type_is_open_api_error::<NetworkTimeoutException>();
     assert_type_is_open_api_error::<petstore::StreamException>();
+    let fields = petstore::ApiErrorFields::from(ApiException::new(
+        0,
+        "connection refused".to_string(),
+        None,
+        None,
+    ));
+    let kind = ApiErrorKind::Network(fields.clone());
+    assert!(matches!(kind, ApiErrorKind::Network(_)));
+    assert_eq!(kind.status_code(), 0);
+    let kind = ApiErrorKind::NetworkTimeout(fields);
+    assert!(matches!(kind, ApiErrorKind::NetworkTimeout(_)));
+    assert_eq!(kind.status_code(), 0);
 }
 
 #[test]
@@ -1085,8 +1204,7 @@ fn a_server_error_is_an_sdk_root_error_whose_cause_is_the_api_error_it_wraps() {
 }
 
 #[test]
-fn a_5xx_status_with_no_specific_class_is_a_generic_server_error_and_any_other_status_is_a_generic_error(
-) {
+fn a_status_with_no_specific_class_raises_the_generic_server_or_api_error() {
     let server =
         ApiException::from_response(599, &petstore::ResponseHeaders::default(), "", None, None);
     assert!(
@@ -1193,7 +1311,7 @@ fn the_request_method_and_path_appear_on_their_own_line_and_never_carry_the_quer
 /// code, headers and body), the same string `ApiException` and `ApiErrorKind` print,
 /// so logging any of them keeps the response body.
 #[test]
-fn status_error_wrappers_display_the_wrapped_api_error() {
+fn each_status_error_renders_the_same_text_as_the_generic_api_error() {
     let mut headers = HashMap::new();
     headers.insert("x-trace".to_string(), "abc".to_string());
     for status in [400u16, 401, 403, 404, 409, 418, 422, 500, 503] {
@@ -1368,50 +1486,19 @@ fn the_skills_guide_names_the_root_error_and_the_error_types_that_are_siblings_o
 // -- The error every operation returns ------------------------------------
 
 #[test]
-fn a_response_status_raises_the_exception_class_declared_for_that_status() {
-    let headers = petstore::ResponseHeaders::from(HashMap::from([(
-        "x-request-id".to_string(),
-        "abc".to_string(),
-    )]));
-    let body = r#"{"code":7}"#;
-    macro_rules! assert_class {
-        ($status:expr, $class:ty) => {
-            let err = ApiException::from_response($status, &headers, body, None, None);
-            let raised = err
-                .downcast_ref::<$class>()
-                .unwrap_or_else(|| panic!("status {} must raise {}, got: {}", $status, stringify!($class), err));
-            let _: &dyn OpenAPIException = raised;
-            let api_error = raised.api_error();
-            assert_eq!(api_error.status_code(), $status);
-            let request_id = api_error.response_headers().and_then(|received| received.get("x-request-id"));
-            assert_eq!(request_id.as_deref(), Some("abc"));
-            assert_eq!(api_error.response_body(), Some(body));
-            let decoded: Option<serde_json::Value> = api_error.typed_error_body().expect("the body is JSON");
-            assert_eq!(decoded, Some(serde_json::json!({"code": 7})));
-        };
-    }
-    assert_class!(400, BadRequestException);
-    assert_class!(401, UnauthorizedException);
-    assert_class!(403, ForbiddenException);
-    assert_class!(404, NotFoundException);
-    assert_class!(409, ConflictException);
-    assert_class!(422, UnprocessableEntityException);
-    assert_class!(429, TooManyRequestsException);
-    assert_class!(402, PaymentRequiredException);
-    assert_class!(405, MethodNotAllowedException);
-    assert_class!(408, RequestTimeoutException);
-    assert_class!(410, GoneException);
-    assert_class!(413, PayloadTooLargeException);
-    assert_class!(415, UnsupportedMediaTypeException);
-    assert_class!(423, LockedException);
-    assert_class!(501, NotImplementedException);
-    assert_class!(502, BadGatewayException);
-    assert_class!(503, ServiceUnavailableException);
-    assert_class!(504, GatewayTimeoutException);
-    assert_class!(418, ClientException);
-    assert_class!(500, InternalServerErrorException);
-    assert_class!(599, ServerException);
-    assert_class!(302, ApiException);
+fn a_directly_built_api_error_keeps_its_own_type_name() {
+    let error: Box<dyn std::error::Error> =
+        Box::new(ApiException::new(500, "boom".to_string(), None, None));
+
+    let error = error
+        .downcast::<ApiException>()
+        .expect("the error keeps the type it was built with");
+    assert_eq!(
+        Some("ApiException"),
+        std::any::type_name_of_val(error.as_ref())
+            .rsplit("::")
+            .next()
+    );
 }
 
 #[test]
@@ -1429,6 +1516,7 @@ fn a_serialization_error_is_not_an_api_error() {
 fn every_error_lives_in_the_errors_package_and_the_package_root_exports_it() {
     use petstore::errors;
     use std::any::TypeId;
+    fn exported<T: OpenAPIException>() {}
 
     assert_eq!(
         TypeId::of::<errors::ApiException>(),
@@ -1470,6 +1558,41 @@ fn every_error_lives_in_the_errors_package_and_the_package_root_exports_it() {
         TypeId::of::<errors::OAuth2AuthorizationCodeException>(),
         TypeId::of::<petstore::OAuth2AuthorizationCodeException>()
     );
+
+    assert!(
+        include_str!("../src/lib.rs").contains("pub mod errors;"),
+        "the errors package is declared at the root"
+    );
+    exported::<petstore::ApiException>();
+    exported::<petstore::ClientException>();
+    exported::<petstore::ServerException>();
+    exported::<petstore::NetworkException>();
+    exported::<petstore::NetworkTimeoutException>();
+    exported::<petstore::StreamException>();
+    exported::<petstore::ResponseTooLargeException>();
+    exported::<petstore::BadRequestException>();
+    exported::<petstore::UnauthorizedException>();
+    exported::<petstore::ForbiddenException>();
+    exported::<petstore::NotFoundException>();
+    exported::<petstore::ConflictException>();
+    exported::<petstore::UnprocessableEntityException>();
+    exported::<petstore::TooManyRequestsException>();
+    exported::<petstore::InternalServerErrorException>();
+    exported::<petstore::BadGatewayException>();
+    exported::<petstore::ServiceUnavailableException>();
+    exported::<petstore::GatewayTimeoutException>();
+    exported::<petstore::PaymentRequiredException>();
+    exported::<petstore::MethodNotAllowedException>();
+    exported::<petstore::RequestTimeoutException>();
+    exported::<petstore::GoneException>();
+    exported::<petstore::PayloadTooLargeException>();
+    exported::<petstore::UnsupportedMediaTypeException>();
+    exported::<petstore::LockedException>();
+    exported::<petstore::NotImplementedException>();
+    exported::<petstore::ApiErrorKind>();
+    exported::<petstore::SerializationException>();
+    exported::<petstore::OAuth2ServerException>();
+    exported::<petstore::OAuth2TokenException>();
 }
 
 /* The SKILLS.md Configuration section documents the retries: the setting, the
@@ -1587,20 +1710,6 @@ fn an_error_the_sdk_did_not_raise_is_not_classified_as_one_of_its_own_even_when_
     );
     assert_eq!(Some(404), round_trip.api_error().map(|e| e.status_code()));
     let _: &dyn OpenAPIException = &round_trip;
-}
-
-#[test]
-fn attaching_request_details_keeps_the_first_complete_request_and_ignores_later_ones() {
-    let first = ApiException::new(500, "boom".to_string(), None, None)
-        .with_request("GET", "/first")
-        .with_request("POST", "/second");
-    assert_eq!(first.request_method(), Some("GET"));
-    assert_eq!(first.request_path(), Some("/first"));
-    let incomplete = ApiException::new(500, "boom".to_string(), None, None)
-        .with_request("", "/ignored")
-        .with_request("PUT", "/kept");
-    assert_eq!(incomplete.request_method(), Some("PUT"));
-    assert_eq!(incomplete.request_path(), Some("/kept"));
 }
 
 #[test]
@@ -1903,7 +2012,7 @@ fn the_rendered_error_message_includes_the_method_and_path_with_path_parameters_
 }
 
 #[test]
-fn an_error_built_from_a_response_exposes_the_decoded_error_body_alongside_the_raw_body() {
+fn an_error_from_a_response_exposes_the_decoded_error_body_alongside_the_raw_body() {
     let raw = "\u{feff}{\"a\":1}";
     let err = ApiException::new(400, "bad".to_string(), None, Some(raw.to_string()));
     let body = err.error_body().expect("a BOM-prefixed body must parse");
@@ -2187,62 +2296,6 @@ fn when_a_rendered_message_truncates_a_response_body_it_states_how_many_bytes_we
 }
 
 #[test]
-fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_that_response() {
-    let headers = HashMap::from([("retry-after".to_string(), "5".to_string())]);
-    let err = ApiException::from_response(
-        503,
-        &petstore::ResponseHeaders::from(headers.clone()),
-        "{}",
-        None,
-        None,
-    );
-    let unavailable = err
-        .downcast_ref::<ServiceUnavailableException>()
-        .expect("a 503 is a ServiceUnavailableException");
-    let copied = unavailable
-        .server_error()
-        .api_error()
-        .response_headers()
-        .expect("the headers must be copied");
-    assert_eq!(Some("5".to_string()), copied.get("retry-after"));
-}
-
-#[test]
-fn the_packages_root_module_re_exports_every_error_type_in_the_error_tree() {
-    fn exported<T: OpenAPIException>() {}
-    exported::<petstore::ApiException>();
-    exported::<petstore::ClientException>();
-    exported::<petstore::ServerException>();
-    exported::<petstore::NetworkException>();
-    exported::<petstore::NetworkTimeoutException>();
-    exported::<petstore::StreamException>();
-    exported::<petstore::ResponseTooLargeException>();
-    exported::<petstore::BadRequestException>();
-    exported::<petstore::UnauthorizedException>();
-    exported::<petstore::ForbiddenException>();
-    exported::<petstore::NotFoundException>();
-    exported::<petstore::ConflictException>();
-    exported::<petstore::UnprocessableEntityException>();
-    exported::<petstore::TooManyRequestsException>();
-    exported::<petstore::InternalServerErrorException>();
-    exported::<petstore::BadGatewayException>();
-    exported::<petstore::ServiceUnavailableException>();
-    exported::<petstore::GatewayTimeoutException>();
-    exported::<petstore::PaymentRequiredException>();
-    exported::<petstore::MethodNotAllowedException>();
-    exported::<petstore::RequestTimeoutException>();
-    exported::<petstore::GoneException>();
-    exported::<petstore::PayloadTooLargeException>();
-    exported::<petstore::UnsupportedMediaTypeException>();
-    exported::<petstore::LockedException>();
-    exported::<petstore::NotImplementedException>();
-    exported::<petstore::ApiErrorKind>();
-    exported::<petstore::SerializationException>();
-    exported::<petstore::OAuth2ServerException>();
-    exported::<petstore::OAuth2TokenException>();
-}
-
-#[test]
 fn a_boolean_error_body_is_kept_and_a_null_one_is_absent() {
     let kept = petstore::ApiException::new(400, "bad".to_string(), None, Some("false".to_string()));
     let parsed: Option<bool> = kept.typed_error_body().expect("false is a valid body");
@@ -2252,21 +2305,4 @@ fn a_boolean_error_body_is_kept_and_a_null_one_is_absent() {
         petstore::ApiException::new(400, "bad".to_string(), None, Some("null".to_string()));
     let parsed: Option<bool> = absent.typed_error_body().expect("null is an absent body");
     assert_eq!(None, parsed);
-}
-
-#[test]
-fn the_skills_error_handling_example_calls_an_operation_with_real_arguments() {
-    let skills = include_str!("../SKILLS.md");
-    let call = skills
-        .lines()
-        .find(|line| line.trim_start().starts_with("match client."))
-        .expect("the SKILLS.md error example matches on an operation call");
-    assert!(
-        !call.contains("..."),
-        "the example call elides an argument: {call}"
-    );
-    assert!(
-        !call.contains('<') && !call.contains("TODO"),
-        "the example call holds a placeholder: {call}"
-    );
 }

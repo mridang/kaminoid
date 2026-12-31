@@ -241,16 +241,13 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert result == "2024-01-01T12:30:45.000+00:00"
     end
 
-    test "a time of day in a plain object is serialized as a JSON string" do
-      assert PetstoreClient.ObjectSerializer.stringify(~T[10:11:12]) == "10:11:12"
-    end
-
     test "a time of day in a plain object is written as a clock time string" do
+      assert PetstoreClient.ObjectSerializer.stringify(~T[10:11:12]) == "10:11:12"
       result = PetstoreClient.ObjectSerializer.serialize(%{opens_at: ~T[09:00:00]})
       assert result =~ "09:00:00"
     end
 
-    test "a duration of hours and minutes is written as its total seconds" do
+    test "a duration of hours and minutes is written as total protobuf seconds" do
       assert PetstoreClient.ObjectSerializer.stringify(Duration.new!(hour: 1, minute: 30)) ==
                "5400s"
     end
@@ -332,11 +329,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
   end
 
   describe "NonAsciiSerialization" do
-    test "CJK characters serialize without unicode escape" do
-      result = PetstoreClient.ObjectSerializer.serialize("日本")
-      assert String.contains?(result, "日本"), "should contain literal CJK chars: #{result}"
-    end
-
     test "a tab character is escaped in JSON" do
       result = PetstoreClient.ObjectSerializer.serialize("a\tb")
       assert String.contains?(result, "\\t"), "tab should be escaped: #{result}"
@@ -394,7 +386,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert err.message == "Expected a JSON object for map type, got [1]"
     end
 
-    test "a JSON value of the wrong kind for a model, list or map is refused with a serialization error" do
+    test "a wrong kind of JSON value for a model list or map is refused" do
       err =
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.deserialize(~s("oops"), "Category")
@@ -427,7 +419,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
                "Failed to deserialize JSON: Expected a JSON object for Category, got number (at category)"
     end
 
-    test "a null element of a map of int32 or of a nested int32 array is rejected" do
+    test "a null element of a map or nested array of integers is rejected" do
       for {json, shown} <- [
             {~s({"a":1.5}), "1.5"},
             {~s({"a":"1"}), "\"1\""},
@@ -455,6 +447,16 @@ defmodule PetstoreClient.ObjectSerializerTest do
         assert err.message ==
                  "Failed to deserialize JSON: Expected Integer, got null (at #{path})"
       end
+
+      for {json, type} <- [
+            {~s({"a":null}), "%{String.t() => integer()}"},
+            {"[[1],null]", "[[integer()]]"},
+            {"[[1,null]]", "[[integer()]]"}
+          ] do
+        assert_raise PetstoreClient.Errors.SerializationException, fn ->
+          PetstoreClient.ObjectSerializer.deserialize(json, type)
+        end
+      end
     end
 
     test "a fraction in a sixty four bit integer field is rejected at decode" do
@@ -472,7 +474,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "each leaf of an integer map or nested integer array must be a plain integer in range" do
+    test "integer map and nested array leaves must be plain integers in range" do
       for {json, shown, path} <- [
             {"[[1,2],[3,2.5]]", "2.5", "[1][1]"},
             {"[[1],[\"7\"]]", "\"7\"", "[1][0]"},
@@ -531,10 +533,21 @@ defmodule PetstoreClient.ObjectSerializerTest do
   # Tuple models (a prefixItems array) are a native tuple on the wire as a JSON
   # array of exactly their arity; a length other than that is refused.
   describe "tuple models" do
-    test "a JSON array longer than the tuple arity is rejected with a serialization error" do
-      assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.ObjectSerializer.deserialize(~s([1.5,2.5,"north","extra"]), "GeoPoint")
+    test "a tuple refuses a json array whose length is not its arity" do
+      for json <- ["[]", "[1.5,2.5]", ~s([1.5,2.5,"north","extra"])] do
+        assert_raise PetstoreClient.Errors.SerializationException, fn ->
+          PetstoreClient.ObjectSerializer.deserialize(json, "GeoPoint")
+        end
       end
+    end
+
+    test "a tuple round trips through a json array of its elements" do
+      json = ~s([1.5,2.5,"north"])
+      point = PetstoreClient.ObjectSerializer.deserialize(json, "GeoPoint")
+      written = point |> PetstoreClient.Models.GeoPoint.serialize() |> Jason.encode!()
+      assert written == json
+      again = PetstoreClient.ObjectSerializer.deserialize(written, "GeoPoint")
+      assert again == point
     end
 
     test "a tuple property with a missing or an extra or a mistyped item is refused" do
@@ -596,15 +609,29 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert PetstoreClient.ObjectSerializer.to_header_value(nil) == ""
     end
 
-    test "stringifying null gives an empty string" do
-      assert PetstoreClient.ObjectSerializer.stringify(nil) == ""
-    end
-
     test "a number valued enum decodes its fractional member" do
       flags =
         PetstoreClient.ObjectSerializer.deserialize(~s({"flag":true,"ratio":2.5}), "EnumFlags")
 
       assert PetstoreClient.ObjectSerializer.serialize(flags) =~ ~s("ratio":2.5)
+    end
+
+    test "a number valued enum refuses a number that is not a member" do
+      flags =
+        PetstoreClient.ObjectSerializer.deserialize(~s({"flag":true,"ratio":2.5}), "EnumFlags")
+
+      assert PetstoreClient.ObjectSerializer.serialize(flags) =~ ~s("ratio":2.5)
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(~s({"flag":true,"ratio":2}), "EnumFlags")
+      end
+    end
+
+    test "a number valued enum decodes a whole number token as its member" do
+      allowance = PetstoreClient.ObjectSerializer.deserialize(~s({"weight":1}), "Allowance")
+
+      assert %PetstoreClient.Models.Allowance{} = allowance
+      assert allowance.weight == :number_1_dot_0
     end
   end
 
@@ -642,14 +669,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert is_integer(
                PetstoreClient.Models.Priority.value(PetstoreClient.Models.Priority.number_2())
              )
-    end
-
-    test "raw bytes as a top level value are written as padded standard base64 text" do
-      raw = <<0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A>>
-      encoded = PetstoreClient.ObjectSerializer.encode_base64_param(raw)
-
-      assert encoded == Base.encode64(raw)
-      assert PetstoreClient.ObjectSerializer.serialize(encoded) == ~s("iVBORw0KGgo=")
     end
 
     test "a number given for a date-time field is refused" do
@@ -762,7 +781,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
                "1970-01-01T00:00:00.000+00:00"
     end
 
-    test "a duration value keeps its value through type conversion" do
+    test "a duration serialized and read back keeps its value" do
       written = PetstoreClient.ObjectSerializer.stringify(Duration.new!(hour: 1))
       converted = PetstoreClient.ObjectSerializer.convert_to_type(written, "Duration.t()")
 
@@ -782,6 +801,29 @@ defmodule PetstoreClient.ObjectSerializerTest do
       order = PetstoreClient.ObjectSerializer.deserialize(~s({"pet_id":5}), "Order")
       assert %PetstoreClient.Models.Order{} = order
       assert order.pet_id == nil
+
+      photo =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"taken_at":"2024-01-02T03:04:05.000+00:00"}),
+          "PhotoMetadata"
+        )
+
+      assert photo.taken_at == nil
+    end
+
+    test "a model without additional properties drops unknown json fields on serialization" do
+      pet =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"id":9,"name":"Rex","photoUrls":["http://x/z.jpg"],"unknownLeak":"should not appear"}),
+          "Pet"
+        )
+
+      round = Jason.decode!(PetstoreClient.ObjectSerializer.serialize(pet))
+
+      refute Map.has_key?(round, "unknownLeak"),
+             "unknown fields read by deserialize must NOT be written back by serialize"
+
+      assert round["name"] == "Rex"
     end
 
     test "models inside a map are read only by their wire names" do
@@ -858,6 +900,9 @@ defmodule PetstoreClient.ObjectSerializerTest do
     test "building a model in code keeps a value that breaks its schema constraint" do
       edge = %PetstoreClient.Models.EdgeCases{slug: "ab/12"}
       assert edge.slug == "ab/12"
+
+      model = %PetstoreClient.Models.Metadata{created_at: "not a date time"}
+      assert model.created_at == "not a date time"
     end
   end
 
@@ -865,6 +910,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     test "a float returns its string representation" do
       assert PetstoreClient.ObjectSerializer.stringify(1.5) == "1.5"
       assert PetstoreClient.ObjectSerializer.stringify(-3.14) == "-3.14"
+      assert PetstoreClient.ObjectSerializer.stringify(3.14) == "3.14"
     end
 
     test "keys of maps and additional properties are written in ascending order so output is stable" do
@@ -916,11 +962,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert PetstoreClient.ObjectSerializer.stringify("hello") == "hello"
     end
 
-    test "float returns string representation" do
-      assert PetstoreClient.ObjectSerializer.stringify(3.14) == "3.14"
-    end
-
-    test "returns ISO 8601 date string for Date" do
+    test "stringify writes a calendar date as an iso 8601 date string" do
       assert PetstoreClient.ObjectSerializer.stringify(~D[2024-01-15]) == "2024-01-15"
     end
 
@@ -1026,10 +1068,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert URI.encode(json, &URI.char_unreserved?/1) == "%7B%22k%22%3A%22a%20b~%2A%C3%A9%22%7D"
     end
 
-    test "a null cookie value is written as an empty string" do
-      assert PetstoreClient.ObjectSerializer.to_cookie_value(nil) == ""
-    end
-
     test "returns the string for a string value for a cookie value" do
       assert PetstoreClient.ObjectSerializer.to_cookie_value("hello") == "hello"
     end
@@ -1072,7 +1110,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "a null value is written as an empty string at every location" do
+    test "a null path header form or cookie value is written as an empty string" do
       for value <- [
             PetstoreClient.ObjectSerializer.to_path_value(nil),
             PetstoreClient.ObjectSerializer.to_header_value(nil),
@@ -1081,6 +1119,16 @@ defmodule PetstoreClient.ObjectSerializerTest do
           ] do
         assert value == ""
       end
+
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "session",
+               nil,
+               :cookie,
+               "string",
+               nil,
+               "form",
+               true
+             ) == ""
     end
   end
 
@@ -1193,31 +1241,21 @@ defmodule PetstoreClient.ObjectSerializerTest do
                ~s({"id":1,"petId":2,"quantity":3,"shipDate":"2024-01-15T10:30:00.000+00:00","status":"approved","complete":true})
     end
 
-    test "a collection passed into a model keeps the same instance it was given" do
+    test "a unique items array decodes into a set" do
+      pet =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"name":"Rex","photoUrls":["a","b"]}),
+          "Pet"
+        )
+
+      assert pet.photo_urls == MapSet.new(["a", "b"])
+    end
+
+    test "a collection passed into a model keeps the members it was given" do
       photo_urls = ["https://a.example/1.png", "https://a.example/2.png"]
       pet = %PetstoreClient.Models.Pet{name: "x", photo_urls: photo_urls}
 
       assert pet.photo_urls === photo_urls
-    end
-
-    test "query parameters and model keys are written in the order given by the caller or schema" do
-      order = %PetstoreClient.Models.Order{id: 1, quantity: 3, complete: true}
-
-      assert PetstoreClient.ObjectSerializer.serialize([order]) ==
-               ~s([{"id":1,"quantity":3,"status":"placed","complete":true}])
-
-      pet = %PetstoreClient.Models.Pet{
-        id: 4,
-        name: "n",
-        category: %PetstoreClient.Models.Category{id: 1, name: "c"},
-        photo_urls: ["u"]
-      }
-
-      assert PetstoreClient.ObjectSerializer.serialize(pet) ==
-               ~s({"id":4,"name":"n","category":{"id":1,"name":"c","type":"standard"},"photoUrls":["u"]})
-
-      assert PetstoreClient.Models.Order.json_key_order() ==
-               ["id", "petId", "quantity", "trackingId", "shipDate", "status", "complete"]
     end
 
     test "serializing null writes the JSON literal null" do
@@ -1404,12 +1442,18 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert PetstoreClient.ObjectSerializer.encode_base64_param(nil) == nil
     end
 
-    test "raw bytes are written as padded standard base64 text as a property or a top level value" do
+    test "raw bytes are written as padded base64 as a property or top level value" do
       vault = %PetstoreClient.Models.BinaryVault{seal: <<1, 2>>, shards: [<<3>>]}
       data = Jason.decode!(PetstoreClient.ObjectSerializer.serialize(vault))
 
       assert data["seal"] == "AQI="
       assert data["shards"] == ["Aw=="]
+
+      raw = <<0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A>>
+      encoded = PetstoreClient.ObjectSerializer.encode_base64_param(raw)
+
+      assert encoded == Base.encode64(raw)
+      assert PetstoreClient.ObjectSerializer.serialize(encoded) == ~s("iVBORw0KGgo=")
     end
   end
 
@@ -1423,6 +1467,19 @@ defmodule PetstoreClient.ObjectSerializerTest do
       uuid = "550e8400-e29b-41d4-a716-446655440000"
       decoded = PetstoreClient.ObjectSerializer.convert_to_type(uuid, "UUID")
       assert PetstoreClient.ObjectSerializer.encode_uuid_param(decoded) == uuid
+    end
+
+    test "a uuid round trips unchanged through serialization" do
+      id = "6f1e0c2a-4b5d-4e8f-9a1b-2c3d4e5f6a7b"
+      order = PetstoreClient.ObjectSerializer.deserialize(~s({"trackingId":"#{id}"}), "Order")
+
+      back =
+        PetstoreClient.ObjectSerializer.deserialize(
+          PetstoreClient.ObjectSerializer.serialize(order),
+          "Order"
+        )
+
+      assert back.tracking_id == id
     end
 
     test "serialize writes a uuid field in lowercase" do
@@ -1481,16 +1538,8 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "a URI-format value must be absolute, and a relative, empty or non-URI string is refused" do
-      for bad <- ["/relative/path", "", "not a uri"] do
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.convert_to_type(bad, "URI")
-        end
-      end
-    end
-
     test "a uri value must be absolute and a relative empty or malformed one is refused" do
-      for uri <- ["/relative", "not a uri", ""] do
+      for uri <- ["/relative", "/relative/path", "not a uri", ""] do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.convert_to_type(uri, "URI")
         end
@@ -1594,18 +1643,18 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
       assert %PetstoreClient.Models.Category{name: "5"} =
                PetstoreClient.ObjectSerializer.deserialize(~s({"name":"5"}), "Category")
-    end
 
-    test "a null element of a map of integers or of a nested integer array is rejected" do
-      for {json, type} <- [
-            {~s({"a":null}), "%{String.t() => integer()}"},
-            {"[[1],null]", "[[integer()]]"},
-            {"[[1,null]]", "[[integer()]]"}
-          ] do
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.deserialize(json, type)
-        end
-      end
+      order =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"quantity":2147483647,"id":9223372036854775807}),
+          "Order"
+        )
+
+      assert order.quantity == 2_147_483_647
+      assert order.id == 9_223_372_036_854_775_807
+
+      low = PetstoreClient.ObjectSerializer.deserialize(~s({"quantity":-2147483648}), "Order")
+      assert low.quantity == -2_147_483_648
     end
 
     test "an array element of the wrong kind for a model is refused" do
@@ -1729,7 +1778,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "a null inside an array or map of plain or timestamp values is kept in its own position" do
+    test "a null inside a decoded array or map keeps its own position" do
       assert PetstoreClient.ObjectSerializer.deserialize(~s(["a",null]), "[String.t()]") == [
                "a",
                nil
@@ -1782,13 +1831,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert defaults.greeting == "it's \"quoted\" \\ back\tslash\nnext $USD \#{x} a*/b"
     end
 
-    test "a number valued enum decodes its fractional member" do
-      flags =
-        PetstoreClient.ObjectSerializer.deserialize(~s({"flag":true,"ratio":2.5}), "EnumFlags")
-
-      assert PetstoreClient.ObjectSerializer.serialize(flags) =~ ~s("ratio":2.5)
-    end
-
     test "a boolean array or object default applies to an absent property" do
       filled = PetstoreClient.ObjectSerializer.deserialize(~s({}), "Defaults")
       assert %PetstoreClient.Models.Defaults{} = filled
@@ -1823,7 +1865,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert defaults.ceiling === 9_000_000_000
     end
 
-    test "deserialize preserves an explicit null over the default" do
+    test "a value present on the wire even an explicit null replaces the schema default" do
       json_str = ~s({"label":null,"retries":7})
       defaults = PetstoreClient.ObjectSerializer.deserialize(json_str, "Defaults")
       assert %PetstoreClient.Models.Defaults{} = defaults
@@ -1831,6 +1873,14 @@ defmodule PetstoreClient.ObjectSerializerTest do
       # replaced by the "untitled" default (absent-vs-null distinction).
       assert defaults.label == nil
       assert defaults.retries == 7
+
+      item =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"priority":2,"availability":"Sold"}),
+          "StockItem"
+        )
+
+      assert item.availability == :sold
     end
 
     # Recursive self-referential model: TreeNode.child is a $ref back to
@@ -2075,39 +2125,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "a time of day round trips through its string form to the same time" do
-      parsed = PetstoreClient.ObjectSerializer.convert_to_type("14:25:00", "Time")
-      assert PetstoreClient.ObjectSerializer.stringify(parsed) == "14:25:00"
-    end
-
-    test "a time value survives a stringify and parse round trip" do
-      original = ~T[07:30:15]
-
-      restored =
-        PetstoreClient.ObjectSerializer.convert_to_type(
-          PetstoreClient.ObjectSerializer.stringify(original),
-          "Time"
-        )
-
-      assert restored == original
-    end
-
-    test "a time stringifies as HH mm ss with milliseconds only when they are non zero" do
-      assert PetstoreClient.ObjectSerializer.stringify(~T[10:30:00.123456]) == "10:30:00.123"
-      assert PetstoreClient.ObjectSerializer.stringify(~T[10:30:00.9996]) == "10:30:00.999"
-    end
-
-    test "properties are read and matched only by their wire name never by the SDKs attribute name" do
-      model =
-        PetstoreClient.ObjectSerializer.deserialize(
-          ~s({"taken_at":"2024-01-02T03:04:05.000+00:00"}),
-          "PhotoMetadata"
-        )
-
-      assert model.taken_at == nil
-    end
-
-    test "a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s" do
+    test "a duration fraction is never trimmed below three digits" do
       assert PetstoreClient.ObjectSerializer.stringify(
                Duration.new!(second: 1, microsecond: {500_000, 6})
              ) == "1.500s"
@@ -2117,7 +2135,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
              ) == "1.100s"
     end
 
-    test "a time of day in a query keeps non zero milliseconds and drops finer precision" do
+    test "a query time of day keeps non zero milliseconds and drops finer precision" do
       assert PetstoreClient.ObjectSerializer.stringify(~T[10:20:30.999999]) == "10:20:30.999"
       assert PetstoreClient.ObjectSerializer.stringify(~T[10:20:30.000000]) == "10:20:30"
 
@@ -2171,13 +2189,11 @@ defmodule PetstoreClient.ObjectSerializerTest do
              ) == "0.123456s"
     end
 
-    test "a duration of hours and minutes is written as total protobuf seconds" do
-      assert PetstoreClient.ObjectSerializer.stringify(Duration.new!(hour: 1, minute: 30)) ==
-               "5400s"
-    end
-
     test "a whole second duration is written without a fraction" do
       assert PetstoreClient.ObjectSerializer.stringify(Duration.new!(second: 45)) == "45s"
+
+      assert PetstoreClient.ObjectSerializer.format_protobuf_duration(Duration.new!(second: 90)) ==
+               "90s"
     end
 
     test "a zero duration is written as 0s" do
@@ -2197,24 +2213,28 @@ defmodule PetstoreClient.ObjectSerializerTest do
   end
 
   describe "format: duration parsing and round-trips" do
-    test "a sub 0 0001 second or negative duration is written without scientific notation" do
-      tiny = PetstoreClient.ObjectSerializer.convert_to_type("0.000050s", "Duration")
-      negative = PetstoreClient.ObjectSerializer.convert_to_type("-0.000050s", "Duration")
-
-      assert PetstoreClient.ObjectSerializer.stringify(tiny) == "0.000050s"
-      assert PetstoreClient.ObjectSerializer.stringify(negative) == "-0.000050s"
-    end
-
     test "an ISO 8601 duration string is refused" do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.convert_to_type("PT1H", "Duration")
       end
     end
 
+    test "an empty duration text is refused" do
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.convert_to_type("", "Duration")
+      end
+    end
+
     test "a malformed duration string is refused with a serialization error" do
-      for value <- ["not-a-duration", "3600", "18000.000000000"] do
+      for {value, type} <- [
+            {"not-a-duration", "Duration"},
+            {"3600", "Duration"},
+            {"18000.000000000", "Duration"},
+            {"PT1H", "Duration"},
+            {"3600", "Duration.t()"}
+          ] do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.convert_to_type(value, "Duration")
+          PetstoreClient.ObjectSerializer.convert_to_type(value, type)
         end
       end
     end
@@ -2231,36 +2251,14 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "a duration string without its seconds suffix is refused" do
-      assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.ObjectSerializer.convert_to_type("3600", "Duration")
-      end
-    end
-
-    test "a duration without its seconds suffix is refused" do
-      assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.ObjectSerializer.convert_to_type("3600", "Duration")
-      end
-    end
-
     test "a duration written with digits outside ASCII is refused" do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.convert_to_type("\u0663s", "Duration")
       end
     end
 
-    test "a whole-second duration is written without a fraction" do
-      d = Duration.new!(second: 90)
-      assert PetstoreClient.ObjectSerializer.format_protobuf_duration(d) == "90s"
-    end
-
     test "a duration with days is formatted as a duration string" do
       assert PetstoreClient.ObjectSerializer.stringify(Duration.new!(day: 2)) == "172800s"
-    end
-
-    test "deserialize duration parses fractional protobuf seconds" do
-      d = PetstoreClient.ObjectSerializer.convert_to_type("1.5s", "Duration")
-      assert PetstoreClient.ObjectSerializer.stringify(d) == "1.500s"
     end
 
     test "a protobuf JSON duration decodes encodes back and keeps its sign" do
@@ -2271,9 +2269,12 @@ defmodule PetstoreClient.ObjectSerializerTest do
                "-90s"
     end
 
-    test "a whole-second duration string is parsed to a duration" do
+    test "a whole second duration string is parsed to a duration" do
       assert {:ok, d} = PetstoreClient.ObjectSerializer.parse_protobuf_duration("90s")
       assert PetstoreClient.ObjectSerializer.stringify(d) == "90s"
+
+      assert %Duration{second: 5400} =
+               PetstoreClient.ObjectSerializer.convert_to_type("5400s", "Duration.t()")
     end
 
     test "a negative duration is parsed" do
@@ -2284,14 +2285,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
     test "a negative whole second protobuf duration string parses to a negative duration" do
       assert {:ok, d} = PetstoreClient.ObjectSerializer.parse_protobuf_duration("-90s")
       assert PetstoreClient.ObjectSerializer.stringify(d) == "-90s"
-    end
-
-    test "round trip duration yields equivalent value" do
-      original = Duration.new!(hour: 2, minute: 30)
-      text = PetstoreClient.ObjectSerializer.stringify(original)
-      assert text == "9000s"
-      parsed = PetstoreClient.ObjectSerializer.convert_to_type(text, "Duration")
-      assert PetstoreClient.ObjectSerializer.stringify(parsed) == text
     end
 
     test "duration round trips through a model body" do
@@ -2309,7 +2302,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
   # from_value/1. Serialize must emit the bare integer (2, never "2") and
   # deserialize must invert it back to the member atom.
   describe "integer-backed enum (Priority) round-trips as a JSON number" do
-    test "a bare number type is exact and written in plain notation" do
+    test "a bare number type is read and written back as the same number in plain notation" do
       # StockItem.priority is typed "Priority", so sanitize routes the atom
       # through Priority.value/1 and emits the int. matrix is omitted (nil)
       # so only the required priority field surfaces.
@@ -2360,6 +2353,14 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
       assert PetstoreClient.ObjectSerializer.convert_to_type("on-hold", "Availability") ==
                :on_hold
+
+      pet =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"name":"rex","photoUrls":[],"status":"available"}),
+          "Pet"
+        )
+
+      assert pet.status == :available
     end
   end
 
@@ -2445,6 +2446,17 @@ defmodule PetstoreClient.ObjectSerializerTest do
         )
 
       assert item.availability == :sold
+
+      decoded =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"retries":0,"label":"","enabled":false,"tags":[]}),
+          "Defaults"
+        )
+
+      assert decoded.retries == 0
+      assert decoded.label == ""
+      assert decoded.enabled == false
+      assert decoded.tags == []
     end
   end
 
@@ -2570,6 +2582,34 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert second.additional_properties == %{"home_region" => "eu"}
     end
 
+    test "three levels of nested containers decode to the innermost model" do
+      json = ~s([[[{"home_region":"eu"}]],[[{"home_region":"us"}]]])
+
+      [[[first]], [[second]]] =
+        PetstoreClient.ObjectSerializer.deserialize(json, "[[[Metadata]]]")
+
+      assert %PetstoreClient.Models.Metadata{} = first
+      assert first.additional_properties == %{"home_region" => "eu"}
+      assert second.additional_properties == %{"home_region" => "us"}
+
+      deep =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s([[{"a":{"id":5}}]]),
+          "[[%{String.t() => Tag}]]"
+        )
+
+      assert hd(hd(deep))["a"] == %PetstoreClient.Models.Tag{id: 5}
+    end
+
+    test "stringify a list of bytes writes each byte element as base64 text" do
+      # The string form of a container is its JSON text, so each byte element is written as base64 text inside it.
+      assert PetstoreClient.ObjectSerializer.encode_base64_param([<<1, 2, 3>>, <<4>>])
+             |> Jason.encode!() == ~s(["AQID","BA=="])
+
+      assert PetstoreClient.ObjectSerializer.encode_base64_param([<<104, 105>>])
+             |> Jason.encode!() == ~s(["aGk="])
+    end
+
     test "an extra key survives a full deserialize then serialize round trip" do
       json = ~s({"region":"eu"})
       meta = PetstoreClient.ObjectSerializer.deserialize(json, "Metadata")
@@ -2594,6 +2634,14 @@ defmodule PetstoreClient.ObjectSerializerTest do
       passport = PetstoreClient.ObjectSerializer.deserialize(json, "PetPassport")
       assert %PetstoreClient.Models.PetPassport{} = passport
       assert passport.scans == [raw_a, raw_b]
+
+      text =
+        PetstoreClient.ObjectSerializer.deserialize(
+          Jason.encode!(%{"scans" => [Base.encode64("hello")]}),
+          "PetPassport"
+        )
+
+      assert text.scans == ["hello"]
     end
 
     test "an array of byte values encodes each element to base64 in the wire array" do
@@ -2652,7 +2700,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert result.weight_kg == 2.5
     end
 
-    test "a copy of a model keeps its concrete subtype when held through its base type" do
+    test "a copy of a model held through its base type keeps its concrete subtype" do
       json = ~s({"foodType":"dry","weightKg":2.5})
       held = PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
       copy = %{held | weight_kg: 3.0}
@@ -2777,6 +2825,16 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert instances == [%{"k" => "v", "a" => true}, %{"k" => "v", "c" => true}]
     end
 
+    test "an anyOf value with no matching variant raises a serialization error" do
+      candidates = [
+        fn _ -> raise PetstoreClient.Errors.SerializationException, message: "miss" end
+      ]
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.resolve_any_of(%{"k" => "v"}, candidates)
+      end
+    end
+
     test "a oneOf value with no matching variant raises a serialization error" do
       # A payload matching none of the declared variants is a contract violation
       # and must fail loudly rather than be silently returned as nil.
@@ -2788,19 +2846,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.resolve_one_of(%{"unexpected" => true}, candidates)
       end
-    end
-
-    test "an anyOf value with no matching variant raises a serialization error" do
-      candidates = [fn _ -> raise "no match" end]
-
-      assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.ObjectSerializer.resolve_any_of(%{}, candidates)
-      end
-    end
-
-    test "a payload matching no variant is reported as no match without raising" do
-      candidates = [fn _ -> raise "no match" end]
-      assert PetstoreClient.ObjectSerializer.match_any_of(%{}, candidates) == :no_match
     end
   end
 
@@ -2831,20 +2876,32 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "a malformed time or duration string is refused with a serialization error rather than decoded wrongly" do
+    test "a malformed date or time string is refused with a serialization error" do
       for {value, type} <- [
             {"not-a-date", "Date"},
             {"2024-13-45", "Date.t()"},
             {"not-a-date-time", "DateTime"},
             {"2024-01-01", "DateTime.t()"},
-            {"25:99:00", "Time"},
-            {"PT1H", "Duration"},
-            {"3600", "Duration.t()"}
+            {"25:99:00", "Time"}
           ] do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.convert_to_type(value, type)
         end
       end
+    end
+  end
+
+  test "a hand constructed model keeps the set it was given" do
+    model = %PetstoreClient.Models.AliasContainers{unique_ids: MapSet.new(["a", "b"])}
+    assert %MapSet{} = model.unique_ids
+    assert model.unique_ids == MapSet.new(["a", "b"])
+  end
+
+  # A BEAM float is always finite, so a number that is not finite is a Decimal.
+  test "a model built in code keeps a non finite number as given" do
+    for value <- [Decimal.new("Infinity"), Decimal.new("-Infinity"), Decimal.new("NaN")] do
+      location = %PetstoreClient.Models.PhotoMetadataLocation{lat: value, lng: 0.0}
+      assert location.lat == value
     end
   end
 
@@ -3312,7 +3369,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert json =~ ~S(c\"d\\e\nf)
     end
 
-    test "a protobuf duration at the plus or minus bound is accepted and one past it is rejected" do
+    test "protobuf duration at the plus or minus bound is accepted, one past is rejected" do
       one_hour = PetstoreClient.ObjectSerializer.convert_to_type("3600s", "Duration")
       assert PetstoreClient.ObjectSerializer.stringify(one_hour) == "3600s"
 
@@ -3436,7 +3493,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert pet.status == "bogus"
     end
 
-    test "building a model with additional properties in code keeps a wrong value and the unknown keys" do
+    test "building a model with additional properties keeps a wrong value and unknown keys" do
       metadata = %PetstoreClient.Models.Metadata{
         created_at: "yesterday",
         additional_properties: %{"extra" => 1}
@@ -3446,9 +3503,19 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert metadata.additional_properties == %{"extra" => 1}
     end
 
-    test "an int64 above 2 53 keeps every digit when decoded" do
-      assert PetstoreClient.ObjectSerializer.deserialize("9007199254740993", "Integer") ==
-               9_007_199_254_740_993
+    test "an unknown enum value in a map of enum values fails at decode" do
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"a":"bogus"}),
+          "%{String.t() => Availability}"
+        )
+      end
+    end
+
+    test "an unknown enum value in an array of arrays of enum values fails at decode" do
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(~s([["on-hold","bogus"]]), "[[Availability]]")
+      end
     end
 
     test "an unknown enum string fails at decode" do
@@ -3520,7 +3587,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert data["ceiling"] == 9_000_000_000
     end
 
-    test "a value the caller sets is written in place of the schema default" do
+    test "a value the caller sets replaces the schema default when written" do
       data =
         Jason.decode!(
           PetstoreClient.ObjectSerializer.serialize(%PetstoreClient.Models.Defaults{
@@ -3559,7 +3626,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert %PetstoreClient.Models.Order{status: :approved, quantity: 2} = order
     end
 
-    test "a JSON object decodes to a map of its typed values and an empty object to an empty map" do
+    test "JSON object decodes to a typed map, an empty object to an empty map" do
       assert PetstoreClient.ObjectSerializer.deserialize("{}", "%{String.t() => integer()}") ==
                %{}
 
@@ -3591,7 +3658,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "an integer with no format is 64 bit so a value above 2 31 decodes exactly into its field" do
+    test "an integer with no format decodes exactly above 2 to the power 31" do
       ledger =
         PetstoreClient.ObjectSerializer.deserialize(
           ~s({"entryId":3000000000,"entryIds":[4000000000]}),
@@ -3600,20 +3667,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
       assert ledger.entry_id == 3_000_000_000
       assert ledger.entry_ids == [4_000_000_000]
-    end
-
-    test "a whole number within an integer range including the largest 32 and 64 bit values decodes exactly" do
-      order =
-        PetstoreClient.ObjectSerializer.deserialize(
-          ~s({"quantity":2147483647,"id":9223372036854775807}),
-          "Order"
-        )
-
-      assert order.quantity == 2_147_483_647
-      assert order.id == 9_223_372_036_854_775_807
-
-      low = PetstoreClient.ObjectSerializer.deserialize(~s({"quantity":-2147483648}), "Order")
-      assert low.quantity == -2_147_483_648
     end
 
     test "an integer field refuses any number written with a fraction or an exponent even when whole" do
@@ -3628,7 +3681,11 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "an integer outside the 64 bit range is refused in a field and in an array" do
+    test "an object value is stringified as its JSON text" do
+      assert PetstoreClient.ObjectSerializer.serialize(%{"key" => "value"}) == ~s({"key":"value"})
+    end
+
+    test "an integer outside the 64 bit range is refused in a field or array" do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(~s({"id":9223372036854775808}), "Order")
       end
@@ -3672,43 +3729,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
                "2020-01-02T03:04:05.999+00:00"
     end
 
-    test "a date value that is not an exact YYYY MM DD calendar day is rejected" do
-      for text <- [
-            ~S(2024-02-30),
-            ~S(2024-1-5),
-            ~S(2024-01-15T10:00:00Z),
-            ~S(20240115),
-            ~S(monday),
-            ~S(15),
-            ~S(-2024-01-15),
-            ~S(2024-01-15\n)
-          ] do
-        json = ~S({"since":") <> text <> ~S("})
-
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.deserialize(json, "NativeValues")
-        end
-      end
-
-      for text <- [
-            ~S(2024-02-30),
-            ~S(2024-1-5),
-            ~S(2024-01-15T10:00:00Z),
-            ~S(20240115),
-            ~S(monday),
-            ~S(15),
-            ~S(-2024-01-15),
-            ~S(2024-01-15\n)
-          ] do
-        json = ~S({"dates":[") <> text <> ~S("]})
-
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.deserialize(json, "Defaults")
-        end
-      end
-    end
-
-    test "a time value that is not an exact HH MM SS time of day is rejected" do
+    test "a time value that is not an exact hh mm ss time is rejected" do
       for text <- [
             ~S(10:30),
             ~S(noon),
@@ -3754,7 +3775,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "a date time is read from any RFC 3339 spelling to the same instant whatever its offset" do
+    test "a date time is read from any rfc 3339 spelling to the same instant" do
       texts = ["2024-01-01T12:30:45Z", "2024-01-01T13:30:45+01:00", "2024-01-01T12:30:45.000000Z"]
 
       instants =
@@ -3797,7 +3818,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
                "09:00:00"
     end
 
-    test "a duration too large for a 64 bit nanosecond count round trips and an out of range one is refused" do
+    test "a duration past 64 bit nanoseconds round trips and an out of range one is refused" do
       max = Duration.new!(second: 315_576_000_000)
       assert PetstoreClient.ObjectSerializer.stringify(max) == "315576000000s"
 
@@ -3819,7 +3840,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
   end
 
   describe "numbers" do
-    test "a whole number floating point value is written with a decimal point and a zero fraction" do
+    test "a whole number float is written with a decimal point and zero fraction" do
       assert PetstoreClient.ObjectSerializer.serialize(1.0) == "1.0"
     end
   end
@@ -3855,7 +3876,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert native_values(~s({"wait":"3600s"})).wait.second == 3600
     end
 
-    test "a duration finer than the native type keeps every digit it can hold and truncates the rest" do
+    test "a duration finer than the native type is truncated to the digits that type holds" do
       assert native_values(~s({"wait":"1.123456789s"})).wait.microsecond == {123_456, 6}
       assert native_values(~s({"wait":"-1.123456789s"})).wait.microsecond == {-123_456, 6}
     end
@@ -3923,15 +3944,13 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert PetstoreClient.ObjectSerializer.serialize(native_values(json)) == json
     end
 
-    test "a number field keeps all 25 digits from decode to encode as a bare JSON number" do
+    test "a number field keeps every digit from decode to encode as a bare JSON number" do
       json = ~s({"amount":12.345678901234567890123})
       values = native_values(json)
 
       assert Decimal.equal?(values.amount, Decimal.new("12.345678901234567890123"))
       assert PetstoreClient.ObjectSerializer.serialize(values) == json
-    end
 
-    test "a number field keeps every digit from decode to encode as a bare JSON number" do
       json = ~s({"amount":0.1000000000000000055511151231257827})
       values = native_values(json)
 
@@ -4094,17 +4113,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert Exception.message(error) =~ "Medium"
     end
 
-    test "an enum value the spec does not list fails decoding and the message names it" do
-      error =
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.deserialize(~s({"rank":1,"tier":"xl"}), "Subscription")
-        end
-
-      message = Exception.message(error)
-      assert message =~ "xl"
-      assert message =~ "Tier"
-    end
-
     test "a member with a description carries it as a one line doc comment directly above it" do
       assert member_doc(PetstoreClient.Models.Tier, :small) == "The smallest tier."
       assert member_doc(PetstoreClient.Models.Tier, :medium) == "The medium tier."
@@ -4127,7 +4135,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert pet.status == "not-a-status"
   end
 
-  test "a JSON null is accepted where a field is optional or nullable and decodes to null" do
+  test "JSON null is accepted for an optional or nullable field and decodes to null" do
     pet =
       PetstoreClient.ObjectSerializer.deserialize(
         ~s({"name":"Rex","photoUrls":[],"category":null}),
@@ -4183,15 +4191,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert item.availability == :available
   end
 
-  test "decoding a union value that matches none of its candidates raises a serialization error" do
-    json = ~s({"unrelatedKey":"value","anotherUnknown":123})
-
-    assert_raise PetstoreClient.Errors.SerializationException, fn ->
-      PetstoreClient.ObjectSerializer.deserialize(json, "PetTreatment")
-    end
-  end
-
-  test "a duration written to its wire string and decoded back is the same at every extreme" do
+  test "a duration decodes back unchanged from its wire string at every extreme" do
     for duration <- [
           %Duration{second: 0, microsecond: {0, 6}},
           %Duration{second: -90, microsecond: {0, 6}},
@@ -4207,7 +4207,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     end
   end
 
-  test "a time of day is written as zero padded HHMMSS with a fraction only when non zero" do
+  test "a time of day is written as zero padded hh mm ss with a fraction only when non zero" do
     assert PetstoreClient.ObjectSerializer.stringify(~T[09:05:03]) == "09:05:03"
     assert PetstoreClient.ObjectSerializer.stringify(~T[09:05:03.250]) == "09:05:03.250"
   end
@@ -4219,17 +4219,21 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
 
     assert error.message != ""
+    assert error.__struct__ in PetstoreClient.Errors.OpenAPIException.exceptions()
   end
 
-  test "the fractional seconds of a protobuf duration string parse to their exact nanosecond value" do
+  test "a duration string with fractional seconds parses to the exact duration" do
     assert %Duration{second: 1, microsecond: {500_000, 6}} =
              PetstoreClient.ObjectSerializer.convert_to_type("1.5s", "Duration")
 
     assert %Duration{second: 1, microsecond: {50_000, 6}} =
              PetstoreClient.ObjectSerializer.convert_to_type("1.05s", "Duration")
+
+    d = PetstoreClient.ObjectSerializer.convert_to_type("1.5s", "Duration")
+    assert PetstoreClient.ObjectSerializer.stringify(d) == "1.500s"
   end
 
-  test "a date time field in a model decodes from its ISO 8601 string into a date time value" do
+  test "a date time field in a model decodes from its iso 8601 string" do
     assert %DateTime{} =
              PetstoreClient.ObjectSerializer.convert_to_type("2024-03-05T14:45:30Z", "DateTime")
   end
@@ -4239,6 +4243,14 @@ defmodule PetstoreClient.ObjectSerializerTest do
              second: 90_061,
              microsecond: {0, 6}
            }) == "90061s"
+
+    assert PetstoreClient.ObjectSerializer.serialize(Duration.new!(second: 0)) == ~s("0s")
+    assert PetstoreClient.ObjectSerializer.serialize(Duration.new!(hour: 1)) == ~s("3600s")
+
+    assert PetstoreClient.ObjectSerializer.serialize(Duration.new!(minute: 1, second: 30)) ==
+             ~s("90s")
+
+    assert PetstoreClient.ObjectSerializer.serialize(Duration.new!(second: -5)) == ~s("-5s")
   end
 
   test "byte values are written as base64 strings including each element of a list of bytes" do
@@ -4278,9 +4290,22 @@ defmodule PetstoreClient.ObjectSerializerTest do
     wire = PetstoreClient.ObjectSerializer.stringify(time)
 
     assert PetstoreClient.ObjectSerializer.convert_to_type(wire, "Time") == time
+
+    parsed = PetstoreClient.ObjectSerializer.convert_to_type("14:25:00", "Time")
+    assert PetstoreClient.ObjectSerializer.stringify(parsed) == "14:25:00"
+
+    original = ~T[07:30:15]
+
+    restored =
+      PetstoreClient.ObjectSerializer.convert_to_type(
+        PetstoreClient.ObjectSerializer.stringify(original),
+        "Time"
+      )
+
+    assert restored == original
   end
 
-  test "a date time is written as ISO 8601 with a numeric UTC offset never Z" do
+  test "a date time is written with a numeric utc offset never z" do
     dt = PetstoreClient.ObjectSerializer.convert_to_type("2024-01-01T12:30:45.123Z", "DateTime")
     wire = PetstoreClient.ObjectSerializer.stringify(dt)
 
@@ -4295,20 +4320,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert PetstoreClient.ObjectSerializer.serialize(metadata) =~ "<a&b/>"
   end
 
-  test "a value present on the wire even an explicit null replaces the schema default" do
-    item =
-      PetstoreClient.ObjectSerializer.deserialize(
-        ~s({"priority":2,"availability":"Sold"}),
-        "StockItem"
-      )
-
-    defaults = PetstoreClient.ObjectSerializer.deserialize(~s({"label":null}), "Defaults")
-
-    assert item.availability == :sold
-    assert defaults.label == nil
-  end
-
-  test "a JSON null read and written again stays null and does not become the default" do
+  test "JSON null read and written again stays null and does not become the default" do
     once = PetstoreClient.ObjectSerializer.deserialize(~s({"label":null}), "Defaults")
     json = PetstoreClient.ObjectSerializer.serialize(once)
 
@@ -4352,7 +4364,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert pet.photo_urls == MapSet.new(["u"])
   end
 
-  test "a date time keeps a non UTC offset on the wire and a Z timestamp decodes to the same instant" do
+  test "a date time keeps its offset on the wire and z decodes as utc" do
     offset =
       PetstoreClient.ObjectSerializer.convert_to_type("2024-01-01T12:30:45+05:30", "DateTime")
 
@@ -4409,7 +4421,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert decoded == %{"status" => "available"}
   end
 
-  test "an integer-backed enum is written as a JSON number and decodes back to its member" do
+  test "an integer-backed enum is written as a JSON number and decodes to its member" do
     assert PetstoreClient.ObjectSerializer.convert_to_type(2, "TestPriority") == :high
     assert PetstoreClient.ObjectSerializer.convert_to_type(1, "TestPriority") == :low
   end
@@ -4522,7 +4534,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "a list of dates is refused with a type error when any element is not a calendar date" do
+    test "a list of dates is refused when any element is not a calendar date" do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(~s(["2024-01-01","not-a-date"]), "[Date.t()]")
       end
@@ -4590,12 +4602,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert PetstoreClient.Models.Rank.value(:low) == 1
     end
 
-    test "a collection passed into a model is copied so later source changes do not reach it" do
-      source = [<<4, 5>>]
-      vault = %PetstoreClient.Models.BinaryVault{seal: <<1>>, shards: source}
-      assert vault.shards == [<<4, 5>>]
-    end
-
     test "building a model without a required property fails with an error naming it" do
       assert_raise ArgumentError, ~r/username/, fn ->
         struct!(PetstoreClient.Models.Account, [])
@@ -4613,14 +4619,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
       defaults = %PetstoreClient.Models.Defaults{}
       assert defaults.retries == 3
       assert defaults.mode == :medium
-    end
-
-    test "values stored in additional properties are returned unchanged when read back by key" do
-      meta =
-        PetstoreClient.ObjectSerializer.deserialize(~s({"note":"x","owner":"ann"}), "Metadata")
-
-      assert meta.additional_properties["note"] == "x"
-      assert Enum.sort(Map.keys(meta.additional_properties)) == ["note", "owner"]
     end
 
     test "a model with an additional properties map keeps those entries and its copy compares equal" do
@@ -7669,6 +7667,16 @@ defmodule PetstoreClient.ObjectSerializerTest do
                "{}"
     end
 
+    test "reading a nullable value gives a copy that cannot change the field" do
+      aliases = ["Rexy"]
+      update = %PetstoreClient.Models.PetProfileUpdate{aliases: aliases}
+      read = update.aliases
+
+      assert ["Max" | read] == ["Max", "Rexy"]
+      assert List.insert_at(aliases, -1, "Max") == ["Rexy", "Max"]
+      assert update.aliases == ["Rexy"]
+    end
+
     test "a PATCH body property set to null is written as null" do
       update = %PetstoreClient.Models.PetProfileUpdate{nickname: nil, motto: nil}
 
@@ -7740,7 +7748,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
              )
     end
 
-    test "a copy of a PATCH body can clear one property and keeps the absent ones absent" do
+    test "a copy of a PATCH body clears one property and keeps absent ones absent" do
       update = %PetstoreClient.Models.PetProfileUpdate{nickname: "Rex"}
       cleared = %{update | nickname: nil}
       assert PetstoreClient.ObjectSerializer.serialize(cleared) == ~s({"nickname":null})
@@ -7971,7 +7979,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     end
   end
 
-  test "a date time is written in one canonical wire form in headers paths queries and bodies" do
+  test "a date time has one canonical wire form in headers paths queries and bodies" do
     serializer = PetstoreClient.ObjectSerializer
     instant = ~U[2024-01-01 12:30:45Z]
     canonical = "2024-01-01T12:30:45.000+00:00"
@@ -7990,9 +7998,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
         PetstoreClient.ObjectSerializer.convert_to_type(value, "Date")
       end
     end
-  end
 
-  test "a value that is not a calendar date is refused." do
     for text <- ["2024-02-30", "2023-02-29", "2024-13-01", "2024-04-31", "2024-00-10"] do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(~s({"createdOn":"#{text}"}), "FormatDefaults")
@@ -8006,6 +8012,40 @@ defmodule PetstoreClient.ObjectSerializerTest do
       )
 
     assert built.created_on == ~D[2024-02-29]
+
+    for text <- [
+          ~S(2024-02-30),
+          ~S(2024-1-5),
+          ~S(2024-01-15T10:00:00Z),
+          ~S(20240115),
+          ~S(monday),
+          ~S(15),
+          ~S(-2024-01-15),
+          ~S(2024-01-15\n)
+        ] do
+      json = ~S({"since":") <> text <> ~S("})
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(json, "NativeValues")
+      end
+    end
+
+    for text <- [
+          ~S(2024-02-30),
+          ~S(2024-1-5),
+          ~S(2024-01-15T10:00:00Z),
+          ~S(20240115),
+          ~S(monday),
+          ~S(15),
+          ~S(-2024-01-15),
+          ~S(2024-01-15\n)
+        ] do
+      json = ~S({"dates":[") <> text <> ~S("]})
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(json, "Defaults")
+      end
+    end
   end
 
   test "a duration given a non string value is refused with a serialization error" do
@@ -8016,17 +8056,12 @@ defmodule PetstoreClient.ObjectSerializerTest do
     end
   end
 
-  test "a duration is written as a count of seconds with an s suffix." do
+  test "a duration round trips through its string form to the same value" do
     serializer = PetstoreClient.ObjectSerializer
 
-    assert serializer.serialize(Duration.new!(second: 0)) == ~s("0s")
-    assert serializer.serialize(Duration.new!(hour: 1)) == ~s("3600s")
-    assert serializer.serialize(Duration.new!(minute: 1, second: 30)) == ~s("90s")
-    assert serializer.serialize(Duration.new!(second: -5)) == ~s("-5s")
-  end
-
-  test "a duration round trips through its string form to the same value." do
-    serializer = PetstoreClient.ObjectSerializer
+    sanitized = serializer.sanitize_for_serialization(Duration.new!(hour: 2))
+    assert is_binary(sanitized)
+    assert %Duration{} = serializer.convert_to_type(sanitized, "Duration.t()")
 
     for text <- ["0s", "1s", "5400s", "90000s", "-10800s", "1.500s", "3600.000001s"] do
       parsed = serializer.convert_to_type(text, "Duration")
@@ -8034,6 +8069,10 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert serializer.stringify(parsed) == text
       assert serializer.convert_to_type(serializer.stringify(parsed), "Duration") == parsed
     end
+
+    text = serializer.stringify(Duration.new!(hour: 2, minute: 30))
+    assert text == "9000s"
+    assert serializer.stringify(serializer.convert_to_type(text, "Duration")) == text
   end
 
   test "a map of int32 values decodes each value as an integer" do
@@ -8045,6 +8084,93 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
     assert decoded === %{"a" => 1, "b" => -2_147_483_648, "c" => 2_147_483_647}
     assert Enum.all?(Map.values(decoded), &is_integer/1)
+  end
+
+  test "a map key is written and read back unchanged" do
+    text = PetstoreClient.ObjectSerializer.serialize(%{"a key" => 1})
+
+    assert text == ~s({"a key":1})
+
+    assert PetstoreClient.ObjectSerializer.deserialize(text, "%{String.t() => integer()}") == %{
+             "a key" => 1
+           }
+  end
+
+  test "a map of maps of models decodes its innermost values to the model" do
+    decoded =
+      PetstoreClient.ObjectSerializer.deserialize(
+        ~s({"a":{"b":{"id":1,"name":"x"}}}),
+        "%{String.t() => %{String.t() => Category}}"
+      )
+
+    assert decoded["a"]["b"].name == "x"
+  end
+
+  test "a vector of maps of models decodes its innermost values to the model" do
+    rows =
+      PetstoreClient.ObjectSerializer.deserialize(
+        ~s([{"a":{"id":1}},{"b":{"id":2}}]),
+        "[%{String.t() => Tag}]"
+      )
+
+    assert Enum.at(rows, 1)["b"] == %PetstoreClient.Models.Tag{id: 2}
+  end
+
+  test "a map of vectors of models decodes its innermost values to the model" do
+    groups =
+      PetstoreClient.ObjectSerializer.deserialize(
+        ~s({"x":[{"id":3,"name":"c"}]}),
+        "%{String.t() => [Tag]}"
+      )
+
+    assert hd(groups["x"]) == %PetstoreClient.Models.Tag{id: 3, name: "c"}
+  end
+
+  test "a model with a nested map property decodes its innermost values to the model" do
+    holder =
+      PetstoreClient.ObjectSerializer.deserialize(
+        ~s({"scopes":{"outer":{"inner":{"id":7,"name":"deep"}}}}),
+        "NestedMapHolder"
+      )
+
+    assert %PetstoreClient.Models.NestedMapHolder{} = holder
+    assert holder.scopes["outer"]["inner"] == %PetstoreClient.Models.Tag{id: 7, name: "deep"}
+  end
+
+  test "nested containers decode their innermost values to the model" do
+    nested =
+      PetstoreClient.ObjectSerializer.deserialize(
+        ~s([{"x":[{"id":5,"name":"e"}]}]),
+        "[%{String.t() => [Tag]}]"
+      )
+
+    assert hd(Enum.at(nested, 0)["x"]) == %PetstoreClient.Models.Tag{id: 5, name: "e"}
+
+    maps =
+      PetstoreClient.ObjectSerializer.deserialize(
+        ~s({"a":{"b":{"id":7,"name":"deep"}}}),
+        "%{String.t() => %{String.t() => Tag}}"
+      )
+
+    assert maps["a"]["b"] == %PetstoreClient.Models.Tag{id: 7, name: "deep"}
+
+    vector_of_maps =
+      PetstoreClient.ObjectSerializer.deserialize(
+        ~s([{"b":{"id":8,"name":"y"}}]),
+        "[%{String.t() => Tag}]"
+      )
+
+    assert hd(vector_of_maps)["b"] == %PetstoreClient.Models.Tag{id: 8, name: "y"}
+  end
+
+  test "a map of sets decodes each set as a set" do
+    decoded =
+      PetstoreClient.ObjectSerializer.deserialize(
+        ~s({"a":[1,2,2]}),
+        "%{String.t() => MapSet.t(integer())}"
+      )
+
+    assert decoded == %{"a" => MapSet.new([1, 2])}
   end
 
   test "a map whose values are byte arrays is written with its keys in ascending order" do
@@ -8068,7 +8194,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert decoded.labels == vault.labels
   end
 
-  test "a missing discriminator and an unknown discriminator value are each refused with one message naming the model" do
+  test "a missing or unknown discriminator value is refused with an error naming the model" do
     missing =
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(~s({"label":"x"}), "Shape")
@@ -8084,7 +8210,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert unknown.message =~ "Hexagon"
   end
 
-  test "an integer above two to the power fifty three keeps its exact value." do
+  test "an integer above 2 to the power 53 keeps its exact value" do
     serializer = PetstoreClient.ObjectSerializer
 
     for text <- ["9007199254740993", "-9223372036854775807"] do
@@ -8167,23 +8293,28 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
 
     assert error.message =~ "Unexpected value 'mislaid' for enum status"
+
+    error =
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(~s({"rank":1,"tier":"xl"}), "Subscription")
+      end
+
+    message = Exception.message(error)
+    assert message =~ "xl"
+    assert message =~ "Tier"
   end
 
-  test "an anchored pattern refuses a value with a line feed in it." do
-    pet = %PetstoreClient.Models.Pet{name: "Rex", photo_urls: MapSet.new(), nickname: "re\nx"}
-
-    assert_raise ArgumentError, ~r/nickname must match the pattern/, fn ->
-      PetstoreClient.ConstraintValidator.validate!(pet)
-    end
-  end
-
-  test "a pattern end anchor means the end of the whole value so a trailing line feed is refused" do
+  test "a trailing line feed breaks an anchored pattern" do
     pet = %PetstoreClient.Models.Pet{name: "Rex", photo_urls: MapSet.new(), nickname: "rex"}
 
     assert PetstoreClient.ConstraintValidator.validate!(pet) == :ok
 
     assert_raise ArgumentError, ~r/nickname must match the pattern/, fn ->
       PetstoreClient.ConstraintValidator.validate!(%{pet | nickname: "rex\n"})
+    end
+
+    assert_raise ArgumentError, ~r/nickname must match the pattern/, fn ->
+      PetstoreClient.ConstraintValidator.validate!(%{pet | nickname: "re\nx"})
     end
   end
 
@@ -8222,19 +8353,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
     holder = %{"accounts" => [{:first, [%{owner: account}]}]}
 
     refute inspect(holder, limit: :infinity, printable_limit: :infinity) =~ "hunter2-nested"
-  end
-
-  test "a value sent in the payload replaces the schema default." do
-    decoded =
-      PetstoreClient.ObjectSerializer.deserialize(
-        ~s({"retries":0,"label":"","enabled":false,"tags":[]}),
-        "Defaults"
-      )
-
-    assert decoded.retries == 0
-    assert decoded.label == ""
-    assert decoded.enabled == false
-    assert decoded.tags == []
   end
 
   test "object fields are keyed by their wire names and null fields are left out." do
@@ -8340,7 +8458,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert PetstoreClient.ObjectSerializer.convert_to_type(nil, "Boolean") == nil
     end
 
-    test "a time of day is written with milliseconds only when they are non zero and finer digits are dropped" do
+    test "a time of day keeps milliseconds only when non zero and drops finer digits" do
       assert PetstoreClient.ObjectSerializer.stringify(~T[10:30:00]) == "10:30:00"
       assert PetstoreClient.ObjectSerializer.stringify(~T[10:30:00.123456]) == "10:30:00.123"
       assert PetstoreClient.ObjectSerializer.stringify(~T[10:30:00.9996]) == "10:30:00.999"
@@ -8471,10 +8589,14 @@ defmodule PetstoreClient.ObjectSerializerTest do
     assert PetstoreClient.ObjectSerializer.serialize("日本") == ~s("日本")
   end
 
-  test "an array of encoded byte strings decodes each element to its raw bytes" do
-    json = Jason.encode!(%{"scans" => [Base.encode64("hello")]})
-
-    passport = PetstoreClient.ObjectSerializer.deserialize(json, "PetPassport")
-    assert passport.scans == ["hello"]
+  # Settled decision D206, which names the features: kotlin data classes would lose the
+  # generated equals, hashCode and copy; Ds collections in php have no frozen form; dart
+  # model constructors are const and cannot copy.
+  describe "language specifics" do
+    test "a collection passed into a model is copied so later source changes do not reach it" do
+      source = [<<4, 5>>]
+      vault = %PetstoreClient.Models.BinaryVault{seal: <<1>>, shards: source}
+      assert vault.shards == [<<4, 5>>]
+    end
   end
 end

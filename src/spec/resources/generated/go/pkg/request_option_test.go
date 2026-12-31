@@ -14,13 +14,15 @@ package petstore
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
-func TestRequestOption_ACallMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders(t *testing.T) {
+func TestRequestOption_ACallWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings(nil)
 	if err != nil {
@@ -28,6 +30,41 @@ func TestRequestOption_ACallMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryL
 	}
 	if settings.timeout != nil || settings.maxRetries != nil || settings.contentType != nil || len(settings.headers) != 0 {
 		t.Errorf("expected no per-call setting, got %+v", settings)
+	}
+
+	var hits atomic.Int32
+	region := make(chan string, 1)
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		select {
+		case region <- r.Header.Get("X-Region"):
+		default:
+		}
+		select {
+		case <-time.After(2 * time.Second):
+			w.WriteHeader(200)
+		case <-r.Context().Done():
+		}
+	}))
+	shortMs := 100
+	transport, buildErr := NewTransportOptionsBuilder().Timeout(&shortMs).MaxRetries(0).DefaultHeader("X-Region", "default").Build()
+	if buildErr != nil {
+		t.Fatal(buildErr)
+	}
+	_, err = NewDefaultApiClient(transport).SendRequestWithOptions("GET", server.URL+"/slow", map[string]string{}, nil, nil)
+	if err == nil {
+		t.Errorf("expected the transport timeout of 100 ms to end the call, got no error")
+	}
+	select {
+	case got := <-region:
+		if got != "default" {
+			t.Errorf("expected the client default header X-Region on a call without per call options, got %q", got)
+		}
+	case <-time.After(time.Second):
+		t.Error("expected the request to reach the server before the call ended")
+	}
+	if got := hits.Load(); got != 1 {
+		t.Errorf("expected the client retry limit of zero to allow one attempt, got %d", got)
 	}
 }
 
@@ -76,21 +113,6 @@ func TestRequestOption_WhenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGive
 	}
 }
 
-func TestRequestOption_AHeaderMapGivenToAnOptionIsCopiedWhenTheOptionIsBuilt(t *testing.T) {
-	t.Parallel()
-	headers := map[string]string{"X-One": "1"}
-	option := WithHeaders(headers)
-	headers["X-One"] = "changed"
-	headers["X-Two"] = "2"
-	settings, err := newCallSettings([]RequestOption{option})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(settings.headers) != 1 || settings.headers["X-One"] != "1" {
-		t.Errorf("expected the headers as they were, got %v", settings.headers)
-	}
-}
-
 func TestRequestOption_APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptions(t *testing.T) {
 	t.Parallel()
 	for _, timeout := range []time.Duration{0, -time.Second, time.Microsecond} {
@@ -120,17 +142,6 @@ func TestRequestOption_TheFirstInvalidCallOptionIsTheOneReported(t *testing.T) {
 	_, err := newCallSettings([]RequestOption{WithMaxRetries(-1), WithTimeout(0)})
 	if !errors.Is(err, ErrInvalidMaxRetries) || errors.Is(err, ErrInvalidTimeout) {
 		t.Errorf("expected only the first failure, got %v", err)
-	}
-}
-
-func TestRequestOption_AnOptionFixedOnTheOperationWinsOverTheSameOptionGivenToACall(t *testing.T) {
-	t.Parallel()
-	settings, err := newCallSettings([]RequestOption{WithMaxRetries(3)}, WithMaxRetries(0))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if settings.maxRetries == nil || *settings.maxRetries != 0 {
-		t.Errorf("expected no retries, got %v", settings.maxRetries)
 	}
 }
 

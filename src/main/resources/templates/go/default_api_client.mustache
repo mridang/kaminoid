@@ -364,7 +364,7 @@ func (c *DefaultApiClient) prepareRequest(method string, headers map[string]stri
 	var source *BodySource
 	switch b := body.(type) {
 	case nil:
-		// no body -- remove Content-Type to avoid sending it without a body
+		/* no body -- remove Content-Type to avoid sending it without a body */
 		removeHeader(merged, "Content-Type")
 	case *BodySource:
 		if b == nil {
@@ -397,11 +397,11 @@ func (c *DefaultApiClient) prepareRequest(method string, headers map[string]stri
 		return nil, nil, nil, fmt.Errorf("%w: unsupported body type %T", ErrInvalidRequest, body)
 	}
 
-	// Some servers / WAFs treat POST/PUT/PATCH with no body and no
-	// Content-Length as malformed (411 Length Required) or behave
-	// inconsistently. Attach an empty bytes.Reader on body-bearing
-	// verbs so net/http emits an explicit `Content-Length: 0`, matching
-	// Kotlin's `ByteArray(0)` and the other 11 SDKs.
+	/* Some servers / WAFs treat POST/PUT/PATCH with no body and no
+	 * Content-Length as malformed (411 Length Required) or behave
+	 * inconsistently. Attach an empty bytes.Reader on body-bearing
+	 * verbs so net/http emits an explicit `Content-Length: 0`, matching
+	 * Kotlin's `ByteArray(0)` and the other 11 SDKs. */
 	if bodyReader == nil && source == nil {
 		upper := strings.ToUpper(method)
 		if upper == "POST" || upper == "PUT" || upper == "PATCH" {
@@ -624,16 +624,16 @@ func (c *DefaultApiClient) sendOnce(method, url string, headers map[string]strin
 		req.Header.Set(k, v)
 	}
 
-	// A call whose context is already cancelled is refused before any byte is sent.
+	/* A call whose context is already cancelled is refused before any byte is sent. */
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return nil, c.cancellationError()
 	}
 	resp, err := doer.Do(req)
 	if err != nil {
 		if resp != nil {
-			// A refused redirect (too many hops, a non-HTTP scheme, an
-			// HTTPS→HTTP downgrade): a response arrived but cannot be used,
-			// so it is an *ApiException carrying that response's real status.
+			/* A refused redirect (too many hops, a non-HTTP scheme, an
+			 * HTTPS→HTTP downgrade): a response arrived but cannot be used,
+			 * so it is an *ApiException carrying that response's real status. */
 			_ = resp.Body.Close()
 			return nil, errors_pkg.NewApiException(
 				resp.StatusCode,
@@ -644,10 +644,10 @@ func (c *DefaultApiClient) sendOnce(method, url string, headers map[string]strin
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return nil, c.cancellationError()
 		}
-		// No HTTP response: a timeout surfaces as *NetworkTimeoutException, any
-		// other transport failure (connection refused, DNS, TLS, reset) as
-		// *NetworkException. Both carry status 0 and keep the net/http error as
-		// the cause, so errors.Is / errors.As still reach it.
+		/* No HTTP response: a timeout surfaces as *NetworkTimeoutException, any
+		 * other transport failure (connection refused, DNS, TLS, reset) as
+		 * *NetworkException. Both carry status 0 and keep the net/http error as
+		 * the cause, so errors.Is / errors.As still reach it. */
 		return nil, opts.call.transportError(fmt.Sprintf("request failed: %s", redactedTransportMessage(err)), err)
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -667,9 +667,9 @@ func (c *DefaultApiClient) sendOnce(method, url string, headers map[string]strin
 		return nil, errors_pkg.NewResponseTooLargeException(resp.StatusCode, NewResponseHeaders(resp.Header), limit)
 	}
 
-	// A failure reading the body AFTER headers were received (connection reset,
-	// truncated chunked encoding, a timeout) is a transport failure like a
-	// send-phase one.
+	/* A failure reading the body AFTER headers were received (connection reset,
+	 * truncated chunked encoding, a timeout) is a transport failure like a
+	 * send-phase one. */
 	rawBody, tooLarge, err := readBounded(resp.Body, limit)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
@@ -683,9 +683,9 @@ func (c *DefaultApiClient) sendOnce(method, url string, headers map[string]strin
 		return nil, errors_pkg.NewResponseTooLargeException(resp.StatusCode, respHeaders, limit)
 	}
 
-	// A body that arrived but cannot be decompressed is not a network
-	// failure: the server answered, so it is an *ApiException carrying the
-	// response's real status code.
+	/* A body that arrived but cannot be decompressed is not a network
+	 * failure: the server answered, so it is an *ApiException carrying the
+	 * response's real status code. */
 	respBody, tooLarge, err := decompressBody(resp.Header.Get("Content-Encoding"), rawBody, c.transportOptions.contentDecoders, limit)
 	if tooLarge {
 		return nil, errors_pkg.NewResponseTooLargeException(resp.StatusCode, respHeaders, limit)
@@ -850,7 +850,7 @@ func (c *DefaultApiClient) SendStreaming(method, url string, headers map[string]
 		cancel()
 		return nil, errors_pkg.NewApiException(
 			resp.StatusCode,
-			fmt.Sprintf("failed to decompress %s response body: unsupported Content-Encoding '%s'", resp.Header.Get("Content-Encoding"), resp.Header.Get("Content-Encoding")),
+			fmt.Sprintf("failed to decompress %s response body: %s", resp.Header.Get("Content-Encoding"), missingCodecError(resp.Header.Get("Content-Encoding"))),
 			"", respHeaders, nil, nil,
 		)
 	}
@@ -1067,7 +1067,7 @@ func newDecodingReader(encoding string, body io.Reader) (io.Reader, func(), erro
 	}
 	open := codec.Lookup(encoding)
 	if open == nil {
-		return nil, nil, fmt.Errorf("unsupported Content-Encoding '%s'", encoding)
+		return nil, nil, missingCodecError(encoding)
 	}
 	reader, err := open(body)
 	if err != nil {
@@ -1216,8 +1216,8 @@ func newOwnedTransport(opts *TransportOptions) *http.Transport {
 	 * A custom TLSClientConfig or dialer would switch HTTP/2 off, so it is
 	 * forced back on; net/http then lets ALPN pick h2 or HTTP/1.1 (D1151). */
 	transport := &http.Transport{
-		// Connecting and the TLS handshake are bounded by the call timeout only (D137),
-		// through the request context, so no dialer or handshake limit is set here.
+		/* Connecting and the TLS handshake are bounded by the call timeout only (D137),
+		 * through the request context, so no dialer or handshake limit is set here. */
 		DialContext: (&net.Dialer{
 			KeepAlive: 30 * time.Second,
 		}).DialContext,
@@ -1234,9 +1234,9 @@ func newOwnedTransport(opts *TransportOptions) *http.Transport {
 		tlsConfig.InsecureSkipVerify = true
 	}
 
-	// Gap T4: the CA bundle was read and parsed by TransportOptionsBuilder.Build,
-	// which reports an unreadable file as ErrInvalidCACertificate rather than
-	// silently falling back to the system trust store.
+	/* Gap T4: the CA bundle was read and parsed by TransportOptionsBuilder.Build,
+	 * which reports an unreadable file as ErrInvalidCACertificate rather than
+	 * silently falling back to the system trust store. */
 	if opts.caCertPool != nil {
 		tlsConfig.RootCAs = opts.caCertPool
 	}
@@ -1268,15 +1268,15 @@ func newPolicyClient(opts *TransportOptions, transport http.RoundTripper) *http.
 			return http.ErrUseLastResponse
 		}
 	} else {
-		// Gap BH: net/http re-sends Authorization / Cookie / Proxy-Authorization
-		// across same-origin AND cross-origin 3xx redirects by default, which
-		// leaks bearer tokens to attacker-controlled hosts via malicious 302.
-		// CheckRedirect runs before the next request is dispatched; we strip
-		// the sensitive headers from req when the redirect target's origin
-		// (scheme + host + port) differs from the original request's origin.
-		// Default to {{transportDefaults.maxRedirects}} hops when caller does not configure an explicit
-		// cap — unified across all 12 SDKs to avoid surprising behavior
-		// differences between languages.
+		/* Gap BH: net/http re-sends Authorization / Cookie / Proxy-Authorization
+		 * across same-origin AND cross-origin 3xx redirects by default, which
+		 * leaks bearer tokens to attacker-controlled hosts via malicious 302.
+		 * CheckRedirect runs before the next request is dispatched; we strip
+		 * the sensitive headers from req when the redirect target's origin
+		 * (scheme + host + port) differs from the original request's origin.
+		 * Default to {{transportDefaults.maxRedirects}} hops when caller does not configure an explicit
+		 * cap — unified across all 12 SDKs to avoid surprising behavior
+		 * differences between languages. */
 		maxRedirects := {{transportDefaults.maxRedirects}}
 		if opts.MaxRedirects() != nil {
 			maxRedirects = *opts.MaxRedirects()
@@ -1320,12 +1320,12 @@ func newPolicyClient(opts *TransportOptions, transport http.RoundTripper) *http.
 			 * 307 from an HTTPS endpoint to an HTTP one would leak the
 			 * request body (which may carry credentials, tokens, or
 			 * PII) onto the network in plaintext. */
-			// Anchor on the hop that RECEIVED the redirect (via[len-1], whose
-			// body would be replayed), not the original request (via[0]): an
-			// http→https→http chain downgrades on the final hop even though
-			// the first request was already http, which a via[0] anchor misses.
-			// Only a real body is at risk: net/http hands a bodyless GET (nil
-			// Body) and an empty POST (http.NoBody) to the redirect as no body.
+			/* Anchor on the hop that RECEIVED the redirect (via[len-1], whose
+			 * body would be replayed), not the original request (via[0]): an
+			 * http→https→http chain downgrades on the final hop even though
+			 * the first request was already http, which a via[0] anchor misses.
+			 * Only a real body is at risk: net/http hands a bodyless GET (nil
+			 * Body) and an empty POST (http.NoBody) to the redirect as no body. */
 			/* RFC 9110 sec 15.4: on 301 and 302 only POST becomes GET; PUT, PATCH,
 			 * DELETE and any other method keep their method and body. net/http
 			 * demotes every method but GET and HEAD, so put the original method
@@ -1351,11 +1351,11 @@ func newPolicyClient(opts *TransportOptions, transport http.RoundTripper) *http.
 					}
 				}
 			}
-			// Only 303 may cross the downgrade: it coerces to GET and carries no
-			// body. 301, 302, 307 and 308 would put the body on the wire in
-			// cleartext, so a body on the hop that received the redirect is refused.
-			// net/http drops a POST body on 301/302 before this check, so the
-			// body is read from the previous hop, which still holds it.
+			/* Only 303 may cross the downgrade: it coerces to GET and carries no
+			 * body. 301, 302, 307 and 308 would put the body on the wire in
+			 * cleartext, so a body on the hop that received the redirect is refused.
+			 * net/http drops a POST body on 301/302 before this check, so the
+			 * body is read from the previous hop, which still holds it. */
 			prevHasBody := via[len(via)-1].Body != nil && via[len(via)-1].Body != http.NoBody
 			hasBody := req.Body != nil && req.Body != http.NoBody
 			if prevStatus != 303 && (prevHasBody || hasBody || replayed) &&
@@ -1474,6 +1474,16 @@ func builtInEncodings() string {
 	return strings.Join(codec.Names(), ", ")
 }
 
+// missingCodecError says why a body cannot be decoded. For br and zstd, which the
+// package codecs decodes, it names the package to import.
+func missingCodecError(contentEncoding string) error {
+	switch encoding := strings.ToLower(strings.TrimSpace(contentEncoding)); encoding {
+	case "br", "zstd":
+		return fmt.Errorf("received a %s-encoded response but the %s library is unavailable: import {{packageName}}/pkg/codecs", encoding, encoding)
+	}
+	return fmt.Errorf("unsupported Content-Encoding '%s'", contentEncoding)
+}
+
 // readBounded reads r to its end. With a positive limit it stops as soon as
 // more than limit bytes arrived and reports tooLarge instead, so an oversized
 // body is never held in full; a limit of zero reads without a bound.
@@ -1496,9 +1506,9 @@ func readBounded(r io.Reader, limit int64) (data []byte, tooLarge bool, err erro
 // inflated in full. A decoder registered in decoders (by lower-case encoding
 // name) under the encoding is used before any built-in codec.
 func decompressBody(contentEncoding string, raw []byte, decoders map[string]ContentDecoder, limit int64) ([]byte, bool, error) {
-	// An empty body (a legitimate 204/304/HEAD or empty 200) carries nothing to
-	// decompress, so it passes through unchanged for any declared encoding,
-	// matching java/kotlin/python/ruby/php/rust.
+	/* An empty body (a legitimate 204/304/HEAD or empty 200) carries nothing to
+	 * decompress, so it passes through unchanged for any declared encoding,
+	 * matching java/kotlin/python/ruby/php/rust. */
 	if len(raw) == 0 {
 		return raw, false, nil
 	}
@@ -1521,11 +1531,11 @@ func decompressBody(contentEncoding string, raw []byte, decoders map[string]Cont
 	}
 	open := codec.Lookup(encoding)
 	if open == nil {
-		// An unrecognised (or multi-value) Content-Encoding is a response the
-		// client cannot honour. Return an error — the caller wraps it in an
-		// ApiException carrying the response status (matching csharp/elixir and the
-		// documented contract) rather than handing back still-encoded bytes.
-		return nil, false, fmt.Errorf("unsupported Content-Encoding '%s'", contentEncoding)
+		/* An unrecognised (or multi-value) Content-Encoding is a response the
+		 * client cannot honour. Return an error — the caller wraps it in an
+		 * ApiException carrying the response status (matching csharp/elixir and the
+		 * documented contract) rather than handing back still-encoded bytes. */
+		return nil, false, missingCodecError(contentEncoding)
 	}
 	reader, err := open(bytes.NewReader(raw))
 	if err != nil {
@@ -1572,7 +1582,7 @@ func decodeBodyByCharset(body []byte, contentType string) string {
 	case "utf-16le", "utf16le":
 		return decodeUtf16(body, false)
 	case "utf-16", "utf16", "utf-16be", "utf16be":
-		// A BOM-less utf-16 body defaults to big-endian per RFC 2781.
+		/* A BOM-less utf-16 body defaults to big-endian per RFC 2781. */
 		return decodeUtf16(body, true)
 	default:
 		return decodeUtf8(body, contentType)
@@ -1596,7 +1606,7 @@ func decodeUtf16(body []byte, bigEndian bool) string {
 	if len(body) < 2 {
 		return string(body)
 	}
-	// Honour BOM if present.
+	/* Honour BOM if present. */
 	if body[0] == 0xFF && body[1] == 0xFE {
 		bigEndian = false
 		body = body[2:]

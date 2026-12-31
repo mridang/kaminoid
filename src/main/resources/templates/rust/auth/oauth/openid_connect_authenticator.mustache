@@ -339,10 +339,10 @@ impl OpenIdConnectAuthenticator {
         }
 
         /* An unparseable or incomplete document is a SerializationException. */
-        let parsed: serde_json::Value = serde_json::from_str(response.body()).map_err(|e| {
+        let parsed: serde_json::Value = serde_json::from_str(response.body()).map_err(|_| {
             Box::new(SerializationException::new(
                 "OIDC discovery document is not valid JSON".to_string(),
-                Some(Box::new(e)),
+                None,
             )) as Box<dyn std::error::Error + Send + Sync>
         })?;
 

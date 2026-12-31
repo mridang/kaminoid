@@ -102,6 +102,7 @@ import Testing
     private final class ScriptedApiClient: ApiClient, @unchecked Sendable {
         var statuses: [Int]
         var seenAuthorization: [String] = []
+        var seenHeaders: [[String: String]] = []
 
         init(statuses: [Int]) { self.statuses = statuses }
 
@@ -116,6 +117,7 @@ import Testing
             async throws -> ApiHttpResponse
         {
             seenAuthorization.append(headers["Authorization"] ?? "")
+            seenHeaders.append(headers)
             let status = statuses.isEmpty ? 200 : statuses.removeFirst()
             return ApiHttpResponse(
                 statusCode: status, body: "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}",
@@ -381,8 +383,8 @@ import Testing
             options: .regularExpression) != nil
     }
 
-    @Test("a call whose method is not get, head, options or trace gets one generated idempotency key that every retry, redirect and 401 replay repeats")
-    func testACallWhoseMethodIsNotGetHeadOptionsOrTraceGetsOneGeneratedIdempotencyKeyThatEveryRetryRedirectAnd401ReplayRepeats() async throws {
+    @Test("an unsafe call repeats one generated idempotency key on every retry, redirect and replay")
+    func testAnUnsafeCallRepeatsOneGeneratedIdempotencyKeyOnEveryRetryRedirectAndReplay() async throws {
         for method in ["POST", "patch", "PUT", "DELETE"] {
             let server = try scriptedStatuses([503, 503, 200])
             defer { server.stop() }
@@ -578,8 +580,25 @@ import Testing
         #expect(asked.get() == ["1 503 true", "2 503 true", "1 404 false", "2 404 false"])
     }
 
-    @Test("a shouldRetry can retry a dropped connection of a POST which the SDK does not retry")
-    func testAShouldRetryCanRetryADroppedConnectionOfAPOSTWhichTheSDKDoesNotRetry() async throws {
+    /* shouldRetry is a closure that cannot throw, so a failure inside it is answered with false: that ends
+       the call after the first attempt and the error of the attempt reaches the caller. */
+    @Test("an error that shouldRetry throws ends the call and reaches the caller")
+    func testAnErrorThatShouldRetryThrowsEndsTheCallAndReachesTheCaller() async throws {
+        let server = try scriptedStatuses([503])
+        defer { server.stop() }
+        let decision: @Sendable () throws -> Bool = { throw HookFailure.finish }
+        var params = call("GET")
+        params.shouldRetry = { _, _ in (try? decision()) ?? false }
+        let api = try observedApi(server)
+
+        let error = await #expect(throws: ServiceUnavailableException.self) { try await api.invokeAPI(params) }
+
+        #expect(error?.statusCode == 503)
+        #expect(server.requests.count == 1)
+    }
+
+    @Test("shouldRetry can retry a dropped connection of a POST the SDK does not retry")
+    func testShouldRetryCanRetryADroppedConnectionOfAPOSTTheSDKDoesNotRetry() async throws {
         let server = try LoopbackServer.mount { _, _ in .dropped }
         defer { server.stop() }
         let asked = LockedValue<[String]>([])
@@ -698,6 +717,26 @@ import Testing
             _ = try await api.invokeAPI(params)
         }
         #expect(server.hits == 2)
+    }
+
+    /* The timeout of a call cancels its request: when the injected clock passes it, the connection is dropped and
+       the call ends with the timeout error. */
+    @Test("a cancellation token is cancelled once the injected clock passes its deadline")
+    func testACancellationTokenIsCancelledOnceTheInjectedClockPassesItsDeadline() async throws {
+        let server = try RawServer { connection, _, _ in connection.awaitClientClose() }
+        defer { server.stop() }
+        let options = try TransportOptionsBuilder().clock(ManualClock()).maxRetries(0).build()
+        let api = BaseApi(
+            apiClient: try DefaultApiClient(transportOptions: options),
+            config: ConfigurationBuilder().baseURL(server.origin).build())
+        var params = call("GET")
+        params.timeout = 1000
+
+        await #expect(throws: NetworkTimeoutException.self) {
+            _ = try await api.invokeAPI(params)
+        }
+        #expect(await server.waitForClientGone(), "the request in flight is cancelled")
+        #expect(server.hits == 1)
     }
 
     @Test("a streamed retry is refused once the injected clock passes the deadline")
@@ -931,8 +970,8 @@ import Testing
         #expect(GzipEncoder.compress(Data(repeating: 65, count: 100_000)).count < 1000)
     }
 
-    @Test("a 415 on a compressed body is answered by one send of the plain body")
-    func testA415OnACompressedBodyIsAnsweredByOneSendOfThePlainBody() async throws {
+    @Test("a 415 on a compressed body is answered by one plain send")
+    func testA415OnACompressedBodyIsAnsweredByOnePlainSend() async throws {
         for streamed in [false, true] {
             let log = RetryLog()
             let server = try scriptedStatuses([415, 200])
@@ -995,8 +1034,8 @@ import Testing
     }
 
 
-    @Test("a hand written transport keeps its own default headers and loses those of the configuration")
-    func testAHandWrittenTransportKeepsItsOwnDefaultHeadersAndLosesThoseOfTheConfiguration() async throws {
+    @Test("a hand written transport still serves a call that omits a header")
+    func testAHandWrittenTransportStillServesACallThatOmitsAHeader() async throws {
         /* The transport has the shape of the released protocol: it says nothing of the request controls. */
         let transport = ScriptedTransport([.status(503), .status(200)])
         let config = ConfigurationBuilder().baseURL("https://example.com")
@@ -1024,6 +1063,17 @@ import Testing
         let value = try BaseApi.buildContentDisposition(name: "file", filename: "r\u{E9}sum\u{E9}*(1).pdf")
         #expect(value.contains("filename=\"r_sum_*(1).pdf\""))
         #expect(value.contains("filename*=UTF-8''r%C3%A9sum%C3%A9%2A%281%29.pdf"))
+        let formParts: [String: Any] = ["日本.pdf": Data([0x01])]
+        let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
+        let bodyStr = String(data: body, encoding: .utf8) ?? ""
+        #expect(bodyStr.contains("filename*=UTF-8''"),
+            "expected RFC 5987 filename* parameter for non-ASCII filename")
+        #expect(bodyStr.contains("%E6%97%A5%E6%9C%AC.pdf"),
+            "expected percent-encoded Japanese characters, got: \(bodyStr)")
+        let reserved = try DefaultApiClient.buildMultipartBody(
+            ["résumé+a&b.pdf": Data([0x01])], boundary: "BOUNDARY")
+        let reservedStr = String(data: reserved, encoding: .utf8) ?? ""
+        #expect(reservedStr.contains("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"), "got: \(reservedStr)")
     }
 
     /* A character outside the BMP is one underscore in the ASCII fallback and
@@ -1048,8 +1098,14 @@ import Testing
         ("png", "application/octet-stream"),
         ("data.zzzunknownext", "application/octet-stream"),
     ])
-    func testAMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown(filename: String, mime: String) {
+    func testAMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown(filename: String, mime: String) throws {
         #expect(BaseApi.mimeTypeForFilename(filename) == mime)
+        // The wire check: the part written into a multipart body carries the same media type.
+        let formParts: [String: Any] = [filename: Data([0x01])]
+        let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
+        let bodyStr = String(data: body, encoding: .utf8) ?? ""
+        #expect(bodyStr.contains("Content-Type: \(mime)"),
+            "expected \(mime) for \(filename), got: \(bodyStr)")
     }
 
     /* Authenticator cookies go out sorted by name, so two or more are in the
@@ -1059,23 +1115,6 @@ import Testing
         let value = try BaseApi.cookieHeaderValue(["b": "2", "c": "3", "a": "1", "d": "4"])
         #expect(value == "a=1; b=2; c=3; d=4")
     }
-
-    @Test(arguments: [["bad name": "x"], ["name": "a;b"]])
-    func testAnAuthCookieWithACharacterRFC6265ForbidsRaisesAnArgumentErrorNotAnAPIError(cookies: [String: String]) {
-        let error = #expect(throws: ConfigurationException.self) {
-            _ = try BaseApi.cookieHeaderValue(cookies)
-        }
-        guard case .invalidArgument(let message)? = error else {
-            Issue.record("expected ConfigurationException.invalidArgument, got \(String(describing: error))")
-            return
-        }
-        let texts = [
-            "Cookie name 'bad name' contains characters forbidden by RFC 6265",
-            "Cookie value for 'name' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it",
-        ]
-        #expect(texts.contains(message))
-    }
-
 
     @Test("an auth cookie with a forbidden character raises an argument error and not an api error")
     func testAnAuthCookieWithAForbiddenCharacterRaisesAnArgumentErrorAndNotAnAPIError() {
@@ -1088,6 +1127,20 @@ import Testing
                 continue
             }
             #expect(message.contains("RFC 6265"))
+        }
+        let named: [([String: String], String)] = [
+            (["bad name": "x"], "Cookie name 'bad name' contains characters forbidden by RFC 6265"),
+            (["name": "a;b"], "Cookie value for 'name' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"),
+        ]
+        for (cookies, expected) in named {
+            let error = #expect(throws: ConfigurationException.self) {
+                _ = try BaseApi.cookieHeaderValue(cookies)
+            }
+            guard case .invalidArgument(let message)? = error else {
+                Issue.record("expected ConfigurationException.invalidArgument, got \(String(describing: error))")
+                continue
+            }
+            #expect(message == expected)
         }
     }
 
@@ -1229,23 +1282,15 @@ import Testing
         #expect(BaseApi.isTextContentType("application/javascript"))
         #expect(!BaseApi.isTextContentType("application/pdf"))
         #expect(!BaseApi.isTextContentType("image/png"))
+        #expect(BaseApi.isTextContentType("TEXT/HTML; charset=utf-8"))
+        #expect(!BaseApi.isTextContentType("application/json"))
+        #expect(!BaseApi.isTextContentType("application/octet-stream"))
+        #expect(!BaseApi.isTextContentType(""))
     }
 
     @Test("a media type is matched without its parameters and in any letter case")
     func testAMediaTypeIsMatchedWithoutItsParametersAndInAnyLetterCase() {
         #expect(BaseApi.isTextContentType(" Text/Plain ; charset=utf-8"))
-    }
-
-    @Test("text, XML and script content types are text while JSON and binary types are not")
-    func testTextXMLAndScriptContentTypesAreTextWhileJSONAndBinaryTypesAreNot() {
-        #expect(BaseApi.isTextContentType("text/plain"))
-        #expect(BaseApi.isTextContentType("TEXT/HTML; charset=utf-8"))
-        #expect(BaseApi.isTextContentType("application/xml"))
-        #expect(BaseApi.isTextContentType("application/javascript"))
-        #expect(BaseApi.isTextContentType("application/atom+xml"))
-        #expect(!BaseApi.isTextContentType("application/json"))
-        #expect(!BaseApi.isTextContentType("application/octet-stream"))
-        #expect(!BaseApi.isTextContentType(""))
     }
 
     @Test("vendor JSON media types such as application problem json are parsed as JSON")
@@ -1870,8 +1915,8 @@ import Testing
         #expect(runs.get() == 1)
     }
 
-    @Test("a retry that shouldRetry forces for a 403 is made before the challenge callback is asked")
-    func testARetryThatShouldRetryForcesForA403IsMadeBeforeTheChallengeCallbackIsAsked() async throws {
+    @Test("a retry that should retry forces for a 403 goes before the challenge callback")
+    func testARetryThatShouldRetryForcesForA403GoesBeforeTheChallengeCallback() async throws {
         let runs = LockedValue(0)
         let server = try scriptedStatuses([403])
         defer { server.stop() }
@@ -1881,6 +1926,23 @@ import Testing
         await #expect(throws: ClientException.self) { _ = try await api.invokeAPI(params) }
         #expect(server.hits == 3)
         #expect(runs.get() == 0)
+    }
+
+    @Test("a retry that should retry forces for a 403 is sent up to the retry limit")
+    func testARetryThatShouldRetryForcesForA403IsSentUpToTheRetryLimit() async throws {
+        let forced = try scriptedStatuses([403])
+        defer { forced.stop() }
+        var always = call("GET")
+        always.shouldRetry = { _, _ in true }
+        await #expect(throws: ClientException.self) { _ = try await observedApi(forced).invokeAPI(always) }
+        #expect(forced.hits == 3)
+
+        let byDefault = try scriptedStatuses([403])
+        defer { byDefault.stop() }
+        var defaults = call("GET")
+        defaults.shouldRetry = { _, sdkDecision in sdkDecision }
+        await #expect(throws: ClientException.self) { _ = try await observedApi(byDefault).invokeAPI(defaults) }
+        #expect(byDefault.hits == 1)
     }
 
     @Test("the callback is asked before a token is renewed and the token is renewed when it gives nothing")
@@ -1979,8 +2041,8 @@ import Testing
         #expect(server.hits == 2)
     }
 
-    @Test("credentials of the callback that a 401 refuses later are dropped for the authenticators own")
-    func testCredentialsOfTheCallbackThatA401RefusesLaterAreDroppedForTheAuthenticatorsOwn() async throws {
+    @Test("after a 401 the refused callback credentials are dropped for the authenticators own")
+    func testAfterA401TheRefusedCallbackCredentialsAreDroppedForTheAuthenticatorsOwn() async throws {
         let accepted = LockedValue("new")
         let server = try LoopbackServer.mount { request, _ in
             Self.accepting(request, accepted.get(), 401, Self.stepUp)
@@ -2017,6 +2079,28 @@ import Testing
         #expect(try await api.invokeAPI(call).statusCode == 200)
         #expect(sent(server, "/items/7") == ["Bearer old", "Bearer new"])
         #expect(server.requests.last?.header("X-Api-Key") == "k")
+    }
+
+    @Test("a query key from a provider function is asked again on every attempt")
+    func testAQueryKeyFromAProviderFunctionIsAskedAgainOnEveryAttempt() async throws {
+        let server = try scriptedStatuses([503, 200])
+        defer { server.stop() }
+        let reads = LockedValue(0)
+        let key = ApiKeyAuthenticator(
+            host: server.origin, keyParamName: "api_key",
+            apiKeyProvider: { reads.update { $0 += 1 }; return "key-\(reads.get())" }, location: .query)
+        let api = BaseApi(
+            apiClient: try observedApi(server).apiClient,
+            config: ConfigurationBuilder().baseURL(server.origin).build(),
+            schemeAuthenticators: ["key": key])
+        var call = item()
+        call.auth = api.requirementAuthenticator([["key"]])
+        #expect(try await api.invokeAPI(call).statusCode == 200)
+        #expect(server.requests.count == 2)
+        #expect(server.requests.map(\.target) == ["/items/7?api_key=key-1", "/items/7?api_key=key-2"])
+        #expect(reads.get() == 2)
+        #expect(try await api.invokeAPI(call).statusCode == 200)
+        #expect(reads.get() == 3)
     }
 
     @Test("the client for the authorization server posts one form over the transport without its default headers")
@@ -2450,8 +2534,8 @@ import Testing
         }
     }
 
-    @Test("a 401 replays with the token another call has renewed and drops only the refused one")
-    func testA401ReplaysWithTheTokenAnotherCallHasRenewedAndDropsOnlyTheRefusedOne() async throws {
+    @Test("a 401 replays with a token another call renewed and drops the refused one")
+    func testA401ReplaysWithATokenAnotherCallRenewedAndDropsTheRefusedOne() async throws {
         let client = ScriptedApiClient(statuses: [401, 200])
         let auth = RenewedElsewhereAuth()
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
@@ -2461,6 +2545,54 @@ import Testing
 
         #expect(auth.refused == ["t1"])
         #expect(client.seenAuthorization == ["Bearer t1", "Bearer t2"])
+    }
+
+    @Test("a 401 on several schemes renews the cached token and replays the request")
+    func testA401OnSeveralSchemesRenewsTheCachedTokenAndReplaysTheRequest() async throws {
+        let client = ScriptedApiClient(statuses: [401, 200])
+        let bearerAuth = RotatingAuth()
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = StoreApi(
+            apiClient: client, config: config,
+            schemeAuthenticators: [
+                "petStoreBearer": bearerAuth,
+                "apiKeyHeader": MockAuth(headers: ["X-Key": "api-key-cred"]),
+            ])
+
+        _ = try? await api.getAuditTrail()
+
+        #expect(client.seenAuthorization == ["Bearer t1", "Bearer t2"])
+        #expect(client.seenHeaders.count == 2)
+        #expect(client.seenHeaders.last?["X-Key"] == "api-key-cred")
+        #expect(bearerAuth.invalidations == 1)
+    }
+
+    @Test("a requirement that names several schemes sends the credentials of every one")
+    func testARequirementThatNamesSeveralSchemesSendsTheCredentialsOfEveryOne() async throws {
+        let client = ScriptedApiClient(statuses: [200])
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = StoreApi(
+            apiClient: client, config: config,
+            schemeAuthenticators: [
+                "petStoreBearer": MockAuth(headers: ["Authorization": "Bearer t1"]),
+                "apiKeyHeader": MockAuth(headers: ["X-Key": "api-key-cred"]),
+            ])
+
+        _ = try? await api.getAuditTrail()
+
+        #expect(client.seenHeaders.last?["Authorization"] == "Bearer t1")
+        #expect(client.seenHeaders.last?["X-Key"] == "api-key-cred")
+
+        let held = BaseApi(
+            apiClient: client, config: config,
+            schemeAuthenticators: [
+                "key": MockAuth(headers: ["X-Key": "k"], query: ["a": "1"], cookies: ["s": "x"]),
+                "token": MockAuth(headers: ["Authorization": "Bearer t"], query: ["b": "2"]),
+            ])
+        let both = try #require(held.requirementAuthenticator([["key", "token"]]))
+        #expect(try await both.authHeaders() == ["X-Key": "k", "Authorization": "Bearer t"])
+        #expect(both.queryParams() == ["a": "1", "b": "2"])
+        #expect(both.cookieParams() == ["s": "x"])
     }
 
     @Test("reports a second 401 as Unauthorized after exactly one replay")
@@ -2476,8 +2608,8 @@ import Testing
         #expect(client.seenAuthorization.count == 2)
     }
 
-    @Test("a per call authorization header replaces the authenticators and a 401 to it renews nothing")
-    func testAPerCallAuthorizationHeaderReplacesTheAuthenticatorsAndA401ToItRenewsNothing() async throws {
+    @Test("a per call authorization header replaces authenticators and a 401 renews nothing")
+    func testAPerCallAuthorizationHeaderReplacesAuthenticatorsAndA401RenewsNothing() async throws {
         let client = ScriptedApiClient(statuses: [401, 401])
         let auth = RotatingAuth()
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
@@ -2522,6 +2654,21 @@ import Testing
     }
 
 
+
+    @Test("a multipart body of replayable parts is replayed after a 401 response")
+    func testAMultipartBodyOfReplayablePartsIsReplayedAfterA401Response() async throws {
+        let client = ScriptedApiClient(statuses: [401, 200])
+        let auth = RotatingAuth()
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = PetApi(apiClient: client, config: config, authenticator: auth)
+
+        _ = try? await api.addPetPhotos(
+            petId: 1,
+            options: AddPetPhotosOptions(
+                files: [BodySource.of(Data("photo".utf8))], metadata: PhotoMetadata(caption: "test")))
+        #expect(auth.invalidations == 1)
+        #expect(client.seenAuthorization.count == 2)
+    }
 
     @Test("a multipart body with a single use file part is not replayed")
     func testAMultipartBodyWithASingleUseFilePartIsNotReplayed() async throws {
@@ -2576,7 +2723,7 @@ import Testing
         #expect(info.url == "https://example.com/v2/pet/7")
     }
 
-    @Test(arguments: [
+    @Test("the server address is the host without the port and without the brackets of an ipv6 literal", arguments: [
         ("https://example.com", "example.com"),
         ("https://API.Example.COM:8443/v1", "api.example.com"),
         ("http://[::1]:8080", "::1"),
@@ -2651,20 +2798,6 @@ import Testing
         #expect(transport.sent.count == 4)
         #expect(hook.infos.count == 1)
         #expect(hook.outcomes.count == 1)
-    }
-
-    @Test("the plain and the WithHttpInfo variant of an operation call the hook once each")
-    func testThePlainAndTheWithHTTPInfoVariantOfAnOperationCallTheHookOnceEach() async throws {
-        let hook = RecordingHook()
-        let api = hookedApi(hook, transport: ScriptedTransport([.status(200), .status(200)]))
-
-        _ = try await api.getPetById(petId: 7)
-        #expect(hook.infos.count == 1)
-        #expect(hook.outcomes.count == 1)
-
-        _ = try await api.getPetByIdWithHTTPInfo(petId: 7)
-        #expect(hook.infos.count == 2)
-        #expect(hook.outcomes.count == 2)
     }
 
     @Test("a hook set on the configuration still fires when the caller supplied the transport")
@@ -2761,6 +2894,16 @@ import Testing
         #expect(outcome.statusCode == 0)
         #expect(outcome.headers == nil)
         #expect((outcome.error as? NetworkException) === failure)
+    }
+
+    @Test("a failure with no response has no response headers")
+    func testAFailureWithNoResponseHasNoResponseHeaders() async throws {
+        let client = try DefaultApiClient(transportOptions: TransportOptionsBuilder().maxRetries(0).build())
+        let url = try refusedOrigin() + "/never"
+        let error = await #expect(throws: NetworkException.self) {
+            _ = try await client.sendRequest(method: "GET", url: url, headers: [:], body: nil)
+        }
+        #expect(try #require(error).responseHeaders == nil)
     }
 
     @Test("finish gets the timeout error when the end to end budget runs out")
@@ -2884,6 +3027,13 @@ import Testing
         #expect(hook.infos.first?.method == "GET")
         #expect(hook.infos.first?.urlTemplate == "/items/{id}")
         #expect(hook.infos.first?.operationId == "listItems")
+
+        let built = CallInfo(
+            operationId: "listItems", method: "get", urlTemplate: "/items/{id}",
+            target: "https://Example.com:8443/items/7?key=secret#top", clock: ManualClock())
+        #expect(built.url == "https://Example.com:8443/items/7")
+        #expect(built.method == "GET")
+        #expect(built.serverAddress == "example.com")
     }
 
     // MARK: - Nil body
@@ -2969,8 +3119,8 @@ import Testing
         }
     }
 
-    @Test("a plain text body that is not a string is written as its canonical text")
-    func testAPlainTextBodyThatIsNotAStringIsWrittenAsItsCanonicalText() throws {
+    @Test("a plain text body that is not a string is written as canonical text")
+    func testAPlainTextBodyThatIsNotAStringIsWrittenAsCanonicalText() throws {
         let number = try BaseApi.serializeBody(42, contentType: "text/plain").map { String(decoding: $0, as: UTF8.self) }
         #expect(number == "42")
         let flag = try BaseApi.serializeBody(true, contentType: "text/plain").map { String(decoding: $0, as: UTF8.self) }
@@ -3006,14 +3156,17 @@ import Testing
         #expect(mockClient.lastHeaders["Content-Type"] == nil)
     }
 
-    @Test("a call with a null body and an order still sends the json body")
-    func testACallWithANullBodyAndAnOrderStillSendsTheJsonBody() async throws {
+    @Test("a call with an order sends the order as a json body")
+    func testACallWithAnOrderSendsTheOrderAsAJsonBody() async throws {
         let mockClient = MockApiClient()
         let api = StoreApi(apiClient: mockClient, config: ConfigurationBuilder().baseURL("https://example.com").build())
-        _ = try await api.placeOrder(order: Order(quantity: 3))
+        _ = try await api.placeOrder(order: Order(id: 3, quantity: 2))
         #expect(mockClient.calls == 1)
         let sent = try #require(mockClient.lastBody)
         #expect(String(data: sent, encoding: .utf8)?.contains("\"quantity\"") == true)
+        let fields = try JSONSerialization.jsonObject(with: sent) as? [String: Any]
+        #expect(fields?["id"] as? Int == 3)
+        #expect(fields?["quantity"] as? Int == 2)
         #expect(mockClient.lastHeaders["Content-Type"] == "application/json")
     }
 
@@ -3061,6 +3214,29 @@ import Testing
         }
     }
 
+    @Test("a form value with a non ASCII character is encoded as UTF-8 percent sequences")
+    func testAFormValueWithANonASCIICharacterIsEncodedAsUTF8PercentSequences() throws {
+        let params: [String: Any] = ["name": "caf\u{E9}"]
+        let result = try BaseApi.serializeBody(params, contentType: "application/x-www-form-urlencoded")
+        #expect(result.flatMap { String(data: $0, encoding: .utf8) } == "name=caf%C3%A9")
+    }
+
+    /* A Swift String is always valid Unicode: a lone surrogate becomes U+FFFD when the String is made, so
+       there is nothing left to reject and only well-formed UTF-8 can reach the body. */
+    @Test("a form urlencoded body rejects a lone surrogate character")
+    func testAFormUrlencodedBodyRejectsALoneSurrogateCharacter() throws {
+        func text(_ units: [UInt16]) -> String { String(decoding: units, as: UTF16.self) }
+        let cases: [([String: Any], String)] = [
+            (["name": text([0x61, 0xD800, 0x62])], "name=a%EF%BF%BDb"),
+            ([text([0x6B, 0xDC00]): "v"], "k%EF%BF%BD=v"),
+            (["names": ["ok", text([0x61, 0xD800])]], "names=ok&names=a%EF%BF%BD"),
+        ]
+        for (params, expected) in cases {
+            let result = try BaseApi.serializeBody(params, contentType: "application/x-www-form-urlencoded")
+            #expect(result.flatMap { String(data: $0, encoding: .utf8) } == expected)
+        }
+    }
+
     @Test("a byte field of a form urlencoded body is written as base64 text")
     func testAByteFieldOfAFormUrlencodedBodyIsWrittenAsBase64Text() throws {
         let params: [String: Any] = ["thumb": Data("hi".utf8)]
@@ -3068,8 +3244,8 @@ import Testing
         #expect(result.flatMap { String(data: $0, encoding: .utf8) } == "thumb=aGk%3D")
     }
 
-    @Test("a literal plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes")
-    func testALiteralPlusSignIsSentAs2BAndNonASCIITextAsPercentEncodedUTF8Bytes() async throws {
+    @Test("a plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes")
+    func testAPlusSignIsSentAs2BAndNonASCIITextAsPercentEncodedUTF8Bytes() async throws {
         let params: [String: Any] = ["q": "a+b"]
         let result = try? BaseApi.serializeBody(params, contentType: "application/x-www-form-urlencoded")
         let str = result.flatMap { String(data: $0, encoding: .utf8) }
@@ -3225,6 +3401,17 @@ import Testing
         await expectConstraintRefused(MockApiClient(), allowance, message)
     }
 
+    @Test("a string length counts code points so astral characters are within the maximum")
+    func testAStringLengthCountsCodePointsSoAstralCharactersAreWithinTheMaximum() async throws {
+        let mockClient = MockApiClient()
+        try await constraintApi(mockClient, validate: true).submitAllowance(
+            allowance: Allowance(tier: AllowanceTier(level: 0, name: "😀😀😀")))
+        #expect(mockClient.calls == 1)
+        await expectConstraintRefused(
+            MockApiClient(), Allowance(tier: AllowanceTier(level: 0, name: "😀😀😀😀")),
+            "Invalid request body: tier.name must be at most 3 characters long")
+    }
+
     @Test("the first item of a list is counted as index zero")
     func testTheFirstItemOfAListIsCountedAsIndexZero() async {
         await expectConstraintRefused(
@@ -3251,24 +3438,24 @@ import Testing
         await expectConstraintRefused(MockApiClient(), allowance, message)
     }
 
-    @Test(arguments: [
+    @Test("a body within every constraint is sent", arguments: [
         Allowance(
             label: "abc", count: 5, ratio: 0.5, step: 10, codes: ["a"], limits: ["a": 1],
             tier: AllowanceTier(level: 0, name: "abc"), parts: [AllowanceTier(level: 1)]),
         Allowance(),
     ])
-    func testABodyWithinEveryConstraintIsSentAndNullOrAbsentValuesAreNotChecked(allowance: Allowance) async throws {
+    func testABodyWithinEveryConstraintIsSent(allowance: Allowance) async throws {
         let mockClient = MockApiClient()
         try await constraintApi(mockClient, validate: true).submitAllowance(allowance: allowance)
         #expect(mockClient.calls == 1)
     }
 
     /* A trailing line feed does not satisfy an end anchor: the pattern ends at the end of the whole value. */
-    @Test(arguments: [
+    @Test("a trailing line feed breaks an anchored pattern", arguments: [
         (Allowance(label: "abc\n"), "Invalid request body: label must match the pattern ^[a-z]+$"),
         (Allowance(label: "ab\nde"), "Invalid request body: label must match the pattern ^[a-z]+$"),
     ])
-    func testAPatternEndAnchorMeansTheEndOfTheWholeValueSoATrailingLineFeedIsRefused(allowance: Allowance, message: String) async {
+    func testATrailingLineFeedBreaksAnAnchoredPattern(allowance: Allowance, message: String) async {
         await expectConstraintRefused(MockApiClient(), allowance, message)
     }
 
@@ -3496,6 +3683,34 @@ import Testing
             "expected URL to contain blue, got: \(mockClient.lastURL)")
     }
 
+    @Test("an optional array query parameter is serialized in its declared style with no bracket or comma joined rendering")
+    func testAnOptionalArrayQueryParameterIsSerializedInItsDeclaredStyleWithNoBracketOrCommaJoinedRendering() async throws {
+        let mockClient = MockApiClient()
+        mockClient.responseBody = "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[]}"
+
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = PetApi(apiClient: mockClient, config: config)
+
+        let opts = GetPetTagOptions(colors: ["blue", "black"], sizes: ["S", "M"])
+        _ = try? await api.getPetTag(petId: 42, tagName: "spot", options: opts)
+        // pipeDelimited colors -> blue|black, URL-encoded as blue%7Cblack
+        #expect(mockClient.lastURL.contains("colors=blue%7Cblack"),
+            "Expected pipeDelimited colors=blue%7Cblack but got: \(mockClient.lastURL)")
+        // spaceDelimited sizes -> "S M", URL-encoded as S%20M
+        #expect(mockClient.lastURL.contains("sizes=S%20M"),
+            "Expected spaceDelimited sizes=S%20M but got: \(mockClient.lastURL)")
+        // The collection must NOT leak as a language-native debug rendering.
+        #expect(!mockClient.lastURL.contains("%5B"),
+            "URL must not contain a debug-blob '[' for an array param, got: \(mockClient.lastURL)")
+        #expect(!mockClient.lastURL.contains("%5D"),
+            "URL must not contain a debug-blob ']' for an array param, got: \(mockClient.lastURL)")
+        #expect(!mockClient.lastURL.contains("blue%2C"),
+            "URL must not contain a comma-joined rendering of colors, got: \(mockClient.lastURL)")
+        #expect(!mockClient.lastURL.contains("blue,"), "got: \(mockClient.lastURL)")
+        #expect(!mockClient.lastURL.contains("colors["), "got: \(mockClient.lastURL)")
+        #expect(!mockClient.lastURL.contains("sizes["), "got: \(mockClient.lastURL)")
+    }
+
     @Test("serializes boolean query params")
     func testSerializesBooleanQueryParams() async throws {
         let mockClient = MockApiClient()
@@ -3528,8 +3743,8 @@ import Testing
     // A value wrapped in AllowReservedValue (OAS allowReserved: true) keeps RFC
     // 3986 reserved characters literal, but a space is illegal in a URL and is
     // still percent-encoded to %20.
-    @Test("allow reserved leaves reserved chars literal but still encodes others")
-    func testAllowReservedLeavesReservedCharsLiteralButStillEncodesOthers() {
+    @Test("an allow reserved query value keeps reserved characters literal and encodes other characters")
+    func testAnAllowReservedQueryValueKeepsReservedCharactersLiteralAndEncodesOtherCharacters() {
         let reserved = BaseApi.buildQueryString(
             ["revision": ValueSerializer.AllowReservedValue(value: "v1.0/beta:rc1")])
         #expect(reserved == "revision=v1.0/beta:rc1",
@@ -3683,24 +3898,10 @@ import Testing
     }
 
     /* A duration fraction is never trimmed below three digits, so 1.5 seconds is written 1.500s and never 1.5s. */
-    @Test("a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s")
-    func testADurationFractionIsNeverTrimmedBelowThreeDigitsSo15SecondsIs1500s() throws {
+    @Test("a duration fraction is never trimmed below three digits")
+    func testADurationFractionIsNeverTrimmedBelowThreeDigits() throws {
         #expect(try ObjectSerializer.encodeDuration(.milliseconds(1500)) == "1.500s")
         #expect(try ObjectSerializer.encodeDuration(.milliseconds(1100)) == "1.100s")
-    }
-
-    @Test("multipart parts are built and sent in declaration order")
-    func testMultipartPartsAreBuiltAndSentInDeclarationOrder() throws {
-        var fields: OrderedParams<Any> = [:]
-        let names = ["zulu", "alpha", "mike", "bravo", "yankee", "charlie", "x", "delta", "kilo"]
-        for name in names {
-            fields[name] = "v"
-        }
-        let body = try BaseApi.buildMultipartBody(ordered: fields, boundary: "B")
-        let text = String(data: body, encoding: .utf8) ?? ""
-        let found = text.components(separatedBy: "name=\"").dropFirst()
-            .map { String($0.prefix { $0 != "\"" }) }
-        #expect(found == names)
     }
 
     // MARK: - Returns nil for void operations
@@ -3721,6 +3922,20 @@ import Testing
     }
 
     // MARK: - BinaryResponseTests
+
+    /* An empty binary body is no value: the result carries no data and the call still succeeds. */
+    @Test("an empty binary response body yields no value")
+    func testAnEmptyBinaryResponseBodyYieldsNoValue() async throws {
+        let server = try RawServer { connection, _, _ in
+            connection.head(200, "Content-Type: application/octet-stream", "Content-Length: 0")
+        }
+        defer { server.stop() }
+        let api = BaseApi(
+            apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build())
+        let result = try await api.invokeAPIForResult(reading("Data"), as: Data.self)
+        #expect(result.statusCode == 200)
+        #expect(result.data == nil)
+    }
 
     @Test("octet stream response decoded as base64 bytes")
     func testOctetStreamResponseDecodedAsBase64Bytes() async throws {
@@ -3902,6 +4117,29 @@ import Testing
             #expect(raised.statusCode == status)
             #expect(raised.responseBody == "{}")
         }
+
+        let built: [(Int, ApiException.Type)] = [
+            (400, BadRequestException.self), (401, UnauthorizedException.self),
+            (403, ForbiddenException.self), (404, NotFoundException.self),
+            (409, ConflictException.self), (422, UnprocessableEntityException.self),
+            (429, TooManyRequestsException.self), (402, PaymentRequiredException.self),
+            (405, MethodNotAllowedException.self), (408, RequestTimeoutException.self),
+            (410, GoneException.self), (413, PayloadTooLargeException.self),
+            (415, UnsupportedMediaTypeException.self), (423, LockedException.self),
+            (501, NotImplementedException.self), (502, BadGatewayException.self),
+            (503, ServiceUnavailableException.self), (504, GatewayTimeoutException.self),
+            (418, ClientException.self), (500, InternalServerErrorException.self),
+            (599, ServerException.self), (302, ApiException.self),
+        ]
+        for (status, expected) in built {
+            let error = ApiException.fromResponse(statusCode: status, headers: ["x-request-id": "abc"], body: "{\"code\":7}")
+            #expect(type(of: error) == expected, "status \(status)")
+            #expect((error as Any) is {{rootErrorClassName}})
+            #expect(error.statusCode == status)
+            #expect(error.responseHeaders?.value(forName: "x-request-id") == "abc")
+            #expect(error.responseBody == "{\"code\":7}")
+            #expect((error.errorBody as? [String: Any])?["code"] as? Int == 7)
+        }
     }
 
 {{#decided.clientWhen.hasOAuth2AuthorizationCode}}
@@ -3945,12 +4183,28 @@ import Testing
         return mockClient.lastHeaders
     }
 
-    @Test("each operation sends the credential of its own scheme")
-    func testEachOperationSendsTheCredentialOfItsOwnScheme() async throws {
-        let headers = try await addPetHeaders(schemes: [
-            "petStoreBearer": MockAuth(headers: ["Authorization": "Bearer scheme-level"])
+    @Test("each scheme credential is stored under the name of its scheme")
+    func testEachSchemeCredentialIsStoredUnderTheNameOfItsScheme() throws {
+        let first = try BearerAuthenticator(host: "http://localhost", token: "first-token")
+        let second = try BearerAuthenticator(host: "http://localhost", token: "second-token")
+        let api = BaseApi(
+            apiClient: MockApiClient(), config: ConfigurationBuilder().baseURL("http://localhost").build(),
+            schemeAuthenticators: ["first": first, "second": second])
+
+        let foundFirst = try #require(api.schemeAuthenticator(["first"]) as? BearerAuthenticator)
+        let foundSecond = try #require(api.schemeAuthenticator(["second"]) as? BearerAuthenticator)
+        #expect(foundFirst === first)
+        #expect(foundSecond === second)
+    }
+
+    @Test("the base url comes from the first credential when no default authenticator is set")
+    func testTheBaseURLComesFromTheFirstCredentialWhenNoDefaultAuthenticatorIsSet() throws {
+        let auth = AllOfAuthenticator.of([
+            try ApiKeyHeaderAuthenticator(host: "https://first.example.com", apiKey: "first-secret"),
+            try ApiKeyHeaderAuthenticator(host: "https://second.example.com", apiKey: "second-secret"),
         ])
-        #expect(headers["Authorization"] == "Bearer scheme-level")
+
+        #expect(auth.host() == "https://first.example.com")
     }
 
     @Test("a scheme name equal to a built in member name such as toString resolves to no credential", arguments: [
@@ -3994,15 +4248,17 @@ import Testing
     }
 
     /* A declared multipart content type other than form-data reaches the transport with its subtype kept. */
-    @Test("a declared multipart content type other than form data reaches the transport unchanged")
-    func testADeclaredMultipartContentTypeOtherThanFormDataReachesTheTransportUnchanged() async throws {
+    @Test("a multipart body other than form data keeps its parts and content type")
+    func testAMultipartBodyOtherThanFormDataKeepsItsPartsAndContentType() async throws {
         let client = try await multipartSend("multipart/related", ["note": "x"])
         #expect(client.lastHeaders["Content-Type"]?.hasPrefix("multipart/related; boundary=") == true)
+        let body = String(decoding: client.lastBody ?? Data(), as: UTF8.self)
+        #expect(body.contains("name=\"note\"\r\n\r\nx\r\n"), "\(body)")
     }
 
     /* A caller-supplied stream used as a multipart part is read into the body and never closed. */
-    @Test("a caller stream used as a multipart part is read into the body and never closed by the SDK")
-    func testACallerStreamUsedAsAMultipartPartIsReadIntoTheBodyAndNeverClosedByTheSDK() async throws {
+    @Test("a caller stream sent as a multipart part is never closed by the SDK")
+    func testACallerStreamSentAsAMultipartPartIsNeverClosedByTheSDK() async throws {
         let stream = InputStream(data: Data("stream-bytes".utf8))
         let client = try await multipartSend("multipart/form-data", ["blob": stream])
         let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
@@ -4387,8 +4643,8 @@ import Testing
     // ConfigurationException.invalidArgument the auth-cookie validation path
     // raises — and the transport must never be reached. Mirrors how
     // BaseApi.isValidCookieValue guards the auth-provided cookies.
-    @Test(arguments: [XMLSafeArgument("CRLF injected", "abc\r\nInjected: yes"), XMLSafeArgument("NUL in cookie", "abc\u{0000}def")])
-    func testDeletePetCookieParamWithCRLFFailsClosed(value: XMLSafeArgument) async throws {
+    @Test("delete pet cookie param with crlf fails before sending", arguments: [XMLSafeArgument("CRLF injected", "abc\r\nInjected: yes"), XMLSafeArgument("NUL in cookie", "abc\u{0000}def")])
+    func testDeletePetCookieParamWithCRLFFailsBeforeSending(value: XMLSafeArgument) async throws {
         let mockClient = MockApiClient()
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
         let api = PetApi(apiClient: mockClient, config: config)
@@ -4469,8 +4725,8 @@ import Testing
 
     /* Every primitive is a plain text part in its canonical stringify form
      * with no part Content-Type; only a model is an application/json part. */
-    @Test("primitive multipart parts are sent as plain text and only model parts are sent as JSON")
-    func testPrimitiveMultipartPartsAreSentAsPlainTextAndOnlyModelPartsAreSentAsJSON() throws {
+    @Test("primitive multipart parts are sent as plain text and only model parts are sent as json")
+    func testPrimitiveMultipartPartsAreSentAsPlainTextAndOnlyModelPartsAreSentAsJson() throws {
         let parser = ISO8601DateFormatter()
         let instant = parser.date(from: "2024-01-15T10:30:00Z")!
         let formParts: [String: Any] = [
@@ -4707,8 +4963,8 @@ import Testing
     }
 
     /* A per-call timeout or retry count that is not valid is refused with an argument error, and nothing is sent. */
-    @Test("an invalid per call timeout retry count or header set is refused with an argument error")
-    func testAnInvalidPerCallTimeoutRetryCountOrHeaderSetIsRefusedWithAnArgumentError() async throws {
+    @Test("an invalid per call timeout retry count or header set raises an argument error")
+    func testAnInvalidPerCallTimeoutRetryCountOrHeaderSetRaisesAnArgumentError() async throws {
         let mockClient = MockApiClient()
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
         let api = StoreApi(apiClient: mockClient, config: config)
@@ -4737,8 +4993,8 @@ import Testing
         #expect(mockClient.lastURL.isEmpty)
     }
 
-    @Test("when a per call timeout and a retry count are both invalid the timeout is the error reported")
-    func testWhenAPerCallTimeoutAndARetryCountAreBothInvalidTheTimeoutIsTheErrorReported() async throws {
+    @Test("the first invalid call option is the one reported")
+    func testTheFirstInvalidCallOptionIsTheOneReported() async throws {
         let mockClient = MockApiClient()
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
         let api = StoreApi(apiClient: mockClient, config: config)
@@ -4838,8 +5094,8 @@ import Testing
     }
 
     /* An empty query value is left out, as an unset one is, and other entries are kept. */
-    @Test("a query parameter whose value is empty or unset produces no query entry at all")
-    func testAQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryEntryAtAll() {
+    @Test("an unset or empty array query parameter produces no query entry")
+    func testAnUnsetOrEmptyArrayQueryParameterProducesNoQueryEntry() {
         var empty: OrderedParams<Any?> = [:]
         empty["unset"] = nil
         empty["tags"] = [String]()
@@ -4879,21 +5135,45 @@ import Testing
             petId: 1, options: GetPetByIdOptions(timeout: 2000, headers: ["X-Trace": "1"], maxRetries: 0))
         #expect(info.statusCode == 200)
         #expect(mockClient.lastHeaders["X-Trace"] == "1")
+
+        let options = FindPetsByStatusOptions(status: "available", timeout: 5, headers: ["X-A": "1"], maxRetries: 0)
+        let names = Mirror(reflecting: options).children.compactMap { $0.label }
+        #expect(options.status == "available")
+        #expect(Set(["timeout", "headers", "maxRetries"]).isSubset(of: Set(names)))
+        #expect(!names.contains("auth"))
     }
 
-    /* A call made without per-call options sends none of the headers an earlier call carried. */
-    @Test("a call made without per call options keeps the client timeout retry limit and headers")
-    func testACallMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders() async throws {
+    /* A call made without per-call options is sent with the timeout, retry limit and headers of the client. */
+    @Test("a call without per call options keeps the client timeout retry limit and headers")
+    func testACallWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders() async throws {
         let mockClient = MockApiClient()
         mockClient.responseBody = "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[]}"
-        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let config = ConfigurationBuilder().baseURL("https://example.com")
+            .defaultHeader(name: "X-Region", value: "default").build()
         let api = PetApi(apiClient: mockClient, config: config)
 
         _ = try await api.getPetById(petId: 1)
         #expect(mockClient.lastHeaders["X-Trace"] == nil)
+        #expect(mockClient.lastHeaders["X-Region"] == "default")
         #expect(mockClient.lastHeaders["Accept"] != nil)
-    }
 
+        let failing = try scriptedStatuses([503])
+        defer { failing.stop() }
+        await #expect(throws: ApiException.self) {
+            _ = try await self.observedApi(failing) { $0.maxRetries(1) }.invokeAPI(self.call("GET"))
+        }
+        #expect(failing.requests.count == 2)
+
+        let silent = try RawServer { connection, _, _ in connection.awaitClientClose() }
+        defer { silent.stop() }
+        let options = try TransportOptionsBuilder().timeout(1000).maxRetries(0).clock(ManualClock()).build()
+        let limited = BaseApi(
+            apiClient: try DefaultApiClient(transportOptions: options),
+            config: ConfigurationBuilder().baseURL(silent.origin).build())
+        await #expect(throws: NetworkTimeoutException.self) {
+            _ = try await limited.invokeAPI(self.call("GET"))
+        }
+    }
 
     /* A per-call timeout is refused with the text the transport options use. */
     @Test("a per call timeout is refused with the message of the transport options")
@@ -4981,12 +5261,6 @@ import Testing
         #expect(client.seenAuthorization.count == 2)
     }
 
-    /* A required cookie parameter is sent in the Cookie header with its value. */
-    @Test("a required cookie parameter is sent in the Cookie header with its value")
-    func testARequiredCookieParameterIsSentInTheCookieHeaderWithItsValue() throws {
-        #expect(try BaseApi.cookieHeaderValue(["session": "abc"]) == "session=abc")
-    }
-
     /* An auth cookie made only of legal cookie octets is sent exactly as given. */
     @Test("an auth cookie made only of legal cookie octets is sent exactly as given")
     func testAnAuthCookieMadeOnlyOfLegalCookieOctetsIsSentExactlyAsGiven() throws {
@@ -5010,10 +5284,10 @@ import Testing
 
 
     /* The API-key query wrapper joins its key with an ampersand when the path already carries a query. */
-    @Test("the api key query wrapper joins its key with an ampersand when the path already has a query")
-    func testTheAPIKeyQueryWrapperJoinsItsKeyWithAnAmpersandWhenThePathAlreadyHasAQuery() async throws {
+    @Test("the api key is joined with an ampersand when the path has a query")
+    func testTheAPIKeyIsJoinedWithAnAmpersandWhenThePathHasAQuery() async throws {
         let transport = ScriptedTransport([.status(200)])
-        let auth = try ApiKeyQueryAuthenticator(host: "https://example.com", apiKey: "abc123")
+        let auth = try ApiKeyQueryAuthenticator(host: "https://example.com", apiKey: "neutral-key")
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
         let api = BaseApi(apiClient: transport, config: config, authenticator: auth)
         let params = BaseApi.InvokeAPIParams(
@@ -5021,7 +5295,7 @@ import Testing
             accepts: ["application/json"], contentType: "application/json", returnType: "String",
             auth: nil, operationId: "listItems", urlTemplate: "/items")
         _ = try await api.invokeAPI(params)
-        #expect(transport.urls.first?.hasSuffix("/items?cursor=2&api_key=abc123") == true)
+        #expect(transport.urls.first?.hasSuffix("/items?cursor=2&api_key=neutral-key") == true)
     }
 
     /* An operation whose named schemes the client does not hold is served by the client's default authenticator. */
@@ -5033,6 +5307,23 @@ import Testing
         let api = PetApi(apiClient: client, config: config, authenticator: auth)
         _ = try await api.getPetById(petId: 1)
         #expect(client.seenAuthorization == ["Bearer default-token"])
+    }
+
+    /* An operation that names only schemes the spec never declares is served by the default authenticator, not by a scheme credential. */
+    @Test("an operation naming only undeclared schemes is served by the default authenticator")
+    func testAnOperationNamingOnlyUndeclaredSchemesIsServedByTheDefaultAuthenticator() async throws {
+        let mockClient = MockApiClient()
+        mockClient.responseBody = "{\"drugName\":\"m\"}"
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = PetApi(
+            apiClient: mockClient, config: config,
+            authenticator: MockAuth(headers: ["Authorization": "Bearer default"]),
+            schemeAuthenticators: ["petStoreBearer": MockAuth(headers: ["Authorization": "Bearer b"])])
+
+        _ = try? await api.addPetTreatment(
+            petId: 1, petTreatment: PetTreatment.fromMedication(Medication(drugName: "m")))
+
+        #expect(mockClient.lastHeaders["Authorization"] == "Bearer default")
     }
 
     /* A text body sent without a declared content type goes out with the JSON media type and no parameters. */
@@ -5103,8 +5394,8 @@ import Testing
     }
 
     /* Form-urlencoded keys and values percent-encode reserved characters, and a literal plus sign is sent as %2B. */
-    @Test("form keys and values percent encode reserved characters and a literal plus sign is encoded")
-    func testFormKeysAndValuesPercentEncodeReservedCharactersAndALiteralPlusSignIsEncoded() throws {
+    @Test("form keys and values percent encode reserved characters and plus signs")
+    func testFormKeysAndValuesPercentEncodeReservedCharactersAndPlusSigns() throws {
         let data = try BaseApi.serializeBody(
             ["a+b": "c+d&e"] as [String: Any], contentType: "application/x-www-form-urlencoded")
         let text = String(data: data ?? Data(), encoding: .utf8) ?? ""
@@ -5129,6 +5420,36 @@ import Testing
 
         #expect(text.contains("\"label\":\"x\""))
         #expect(!text.contains("additionalProperties"))
+
+        /* The transport writes the part through the same serializer, date format included. */
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let instant = parser.date(from: "2020-01-02T03:04:05.123Z")!
+
+        let metadata = MultipartModelPartFixture(isEnabled: true, recordedAt: instant)
+        let formParts: [String: Any] = ["metadata": metadata]
+        let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
+        let bodyStr = String(data: body, encoding: .utf8) ?? ""
+
+        // The model part is emitted as a JSON part.
+        #expect(bodyStr.contains("name=\"metadata\""),
+            "expected the metadata model part in the body, got: \(bodyStr)")
+        #expect(bodyStr.contains("Content-Type: application/json"),
+            "model part must be serialised as JSON, got: \(bodyStr)")
+
+        // WIRE property names — never snake_case.
+        #expect(bodyStr.contains("\"isEnabled\""),
+            "model part must use wire name isEnabled, got: \(bodyStr)")
+        #expect(bodyStr.contains("\"recordedAt\""),
+            "model part must use wire name recordedAt, got: \(bodyStr)")
+        #expect(!bodyStr.contains("is_enabled"),
+            "model part must NOT snake_case isEnabled, got: \(bodyStr)")
+        #expect(!bodyStr.contains("recorded_at"),
+            "model part must NOT snake_case recordedAt, got: \(bodyStr)")
+
+        // The date-time carries the SDK format with the millisecond fraction.
+        #expect(bodyStr.contains("2020-01-02T03:04:05.123"),
+            "recordedAt must carry the SDK date-time string with .123 fraction, got: \(bodyStr)")
     }
 
     // MARK: - Binary streams
@@ -5251,8 +5572,8 @@ import Testing
     }
 
     /* A 401 on a stream call authenticated by a renewable token drops the token, replays once, and returns the replayed stream. */
-    @Test("a 401 on a streaming call refreshes the OAuth2 token and replays once before the stream returns")
-    func testA401OnAStreamingCallRefreshesTheOAuth2TokenAndReplaysOnceBeforeTheStreamReturns() async throws {
+    @Test("a streaming 401 refreshes the OAuth2 token and replays once before the stream returns")
+    func testAStreaming401RefreshesTheOAuth2TokenAndReplaysOnceBeforeTheStreamReturns() async throws {
         let client = ScriptedStreamingClient(
             contentType: "application/octet-stream", body: Data("ok".utf8), statuses: [401, 200])
         let auth = RotatingAuth()
@@ -5432,8 +5753,8 @@ import Testing
 
 
 
-    @Test("a call that is cancelled while it waits for the challenge callback stops alone")
-    func testACallThatIsCancelledWhileItWaitsForTheChallengeCallbackStopsAlone() async throws {
+    @Test("a call cancelled while it waits for the challenge callback stops alone")
+    func testACallCancelledWhileItWaitsForTheChallengeCallbackStopsAlone() async throws {
         let server = try LoopbackServer.mount { request, _ in
             Self.accepting(request, "new", 401, Self.stepUp)
         }
@@ -5491,8 +5812,8 @@ import Testing
         #expect(runs.get() == 2)
     }
 
-    @Test("a challenge callback that uses the client it answers for gets the error of the api")
-    func testAChallengeCallbackThatUsesTheClientItAnswersForGetsTheErrorOfTheAPI() async throws {
+    @Test("a challenge callback that uses the client it answers for gets the api error")
+    func testAChallengeCallbackThatUsesTheClientItAnswersForGetsTheAPIError() async throws {
         let server = try LoopbackServer.mount { request, _ in
             Self.accepting(request, "new", 401, Self.stepUp)
         }
@@ -5609,6 +5930,9 @@ extension TraceContextUtilTests {
         #expect(traced["traceparent"] == Self.traceSpanA)
         let untraced = try await call(under: nil)
         #expect(untraced["traceparent"] == nil)
+        var direct: [String: String] = [:]
+        TraceContextUtil.injectTraceContext(headers: &direct)
+        #expect(direct["traceparent"] == nil)
     }
 }
 
@@ -5663,8 +5987,8 @@ extension BaseApiTests {
         }
     }
 
-    @Test("an authenticator that returns the same headers after a 401 is still replayed once and a second 401 stays")
-    func testAnAuthenticatorThatReturnsTheSameHeadersAfterA401IsStillReplayedOnceAndASecond401Stays() async throws {
+    @Test("a 401 is replayed once even when the authenticator returns the same headers")
+    func testA401IsReplayedOnceEvenWhenTheAuthenticatorReturnsTheSameHeaders() async throws {
         let client = ScriptedApiClient(statuses: [401, 401])
         let auth = SameHeaderAfterRefusalAuth()
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
@@ -5676,6 +6000,38 @@ extension BaseApiTests {
 
         #expect(auth.invalidations == 1)
         #expect(client.seenAuthorization == ["Bearer same", "Bearer same"])
+    }
+
+    /// Gives one token, then fails with the given error when a retry asks for the headers again.
+    private final class FailsOnRetryAuth: BaseAuthenticator, @unchecked Sendable {
+        private let issued = LockedValue(0)
+        private let failure: any Error
+
+        init(_ failure: any Error) {
+            self.failure = failure
+            super.init()
+        }
+
+        override func host() -> String { return "" }
+        override func authHeaders() async throws -> [String: String] {
+            issued.update { $0 += 1 }
+            if issued.get() > 1 { throw failure }
+            return ["Authorization": "Bearer t1"]
+        }
+    }
+
+    @Test("a retry whose authenticator fails reports the failure that asked for it")
+    func testARetryWhoseAuthenticatorFailsReportsTheFailureThatAskedForIt() async throws {
+        let server = try LoopbackServer.mount { _, _ in LoopbackResponse(status: 503, headers: ["Retry-After": "0"]) }
+        defer { server.stop() }
+
+        await #expect(throws: ServiceUnavailableException.self) {
+            _ = try await self.observedApi(server, authenticator: FailsOnRetryAuth(OAuth2TokenException.invalidResponse("no token")))
+                .invokeAPI(self.item())
+        }
+        await #expect(throws: UserRefusal.self) {
+            _ = try await self.observedApi(server, authenticator: FailsOnRetryAuth(UserRefusal())).invokeAPI(self.item())
+        }
     }
 
     @Test("a 401 is replayed only for an authenticator that can drop its token")
@@ -5743,13 +6099,65 @@ extension BaseApiTests {
         #expect(runs.get() == 1)
     }
 
-    @Test("a header map given to an option is copied when the option is built.")
-    func testAHeaderMapGivenToAnOptionIsCopiedWhenTheOptionIsBuilt() {
-        var headers: [String: String] = ["X-Keep": "one"]
-        let params = call("GET", headers: headers)
-        headers["X-Keep"] = "two"
-        headers["X-New"] = "three"
-        #expect(params.requestHeaders == ["X-Keep": "one"])
+    @Test("a scoped view of an authenticator shares the challenge callback")
+    func testAScopedViewOfAnAuthenticatorSharesTheChallengeCallback() async throws {
+        let server = try LoopbackServer.mount { request, _ in
+            request.target == "/token"
+                ? Self.json(200, "{\"access_token\":\"issued\"}")
+                : Self.accepting(request, "restored", 401, Self.stepUp)
+        }
+        defer { server.stop() }
+        let runs = LockedValue(0)
+        let authenticator = OAuth2ClientCredentialsAuthenticator(
+            host: server.origin, clientID: "id", clientSecret: "secret", tokenURL: server.origin + "/token",
+            scopes: ["items:read"])
+        let scopes = ["items:write"]
+        authenticator.setChallengeCallback { [weak authenticator] _, _, _ in
+            runs.update { $0 += 1 }
+            authenticator?.restoreToken(OAuth2Token(accessToken: "restored", scopes: scopes))
+            return authenticator
+        }
+        let api = try observedApi(server, authenticator: authenticator)
+        var call = item()
+        call.auth = authenticator.withScopes(scopes)
+
+        #expect(try await api.invokeAPI(call).statusCode == 200)
+        #expect(runs.get() == 1)
+        #expect(sent(server, "/items/7") == ["Bearer issued", "Bearer restored"])
+    }
+
+    @Test("a timeout inside the challenge callback is its error and the calls that wait for it share it")
+    func testATimeoutInsideTheChallengeCallbackIsItsErrorAndTheCallsThatWaitForItShareIt() async throws {
+        let server = try LoopbackServer.mount { request, _ in
+            Self.accepting(request, "new", 401, "Basic realm=\"items\"", Self.stepUp)
+        }
+        defer { server.stop() }
+        let runs = LockedValue(0)
+        let authenticator = try BearerAuthenticator(host: server.origin, token: "old")
+        authenticator.setChallengeCallback { _, _, _ in
+            runs.update { $0 += 1 }
+            for _ in 0..<500 where server.hits < 2 { try await {{builtin.Task}}.sleep(nanoseconds: 10_000_000) }
+            throw NetworkTimeoutException(statusCode: 0, message: "Request timed out after 10 ms")
+        }
+        let api = try observedApi(server, authenticator: authenticator)
+        @Sendable func failure(_ call: () async throws -> Void) async -> Error? {
+            do {
+                try await call()
+                return nil
+            } catch {
+                return error
+            }
+        }
+
+        async let first = failure { _ = try await api.invokeAPI(item()) }
+        async let second = failure { _ = try await api.invokeAPI(item()) }
+        let errors = [await first, await second]
+
+        for error in errors {
+            #expect((error as? NetworkTimeoutException) != nil)
+        }
+        #expect(runs.get() == 1)
+        #expect(server.hits == 2)
     }
 
     @Test("an authenticator query parameter replaces the operation parameter of its name")

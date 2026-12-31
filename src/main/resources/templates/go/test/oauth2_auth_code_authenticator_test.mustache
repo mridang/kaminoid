@@ -567,7 +567,7 @@ func pkceParams(t *testing.T, authorizeURL string) (challenge, method string) {
 
 // F858: the authorize URL carries an S256 challenge and the code exchange
 // proves it with the matching 43-character verifier (RFC 7636).
-func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesAPKCES256ChallengeThatTheCodeExchangeProves(t *testing.T) {
+func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesAPkceS256ChallengeThatTheCodeExchangeProves(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
 		{body: `{"access_token":"tok1","expires_in":3600}`, statusCode: 200},
@@ -856,7 +856,7 @@ func TestOAuth2AuthorizationCodeAuthenticator_InvalidateAccessTokenDropsTheAcces
 }
 
 // The PKCE verifier proves the challenge on the first exchange only; a refresh never carries it.
-func TestOAuth2AuthorizationCodeAuthenticator_APKCECodeVerifierIsSentOnlyWithTheFirstCodeExchangeAndNeverWithARefresh(t *testing.T) {
+func TestOAuth2AuthorizationCodeAuthenticator_A_PKCECodeVerifierIsSentOnlyOnFirstCodeExchangeNeverOnRefresh(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
 		{body: `{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}`, statusCode: 200},
@@ -921,6 +921,20 @@ func TestOAuth2AuthorizationCodeAuthenticator_WhenTheFirstCodeExchangeFailsNoSes
 	}
 	if _, err := authObj.AuthHeadersOrError(); err == nil {
 		t.Error("expected the client to still report the code as unexchanged")
+	}
+
+	managerClient := &recordingTokenClient{responses: []fakeResponse{
+		{body: `{"error":"invalid_grant"}`, statusCode: 400},
+	}}
+	manager := oauth.NewOAuth2TokenManager()
+	manager.SetApiClient(managerClient)
+	managerErr := manager.Exchange("https://auth.example.com/token", map[string]string{"grant_type": "authorization_code", "code": "bad"})
+	var serverErr *apierrors.OAuth2ServerException
+	if !errors.As(managerErr, &serverErr) {
+		t.Fatalf("expected *OAuth2ServerException, got %T: %v", managerErr, managerErr)
+	}
+	if got := manager.RefreshToken(); got != "" {
+		t.Errorf("expected no refresh token after a failed first exchange, got %q", got)
 	}
 }
 

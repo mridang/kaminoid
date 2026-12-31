@@ -742,9 +742,7 @@ public class PaginatorTest
         Assert.Equal(2, server.Seen.Count);
     }
 
-    [Fact(
-        DisplayName = "a 503 on the second page is retried under the retry rules and iteration continues"
-    )]
+    [Fact(DisplayName = "a 503 on the second page is retried and iteration continues")]
     public async global::System.Threading.Tasks.Task A503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues()
     {
         using PagedServer server = new(

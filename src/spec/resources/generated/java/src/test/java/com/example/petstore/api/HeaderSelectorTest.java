@@ -82,7 +82,7 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @DisplayName("returns true for APPLICATION JSON in any case")
+    @DisplayName("application json in any letter case is recognised as a json media type")
     void returnsTrueForAPPLICATIONJSONInAnyCase() {
       assertTrue(headerSelector.isJsonMime("APPLICATION/JSON"));
     }

@@ -6,7 +6,9 @@ from petstore_client.servers import ALL, by_name
 
 
 class TestServerConfiguration:
-    def test_a_variable_default_value_drives_the_substituted_server_url(self) -> None:
+    def test_a_server_variable_without_an_override_uses_its_default_value_in_the_url(
+        self,
+    ) -> None:
         config = ServerConfiguration(
             url_template="https://{env}.api.example.com/v{version}",
             description="primary server",
@@ -19,6 +21,13 @@ class TestServerConfiguration:
         )
 
         assert config.get_url() == "https://prod.api.example.com/v1"
+
+        config = ServerConfiguration(
+            url_template="https://{env}.example.com",
+            variables={"env": ServerVariable(default_value="prod")},
+        )
+
+        assert config.get_url() == "https://prod.example.com"
 
     def test_a_partial_override_keeps_the_other_variables_defaults(self) -> None:
         # "env" is overridden, "version" is left to its default — the resolved
@@ -87,9 +96,6 @@ class TestServerConfiguration:
 
 
 class TestGeneratedServers:
-    def test_the_generated_server_list_cannot_be_changed_after_creation(self) -> None:
-        assert isinstance(ALL, tuple)
-
     def test_substitutes_variables_with_their_default_values(self) -> None:
         for server in ALL:
             defaults = {
@@ -102,6 +108,7 @@ class TestGeneratedServers:
     def test_the_generated_server_list_and_its_variables_cannot_be_changed_after_creation(
         self,
     ) -> None:
+        assert isinstance(ALL, tuple)
         for server in ALL:
             with pytest.raises(TypeError):
                 server.variables["injected"] = ServerVariable(default_value="x")  # type: ignore[index]
@@ -244,16 +251,6 @@ class TestServerVariableOrderAndResolution:
         )
         assert config.get_url() == "https://prod.api.example.com/v2"
 
-    def test_when_no_override_is_supplied_for_a_variable_its_default_value_is_used_in_the_url(
-        self,
-    ) -> None:
-        config = ServerConfiguration(
-            url_template="https://{env}.example.com",
-            variables={"env": ServerVariable(default_value="prod")},
-        )
-
-        assert config.get_url() == "https://prod.example.com"
-
     def test_passing_null_for_an_enum_variable_is_rejected_with_an_error_instead_of_being_substituted(
         self,
     ) -> None:
@@ -279,21 +276,6 @@ class TestServerVariableOrderAndResolution:
 
         assert config.get_url({"path": "a\\b\\n"}) == "https://example.com/a\\b\\n"
 
-    def test_a_templated_server_url_resolves_from_the_default_of_each_variable_when_no_overrides_are_given(
-        self,
-    ) -> None:
-        config = ServerConfiguration(
-            url_template="https://{env}.example.com/api/{version}",
-            variables={
-                "env": ServerVariable(
-                    default_value="api", enum_values=["api", "staging"]
-                ),
-                "version": ServerVariable(default_value="v3", enum_values=["v2", "v3"]),
-            },
-        )
-
-        assert config.get_url() == "https://api.example.com/api/v3"
-
     def test_a_templated_server_url_resolves_from_each_variables_default_when_no_overrides_are_given(
         self,
     ) -> None:
@@ -306,6 +288,18 @@ class TestServerVariableOrderAndResolution:
         )
 
         assert config.get_url() == "https://prod.example.com/v2"
+
+        config = ServerConfiguration(
+            url_template="https://{env}.example.com/api/{version}",
+            variables={
+                "env": ServerVariable(
+                    default_value="api", enum_values=["api", "staging"]
+                ),
+                "version": ServerVariable(default_value="v3", enum_values=["v2", "v3"]),
+            },
+        )
+
+        assert config.get_url() == "https://api.example.com/api/v3"
 
     def test_server_url_template_variables_are_replaced_with_the_supplied_values_when_the_url_is_built(
         self,

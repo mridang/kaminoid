@@ -435,7 +435,7 @@ void main() {
       expect(client.lastBody!, contains('code=oidc-code'));
     });
 
-    test('get auth headers returns bearer after exchange', () async {
+    test('the auth headers carry the bearer token after a code exchange', () async {
       final client = _FakeApiClient();
       client.enqueue(
         '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
@@ -462,26 +462,6 @@ void main() {
         ),
       );
     });
-
-    test(
-      'the auth headers carry the bearer token after a code exchange',
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}',
-        );
-        client.enqueue('{"access_token":"oidc-tok","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.exchangeCode('oidc-code');
-        final headers = await auth.authHeadersAsync();
-
-        expect(headers['Authorization'], equals('Bearer oidc-tok'));
-      },
-    );
 
     // Cross-cutting `oauth-oidc-missing-endpoint-guard`: a discovery
     // document missing authorization_endpoint or token_endpoint must fail
@@ -609,25 +589,20 @@ void main() {
           ),
         ),
       );
+
+      final loopbackClient = _FakeApiClient();
+      loopbackClient.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"http://127.0.0.1:9000/authorize",'
+        '"token_endpoint":"http://localhost:9000/token"}',
+      );
+
+      final loopbackAuth = _createAuthenticator();
+      loopbackAuth.setApiClient(loopbackClient);
+
+      final url = await loopbackAuth.buildAuthorizationUrl('s');
+
+      expect(url, startsWith('http://127.0.0.1:9000/authorize?'));
     });
-
-    test(
-      'discovery rejects a clear text endpoint unless it is loopback',
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"http://127.0.0.1:9000/authorize",'
-          '"token_endpoint":"http://localhost:9000/token"}',
-        );
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        final url = await auth.buildAuthorizationUrl('s');
-
-        expect(url, startsWith('http://127.0.0.1:9000/authorize?'));
-      },
-    );
 
     test('a discovery document without an issuer is rejected', () async {
       for (final issuer in <Map<String, Object?>>[
@@ -772,7 +747,7 @@ void main() {
     );
 
     test(
-      'a discovery document that is not a JSON object raises a serialization error without the body',
+      'a non-object JSON discovery document raises a serialization error without the body',
       () async {
         final client = _FakeApiClient();
         client.enqueue('["leaked-body"]');
@@ -842,7 +817,7 @@ void main() {
     );
 
     test(
-      'a discovery document that does not parse raises the serialization error with no parser detail',
+      'a discovery document that does not parse raises a serialization error without parser detail',
       () async {
         final auth = _createAuthenticator()
           ..setApiClient(_FakeApiClient()..enqueue('<html>not json</html>'));
@@ -863,7 +838,7 @@ void main() {
     );
 
     test(
-      'a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built',
+      'a discovery request answered with a 503 is retried and the authorization URL built',
       () async {
         final client = _RetryingClient()
           ..enqueue('', statusCode: 503)
@@ -889,31 +864,26 @@ void main() {
           throwsA(isA<ServiceUnavailableException>()),
         );
         expect(failing.getCount, equals(3));
-      },
-    );
 
-    test(
-      'a discovery request answered with a service unavailable status is sent again under the transport retry settings',
-      () async {
-        final client = _RetryingClient()
+        final twice = _RetryingClient()
           ..enqueue('', statusCode: 503)
           ..enqueue('', statusCode: 503)
           ..enqueue(_issuerDiscovery)
           ..enqueue('', statusCode: 503);
-        final auth = _createAuthenticator()..setApiClient(client);
+        final auth = _createAuthenticator()..setApiClient(twice);
 
         expect(
           await auth.buildAuthorizationUrl(),
           startsWith('https://auth.example.com/authorize?'),
         );
-        expect(client.getCount, equals(3));
+        expect(twice.getCount, equals(3));
 
         await expectLater(
           auth.exchangeCode('code'),
           throwsA(isA<OAuth2ServerException>()),
         );
         expect(
-          client.urls,
+          twice.urls,
           hasLength(4),
           reason: 'a token request is sent once',
         );
@@ -999,6 +969,39 @@ void main() {
                 .having((e) => e.statusCode, 'statusCode', 404),
           ),
         );
+      },
+    );
+
+    test(
+      'a discovery response with a failing status raises the matching error class',
+      () async {
+        final expected = <int, Matcher>{
+          401: isA<UnauthorizedException>(),
+          403: isA<ForbiddenException>(),
+          404: isA<NotFoundException>(),
+          429: isA<TooManyRequestsException>(),
+          503: isA<ServiceUnavailableException>(),
+        };
+        for (final status in expected.keys) {
+          final client = _FakeApiClient()
+            ..enqueue('{"error":"failing"}', statusCode: status);
+          final auth = _createAuthenticator()..setApiClient(client);
+
+          await expectLater(
+            auth.buildAuthorizationUrl(),
+            throwsA(
+              allOf(
+                expected[status]!,
+                isA<ApiException>().having(
+                  (e) => e.statusCode,
+                  'statusCode',
+                  status,
+                ),
+              ),
+            ),
+            reason: '$status',
+          );
+        }
       },
     );
 

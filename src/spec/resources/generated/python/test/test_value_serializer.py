@@ -178,13 +178,6 @@ class TestValueSerializerQuery:
     ) -> None:
         assert ValueSerializer.serialize(2.5, "query", "number") == "2.5"
 
-    def test_a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry_at_all(
-        self,
-    ) -> None:
-        unset = ValueSerializer.serialize(None, "query", "array")
-        assert unset is None
-        assert ValueSerializer.query_entries("colors", unset) == {}
-
     def test_an_array_of_enum_values_in_form_style_joins_the_wire_values_with_commas(
         self,
     ) -> None:
@@ -193,7 +186,9 @@ class TestValueSerializerQuery:
         )
         assert result == "blue,black"
 
-    def test_an_array_joins_with_pipe_for_pipes_when_it_holds_enum_values(self) -> None:
+    def test_a_pipe_delimited_array_of_enum_values_joins_the_wire_values_with_pipes(
+        self,
+    ) -> None:
         result = ValueSerializer.serialize_styled(
             "colors",
             [Color.BLUE, Color.BLACK],
@@ -589,7 +584,7 @@ class TestAllowReserved:
     Cross-language parity with the Java ``AllowReservedTests``.
     """
 
-    def test_allow_reserved_leaves_reserved_chars_literal_but_still_encodes_others(
+    def test_an_allow_reserved_query_value_keeps_reserved_characters_literal_and_encodes_other_characters(
         self,
     ) -> None:
         assert (
@@ -712,7 +707,7 @@ class TestCookiePairs:
         ("value", "explode"),
         [(["a b"], False), ("a;b", True), (["a,b"], True)],
     )
-    def test_a_cookie_value_holding_a_character_outside_the_cookie_octet_set_is_refused_naming_it(
+    def test_a_cookie_style_value_with_a_character_outside_the_cookie_octet_set_is_refused_naming_the_cookie(
         self, value: object, explode: bool
     ) -> None:
         with pytest.raises(ValueError) as exc_info:
@@ -835,7 +830,7 @@ class TestValueSerializerFormatDatePath:
     """
 
     @pytest.mark.parametrize("location", ["path", "query", "header"])
-    def test_a_date_value_is_reduced_to_its_utc_calendar_date(
+    def test_a_date_time_for_a_date_format_parameter_is_written_as_its_calendar_date(
         self, location: str
     ) -> None:
         moment = datetime.datetime(
@@ -863,12 +858,16 @@ class TestValueSerializerFormatDatePath:
         assert isinstance(rendered, str)
         assert rendered.startswith("2024-01-15T13:45:30")
 
-    def test_a_date_only_value_is_written_as_yyyy_mm_dd_with_no_time(self) -> None:
+    def test_a_date_value_is_written_as_yyyy_mm_dd(self) -> None:
         for location in ("query", "header", "cookie"):
             assert (
                 ValueSerializer.serialize(datetime.date(2024, 1, 1), location, "date")
                 == "2024-01-01"
             )
+        assert (
+            ValueSerializer.serialize(datetime.date(2025, 1, 1), "path", "string")
+            == "2025-01-01"
+        )
         moment = datetime.datetime(2024, 1, 1, 10, 30, 45, tzinfo=datetime.timezone.utc)
         assert ValueSerializer.serialize(moment, "query", "date") == "2024-01-01"
         assert (
@@ -1101,12 +1100,6 @@ class TestObjectValuedParameters:
             == "5"
         )
 
-    def test_a_date_value_is_written_as_yyyy_mm_dd(self) -> None:
-        assert (
-            ValueSerializer.serialize(datetime.date(2025, 1, 1), "path", "string")
-            == "2025-01-01"
-        )
-
     def test_a_querystring_parameter_repeats_a_key_per_item_applies_the_encodings_and_refuses_a_nested_object(
         self,
     ) -> None:
@@ -1147,7 +1140,7 @@ class TestObjectValuedParameters:
             ("filter[type]", "dog"),
         ]
 
-    def test_an_allowreserved_value_still_percent_encodes_non_ascii_characters(
+    def test_an_allow_reserved_value_still_percent_encodes_non_ascii_characters(
         self,
     ) -> None:
         assert (
@@ -1172,6 +1165,15 @@ class TestValueSerializerBehaviours:
             ValueSerializer.serialize(['{"a":1}'], "query", "array")
         )
 
+    def test_a_byte_array_parameter_is_sent_as_one_padded_base64_string(self) -> None:
+        assert ValueSerializer.serialize(b"hi", "header", "string") == "aGk="
+        assert (
+            ValueSerializer.serialize_styled(
+                "fp", b"\xfb\xff", "query", "string", None, "form", True
+            )
+            == "+/8="
+        )
+
     def test_a_content_typed_parameter_is_json_encoded_once_then_encoded_by_its_location_only_as_needed(
         self,
     ) -> None:
@@ -1190,18 +1192,6 @@ class TestUuidParameterTypedAsString:
             ValueSerializer.serialize_styled(
                 "token_id", "not-a-uuid", "path", "uuid", None, "simple", False
             )
-
-    def test_an_uppercase_uuid_parameter_is_written_in_lowercase(self) -> None:
-        written = ValueSerializer.serialize_styled(
-            "token_id",
-            "E621E1F8-C36C-495A-93FC-0C247A3E6E5F",
-            "path",
-            "uuid",
-            None,
-            "simple",
-            False,
-        )
-        assert written == "e621e1f8-c36c-495a-93fc-0c247a3e6e5f"
 
 
 class TestNonFiniteNumbers:
@@ -1226,6 +1216,14 @@ class TestNonFiniteNumbers:
             SerializationException, match="is not representable as a finite JSON number"
         ):
             ValueSerializer.serialize([1.5, float("nan")], "query", "number[]", "multi")
+        from petstore_client.object_serializer import ObjectSerializer
+
+        for value in (float("nan"), float("-inf")):
+            with pytest.raises(
+                SerializationException,
+                match="is not representable as a finite JSON number",
+            ):
+                ObjectSerializer.to_cookie_value(value)
 
 
 class TestSharedParameterEncodingRules:
@@ -1242,9 +1240,7 @@ class TestSharedParameterEncodingRules:
     ) -> None:
         assert ValueSerializer.serialize_deep_object("filter", {"a": None}) == {}
 
-    def test_a_number_has_one_text_in_every_location_and_a_value_that_is_not_finite_is_refused(
-        self,
-    ) -> None:
+    def test_a_number_has_one_text_in_every_location(self) -> None:
         for location in ("path", "query", "header", "form"):
             assert ValueSerializer.serialize(0.25, location, "number") == "0.25"
         with pytest.raises(

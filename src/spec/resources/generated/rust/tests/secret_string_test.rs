@@ -25,7 +25,7 @@ fn only_the_accessor_reveals_the_value() {
 }
 
 #[test]
-fn a_json_string_is_read_and_written_as_a_secret_and_equality_compares_the_values() {
+fn the_serializer_writes_the_plain_string_and_reads_it_back_as_a_secret() {
     let value: SecretString = serde_json::from_str(r#""abc""#).unwrap();
     assert_eq!(value, SecretString::from("abc"));
     assert_ne!(value, SecretString::from("abd"));
@@ -33,7 +33,7 @@ fn a_json_string_is_read_and_written_as_a_secret_and_equality_compares_the_value
 }
 
 #[test]
-fn a_copy_keeps_the_value() {
+fn a_copy_of_a_secret_keeps_its_value() {
     let value = SecretString::new("hunter2");
     let copy = value.clone();
     assert_eq!(copy.expose(), "hunter2");
@@ -41,7 +41,28 @@ fn a_copy_keeps_the_value() {
 }
 
 #[test]
-fn a_null_value_is_refused() {
+fn a_secret_is_built_from_a_plain_string_and_equality_compares_the_values() {
+    let built = SecretString::from("abc");
+    assert_eq!("abc", built.expose());
+    assert_eq!(built, SecretString::new("abc"));
+    assert_ne!(built, SecretString::new("abd"));
+}
+
+#[test]
+fn two_secrets_with_the_same_value_are_equal() {
+    use std::hash::{BuildHasher, RandomState};
+
+    let hasher = RandomState::new();
+    assert_eq!(SecretString::new("a"), SecretString::new("a"));
+    assert_eq!(
+        hasher.hash_one(SecretString::new("a")),
+        hasher.hash_one(SecretString::new("a"))
+    );
+    assert_ne!(SecretString::new("a"), SecretString::new("b"));
+}
+
+#[test]
+fn a_secret_string_refuses_a_null_value() {
     assert!(serde_json::from_str::<SecretString>("null").is_err());
 }
 
@@ -59,7 +80,7 @@ struct SecretBranch {
 }
 
 #[test]
-fn a_secret_held_by_a_nested_struct_prints_as_the_placeholder_at_any_depth() {
+fn a_secret_held_in_a_nested_value_prints_as_the_placeholder_at_any_depth() {
     let placeholder = format!("{}", SecretString::new("hunter2"));
     let value = SecretBranch {
         leaf: Some(Box::new(SecretLeaf {
@@ -85,7 +106,7 @@ struct WireBranch {
 }
 
 #[test]
-fn a_secret_held_by_a_nested_model_is_masked_in_its_string_form_and_kept_on_the_wire() {
+fn a_secret_held_by_a_nested_model_is_masked_at_any_depth() {
     let value = WireBranch {
         leaf: WireLeaf {
             secret: SecretString::new("hunter2"),

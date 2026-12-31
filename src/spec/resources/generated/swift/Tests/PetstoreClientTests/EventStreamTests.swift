@@ -156,8 +156,8 @@ import Testing
   }
 
   /* A JSON Lines stream accepts CRLF line ends and a last line without a newline. */
-  @Test("a JSON Lines stream accepts CRLF line ends and a last line without a newline")
-  func testAJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() async throws {
+  @Test("JSON Lines stream accepts CRLF line ends and a last line without a newline")
+  func testJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() async throws {
     #expect(try await lines("a\r\nb\r\nc") == ["a", "b", "c"])
 
     let split = JsonLinesStream<String>(
@@ -172,8 +172,8 @@ import Testing
   }
 
   /* A JSON Lines line that does not decode raises a serialization error naming the 1-based line and ends the stream after the items before it. */
-  @Test("a JSON Lines line that does not decode raises a serialization error naming its line")
-  func testAJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() async throws {
+  @Test("JSON Lines line that does not decode raises a serialization error naming its line")
+  func testJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() async throws {
     let stream = JsonLinesStream<Int>(
       source: bytes("1\n2\nnope\n4\n"), decode: { [self] in try number($0) }, maxLineBytes: 1024,
       method: "GET", path: "/items")
@@ -220,13 +220,8 @@ import Testing
   }
 
   /* A null item is refused in a JSON Lines line and in a JSON sequence record, whatever the item schema says. */
-  @Test(
-    "a null item of a json lines or json sequence stream raises the serialization error naming its line or record"
-  )
-  func
-    testANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord()
-    async throws
-  {
+  @Test("a null stream item raises a serialization error naming its line or record")
+  func testANullStreamItemRaisesASerializationErrorNamingItsLineOrRecord() async throws {
     let lines = JsonLinesStream<Int>(
       source: bytes("1\nnull\n3\n"), decode: { [self] in try number($0) }, maxLineBytes: 1024,
       method: "GET", path: "/items")
@@ -252,8 +247,8 @@ import Testing
   }
 
   /* A JSON text sequence record that does not decode names its record number and ends the stream. */
-  @Test("a JSON sequence record that does not decode names its record number and ends the stream")
-  func testAJSONSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() async throws {
+  @Test("JSON sequence record that does not decode names its number and ends the stream")
+  func testJSONSequenceRecordThatDoesNotDecodeNamesItsNumberAndEndsTheStream() async throws {
     let stream = JsonLinesStream<Int>(
       source: bytes("\u{1E}1\n\u{1E}2\n\u{1E}nope\n\u{1E}4\n"),
       decode: { [self] in try number($0) },

@@ -69,6 +69,25 @@ func TestSkills_TheSkillsGuideDocumentsTheRetriesInItsConfigurationSection(t *te
 	}
 }
 
+func TestSkills_TheSkillsGuideSaysHowToCancelACall(t *testing.T) {
+	t.Parallel()
+	skills := readSourceFile(t, "../SKILLS.md")
+	const heading = "\n### Cancellation\n"
+	start := strings.Index(skills, heading)
+	if start < 0 {
+		t.Fatal("expected a Cancellation section in SKILLS.md")
+	}
+	section := skills[start+len(heading):]
+	if end := strings.Index(section, "\n## "); end >= 0 {
+		section = section[:end]
+	}
+	for _, want := range []string{"takes a `ctx context.Context` as its first parameter", "cancelling it aborts the request and the error satisfies `errors.Is(err, context.Canceled)`"} {
+		if !strings.Contains(section, want) {
+			t.Errorf("expected the Cancellation section to contain %q", want)
+		}
+	}
+}
+
 func TestSkills_TheSkillDocumentsTheEnvironmentVariableOfEveryCredential(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -108,7 +127,7 @@ func TestSkills_TheErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOper
 	}
 }
 
-func TestSkills_TheErrorHandlingExampleInTheSkillsGuidePassesRealArguments(t *testing.T) {
+func TestSkills_TheErrorHandlingExamplePassesRealArguments(t *testing.T) {
 	t.Parallel()
 	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))
 	sig := regexp.MustCompile(`OrReport\(ctx context\.Context, client \*[\w.]+([^)]*)\)`).FindStringSubmatch(code)

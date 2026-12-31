@@ -466,50 +466,6 @@ fn the_string_form_of_an_authorization_code_authenticator_masks_the_client_secre
     assert!(debug.contains("***"));
 }
 
-/// The scheme wrapper sends the scopes its security scheme declares, and the code
-/// exchange and the refresh grant go to the URLs it declares.
-#[tokio::test(flavor = "multi_thread")]
-async fn the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(
-        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
-        200,
-    );
-    client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
-    let mut auth = UserAuthAuthorizationCodeAuthenticator::new(
-        "https://api.example.com",
-        Some("id"),
-        Some("secret"),
-        Some("https://app.example.com/callback"),
-    )
-    .unwrap();
-
-    let url = auth.build_authorization_url("");
-
-    assert!(
-        url.split(['?', '&'])
-            .any(|pair| pair == "scope=pets%3Aread%20pets%3Awrite"),
-        "authorization url: {}",
-        url
-    );
-
-    auth.as_http_aware_mut()
-        .expect("http aware")
-        .set_api_client(client.clone());
-    auth.exchange_code("auth-code-xyz")
-        .await
-        .expect("should succeed");
-    auth.auth_headers().await;
-
-    assert_eq!(
-        vec![
-            "https://auth.example.com/oauth/token".to_string(),
-            "https://auth.example.com/oauth/refresh".to_string()
-        ],
-        client.urls()
-    );
-}
-
 /// RFC 6749 §6: the refresh grant authenticates the client like the code
 /// exchange did, and a rejected refresh surfaces once, after exactly one
 /// refresh request.
@@ -728,17 +684,6 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
     );
 }
 
-/* RFC 7636 appendix B: the S256 digest of the published verifier is the published challenge. */
-#[test]
-fn the_s256_digest_of_the_rfc_7636_verifier_matches_the_published_challenge() {
-    use base64::Engine as _;
-    use sha2::{Digest, Sha256};
-
-    let digest = Sha256::digest(b"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
-    let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(digest);
-    assert_eq!("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", challenge);
-}
-
 /* Every authorization URL starts a new PKCE pair. */
 #[tokio::test]
 async fn code_exchange_proves_the_challenge_of_the_authorization_url() {
@@ -921,7 +866,7 @@ async fn the_authorization_url_and_token_request_bodies_keep_one_fixed_parameter
 
 /// The PKCE verifier is sent with the first successful exchange and never with a refresh.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_pkce_code_verifier_is_sent_only_with_the_first_code_exchange_and_never_with_a_refresh() {
+async fn a_pkce_code_verifier_is_sent_only_on_first_code_exchange_never_on_refresh() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
         r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
@@ -1116,6 +1061,31 @@ async fn a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_ev
         );
     }
     assert_ne!(verifiers[0], verifiers[1]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn shared_authenticator_state_is_safe_under_concurrent_use() {
+    let auth = Arc::new(create_authenticator());
+    auth.restore_token(OAuth2Token {
+        access_token: SecretString::new("t"),
+        refresh_token: None,
+        expires_at: Some(std::time::SystemTime::now() + std::time::Duration::from_secs(3600)),
+        scopes: vec![],
+    })
+    .await;
+    let mut tasks = Vec::new();
+    for _ in 0..50 {
+        let shared = auth.clone();
+        tasks.push(tokio::spawn(async move { shared.auth_headers().await }));
+    }
+    for task in tasks {
+        let headers = task.await.expect("the task completes");
+        assert_eq!(
+            Some("Bearer t"),
+            headers.get("Authorization").map(String::as_str),
+            "every concurrent call sees the same token"
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

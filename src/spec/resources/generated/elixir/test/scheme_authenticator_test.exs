@@ -239,7 +239,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  test "a bearer scheme wrapper uses a passed token provider even when the environment holds a token" do
+  test "a bearer scheme wrapper prefers a passed token provider over the environment token" do
     for {module, env} <- @bearer_schemes do
       auth = build(module, [@host, fn -> "from-provider" end])
 
@@ -298,7 +298,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  test "when a credential is found nowhere, the missing-credential error names the variable that should have supplied it" do
+  test "a missing credential error names the variable that should have supplied it" do
     each_scheme(fn module, vars ->
       for {arg, env} <- vars do
         Enum.each(vars, fn {other, other_env} ->
@@ -314,7 +314,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  test "an empty variable counts as unset" do
+  test "an empty environment variable for the basic scheme counts as unset and fails naming it" do
     each_scheme(fn module, vars ->
       for {arg, env} <- vars do
         Enum.each(vars, fn {other, other_env} ->
@@ -453,6 +453,40 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     assert_empty_variables_are_named(PetstoreClient.Auth.InternalApiKeyAuthenticator)
   end
 
+  # Reports the body of a token request to the test, and answers with a token.
+  defmodule TokenRequestRecorder do
+    defstruct [:test]
+
+    def send_request(%__MODULE__{test: test}, :post, _url, _headers, body) do
+      send(test, {:token_request_body, body})
+
+      %PetstoreClient.ApiHttpResponse{
+        status_code: 200,
+        body: Jason.encode!(%{"access_token" => "tok", "expires_in" => 3600})
+      }
+    end
+  end
+
+  test "a client credentials wrapper reads both credentials from its own environment variables" do
+    module = PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator
+    {^module, vars} = List.keyfind!(@schemes, module, 0)
+    env = Map.new(vars)
+    System.put_env(env["client_id"], "env-id")
+    System.put_env(env["client_secret"], "env-client-secret")
+
+    module
+    |> build([@host])
+    |> PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_api_client(
+      %TokenRequestRecorder{test: self()}
+    )
+    |> PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers()
+
+    assert_received {:token_request_body, body}
+    sent = URI.decode_query(body)
+    assert sent["client_id"] == "env-id"
+    assert sent["client_secret"] == "env-client-secret"
+  end
+
   test "an empty environment variable for the client credentials scheme counts as unset and fails naming it" do
     assert_empty_variables_are_named(
       PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator
@@ -518,6 +552,27 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
                    fn ->
                      build(module, args)
                    end
+    end
+
+    # The bearer authenticator reads only its own token variable, not an unrelated one.
+    own = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
+    unrelated = "SWAGGER_PETSTORE_OPEN_API_3_0_UNRELATED"
+    previous_own = System.get_env(own)
+    previous_unrelated = System.get_env(unrelated)
+
+    try do
+      System.delete_env(own)
+      System.put_env(unrelated, "not-a-token")
+
+      assert_raise ArgumentError, ~r/Missing the credential 'token'/, fn ->
+        PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", nil)
+      end
+    after
+      if previous_own, do: System.put_env(own, previous_own), else: System.delete_env(own)
+
+      if previous_unrelated,
+        do: System.put_env(unrelated, previous_unrelated),
+        else: System.delete_env(unrelated)
     end
   end
 

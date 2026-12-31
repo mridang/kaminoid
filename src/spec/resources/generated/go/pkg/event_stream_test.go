@@ -207,7 +207,7 @@ func TestEventStream_AJSONLinesStreamYieldsOneDecodedItemPerLineAndSkipsBlankLin
 	wantStrings(t, linesOf(t, "a\n\n  \nb\nc\n"), "a", "b", "c")
 }
 
-func TestEventStream_AJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline(t *testing.T) {
+func TestEventStream_JSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, linesOf(t, "a\r\nb\r\nc"), "a", "b", "c")
 
@@ -222,7 +222,7 @@ func TestEventStream_AJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewl
 	wantStrings(t, items, "a", "b", "c")
 }
 
-func TestEventStream_AJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine(t *testing.T) {
+func TestEventStream_JSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine(t *testing.T) {
 	t.Parallel()
 	decode := func(line string) (int, error) {
 		number, err := strconv.Atoi(line)
@@ -258,7 +258,7 @@ func TestEventStream_AJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNam
 	}
 }
 
-func TestEventStream_ANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord(t *testing.T) {
+func TestEventStream_ANullStreamItemRaisesASerializationErrorNamingItsLineOrRecord(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		body    string
@@ -303,7 +303,7 @@ func TestEventStream_AnEmptyJSONSequenceRecordIsSkipped(t *testing.T) {
 	wantStrings(t, recordsOf(t, "\x1e\n\x1e{\"a\":1}\n\x1e  \n"), "{\"a\":1}")
 }
 
-func TestEventStream_AJSONSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream(t *testing.T) {
+func TestEventStream_JSONSequenceRecordThatDoesNotDecodeNamesItsNumberAndEndsTheStream(t *testing.T) {
 	t.Parallel()
 	decode := func(record string) (int, error) {
 		number, err := strconv.Atoi(record)
@@ -508,7 +508,7 @@ func TestEventStream_AnSSEStreamJoinsConsecutiveDataLinesWithANewlineAndSkipsCom
 	}
 }
 
-func TestEventStream_AnSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFLineEnds(t *testing.T) {
+func TestEventStream_AnSSEStreamDropsALeadingByteOrderMarkAndAcceptsCrLfAndCRLFLineEnds(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]string{"LF": "\n", "CR": "\r", "CRLF": "\r\n"} {
 		events := parseEvents(t, "\xef\xbb\xbfdata: a"+end+"data:  b"+end+end)
@@ -595,7 +595,7 @@ func TestEventStream_AnSSEReconnectWaitsTheServerRetryValueElseADelayThatDoubles
 	}
 }
 
-func TestEventStream_AnSSEGETStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure(t *testing.T) {
+func TestEventStream_AnSSEGetStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure(t *testing.T) {
 	t.Parallel()
 	script := scripted("")
 	stream := sseOf(t, script.open, fast())

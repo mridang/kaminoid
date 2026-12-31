@@ -60,6 +60,30 @@ describe('OAuth2ImplicitAuthenticator', () => {
     expect(() => authenticator.getAuthHeaders()).toThrow('Must set the access token before making API requests');
   });
 
+  test('replacing the access token while others read headers is race free and each read sees one token', async () => {
+    // Node runs one thread, so the readers and the writer interleave at each await.
+    const first = `token-${'a'.repeat(40)}`;
+    const second = `token-${'b'.repeat(40)}`;
+    authenticator.setAccessToken(first);
+    const readers = Array.from({ length: 4 }, async () => {
+      const seen: string[] = [];
+      for (let i = 0; i < 200; i++) {
+        seen.push(authenticator.getAuthHeaders()['Authorization']!);
+        await Promise.resolve();
+      }
+      return seen;
+    });
+    const writer = (async () => {
+      for (let i = 0; i < 500; i++) {
+        authenticator.setAccessToken(i % 2 === 0 ? second : first);
+        await Promise.resolve();
+      }
+    })();
+    await writer;
+    const seen = (await Promise.all(readers)).flat();
+    expect(seen.filter((header) => header !== `Bearer ${first}` && header !== `Bearer ${second}`)).toEqual([]);
+  });
+
   test('get auth headers returns bearer after set access token', () => {
     authenticator.setAccessToken('implicit-tok');
 

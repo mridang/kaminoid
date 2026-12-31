@@ -1,14 +1,36 @@
 {{>api_info}}
 package oauth
 
-import "testing"
+import (
+	"encoding/base64"
+	"encoding/hex"
+	"testing"
+)
 
 // The S256 PKCE challenge for the RFC 7636 appendix B verifier equals the published challenge value, base64url encoded with no padding.
-func TestPkce_ThePKCES256ChallengeMatchesTheRFC7636AppendixBValue(t *testing.T) {
+func TestPkce_ThePKCE_S256ChallengeMatchesTheRFC_7636AppendixBValue(t *testing.T) {
 	t.Parallel()
 	const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 	const want = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
 	if got := pkceChallenge(verifier); got != want {
 		t.Errorf("expected the published challenge %q, got %q", want, got)
+	}
+}
+
+// SHA-256 known answers (FIPS 180-4), checked through the S256 challenge that hashes the input.
+func TestPkce_TheSHA256DigestMatchesThePublishedKnownAnswers(t *testing.T) {
+	t.Parallel()
+	for input, want := range map[string]string{
+		"":    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+		"abc": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+		"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq": "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+	} {
+		digest, err := base64.RawURLEncoding.DecodeString(pkceChallenge(input))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got := hex.EncodeToString(digest); got != want {
+			t.Errorf("expected the digest %s of %q, got %s", want, input, got)
+		}
 	}
 }

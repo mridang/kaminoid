@@ -585,7 +585,7 @@ func TestPaginator_AnErrorOnALaterPageIsRaisedAfterTheEarlierItemsAreDeliveredAn
 	}
 }
 
-func TestPaginator_A503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues(t *testing.T) {
+func TestPaginator_A503OnTheSecondPageIsRetriedAndIterationContinues(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
 		if n == 2 {

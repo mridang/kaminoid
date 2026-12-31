@@ -403,3 +403,32 @@ impl {{clientInterfaceName}} for {{clientClassName}} {
         {{clientClassName}}::is_closed(self)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An authenticator that adds nothing to a request.
+    struct NoCredential;
+
+    impl Authenticator for NoCredential {
+        fn host(&self) -> &str {
+            "http://localhost"
+        }
+
+        fn auth_headers<'a>(
+            &'a self,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a>> {
+            Box::pin(std::future::ready(std::collections::HashMap::new()))
+        }
+    }
+
+    #[test]
+    fn a_client_built_without_a_call_hook_has_none_on_any_api_group() {
+        let client = {{clientClassName}}::new(Box::new(NoCredential), None);
+        assert!(client.base.call_hook().is_none());
+{{#rustClient.groups}}
+        assert!(client.{{clientPropertyName}}.call_hook().is_none(), "{{clientPropertyName}}");
+{{/rustClient.groups}}
+    }
+}

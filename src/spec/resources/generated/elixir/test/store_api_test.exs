@@ -231,6 +231,13 @@ defmodule PetstoreClient.Api.StoreApiTest do
     assert message =~ "get_order_by_id"
   end
 
+  test "a map operation that receives a bare JSON null body raises an API error" do
+    api = new_store_api_for_mock(200, "application/json", "null")
+
+    assert {:error, %PetstoreClient.Errors.ApiException{}} =
+             PetstoreClient.Api.StoreApi.get_inventory(api)
+  end
+
   # F1161: the typed status routes of the mock answer getOrderById with each
   # status, and the matching status-specific error struct is chosen. The route
   # /test/status/<code>/store/order/<id> is reached by putting the status in
@@ -339,18 +346,6 @@ defmodule PetstoreClient.Api.StoreApiTest do
         {response, %{state | request: %{method: method, url: url, headers: headers, body: body}}}
       end)
     end
-  end
-
-  test "a missing required options object or body names the first required field" do
-    {:ok, name} = StubApiClient.start("{}")
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
-
-    assert_raise ArgumentError,
-                 "Missing the required parameter 'orderId' when calling StoreApi.get_order_by_id",
-                 fn -> PetstoreClient.Api.StoreApi.get_order_by_id(api, nil) end
-
-    Agent.stop(name)
   end
 
   test "place order without an argument sends no body" do
@@ -658,10 +653,12 @@ defmodule PetstoreClient.Api.StoreApiTest do
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
-    options = %PetstoreClient.Api.Options.SearchStoreOptions{q: {:no, :json_form}}
+    for value <- [{:no, :json_form}, fn -> :no end] do
+      options = %PetstoreClient.Api.Options.SearchStoreOptions{q: value}
 
-    assert_raise PetstoreClient.Errors.SerializationException, fn ->
-      PetstoreClient.Api.StoreApi.search_store(api, options)
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.Api.StoreApi.search_store(api, options)
+      end
     end
 
     assert StubApiClient.captured(name) == nil
@@ -922,7 +919,7 @@ defmodule PetstoreClient.Api.StoreApiTest do
     assert sent() == 1
   end
 
-  test "a request sent without options is sent once whatever the retry setting" do
+  test "a request sent without options is sent once when the operation turns retries off" do
     test_pid = self()
 
     adapter = fn request ->
@@ -980,11 +977,6 @@ defmodule PetstoreClient.Api.StoreApiTest do
     assert is_map(result)
   end
 
-  test "an operation with no parameters is called without any argument", %{api: api} do
-    assert {:ok, result} = PetstoreClient.Api.StoreApi.get_inventory(api)
-    assert is_map(result)
-  end
-
   test "a per call options object carries the call settings and no authenticator" do
     options = %PetstoreClient.Api.Options.GetInventoryOptions{
       timeout: 2500,
@@ -998,40 +990,17 @@ defmodule PetstoreClient.Api.StoreApiTest do
     refute Map.has_key?(options, :auth)
   end
 
-  test "a null required argument is refused by name before the request is sent" do
-    {:ok, name} = StubApiClient.start("{}")
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
-
-    assert_raise ArgumentError,
-                 "Missing the required parameter 'account' when calling StoreApi.create_account",
-                 fn -> PetstoreClient.Api.StoreApi.create_account(api, nil) end
-
-    assert StubApiClient.captured(name) == nil
-    Agent.stop(name)
-  end
-
-  test "a success response is decoded by the decoder for the status code actually received" do
-    created =
-      new_store_api_for_mock(
-        201,
-        "application/json",
-        ~s({"receiptCode":"r-3","expiresAt":"2030-01-01T00:00:00.000+00:00"})
-      )
-
-    assert {:ok, %PetstoreClient.Models.ReservationReceipt{receipt_code: "r-3"}} =
-             PetstoreClient.Api.StoreApi.reserve_stock(created)
-  end
-
   # An in-process server that answers each of its next requests with one canned response.
   defp serve_each(responses) do
     {:ok, listen} = :gen_tcp.listen(0, [:binary, packet: :raw, active: false, reuseaddr: true])
     {:ok, port} = :inet.port(listen)
+    test_pid = self()
 
     spawn_link(fn ->
       for {type, body} <- responses do
         {:ok, socket} = :gen_tcp.accept(listen, 10_000)
-        {:ok, _head} = :gen_tcp.recv(socket, 0, 5_000)
+        {:ok, head} = :gen_tcp.recv(socket, 0, 5_000)
+        send(test_pid, {:request_head, head})
 
         :gen_tcp.send(
           socket,
@@ -1103,6 +1072,17 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
     notices = PetstoreClient.Api.StoreApi.watch_notices_stream!(api, nil, max_reconnects: 0)
     assert [%PetstoreClient.ServerSentEvent{data: "plain", raw: "plain"}] = Enum.to_list(notices)
+  end
+
+  test "a json lines stream asks the server for the json lines media type" do
+    url = serve_each([{"application/x-ndjson", ~s({"id":1}\n)}])
+    api = PetstoreClient.Api.StoreApi.new(nil, PetstoreClient.Configuration.new(base_url: url))
+
+    assert {:ok, orders} = PetstoreClient.Api.StoreApi.export_orders_stream(api)
+    PetstoreClient.JsonLinesStream.close(orders)
+
+    assert_receive {:request_head, head}, 5_000
+    assert head =~ ~r/^accept: application\/x-ndjson\r$/mi
   end
 
   @constraint_rows [
@@ -1199,6 +1179,37 @@ defmodule PetstoreClient.Api.StoreApiTest do
     end
   end
 
+  test "a string length counts code points so astral characters are within the maximum" do
+    {:ok, name} = StubApiClient.start("")
+
+    within =
+      struct!(PetstoreClient.Models.Allowance,
+        tier: %PetstoreClient.Models.AllowanceTier{name: "😀😀😀"}
+      )
+
+    assert {:ok, nil} =
+             PetstoreClient.Api.StoreApi.submit_allowance(validating_store_api(), within)
+
+    assert StubApiClient.captured(name).method == :post
+    Agent.stop(name)
+
+    {:ok, refused} = StubApiClient.start("")
+
+    over =
+      struct!(PetstoreClient.Models.Allowance,
+        tier: %PetstoreClient.Models.AllowanceTier{name: "😀😀😀😀"}
+      )
+
+    assert_raise ArgumentError,
+                 "Invalid request body: tier.name must be at most 3 characters long",
+                 fn ->
+                   PetstoreClient.Api.StoreApi.submit_allowance(validating_store_api(), over)
+                 end
+
+    assert StubApiClient.captured(refused) == nil
+    Agent.stop(refused)
+  end
+
   test "a body within every constraint is sent and null or absent values are not checked" do
     {:ok, name} = StubApiClient.start("")
     api = validating_store_api()
@@ -1229,6 +1240,35 @@ defmodule PetstoreClient.Api.StoreApiTest do
     Agent.stop(name)
   end
 
+  test "a body within every constraint is sent" do
+    {:ok, name} = StubApiClient.start("")
+    api = validating_store_api()
+
+    full = %PetstoreClient.Models.Allowance{
+      label: "abc",
+      count: 10,
+      ratio: 0.5,
+      step: 15,
+      codes: ["a", "b", "c"],
+      limits: %{"a" => 1, "b" => 2},
+      tier: %PetstoreClient.Models.AllowanceTier{level: 0, name: "abc"},
+      parts: [
+        %PetstoreClient.Models.AllowanceTier{level: 1},
+        %PetstoreClient.Models.AllowanceTier{}
+      ]
+    }
+
+    empty_tier = %PetstoreClient.Models.Allowance{tier: %PetstoreClient.Models.AllowanceTier{}}
+
+    for allowance <- [full, %PetstoreClient.Models.Allowance{}, empty_tier] do
+      Agent.update(name, &%{&1 | request: nil})
+      assert {:ok, nil} = PetstoreClient.Api.StoreApi.submit_allowance(api, allowance)
+      assert StubApiClient.captured(name).method == :post
+    end
+
+    Agent.stop(name)
+  end
+
   test "the first item of a list is counted as index zero" do
     {:ok, name} = StubApiClient.start("")
 
@@ -1246,18 +1286,6 @@ defmodule PetstoreClient.Api.StoreApiTest do
     Agent.stop(name)
   end
 
-  test "null and absent values are not checked" do
-    {:ok, name} = StubApiClient.start("")
-
-    sparse = %PetstoreClient.Models.Allowance{tier: %PetstoreClient.Models.AllowanceTier{}}
-
-    assert {:ok, nil} =
-             PetstoreClient.Api.StoreApi.submit_allowance(validating_store_api(), sparse)
-
-    assert StubApiClient.captured(name).method == :post
-    Agent.stop(name)
-  end
-
   test "typed response headers read each declared header in its type leaving absent ones empty" do
     headers =
       PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders.from_headers(%{
@@ -1268,6 +1296,15 @@ defmodule PetstoreClient.Api.StoreApiTest do
     assert headers.x_revision == 7
     assert headers.x_labels == ["a", "b"]
     assert headers.x_archived == nil
+  end
+
+  test "a declared list header reads every line of a repeated header" do
+    headers =
+      PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders.from_headers(%{
+        "X-LABELS" => ["a, b", "c"]
+      })
+
+    assert headers.x_labels == ["a", "b", "c"]
   end
 
   test "a response header that does not parse as its declared type raises a serialization error" do

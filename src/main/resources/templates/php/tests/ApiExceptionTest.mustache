@@ -34,9 +34,19 @@ test('a server error is an SDK root error whose cause is the API error it wraps'
     expect($err)->toBeInstanceOf({{rootErrorClassName}}::class);
 });
 
-test('a 5xx status with no specific class is a generic server error and any other status is a generic error', function (): void {
+test('a status with no specific class raises the generic server or api error', function (): void {
     expect(ApiException::fromResponse(520, new ResponseHeaders([]), null))->toBeInstanceOf(\{{invokerPackage}}\Errors\ServerException::class);
     expect(ApiException::fromResponse(399, new ResponseHeaders([]), null)::class)->toBe(ApiException::class);
+});
+
+test('each status error renders the same text as the generic api error', function (): void {
+    foreach ([400, 401, 403, 404, 409, 418, 422, 500, 503] as $status) {
+        $boxed = ApiException::fromResponse($status, new ResponseHeaders(['x-trace' => 'abc']), 'detail-body');
+        $expected = new ApiException($status, 'detail-body', new ResponseHeaders(['x-trace' => 'abc']), 'detail-body');
+
+        expect((string) $boxed)->toBe((string) $expected);
+        expect((string) $boxed)->toContain('Response body: detail-body');
+    }
 });
 
 test('exposes status code message body headers error body', function (): void {
@@ -62,13 +72,17 @@ test('an error from a response with no headers has an empty header collection ra
     expect($ex->getResponseHeaders()?->lines())->toBe([]);
 });
 
-test('headers from a received response are copied onto the error raised for it', function (): void {
+test('headers from a received response are copied onto the error raised for that response', function (): void {
     $ex = ApiException::fromResponse(400, new ResponseHeaders(['content-type' => 'application/json']), '{"error":"bad"}');
 
     expect($ex->getResponseHeaders()?->getFirstHeader('content-type'))->toBe('application/json');
+
+    $denied = ApiException::fromResponse(400, new ResponseHeaders(['x-request-id' => 'abc']), '{"code":"denied"}');
+
+    expect($denied->getResponseHeaders()?->lines())->toBe(['x-request-id' => ['abc']]);
 });
 
-test('a failure with no response has no response headers', function (): void {
+test('an error built without a response has null headers and a null body', function (): void {
     // apierror-responsebody-headers-nullable-split: null is distinct from an
     // empty header map / empty body so a pre-response transport failure can
     // be encoded.
@@ -81,6 +95,12 @@ test('a failure with no response has no response headers', function (): void {
 
     expect($ex->getResponseHeaders())->toBeNull();
     expect($ex->getResponseBody())->toBeNull();
+});
+
+test('the message accessor is empty when an error has no message', function (): void {
+    $ex = new ApiException(500, '');
+
+    expect($ex->getMessage())->toBe('');
 });
 
 test('an API error carries its status in its string form', function (): void {
@@ -118,7 +138,7 @@ test('escapes control characters in the rendered body', function (): void {
     expect($ex->getResponseBody())->toContain("tail\nforged: line");
 });
 
-test('credential bearing header names are recognised in any letter case and ordinary names are not', function (): void {
+test('credential header names match in any letter case and ordinary names do not', function (): void {
     $sensitive = [
         'X-Tenant-Token', 'x-auth-token', 'Api-Key', 'X-Client-Secret',
         'Authorization', 'cookie', 'COOKIE', 'Proxy-Authorization',
@@ -152,13 +172,16 @@ test('a control character in an error body appears escaped in the rendered messa
     expect((string) $ex)->toContain('Response body: one\x0D\x0Atwo');
 });
 
-test('every status-specific error keeps the cause it is given', function (string $class): void {
+test('every status specific error accepts an optional cause', function (string $class): void {
     $cause = new \RuntimeException('root cause');
 
-    $err = new $class(message: 'boom', previous: $cause);
-    assert($err instanceof \Throwable);
+    $withCause = new $class(message: 'boom', previous: $cause);
+    $without = new $class(message: 'failed');
+    assert($withCause instanceof \Throwable);
+    assert($without instanceof \Throwable);
 
-    expect($err->getPrevious())->toBe($cause);
+    expect($withCause->getPrevious())->toBe($cause);
+    expect($without->getPrevious())->toBeNull();
 })->with([
     ApiException::class,
     \{{invokerPackage}}\Errors\BadRequestException::class,
@@ -182,38 +205,6 @@ test('every status-specific error keeps the cause it is given', function (string
     \{{invokerPackage}}\Errors\InternalServerErrorException::class,
     \{{invokerPackage}}\Errors\NetworkException::class,
     \{{invokerPackage}}\Errors\NetworkTimeoutException::class,
-]);
-
-test('every status specific error accepts an optional cause', function (string $class): void {
-    $cause = new \RuntimeException('root cause');
-
-    $withCause = new $class('failed', null, null, null, $cause);
-    $without = new $class('failed');
-    assert($withCause instanceof \Throwable);
-    assert($without instanceof \Throwable);
-
-    expect($withCause->getPrevious())->toBe($cause);
-    expect($without->getPrevious())->toBeNull();
-})->with([
-    \{{invokerPackage}}\Errors\BadRequestException::class,
-    \{{invokerPackage}}\Errors\UnauthorizedException::class,
-    \{{invokerPackage}}\Errors\ForbiddenException::class,
-    \{{invokerPackage}}\Errors\NotFoundException::class,
-    \{{invokerPackage}}\Errors\ConflictException::class,
-    \{{invokerPackage}}\Errors\UnprocessableEntityException::class,
-    \{{invokerPackage}}\Errors\TooManyRequestsException::class,
-    \{{invokerPackage}}\Errors\PaymentRequiredException::class,
-    \{{invokerPackage}}\Errors\MethodNotAllowedException::class,
-    \{{invokerPackage}}\Errors\RequestTimeoutException::class,
-    \{{invokerPackage}}\Errors\GoneException::class,
-    \{{invokerPackage}}\Errors\PayloadTooLargeException::class,
-    \{{invokerPackage}}\Errors\UnsupportedMediaTypeException::class,
-    \{{invokerPackage}}\Errors\LockedException::class,
-    \{{invokerPackage}}\Errors\NotImplementedException::class,
-    \{{invokerPackage}}\Errors\BadGatewayException::class,
-    \{{invokerPackage}}\Errors\ServiceUnavailableException::class,
-    \{{invokerPackage}}\Errors\GatewayTimeoutException::class,
-    \{{invokerPackage}}\Errors\InternalServerErrorException::class,
 ]);
 
 test('a typed HTTP error is caught by a handler for the SDK root error and keeps its status code', function (): void {
@@ -281,6 +272,9 @@ test('the typed error body is null when there is no response body', function ():
     $ex = ApiException::fromResponse(500, new ResponseHeaders([]), null);
 
     expect($ex->getTypedErrorBody(Category::class))->toBeNull();
+
+    $blank = new ApiException(400, 'boom', new ResponseHeaders([]), "   \n\t");
+    expect($blank->getTypedErrorBody(Category::class))->toBeNull();
 });
 
 test('a problem json error body deserializes into the requested type', function (): void {
@@ -372,6 +366,15 @@ test('an error exposes the x request id response header as its request id', /** 
     [[], null],
     [null, null],
 ]);
+
+test('the error factory for an unusable response is not part of the public surface', function (): void {
+    $names = array_map(
+        static fn (\ReflectionMethod $method): string => $method->getName(),
+        (new \ReflectionClass(\{{invokerPackage}}\Errors\ApiException::class))->getMethods(\ReflectionMethod::IS_PUBLIC)
+    );
+    expect($names)->not->toContain('forUnusableResponse');
+    expect($names)->not->toContain('build');
+});
 
 test('the error factory of an operation is chosen by exact status then range then default', function (): void {
     $factory = static fn (string $name): \Closure =>
@@ -563,7 +566,7 @@ test('status error constructors default the response context to null', function 
     expect($ex->getRequestPath())->toBeNull();
 });
 
-test('a status at or above 600 yields the base error and not a server error', function (): void {
+test('a status at or above 600 yields the base error, not a server error', function (): void {
     $ex = ApiException::fromResponse(600, new ResponseHeaders(['x-request-id' => 'abc']), null);
 
     expect($ex::class)->toBe(ApiException::class);
@@ -664,7 +667,16 @@ test('an error built from a response keeps a scalar JSON body as its error body'
     'json number' => ['42', 42],
 ]);
 
-test('a typed error body that is not json is an error', function (): void {
+test('a typed internal server error is an API error a server error and the branded root', function (): void {
+    $typed = new \{{invokerPackage}}\Errors\InternalServerErrorException('boom');
+
+    expect($typed)->toBeInstanceOf(\{{invokerPackage}}\Errors\ServerException::class);
+    expect($typed)->toBeInstanceOf(ApiException::class);
+    expect($typed)->toBeInstanceOf({{rootErrorClassName}}::class);
+    expect($typed->getStatusCode())->toBe(500);
+});
+
+test('the typed error body of a malformed json body raises a serialization error', function (): void {
     $ex = ApiException::fromResponse(502, new ResponseHeaders([]), '<html>bad gateway</html>');
 
     expect(fn () => $ex->getTypedErrorBody(Category::class))
@@ -676,7 +688,7 @@ test('renders the message status headers and body', function (): void {
     expect((string) $ex)->toBe("not found\nHTTP status code: 404\nResponse headers: {\"x-request-id\":\"abc\"}\nResponse body: {\"code\":7}");
 });
 
-test('a status specific error renders the same text as the base api error with the same message headers and body', function (): void {
+test('a wrapper error renders the same text as the api error it wraps', function (): void {
     $headers = new ResponseHeaders(['x-request-id' => 'abc']);
     $wrapper = new \{{invokerPackage}}\Errors\NotFoundException('not found', $headers, '{"code":7}');
     $base = new ApiException(404, 'not found', $headers, '{"code":7}');
@@ -881,19 +893,12 @@ test('every request error including network and timeout failures carries method 
     expect($timeout->getRequestPath())->toBe('/items/7');
 });
 
-test('an error built from a response exposes the decoded error body alongside the raw body', function (): void {
+test('an error from a response exposes the decoded error body alongside the raw body', function (): void {
     $raw = "\xEF\xBB\xBF" . '{"code":"bad"}';
     $ex = ApiException::fromResponse(400, null, $raw);
 
     expect($ex->getErrorBody())->toBe(['code' => 'bad']);
     expect($ex->getResponseBody())->toBe($raw);
-});
-
-test('a serialization error can be caught as the library\'s error type with a non empty message', function (): void {
-    $error = new SerializationException('bad json');
-
-    expect($error)->toBeInstanceOf(\{{invokerPackage}}\Errors\{{rootErrorClassName}}::class);
-    expect($error->getMessage())->not->toBe('');
 });
 
 test('every SDK error including serialization network and OAuth errors is the root error', function (): void {

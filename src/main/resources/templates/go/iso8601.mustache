@@ -9,16 +9,16 @@ import (
 	"{{packageName}}/pkg/internal/protoduration"
 )
 
-// Helpers for OAS `format: time` and `format: duration`. Go's stdlib
-// has no civil-time type, so `format: time` is surfaced as `string` in
-// generated models; FormatTimeOfDay / ParseTimeOfDay convert it to and from
-// the time-of-day component of a `time.Time`.
-//
-// `format: duration` is surfaced as the standard library's time.Duration,
-// which the SDK writes in the protobuf-JSON google.protobuf.Duration form
-// ("3600s") in bodies and parameters alike.
-// MarshalDurationProtoJSON / UnmarshalDurationProtoJSON convert a
-// time.Duration to and from that string form.
+/* Helpers for OAS `format: time` and `format: duration`. Go's stdlib
+ * has no civil-time type, so `format: time` is surfaced as `string` in
+ * generated models; FormatTimeOfDay / ParseTimeOfDay convert it to and from
+ * the time-of-day component of a `time.Time`.
+ *
+ * `format: duration` is surfaced as the standard library's time.Duration,
+ * which the SDK writes in the protobuf-JSON google.protobuf.Duration form
+ * ("3600s") in bodies and parameters alike.
+ * MarshalDurationProtoJSON / UnmarshalDurationProtoJSON convert a
+ * time.Duration to and from that string form. */
 
 // MarshalDurationProtoJSON formats a time.Duration as a protobuf-JSON
 // google.protobuf.Duration string: a decimal number of seconds suffixed

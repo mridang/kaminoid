@@ -20,6 +20,41 @@ void main() {
       expect(headers['x-keep'], equals('yes'));
     });
 
+    test('replacing the trace propagator while other calls inject trace context is race free', () async {
+      final previous = TraceContextUtil.propagator;
+      addTearDown(() => TraceContextUtil.propagator = previous);
+      void noOutput(Map<String, String> headers) {}
+      void installed(Map<String, String> headers) {
+        headers['traceparent'] = '00-abc-def-01';
+      }
+
+      var injections = 0;
+      Future<void> replacePropagator() async {
+        for (var j = 0; j < 200; j++) {
+          TraceContextUtil.propagator = noOutput;
+          await Future<void>.delayed(Duration.zero);
+          TraceContextUtil.propagator = installed;
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+
+      Future<void> injectTraceContext() async {
+        for (var j = 0; j < 200; j++) {
+          final headers = <String, String>{};
+          TraceContextUtil.injectTraceContext(headers);
+          expect(headers, anyOf(isEmpty, equals({'traceparent': '00-abc-def-01'})));
+          injections++;
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+
+      await Future.wait([
+        for (var i = 0; i < 4; i++) replacePropagator(),
+        for (var i = 0; i < 4; i++) injectTraceContext(),
+      ]);
+      expect(injections, equals(800));
+    });
+
   group('TraceContextUtil', () {
     tearDown(() {
       TraceContextUtil.propagator = null;

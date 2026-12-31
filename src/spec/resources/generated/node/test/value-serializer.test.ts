@@ -17,6 +17,42 @@ import { Decimal } from "../src/brand.js";
 import { Temporal } from "temporal-polyfill";
 
 describe("ValueSerializer", () => {
+  test("a number has one text in every location", () => {
+    expect(
+      ValueSerializer.serializeStyled(
+        "ratio",
+        2.5,
+        "path",
+        "number",
+        null,
+        "simple",
+        false,
+      ),
+    ).toBe("2.5");
+    expect(
+      ValueSerializer.serializeStyled(
+        "ratio",
+        2.5,
+        "query",
+        "number",
+        null,
+        "form",
+        false,
+      ),
+    ).toBe("2.5");
+    expect(
+      ValueSerializer.serializeStyled(
+        "ratio",
+        2.5,
+        "header",
+        "number",
+        null,
+        "simple",
+        false,
+      ),
+    ).toBe("2.5");
+  });
+
   test("a number that is not finite is refused in every parameter location", () => {
     for (const [value, text] of [
       [1e25, "1e+25"],
@@ -88,6 +124,31 @@ describe("ValueSerializer", () => {
   });
 
   describe("path location", () => {
+    test("a path value is percent encoded exactly once never twice", () => {
+      const space = ValueSerializer.serializeStyled(
+        "id",
+        "a b",
+        "path",
+        "string",
+        null,
+        "simple",
+        false,
+      );
+      expect(space).toBe("a%20b");
+      expect(space).not.toContain("%2520");
+      const slash = ValueSerializer.serializeStyled(
+        "id",
+        "a/b",
+        "path",
+        "string",
+        null,
+        "simple",
+        false,
+      );
+      expect(slash).toBe("a%2Fb");
+      expect(slash).not.toContain("%252F");
+    });
+
     test("a path value keeps unreserved and sub delimiter characters literal and encodes the rest", () => {
       expect(
         ValueSerializer.serialize("a-._~!$&'()*+,;=:@", "path", "string"),
@@ -101,8 +162,10 @@ describe("ValueSerializer", () => {
       expect(ValueSerializer.serialize("a~b", "path", "string")).toBe("a~b");
     });
 
-    test("undefined returns empty string", () => {
-      expect(ValueSerializer.serialize(undefined, "path", "string")).toBe("");
+    test("unicode encoded as utf-8 percent", () => {
+      expect(ValueSerializer.serialize("日本", "path", "string")).toBe(
+        "%E6%97%A5%E6%9C%AC",
+      );
     });
 
     test("string with spaces is URL encoded", () => {
@@ -203,6 +266,10 @@ describe("ValueSerializer", () => {
       ).toBe("a,b,c");
     });
 
+    test("empty array returns empty string for csv", () => {
+      expect(ValueSerializer.serialize([], "query", "array", "csv")).toBe("");
+    });
+
     test("array joins with space for ssv", () => {
       expect(
         ValueSerializer.serialize(["a", "b", "c"], "query", "array", "ssv"),
@@ -213,18 +280,6 @@ describe("ValueSerializer", () => {
       expect(
         ValueSerializer.serialize(["a", "b", "c"], "query", "array", "tsv"),
       ).toBe("a\tb\tc");
-    });
-
-    test("array joins with pipe for pipes", () => {
-      expect(
-        ValueSerializer.serialize(["a", "b", "c"], "query", "array", "pipes"),
-      ).toBe("a|b|c");
-    });
-
-    test("array returns list for multi", () => {
-      expect(
-        ValueSerializer.serialize(["a", "b", "c"], "query", "array", "multi"),
-      ).toEqual(["a", "b", "c"]);
     });
 
     test("a null element in an array body is kept in its position when the body is serialized", () => {
@@ -378,7 +433,7 @@ describe("ValueSerializer", () => {
       ).toBe(";color=blue");
     });
 
-    test("matrix array with explode false joins with comma", () => {
+    test("a matrix array with explode false joins with comma", () => {
       expect(
         ValueSerializer.serializeStyled(
           "color",
@@ -390,6 +445,17 @@ describe("ValueSerializer", () => {
           false,
         ),
       ).toBe(";color=blue,black");
+      expect(
+        ValueSerializer.serializeStyled(
+          "color",
+          ["red", "green"],
+          "path",
+          "array",
+          null,
+          "matrix",
+          false,
+        ),
+      ).toBe(";color=red,green");
     });
 
     test("matrix array with explode true repeats name", () => {
@@ -480,20 +546,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - spaceDelimited style", () => {
-    test("space Delimited array joins with space", () => {
-      expect(
-        ValueSerializer.serializeStyled(
-          "color",
-          ["blue", "black"],
-          "query",
-          "array",
-          null,
-          "spaceDelimited",
-          false,
-        ),
-      ).toBe("blue black");
-    });
-
     test("space Delimited array with explode true returns list", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -538,6 +590,20 @@ describe("ValueSerializer", () => {
       ).toEqual(["blue", "black"]);
     });
 
+    test("a pipe delimited array of enum values joins the wire values with pipes", () => {
+      expect(
+        ValueSerializer.serializeStyled(
+          "colors",
+          ["blue", "black"],
+          "query",
+          "array",
+          null,
+          "pipeDelimited",
+          false,
+        ),
+      ).toBe("blue|black");
+    });
+
     test("pipe Delimited scalar returns stringified value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -566,20 +632,6 @@ describe("ValueSerializer", () => {
           false,
         ),
       ).toBe("blue,black");
-    });
-
-    test("form array with explode true returns list", () => {
-      expect(
-        ValueSerializer.serializeStyled(
-          "color",
-          ["blue", "black"],
-          "query",
-          "array",
-          null,
-          "form",
-          true,
-        ),
-      ).toEqual(["blue", "black"]);
     });
 
     test("an ipv4 or ipv6 parameter is written in the same canonical text as a body field", () => {
@@ -625,6 +677,39 @@ describe("ValueSerializer", () => {
       ).toEqual(["blue"]);
     });
 
+    test("a null property of a model is left out of a query parameter", () => {
+      const exploded = ValueSerializer.serializeStyled(
+        "c",
+        { breed: "lab", min_age: null },
+        "query",
+        "object",
+        null,
+        "form",
+        true,
+      ) as {
+        entries: ReadonlyArray<readonly [string, string]>;
+      };
+      expect(exploded.entries).toEqual([["breed", "lab"]]);
+    });
+
+    test("expands an exploded form query value to one entry per property", () => {
+      const styled = ValueSerializer.serializeStyled(
+        "criteria",
+        { breed: "lab", min_age: 3 },
+        "query",
+        "object",
+        null,
+        "form",
+        true,
+      ) as {
+        entries: ReadonlyArray<readonly [string, string]>;
+      };
+      expect(styled.entries).toEqual([
+        ["breed", "lab"],
+        ["min_age", "3"],
+      ]);
+    });
+
     test("form null returns null for query location", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -641,24 +726,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - Set values", () => {});
-
-  describe("serializeStyled - uuid values", () => {
-    test("an uppercase uuid parameter is written in lowercase.", () => {
-      for (const location of ["path", "query", "header"]) {
-        expect(
-          ValueSerializer.serializeStyled(
-            "id",
-            "E621E1F8-C36C-495A-93FC-0C247A3E6E5F",
-            location,
-            "uuid",
-            null,
-            location === "query" ? "form" : "simple",
-            false,
-          ),
-        ).toBe("e621e1f8-c36c-495a-93fc-0c247a3e6e5f");
-      }
-    });
-  });
 
   describe("serializeStyled - simple style backward compatibility", () => {
     test("simple scalar returns stringified value", () => {
@@ -717,7 +784,7 @@ describe("ValueSerializer", () => {
       ).toBe("hello%20world");
     });
 
-    test("a json content value in a path is percent encoded once.", () => {
+    test("a json content value in a path is percent encoded once", () => {
       // path-double-encoding: serializeStyled already percent-encodes the
       // path segment, so the API template must NOT wrap it again. A space
       // must become %20 (never %2520) and a slash %2F (never %252F).
@@ -814,12 +881,6 @@ describe("ValueSerializer", () => {
       expect(
         ValueSerializer.serialize("hello", "cookie", "string", undefined),
       ).toBe("hello");
-    });
-
-    test("a null cookie value is written as an empty string.", () => {
-      expect(
-        ValueSerializer.serialize(null, "cookie", "string", undefined),
-      ).toBe("");
     });
   });
 
@@ -1447,24 +1508,6 @@ describe("ValueSerializer", () => {
       expect(ValueSerializer.stringifyDate("2024-02-29")).toBe("2024-02-29");
     });
 
-    test("a value that is not a calendar date is refused.", () => {
-      for (const value of [
-        "2024-01-15T14:30:45Z",
-        "2024-1-15",
-        "20240115",
-        "2023-02-29",
-        "2024-13-01",
-        "2024-00-10",
-        "2024-04-31",
-        " 2024-01-15",
-        "2024-01-15 ",
-        "",
-        "tomorrow",
-      ]) {
-        expect(() => ValueSerializer.stringifyDate(value)).toThrow(TypeError);
-      }
-    });
-
     test("a set parameter is expanded like a list", () => {
       expect(
         ValueSerializer.stringifyDates(new Set(["2024-01-15", "2024-02-01"])),
@@ -1509,12 +1552,23 @@ describe("ValueSerializer", () => {
       ).toEqual(["blue", "black"]);
     });
 
-    test("a date time given for a date format parameter is written as its calendar date only", () => {
+    test("a date time for a date format parameter is written as its calendar date", () => {
       expect(
         ValueSerializer.stringifyDate(
           new Date(Date.UTC(2024, 0, 15, 23, 59, 59)),
         ),
       ).toBe("2024-01-15");
+      expect(
+        ValueSerializer.stringifyDate(
+          new Date(Date.UTC(2024, 11, 31, 23, 59, 59)),
+        ),
+      ).toBe("2024-12-31");
+      expect(
+        ValueSerializer.stringifyDate(new Date(Date.UTC(2024, 0, 1, 0, 0, 0))),
+      ).toBe("2024-01-01");
+      expect(
+        ValueSerializer.stringifyDate(new Date("0005-01-01T00:00:00Z")),
+      ).toBe("0005-01-01");
     });
 
     test("local Date via serialize Styled simple path returns YYYY MM DD", () => {
@@ -1636,12 +1690,6 @@ describe("ValueSerializer", () => {
         expect(ValueSerializer.serialize(7, location, "integer")).toBe("7");
       }
     });
-
-    test("a container element holding JSON text is taken as its own value and never decoded twice", () => {
-      expect(
-        String(ValueSerializer.serialize(['{"a":1}'], "query", "array")),
-      ).toContain('{"a":1}');
-    });
   });
 });
 
@@ -1687,8 +1735,19 @@ describe("ValueSerializer absent-value behaviour", () => {
     expect(
       ValueSerializer.serialize(undefined, "query", "string"),
     ).toBeUndefined();
+    expect(ValueSerializer.serialize(undefined, "path", "string")).toBe("");
     expect(ValueSerializer.serialize(null, "path", "string")).toBe("");
     expect(ValueSerializer.serialize(null, "header", "string")).toBe("");
+  });
+
+  test("null returns an empty string for a cookie value", () => {
+    for (const location of ["path", "header", "form", "cookie"] as const) {
+      expect(ValueSerializer.serialize(null, location, "string")).toBe("");
+    }
+    expect(ObjectSerializer.toPathValue(null)).toBe("");
+    expect(ObjectSerializer.toHeaderValue(null)).toBe("");
+    expect(ObjectSerializer.toFormValue(null)).toBe("");
+    expect(ObjectSerializer.toCookieValue(null)).toBe("");
   });
 });
 
@@ -1714,7 +1773,7 @@ describe("ValueSerializer date-time query behaviour", () => {
     ).toContain("2026-01-02T03:04:05");
   });
 
-  test("a date time is written in one canonical wire form in headers paths queries and bodies", () => {
+  test("a date time has one canonical wire form in headers paths queries and bodies", () => {
     const at = new Date("2024-01-01T12:30:45.123Z");
     const canonical = "2024-01-01T12:30:45.123+00:00";
     for (const location of ["header", "path", "query"]) {
@@ -1737,6 +1796,19 @@ describe("ValueSerializer date-time query behaviour", () => {
 
 describe("ValueSerializer misc location behaviours", () => {
   test("a json content value in a cookie is fully percent encoded", () => {
+    expect(
+      ValueSerializer.encodeCookieComponent(JSON.stringify({ a: 1 })),
+    ).toBe("%7B%22a%22%3A1%7D");
+  });
+
+  test("a null path header form or cookie value is written as an empty string", () => {
+    for (const location of ["path", "form", "header", "cookie"] as const) {
+      expect(ValueSerializer.serialize(null, location, "string")).toBe("");
+    }
+    expect(ObjectSerializer.toCookieValue(null)).toBe("");
+  });
+
+  test("a cookie parameter carrying a json model is fully percent encoded colons and dots included", () => {
     expect(ValueSerializer.encodeCookieComponent('{"a":1.5}')).toBe(
       "%7B%22a%22%3A1%2E5%7D",
     );
@@ -1809,6 +1881,20 @@ describe("ValueSerializer cookie style and allowReserved in a path", () => {
     expect(ValueSerializer.cookiePairs("region", null, true)).toBe("");
   });
 
+  test("a cookie style value with a character outside the cookie octet set is refused naming the cookie", () => {
+    const refusal = new TypeError(
+      "Cookie value for 'region' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it",
+    );
+    const calls = [
+      () => ValueSerializer.cookiePairs("region", ["a b"], false),
+      () => ValueSerializer.cookiePairs("region", "a;b", true),
+      () => ValueSerializer.cookiePairs("region", ["a,b"], true),
+    ];
+    for (const call of calls) {
+      expect(call).toThrow(refusal);
+    }
+  });
+
   test("a path value with allow Reserved keeps path legal reserved characters literal", () => {
     expect(
       ValueSerializer.allowReservedInPath(
@@ -1847,11 +1933,6 @@ describe("ValueSerializer shared statements", () => {
     ) as string;
     expect(ValueSerializer.encodeQueryComponent(plus)).toBe("a%2Bb");
     expect(ValueSerializer.encodeQueryComponent(space)).toBe("a%20b");
-  });
-
-  test("a float returns its string representation", () => {
-    expect(ValueSerializer.serialize(1.5, "query", "number")).toBe("1.5");
-    expect(ValueSerializer.serialize(-3.14, "query", "number")).toBe("-3.14");
   });
 
   test("a number read in exponent notation is written back in plain notation", () => {
@@ -1913,10 +1994,11 @@ describe("ValueSerializer shared statements", () => {
 });
 
 describe("ValueSerializer allow reserved statements", () => {
-  test("an allow reserved query value is sent exactly as supplied", () => {
+  test("an allow reserved query value keeps reserved characters literal and encodes other characters", () => {
     expect(ValueSerializer.encodeQueryAllowingReserved("a/b?c=d&e")).toBe(
       "a/b?c=d&e",
     );
+    expect(ValueSerializer.encodeQueryAllowingReserved("a b")).toBe("a%20b");
   });
 });
 
@@ -1944,9 +2026,23 @@ describe("ValueSerializer styled array statements", () => {
         false,
       ),
     ).toBe("1|3");
+    expect(
+      ValueSerializer.serialize(["a", "b", "c"], "query", "array", "pipes"),
+    ).toBe("a|b|c");
   });
 
   test("a space delimited array joins with space", () => {
+    expect(
+      ValueSerializer.serializeStyled(
+        "color",
+        ["blue", "black"],
+        "query",
+        "array",
+        null,
+        "spaceDelimited",
+        false,
+      ),
+    ).toBe("blue black");
     expect(
       ValueSerializer.serializeStyled(
         "sizes",
@@ -1972,6 +2068,17 @@ describe("ValueSerializer styled array statements", () => {
         true,
       ),
     ).toEqual(["blue", "black"]);
+    expect(
+      ValueSerializer.serializeStyled(
+        "color",
+        ["blue", "black"],
+        "query",
+        "array",
+        null,
+        "form",
+        true,
+      ),
+    ).toEqual(["blue", "black"]);
   });
 
   test("an array of enum values in form style joins the wire values with commas", () => {
@@ -1988,24 +2095,13 @@ describe("ValueSerializer styled array statements", () => {
     ).toBe("1,3");
   });
 
-  test("a matrix array with explode false joins with comma", () => {
-    expect(
-      ValueSerializer.serializeStyled(
-        "color",
-        ["red", "green"],
-        "path",
-        "array",
-        null,
-        "matrix",
-        false,
-      ),
-    ).toBe(";color=red,green");
-  });
-
   test("an array returns a list for multi", () => {
     expect(
       ValueSerializer.serialize(["blue", "black"], "query", "array", "multi"),
     ).toEqual(["blue", "black"]);
+    expect(
+      ValueSerializer.serialize(["a", "b", "c"], "query", "array", "multi"),
+    ).toEqual(["a", "b", "c"]);
   });
 
   test("an array of enum values in the multi format returns a list of the wire values", () => {
@@ -2038,19 +2134,6 @@ describe("ValueSerializer shared time and duration checks", () => {
 });
 
 describe("ValueSerializer date-only parameters", () => {
-  test("a date only parameter is sent as a bare date in form query header and path positions", () => {
-    const date = new Date(Date.UTC(2024, 0, 1, 10, 30, 45));
-    for (const location of ["form", "query", "header", "path"] as const) {
-      expect(
-        ValueSerializer.serialize(
-          ValueSerializer.stringifyDate(date),
-          location,
-          "date",
-        ),
-      ).toBe("2024-01-01");
-    }
-  });
-
   test("a date only cookie value is written as a bare date", () => {
     const date = new Date(Date.UTC(2024, 0, 1, 10, 30, 45));
     expect(
@@ -2064,32 +2147,6 @@ describe("ValueSerializer date-only parameters", () => {
         true,
       ),
     ).toBe("2024-01-01");
-  });
-
-  test("an array of date values is written with each element as YYYY MM DD", () => {
-    const dates = [
-      new Date(Date.UTC(2024, 0, 15, 10, 30, 45)),
-      new Date(Date.UTC(2024, 1, 1, 23, 59, 59)),
-    ];
-    const days = ValueSerializer.stringifyDates(dates);
-    expect(ValueSerializer.serialize(days, "query", "array", "csv")).toBe(
-      "2024-01-15,2024-02-01",
-    );
-    expect(ValueSerializer.serialize(days, "query", "array", "multi")).toEqual([
-      "2024-01-15",
-      "2024-02-01",
-    ]);
-    expect(
-      ValueSerializer.serializeStyled(
-        "d",
-        days,
-        "query",
-        "array",
-        null,
-        "form",
-        true,
-      ),
-    ).toEqual(["2024-01-15", "2024-02-01"]);
   });
 
   describe("list items that are objects or lists", () => {

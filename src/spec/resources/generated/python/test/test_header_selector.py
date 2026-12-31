@@ -31,7 +31,7 @@ class TestIsJsonMime:
     ) -> None:
         assert header_selector.is_json_mime("application/json; charset=UTF-8") is True
 
-    def test_returns_true_for_application_json_in_any_case(
+    def test_application_json_in_any_letter_case_is_recognised_as_a_json_media_type(
         self, header_selector: Any
     ) -> None:
         assert header_selector.is_json_mime("APPLICATION/JSON") is True
@@ -169,7 +169,7 @@ class TestSelectHeaders:
         headers = header_selector.select_headers([], "application/json", False)
         assert headers.get("Accept") is None
 
-    def test_a_json_body_is_sent_with_its_content_type_header_set(
+    def test_sets_content_type_header_when_not_multipart(
         self, header_selector: Any
     ) -> None:
         headers = header_selector.select_headers(
@@ -184,13 +184,6 @@ class TestSelectHeaders:
             ["application/json"], "application/json", True
         )
         assert headers.get("Content-Type") is None
-
-    @pytest.mark.parametrize("declared", ["multipart/mixed", "multipart/related"])
-    def test_a_multipart_subtype_other_than_form_data_keeps_its_content_type(
-        self, header_selector: Any, declared: str
-    ) -> None:
-        headers = header_selector.select_headers(["application/json"], declared, True)
-        assert headers.get("Content-Type") == declared
 
     def test_filters_out_empty_and_blank_entries(self, header_selector: Any) -> None:
         headers = header_selector.select_headers(

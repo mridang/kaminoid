@@ -1007,7 +1007,7 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
         entry.put("isBasic", "BasicAuthenticator".equals(baseClassName) && claimFirstScheme("basic", spec));
         entry.put("isApiKey", "ApiKeyAuthenticator".equals(baseClassName) && claimFirstScheme("apikey", spec));
         /* The header api key test reads the variable of the first scheme whose key is sent in a header. */
-        entry.put("apiKeyHeader", spec.kind() == SchemeKind.API_KEY && "header".equals(spec.keyIn())
+        entry.put("apiKeyHeader", spec.kind() == SchemeKind.API_KEY && "HEADER".equals(spec.keyIn())
                 && claimFirstScheme("apikey_header", spec));
         entry.put("bearerIdOnce", bearer && claimFirstScheme("bearer", spec));
         /* The scheme-independent env tests are rendered by every scheme, so only the first scheme names them. */

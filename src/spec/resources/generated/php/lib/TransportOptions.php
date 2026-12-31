@@ -249,12 +249,14 @@ final class TransportOptions
 
     /**
      * Renders a proxy URL for an error message with any user:password
-     * userinfo replaced by `***@`, so a configuration error never carries
-     * credentials into logs or error trackers.
+     * userinfo replaced by `***@` and without its query and fragment, so a
+     * configuration error never carries credentials into logs or error trackers.
      */
     private static function redactProxyUserinfo(string $proxy): string
     {
-        return preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#]*@~i', '$1***@', $proxy) ?? $proxy;
+        $bare = substr($proxy, 0, strcspn($proxy, '?#'));
+
+        return preg_replace('~^([a-z][a-z0-9+.-]*://)[^/]*@~i', '$1***@', $bare) ?? '';
     }
 
     /**

@@ -38,6 +38,12 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert metadata.additional_properties["customField"] == "hello"
       assert metadata.additional_properties["anotherField"] == "world"
       assert map_size(metadata.additional_properties) == 2
+
+      meta =
+        PetstoreClient.ObjectSerializer.deserialize(~s({"note":"x","owner":"ann"}), "Metadata")
+
+      assert meta.additional_properties["note"] == "x"
+      assert Enum.sort(Map.keys(meta.additional_properties)) == ["note", "owner"]
     end
 
     test "additional properties given when a model is built are read back unchanged by key" do
@@ -126,6 +132,52 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert PetstoreClient.ObjectSerializer.deserialize(~s({"b":"aGk="}), "Blobs").additional_properties[
                "b"
              ] == "hi"
+    end
+
+    test "additional properties are added bulk added removed and replaced in a new model" do
+      metadata = %PetstoreClient.Models.Metadata{additional_properties: %{"a" => "1", "b" => "2"}}
+
+      without_a = %{
+        metadata
+        | additional_properties: Map.delete(metadata.additional_properties, "a")
+      }
+
+      assert without_a.additional_properties == %{"b" => "2"}
+
+      bulk = %{
+        without_a
+        | additional_properties:
+            Map.merge(without_a.additional_properties, %{"c" => "3", "d" => "4"})
+      }
+
+      assert bulk.additional_properties == %{"b" => "2", "c" => "3", "d" => "4"}
+
+      replaced = %{bulk | additional_properties: %{"c" => "3"}}
+      assert replaced.additional_properties == %{"c" => "3"}
+      assert metadata.additional_properties == %{"a" => "1", "b" => "2"}
+    end
+
+    # A model is a struct with no builder: the extra properties are given where it is built.
+    test "additional properties are written through the builder and the built object has no setter" do
+      metadata = struct!(PetstoreClient.Models.Metadata, additional_properties: %{"a" => "1"})
+      assert metadata.additional_properties == %{"a" => "1"}
+
+      names =
+        PetstoreClient.Models.Metadata.__info__(:functions)
+        |> Keyword.keys()
+        |> Enum.map(&to_string/1)
+
+      assert Enum.filter(names, &String.starts_with?(&1, ["set", "put", "remove"])) == []
+    end
+
+    test "changing a builder after build leaves the built object unchanged" do
+      fields = %{additional_properties: %{"a" => "1"}}
+      built = struct!(PetstoreClient.Models.Metadata, fields)
+
+      changed = put_in(fields, [:additional_properties, "b"], "2")
+
+      assert map_size(changed.additional_properties) == 2
+      assert Map.keys(built.additional_properties) == ["a"]
     end
 
     test "a free-form additionalProperties keeps accepting and returning any JSON value" do
@@ -292,6 +344,16 @@ defmodule PetstoreClient.Models.MetadataTest do
     end
   end
 
+  describe "public surface" do
+    test "the internal no auth sentinel is hidden from the public api" do
+      [path] = Path.wildcard(Path.join([File.cwd!(), "lib", "**", "api", "base_api.ex"]))
+      source = File.read!(path)
+
+      assert String.contains?(source, "  @doc false\n  # The no-auth sentinel (see @no_auth).")
+      assert String.contains?(source, "  @spec no_auth() ::")
+    end
+  end
+
   # manifest-description-missing: the Hex package manifest must carry a
   # non-empty description so the package does not publish with an empty
   # description field.
@@ -300,6 +362,35 @@ defmodule PetstoreClient.Models.MetadataTest do
       description = PetstoreClient.MixProject.project()[:package][:description]
       assert is_binary(description)
       assert String.trim(description) != ""
+    end
+
+    test "the package description keeps the quotes ampersands and hash marks of the document" do
+      # The description is written as one quoted Elixir string literal in mix.exs.
+      assert File.read!("mix.exs") =~ ~r/^\s*description:\s+".*",?$/m
+
+      assert PetstoreClient.MixProject.project()[:package][:description] ==
+               "A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, \"quoted\" text, it's $USD and \#{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds \"\"\" triple quotes."
+    end
+
+    test "the license name and url in the package manifest come from one license choice" do
+      # Hex carries a license name and no license url, so only the name is checked.
+      assert [license] = PetstoreClient.MixProject.project()[:package][:licenses]
+      assert license == "Apache-2.0"
+      assert File.read!("README.md") =~ "- License: #{license}\n"
+    end
+
+    # Hex names maintainers: the authors of the options, else the contact of the document.
+    test "the manifest names the contact of the specification as its author" do
+      maintainers = PetstoreClient.MixProject.project()[:package][:maintainers]
+
+      assert maintainers == ["Ada Lovelace", "Grace Hopper"]
+    end
+
+    test "the generated model sources are found on disk for documentation checks" do
+      models = "lib/*/models/*.ex" |> Path.wildcard() |> Enum.map(&Path.basename/1)
+
+      assert "metadata.ex" in models
+      assert "pet.ex" in models
     end
   end
 
@@ -339,16 +430,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert copy.created_at == "2025-01-01T00:00:00+00:00"
       assert copy.additional_properties == %{"customField" => "hello"}
       assert metadata.created_at == "2024-01-01T00:00:00+00:00"
-    end
-
-    test "a copy clears an optional field only when null is passed explicitly else keeps it" do
-      metadata = %PetstoreClient.Models.Metadata{created_at: "2024-01-01T00:00:00+00:00"}
-
-      cleared = %{metadata | created_at: nil}
-      kept = %{metadata | additional_properties: %{"x" => "1"}}
-
-      assert cleared.created_at == nil
-      assert kept.created_at == "2024-01-01T00:00:00+00:00"
     end
 
     test "a copy can set or clear an optional field and the original model keeps its value" do
@@ -404,7 +485,7 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert DateTime.to_iso8601(model.created_at) == "2024-01-01T00:00:00Z"
     end
 
-    test "a property is set only from the key whose letter case matches its wire name" do
+    test "a property is set only from the key whose case matches its wire name" do
       model =
         PetstoreClient.ObjectSerializer.deserialize(
           ~s({"CreatedAt":"2024-01-01T00:00:00Z"}),
@@ -413,12 +494,6 @@ defmodule PetstoreClient.Models.MetadataTest do
 
       assert model.created_at == nil
       assert model.additional_properties == %{"CreatedAt" => "2024-01-01T00:00:00Z"}
-    end
-
-    test "building a model in code does not enforce schema constraints" do
-      model = %PetstoreClient.Models.Metadata{created_at: "not a date time"}
-
-      assert model.created_at == "not a date time"
     end
 
     test "every development dependency the generated tests use is declared in the project manifest" do
@@ -485,7 +560,7 @@ defmodule PetstoreClient.Models.MetadataTest do
       end
     end
 
-    test "the project and issue tracker links are declared in the package metadata and the readme" do
+    test "the issue tracker link is declared in the package metadata and the readme" do
       readme = File.read!("README.md")
 
       assert PetstoreClient.MixProject.project()[:package][:links]["Issues"] ==
@@ -504,7 +579,7 @@ defmodule PetstoreClient.Models.MetadataTest do
     end
 
     # Hand-written tests go in test/spec, and Mix, Credo and the formatter all read the whole of test/.
-    test "the hand written spec directory is compiled, run and linted by the project's own build" do
+    test "the projects own build compiles runs and lints the hand written spec directory" do
       assert File.dir?("test/spec")
       assert PetstoreClient.MixProject.project()[:test_paths] in [nil, ["test"]]
 
@@ -531,6 +606,14 @@ defmodule PetstoreClient.Models.MetadataTest do
 
       assert %{original | value: "renamed"}.child.value == "leaf"
       assert %{original | child: nil}.child == nil
+
+      metadata = %PetstoreClient.Models.Metadata{created_at: "2024-01-01T00:00:00+00:00"}
+
+      cleared = %{metadata | created_at: nil}
+      kept = %{metadata | additional_properties: %{"x" => "1"}}
+
+      assert cleared.created_at == nil
+      assert kept.created_at == "2024-01-01T00:00:00+00:00"
     end
 
     test "the manifest declares the language version floor it requires" do

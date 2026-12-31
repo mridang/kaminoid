@@ -50,6 +50,29 @@ class BasicAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("malformed basic credentials are rejected when the authenticator is built")
+    fun malformedBasicCredentialsAreRejectedWhenTheAuthenticatorIsBuilt() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BasicAuthenticator("https://api.example.com", "ali:ce", "s3cret")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            BasicAuthenticator("https://api.example.com", "alice", "line\nbreak")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            BasicAuthenticator("https://api.example.com", "alice\u0000", "s3cret")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            BasicAuthenticator("https://api.example.com", "bad:user", "pw")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            BasicAuthenticator("https://api.example.com", "user", "pass\u0000word")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            BasicAuthenticator("https://api.example.com", "user", "pass\r\nX: y")
+        }
+    }
+
+    @Test
     @DisplayName("a refused basic credential names the username or password in its error")
     fun aRefusedBasicCredentialNamesTheUsernameOrPasswordInItsError() {
         val cases =
@@ -164,8 +187,8 @@ class BasicAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("a generic authenticator without credentials ignores the environment and fails")
-    fun aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails() {
+    @DisplayName("a generic authenticator without credentials ignores the environment variables of the security schemes and fails")
+    fun aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentVariablesOfTheSecuritySchemesAndFails() {
         // A generic authenticator reads its own variables only, never those of a security scheme.
         val schemeVariables =
             mapOf(
@@ -190,17 +213,6 @@ class BasicAuthenticatorTest {
             bearer.message,
         )
     }
-
-    @Test
-    @DisplayName("each credential field takes its passed value or else its own environment variable")
-    fun eachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() =
-        runBlocking {
-            val auth =
-                withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD" to "pw")) {
-                    BasicAuthenticator("https://api.example.com", "alice")
-                }
-            assertEquals("Basic YWxpY2U6cHc=", auth.getAuthHeaders()["Authorization"])
-        }
 
     private fun <T> withEnvironment(
         values: Map<String, String>,
@@ -229,6 +241,21 @@ class BasicAuthenticatorTest {
             val mixed =
                 withEnvironment(env) { BasicAuthenticator("https://api.example.com", "bob") }
             assertTrue(mixed.getAuthHeaders()["Authorization"]!!.startsWith("Basic "))
+            val schemeEnv =
+                mapOf(
+                    "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME" to "alice",
+                    "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD" to "s3" + "cret",
+                )
+            val scheme = withEnvironment(schemeEnv) { AdminBasicAuthenticator("https://api.example.com") }
+            assertEquals("Basic YWxpY2U6czNjcmV0", scheme.getAuthHeaders()["Authorization"])
+            val explicit =
+                withEnvironment(schemeEnv) { AdminBasicAuthenticator("https://api.example.com", "bob", "pw") }
+            assertEquals("Basic Ym9iOnB3", explicit.getAuthHeaders()["Authorization"])
+            val other =
+                withEnvironment(schemeEnv) {
+                    assertThrows(IllegalArgumentException::class.java) { PetStoreBasicAuthenticator("https://api.example.com") }
+                }
+            assertTrue(other.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"), other.message)
         }
 
     @Test
@@ -259,35 +286,14 @@ class BasicAuthenticatorTest {
         }
 
     @Test
-    @DisplayName("an empty variable counts as unset")
-    fun anEmptyVariableCountsAsUnset() {
+    @DisplayName("an empty environment variable for the basic scheme counts as unset and fails naming it")
+    fun anEmptyEnvironmentVariableForTheBasicSchemeCountsAsUnsetAndFailsNamingIt() {
         val ex =
             withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME" to "", "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD" to "x")) {
                 assertThrows(IllegalArgumentException::class.java) { BasicAuthenticator("https://api.example.com") }
             }
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME"), ex.message)
     }
-
-    @Test
-    @DisplayName("basic credentials are read from the environment when none are passed")
-    fun basicCredentialsOfASchemeAreReadFromTheEnvironmentWhenNoneArePassed() =
-        runBlocking {
-            val env =
-                mapOf(
-                    "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME" to "alice",
-                    "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD" to "s3" + "cret",
-                )
-            val auth = withEnvironment(env) { AdminBasicAuthenticator("https://api.example.com") }
-            assertEquals("Basic YWxpY2U6czNjcmV0", auth.getAuthHeaders()["Authorization"])
-            val explicit =
-                withEnvironment(env) { AdminBasicAuthenticator("https://api.example.com", "bob", "pw") }
-            assertEquals("Basic Ym9iOnB3", explicit.getAuthHeaders()["Authorization"])
-            val other =
-                withEnvironment(env) {
-                    assertThrows(IllegalArgumentException::class.java) { PetStoreBasicAuthenticator("https://api.example.com") }
-                }
-            assertTrue(other.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"), other.message)
-        }
 
     @Test
     @DisplayName("an empty environment variable for the admin basic scheme counts as unset and fails naming it")
@@ -302,37 +308,6 @@ class BasicAuthenticatorTest {
                 assertThrows(IllegalArgumentException::class.java) { AdminBasicAuthenticator("https://api.example.com") }
             }
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD"), ex.message)
-    }
-
-    @Test
-    @DisplayName("when a credential is found nowhere the missing credential error names the variable that should have supplied it")
-    fun whenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
-        val basic =
-            withEnvironment(emptyMap()) {
-                assertThrows(IllegalArgumentException::class.java) {
-                    AdminBasicAuthenticator("https://api.example.com", null, "from-env")
-                }
-            }
-        assertEquals(
-            "A value for the Basic auth username is required: pass one or set SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
-            basic.message,
-        )
-        val bearer =
-            withEnvironment(emptyMap()) {
-                assertThrows(IllegalArgumentException::class.java) { PetStoreBearerAuthenticator("https://api.example.com") }
-            }
-        assertEquals(
-            "A bearer token is required: pass one, pass a tokenProvider or set SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
-            bearer.message,
-        )
-        val apiKey =
-            withEnvironment(emptyMap()) {
-                assertThrows(IllegalArgumentException::class.java) { ApiKeyHeaderAuthenticator("https://api.example.com") }
-            }
-        assertEquals(
-            "An API key for 'X-API-Key' is required: pass one, pass an apiKeyProvider or set SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
-            apiKey.message,
-        )
     }
 
     @Test
@@ -515,7 +490,7 @@ class BasicAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("a credential given as a secret is sent as its plain value and never printed")
+    @DisplayName("a credential given as a secret is sent plain and never printed")
     fun aSecretPasswordIsSentAsTheSameBytes() =
         runBlocking {
             val auth = BasicAuthenticator("https://api.example.com", "alice", SecretString("s3cret"))

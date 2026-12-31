@@ -469,6 +469,10 @@ func (b *TransportOptionsBuilder) Proxy(val string) *TransportOptionsBuilder {
 	b.proxyErr = nil
 	parsed, err := url.Parse(val)
 	shown := redactProxyUserinfo(val)
+	// The query string and the fragment may hold a token, so the message leaves them out.
+	if i := strings.IndexAny(shown, "?#"); i >= 0 {
+		shown = shown[:i]
+	}
 	switch {
 	case err != nil:
 		// A *url.Error repeats the raw URL, so only its cause is shown.

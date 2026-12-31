@@ -67,17 +67,16 @@ describe Petstore::Client::ValueSerializer do
       _(result).must_equal("a\tb\tc")
     end
 
-    it 'array joins with pipe for pipes' do
+    it 'an array joins with pipe for pipes' do
       result = Petstore::Client::ValueSerializer.serialize(%w[a b c], :query, 'array', collection_format: :pipes)
       _(result).must_equal('a|b|c')
-    end
-
-    it 'array returns list for multi' do
-      result = Petstore::Client::ValueSerializer.serialize(%w[a b c], :query, 'array', collection_format: :multi)
-      _(result).must_equal(%w[a b c])
+      styled = Petstore::Client::ValueSerializer.serialize_styled('colors', %w[blue black], :query, 'array', nil, 'pipeDelimited', false)
+      _(styled).must_equal('blue|black')
     end
 
     it 'an array returns a list for multi' do
+      result = Petstore::Client::ValueSerializer.serialize(%w[a b c], :query, 'array', collection_format: :multi)
+      _(result).must_equal(%w[a b c])
       result = Petstore::Client::ValueSerializer.serialize(%w[blue black], :query, 'array', collection_format: :multi)
       _(result).must_equal(%w[blue black])
     end
@@ -192,18 +191,15 @@ describe Petstore::Client::ValueSerializer do
         _(result).must_equal(';color=blue')
       end
 
-      it 'matrix array with explode false joins with comma' do
-        result = Petstore::Client::ValueSerializer.serialize_styled(
-          'color', %w[blue black], :path, 'array', nil, 'matrix', false
-        )
-        _(result).must_equal(';color=blue,black')
-      end
-
       it 'a matrix array with explode false joins with comma' do
         result = Petstore::Client::ValueSerializer.serialize_styled(
           'color', %w[red green], :path, 'array', nil, 'matrix', false
         )
         _(result).must_equal(';color=red,green')
+        result = Petstore::Client::ValueSerializer.serialize_styled(
+          'color', %w[blue black], :path, 'array', nil, 'matrix', false
+        )
+        _(result).must_equal(';color=blue,black')
       end
 
       it 'matrix array with explode true repeats name' do
@@ -246,18 +242,15 @@ describe Petstore::Client::ValueSerializer do
     end
 
     describe 'spaceDelimited style' do
-      it 'space Delimited array joins with space' do
-        result = Petstore::Client::ValueSerializer.serialize_styled(
-          'color', %w[blue black], :query, 'array', nil, 'spaceDelimited', false
-        )
-        _(result).must_equal('blue black')
-      end
-
       it 'a space delimited array joins with space' do
         result = Petstore::Client::ValueSerializer.serialize_styled(
           'sizes', %w[S M], :query, 'array', nil, 'spaceDelimited', false
         )
         _(result).must_equal('S M')
+        colors = Petstore::Client::ValueSerializer.serialize_styled(
+          'color', %w[blue black], :query, 'array', nil, 'spaceDelimited', false
+        )
+        _(colors).must_equal('blue black')
       end
 
       it 'space Delimited array with explode true returns list' do
@@ -276,7 +269,7 @@ describe Petstore::Client::ValueSerializer do
     end
 
     describe 'pipeDelimited style' do
-      it 'an array joins with pipe for pipes' do
+      it 'a pipe delimited array of enum values joins the wire values with pipes' do
         result = Petstore::Client::ValueSerializer.serialize_styled(
           'colors', %w[blue black], :query, 'array', nil, 'pipeDelimited', false
         )
@@ -316,13 +309,6 @@ describe Petstore::Client::ValueSerializer do
       it 'a form array with explode true returns a list' do
         result = Petstore::Client::ValueSerializer.serialize_styled(
           'colors', %w[blue black], :query, 'array', nil, 'form', true
-        )
-        _(result).must_equal(%w[blue black])
-      end
-
-      it 'form array with explode true returns list' do
-        result = Petstore::Client::ValueSerializer.serialize_styled(
-          'color', %w[blue black], :query, 'array', nil, 'form', true
         )
         _(result).must_equal(%w[blue black])
       end
@@ -476,7 +462,7 @@ describe Petstore::Client::ValueSerializer do
       end
     end
 
-    it 'allow reserved leaves reserved chars literal but still encodes others' do
+    it 'an allow reserved query value keeps reserved characters literal and encodes other characters' do
       ['%', '[', ']', '{', '}', '|', '"', '<', '>', '^', '`', '\\'].each_case do |char|
         encoded = char.bytes.map { |byte| format('%%%02X', byte) }.join
         _(Petstore::Client::ValueSerializer.serialize("a#{char}b", :path, 'string')).must_equal("a#{encoded}b")
@@ -583,7 +569,7 @@ describe Petstore::Client::ValueSerializer do
       _(encoded).must_match(/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/)
     end
 
-    it 'a cookie parameter carrying a JSON model is fully percent encoded colons and dots included' do
+    it 'a cookie parameter carrying a json model is fully percent encoded colons and dots included' do
       _(Petstore::Client::ValueSerializer.encode_content_cookie('{"a":1.5}')).must_equal('%7B%22a%22%3A1%2E5%7D')
     end
   end
@@ -634,7 +620,7 @@ describe Petstore::Client::ValueSerializer do
       _(Petstore::Client::ValueSerializer.cookie_pairs('region', nil, true)).must_equal('')
     end
 
-    it 'a cookie value holding a character outside the cookie octet set is refused naming it' do
+    it 'a cookie style value with a character outside the cookie octet set is refused naming the cookie' do
       [[['a b'], false], ['a;b', true], [['a,b'], true]].each_case do |value, explode|
         err = _(lambda {
           Petstore::Client::ValueSerializer.cookie_pairs('region', value, explode)
@@ -663,7 +649,7 @@ describe Petstore::Client::ValueSerializer do
       _(Petstore::Client::ValueSerializer.serialize(date, :path, 'string')).must_equal('2024-01-15')
     end
 
-    it 'a date only parameter is sent as a bare date in form query header and path positions' do
+    it 'a date only parameter is a bare date in form query header and path' do
       date = Date.new(2024, 1, 15)
       result = Petstore::Client::ValueSerializer.serialize_styled('since', date, :path, 'string', nil, 'simple', false)
       _(result).must_equal('2024-01-15')
@@ -699,10 +685,12 @@ describe Petstore::Client::ValueSerializer do
   describe 'format:date parameter given a date-time' do
     require 'date'
 
-    it 'a date time given for a date format parameter is written as its calendar date only' do
+    it 'a date time for a date format parameter is written as its calendar date' do
       value = DateTime.new(2024, 1, 15, 23, 59, 30)
       result = Petstore::Client::ValueSerializer.serialize_styled('born_on', value, :query, 'date', nil, 'form', true)
       _(result).must_equal('2024-01-15')
+      reduced = Petstore::Client::ValueSerializer.send(:date_only, Time.utc(2024, 1, 15, 23, 30, 0))
+      _(reduced).must_equal Date.new(2024, 1, 15)
     end
 
     it 'a date value is written as YYYY MM DD' do
@@ -842,13 +830,6 @@ describe Petstore::Client::ValueSerializer do
     _(Petstore::Client::ValueSerializer.serialize(2.5, :query, 'number')).must_equal('2.5')
   end
 
-  it 'a time of day in a query keeps non zero milliseconds and drops finer precision' do
-    fine = Petstore::Client::ObjectSerializer.parse_time_of_day('10:20:30.999999')
-    _(Petstore::Client::ValueSerializer.serialize(fine, :query, 'string')).must_equal('10:20:30.999')
-    whole = Petstore::Client::ObjectSerializer.parse_time_of_day('10:20:30.000')
-    _(Petstore::Client::ValueSerializer.serialize(whole, :query, 'string')).must_equal('10:20:30')
-  end
-
   it 'array items containing a comma keep the literal comma across path styles' do
     _(Petstore::Client::ValueSerializer.serialize_styled('list', ['a,b', 'c'], :path, 'array', nil, 'simple', false)).must_equal('a,b,c')
     _(Petstore::Client::ValueSerializer.serialize_styled('list', ['a,b', 'c'], :path, 'array', nil, 'label', false)).must_equal('.a,b,c')
@@ -901,16 +882,11 @@ describe Petstore::Client::ValueSerializer do
     _(encoded).wont_include '%25'
   end
 
-  it 'a number has one text in every location and a value that is not finite is refused.' do
+  it 'a number has one text in every location' do
     %i[path query header].each do |location|
       _(Petstore::Client::ValueSerializer.serialize(1.5, location, nil)).must_equal '1.5'
     end
     _ { Petstore::Client::ValueSerializer.serialize(Float::INFINITY, :query, nil) }.must_raise Petstore::Client::Errors::SerializationException
-  end
-
-  it 'a date value is reduced to its utc calendar date' do
-    reduced = Petstore::Client::ValueSerializer.send(:date_only, Time.utc(2024, 1, 15, 23, 30, 0))
-    _(reduced).must_equal Date.new(2024, 1, 15)
   end
 
   it 'an exact decimal query parameter is written with every digit' do
@@ -987,5 +963,23 @@ describe Petstore::Client::ValueSerializer, 'a list parameter that holds a neste
     error = _(-> { Petstore::Client::ValueSerializer.cookie_pairs('filter', ['plain', { 'key' => 'value' }], true) })
             .must_raise Petstore::Client::Errors::SerializationException
     _(error.message).must_equal "Parameter 'filter' has a nested value under '1', which cannot be written in this style"
+  end
+
+  it 'converts false to the text false for every location' do
+    %i[path query header form cookie].each do |location|
+      _(Petstore::Client::ValueSerializer.serialize(false, location, 'boolean')).must_equal('false')
+    end
+  end
+
+  it 'converts integer to string for every location' do
+    %i[path query header form cookie].each do |location|
+      _(Petstore::Client::ValueSerializer.serialize(42, location, 'integer')).must_equal('42')
+    end
+  end
+
+  it 'converts true to the text true for every location' do
+    %i[path query header form cookie].each do |location|
+      _(Petstore::Client::ValueSerializer.serialize(true, location, 'boolean')).must_equal('true')
+    end
   end
 end

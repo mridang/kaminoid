@@ -741,6 +741,12 @@ impl StoreApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.base.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.base = self.base.with_call_hook(hook);
@@ -760,6 +766,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-audit`
     pub async fn audit_shelves(
         &self,
         options: Option<&AuditShelvesOptions>,
@@ -785,6 +793,8 @@ impl StoreApi {
     /// Audit the shelves, answering with the slots or with a task that was accepted, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-audit`
     pub async fn audit_shelves_with_http_info(
         &self,
         options: Option<&AuditShelvesOptions>,
@@ -802,6 +812,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-audit`
     pub async fn audit_shelves_as_request(
         &self,
         options: Option<&AuditShelvesOptions>,
@@ -815,6 +827,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-audit`
     pub async fn audit_shelves_with_streaming_response(
         &self,
         options: Option<&AuditShelvesOptions>,
@@ -903,6 +917,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/audits`
     pub async fn auditr153(&self, options: Option<&Auditr153Options>) -> Result<(), crate::Error> {
         let result = self.auditr153_with_http_info(options).await?;
         let _ = result;
@@ -912,6 +928,8 @@ impl StoreApi {
     /// Checks the ticket audit log, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/audits`
     pub async fn auditr153_with_http_info(
         &self,
         options: Option<&Auditr153Options>,
@@ -929,6 +947,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/audits`
     pub async fn auditr153_as_request(
         &self,
         options: Option<&Auditr153Options>,
@@ -998,6 +1018,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-count`
     pub async fn count_shelves(
         &self,
         options: Option<&CountShelvesOptions>,
@@ -1023,6 +1045,8 @@ impl StoreApi {
     /// Count the shelves, answering with the counts or with a task that was accepted, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-count`
     pub async fn count_shelves_with_http_info(
         &self,
         options: Option<&CountShelvesOptions>,
@@ -1040,6 +1064,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-count`
     pub async fn count_shelves_as_request(
         &self,
         options: Option<&CountShelvesOptions>,
@@ -1053,6 +1079,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-count`
     pub async fn count_shelves_with_streaming_response(
         &self,
         options: Option<&CountShelvesOptions>,
@@ -1142,6 +1170,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Extensions: x-fern-retries={"disabled":true}
+    ///
+    /// `POST /store/account`
     pub async fn create_account(
         &self,
         account: Account,
@@ -1169,6 +1199,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Extensions: x-fern-retries={"disabled":true}
+    ///
+    /// `POST /store/account`
     pub async fn create_account_with_http_info(
         &self,
         account: Account,
@@ -1188,6 +1220,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Extensions: x-fern-retries={"disabled":true}
+    ///
+    /// `POST /store/account`
     pub async fn create_account_as_request(
         &self,
         account: Account,
@@ -1203,6 +1237,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Extensions: x-fern-retries={"disabled":true}
+    ///
+    /// `POST /store/account`
     pub async fn create_account_with_streaming_response(
         &self,
         account: Account,
@@ -1285,6 +1321,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `DELETE /store/order/{orderId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -1304,6 +1342,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `DELETE /store/order/{orderId}`
     pub async fn delete_order_with_http_info(
         &self,
         order_id: i64,
@@ -1323,6 +1363,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `DELETE /store/order/{orderId}`
     pub async fn delete_order_as_request(
         &self,
         order_id: i64,
@@ -1444,6 +1486,8 @@ impl StoreApi {
     /// * `stream_options`: the stream settings, or `None` for the defaults.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/lines`
     pub async fn export_order_lines_stream(
         &self,
         options: Option<&ExportOrderLinesOptions>,
@@ -1459,6 +1503,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/lines`
     pub async fn export_order_lines_stream_as_request(
         &self,
         options: Option<&ExportOrderLinesOptions>,
@@ -1541,6 +1587,8 @@ impl StoreApi {
     /// * `stream_options`: the stream settings, or `None` for the defaults.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/parts`
     pub async fn export_order_parts_stream(
         &self,
         options: Option<&ExportOrderPartsOptions>,
@@ -1556,6 +1604,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/parts`
     pub async fn export_order_parts_stream_as_request(
         &self,
         options: Option<&ExportOrderPartsOptions>,
@@ -1638,6 +1688,8 @@ impl StoreApi {
     /// * `stream_options`: the stream settings, or `None` for the defaults.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/export`
     pub async fn export_orders_stream(
         &self,
         options: Option<&ExportOrdersOptions>,
@@ -1653,6 +1705,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/export`
     pub async fn export_orders_stream_as_request(
         &self,
         options: Option<&ExportOrdersOptions>,
@@ -1735,6 +1789,8 @@ impl StoreApi {
     /// * `stream_options`: the stream settings, or `None` for the defaults.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/sequence`
     pub async fn export_orders_sequence_stream(
         &self,
         options: Option<&ExportOrdersSequenceOptions>,
@@ -1752,6 +1808,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/sequence`
     pub async fn export_orders_sequence_stream_as_request(
         &self,
         options: Option<&ExportOrdersSequenceOptions>,
@@ -1828,6 +1886,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-export`
     pub async fn export_shelves(
         &self,
         options: Option<&ExportShelvesOptions>,
@@ -1853,6 +1913,8 @@ impl StoreApi {
     /// Export the shelves, answering with the file or with the receipt of an export that was accepted, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-export`
     pub async fn export_shelves_with_http_info(
         &self,
         options: Option<&ExportShelvesOptions>,
@@ -1870,6 +1932,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-export`
     pub async fn export_shelves_as_request(
         &self,
         options: Option<&ExportShelvesOptions>,
@@ -1883,6 +1947,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-export`
     pub async fn export_shelves_with_streaming_response(
         &self,
         options: Option<&ExportShelvesOptions>,
@@ -1969,6 +2035,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     pub async fn follow_orders(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -1994,6 +2062,8 @@ impl StoreApi {
     /// Returns the latest order change, or streams the changes as server-sent events, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     pub async fn follow_orders_with_http_info(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -2011,6 +2081,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     pub async fn follow_orders_as_request(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -2024,6 +2096,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     pub async fn follow_orders_with_streaming_response(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -2104,6 +2178,8 @@ impl StoreApi {
     /// * `stream_options`: the stream settings, or `None` for the defaults.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     pub async fn follow_orders_stream(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -2121,6 +2197,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     pub async fn follow_orders_stream_as_request(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -2200,6 +2278,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBearer and apiKeyHeader
+    ///
+    /// `GET /store/audit`
     pub async fn get_audit_trail(
         &self,
         options: Option<&GetAuditTrailOptions>,
@@ -2226,6 +2306,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBearer and apiKeyHeader
+    ///
+    /// `GET /store/audit`
     pub async fn get_audit_trail_with_http_info(
         &self,
         options: Option<&GetAuditTrailOptions>,
@@ -2244,6 +2326,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBearer and apiKeyHeader
+    ///
+    /// `GET /store/audit`
     pub async fn get_audit_trail_as_request(
         &self,
         options: Option<&GetAuditTrailOptions>,
@@ -2258,6 +2342,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBearer and apiKeyHeader
+    ///
+    /// `GET /store/audit`
     pub async fn get_audit_trail_with_streaming_response(
         &self,
         options: Option<&GetAuditTrailOptions>,
@@ -2336,6 +2422,8 @@ impl StoreApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/by-swatch/{pathSwatch}`
     pub async fn get_by_swatch(
         &self,
         path_swatch: Swatch,
@@ -2364,6 +2452,8 @@ impl StoreApi {
     /// Echoes a swatch supplied via path, query and header parameters, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/by-swatch/{pathSwatch}`
     pub async fn get_by_swatch_with_http_info(
         &self,
         path_swatch: Swatch,
@@ -2382,6 +2472,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/by-swatch/{pathSwatch}`
     pub async fn get_by_swatch_as_request(
         &self,
         path_swatch: Swatch,
@@ -2396,6 +2488,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/by-swatch/{pathSwatch}`
     pub async fn get_by_swatch_with_streaming_response(
         &self,
         path_swatch: Swatch,
@@ -2542,6 +2636,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/defaults`
     pub async fn get_defaults(
         &self,
         options: Option<&GetDefaultsOptions>,
@@ -2567,6 +2663,8 @@ impl StoreApi {
     /// Returns a model exercising schema defaults on deserialize, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/defaults`
     pub async fn get_defaults_with_http_info(
         &self,
         options: Option<&GetDefaultsOptions>,
@@ -2584,6 +2682,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/defaults`
     pub async fn get_defaults_as_request(
         &self,
         options: Option<&GetDefaultsOptions>,
@@ -2597,6 +2697,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/defaults`
     pub async fn get_defaults_with_streaming_response(
         &self,
         options: Option<&GetDefaultsOptions>,
@@ -2671,6 +2773,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/department`
     pub async fn get_department(
         &self,
         options: Option<&GetDepartmentOptions>,
@@ -2696,6 +2800,8 @@ impl StoreApi {
     /// Returns a department (mutual-recursion codegen fixture), with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/department`
     pub async fn get_department_with_http_info(
         &self,
         options: Option<&GetDepartmentOptions>,
@@ -2713,6 +2819,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/department`
     pub async fn get_department_as_request(
         &self,
         options: Option<&GetDepartmentOptions>,
@@ -2726,6 +2834,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/department`
     pub async fn get_department_with_streaming_response(
         &self,
         options: Option<&GetDepartmentOptions>,
@@ -2800,6 +2910,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/grouped-categories`
     pub async fn get_grouped_categories(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
@@ -2825,6 +2937,8 @@ impl StoreApi {
     /// Returns categories grouped into an array of string-keyed maps, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/grouped-categories`
     pub async fn get_grouped_categories_with_http_info(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
@@ -2842,6 +2956,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/grouped-categories`
     pub async fn get_grouped_categories_as_request(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
@@ -2855,6 +2971,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/grouped-categories`
     pub async fn get_grouped_categories_with_streaming_response(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
@@ -2934,6 +3052,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/inventory`
     pub async fn get_inventory(
         &self,
         options: Option<&GetInventoryOptions>,
@@ -2959,6 +3079,8 @@ impl StoreApi {
     /// Returns pet inventories by status, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/inventory`
     pub async fn get_inventory_with_http_info(
         &self,
         options: Option<&GetInventoryOptions>,
@@ -2976,6 +3098,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/inventory`
     pub async fn get_inventory_as_request(
         &self,
         options: Option<&GetInventoryOptions>,
@@ -2989,6 +3113,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/inventory`
     pub async fn get_inventory_with_streaming_response(
         &self,
         options: Option<&GetInventoryOptions>,
@@ -3068,6 +3194,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/ledgers/{accountId}/{path}`
     pub async fn get_ledger_entry(
         &self,
         account_id: String,
@@ -3098,6 +3226,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/ledgers/{accountId}/{path}`
     pub async fn get_ledger_entry_with_http_info(
         &self,
         account_id: String,
@@ -3118,6 +3248,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/ledgers/{accountId}/{path}`
     pub async fn get_ledger_entry_as_request(
         &self,
         account_id: String,
@@ -3134,6 +3266,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/ledgers/{accountId}/{path}`
     pub async fn get_ledger_entry_with_streaming_response(
         &self,
         account_id: String,
@@ -3294,6 +3428,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/matrix`
     pub async fn get_matrix(
         &self,
         options: Option<&GetMatrixOptions>,
@@ -3319,6 +3455,8 @@ impl StoreApi {
     /// Returns a matrix as an array of integer arrays, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/matrix`
     pub async fn get_matrix_with_http_info(
         &self,
         options: Option<&GetMatrixOptions>,
@@ -3336,6 +3474,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/matrix`
     pub async fn get_matrix_as_request(
         &self,
         options: Option<&GetMatrixOptions>,
@@ -3349,6 +3489,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/matrix`
     pub async fn get_matrix_with_streaming_response(
         &self,
         options: Option<&GetMatrixOptions>,
@@ -3425,6 +3567,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/memos/{memoId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -3471,6 +3615,8 @@ impl StoreApi {
     /// Reads a memo from the server its path declares, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/memos/{memoId}`
     pub async fn get_memo_with_http_info(
         &self,
         memo_id: String,
@@ -3490,6 +3636,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/memos/{memoId}`
     pub async fn get_memo_as_request(
         &self,
         memo_id: String,
@@ -3505,6 +3653,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/memos/{memoId}`
     pub async fn get_memo_with_streaming_response(
         &self,
         memo_id: String,
@@ -3637,6 +3787,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amount`
     pub async fn get_native_amount(
         &self,
         options: Option<&GetNativeAmountOptions>,
@@ -3662,6 +3814,8 @@ impl StoreApi {
     /// Reads one exact decimal as the whole response body, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amount`
     pub async fn get_native_amount_with_http_info(
         &self,
         options: Option<&GetNativeAmountOptions>,
@@ -3679,6 +3833,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amount`
     pub async fn get_native_amount_as_request(
         &self,
         options: Option<&GetNativeAmountOptions>,
@@ -3692,6 +3848,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amount`
     pub async fn get_native_amount_with_streaming_response(
         &self,
         options: Option<&GetNativeAmountOptions>,
@@ -3766,6 +3924,8 @@ impl StoreApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values`
     pub async fn get_native_values(
         &self,
         options: Option<&GetNativeValuesOptions>,
@@ -3791,6 +3951,8 @@ impl StoreApi {
     /// Reads values of the formats the SDKs type natively, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values`
     pub async fn get_native_values_with_http_info(
         &self,
         options: Option<&GetNativeValuesOptions>,
@@ -3808,6 +3970,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values`
     pub async fn get_native_values_as_request(
         &self,
         options: Option<&GetNativeValuesOptions>,
@@ -3821,6 +3985,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values`
     pub async fn get_native_values_with_streaming_response(
         &self,
         options: Option<&GetNativeValuesOptions>,
@@ -4038,6 +4204,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/order/{orderId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -4072,6 +4240,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/order/{orderId}`
     pub async fn get_order_by_id_with_http_info(
         &self,
         order_id: i64,
@@ -4091,6 +4261,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/order/{orderId}`
     pub async fn get_order_by_id_as_request(
         &self,
         order_id: i64,
@@ -4106,6 +4278,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/order/{orderId}`
     pub async fn get_order_by_id_with_streaming_response(
         &self,
         order_id: i64,
@@ -4226,6 +4400,8 @@ impl StoreApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/order/by-tracking/{trackingId}`
     pub async fn get_order_by_tracking_id(
         &self,
         tracking_id: uuid::Uuid,
@@ -4255,6 +4431,8 @@ impl StoreApi {
     /// Find purchase order by tracking id, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/order/by-tracking/{trackingId}`
     pub async fn get_order_by_tracking_id_with_http_info(
         &self,
         tracking_id: uuid::Uuid,
@@ -4273,6 +4451,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/order/by-tracking/{trackingId}`
     pub async fn get_order_by_tracking_id_as_request(
         &self,
         tracking_id: uuid::Uuid,
@@ -4287,6 +4467,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/order/by-tracking/{trackingId}`
     pub async fn get_order_by_tracking_id_with_streaming_response(
         &self,
         tracking_id: uuid::Uuid,
@@ -4448,6 +4630,8 @@ impl StoreApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/stock-item`
     pub async fn get_stock_item(
         &self,
         options: Option<&GetStockItemOptions>,
@@ -4473,6 +4657,8 @@ impl StoreApi {
     /// Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/stock-item`
     pub async fn get_stock_item_with_http_info(
         &self,
         options: Option<&GetStockItemOptions>,
@@ -4490,6 +4676,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/stock-item`
     pub async fn get_stock_item_as_request(
         &self,
         options: Option<&GetStockItemOptions>,
@@ -4503,6 +4691,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/stock-item`
     pub async fn get_stock_item_with_streaming_response(
         &self,
         options: Option<&GetStockItemOptions>,
@@ -4601,6 +4791,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch`
     pub async fn get_swatch(
         &self,
         options: Option<&GetSwatchOptions>,
@@ -4626,6 +4818,8 @@ impl StoreApi {
     /// Returns a bare enum (value-type response codegen fixture), with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch`
     pub async fn get_swatch_with_http_info(
         &self,
         options: Option<&GetSwatchOptions>,
@@ -4643,6 +4837,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch`
     pub async fn get_swatch_as_request(
         &self,
         options: Option<&GetSwatchOptions>,
@@ -4656,6 +4852,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch`
     pub async fn get_swatch_with_streaming_response(
         &self,
         options: Option<&GetSwatchOptions>,
@@ -4730,6 +4928,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch-groups`
     pub async fn get_swatch_groups(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
@@ -4755,6 +4955,8 @@ impl StoreApi {
     /// Returns swatches grouped as an array of string-keyed enum maps, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch-groups`
     pub async fn get_swatch_groups_with_http_info(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
@@ -4772,6 +4974,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch-groups`
     pub async fn get_swatch_groups_as_request(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
@@ -4785,6 +4989,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch-groups`
     pub async fn get_swatch_groups_with_streaming_response(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
@@ -4862,6 +5068,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/timestamp-groups`
     pub async fn get_timestamp_groups(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
@@ -4888,6 +5096,8 @@ impl StoreApi {
     /// Returns timestamps grouped as an array of string-keyed maps, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/timestamp-groups`
     pub async fn get_timestamp_groups_with_http_info(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
@@ -4908,6 +5118,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/timestamp-groups`
     pub async fn get_timestamp_groups_as_request(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
@@ -4921,6 +5133,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/timestamp-groups`
     pub async fn get_timestamp_groups_with_streaming_response(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
@@ -4996,6 +5210,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tree`
     pub async fn get_tree(
         &self,
         options: Option<&GetTreeOptions>,
@@ -5021,6 +5237,8 @@ impl StoreApi {
     /// Returns a self-referential tree (recursive-type codegen fixture), with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tree`
     pub async fn get_tree_with_http_info(
         &self,
         options: Option<&GetTreeOptions>,
@@ -5038,6 +5256,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tree`
     pub async fn get_tree_as_request(
         &self,
         options: Option<&GetTreeOptions>,
@@ -5051,6 +5271,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tree`
     pub async fn get_tree_with_streaming_response(
         &self,
         options: Option<&GetTreeOptions>,
@@ -5126,6 +5348,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     ///
+    /// `GET /store/workspaces/{quote}`
+    ///
     /// Response 200 example: Example
     /// ```json
     /// {"accept":"*/*"}
@@ -5156,6 +5380,8 @@ impl StoreApi {
     /// Reads a workspace, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/workspaces/{quote}`
     pub async fn get_workspace_with_http_info(
         &self,
         quote: String,
@@ -5174,6 +5400,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/workspaces/{quote}`
     pub async fn get_workspace_as_request(
         &self,
         quote: String,
@@ -5188,6 +5416,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/workspaces/{quote}`
     pub async fn get_workspace_with_streaming_response(
         &self,
         quote: String,
@@ -5316,6 +5546,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `HEAD /store/memos/{memoId}/revisions`
     /// ### `memo_id` — Example
     ///
     /// ```json
@@ -5334,6 +5566,8 @@ impl StoreApi {
     /// Checks that a memo exists with a HEAD request, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `HEAD /store/memos/{memoId}/revisions`
     pub async fn head_memo_with_http_info(
         &self,
         memo_id: String,
@@ -5352,6 +5586,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `HEAD /store/memos/{memoId}/revisions`
     pub async fn head_memo_as_request(
         &self,
         memo_id: String,
@@ -5452,6 +5688,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amounts`
     pub async fn list_native_amounts(
         &self,
         options: Option<&ListNativeAmountsOptions>,
@@ -5477,6 +5715,8 @@ impl StoreApi {
     /// Reads a list of exact decimals as the whole response body, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amounts`
     pub async fn list_native_amounts_with_http_info(
         &self,
         options: Option<&ListNativeAmountsOptions>,
@@ -5494,6 +5734,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amounts`
     pub async fn list_native_amounts_as_request(
         &self,
         options: Option<&ListNativeAmountsOptions>,
@@ -5507,6 +5749,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amounts`
     pub async fn list_native_amounts_with_streaming_response(
         &self,
         options: Option<&ListNativeAmountsOptions>,
@@ -5582,6 +5826,8 @@ impl StoreApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/account/lookup`
     pub async fn lookup_account(
         &self,
         options: Option<&LookupAccountOptions>,
@@ -5607,6 +5853,8 @@ impl StoreApi {
     /// Looks an account up by a password-formatted query and header value, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/account/lookup`
     pub async fn lookup_account_with_http_info(
         &self,
         options: Option<&LookupAccountOptions>,
@@ -5624,6 +5872,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/account/lookup`
     pub async fn lookup_account_as_request(
         &self,
         options: Option<&LookupAccountOptions>,
@@ -5637,6 +5887,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/account/lookup`
     pub async fn lookup_account_with_streaming_response(
         &self,
         options: Option<&LookupAccountOptions>,
@@ -5772,6 +6024,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `OPTIONS /store/memos/{memoId}/revisions`
     /// ### `memo_id` — Example
     ///
     /// ```json
@@ -5790,6 +6044,8 @@ impl StoreApi {
     /// Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `OPTIONS /store/memos/{memoId}/revisions`
     pub async fn options_memo_with_http_info(
         &self,
         memo_id: String,
@@ -5808,6 +6064,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `OPTIONS /store/memos/{memoId}/revisions`
     pub async fn options_memo_as_request(
         &self,
         memo_id: String,
@@ -5911,6 +6169,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `PATCH /store/memos/{memoId}/revisions`
     /// ### `memo_id` — Example
     ///
     /// ```json
@@ -5962,6 +6222,8 @@ impl StoreApi {
     /// Changes a memo with a PATCH request, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `PATCH /store/memos/{memoId}/revisions`
     pub async fn patch_memo_with_http_info(
         &self,
         memo_id: String,
@@ -5981,6 +6243,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `PATCH /store/memos/{memoId}/revisions`
     pub async fn patch_memo_as_request(
         &self,
         memo_id: String,
@@ -5996,6 +6260,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `PATCH /store/memos/{memoId}/revisions`
     pub async fn patch_memo_with_streaming_response(
         &self,
         memo_id: String,
@@ -6103,6 +6369,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/order`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -6134,6 +6402,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/order`
     pub async fn place_order_with_http_info(
         &self,
         order: Option<Order>,
@@ -6153,6 +6423,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/order`
     pub async fn place_order_as_request(
         &self,
         order: Option<Order>,
@@ -6168,6 +6440,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/order`
     pub async fn place_order_with_streaming_response(
         &self,
         order: Option<Order>,
@@ -6266,6 +6540,8 @@ impl StoreApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/shelf-plan`
     pub async fn plan_shelves(
         &self,
         options: Option<&PlanShelvesOptions>,
@@ -6291,6 +6567,8 @@ impl StoreApi {
     /// Plan the shelves, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/shelf-plan`
     pub async fn plan_shelves_with_http_info(
         &self,
         options: Option<&PlanShelvesOptions>,
@@ -6308,6 +6586,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/shelf-plan`
     pub async fn plan_shelves_as_request(
         &self,
         options: Option<&PlanShelvesOptions>,
@@ -6321,6 +6601,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/shelf-plan`
     pub async fn plan_shelves_with_streaming_response(
         &self,
         options: Option<&PlanShelvesOptions>,
@@ -6420,6 +6702,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/reservation`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -6449,6 +6733,8 @@ impl StoreApi {
     /// Reserve stock, answering with the existing or a new reservation, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/reservation`
     pub async fn reserve_stock_with_http_info(
         &self,
         options: Option<&ReserveStockOptions>,
@@ -6466,6 +6752,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/reservation`
     pub async fn reserve_stock_as_request(
         &self,
         options: Option<&ReserveStockOptions>,
@@ -6479,6 +6767,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/reservation`
     pub async fn reserve_stock_with_streaming_response(
         &self,
         options: Option<&ReserveStockOptions>,
@@ -6575,6 +6865,8 @@ impl StoreApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/search`
     pub async fn search_store(
         &self,
         options: Option<&SearchStoreOptions>,
@@ -6600,6 +6892,8 @@ impl StoreApi {
     /// Searches the store; exercises content-encoded, Set and time-of-day parameters, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/search`
     pub async fn search_store_with_http_info(
         &self,
         options: Option<&SearchStoreOptions>,
@@ -6617,6 +6911,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/search`
     pub async fn search_store_as_request(
         &self,
         options: Option<&SearchStoreOptions>,
@@ -6630,6 +6926,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/search`
     pub async fn search_store_with_streaming_response(
         &self,
         options: Option<&SearchStoreOptions>,
@@ -6757,6 +7055,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/allowance`
     pub async fn submit_allowance(
         &self,
         allowance: Allowance,
@@ -6773,6 +7073,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/allowance`
     pub async fn submit_allowance_with_http_info(
         &self,
         allowance: Allowance,
@@ -6792,6 +7094,8 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/allowance`
     pub async fn submit_allowance_as_request(
         &self,
         allowance: Allowance,
@@ -6868,6 +7172,8 @@ impl StoreApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -6908,6 +7214,8 @@ impl StoreApi {
     /// Submits a support ticket, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets`
     pub async fn submit_ticket_with_http_info(
         &self,
         submit_ticket: SubmitTicket,
@@ -6926,6 +7234,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets`
     pub async fn submit_ticket_as_request(
         &self,
         submit_ticket: SubmitTicket,
@@ -6940,6 +7250,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets`
     pub async fn submit_ticket_with_streaming_response(
         &self,
         submit_ticket: SubmitTicket,
@@ -7069,6 +7381,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets/resubmissions`
     pub async fn submit_ticket_0(
         &self,
         options: Option<&SubmitTicket0Options>,
@@ -7081,6 +7395,8 @@ impl StoreApi {
     /// Submits the last ticket again, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets/resubmissions`
     pub async fn submit_ticket_0_with_http_info(
         &self,
         options: Option<&SubmitTicket0Options>,
@@ -7098,6 +7414,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets/resubmissions`
     pub async fn submit_ticket_0_as_request(
         &self,
         options: Option<&SubmitTicket0Options>,
@@ -7167,6 +7485,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/settings/{ticketCode}`
     pub async fn tickets_settings(
         &self,
         ticket_code: String,
@@ -7195,6 +7515,8 @@ impl StoreApi {
     /// Reads the settings of a ticket, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/settings/{ticketCode}`
     pub async fn tickets_settings_with_http_info(
         &self,
         ticket_code: String,
@@ -7213,6 +7535,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/settings/{ticketCode}`
     pub async fn tickets_settings_as_request(
         &self,
         ticket_code: String,
@@ -7227,6 +7551,8 @@ impl StoreApi {
     /// as a stream.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/settings/{ticketCode}`
     pub async fn tickets_settings_with_streaming_response(
         &self,
         ticket_code: String,
@@ -7330,6 +7656,8 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
+    ///
+    /// `TRACE /store/memos/{memoId}/revisions`
     /// ### `memo_id` — Example
     ///
     /// ```json
@@ -7348,6 +7676,8 @@ impl StoreApi {
     /// Echoes a memo request with a TRACE request, with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `TRACE /store/memos/{memoId}/revisions`
     pub async fn trace_memo_with_http_info(
         &self,
         memo_id: String,
@@ -7366,6 +7696,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `TRACE /store/memos/{memoId}/revisions`
     pub async fn trace_memo_as_request(
         &self,
         memo_id: String,
@@ -7472,6 +7804,8 @@ impl StoreApi {
     /// * `stream_options`: the stream settings, or `None` for the defaults.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/notices`
     pub async fn watch_notices_stream(
         &self,
         options: Option<&WatchNoticesOptions>,
@@ -7487,6 +7821,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/notices`
     pub async fn watch_notices_stream_as_request(
         &self,
         options: Option<&WatchNoticesOptions>,
@@ -7570,6 +7906,8 @@ impl StoreApi {
     /// * `stream_options`: the stream settings, or `None` for the defaults.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/envelopes`
     pub async fn watch_order_envelopes_stream(
         &self,
         options: Option<&WatchOrderEnvelopesOptions>,
@@ -7587,6 +7925,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/envelopes`
     pub async fn watch_order_envelopes_stream_as_request(
         &self,
         options: Option<&WatchOrderEnvelopesOptions>,
@@ -7670,6 +8010,8 @@ impl StoreApi {
     /// * `stream_options`: the stream settings, or `None` for the defaults.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/events`
     pub async fn watch_orders_stream(
         &self,
         options: Option<&WatchOrdersOptions>,
@@ -7685,6 +8027,8 @@ impl StoreApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/events`
     pub async fn watch_orders_stream_as_request(
         &self,
         options: Option<&WatchOrdersOptions>,
@@ -7791,6 +8135,8 @@ pub trait StoreApiTrait {
     /// The `audit_shelves` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-audit`
     fn audit_shelves(
         &self,
         options: Option<&AuditShelvesOptions>,
@@ -7798,6 +8144,8 @@ pub trait StoreApiTrait {
     /// The `audit_shelves` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-audit`
     fn audit_shelves_with_http_info(
         &self,
         options: Option<&AuditShelvesOptions>,
@@ -7805,6 +8153,8 @@ pub trait StoreApiTrait {
     /// The request of the `audit_shelves` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-audit`
     fn audit_shelves_as_request(
         &self,
         options: Option<&AuditShelvesOptions>,
@@ -7812,6 +8162,8 @@ pub trait StoreApiTrait {
     /// The `audit_shelves` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-audit`
     fn audit_shelves_with_streaming_response(
         &self,
         options: Option<&AuditShelvesOptions>,
@@ -7819,6 +8171,8 @@ pub trait StoreApiTrait {
     /// The `auditr153` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/audits`
     fn auditr153(
         &self,
         options: Option<&Auditr153Options>,
@@ -7826,6 +8180,8 @@ pub trait StoreApiTrait {
     /// The `auditr153` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/audits`
     fn auditr153_with_http_info(
         &self,
         options: Option<&Auditr153Options>,
@@ -7833,6 +8189,8 @@ pub trait StoreApiTrait {
     /// The request of the `auditr153` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/audits`
     fn auditr153_as_request(
         &self,
         options: Option<&Auditr153Options>,
@@ -7840,6 +8198,8 @@ pub trait StoreApiTrait {
     /// The `count_shelves` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-count`
     fn count_shelves(
         &self,
         options: Option<&CountShelvesOptions>,
@@ -7847,6 +8207,8 @@ pub trait StoreApiTrait {
     /// The `count_shelves` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-count`
     fn count_shelves_with_http_info(
         &self,
         options: Option<&CountShelvesOptions>,
@@ -7854,6 +8216,8 @@ pub trait StoreApiTrait {
     /// The request of the `count_shelves` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-count`
     fn count_shelves_as_request(
         &self,
         options: Option<&CountShelvesOptions>,
@@ -7861,6 +8225,8 @@ pub trait StoreApiTrait {
     /// The `count_shelves` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-count`
     fn count_shelves_with_streaming_response(
         &self,
         options: Option<&CountShelvesOptions>,
@@ -7869,6 +8235,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Extensions: x-fern-retries={"disabled":true}
+    ///
+    /// `POST /store/account`
     fn create_account(
         &self,
         account: Account,
@@ -7878,6 +8246,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Extensions: x-fern-retries={"disabled":true}
+    ///
+    /// `POST /store/account`
     fn create_account_with_http_info(
         &self,
         account: Account,
@@ -7887,6 +8257,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Extensions: x-fern-retries={"disabled":true}
+    ///
+    /// `POST /store/account`
     fn create_account_as_request(
         &self,
         account: Account,
@@ -7896,6 +8268,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Extensions: x-fern-retries={"disabled":true}
+    ///
+    /// `POST /store/account`
     fn create_account_with_streaming_response(
         &self,
         account: Account,
@@ -7905,6 +8279,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `DELETE /store/order/{orderId}`
     fn delete_order(
         &self,
         order_id: i64,
@@ -7914,6 +8290,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `DELETE /store/order/{orderId}`
     fn delete_order_with_http_info(
         &self,
         order_id: i64,
@@ -7923,6 +8301,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `DELETE /store/order/{orderId}`
     fn delete_order_as_request(
         &self,
         order_id: i64,
@@ -7931,6 +8311,8 @@ pub trait StoreApiTrait {
     /// The `export_order_lines` operation as a stream; it has no buffered form.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/lines`
     fn export_order_lines_stream(
         &self,
         options: Option<&ExportOrderLinesOptions>,
@@ -7940,6 +8322,8 @@ pub trait StoreApiTrait {
     /// The request of the `export_order_lines` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/lines`
     fn export_order_lines_stream_as_request(
         &self,
         options: Option<&ExportOrderLinesOptions>,
@@ -7949,6 +8333,8 @@ pub trait StoreApiTrait {
     /// The `export_order_parts` operation as a stream; it has no buffered form.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/parts`
     fn export_order_parts_stream(
         &self,
         options: Option<&ExportOrderPartsOptions>,
@@ -7958,6 +8344,8 @@ pub trait StoreApiTrait {
     /// The request of the `export_order_parts` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/parts`
     fn export_order_parts_stream_as_request(
         &self,
         options: Option<&ExportOrderPartsOptions>,
@@ -7967,6 +8355,8 @@ pub trait StoreApiTrait {
     /// The `export_orders` operation as a stream; it has no buffered form.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/export`
     fn export_orders_stream(
         &self,
         options: Option<&ExportOrdersOptions>,
@@ -7976,6 +8366,8 @@ pub trait StoreApiTrait {
     /// The request of the `export_orders` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/export`
     fn export_orders_stream_as_request(
         &self,
         options: Option<&ExportOrdersOptions>,
@@ -7985,6 +8377,8 @@ pub trait StoreApiTrait {
     /// The `export_orders_sequence` operation as a stream; it has no buffered form.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/sequence`
     fn export_orders_sequence_stream(
         &self,
         options: Option<&ExportOrdersSequenceOptions>,
@@ -7994,6 +8388,8 @@ pub trait StoreApiTrait {
     /// The request of the `export_orders_sequence` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/sequence`
     fn export_orders_sequence_stream_as_request(
         &self,
         options: Option<&ExportOrdersSequenceOptions>,
@@ -8003,6 +8399,8 @@ pub trait StoreApiTrait {
     /// The `export_shelves` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-export`
     fn export_shelves(
         &self,
         options: Option<&ExportShelvesOptions>,
@@ -8010,6 +8408,8 @@ pub trait StoreApiTrait {
     /// The `export_shelves` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-export`
     fn export_shelves_with_http_info(
         &self,
         options: Option<&ExportShelvesOptions>,
@@ -8017,6 +8417,8 @@ pub trait StoreApiTrait {
     /// The request of the `export_shelves` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-export`
     fn export_shelves_as_request(
         &self,
         options: Option<&ExportShelvesOptions>,
@@ -8024,6 +8426,8 @@ pub trait StoreApiTrait {
     /// The `export_shelves` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/shelf-export`
     fn export_shelves_with_streaming_response(
         &self,
         options: Option<&ExportShelvesOptions>,
@@ -8031,6 +8435,8 @@ pub trait StoreApiTrait {
     /// The `follow_orders` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     fn follow_orders(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -8038,6 +8444,8 @@ pub trait StoreApiTrait {
     /// The `follow_orders` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     fn follow_orders_with_http_info(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -8045,6 +8453,8 @@ pub trait StoreApiTrait {
     /// The request of the `follow_orders` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     fn follow_orders_as_request(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -8052,6 +8462,8 @@ pub trait StoreApiTrait {
     /// The `follow_orders` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     fn follow_orders_with_streaming_response(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -8059,6 +8471,8 @@ pub trait StoreApiTrait {
     /// The `follow_orders` operation as a stream; it has no buffered form.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     fn follow_orders_stream(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -8068,6 +8482,8 @@ pub trait StoreApiTrait {
     /// The request of the `follow_orders` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/feed`
     fn follow_orders_stream_as_request(
         &self,
         options: Option<&FollowOrdersOptions>,
@@ -8078,6 +8494,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBearer and apiKeyHeader
+    ///
+    /// `GET /store/audit`
     fn get_audit_trail(
         &self,
         options: Option<&GetAuditTrailOptions>,
@@ -8086,6 +8504,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBearer and apiKeyHeader
+    ///
+    /// `GET /store/audit`
     fn get_audit_trail_with_http_info(
         &self,
         options: Option<&GetAuditTrailOptions>,
@@ -8094,6 +8514,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBearer and apiKeyHeader
+    ///
+    /// `GET /store/audit`
     fn get_audit_trail_as_request(
         &self,
         options: Option<&GetAuditTrailOptions>,
@@ -8102,6 +8524,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBearer and apiKeyHeader
+    ///
+    /// `GET /store/audit`
     fn get_audit_trail_with_streaming_response(
         &self,
         options: Option<&GetAuditTrailOptions>,
@@ -8109,6 +8533,8 @@ pub trait StoreApiTrait {
     /// The `get_by_swatch` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/by-swatch/{pathSwatch}`
     fn get_by_swatch(
         &self,
         path_swatch: Swatch,
@@ -8117,6 +8543,8 @@ pub trait StoreApiTrait {
     /// The `get_by_swatch` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/by-swatch/{pathSwatch}`
     fn get_by_swatch_with_http_info(
         &self,
         path_swatch: Swatch,
@@ -8125,6 +8553,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_by_swatch` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/by-swatch/{pathSwatch}`
     fn get_by_swatch_as_request(
         &self,
         path_swatch: Swatch,
@@ -8133,6 +8563,8 @@ pub trait StoreApiTrait {
     /// The `get_by_swatch` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/by-swatch/{pathSwatch}`
     fn get_by_swatch_with_streaming_response(
         &self,
         path_swatch: Swatch,
@@ -8141,6 +8573,8 @@ pub trait StoreApiTrait {
     /// The `get_defaults` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/defaults`
     fn get_defaults(
         &self,
         options: Option<&GetDefaultsOptions>,
@@ -8148,6 +8582,8 @@ pub trait StoreApiTrait {
     /// The `get_defaults` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/defaults`
     fn get_defaults_with_http_info(
         &self,
         options: Option<&GetDefaultsOptions>,
@@ -8155,6 +8591,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_defaults` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/defaults`
     fn get_defaults_as_request(
         &self,
         options: Option<&GetDefaultsOptions>,
@@ -8162,6 +8600,8 @@ pub trait StoreApiTrait {
     /// The `get_defaults` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/defaults`
     fn get_defaults_with_streaming_response(
         &self,
         options: Option<&GetDefaultsOptions>,
@@ -8169,6 +8609,8 @@ pub trait StoreApiTrait {
     /// The `get_department` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/department`
     fn get_department(
         &self,
         options: Option<&GetDepartmentOptions>,
@@ -8176,6 +8618,8 @@ pub trait StoreApiTrait {
     /// The `get_department` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/department`
     fn get_department_with_http_info(
         &self,
         options: Option<&GetDepartmentOptions>,
@@ -8183,6 +8627,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_department` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/department`
     fn get_department_as_request(
         &self,
         options: Option<&GetDepartmentOptions>,
@@ -8190,6 +8636,8 @@ pub trait StoreApiTrait {
     /// The `get_department` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/department`
     fn get_department_with_streaming_response(
         &self,
         options: Option<&GetDepartmentOptions>,
@@ -8197,6 +8645,8 @@ pub trait StoreApiTrait {
     /// The `get_grouped_categories` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/grouped-categories`
     fn get_grouped_categories(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
@@ -8204,6 +8654,8 @@ pub trait StoreApiTrait {
     /// The `get_grouped_categories` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/grouped-categories`
     fn get_grouped_categories_with_http_info(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
@@ -8213,6 +8665,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_grouped_categories` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/grouped-categories`
     fn get_grouped_categories_as_request(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
@@ -8220,6 +8674,8 @@ pub trait StoreApiTrait {
     /// The `get_grouped_categories` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/grouped-categories`
     fn get_grouped_categories_with_streaming_response(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
@@ -8227,6 +8683,8 @@ pub trait StoreApiTrait {
     /// The `get_inventory` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/inventory`
     fn get_inventory(
         &self,
         options: Option<&GetInventoryOptions>,
@@ -8234,6 +8692,8 @@ pub trait StoreApiTrait {
     /// The `get_inventory` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/inventory`
     fn get_inventory_with_http_info(
         &self,
         options: Option<&GetInventoryOptions>,
@@ -8241,6 +8701,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_inventory` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/inventory`
     fn get_inventory_as_request(
         &self,
         options: Option<&GetInventoryOptions>,
@@ -8248,6 +8710,8 @@ pub trait StoreApiTrait {
     /// The `get_inventory` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/inventory`
     fn get_inventory_with_streaming_response(
         &self,
         options: Option<&GetInventoryOptions>,
@@ -8256,6 +8720,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/ledgers/{accountId}/{path}`
     fn get_ledger_entry(
         &self,
         account_id: String,
@@ -8266,6 +8732,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/ledgers/{accountId}/{path}`
     fn get_ledger_entry_with_http_info(
         &self,
         account_id: String,
@@ -8276,6 +8744,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/ledgers/{accountId}/{path}`
     fn get_ledger_entry_as_request(
         &self,
         account_id: String,
@@ -8286,6 +8756,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/ledgers/{accountId}/{path}`
     fn get_ledger_entry_with_streaming_response(
         &self,
         account_id: String,
@@ -8295,6 +8767,8 @@ pub trait StoreApiTrait {
     /// The `get_matrix` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/matrix`
     fn get_matrix(
         &self,
         options: Option<&GetMatrixOptions>,
@@ -8302,6 +8776,8 @@ pub trait StoreApiTrait {
     /// The `get_matrix` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/matrix`
     fn get_matrix_with_http_info(
         &self,
         options: Option<&GetMatrixOptions>,
@@ -8309,6 +8785,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_matrix` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/matrix`
     fn get_matrix_as_request(
         &self,
         options: Option<&GetMatrixOptions>,
@@ -8316,6 +8794,8 @@ pub trait StoreApiTrait {
     /// The `get_matrix` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/matrix`
     fn get_matrix_with_streaming_response(
         &self,
         options: Option<&GetMatrixOptions>,
@@ -8323,6 +8803,8 @@ pub trait StoreApiTrait {
     /// The `get_memo` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/memos/{memoId}`
     fn get_memo(
         &self,
         memo_id: String,
@@ -8332,6 +8814,8 @@ pub trait StoreApiTrait {
     /// The `get_memo` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/memos/{memoId}`
     fn get_memo_with_http_info(
         &self,
         memo_id: String,
@@ -8341,6 +8825,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_memo` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/memos/{memoId}`
     fn get_memo_as_request(
         &self,
         memo_id: String,
@@ -8350,6 +8836,8 @@ pub trait StoreApiTrait {
     /// The `get_memo` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/memos/{memoId}`
     fn get_memo_with_streaming_response(
         &self,
         memo_id: String,
@@ -8359,6 +8847,8 @@ pub trait StoreApiTrait {
     /// The `get_native_amount` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amount`
     fn get_native_amount(
         &self,
         options: Option<&GetNativeAmountOptions>,
@@ -8366,6 +8856,8 @@ pub trait StoreApiTrait {
     /// The `get_native_amount` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amount`
     fn get_native_amount_with_http_info(
         &self,
         options: Option<&GetNativeAmountOptions>,
@@ -8373,6 +8865,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_native_amount` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amount`
     fn get_native_amount_as_request(
         &self,
         options: Option<&GetNativeAmountOptions>,
@@ -8380,6 +8874,8 @@ pub trait StoreApiTrait {
     /// The `get_native_amount` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amount`
     fn get_native_amount_with_streaming_response(
         &self,
         options: Option<&GetNativeAmountOptions>,
@@ -8387,6 +8883,8 @@ pub trait StoreApiTrait {
     /// The `get_native_values` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values`
     fn get_native_values(
         &self,
         options: Option<&GetNativeValuesOptions>,
@@ -8394,6 +8892,8 @@ pub trait StoreApiTrait {
     /// The `get_native_values` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values`
     fn get_native_values_with_http_info(
         &self,
         options: Option<&GetNativeValuesOptions>,
@@ -8401,6 +8901,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_native_values` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values`
     fn get_native_values_as_request(
         &self,
         options: Option<&GetNativeValuesOptions>,
@@ -8408,6 +8910,8 @@ pub trait StoreApiTrait {
     /// The `get_native_values` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values`
     fn get_native_values_with_streaming_response(
         &self,
         options: Option<&GetNativeValuesOptions>,
@@ -8416,6 +8920,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/order/{orderId}`
     fn get_order_by_id(
         &self,
         order_id: i64,
@@ -8425,6 +8931,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/order/{orderId}`
     fn get_order_by_id_with_http_info(
         &self,
         order_id: i64,
@@ -8434,6 +8942,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/order/{orderId}`
     fn get_order_by_id_as_request(
         &self,
         order_id: i64,
@@ -8443,6 +8953,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /store/order/{orderId}`
     fn get_order_by_id_with_streaming_response(
         &self,
         order_id: i64,
@@ -8451,6 +8963,8 @@ pub trait StoreApiTrait {
     /// The `get_order_by_tracking_id` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/order/by-tracking/{trackingId}`
     fn get_order_by_tracking_id(
         &self,
         tracking_id: uuid::Uuid,
@@ -8459,6 +8973,8 @@ pub trait StoreApiTrait {
     /// The `get_order_by_tracking_id` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/order/by-tracking/{trackingId}`
     fn get_order_by_tracking_id_with_http_info(
         &self,
         tracking_id: uuid::Uuid,
@@ -8467,6 +8983,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_order_by_tracking_id` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/order/by-tracking/{trackingId}`
     fn get_order_by_tracking_id_as_request(
         &self,
         tracking_id: uuid::Uuid,
@@ -8475,6 +8993,8 @@ pub trait StoreApiTrait {
     /// The `get_order_by_tracking_id` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/order/by-tracking/{trackingId}`
     fn get_order_by_tracking_id_with_streaming_response(
         &self,
         tracking_id: uuid::Uuid,
@@ -8483,6 +9003,8 @@ pub trait StoreApiTrait {
     /// The `get_stock_item` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/stock-item`
     fn get_stock_item(
         &self,
         options: Option<&GetStockItemOptions>,
@@ -8490,6 +9012,8 @@ pub trait StoreApiTrait {
     /// The `get_stock_item` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/stock-item`
     fn get_stock_item_with_http_info(
         &self,
         options: Option<&GetStockItemOptions>,
@@ -8497,6 +9021,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_stock_item` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/stock-item`
     fn get_stock_item_as_request(
         &self,
         options: Option<&GetStockItemOptions>,
@@ -8504,6 +9030,8 @@ pub trait StoreApiTrait {
     /// The `get_stock_item` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/stock-item`
     fn get_stock_item_with_streaming_response(
         &self,
         options: Option<&GetStockItemOptions>,
@@ -8511,6 +9039,8 @@ pub trait StoreApiTrait {
     /// The `get_swatch` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch`
     fn get_swatch(
         &self,
         options: Option<&GetSwatchOptions>,
@@ -8518,6 +9048,8 @@ pub trait StoreApiTrait {
     /// The `get_swatch` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch`
     fn get_swatch_with_http_info(
         &self,
         options: Option<&GetSwatchOptions>,
@@ -8525,6 +9057,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_swatch` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch`
     fn get_swatch_as_request(
         &self,
         options: Option<&GetSwatchOptions>,
@@ -8532,6 +9066,8 @@ pub trait StoreApiTrait {
     /// The `get_swatch` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch`
     fn get_swatch_with_streaming_response(
         &self,
         options: Option<&GetSwatchOptions>,
@@ -8539,6 +9075,8 @@ pub trait StoreApiTrait {
     /// The `get_swatch_groups` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch-groups`
     fn get_swatch_groups(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
@@ -8546,6 +9084,8 @@ pub trait StoreApiTrait {
     /// The `get_swatch_groups` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch-groups`
     fn get_swatch_groups_with_http_info(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
@@ -8555,6 +9095,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_swatch_groups` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch-groups`
     fn get_swatch_groups_as_request(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
@@ -8562,6 +9104,8 @@ pub trait StoreApiTrait {
     /// The `get_swatch_groups` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/swatch-groups`
     fn get_swatch_groups_with_streaming_response(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
@@ -8569,6 +9113,8 @@ pub trait StoreApiTrait {
     /// The `get_timestamp_groups` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/timestamp-groups`
     fn get_timestamp_groups(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
@@ -8581,6 +9127,8 @@ pub trait StoreApiTrait {
     /// The `get_timestamp_groups` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/timestamp-groups`
     fn get_timestamp_groups_with_http_info(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
@@ -8593,6 +9141,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_timestamp_groups` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/timestamp-groups`
     fn get_timestamp_groups_as_request(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
@@ -8600,6 +9150,8 @@ pub trait StoreApiTrait {
     /// The `get_timestamp_groups` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/timestamp-groups`
     fn get_timestamp_groups_with_streaming_response(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
@@ -8607,6 +9159,8 @@ pub trait StoreApiTrait {
     /// The `get_tree` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tree`
     fn get_tree(
         &self,
         options: Option<&GetTreeOptions>,
@@ -8614,6 +9168,8 @@ pub trait StoreApiTrait {
     /// The `get_tree` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tree`
     fn get_tree_with_http_info(
         &self,
         options: Option<&GetTreeOptions>,
@@ -8621,6 +9177,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_tree` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tree`
     fn get_tree_as_request(
         &self,
         options: Option<&GetTreeOptions>,
@@ -8628,6 +9186,8 @@ pub trait StoreApiTrait {
     /// The `get_tree` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tree`
     fn get_tree_with_streaming_response(
         &self,
         options: Option<&GetTreeOptions>,
@@ -8635,6 +9195,8 @@ pub trait StoreApiTrait {
     /// The `get_workspace` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/workspaces/{quote}`
     fn get_workspace(
         &self,
         quote: String,
@@ -8643,6 +9205,8 @@ pub trait StoreApiTrait {
     /// The `get_workspace` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/workspaces/{quote}`
     fn get_workspace_with_http_info(
         &self,
         quote: String,
@@ -8651,6 +9215,8 @@ pub trait StoreApiTrait {
     /// The request of the `get_workspace` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/workspaces/{quote}`
     fn get_workspace_as_request(
         &self,
         quote: String,
@@ -8659,6 +9225,8 @@ pub trait StoreApiTrait {
     /// The `get_workspace` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/workspaces/{quote}`
     fn get_workspace_with_streaming_response(
         &self,
         quote: String,
@@ -8667,6 +9235,8 @@ pub trait StoreApiTrait {
     /// The `head_memo` operation.
     ///
     /// - Tags: store
+    ///
+    /// `HEAD /store/memos/{memoId}/revisions`
     fn head_memo(
         &self,
         memo_id: String,
@@ -8675,6 +9245,8 @@ pub trait StoreApiTrait {
     /// The `head_memo` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `HEAD /store/memos/{memoId}/revisions`
     fn head_memo_with_http_info(
         &self,
         memo_id: String,
@@ -8683,6 +9255,8 @@ pub trait StoreApiTrait {
     /// The request of the `head_memo` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `HEAD /store/memos/{memoId}/revisions`
     fn head_memo_as_request(
         &self,
         memo_id: String,
@@ -8691,6 +9265,8 @@ pub trait StoreApiTrait {
     /// The `list_native_amounts` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amounts`
     fn list_native_amounts(
         &self,
         options: Option<&ListNativeAmountsOptions>,
@@ -8698,6 +9274,8 @@ pub trait StoreApiTrait {
     /// The `list_native_amounts` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amounts`
     fn list_native_amounts_with_http_info(
         &self,
         options: Option<&ListNativeAmountsOptions>,
@@ -8705,6 +9283,8 @@ pub trait StoreApiTrait {
     /// The request of the `list_native_amounts` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amounts`
     fn list_native_amounts_as_request(
         &self,
         options: Option<&ListNativeAmountsOptions>,
@@ -8712,6 +9292,8 @@ pub trait StoreApiTrait {
     /// The `list_native_amounts` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/native-values/amounts`
     fn list_native_amounts_with_streaming_response(
         &self,
         options: Option<&ListNativeAmountsOptions>,
@@ -8719,6 +9301,8 @@ pub trait StoreApiTrait {
     /// The `lookup_account` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/account/lookup`
     fn lookup_account(
         &self,
         options: Option<&LookupAccountOptions>,
@@ -8726,6 +9310,8 @@ pub trait StoreApiTrait {
     /// The `lookup_account` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/account/lookup`
     fn lookup_account_with_http_info(
         &self,
         options: Option<&LookupAccountOptions>,
@@ -8733,6 +9319,8 @@ pub trait StoreApiTrait {
     /// The request of the `lookup_account` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/account/lookup`
     fn lookup_account_as_request(
         &self,
         options: Option<&LookupAccountOptions>,
@@ -8740,6 +9328,8 @@ pub trait StoreApiTrait {
     /// The `lookup_account` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/account/lookup`
     fn lookup_account_with_streaming_response(
         &self,
         options: Option<&LookupAccountOptions>,
@@ -8747,6 +9337,8 @@ pub trait StoreApiTrait {
     /// The `options_memo` operation.
     ///
     /// - Tags: store
+    ///
+    /// `OPTIONS /store/memos/{memoId}/revisions`
     fn options_memo(
         &self,
         memo_id: String,
@@ -8755,6 +9347,8 @@ pub trait StoreApiTrait {
     /// The `options_memo` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `OPTIONS /store/memos/{memoId}/revisions`
     fn options_memo_with_http_info(
         &self,
         memo_id: String,
@@ -8763,6 +9357,8 @@ pub trait StoreApiTrait {
     /// The request of the `options_memo` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `OPTIONS /store/memos/{memoId}/revisions`
     fn options_memo_as_request(
         &self,
         memo_id: String,
@@ -8771,6 +9367,8 @@ pub trait StoreApiTrait {
     /// The `patch_memo` operation.
     ///
     /// - Tags: store
+    ///
+    /// `PATCH /store/memos/{memoId}/revisions`
     fn patch_memo(
         &self,
         memo_id: String,
@@ -8780,6 +9378,8 @@ pub trait StoreApiTrait {
     /// The `patch_memo` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `PATCH /store/memos/{memoId}/revisions`
     fn patch_memo_with_http_info(
         &self,
         memo_id: String,
@@ -8789,6 +9389,8 @@ pub trait StoreApiTrait {
     /// The request of the `patch_memo` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `PATCH /store/memos/{memoId}/revisions`
     fn patch_memo_as_request(
         &self,
         memo_id: String,
@@ -8798,6 +9400,8 @@ pub trait StoreApiTrait {
     /// The `patch_memo` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `PATCH /store/memos/{memoId}/revisions`
     fn patch_memo_with_streaming_response(
         &self,
         memo_id: String,
@@ -8808,6 +9412,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/order`
     fn place_order(
         &self,
         order: Option<Order>,
@@ -8817,6 +9423,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/order`
     fn place_order_with_http_info(
         &self,
         order: Option<Order>,
@@ -8826,6 +9434,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/order`
     fn place_order_as_request(
         &self,
         order: Option<Order>,
@@ -8835,6 +9445,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/order`
     fn place_order_with_streaming_response(
         &self,
         order: Option<Order>,
@@ -8843,6 +9455,8 @@ pub trait StoreApiTrait {
     /// The `plan_shelves` operation.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/shelf-plan`
     fn plan_shelves(
         &self,
         options: Option<&PlanShelvesOptions>,
@@ -8850,6 +9464,8 @@ pub trait StoreApiTrait {
     /// The `plan_shelves` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/shelf-plan`
     fn plan_shelves_with_http_info(
         &self,
         options: Option<&PlanShelvesOptions>,
@@ -8857,6 +9473,8 @@ pub trait StoreApiTrait {
     /// The request of the `plan_shelves` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/shelf-plan`
     fn plan_shelves_as_request(
         &self,
         options: Option<&PlanShelvesOptions>,
@@ -8864,6 +9482,8 @@ pub trait StoreApiTrait {
     /// The `plan_shelves` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/shelf-plan`
     fn plan_shelves_with_streaming_response(
         &self,
         options: Option<&PlanShelvesOptions>,
@@ -8871,6 +9491,8 @@ pub trait StoreApiTrait {
     /// The `reserve_stock` operation.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/reservation`
     fn reserve_stock(
         &self,
         options: Option<&ReserveStockOptions>,
@@ -8878,6 +9500,8 @@ pub trait StoreApiTrait {
     /// The `reserve_stock` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/reservation`
     fn reserve_stock_with_http_info(
         &self,
         options: Option<&ReserveStockOptions>,
@@ -8885,6 +9509,8 @@ pub trait StoreApiTrait {
     /// The request of the `reserve_stock` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/reservation`
     fn reserve_stock_as_request(
         &self,
         options: Option<&ReserveStockOptions>,
@@ -8892,6 +9518,8 @@ pub trait StoreApiTrait {
     /// The `reserve_stock` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/reservation`
     fn reserve_stock_with_streaming_response(
         &self,
         options: Option<&ReserveStockOptions>,
@@ -8899,6 +9527,8 @@ pub trait StoreApiTrait {
     /// The `search_store` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/search`
     fn search_store(
         &self,
         options: Option<&SearchStoreOptions>,
@@ -8906,6 +9536,8 @@ pub trait StoreApiTrait {
     /// The `search_store` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/search`
     fn search_store_with_http_info(
         &self,
         options: Option<&SearchStoreOptions>,
@@ -8913,6 +9545,8 @@ pub trait StoreApiTrait {
     /// The request of the `search_store` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/search`
     fn search_store_as_request(
         &self,
         options: Option<&SearchStoreOptions>,
@@ -8920,6 +9554,8 @@ pub trait StoreApiTrait {
     /// The `search_store` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/search`
     fn search_store_with_streaming_response(
         &self,
         options: Option<&SearchStoreOptions>,
@@ -8928,6 +9564,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/allowance`
     fn submit_allowance(
         &self,
         allowance: Allowance,
@@ -8937,6 +9575,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/allowance`
     fn submit_allowance_with_http_info(
         &self,
         allowance: Allowance,
@@ -8946,6 +9586,8 @@ pub trait StoreApiTrait {
     ///
     /// - Tags: store
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /store/allowance`
     fn submit_allowance_as_request(
         &self,
         allowance: Allowance,
@@ -8954,6 +9596,8 @@ pub trait StoreApiTrait {
     /// The `submit_ticket` operation.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets`
     fn submit_ticket(
         &self,
         submit_ticket: SubmitTicket,
@@ -8962,6 +9606,8 @@ pub trait StoreApiTrait {
     /// The `submit_ticket` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets`
     fn submit_ticket_with_http_info(
         &self,
         submit_ticket: SubmitTicket,
@@ -8970,6 +9616,8 @@ pub trait StoreApiTrait {
     /// The request of the `submit_ticket` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets`
     fn submit_ticket_as_request(
         &self,
         submit_ticket: SubmitTicket,
@@ -8978,6 +9626,8 @@ pub trait StoreApiTrait {
     /// The `submit_ticket` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets`
     fn submit_ticket_with_streaming_response(
         &self,
         submit_ticket: SubmitTicket,
@@ -8986,6 +9636,8 @@ pub trait StoreApiTrait {
     /// The `submit_ticket_0` operation.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets/resubmissions`
     fn submit_ticket_0(
         &self,
         options: Option<&SubmitTicket0Options>,
@@ -8993,6 +9645,8 @@ pub trait StoreApiTrait {
     /// The `submit_ticket_0` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets/resubmissions`
     fn submit_ticket_0_with_http_info(
         &self,
         options: Option<&SubmitTicket0Options>,
@@ -9000,6 +9654,8 @@ pub trait StoreApiTrait {
     /// The request of the `submit_ticket_0` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `POST /store/tickets/resubmissions`
     fn submit_ticket_0_as_request(
         &self,
         options: Option<&SubmitTicket0Options>,
@@ -9007,6 +9663,8 @@ pub trait StoreApiTrait {
     /// The `tickets_settings` operation.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/settings/{ticketCode}`
     fn tickets_settings(
         &self,
         ticket_code: String,
@@ -9015,6 +9673,8 @@ pub trait StoreApiTrait {
     /// The `tickets_settings` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/settings/{ticketCode}`
     fn tickets_settings_with_http_info(
         &self,
         ticket_code: String,
@@ -9023,6 +9683,8 @@ pub trait StoreApiTrait {
     /// The request of the `tickets_settings` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/settings/{ticketCode}`
     fn tickets_settings_as_request(
         &self,
         ticket_code: String,
@@ -9031,6 +9693,8 @@ pub trait StoreApiTrait {
     /// The `tickets_settings` operation with its body unread and undecoded.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/tickets/settings/{ticketCode}`
     fn tickets_settings_with_streaming_response(
         &self,
         ticket_code: String,
@@ -9039,6 +9703,8 @@ pub trait StoreApiTrait {
     /// The `trace_memo` operation.
     ///
     /// - Tags: store
+    ///
+    /// `TRACE /store/memos/{memoId}/revisions`
     fn trace_memo(
         &self,
         memo_id: String,
@@ -9047,6 +9713,8 @@ pub trait StoreApiTrait {
     /// The `trace_memo` operation with its status code, headers and body.
     ///
     /// - Tags: store
+    ///
+    /// `TRACE /store/memos/{memoId}/revisions`
     fn trace_memo_with_http_info(
         &self,
         memo_id: String,
@@ -9055,6 +9723,8 @@ pub trait StoreApiTrait {
     /// The request of the `trace_memo` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `TRACE /store/memos/{memoId}/revisions`
     fn trace_memo_as_request(
         &self,
         memo_id: String,
@@ -9063,6 +9733,8 @@ pub trait StoreApiTrait {
     /// The `watch_notices` operation as a stream; it has no buffered form.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/notices`
     fn watch_notices_stream(
         &self,
         options: Option<&WatchNoticesOptions>,
@@ -9072,6 +9744,8 @@ pub trait StoreApiTrait {
     /// The request of the `watch_notices` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/notices`
     fn watch_notices_stream_as_request(
         &self,
         options: Option<&WatchNoticesOptions>,
@@ -9081,6 +9755,8 @@ pub trait StoreApiTrait {
     /// The `watch_order_envelopes` operation as a stream; it has no buffered form.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/envelopes`
     fn watch_order_envelopes_stream(
         &self,
         options: Option<&WatchOrderEnvelopesOptions>,
@@ -9090,6 +9766,8 @@ pub trait StoreApiTrait {
     /// The request of the `watch_order_envelopes` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/envelopes`
     fn watch_order_envelopes_stream_as_request(
         &self,
         options: Option<&WatchOrderEnvelopesOptions>,
@@ -9099,6 +9777,8 @@ pub trait StoreApiTrait {
     /// The `watch_orders` operation as a stream; it has no buffered form.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/events`
     fn watch_orders_stream(
         &self,
         options: Option<&WatchOrdersOptions>,
@@ -9108,6 +9788,8 @@ pub trait StoreApiTrait {
     /// The request of the `watch_orders` operation, built and not sent.
     ///
     /// - Tags: store
+    ///
+    /// `GET /store/orders/events`
     fn watch_orders_stream_as_request(
         &self,
         options: Option<&WatchOrdersOptions>,

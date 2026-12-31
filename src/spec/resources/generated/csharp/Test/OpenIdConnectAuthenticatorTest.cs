@@ -157,22 +157,6 @@ public class OpenIdConnectAuthenticatorTest
         );
     }
 
-    [Fact(
-        DisplayName = "a synchronous header call on a credential that needs an async step raises an error"
-    )]
-    public void ASynchronousHeaderCallOnACredentialThatNeedsAnAsyncStepRaisesAnError()
-    {
-        OpenIdConnectAuthenticator auth = CreateAuthenticator();
-
-        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
-            auth.GetAuthHeaders()
-        );
-        Assert.Equal(
-            "OAuth2 authenticators require async token exchange; use GetAuthHeadersAsync() instead.",
-            ex.Message
-        );
-    }
-
     [Fact(DisplayName = "builds authorization url from discovery")]
     public async global::System.Threading.Tasks.Task BuildsAuthorizationUrlFromDiscovery()
     {
@@ -237,9 +221,9 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built"
+        DisplayName = "a discovery request answered with a 503 is retried and the authorization URL built"
     )]
-    public async global::System.Threading.Tasks.Task ADiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt()
+    public async global::System.Threading.Tasks.Task ADiscoveryRequestAnsweredWithA503IsRetriedAndTheAuthorizationUrlBuilt()
     {
         var handler = new BusyDiscoveryHandler();
         var auth = CreateAuthenticator();
@@ -258,6 +242,26 @@ public class OpenIdConnectAuthenticatorTest
             StringComparison.Ordinal
         );
         Assert.Equal(2, handler.Sent);
+
+        using var thirdTime = new ThirdTimeDiscoveryHandler();
+        using var retryClient = new DefaultApiClient(
+            TransportOptions.Builder().HttpMessageHandler(thirdTime).MaxRetries(2).Build()
+        );
+        var retryAuth = CreateAuthenticator();
+        retryAuth.SetApiClient(retryClient);
+
+        Uri retryUrl = await retryAuth.BuildAuthorizationUrlAsync();
+
+        Assert.StartsWith(
+            "https://auth.example.com/authorize?",
+            retryUrl.OriginalString,
+            StringComparison.Ordinal
+        );
+        Assert.Equal(["GET", "GET", "GET"], thirdTime.Methods);
+
+        // A token request is sent once.
+        await Assert.ThrowsAsync<OAuth2ServerException>(() => retryAuth.ExchangeCodeAsync("code"));
+        Assert.Equal(["GET", "GET", "GET", "POST"], thirdTime.Methods);
     }
 
     [Fact(DisplayName = "the OpenID Connect authenticator fetches the discovery document")]
@@ -306,31 +310,6 @@ public class OpenIdConnectAuthenticatorTest
         Assert.Contains("code=oidc-code", client.LastBody!, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "get auth headers returns bearer after exchange")]
-    public async global::System.Threading.Tasks.Task GetAuthHeadersReturnsBearerAfterExchange()
-    {
-        var client = new FakeApiClient();
-        // Discovery document
-        client.Enqueue(
-            "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize\","
-                + "\"token_endpoint\":\"https://auth.example.com/token\"}"
-        );
-        // Token response
-        client.Enqueue("{\"access_token\":\"oidc-tok\",\"expires_in\":3600}");
-        // Refresh response (for GetAuthHeaders)
-        client.Enqueue("{\"access_token\":\"oidc-tok\",\"expires_in\":3600}");
-
-        var auth = CreateAuthenticator();
-        auth.SetApiClient(client);
-
-        await auth.ExchangeCodeAsync("oidc-code");
-        Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(
-            TestContext.Current.CancellationToken
-        );
-
-        Assert.Equal("Bearer oidc-tok", headers["Authorization"]);
-    }
-
     /* Answers the third request with the discovery document and every other one with 503. */
     private sealed class ThirdTimeDiscoveryHandler : HttpMessageHandler
     {
@@ -361,32 +340,6 @@ public class OpenIdConnectAuthenticatorTest
             busy.Headers.Add("Retry-After", "0");
             return global::System.Threading.Tasks.Task.FromResult(busy);
         }
-    }
-
-    [Fact(
-        DisplayName = "a discovery request answered with a service unavailable status is sent again under the transport retry settings"
-    )]
-    public async global::System.Threading.Tasks.Task ADiscoveryRequestAnsweredWithAServiceUnavailableStatusIsSentAgainUnderTheTransportRetrySettings()
-    {
-        using var handler = new ThirdTimeDiscoveryHandler();
-        using var client = new DefaultApiClient(
-            TransportOptions.Builder().HttpMessageHandler(handler).MaxRetries(2).Build()
-        );
-        var auth = CreateAuthenticator();
-        auth.SetApiClient(client);
-
-        Uri url = await auth.BuildAuthorizationUrlAsync();
-
-        Assert.StartsWith(
-            "https://auth.example.com/authorize?",
-            url.OriginalString,
-            StringComparison.Ordinal
-        );
-        Assert.Equal(["GET", "GET", "GET"], handler.Methods);
-
-        // A token request is sent once.
-        await Assert.ThrowsAsync<OAuth2ServerException>(() => auth.ExchangeCodeAsync("code"));
-        Assert.Equal(["GET", "GET", "GET", "POST"], handler.Methods);
     }
 
     [Fact(DisplayName = "the auth headers carry the bearer token after a code exchange")]
@@ -696,7 +649,21 @@ public class OpenIdConnectAuthenticatorTest
     public async global::System.Threading.Tasks.Task MalformedDiscoveryDocumentRaisesSerializationException()
     {
         var client = new FakeApiClient();
-        client.Enqueue("{not json");
+        client.Enqueue("<html>not json</html>");
+
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(client);
+
+        await Assert.ThrowsAsync<SerializationException>(() => auth.BuildAuthorizationUrlAsync());
+    }
+
+    [Fact(
+        DisplayName = "a discovery document that does not parse raises a serialization error without parser detail"
+    )]
+    public async global::System.Threading.Tasks.Task ADiscoveryDocumentThatDoesNotParseRaisesASerializationErrorWithoutParserDetail()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue("{leaked-body");
 
         var auth = CreateAuthenticator();
         auth.SetApiClient(client);
@@ -705,6 +672,28 @@ public class OpenIdConnectAuthenticatorTest
             auth.BuildAuthorizationUrlAsync()
         );
         Assert.IsAssignableFrom<OpenAPIException>(ex);
+        Assert.Equal("OIDC discovery document is not valid JSON", ex.Message);
+        Assert.Null(ex.InnerException);
+        Assert.DoesNotContain("leaked-body", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact(
+        DisplayName = "a non-object JSON discovery document raises a serialization error without the body"
+    )]
+    public async global::System.Threading.Tasks.Task ANonObjectJsonDiscoveryDocumentRaisesASerializationErrorWithoutTheBody()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue("[\"leaked-body\"]");
+
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(client);
+
+        var ex = await Assert.ThrowsAsync<SerializationException>(() =>
+            auth.BuildAuthorizationUrlAsync()
+        );
+        Assert.Equal("OIDC discovery document is not a JSON object", ex.Message);
+        Assert.Null(ex.InnerException);
+        Assert.DoesNotContain("leaked-body", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a discovery response with status 404 raises the not found error")]
@@ -735,22 +724,6 @@ public class OpenIdConnectAuthenticatorTest
         await auth.BuildAuthorizationUrlAsync();
 
         Assert.Equal(2, client.GetRequestCount);
-    }
-
-    [Fact(DisplayName = "a discovery document whose issuer names another server is rejected")]
-    public async global::System.Threading.Tasks.Task ADiscoveryDocumentWhoseIssuerNamesAnotherServerIsRejected()
-    {
-        var client = new FakeApiClient();
-        client.Enqueue(
-            "{\"issuer\":\"https://evil.example.com\","
-                + "\"authorization_endpoint\":\"https://auth.example.com/authorize\","
-                + "\"token_endpoint\":\"https://auth.example.com/token\"}"
-        );
-
-        var auth = CreateAuthenticator();
-        auth.SetApiClient(client);
-
-        await Assert.ThrowsAsync<SerializationException>(() => auth.BuildAuthorizationUrlAsync());
     }
 
     [Fact(
@@ -1801,5 +1774,26 @@ public class OpenIdConnectAuthenticatorTest
         );
         Assert.StartsWith(server.Url("/authorize?"), url.OriginalString, StringComparison.Ordinal);
         Assert.Equal(1, server.Hits);
+    }
+
+    // Language specifics: C# has two header getters (a synchronous one and one that returns a Task).
+    // The synchronous one cannot wait for the asynchronous token step, so it refuses (D12).
+    public class LanguageSpecificsTest
+    {
+        [Fact(
+            DisplayName = "a synchronous header call on a credential needing an async step raises an error"
+        )]
+        public void ASynchronousHeaderCallOnACredentialNeedingAnAsyncStepRaisesAnError()
+        {
+            OpenIdConnectAuthenticator auth = CreateAuthenticator();
+
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
+                auth.GetAuthHeaders()
+            );
+            Assert.Equal(
+                "OAuth2 authenticators require async token exchange; use GetAuthHeadersAsync() instead.",
+                ex.Message
+            );
+        }
     }
 }

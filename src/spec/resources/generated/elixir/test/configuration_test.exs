@@ -98,7 +98,7 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{"X-One" => "1", "X-Two" => "2"}
   end
 
-  test "a templated server URL resolves from each variables default when no overrides are given" do
+  test "a templated server url resolves from each variables default when no overrides are given" do
     server = %PetstoreClient.ServerConfiguration{
       url_template: "https://{env}.example.com/{version}",
       variables: %{
@@ -109,6 +109,27 @@ defmodule PetstoreClient.ConfigurationTest do
 
     assert PetstoreClient.Configuration.from_server(server).base_url ==
              "https://api.example.com/v3"
+
+    nested = %PetstoreClient.ServerConfiguration{
+      url_template: "https://{env}.example.com/api/{version}",
+      variables: %{
+        "env" => %PetstoreClient.ServerVariable{
+          default_value: "api",
+          enum_values: ["api", "staging"]
+        },
+        "version" => %PetstoreClient.ServerVariable{
+          default_value: "v3",
+          enum_values: ["v2", "v3"]
+        }
+      }
+    }
+
+    assert PetstoreClient.ServerConfiguration.url(nested) == "https://api.example.com/api/v3"
+
+    # Every variable has a default, because one without it cannot be built.
+    assert_raise ArgumentError, fn ->
+      struct!(PetstoreClient.ServerVariable, description: "missing default")
+    end
   end
 
   test "mutating the returned default headers does not change the configuration" do
@@ -222,6 +243,12 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.call_hook == {SomeHook, %{password: "hunter2"}}
   end
 
+  test "the builder stores the call hook on the configuration it builds" do
+    hook = {SomeHook, %{}}
+
+    assert PetstoreClient.Configuration.new(call_hook: hook).call_hook == hook
+  end
+
   test "the string form of a configuration does not print the call hook" do
     shown =
       inspect(PetstoreClient.Configuration.new(call_hook: {SomeHook, %{password: "hunter2"}}))
@@ -237,7 +264,15 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.base_url == "https://builder.example.com"
   end
 
-  test "passing nil as the call hook leaves the configuration with no hook" do
+  test "the last base url set on the builder wins" do
+    config =
+      PetstoreClient.Configuration.new(base_url: "https://first.example.com")
+      |> Map.put(:base_url, "https://last.example.com")
+
+    assert config.base_url == "https://last.example.com"
+  end
+
+  test "passing null to the builder clears the call hook" do
     config = PetstoreClient.Configuration.new(call_hook: nil)
 
     assert config.call_hook == nil

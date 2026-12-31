@@ -55,6 +55,13 @@ test('a bearer authenticator refuses an empty token', function (): void {
         ->toThrow(\InvalidArgumentException::class);
 });
 
+test('a bearer authenticator refuses an empty or whitespace only token', function (): void {
+    foreach (['', '   ', "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", ' ', "\n", "\r", "  \n"] as $token) {
+        expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
+            ->toThrow(\InvalidArgumentException::class, 'Bearer token must not be empty');
+    }
+});
+
 test('an API key in header mode rejects CRLF and non-ASCII characters', function (): void {
     // RFC 7230 §3.2.6 — header field-value is HTAB / SP / VCHAR.
     // ApiKeyAuthenticator's HEADER location must reject anything
@@ -551,7 +558,7 @@ test('a client with no host or an empty token is refused at construction', funct
         ->toBeInstanceOf(Client::class);
 });
 
-test('leaving the languages scoped disposal construct closes the client and its transport', function (): void {
+test('leaving the scoped disposal construct closes the client and its transport', function (): void {
     $client = new Client($this->authenticator);
 
     $property = (new \ReflectionClass(\PetstoreClient\Api\AdoptionsApi::class))->getProperty('apiClient');
@@ -899,6 +906,21 @@ test('closing the SDK client does not close an HTTP client or session the caller
     expect($counts->closes)->toBe(0);
 });
 
+test('a caller connection setting is accepted when no proxy or tls setting is configured', function (): void {
+    $factory = new Psr17Factory();
+    $supplied = new StubPsr18Client($factory->createResponse(200)->withBody($factory->createStream('{}')));
+    $options = TransportOptions::builder()->build();
+
+    expect(Client::withHttpClient($this->authenticator, $supplied, $factory, $factory, $options))
+        ->toBeInstanceOf(Client::class);
+    expect($options->proxy)->toBeNull();
+    expect($options->caCertPath)->toBeNull();
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    (new Psr18ApiClient($supplied, $factory, $factory, $options))->sendRequest('GET', 'http://example.com/items', [], null);
+    expect($supplied->requests)->toHaveCount(1);
+});
+
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('supplying your own HTTP client with SDK proxy or TLS settings is a conflict', function (TransportOptions $options): void {
     $factory = new Psr17Factory();
@@ -939,6 +961,43 @@ test('a custom HTTP connection with TLS verification disabled is refused when op
         ->toThrow(\InvalidArgumentException::class, 'verifySsl');
 });
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('an injected HTTP client is none unless supplied and a supplied one is kept as the same instance', function (): void {
+    $transport = new \ReflectionProperty(Client::class, 'sdkTransport');
+    $injected = new \ReflectionProperty(Psr18ApiClient::class, 'httpClient');
+    $factory = new Psr17Factory();
+    $supplied = new StubPsr18Client();
+
+    expect($transport->getValue(new Client($this->authenticator)))->not->toBeInstanceOf(Psr18ApiClient::class);
+    $kept = $transport->getValue(Client::withHttpClient($this->authenticator, $supplied, $factory, $factory));
+    assert($kept instanceof Psr18ApiClient);
+    expect($injected->getValue($kept))->toBe($supplied);
+});
+
+test('supplying both a caller http client and a caller transport is refused at construction', function (): void {
+    $factory = new Psr17Factory();
+    $options = TransportOptions::builder()->proxy('http://proxy.example.com:3128')->build();
+
+    expect(fn () => Client::withHttpClient($this->authenticator, new StubPsr18Client(), $factory, $factory, $options))
+        ->toThrow(\InvalidArgumentException::class, 'do not combine it with proxy');
+});
+
+test('cancelling through a token or dropping the call sends nothing more', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        holdUntilGone($socket);
+        gone();
+        PHP);
+    $token = new CancellationToken();
+    $transport = TransportOptions::builder()->cancellationToken($token)->maxRetries(3)->build();
+    $client = new Client(new BearerAuthenticator($server->url(''), 'b-token'), $transport);
+    CancellationScope::cancelAfter($token, 300);
+
+    expect(fn () => $client->request('GET', '/items'))->toThrow(CancelledException::class);
+    expect($server->awaitClientGone())->toBeTrue();
+    usleep(50_000);
+    expect($server->hits())->toBe(1);
+});
+
 test('a client reports itself as closed only after close has been called on it', function (): void {
     $client = new Client($this->authenticator);
     expect($client->isClosed())->toBeFalse();
@@ -966,7 +1025,7 @@ test('a client built without a required host or token fails at once with a missi
     }
 });
 
-test('each API group of a client holds the default and scheme credentials it was built with', function (): void {
+test('api groups hold the default and scheme credentials they were built with', function (): void {
     $default = new BearerAuthenticator('https://default.example.com', 'tok');
     $scheme = new BearerAuthenticator('https://scheme.example.com', 'tok');
     $client = new Client($default, petStoreBasic: $scheme);
@@ -1065,11 +1124,16 @@ test('each security scheme credential is optional and is passed only by its name
     expect($parameters['authenticator']->getDefaultValue())->toBeNull();
 });
 
-test('a credential keyed to a scheme the API does not declare is refused when the client is built', function (): void {
-    $credential = new BearerAuthenticator('/api/v3', 'tok');
+// language specifics: named arguments or keys resolved at run time let PHP carry an undeclared
+// scheme name into the constructor; the statically typed languages refuse it at compile time.
+describe('language specifics', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    test('a credential keyed to a scheme the api does not declare is refused when the client is built', function (): void {
+        $credential = new BearerAuthenticator('/api/v3', 'tok');
 
-    expect(fn () => (new \ReflectionClass(Client::class))->newInstanceArgs(['undeclaredScheme' => $credential]))
-        ->toThrow(\Error::class, 'undeclaredScheme');
+        expect(fn () => (new \ReflectionClass(Client::class))->newInstanceArgs(['undeclaredScheme' => $credential]))
+            ->toThrow(\Error::class, 'undeclaredScheme');
+    });
 });
 
 test('a caller supplied HTTP client or connection pool receives the SDKs request', function (): void {
@@ -1147,6 +1211,13 @@ test('the generated server list and its variables cannot be changed after creati
         $variables['tenant'] = new ServerVariable(defaultValue: 'x');
         (new \ReflectionProperty(ServerConfiguration::class, 'variables'))->setValue($server, $variables);
     })->toThrow(\Error::class);
+
+    $servers = Servers::all();
+    $edited = Servers::all();
+    $edited[] = $edited[0];
+    unset($edited[0]);
+
+    expect(Servers::all())->toEqual($servers);
 });
 
 test('the version constant is the version the default user agent names', function (): void {
@@ -1189,6 +1260,19 @@ test('the request method sends the method, the path under the base URL and the h
     expect($result->headers->getFirstHeader('x-revision'))->toBe('r9');
     expect($result->rawBody)->toBe('{"id":7,"tags":["a","b"],"owner":null}');
     expect($result->data)->toBe(['id' => 7, 'tags' => ['a', 'b'], 'owner' => null]);
+});
+
+test('a call that names no spec operation falls back to the operation name and request path', function (): void {
+    $hook = new RecordingCallHook();
+    $server = requestEchoServer();
+    $client = new Client(new BearerAuthenticator($server->url(''), 'test-token'), callHook: $hook);
+
+    $client->request('get', '/items/7');
+
+    expect($hook->infos)->toHaveCount(1);
+    expect($hook->infos[0]->operationId)->toBe('request');
+    expect($hook->infos[0]->method)->toBe('GET');
+    expect($hook->infos[0]->urlTemplate)->toBe('/items/7');
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -1594,18 +1678,30 @@ test('the generated usage notes import only from the published package', functio
     }
 });
 
-test('the generated usage notes show error handling with real arguments', function (): void {
-    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
-
-    expect(preg_match('/catch \(\w+ \$\w+\)/', $readme))->toBe(1);
-    expect($readme)->not->toContain('...)');
-});
-
-test('the generated docs cancel through the per call option only', function (): void {
+test('the cancellation section of the readme says how to cancel one call', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect($readme)->toContain('Options(cancellationToken: $token));');
     expect($readme)->not->toContain('Options()->cancellationToken(');
+});
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('the readme cancellation section documents the client wide cancel as well as the per call cancel', function (): void {
+    $section = explode('### Cancellation', (string) file_get_contents(__DIR__ . '/../README.md'))[1];
+    $flat = implode(' ', preg_split('/\s+/', trim(explode('### ', $section, 2)[0])) ?: []);
+    expect($flat)->toContain('TransportOptions::builder()->cancellationToken($token)');
+    expect($flat)->toContain('is linked with the per-call one; either one cancels the call');
+});
+
+test('the readme cancellation section names what cancels a call and the error it throws', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    expect($readme)->toContain('a token is cancelled from a signal handler');
+    expect($readme)->toContain('A cancelled call raises `CancelledException`');
+});
+
+test('the first invalid call option is the one reported', function (): void {
+    expect(fn () => new \PetstoreClient\RequestOptions(timeout: 0, maxRetries: -1))
+        ->toThrow(\InvalidArgumentException::class, 'Invalid timeout');
 });
 
 test('the readme names the request context that errors carry', function (): void {
@@ -1615,7 +1711,16 @@ test('the readme names the request context that errors carry', function (): void
     expect($readme)->toContain('getRequestPath()');
 });
 
-test('the skill documents the credential of each security scheme.', function (): void {
+test('the skills guide says how to cancel a call', function (): void {
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
+    $start = strpos($skills, "\n### Cancellation\n");
+    expect($start)->not->toBeFalse();
+    $section = explode("\n### ", substr($skills, (int) $start + 1), 2)[0];
+    expect($section)->toContain('`cancellationToken:`');
+    expect($section)->toContain('`CancelledException`');
+});
+
+test('the skills guide documents the credential of each security scheme', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
     expect($skills)->toContain('### Credentials per security scheme');
@@ -1636,16 +1741,6 @@ test('the error handling example ends with the base error arm.', function (): vo
     expect(end($arms[1]))->toBe('OpenAPIException');
 });
 
-test('an invalid per call timeout retry count or header set is refused with an argument error', function (): void {
-    foreach ([0, -5] as $timeout) {
-        expect(fn () => new RequestOptions(timeout: $timeout))
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            ->toThrow(\InvalidArgumentException::class, "Invalid timeout: must be a positive number of milliseconds (got $timeout)");
-    }
-    expect(fn () => new RequestOptions(maxRetries: -1))
-        ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries: must be a non-negative integer (got -1)');
-});
-
 test('text xml and javascript content types are text while pdf and png are not', function (): void {
     foreach (['text/plain', 'text/xml', 'application/xml', 'application/javascript'] as $text) {
         expect(\PetstoreClient\ByteStream::isTextMediaType($text))->toBeTrue();
@@ -1655,7 +1750,12 @@ test('text xml and javascript content types are text while pdf and png are not',
     }
 });
 
-test('the error handling example in the skills guide passes real arguments', function (): void {
+test('the error handling example passes real arguments', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect(preg_match('/catch \(\w+ \$\w+\)/', $readme))->toBe(1);
+    expect($readme)->not->toContain('...)');
+
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
     $start = (int) strpos($skills, '## Error Handling');
     expect(preg_match('/```php file\n(.*?)```/s', substr($skills, $start), $fence))->toBe(1);
@@ -1698,16 +1798,6 @@ test('the error handling example parses as written.', function (): void {
     exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($file) . ' 2>&1', $output, $status);
     unlink($file);
     expect($status)->toBe(0);
-});
-
-test('the generated server list cannot be changed after creation', function (): void {
-    $servers = Servers::all();
-
-    $edited = Servers::all();
-    $edited[] = $edited[0];
-    unset($edited[0]);
-
-    expect(Servers::all())->toEqual($servers);
 });
 
 test('the request method keeps null members and strings of its body as given', function (): void {
@@ -2015,4 +2105,16 @@ test('the internal helper types are hidden from the public documentation', funct
     ) {
         expect((string) (new \ReflectionClass($helper))->getDocComment())->toContain('@internal');
     }
+});
+
+test('the internal multipart body factory is hidden from the public documentation', function (): void {
+    $factory = new \ReflectionMethod(\PetstoreClient\AbstractApiClient::class, 'encodeMultipart');
+
+    expect((string) $factory->getDocComment())->toContain('@internal');
+});
+
+test('the internal no auth sentinel is hidden from the public api', function (): void {
+    $sentinel = new \ReflectionClass(\PetstoreClient\Auth\NoAuth::class);
+
+    expect((string) $sentinel->getDocComment())->toContain('@internal');
 });

@@ -105,10 +105,56 @@ class StoreApiTest {
   }
 
   @Test
+  @DisplayName("a json lines stream asks the server for the json lines media type")
+  void aJsonLinesStreamAsksTheServerForTheJsonLinesMediaType() throws Exception {
+    java.util.concurrent.atomic.AtomicReference<String> accept =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    com.sun.net.httpserver.HttpServer server =
+        com.sun.net.httpserver.HttpServer.create(
+            new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/",
+        exchange -> {
+          accept.set(exchange.getRequestHeaders().getFirst("Accept"));
+          byte[] body = "{\"id\":1}\n".getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    server.start();
+    try {
+      Configuration config =
+          Configuration.builder()
+              .baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
+              .build();
+      try (DefaultApiClient client = new DefaultApiClient();
+          var orders =
+              new StoreApi(client, config)
+                  .exportOrdersStream(new com.example.petstore.api.options.ExportOrdersOptions())) {
+        assertThat(orders.next()).isNotNull();
+      }
+      assertThat(accept.get()).isEqualTo("application/x-ndjson");
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
   @DisplayName("getting the inventory returns the counts by status")
   void gettingTheInventoryReturnsTheCountsByStatus() throws Exception {
     Map<String, Integer> result = api.getInventory();
     assertNotNull(result);
+  }
+
+  @Test
+  @DisplayName("a map operation that receives a bare JSON null body raises an API error")
+  void aMapOperationThatReceivesABareJsonNullBodyRaisesAnAPIError() throws Exception {
+    StoreApi mockApi = newStoreApiForMock(200, "application/json", "null");
+
+    assertThatThrownBy(() -> mockApi.getInventory())
+        .isInstanceOf(com.example.petstore.errors.ApiException.class)
+        .hasFieldOrPropertyWithValue("statusCode", 200);
   }
 
   @Test
@@ -131,8 +177,8 @@ class StoreApiTest {
   }
 
   @Test
-  @DisplayName("a call with a null body and an order still sends the json body")
-  void placeOrderWithAnOrderStillSendsTheOrderAsItsJsonBody() throws Exception {
+  @DisplayName("a call with an order sends the order as a json body")
+  void aCallWithAnOrderSendsTheOrderAsAJsonBody() throws Exception {
     Object[] capturedBody = new Object[] {"unset"};
     ApiClient recording =
         (method, url, headers, body) -> {
@@ -696,6 +742,12 @@ class StoreApiTest {
     assertThat(capturedUrl[0])
         .startsWith(
             "http://localhost/store/order/by-tracking/0f8fad5b-d9cb-469f-a165-70867728950e?");
+
+    com.example.petstore.ObjectSerializer serializer = new com.example.petstore.ObjectSerializer();
+    Order order =
+        serializer.deserialize(
+            "{\"trackingId\":\"6F1E0C2A-4B5D-4E8F-9A1B-2C3D4E5F6A7B\"}", Order.class);
+    assertThat(serializer.serialize(order)).contains("6f1e0c2a-4b5d-4e8f-9a1b-2c3d4e5f6a7b");
   }
 
   @Test
@@ -807,10 +859,8 @@ class StoreApiTest {
   }
 
   @Test
-  @DisplayName(
-      "a malformed 2xx body fails with a serialization error instead of returning the raw string")
-  void malformed2xxBodyFailsWithASerializationErrorInsteadOfReturningTheRawString()
-      throws Exception {
+  @DisplayName("a malformed 2xx body fails with a serialization error instead of a raw string")
+  void malformed2xxBodyFailsWithASerializationErrorInsteadOfARawString() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "plain words, not json");
 
     assertThatThrownBy(() -> mockApi.getOrderById(1L))
@@ -847,6 +897,10 @@ class StoreApiTest {
                     new com.example.petstore.api.options.SearchStoreOptions().q(metadata)))
         .isExactlyInstanceOf(com.example.petstore.errors.SerializationException.class);
     assertThat(requests[0]).isZero();
+    Map<String, Object> cyclic = new java.util.HashMap<>();
+    cyclic.put("self", cyclic);
+    assertThatThrownBy(() -> new com.example.petstore.ObjectSerializer().serialize(cyclic))
+        .isExactlyInstanceOf(com.example.petstore.errors.SerializationException.class);
   }
 
   @Test
@@ -911,10 +965,8 @@ class StoreApiTest {
   }
 
   @Test
-  @DisplayName(
-      "a call whose required argument is null raises an argument error naming it and nothing is"
-          + " sent")
-  void callWhoseRequiredArgumentIsNullRaisesAnArgumentErrorNamingItAndNothingIsSent() {
+  @DisplayName("a null required argument raises an argument error naming it and sends nothing")
+  void aNullRequiredArgumentRaisesAnArgumentErrorNamingItAndSendsNothing() {
     int[] sends = new int[1];
     ApiClient counting =
         (method, url, headers, body) -> {
@@ -927,6 +979,10 @@ class StoreApiTest {
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("pathSwatch");
     assertThat(sends[0]).isZero();
+    assertThatThrownBy(() -> counted.createAccount(null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Missing the required parameter 'account' when calling StoreApi.createAccount");
+    assertThat(sends[0]).isZero();
   }
 
   @Test
@@ -935,6 +991,36 @@ class StoreApiTest {
   void anOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "{\"available\":3}");
     assertThat(mockApi.getInventory()).containsEntry("available", 3).hasSize(1);
+    assertThat(mockApi.getInventory()).isInstanceOf(Map.class);
+  }
+
+  @Test
+  @DisplayName(
+      "operations without a request body do not mention a request content type selector in their"
+          + " docs")
+  void operationsWithoutARequestBodyDoNotMentionARequestContentTypeSelectorInTheirDocs()
+      throws java.io.IOException {
+    String source =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of(
+                "src/main/java",
+                "com.example.petstore.api".replace('.', '/'),
+                "StoreApiInterface.java"));
+    java.util.regex.Matcher operation =
+        java.util.regex.Pattern.compile("(?m)^\\s+(?:default )?[\\w<>., ]+ getInventory\\(")
+            .matcher(source);
+    int found = 0;
+    while (operation.find()) {
+      int closed = source.lastIndexOf("*/", operation.start());
+      String doc =
+          source
+              .substring(source.lastIndexOf("/**", closed), closed)
+              .replaceAll("\\s+(?:\\* +)?", " ")
+              .toLowerCase(java.util.Locale.ROOT);
+      assertThat(doc).doesNotContain("content type").doesNotContain("content-type");
+      found++;
+    }
+    assertThat(found).isPositive();
   }
 
   @Test
@@ -952,30 +1038,6 @@ class StoreApiTest {
             java.util.Arrays.stream(options.getClass().getMethods())
                 .map(java.lang.reflect.Method::getName))
         .noneMatch(name -> name.toLowerCase(java.util.Locale.ROOT).contains("auth"));
-  }
-
-  @Test
-  @DisplayName("an operation with no parameters is called without any argument")
-  void anOperationWithNoParametersIsCalledWithoutAnyArgument() throws Exception {
-    StoreApi mockApi = newStoreApiForMock(200, "application/json", "{\"available\":3}");
-    assertThat(mockApi.getInventory()).isInstanceOf(Map.class);
-  }
-
-  @Test
-  @DisplayName("a null required argument is refused by name before the request is sent")
-  void aNullRequiredArgumentIsRefusedByNameBeforeTheRequestIsSent() {
-    int[] sends = new int[1];
-    ApiClient counting =
-        (method, url, headers, body) -> {
-          sends[0]++;
-          return new ApiHttpResponse(200, "", ApiHttpResponse.ResponseHeaders.empty());
-        };
-    StoreApi counted =
-        new StoreApi(counting, Configuration.builder().baseUrl("http://localhost").build());
-    assertThatThrownBy(() -> counted.createAccount(null))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage("Missing the required parameter 'account' when calling StoreApi.createAccount");
-    assertThat(sends[0]).isZero();
   }
 
   @Test

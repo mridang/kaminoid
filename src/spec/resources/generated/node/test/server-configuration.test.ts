@@ -240,7 +240,7 @@ describe("ServerConfiguration misc behaviours", () => {
     expect(config.getUrl()).toBe("https://eu.example.com");
   });
 
-  it("the generated server list cannot be changed after creation", () => {
+  it("the generated server list and its variables cannot be changed after creation", () => {
     // The writes sit in a function that is never called, so the list is left untouched.
     const overwrite = (): void => {
       // @ts-expect-error ALL is readonly
@@ -254,6 +254,7 @@ describe("ServerConfiguration misc behaviours", () => {
     };
     expect(typeof overwrite).toBe("function");
     expect(Servers.ALL[0]).toBe(Servers.SERVER_0);
+    expect(Object.isFrozen(Servers.ALL[0]!.variables)).toBe(true);
   });
 
   it("the list of all generated servers keeps the order in which they are declared", () => {
@@ -280,13 +281,6 @@ describe("ServerConfiguration misc behaviours", () => {
 describe("ServerConfiguration substitution behaviours", () => {});
 
 describe("ServerConfiguration misc substitution behaviours", () => {
-  it("when no override is supplied for a variable its default value is used in the URL", () => {
-    const config = new ServerConfiguration("https://{env}.example.com", null, {
-      env: new ServerVariable("prod", null, ["prod", "dev"]),
-    });
-    expect(config.getUrl()).toBe("https://prod.example.com");
-  });
-
   it("passing null for an enum variable is rejected with an error instead of being substituted", () => {
     const config = new ServerConfiguration("https://{env}.example.com", null, {
       env: new ServerVariable("prod", null, ["prod", "dev"]),
@@ -321,11 +315,19 @@ describe("ServerConfiguration misc default substitution", () => {
 });
 
 describe("ServerConfiguration shared variable checks", () => {
-  it("a variable default value drives the substituted server url", () => {
+  it("a server variable without an override uses its default value in the url", () => {
     const config = new ServerConfiguration("https://{env}.example.com", null, {
       env: new ServerVariable("staging", null, ["prod", "staging"]),
     });
     expect(config.getUrl()).toBe("https://staging.example.com");
     expect(config.getUrl({ env: "prod" })).toBe("https://prod.example.com");
+    const listedFirst = new ServerConfiguration(
+      "https://{env}.example.com",
+      null,
+      {
+        env: new ServerVariable("prod", null, ["prod", "dev"]),
+      },
+    );
+    expect(listedFirst.getUrl()).toBe("https://prod.example.com");
   });
 });

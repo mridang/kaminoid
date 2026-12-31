@@ -66,6 +66,7 @@ final class LinkHeader {
             String target = header.substring(i + 1, close);
             i = close + 1;
             List<String> relations = new ArrayList<>();
+            boolean relSeen = false;
             while (i < n) {
                 while (i < n && (header.charAt(i) == ' ' || header.charAt(i) == '\t')) {
                     i++;
@@ -106,7 +107,9 @@ final class LinkHeader {
                         }
                     }
                 }
-                if (name.equals("rel") && relations.isEmpty()) {
+                /* The first rel parameter counts, even an empty one (RFC 8288 section 3.3). */
+                if (name.equals("rel") && !relSeen) {
+                    relSeen = true;
                     for (String relation : value.toString().trim().split("\\s+", -1)) {
                         if (!relation.isEmpty()) {
                             relations.add(relation.toLowerCase(java.util.Locale.ROOT));

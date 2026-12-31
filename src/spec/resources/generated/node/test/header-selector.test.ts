@@ -32,7 +32,7 @@ describe("HeaderSelector", () => {
       );
     });
 
-    test("returns true for APPLICATION JSON in any case", () => {
+    test("application json in any letter case is recognised as a json media type", () => {
       expect(headerSelector.isJsonMime("APPLICATION/JSON")).toBe(true);
     });
 

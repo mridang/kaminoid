@@ -288,15 +288,16 @@ module {{moduleName}}
         end
 
         # Value equality: two composites are equal when they retain equal
-        # variants in the same order.
+        # variants in the same order. A variant held twice counts once, since it
+        # is written once.
         def ==(other)
-          other.is_a?(self.class) && @anyof_matched_instances == other.anyof_matched_instances
+          other.is_a?(self.class) && @anyof_matched_instances.uniq == other.anyof_matched_instances.uniq
         end
         alias eql? ==
 
         # Hash consistent with {#==}.
         def hash
-          [self.class, @anyof_matched_instances].hash
+          [self.class, @anyof_matched_instances.uniq].hash
         end
 
         # Mirror {method_missing}: report responding to any attribute that a

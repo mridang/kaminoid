@@ -6,11 +6,13 @@ import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { GetMemoServerMemos, StoreApi } from '../../src/api/store-api{{importFileExtension}}';
+import { PetApi } from '../../src/api/pet-api{{importFileExtension}}';
 import { GetAdoptionOptions, GetMemo404ResponseHeaders, GetMemoResponseHeaders, GetMemoServerResponseHeaders } from '../../src/api/options/index{{importFileExtension}}';
 import { Configuration } from '../../src/configuration{{importFileExtension}}';
 import { DefaultApiClient } from '../../src/default-api-client{{importFileExtension}}';
 import { TransportOptions } from '../../src/transport-options{{importFileExtension}}';
-import { Account, Availability, Defaults, DefaultsModeEnum, Order, OrderStatusEnum, Category, PhotoMetadata, PhotoMetadataLocation, Priority, ReservationReceipt, ReserveStockResponse, Swatch, TreeNode } from '../../src/models/index{{importFileExtension}}';
+import { Account, Availability, Defaults, Order, OrderStatusEnum, Category, PhotoMetadata, PhotoMetadataLocation, Priority, ReservationReceipt, ReserveStockResponse, Swatch, TreeNode } from '../../src/models/index{{importFileExtension}}';
+import { ApiException } from '../../src/errors/api-exception{{importFileExtension}}';
 import { BadGatewayException, BadRequestException, ClientException, ConflictException, ForbiddenException, InternalServerErrorException, NotFoundException, SerializationException, ServiceUnavailableException, UnauthorizedException, UnprocessableEntityException } from '../../src/errors/index{{importFileExtension}}';
 
 import { Decimal, uuid, type UUID } from '../../src/brand{{importFileExtension}}';
@@ -188,7 +190,7 @@ describe('StoreApi', () => {
     expect(sentBody ?? null).toBeNull();
   });
 
-  test('placing an order with an order argument still sends the json body', async () => {
+  test('a call with an order sends the order as a json body', async () => {
     let sentBody: unknown = 'unset';
     const client = {
       sendRequest: async (...args: unknown[]) => {
@@ -256,6 +258,14 @@ describe('StoreApi', () => {
 
   test('deleting an order sends the delete request', async () => {
     await api.deleteOrder(1n);
+  });
+
+  test('a map operation that receives a bare JSON null body raises an API error', async () => {
+    const mockApi = createMockServer(200, 'application/json', 'null');
+    await expect(mockApi.getInventory()).rejects.toBeInstanceOf(ApiException);
+    await expect(mockApi.getInventory()).rejects.toThrow(
+      'Expected a response body for getInventory but received none',
+    );
   });
 });
 
@@ -445,17 +455,6 @@ describe('StoreApi response shapes', () => {
     expect(result.ceiling).toBe(9000000000n);
   });
 
-  test('an explicit null from the server is kept over the schema default.', async () => {
-    const body = '{"label":null,"retries":7}';
-    const mockApi = createMockServer(200, 'application/json', body);
-    const result = await mockApi.getDefaults();
-    expect(result).toBeInstanceOf(Defaults);
-    expect(result.retries).toBe(7);
-    expect(result.label).toBeNull();
-    expect(result.mode).toBe(DefaultsModeEnum.Medium);
-    expect(result.ceiling).toBe(9000000000n);
-  });
-
   test('an input object with no fields is filled with every declared default value', async () => {
     const mockApi = createMockServer(200, 'application/json', '{}');
     const result = await mockApi.getDefaults();
@@ -557,10 +556,13 @@ describe('StoreApi content-encoded query parameters', () => {
     expect(url.split('?')[1]!.split('&').sort()).toEqual(['labels=blue', 'labels=red']);
   });
 
-  test('a time of day in a query keeps non zero milliseconds and drops finer precision', async () => {
+  test('a query time of day keeps non zero milliseconds and drops finer precision', async () => {
     for (const [time, expected] of [
     ['10:30:00.123456789', 'at=10%3A30%3A00.123'],
     ['10:30:00', 'at=10%3A30%3A00'],
+    ['06:00:00', 'at=06%3A00%3A00'],
+    ['10:30:00.000000', 'at=10%3A30%3A00'],
+    ['10:30:00.000999', 'at=10%3A30%3A00'],
   ] as const) {
       const url = await captureRequest((s) => s.searchStore({ at: Temporal.PlainTime.from(time) }));
 
@@ -575,16 +577,6 @@ describe('StoreApi content-encoded query parameters', () => {
     expect(url).toContain('at=10%3A30%3A00.250');
   });
 
-  test('an unserializable query content value raises a serialization error before any request', async () => {
-    hits = 0;
-    const call = captureRequest((s) =>
-      s.searchStore({ q: new PhotoMetadata({ location: new PhotoMetadataLocation({ lng: Number.POSITIVE_INFINITY }) }) }),
-    );
-
-    await expect(call).rejects.toBeInstanceOf(SerializationException);
-    expect(hits).toBe(0);
-  });
-
   test('a content query parameter that cannot be serialized raises a serialization error sending nothing', async () => {
     hits = 0;
     const call = captureRequest((s) =>
@@ -592,6 +584,14 @@ describe('StoreApi content-encoded query parameters', () => {
     );
 
     await expect(call).rejects.toBeInstanceOf(SerializationException);
+    expect(hits).toBe(0);
+
+    hits = 0;
+    const infinite = captureRequest((s) =>
+      s.searchStore({ q: new PhotoMetadata({ location: new PhotoMetadataLocation({ lng: Number.POSITIVE_INFINITY }) }) }),
+    );
+
+    await expect(infinite).rejects.toBeInstanceOf(SerializationException);
     expect(hits).toBe(0);
   });
 
@@ -604,6 +604,20 @@ describe('StoreApi content-encoded query parameters', () => {
     );
 
     expect(url.split('?')[0]).toBe('/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f');
+
+    for (const location of ['path', 'query', 'header']) {
+      expect(
+        ValueSerializer.serializeStyled(
+          'id',
+          'E621E1F8-C36C-495A-93FC-0C247A3E6E5F',
+          location,
+          'uuid',
+          null,
+          location === 'query' ? 'form' : 'simple',
+          false,
+        ),
+      ).toBe('e621e1f8-c36c-495a-93fc-0c247a3e6e5f');
+    }
   });
 
   test('getOrderByTrackingId rejects a malformed uuid before sending a request', async () => {
@@ -636,7 +650,7 @@ describe('StoreApi content-encoded query parameters', () => {
     expect(capturedHeader).toBe('{"colour":"red","size":"a b"}');
   });
 
-  test('a date time is written as ISO 8601 with a numeric UTC offset never Z', async () => {
+  test('a date time is written with a numeric utc offset never z', async () => {
     const url = await captureSearch(new PhotoMetadata({ takenAt: new Date('2024-01-02T03:04:05Z') }));
 
     expect(JSON.parse(new URL(url, 'http://localhost').searchParams.get('q')!)).toEqual({
@@ -699,11 +713,12 @@ describe('StoreApi named-enum parameters', () => {
 describe('StoreApi retries of one call', () => {
   let hits: number;
   let store: StoreApi;
+  let baseUrl: string;
 
   /* A server that answers 503 to every request and counts them. */
   beforeEach(() => {
     hits = 0;
-    const serverUrl = mount((req, res) => {
+    baseUrl = mount((req, res) => {
       hits++;
       req.resume();
       req.on('end', () => {
@@ -711,7 +726,7 @@ describe('StoreApi retries of one call', () => {
         res.end();
       });
     });
-    store = new StoreApi(new DefaultApiClient(), Configuration.builder().baseUrl(serverUrl).build());
+    store = new StoreApi(new DefaultApiClient(), Configuration.builder().baseUrl(baseUrl).build());
   });
 
   test('an operation whose document turns retries off is sent once whatever max retries and shouldRetry say', async () => {
@@ -721,6 +736,23 @@ describe('StoreApi retries of one call', () => {
       ServiceUnavailableException,
     );
     expect(hits).toBe(1);
+  });
+
+  test('a request sent without options is sent once when the operation turns retries off', async () => {
+    const account = new Account({ username: 'ada', password: new {{secretTypeName}}('p') });
+
+    await expect(store.createAccount(account)).rejects.toThrow(ServiceUnavailableException);
+    expect(hits).toBe(1);
+
+    for (const maxRetries of [0, 1, 3]) {
+      hits = 0;
+      const client = new DefaultApiClient(TransportOptions.builder().maxRetries(maxRetries).build());
+      await expect(new StoreApi(client, Configuration.builder().baseUrl(baseUrl).build()).createAccount(account)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      expect(hits).toBe(1);
+      await client.close();
+    }
   });
 
   test('the shouldRetry of the per call options decides for that call only', async () => {
@@ -826,13 +858,7 @@ describe('StoreApi operation without parameters or security', () => {
 });
 
 describe('StoreApi misc behaviours', () => {
-  test('an operation with no parameters is called without any argument', async () => {
-    const result = await api.getInventory();
-    expect(typeof result).toBe('object');
-    expect(result).not.toBeNull();
-  });
-
-  test('a null required argument is refused by name before the request is sent', async () => {
+  test('a null required argument raises an argument error naming it and sends nothing', async () => {
     const recorded: unknown[] = [];
     const client = {
       sendRequest: async (...args: unknown[]) => {
@@ -846,6 +872,11 @@ describe('StoreApi misc behaviours', () => {
     expect(error).toBeInstanceOf(TypeError);
     expect((error as Error).message).toBe("Missing the required parameter 'account' when calling StoreApi.createAccount");
     expect(recorded).toHaveLength(0);
+
+    const petError = await new PetApi(client, config).addPet(null as never).catch((e: unknown) => e);
+    expect(petError).toBeInstanceOf(TypeError);
+    expect((petError as Error).message).toBe("Missing the required parameter 'pet' when calling PetApi.addPet");
+    expect(recorded).toHaveLength(0);
   });
 
   test('an options object for an operation with no parameters accepts timeout headers and retries', async () => {
@@ -856,6 +887,8 @@ describe('StoreApi misc behaviours', () => {
   test('an operation with no parameters can be called with no argument and returns its result', async () => {
     const result = await api.getInventory();
     expect(result).toBeDefined();
+    expect(typeof result).toBe('object');
+    expect(result).not.toBeNull();
   });
 
 

@@ -127,22 +127,46 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @DisplayName("an operation called with no active span sends no traceparent even with a propagator set")
-    fun anOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet() {
-        withTracing { _ ->
-            // The span is started but never made current, so the call has no active span.
-            val span = GlobalOpenTelemetry.getTracer("trace-context-test").spanBuilder("request").startSpan()
-            val headers = mutableMapOf<String, String>()
-            try {
-                TraceContextUtil.injectTraceContext(headers)
-            } finally {
-                span.end()
+    @DisplayName("replacing the trace propagator while other calls inject trace context is race free")
+    fun replacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree() {
+        GlobalOpenTelemetry.resetForTest()
+        val failures = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        val workers =
+            (1..4).map {
+                kotlin.concurrent.thread {
+                    try {
+                        repeat(200) {
+                            val headers = mutableMapOf("Authorization" to "Bearer racing")
+                            TraceContextUtil.injectTraceContext(headers)
+                            if (headers["Authorization"] != "Bearer racing") {
+                                failures.add(AssertionError("Authorization header lost: $headers"))
+                            }
+                        }
+                    } catch (error: Throwable) {
+                        failures.add(error)
+                    }
+                }
             }
-            assertNull(
-                headers["traceparent"],
-                "the registered propagator must read the span from the call context, not from its own",
-            )
+        try {
+            repeat(20) { index ->
+                GlobalOpenTelemetry.resetForTest()
+                val propagators =
+                    if (index % 2 == 0) {
+                        ContextPropagators.create(W3CTraceContextPropagator.getInstance())
+                    } else {
+                        ContextPropagators.noop()
+                    }
+                try {
+                    OpenTelemetrySdk.builder().setPropagators(propagators).buildAndRegisterGlobal()
+                } catch (_: IllegalStateException) {
+                    // A worker that read the unset global first has installed the no-op one, which is a replacement too.
+                }
+            }
+        } finally {
+            workers.forEach { it.join() }
+            GlobalOpenTelemetry.resetForTest()
         }
+        assertTrue(failures.isEmpty(), failures.joinToString { it.toString() })
     }
 
     /**

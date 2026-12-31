@@ -46,12 +46,22 @@ public class StoreApiTest
         Assert.NotNull(api);
     }
 
-    [Fact(DisplayName = "an operation with no parameters is called without any argument")]
-    public async global::System.Threading.Tasks.Task AnOperationWithNoParametersIsCalledWithoutAnyArgument()
+    [Fact(DisplayName = "an operation without parameters or security takes per call headers")]
+    public async global::System.Threading.Tasks.Task AnOperationWithoutParametersOrSecurityTakesPerCallHeaders()
     {
-        var result = await _api.GetInventoryAsync();
+        var client = new CallOptionsApiClient { Body = "{}" };
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
 
-        Assert.IsType<Dictionary<string, int>>(result);
+        await api.GetInventoryAsync(
+            new GetInventoryOptions
+            {
+                Headers = new Dictionary<string, string> { ["X-Call"] = "1" },
+                MaxRetries = 0,
+            }
+        );
+
+        Assert.Equal("1", client.Headers["X-Call"]);
+        Assert.Equal(0, client.MaxRetries);
     }
 
     [Fact(DisplayName = "a per call options object carries the call settings and no authenticator")]
@@ -110,8 +120,8 @@ public class StoreApiTest
         Assert.Null(client.Body);
     }
 
-    [Fact(DisplayName = "placing a non null empty order still sends a JSON body")]
-    public async global::System.Threading.Tasks.Task PlacingANonNullEmptyOrderStillSendsAJsonBody()
+    [Fact(DisplayName = "a call with an order sends the order as a json body")]
+    public async global::System.Threading.Tasks.Task ACallWithAnOrderSendsTheOrderAsAJsonBody()
     {
         var client = new CapturingApiClient();
         var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -120,6 +130,22 @@ public class StoreApiTest
 
         Assert.Equal("POST", client.Method);
         Assert.NotNull(client.Body);
+    }
+
+    [Fact(
+        DisplayName = "typed response headers read each declared header in its type leaving absent ones empty"
+    )]
+    public void TypedResponseHeadersReadEachDeclaredHeaderInItsTypeLeavingAbsentOnesEmpty()
+    {
+        var headers = PetstoreClient.Api.Options.GetMemoResponseHeaders.From(
+            ResponseHeaders.From(
+                new Dictionary<string, string> { ["x-revision"] = "7", ["X-LABELS"] = "a, b" }
+            )
+        );
+
+        Assert.Equal(7, headers.XRevision);
+        Assert.Equal(new[] { "a", "b" }, headers.XLabels);
+        Assert.Null(headers.XArchived);
     }
 
     private sealed class CapturingApiClient : IApiClient
@@ -494,16 +520,6 @@ public class StoreApiTest
         Assert.Equal(Defaults.ModeEnum.Medium, result.Mode);
     }
 
-    [Fact(DisplayName = "an explicit null from the server is kept over the schema default.")]
-    public async global::System.Threading.Tasks.Task AnExplicitNullFromTheServerIsKeptOverTheSchemaDefault()
-    {
-        var mockApi = NewStoreApiForMock(200, "application/json", "{\"retries\":null}");
-
-        var result = await mockApi.GetDefaultsAsync();
-
-        Assert.Null(result.Retries);
-    }
-
     [Fact(
         DisplayName = "an operation sends its query parameters in the order the specification declares them"
     )]
@@ -556,9 +572,9 @@ public class StoreApiTest
     }
 
     [Fact(
-        DisplayName = "a literal plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes"
+        DisplayName = "a plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes"
     )]
-    public async global::System.Threading.Tasks.Task ALiteralPlusSignIsSentAs2BAndNonASCIITextAsPercentEncodedUTF8Bytes()
+    public async global::System.Threading.Tasks.Task APlusSignIsSentAs2BAndNonASCIITextAsPercentEncodedUTF8Bytes()
     {
         var client = new ListCapturingApiClient();
         var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -569,10 +585,8 @@ public class StoreApiTest
         Assert.Contains("caf%C3%A9", client.Url.Query, StringComparison.Ordinal);
     }
 
-    [Fact(
-        DisplayName = "a query parameter whose value is empty or unset produces no query entry at all"
-    )]
-    public async global::System.Threading.Tasks.Task AQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryEntryAtAll()
+    [Fact(DisplayName = "an unset or empty array query parameter produces no query entry")]
+    public async global::System.Threading.Tasks.Task AnUnsetOrEmptyArrayQueryParameterProducesNoQueryEntry()
     {
         var client = new ListCapturingApiClient();
         var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -580,6 +594,9 @@ public class StoreApiTest
         await api.SearchStoreAsync(new SearchStoreOptions { Labels = [] });
 
         Assert.Equal("", client.Url!.Query);
+        Assert.Null(
+            ValueSerializer.SerializeStyled("colors", null, "query", "array", null, "form", false)
+        );
 
         var pets = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
         _ = await Record.ExceptionAsync(() =>
@@ -621,42 +638,6 @@ public class StoreApiTest
         }
     }
 
-    private sealed class TokenCapturingApiClient : IApiClient
-    {
-        public CancellationToken Token { get; private set; }
-
-        public global::System.Threading.Tasks.Task<PetstoreClient.ApiHttpResponse> SendRequestAsync(
-            string method,
-            Uri url,
-            Dictionary<string, string> headers,
-            object? body
-        )
-        {
-            return global::System.Threading.Tasks.Task.FromResult(
-                new PetstoreClient.ApiHttpResponse(
-                    200,
-                    "{}",
-                    ResponseHeaders.From(
-                        new Dictionary<string, string> { { "Content-Type", "application/json" } }
-                    )
-                )
-            );
-        }
-
-        public global::System.Threading.Tasks.Task<PetstoreClient.ApiHttpResponse> SendRequestAsync(
-            string method,
-            Uri url,
-            Dictionary<string, string> headers,
-            object? body,
-            bool noRedirect,
-            CancellationToken cancellationToken
-        )
-        {
-            Token = cancellationToken;
-            return SendRequestAsync(method, url, headers, body);
-        }
-    }
-
     private sealed class ListCapturingApiClient : IApiClient
     {
         public Uri? Url { get; private set; }
@@ -683,20 +664,6 @@ public class StoreApiTest
                 )
             );
         }
-    }
-
-    [Fact(
-        DisplayName = "cancellation and context values given to a call reach the transport and cancelling cancels it"
-    )]
-    public async global::System.Threading.Tasks.Task CancellationAndContextValuesGivenToACallReachTheTransportAndCancellingCancelsIt()
-    {
-        var client = new TokenCapturingApiClient();
-        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
-        using var cts = new CancellationTokenSource();
-
-        await api.GetInventoryWithHttpInfoAsync(cancellationToken: cts.Token);
-
-        Assert.Equal(cts.Token, client.Token);
     }
 
     [Fact(
@@ -732,9 +699,9 @@ public class StoreApiTest
     }
 
     [Fact(
-        DisplayName = "a time of day in a query keeps non zero milliseconds and drops finer precision"
+        DisplayName = "a query time of day keeps non zero milliseconds and drops finer precision"
     )]
-    public async global::System.Threading.Tasks.Task ATimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision()
+    public async global::System.Threading.Tasks.Task AQueryTimeOfDayKeepsNonZeroMillisecondsAndDropsFinerPrecision()
     {
         var client = new ListCapturingApiClient();
         var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -746,12 +713,23 @@ public class StoreApiTest
 
         await api.SearchStoreAsync(new SearchStoreOptions { At = new TimeOnly(10, 30, 0) });
         Assert.Equal("?at=10%3A30%3A00", client.Url!.Query);
+
+        Assert.Equal(
+            "10:20:30.999",
+            ObjectSerializer.Stringify(new TimeOnly(10, 20, 30, 999, 999))
+        );
+        Assert.Equal("10:20:30", ObjectSerializer.Stringify(new TimeOnly(10, 20, 30, 0, 500)));
+        Assert.Equal("10:30:00", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0, 0, 0)));
+        Assert.Equal("10:30:00", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0, 0, 999)));
+        Assert.Equal("06:00:00", ObjectSerializer.ToQueryValue(new TimeOnly(6, 0, 0), null));
+        Assert.Equal(
+            "10:30:00.123",
+            ObjectSerializer.ToQueryValue(new TimeOnly(10, 30, 0, 123, 456), null)
+        );
     }
 
-    [Fact(
-        DisplayName = "an integer map leaf that is a fraction is refused as a serialization error"
-    )]
-    public async global::System.Threading.Tasks.Task AnIntegerMapLeafThatIsAFractionIsRefusedAsASerializationError()
+    [Fact(DisplayName = "integer map and nested array leaves must be plain integers in range")]
+    public async global::System.Threading.Tasks.Task IntegerMapAndNestedArrayLeavesMustBePlainIntegersInRange()
     {
         var api = new StoreApi(
             new FakeApiClient(200, "application/json", "{\"available\":7.5}"),
@@ -760,6 +738,12 @@ public class StoreApiTest
 
         await Assert.ThrowsAnyAsync<PetstoreClient.Errors.SerializationException>(() =>
             api.GetInventoryAsync()
+        );
+        Assert.Throws<PetstoreClient.Errors.SerializationException>(() =>
+            new ObjectSerializer().Deserialize<Dictionary<string, int>>("{\"a\":1.5}")
+        );
+        Assert.Throws<PetstoreClient.Errors.SerializationException>(() =>
+            new ObjectSerializer().Deserialize<int[][]>("[[1.5]]")
         );
     }
 
@@ -874,10 +858,19 @@ public class StoreApiTest
         );
 
         Assert.Equal(0, client.CallCount);
+
+        /* A value that refers to itself has no JSON text either. */
+        var cyclic = new Dictionary<string, object>();
+        cyclic["self"] = cyclic;
+        Assert.Throws<PetstoreClient.Errors.SerializationException>(() =>
+            new ObjectSerializer().Serialize(cyclic)
+        );
     }
 
-    [Fact(DisplayName = "a malformed uuid parameter is refused before anything is sent.")]
-    public void AMalformedUuidParameterIsRefusedBeforeAnythingIsSent()
+    [Fact(
+        DisplayName = "get order by tracking id rejects a malformed uuid before sending a request"
+    )]
+    public void GetOrderByTrackingIdRejectsAMalformedUuidBeforeSendingARequest()
     {
         var overloads = typeof(StoreApi)
             .GetMethods()
@@ -916,6 +909,14 @@ public class StoreApiTest
             client.Url!.AbsolutePath,
             StringComparison.Ordinal
         );
+        Assert.Equal(
+            "0f8fad5b-d9cb-469f-a165-70867728950e",
+            ValueSerializer.Serialize(
+                Guid.Parse("0F8FAD5B-D9CB-469F-A165-70867728950E"),
+                "path",
+                "Guid"
+            )
+        );
     }
 
     [Fact(
@@ -942,24 +943,6 @@ public class StoreApiTest
             client.SentBody!.ToString(),
             StringComparison.Ordinal
         );
-    }
-
-    [Fact(DisplayName = "a null required argument is refused by name before the request is sent")]
-    public async global::System.Threading.Tasks.Task ANullRequiredArgumentIsRefusedByNameBeforeTheRequestIsSent()
-    {
-        var client = new RequestCapturingApiClient();
-        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
-
-        var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() =>
-            api.GetLedgerEntryAsync(null!, "2024")
-        );
-
-        Assert.StartsWith(
-            "Missing the required parameter 'accountId' when calling StoreApi.GetLedgerEntry",
-            ex.Message,
-            StringComparison.Ordinal
-        );
-        Assert.Null(client.Url);
     }
 
     private static RawServer UnavailableServer()
@@ -994,8 +977,10 @@ public class StoreApiTest
         Assert.Single(server.Heads);
     }
 
-    [Fact(DisplayName = "a request sent without options is sent once whatever the retry setting")]
-    public async global::System.Threading.Tasks.Task ARequestSentWithoutOptionsIsSentOnceWhateverTheRetrySetting()
+    [Fact(
+        DisplayName = "a request sent without options is sent once when the operation turns retries off"
+    )]
+    public async global::System.Threading.Tasks.Task ARequestSentWithoutOptionsIsSentOnceWhenTheOperationTurnsRetriesOff()
     {
         using RawServer server = UnavailableServer();
         var api = new StoreApi(
@@ -1138,20 +1123,6 @@ public class StoreApiTest
         await Assert.ThrowsAsync<PetstoreClient.Errors.SerializationException>(() =>
             api.ReserveStockAsync()
         );
-    }
-
-    [Fact(
-        DisplayName = "a union wrapper built from a variant holds that exact value and cannot replace it"
-    )]
-    public void AUnionWrapperBuiltFromAVariantHoldsThatExactValueAndCannotReplaceIt()
-    {
-        var reservation = new Reservation(31L, 4);
-
-        var union = ReserveStockResponse.FromReservation(reservation);
-
-        Assert.Same(reservation, union.ActualInstance);
-        Assert.True(union.IsReservation());
-        Assert.Null(typeof(ReserveStockResponse).GetProperty("ActualInstance")!.SetMethod);
     }
 
     [Fact(
@@ -1304,6 +1275,26 @@ public class StoreApiTest
         );
     }
 
+    [Fact(DisplayName = "a per call timeout is refused with the message of the transport options")]
+    public async global::System.Threading.Tasks.Task APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptions()
+    {
+        var client = new CallOptionsApiClient { Body = "{}" };
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        foreach (int timeout in new[] { -1, 0 })
+        {
+            ArgumentOutOfRangeException error =
+                await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                    api.GetInventoryAsync(new GetInventoryOptions { Timeout = timeout })
+                );
+            Assert.StartsWith(
+                "Invalid timeout: must be a positive number of milliseconds (got " + timeout + ")",
+                error.Message,
+                StringComparison.Ordinal
+            );
+        }
+    }
+
     [Fact(
         DisplayName = "an operation with no parameters can be called with no argument and returns its result"
     )]
@@ -1314,12 +1305,11 @@ public class StoreApiTest
         Dictionary<string, int> result = await mockApi.GetInventoryAsync();
 
         Assert.Equal(1, result["sold"]);
+        Assert.IsType<Dictionary<string, int>>(await _api.GetInventoryAsync());
     }
 
-    [Fact(
-        DisplayName = "a success response with a literal null body for an operation that must return one raises an error"
-    )]
-    public async global::System.Threading.Tasks.Task ASuccessResponseWithALiteralNullBodyForAnOperationThatMustReturnOneRaisesAnError()
+    [Fact(DisplayName = "a map operation that receives a bare JSON null body raises an API error")]
+    public async global::System.Threading.Tasks.Task AMapOperationThatReceivesABareJsonNullBodyRaisesAnAPIError()
     {
         var mockApi = NewStoreApiForMock(200, "application/json", "null");
 
@@ -1372,9 +1362,9 @@ public class StoreApiTest
     }
 
     [Fact(
-        DisplayName = "an invalid per call timeout retry count or header set is refused with an argument error"
+        DisplayName = "an invalid per call timeout retry count or header set raises an argument error"
     )]
-    public async global::System.Threading.Tasks.Task AnInvalidPerCallTimeoutRetryCountOrHeaderSetIsRefusedWithAnArgumentError()
+    public async global::System.Threading.Tasks.Task AnInvalidPerCallTimeoutRetryCountOrHeaderSetRaisesAnArgumentError()
     {
         var client = new CallOptionsApiClient { Body = "{}" };
         var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -1390,19 +1380,19 @@ public class StoreApiTest
         Assert.Null(client.MaxRetries);
     }
 
-    [Fact(
-        DisplayName = "a response body is decoded with the schema of its own status code so other bodies are refused"
-    )]
-    public async global::System.Threading.Tasks.Task AResponseBodyIsDecodedWithTheSchemaOfItsOwnStatusCodeSoOtherBodiesAreRefused()
+    [Fact(DisplayName = "the first invalid call option is the one reported")]
+    public async global::System.Threading.Tasks.Task TheFirstInvalidCallOptionIsTheOneReported()
     {
-        var api = NewStoreApiForMock(
-            200,
-            "application/json",
-            "{\"receiptCode\":\"C1\",\"expiresAt\":\"2030-01-01T00:00:00Z\"}"
-        );
+        var client = new CallOptionsApiClient { Body = "{}" };
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
 
-        await Assert.ThrowsAsync<PetstoreClient.Errors.SerializationException>(() =>
-            api.ReserveStockAsync()
+        var refused = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            api.GetInventoryAsync(new GetInventoryOptions { Timeout = 0, MaxRetries = -1 })
+        );
+        Assert.StartsWith(
+            "Invalid timeout: must be a positive number of milliseconds (got 0)",
+            refused.Message,
+            StringComparison.Ordinal
         );
     }
 

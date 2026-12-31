@@ -56,10 +56,8 @@ public class ApiExceptionTest
         );
     }
 
-    [Fact(
-        DisplayName = "an error with no headers and no body marks a transport failure with no response"
-    )]
-    public void AnErrorWithNoHeadersAndNoBodyMarksATransportFailureWithNoResponse()
+    [Fact(DisplayName = "an error built without a response has null headers and a null body")]
+    public void AnErrorBuiltWithoutAResponseHasNullHeadersAndANullBody()
     {
         // apierror-responsebody-headers-nullable-split: null is distinct from an
         // empty header map / empty body so a pre-response transport failure can
@@ -201,6 +199,25 @@ public class ApiExceptionTest
         Assert.Equal(0, ex.StatusCode);
     }
 
+    [Fact(DisplayName = "a network error reports status zero")]
+    public void ANetworkErrorReportsStatusZero()
+    {
+        // No HTTP response arrived, so the status is 0 and the transport
+        // failure is kept as the cause. Both sit under ApiException so an
+        // existing catch on ApiException keeps catching them.
+        var cause = new System.IO.IOException("connection refused");
+        var network = new NetworkException("connection refused", cause);
+        var timeout = new NetworkTimeoutException("timed out", cause);
+
+        Assert.IsAssignableFrom<ApiException>(network);
+        Assert.Equal(0, network.StatusCode);
+        Assert.Same(cause, network.InnerException);
+        Assert.IsAssignableFrom<NetworkException>(timeout);
+        Assert.IsAssignableFrom<ApiException>(timeout);
+        Assert.Equal(0, timeout.StatusCode);
+        Assert.Same(cause, timeout.InnerException);
+    }
+
     [Fact(
         DisplayName = "a typed operation call fails when the server answers with a client error status"
     )]
@@ -220,52 +237,6 @@ public class ApiExceptionTest
         var ex = Assert.Throws<ArgumentException>(() => TransportOptions.Builder().MaxRetries(-1));
 
         Assert.IsNotAssignableFrom<ApiException>(ex);
-    }
-
-    [Fact(DisplayName = "a response status raises the exception class declared for that status")]
-    public void AResponseStatusRaisesTheExceptionClassDeclaredForThatStatus()
-    {
-        var declared = new Dictionary<int, Type>
-        {
-            [400] = typeof(BadRequestException),
-            [401] = typeof(UnauthorizedException),
-            [403] = typeof(ForbiddenException),
-            [404] = typeof(NotFoundException),
-            [409] = typeof(ConflictException),
-            [422] = typeof(UnprocessableEntityException),
-            [429] = typeof(TooManyRequestsException),
-            [402] = typeof(PaymentRequiredException),
-            [405] = typeof(MethodNotAllowedException),
-            [408] = typeof(RequestTimeoutException),
-            [410] = typeof(GoneException),
-            [413] = typeof(PayloadTooLargeException),
-            [415] = typeof(UnsupportedMediaTypeException),
-            [423] = typeof(LockedException),
-            [501] = typeof(NotImplementedStatusException),
-            [502] = typeof(BadGatewayException),
-            [503] = typeof(ServiceUnavailableException),
-            [504] = typeof(GatewayTimeoutException),
-            [418] = typeof(ClientException),
-            [500] = typeof(InternalServerErrorException),
-            [599] = typeof(ServerException),
-            [302] = typeof(ApiException),
-        };
-
-        foreach ((int status, Type expected) in declared)
-        {
-            var headers = ResponseHeaders.From(
-                new Dictionary<string, string> { { "x-request-id", "abc" } }
-            );
-            var ex = ApiException.FromResponse(status, headers, "{\"code\":7}");
-
-            Assert.Equal(expected, ex.GetType());
-            Assert.IsAssignableFrom<OpenAPIException>(ex);
-            Assert.Equal(status, ex.StatusCode);
-            Assert.Equal("abc", Assert.Single(ex.ResponseHeaders!.GetValues("x-request-id")));
-            Assert.Equal("{\"code\":7}", ex.ResponseBody);
-            var decoded = Assert.IsType<System.Text.Json.JsonElement>(ex.ErrorBody);
-            Assert.Equal(7, decoded.GetProperty("code").GetInt32());
-        }
     }
 
     [Theory(DisplayName = "every status exception carries the request context")]
@@ -315,6 +286,24 @@ public class ApiExceptionTest
         Assert.DoesNotContain("realm=x", rendered, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "each status error renders the same text as the generic api error")]
+    public void EachStatusErrorRendersTheSameTextAsTheGenericApiError()
+    {
+        var headers = ResponseHeaders.From(new Dictionary<string, string> { { "x-trace", "abc" } });
+        foreach (int status in new[] { 400, 401, 403, 404, 409, 418, 422, 500, 503 })
+        {
+            var typed = ApiException.FromResponse(status, headers, "detail-body");
+            var generic = new ApiException(status, typed.Message, headers, "detail-body");
+
+            Assert.Equal(generic.ToString(), typed.ToString());
+            Assert.Contains(
+                "Response body: detail-body",
+                typed.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+    }
+
     [Fact(
         DisplayName = "the rendered message omits the status header and body sections that are absent or empty"
     )]
@@ -351,8 +340,10 @@ public class ApiExceptionTest
         Assert.Empty(ex.ResponseHeaders!.Names);
     }
 
-    [Fact(DisplayName = "headers from a received response are copied onto the error raised for it")]
-    public void HeadersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForIt()
+    [Fact(
+        DisplayName = "headers from a received response are copied onto the error raised for that response"
+    )]
+    public void HeadersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForThatResponse()
     {
         var ex = ApiException.FromResponse(
             400,
@@ -391,9 +382,9 @@ public class ApiExceptionTest
     }
 
     [Fact(
-        DisplayName = "an error built from a response exposes the decoded error body alongside the raw body"
+        DisplayName = "an error from a response exposes the decoded error body alongside the raw body"
     )]
-    public void AnErrorBuiltFromAResponseExposesTheDecodedErrorBodyAlongsideTheRawBody()
+    public void AnErrorFromAResponseExposesTheDecodedErrorBodyAlongsideTheRawBody()
     {
         string body = "﻿{\"code\":1}";
 
@@ -551,6 +542,14 @@ public class ApiExceptionTest
         );
     }
 
+    [Fact(DisplayName = "the message accessor is empty when an error has no message")]
+    public void TheMessageAccessorIsEmptyWhenAnErrorHasNoMessage()
+    {
+        var ex = new ApiException(500, "", null, null);
+
+        Assert.Equal("", ex.Message);
+    }
+
     [Fact(DisplayName = "an empty error message renders the default text like a missing one")]
     public void AnEmptyErrorMessageRendersTheDefaultTextLikeAMissingOne()
     {
@@ -587,11 +586,19 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "the typed error body is null when there is no response body")]
-    public void GetTypedErrorBodyReturnsNullWhenThereIsNoResponseBody()
+    public void TheTypedErrorBodyIsNullWhenThereIsNoResponseBody()
     {
         var ex = ApiException.FromResponse(500, ResponseHeaders.Empty, null);
 
         Assert.Null(ex.GetTypedErrorBody<Category>());
+
+        var badRequest = new BadRequestException(
+            "boom",
+            ResponseHeaders.From(new Dictionary<string, string>()),
+            "",
+            null
+        );
+        Assert.Null(badRequest.GetTypedErrorBody<Category>());
     }
 
     [Fact(DisplayName = "get typed error body ignores extraneous fields not on the model")]
@@ -639,6 +646,47 @@ public class ApiExceptionTest
         Assert.Equal("bad request", clientError.Message);
         Assert.Equal(400, apiError.StatusCode);
         Assert.Equal("bad request", apiError.Message);
+    }
+
+    [Theory(DisplayName = "from response maps every status to its exception")]
+    [InlineData(400, typeof(BadRequestException))]
+    [InlineData(401, typeof(UnauthorizedException))]
+    [InlineData(403, typeof(ForbiddenException))]
+    [InlineData(404, typeof(NotFoundException))]
+    [InlineData(409, typeof(ConflictException))]
+    [InlineData(422, typeof(UnprocessableEntityException))]
+    [InlineData(429, typeof(TooManyRequestsException))]
+    [InlineData(402, typeof(PaymentRequiredException))]
+    [InlineData(405, typeof(MethodNotAllowedException))]
+    [InlineData(408, typeof(RequestTimeoutException))]
+    [InlineData(410, typeof(GoneException))]
+    [InlineData(413, typeof(PayloadTooLargeException))]
+    [InlineData(415, typeof(UnsupportedMediaTypeException))]
+    [InlineData(423, typeof(LockedException))]
+    [InlineData(501, typeof(NotImplementedStatusException))]
+    [InlineData(502, typeof(BadGatewayException))]
+    [InlineData(503, typeof(ServiceUnavailableException))]
+    [InlineData(504, typeof(GatewayTimeoutException))]
+    [InlineData(418, typeof(ClientException))]
+    [InlineData(500, typeof(InternalServerErrorException))]
+    [InlineData(599, typeof(ServerException))]
+    [InlineData(302, typeof(ApiException))]
+    public void FromResponseMapsEveryStatusToItsException(int status, Type expected)
+    {
+        var ex = ApiException.FromResponse(
+            status,
+            ResponseHeaders.From(new Dictionary<string, string> { ["x-request-id"] = "abc" }),
+            "{\"code\":7}"
+        );
+
+        Assert.Equal(expected, ex.GetType());
+        Assert.Equal(status, ex.StatusCode);
+        Assert.Equal("abc", ex.ResponseHeaders!.FirstValue("x-request-id"));
+        Assert.Equal("{\"code\":7}", ex.ResponseBody);
+        Assert.Equal(
+            7,
+            Assert.IsType<System.Text.Json.JsonElement>(ex.ErrorBody).GetProperty("code").GetInt32()
+        );
     }
 
     [Fact(DisplayName = "from response leaves the error body null when the body is not json")]
@@ -805,34 +853,6 @@ public class ApiExceptionTest
         Assert.Contains("\"set-cookie\":[\"***\",\"***\"]", rendered, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "every status specific error keeps the cause it is given")]
-    public void EveryStatusSpecificErrorKeepsTheCauseItIsGiven()
-    {
-        var cause = new InvalidOperationException("root cause");
-
-        Assert.Same(cause, new BadRequestException("bad", cause).InnerException);
-        Assert.Same(cause, new UnauthorizedException("unauthorized", cause).InnerException);
-        Assert.Same(cause, new ForbiddenException("forbidden", cause).InnerException);
-        Assert.Same(cause, new NotFoundException("missing", cause).InnerException);
-        Assert.Same(cause, new ConflictException("conflict", cause).InnerException);
-        Assert.Same(cause, new UnprocessableEntityException("invalid", cause).InnerException);
-        Assert.Same(cause, new TooManyRequestsException("boom", cause).InnerException);
-        Assert.Same(cause, new PaymentRequiredException("boom", cause).InnerException);
-        Assert.Same(cause, new MethodNotAllowedException("boom", cause).InnerException);
-        Assert.Same(cause, new RequestTimeoutException("boom", cause).InnerException);
-        Assert.Same(cause, new GoneException("boom", cause).InnerException);
-        Assert.Same(cause, new PayloadTooLargeException("boom", cause).InnerException);
-        Assert.Same(cause, new UnsupportedMediaTypeException("boom", cause).InnerException);
-        Assert.Same(cause, new LockedException("boom", cause).InnerException);
-        Assert.Same(cause, new NotImplementedStatusException("boom", cause).InnerException);
-        Assert.Same(cause, new BadGatewayException("boom", cause).InnerException);
-        Assert.Same(cause, new ServiceUnavailableException("boom", cause).InnerException);
-        Assert.Same(cause, new GatewayTimeoutException("boom", cause).InnerException);
-        Assert.Same(cause, new InternalServerErrorException("boom", cause).InnerException);
-        Assert.Same(cause, new ClientException(418, "teapot", cause).InnerException);
-        Assert.Same(cause, new ServerException(503, "unavailable", cause).InnerException);
-    }
-
     [Fact(DisplayName = "every status specific error accepts an optional cause")]
     public void EveryStatusSpecificErrorAcceptsAnOptionalCause()
     {
@@ -859,37 +879,6 @@ public class ApiExceptionTest
         Assert.Same(cause, new InternalServerErrorException("boom", cause).InnerException);
         Assert.Same(cause, new ClientException(418, "teapot", cause).InnerException);
         Assert.Same(cause, new ServerException(503, "unavailable", cause).InnerException);
-    }
-
-    [Theory(DisplayName = "from response maps every status to its exception")]
-    [InlineData(400, typeof(BadRequestException))]
-    [InlineData(401, typeof(UnauthorizedException))]
-    [InlineData(403, typeof(ForbiddenException))]
-    [InlineData(404, typeof(NotFoundException))]
-    [InlineData(409, typeof(ConflictException))]
-    [InlineData(418, typeof(ClientException))]
-    [InlineData(422, typeof(UnprocessableEntityException))]
-    [InlineData(429, typeof(TooManyRequestsException))]
-    [InlineData(402, typeof(PaymentRequiredException))]
-    [InlineData(405, typeof(MethodNotAllowedException))]
-    [InlineData(408, typeof(RequestTimeoutException))]
-    [InlineData(410, typeof(GoneException))]
-    [InlineData(413, typeof(PayloadTooLargeException))]
-    [InlineData(415, typeof(UnsupportedMediaTypeException))]
-    [InlineData(423, typeof(LockedException))]
-    [InlineData(501, typeof(NotImplementedStatusException))]
-    [InlineData(502, typeof(BadGatewayException))]
-    [InlineData(503, typeof(ServiceUnavailableException))]
-    [InlineData(504, typeof(GatewayTimeoutException))]
-    [InlineData(500, typeof(InternalServerErrorException))]
-    [InlineData(599, typeof(ServerException))]
-    [InlineData(302, typeof(ApiException))]
-    [InlineData(600, typeof(ApiException))]
-    public void FromResponseMapsEveryStatusToItsException(int status, Type expected)
-    {
-        var ex = ApiException.FromResponse(status, ResponseHeaders.Empty, null);
-
-        Assert.Equal(expected, ex.GetType());
     }
 
     [Fact(
@@ -1181,8 +1170,8 @@ public class ApiExceptionTest
         Assert.Null(ex.ErrorBody);
     }
 
-    [Fact(DisplayName = "a status at or above 600 yields the base error and not a server error")]
-    public void AStatusAtOrAbove600YieldsTheBaseErrorAndNotAServerError()
+    [Fact(DisplayName = "a status at or above 600 yields the base error, not a server error")]
+    public void AStatusAtOrAbove600YieldsTheBaseErrorNotAServerError()
     {
         var ex = ApiException.FromResponse(600, null, null);
 
@@ -1236,7 +1225,7 @@ public class ApiExceptionTest
     }
 
     [Fact(
-        DisplayName = "attaching request details to an error keeps the first request and ignores later ones"
+        DisplayName = "attaching request details keeps the first complete request and ignores later ones"
     )]
     public void AttachingRequestDetailsKeepsTheFirstCompleteRequestAndIgnoresLaterOnes()
     {
@@ -1321,9 +1310,7 @@ public class ApiExceptionTest
         Assert.Same(cause, ex.InnerException);
     }
 
-    [Theory(
-        DisplayName = "a 5xx status with no specific class is a generic server error and any other status is a generic error"
-    )]
+    [Theory(DisplayName = "a status with no specific class raises the generic server or api error")]
     [InlineData(507, typeof(ServerException))]
     [InlineData(599, typeof(ServerException))]
     [InlineData(302, typeof(ApiException))]

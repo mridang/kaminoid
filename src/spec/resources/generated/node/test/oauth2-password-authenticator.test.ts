@@ -99,6 +99,22 @@ describe("OAuth2PasswordAuthenticator", () => {
     }).toThrow(TypeError);
   });
 
+  test("the credentials of an authenticator cannot be reassigned", () => {
+    // The fields are private and readonly, so a write is a compile error. The
+    // writes sit in a function that is never called.
+    const reassign = (auth: OAuth2PasswordAuthenticator): void => {
+      // @ts-expect-error clientSecret cannot be reassigned
+      auth.clientSecret = "rotated";
+      // @ts-expect-error username cannot be reassigned
+      auth.username = "other";
+      // @ts-expect-error password cannot be reassigned
+      auth.password = "other";
+      // @ts-expect-error tokenUrl cannot be reassigned
+      auth.tokenUrl = "https://evil.example.com/token";
+    };
+    expect(typeof reassign).toBe("function");
+  });
+
   test("the password grant token request body uses a fixed parameter order", async () => {
     await authenticator.getAuthHeadersAsync();
     expect(mockClient.lastBody).toBe(

@@ -781,6 +781,17 @@ mod tests {
         }
     }
 
+    /// The delay is a [`Duration`], which holds no negative time, so a negative one is refused
+    /// where the caller converts it, before there is a stream to open.
+    #[test]
+    fn a_negative_reconnect_delay_is_refused_before_any_request_is_sent() {
+        let set: fn(StreamOptions, Duration) -> StreamOptions = StreamOptions::reconnect_delay;
+        let refused = chrono::TimeDelta::milliseconds(-1).to_std();
+        assert!(refused.is_err(), "got: {refused:?}");
+        let kept = set(StreamOptions::new(), Duration::ZERO);
+        assert_eq!(Some(Duration::ZERO), kept.get_reconnect_delay());
+    }
+
     #[tokio::test]
     async fn a_max_event_bytes_of_zero_or_below_is_refused_before_any_request_is_sent() {
         for value in [0_usize] {

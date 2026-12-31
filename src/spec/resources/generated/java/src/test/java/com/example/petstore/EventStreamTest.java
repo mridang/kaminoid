@@ -176,8 +176,8 @@ class EventStreamTest {
   }
 
   @Test
-  @DisplayName("a JSON Lines stream accepts CRLF line ends and a last line without a newline")
-  void ajsonLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() {
+  @DisplayName("JSON Lines stream accepts CRLF line ends and a last line without a newline")
+  void jsonLinesStreamAcceptsCrlfLineEndsAndALastLineWithoutANewline() {
     assertEquals(List.of("a", "b", "c"), lines("a\r\nb\r\nc"));
 
     List<byte[]> chunks = new ArrayList<>();
@@ -193,9 +193,8 @@ class EventStreamTest {
   }
 
   @Test
-  @DisplayName(
-      "a JSON Lines line that does not decode raises a serialization error naming its line")
-  void ajsonLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() {
+  @DisplayName("JSON Lines line that does not decode raises a serialization error naming its line")
+  void jsonLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() {
     JsonLinesStream<Integer> stream =
         new JsonLinesStream<>(
             bytes("1\n2\nnope\n4\n"),
@@ -222,9 +221,7 @@ class EventStreamTest {
   }
 
   @Test
-  @DisplayName(
-      "a null item of a json lines or json sequence stream raises the serialization error naming"
-          + " its line or record")
+  @DisplayName("a null stream item raises a serialization error naming its line or record")
   void nullItemOfAJsonLinesOrJsonSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord() {
     Function<String, String> nullable = item -> "null".equals(item) ? null : item;
     JsonLinesStream<String> lines =
@@ -271,9 +268,8 @@ class EventStreamTest {
   }
 
   @Test
-  @DisplayName(
-      "a JSON sequence record that does not decode names its record number and ends the stream")
-  void jsonSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() {
+  @DisplayName("json sequence record that does not decode names its number and ends the stream")
+  void jsonSequenceRecordThatDoesNotDecodeNamesItsNumberAndEndsTheStream() {
     JsonLinesStream<Integer> stream =
         new JsonLinesStream<>(
             bytes("\u001e1\n\u001e2\n\u001enope\n\u001e4\n"),

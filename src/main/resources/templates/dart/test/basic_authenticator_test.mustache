@@ -23,7 +23,7 @@ void main() {
     });
   });
   group('BasicAuthenticator', () {
-    test('a credential given as a secret is sent as its plain value and never printed', () {
+    test('a credential given as a secret is sent plain and never printed', () {
       final auth = BasicAuthenticator(
         host: 'https://api.example.com',
         username: 'alice',
@@ -61,7 +61,7 @@ void main() {
     });
 
 
-    test('an empty variable counts as unset', () {
+    test('an empty environment variable for the basic scheme counts as unset and fails naming it', () {
       expect(
         () => BasicAuthenticator(
           host: 'https://api.example.com',
@@ -70,7 +70,8 @@ void main() {
             BasicAuthenticator.defaultPasswordVariable: 'pw1',
           },
         ),
-        throwsArgumentError,
+        throwsA(isA<ArgumentError>().having(
+            (e) => '${e.message}', 'message', contains(BasicAuthenticator.defaultUsernameVariable))),
       );
     });
 
@@ -93,6 +94,23 @@ void main() {
       expect(
         () => BasicAuthenticator(host: 'https://api.example.com', username: 'alice'),
         throwsArgumentError,
+      );
+    });
+
+    test('a generic authenticator without credentials ignores the environment variables of the security schemes and fails', () {
+      // A generic authenticator reads its own variables only, never those of a security scheme.
+      const schemeVariables = <String, String>{
+        '{{envVarPrefix}}_ADMIN_BASIC_USERNAME': 'alice',
+        '{{envVarPrefix}}_ADMIN_BASIC_PASSWORD': 'env-secret',
+        '{{envVarPrefix}}_PET_STORE_BEARER_TOKEN': 'from-environment',
+      };
+      expect(
+        () => BasicAuthenticator(host: 'https://api.example.com', environment: schemeVariables),
+        throwsA(isA<ArgumentError>().having((e) => '${e.message}', 'message', startsWith('Basic auth credentials are required: '))),
+      );
+      expect(
+        () => BearerAuthenticator(host: 'https://api.example.com', environment: schemeVariables),
+        throwsA(isA<ArgumentError>().having((e) => '${e.message}', 'message', startsWith('A bearer token is required: '))),
       );
     });
 
@@ -306,6 +324,18 @@ void main() {
           reason: name,
         );
       });
+      for (final printed in [
+        BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'hunter2').toString(),
+        BasicAuthenticator(host: '{{{basePathLiteral}}}', username: 'user', password: 'hunter2').toString(),
+        ApiKeyAuthenticator(
+          host: '{{{basePathLiteral}}}',
+          keyParamName: 'api_key',
+          apiKey: 'hunter2',
+          location: ApiKeyLocation.header,
+        ).toString(),
+      ]) {
+        expect(printed, isNot(contains('hunter2')));
+      }
     });
 
     test('an empty environment variable for the admin basic scheme counts as unset and fails naming it', () {

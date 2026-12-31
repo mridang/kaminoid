@@ -35,11 +35,14 @@ void main() {
       },
     );
 
-    test('returns true for APPLICATION JSON in any case', () {
-      final hs = HeaderSelector();
+    test(
+      'application json in any letter case is recognised as a json media type',
+      () {
+        final hs = HeaderSelector();
 
-      expect(hs.isJsonMime('APPLICATION/JSON'), isTrue);
-    });
+        expect(hs.isJsonMime('APPLICATION/JSON'), isTrue);
+      },
+    );
 
     test('joins media types in declaration order with a comma', () {
       final hs = HeaderSelector();

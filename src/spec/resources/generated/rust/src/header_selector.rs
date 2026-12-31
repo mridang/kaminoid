@@ -221,6 +221,13 @@ mod tests {
 
     #[test]
     fn does_not_set_accept_header_for_empty_accepts() {
+        let headers = HeaderSelector::new().select_headers(&[], "application/json", false);
+
+        assert!(!headers.contains_key("Accept"));
+    }
+
+    #[test]
+    fn does_not_set_accept_header_for_null_accepts() {
         let hs = HeaderSelector::new();
 
         let headers = hs.select_headers(&[], "application/json", false);
@@ -248,12 +255,19 @@ mod tests {
     }
 
     #[test]
-    fn defaults_content_type_to_application_json_when_empty() {
+    fn the_content_type_defaults_to_application_json_when_none_is_given() {
         let hs = HeaderSelector::new();
 
         let headers = hs.select_headers(&["application/json"], "", false);
 
         assert_eq!(headers.get("Content-Type").unwrap(), "application/json");
+    }
+
+    #[test]
+    fn defaults_content_type_to_application_json_when_empty() {
+        let headers = HeaderSelector::new().select_headers(&["application/json"], "", false);
+
+        assert_eq!("application/json", headers["Content-Type"]);
     }
 
     #[test]
@@ -298,10 +312,12 @@ mod tests {
     }
 
     #[test]
-    fn returns_true_for_application_json_in_any_case() {
+    fn application_json_in_any_letter_case_is_recognised_as_a_json_media_type() {
         let hs = HeaderSelector::new();
 
-        assert!(hs.is_json_mime("APPLICATION/JSON"));
+        for mime in ["APPLICATION/JSON", "Application/Json", "application/json"] {
+            assert!(hs.is_json_mime(mime), "{mime}");
+        }
     }
 
     #[test]

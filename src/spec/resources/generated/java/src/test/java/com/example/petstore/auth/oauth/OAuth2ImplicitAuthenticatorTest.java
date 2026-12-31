@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -223,14 +224,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @DisplayName("the field that holds the token is declared volatile")
-  void theFieldThatHoldsTheTokenIsDeclaredVolatile() throws NoSuchFieldException {
-    assertTrue(
-        java.lang.reflect.Modifier.isVolatile(
-            OAuth2ImplicitAuthenticator.class.getDeclaredField("accessToken").getModifiers()));
-  }
-
-  @Test
   @DisplayName(
       "every implicit scheme counts an empty environment variable as unset and fails naming it")
   void theImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
@@ -257,5 +250,19 @@ class OAuth2ImplicitAuthenticatorTest {
         "https://auth.example.com/authorize?response_type=token"
             + "&client_id=my-client-id&scope=read%20write&state=a%20b",
         url);
+  }
+
+  @Nested
+  // Language feature: the JVM volatile field modifier, which reflection can read
+  // (Modifier.isVolatile).
+  // The other languages have no volatile field modifier to check.
+  class LanguageSpecifics {
+    @Test
+    @DisplayName("the field that holds the token can be read safely across threads")
+    void theFieldThatHoldsTheTokenCanBeReadSafelyAcrossThreads() throws NoSuchFieldException {
+      assertTrue(
+          java.lang.reflect.Modifier.isVolatile(
+              OAuth2ImplicitAuthenticator.class.getDeclaredField("accessToken").getModifiers()));
+    }
   }
 }

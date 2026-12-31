@@ -375,7 +375,7 @@ test('an error on a later page is raised after the earlier items are delivered a
     expect($server->hits())->toBe(2);
 });
 
-test('a 503 on the second page is retried under the retry rules and iteration continues', function (): void {
+test('a 503 on the second page is retried and iteration continues', function (): void {
     /* phpcs:disable Generic.Files.LineLength.TooLong */
     $server = RawServer::serve(<<<'PHP'
         if ($hit === 2) {
@@ -812,8 +812,7 @@ test('a request url on a pages method is the first page only, and the next pages
     expect([$links->query(0), $links->query(1)])->toBe([['p' => '1', 'extra' => '1'], ['p' => '2']]);
 });
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a link relation list is split on any white space, tabs and runs of spaces included', function (string $line, array $relations): void {
+test('the relations of a link are split on any white space', function (string $line, array $relations): void {
     expect(\PetstoreClient\LinkHeader::parse($line)[0]['relations'])->toBe($relations);
 })->with([
     'a tab between two relations' => ["<https://api.example.com/items?page=2>; rel=\"next\tlast\"", ['next', 'last']],
@@ -821,3 +820,17 @@ test('a link relation list is split on any white space, tabs and runs of spaces 
     'a run of spaces between two relations' => ['<https://api.example.com/items?page=2>; rel="next   last"', ['next', 'last']],
     'a tab after the last relation' => ["<https://api.example.com/items?page=2>; rel=\"prev\t\"", ['prev']],
 ]);
+
+test('the text form of a page shows its item count and status and never its items or body', function (): void {
+    $page = new Page(
+        ['alice@example.com', 'bob@example.com'],
+        'secret-cursor',
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        new \PetstoreClient\ApiResult(200, null, '{"email":"alice@example.com"}', new \PetstoreClient\ResponseHeaders([]))
+    );
+
+    expect((string) $page)->toBe('Page(items=2, statusCode=200)');
+    $dump = print_r($page, true);
+    expect($dump)->not->toContain('alice@example.com');
+    expect($dump)->not->toContain('secret-cursor');
+});

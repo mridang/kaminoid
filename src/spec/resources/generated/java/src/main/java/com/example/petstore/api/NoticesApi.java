@@ -106,6 +106,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    *
    * <p>Tags: notices
    *
+   * <p>POST /notices/acknowledgement
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -131,6 +133,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    *
    * <p>Tags: notices
    *
+   * <p>POST /notices/acknowledgement
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -155,6 +159,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    * Acknowledge a notice
    *
    * <p>Tags: notices
+   *
+   * <p>POST /notices/acknowledgement
    *
    * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
    * enforcement ladder][Mozilla CoC]"}}
@@ -182,6 +188,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    * Acknowledge a notice, with its status code, headers and body.
    *
    * <p>Tags: notices
+   *
+   * <p>POST /notices/acknowledgement
    *
    * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
    * enforcement ladder][Mozilla CoC]"}}
@@ -285,6 +293,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    *
    * <p>Tags: notices
    *
+   * <p>PUT /notices/attachment
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -309,6 +319,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    * Attach an image to the notice board
    *
    * <p>Tags: notices
+   *
+   * <p>PUT /notices/attachment
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -336,6 +348,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    *
    * <p>Tags: notices
    *
+   * <p>PUT /notices/attachment
+   *
    * @param body (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -359,6 +373,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    * Attach an image to the notice board
    *
    * <p>Tags: notices
+   *
+   * <p>PUT /notices/attachment
    *
    * <p>Overload that selects the request content-type among the types this operation declares
    * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
@@ -393,6 +409,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    *
    * <p>Tags: notices
    *
+   * <p>PUT /notices/attachment
+   *
    * <p>Overload that selects the request content-type among the types this operation declares
    * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
    * Passing {@code null} defaults to the first declared type.
@@ -425,6 +443,8 @@ public class NoticesApi extends BaseApi implements NoticesApiInterface {
    * Attach an image to the notice board, with its status code, headers and body.
    *
    * <p>Tags: notices
+   *
+   * <p>PUT /notices/attachment
    *
    * @param body (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted

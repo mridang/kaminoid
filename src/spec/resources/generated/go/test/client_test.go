@@ -328,14 +328,16 @@ func TestClient_TheAPIKeyAuthenticatorInQueryModeAcceptsNonASCIICharacters(t *te
 	}
 }
 
-func TestClient_ABearerAuthenticatorRefusesAnEmptyToken(t *testing.T) {
+func TestClient_ABearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken(t *testing.T) {
 	t.Parallel()
-	authenticator, err := auth.NewBearerAuthenticator("/api/v3", "")
-	if !errors.Is(err, auth.ErrInvalidBearerToken) {
-		t.Fatalf("expected ErrInvalidBearerToken for an empty token, got %v", err)
-	}
-	if authenticator != nil {
-		t.Error("expected a nil authenticator for an empty token")
+	for _, token := range []string{"", "   ", "\t"} {
+		authenticator, err := auth.NewBearerAuthenticator("/api/v3", token)
+		if !errors.Is(err, auth.ErrInvalidBearerToken) {
+			t.Fatalf("token %q: expected ErrInvalidBearerToken, got %v", token, err)
+		}
+		if authenticator != nil {
+			t.Errorf("token %q: expected a nil authenticator", token)
+		}
 	}
 }
 
@@ -659,6 +661,27 @@ func TestClient_AnEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset(t *testin
 	}
 }
 
+// A credential given in code is used when the environment variable is set but empty.
+func TestClient_ACredentialGivenInCodeIsUsedWhenTheEnvironmentVariableIsEmpty(t *testing.T) {
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "")
+	var seen string
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":1,"name":"Test","photoUrls":[]}`))
+	}))
+	client, err := petstore.NewClientWithToken(server.URL, "from-code", nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+
+	_, _ = client.Pet.GetPetById(context.Background(), int64(1), nil)
+	if seen != "Bearer from-code" {
+		t.Errorf("expected the credential given in code to be sent, got %q", seen)
+	}
+}
+
 // A token passed to the constructor takes precedence over the same environment variable.
 func TestClient_AValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable(t *testing.T) {
 	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
@@ -718,28 +741,6 @@ func TestClient_AnInjectedTransportIsSharedByEveryAPIGroupOfAClient(t *testing.T
 	}
 }
 
-// A client built with a caller-supplied transport sends its requests through that transport.
-func TestClient_AClientBuiltWithACallerSuppliedHTTPTransportSendsItsRequestsThroughIt(t *testing.T) {
-	t.Parallel()
-	rt := &lifecycleRoundTripper{}
-	opts, err := petstore.NewTransportOptionsBuilder().RoundTripper(rt).Build()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	client, err := petstore.NewClientWithToken("https://api.example.com", "test-token", opts)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	defer func() { _ = client.Close() }()
-
-	if _, err := client.Pet.GetPetById(context.Background(), int64(1), nil); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := rt.hits.Load(); got != 1 {
-		t.Errorf("expected the supplied transport to carry 1 request, got %d", got)
-	}
-}
-
 // tokenAwareRoundTripper answers the token endpoint and the API itself and records every request it carries.
 type tokenAwareRoundTripper struct {
 	mu    sync.Mutex
@@ -762,25 +763,7 @@ func (rt *tokenAwareRoundTripper) RoundTrip(req *http.Request) (*http.Response, 
 	}, nil
 }
 
-// Takes one optional credential per security scheme, named after it.
-func TestClient_TakesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt(t *testing.T) {
-	t.Parallel()
-	authenticator := reflect.TypeOf((*petstore.Authenticator)(nil)).Elem()
-	typ := reflect.TypeOf(petstore.Credentials{})
-	for _, name := range []string{"PetStoreBearer", "ApiKeyHeader", "MachineAuth"} {
-		field, ok := typ.FieldByName(name)
-		if !ok || field.Type != authenticator {
-			t.Errorf("expected an Authenticator field named %s, got %v", name, field)
-		}
-	}
-	bearer := mustBearer(t, "https://api.example.com", "named-token")
-	client, err := petstore.NewClientWithCredentials("https://api.example.com", petstore.Credentials{PetStoreBearer: bearer}, nil)
-	if err != nil {
-		t.Fatalf("a single credential, set by name, must build a client: %v", err)
-	}
-	_ = client.Close()
-}
-
+// Each security scheme credential is optional, and is passed only by its name.
 func TestClient_EachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName(t *testing.T) {
 	t.Parallel()
 	authenticator := reflect.TypeOf((*petstore.Authenticator)(nil)).Elem()
@@ -791,6 +774,12 @@ func TestClient_EachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName(t
 			t.Errorf("expected an optional Authenticator field named %s, got %v", name, field)
 		}
 	}
+	bearer := mustBearer(t, "https://api.example.com", "named-token")
+	single, err := petstore.NewClientWithCredentials("https://api.example.com", petstore.Credentials{PetStoreBearer: bearer}, nil)
+	if err != nil {
+		t.Fatalf("a single credential, set by name, must build a client: %v", err)
+	}
+	_ = single.Close()
 	client, err := petstore.NewClientWithCredentials("https://api.example.com", petstore.Credentials{}, nil)
 	if err != nil {
 		t.Fatalf("no credential set must still build a client: %v", err)
@@ -899,31 +888,6 @@ func TestClient_ClosingTheSDKClientDoesNotCloseAnHTTPClientOrSessionTheCallerSup
 		t.Fatalf("expected the caller-supplied client to keep working, got %v", err)
 	}
 	_ = resp.Body.Close()
-}
-
-// A call cancelled while it waits to retry sends nothing more once it is cancelled.
-func TestClient_ACancelledCallWaitingToRetrySendsNothingMoreAfterTheCancel(t *testing.T) {
-	t.Parallel()
-	var hits atomic.Int32
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits.Add(1)
-		w.Header().Set("Retry-After", "5")
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "test-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(100*time.Millisecond, cancel)
-	_, _ = client.Pet.GetPetById(ctx, int64(1), nil)
-	after := hits.Load()
-	time.Sleep(200 * time.Millisecond)
-	if got := hits.Load(); got != after {
-		t.Errorf("expected no request after the cancel, got %d more", got-after)
-	}
 }
 
 // A timeout still raises the network timeout error when the call's context is supplied but never cancelled.
@@ -1065,29 +1029,6 @@ func TestClient_ACallWhoseSignalIsAlreadyAbortedIsRejectedWithAnAbortErrorNotATi
 	}
 }
 
-// An operation that declares no security never sends the client's default credential.
-func TestClient_AnOperationThatDeclaresNoSecurityNeverSendsTheClientsDefaultCredential(t *testing.T) {
-	t.Parallel()
-	var gotAuth string
-	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotAuth = r.Header.Get("Authorization")
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"available":1}`))
-	}))
-	client, err := petstore.NewClientWithToken(server.URL, "client-token", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-
-	if _, err := client.Store.GetInventory(context.Background()); err != nil {
-		t.Fatalf("GetInventory failed: %v", err)
-	}
-	if gotAuth != "" {
-		t.Errorf("expected no credential on a no-security operation, got %q", gotAuth)
-	}
-}
-
 // Scheme credentials are copied when the API is built, so later changes to the caller's value do not affect it.
 func TestClient_SchemeCredentialsAreCopiedWhenTheAPIIsBuiltSoLaterMapChangesDoNotReachIt(t *testing.T) {
 	t.Parallel()
@@ -1137,6 +1078,13 @@ func TestClient_ATokenProvidersValueIsSentAsTheBearerCredentialOnTheAuthenticate
 	}
 	if gotAuth != "Bearer provider-token" {
 		t.Errorf("expected the provider value as the bearer, got %q", gotAuth)
+	}
+	authenticator, err := auth.NewBearerAuthenticatorWithProvider(server.URL, provider)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := authenticator.AuthHeaders()["Authorization"]; got != "Bearer provider-token" {
+		t.Errorf("expected the provider's token from AuthHeaders, got %q", got)
 	}
 }
 
@@ -1329,6 +1277,13 @@ func TestClient_CancellingRequestsOnTheUnderlyingHTTPClientSurfacesTheCancellati
 	var apiErr *apierrors.ApiException
 	if errors.As(err, &apiErr) {
 		t.Errorf("a cancellation must not be reported as an SDK error, got %v", err)
+	}
+
+	cancelled, stop := context.WithCancel(context.Background())
+	stop()
+	_, err = client.Pet.GetPetById(cancelled, int64(1), nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("expected a call on a cancelled context to surface the cancellation, got %v", err)
 	}
 }
 
@@ -1526,8 +1481,30 @@ func TestClient_TheRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRe
 	}
 }
 
+// The request method takes the retry limit of the call, so a call that allows no retries makes exactly one attempt.
+func TestClient_TheRequestMethodTakesTheRetryLimitOfTheCall(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	client, _, _ := newUndocumentedClient(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{}`))
+	})
+
+	_, err := client.Request(context.Background(), "GET", "/busy", nil, nil, nil, petstore.WithMaxRetries(0))
+
+	var unavailable *apierrors.ServiceUnavailableException
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("expected a *ServiceUnavailableException, got %T: %v", err, err)
+	}
+	if got := hits.Load(); got != 1 {
+		t.Errorf("expected one attempt with the retry limit of the call, got %d", got)
+	}
+}
+
 // The request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises.
-func TestClient_TheRequestMethodRaisesTheTypedErrorOfTheStatusForANon2xxAnswerTheSameTypeADocumentedCallRaises(t *testing.T) {
+func TestClient_TheRequestMethodRaisesTheTypedErrorOfTheStatusForANon_2xxAnswerTheSameTypeADocumentedCallRaises(t *testing.T) {
 	t.Parallel()
 	client, _, _ := newUndocumentedClient(t, nil, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

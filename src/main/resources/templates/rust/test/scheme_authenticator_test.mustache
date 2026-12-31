@@ -46,7 +46,7 @@ fn an_authenticator_reads_only_the_environment_variables_it_is_told_to_read() {
 }
 
 #[test]
-fn a_generic_authenticator_without_credentials_ignores_the_environment_and_fails() {
+fn a_generic_authenticator_without_credentials_ignores_the_environment_variables_of_the_security_schemes_and_fails() {
     let variables: &[(&str, Option<&str>)] = &[
 {{#decided.clientPerSchemeAuthEntries}}
 {{#envParams}}
@@ -73,6 +73,37 @@ fn every_scheme_authenticator_is_exported_from_the_package_entry_point_and_build
     fn builds_on_authenticator<T: Authenticator>() {}
 {{#decided.clientPerSchemeAuthEntries}}
     builds_on_authenticator::<{{packageName}}::{{{path}}}::{{className}}>();
+{{/decided.clientPerSchemeAuthEntries}}
+}
+
+#[test]
+fn the_text_form_of_each_generated_authenticator_names_its_own_type() {
+{{#decided.clientPerSchemeAuthEntries}}
+    let auth = {{packageName}}::{{{path}}}::{{className}}::new({{{rust.explicitArgumentText}}}).unwrap();
+    assert!(format!("{:?}", auth).starts_with("{{className}}("), "{:?}", auth);
+{{/decided.clientPerSchemeAuthEntries}}
+}
+
+/* The type of each constructor is the check: a scheme authenticator takes the host and then every
+ * credential of its base authenticator in the same order, each optional. */
+#[test]
+fn scheme_authenticators_accept_the_same_arguments_as_their_base_authenticators() {
+    use {{packageName}}::auth::{AdminBasicAuthenticator, BasicAuthenticator, PetStoreBasicAuthenticator, TokenProvider};
+    type Built<T> = Result<T, ConfigurationException>;
+
+    let _: fn(&str, &str, &str) -> Built<BasicAuthenticator> =
+        |host, username, password| BasicAuthenticator::new(host, username, password);
+    let _: fn(&str, Option<&str>, Option<&str>) -> Built<AdminBasicAuthenticator> = AdminBasicAuthenticator::new;
+    let _: fn(&str, Option<&str>, Option<&str>) -> Built<PetStoreBasicAuthenticator> = PetStoreBasicAuthenticator::new;
+    let _: fn(&str, &str) -> Built<BearerAuthenticator> = |host, token| BearerAuthenticator::new(host, token);
+    let _: fn(&str, TokenProvider) -> BearerAuthenticator = BearerAuthenticator::with_token_provider;
+{{#decided.clientPerSchemeAuthEntries}}
+{{#rust.when.isBearer}}
+    let _: fn(&str, Option<&str>) -> Built<{{packageName}}::{{{path}}}::{{className}}> =
+        {{packageName}}::{{{path}}}::{{className}}::new;
+    let _: fn(&str, TokenProvider) -> {{packageName}}::{{{path}}}::{{className}} =
+        {{packageName}}::{{{path}}}::{{className}}::with_token_provider;
+{{/rust.when.isBearer}}
 {{/decided.clientPerSchemeAuthEntries}}
 }
 {{#decided.clientPerSchemeAuthEntries}}

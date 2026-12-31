@@ -20,8 +20,8 @@ import Testing
     #expect(try server.url() == "https://api.example.com/v1")
   }
 
-  @Test("the generated server list cannot be changed after creation")
-  func testTheGeneratedServerListCannotBeChangedAfterCreation() {
+  @Test("the generated server list and its variables cannot be changed after creation")
+  func testTheGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation() {
     let count = Servers.all.count
     var copy = Servers.all
     copy.removeAll()
@@ -246,8 +246,8 @@ import Testing
   }
 
   /* When no override is supplied for a variable, its default value is used in the URL. */
-  @Test("when no override is supplied for a variable its default value is used in the URL")
-  func testWhenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL() throws {
+  @Test("a server variable without an override uses its default value in the url")
+  func testAServerVariableWithoutAnOverrideUsesItsDefaultValueInTheURL() throws {
     let server = ServerConfiguration(
       urlTemplate: "https://{env}.api.example.com/v{version}",
       variables: [
@@ -256,6 +256,12 @@ import Testing
       ]
     )
     #expect(try server.url(variables: ["version": "2"]) == "https://prod.api.example.com/v2")
+
+    let constrained = ServerConfiguration(
+      urlTemplate: "https://{env}.api.example.com",
+      variables: ["env": ServerVariable(defaultValue: "prod", enumValues: ["prod", "staging"])]
+    )
+    #expect(try constrained.url() == "https://prod.api.example.com")
   }
 
   /* A value containing backslash sequences is inserted into the URL exactly as given, with no escape processing. */

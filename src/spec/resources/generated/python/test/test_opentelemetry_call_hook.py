@@ -234,7 +234,7 @@ class TestSpan:
         assert span.name == "getItem"
         assert span.kind == SpanKind.CLIENT
 
-    async def test_a_2xx_response_sets_the_method_url_template_server_address_and_status_code_on_the_span_and_leaves_the_span_status_unset(
+    async def test_a_2xx_response_sets_method_url_server_and_status_attributes_with_span_status_unset(
         self, recorded: _Recorded
     ) -> None:
         await recorded.api(_Transport(_OK)).get()
@@ -249,7 +249,7 @@ class TestSpan:
         assert span.status.status_code == StatusCode.UNSET
 
     @pytest.mark.parametrize("status", [404, 503])
-    async def test_a_4xx_or_5xx_response_sets_the_error_type_to_the_status_code_and_marks_the_span_as_an_error(
+    async def test_a_4xx_or_5xx_status_becomes_the_error_type_and_marks_the_span_failed(
         self, recorded: _Recorded, status: int
     ) -> None:
         reply = ApiHttpResponse(
@@ -337,7 +337,7 @@ class TestSpan:
         span_id = f"{client.context.span_id:016x}"
         assert transport.sent[0]["traceparent"].split("-")[1:3] == [trace_id, span_id]
 
-    async def test_the_trace_headers_are_written_by_the_propagator_the_application_configured(
+    async def test_the_adapter_writes_trace_headers_through_the_globally_installed_propagator(
         self, recorded: _Recorded
     ) -> None:
         previous = propagate.get_global_textmap()
@@ -353,7 +353,7 @@ class TestSpan:
             name for name in transport.sent[0] if name.lower() == "traceparent"
         ] == []
 
-    async def test_a_propagator_handed_to_the_adapter_writes_the_trace_headers_instead_of_the_global_one(
+    async def test_a_propagator_handed_to_the_adapter_writes_trace_headers_instead_of_the_global_one(
         self, recorded: _Recorded
     ) -> None:
         given = OpenTelemetryCallHook(
@@ -457,6 +457,16 @@ class TestMetrics:
         assert point.count == 1
         assert 0 <= point.sum < 5
         assert dict(point.attributes or {}) == dict(span.attributes or {})
+
+    async def test_the_duration_histogram_records_the_outcome_duration_in_seconds(
+        self, recorded: _Recorded, fake_clock: Any
+    ) -> None:
+        await recorded.api(_Ticking(fake_clock, seconds=1.5)).get()
+
+        _, duration = recorded.metric("http.client.request.duration")
+        assert duration.unit == "s"
+        (point,) = duration.data.data_points
+        assert point.sum == pytest.approx(1.5)
 
     async def test_a_call_hook_is_told_the_duration_measured_on_the_injected_clock(
         self, recorded: _Recorded, fake_clock: Any

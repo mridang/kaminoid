@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
-use tokio::sync::Mutex;
+use tokio::sync::{watch, Mutex, MutexGuard};
 
 use crate::api_client::ApiClient;
 use crate::auth::auth_server_client;
@@ -49,6 +49,9 @@ pub struct OAuth2TokenManager {
     /* Token state is protected by a tokio Mutex held across the network
      * call to provide single-flight refresh semantics. */
     inner: Mutex<TokenManagerInner>,
+    /* Whether a request is replacing a token that can no longer be used. A
+     * token is dropped without waiting for it, since its answer is a new one. */
+    replacing: watch::Sender<bool>,
     /* Set once a grant the user took part in (a code exchange, an approved
      * device, a restored token) gave the session. It lives here, with the
      * tokens, so it survives anything that rebuilds the authenticator around
@@ -108,6 +111,22 @@ impl TokenExpiry {
     }
 }
 
+/// Marks the token as being replaced until it is dropped, also when the call is cancelled.
+struct Replacing<'a>(&'a watch::Sender<bool>);
+
+impl<'a> Replacing<'a> {
+    fn start(flag: &'a watch::Sender<bool>) -> Self {
+        flag.send_replace(true);
+        Self(flag)
+    }
+}
+
+impl Drop for Replacing<'_> {
+    fn drop(&mut self) {
+        self.0.send_replace(false);
+    }
+}
+
 #[derive(Default)]
 struct TokenManagerInner {
     access_token: String,
@@ -159,6 +178,7 @@ impl OAuth2TokenManager {
         Self {
             api_client: RwLock::new(None),
             inner: Mutex::new(TokenManagerInner::default()),
+            replacing: watch::Sender::new(false),
             exchanged: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
             scopes,
@@ -498,6 +518,7 @@ impl OAuth2TokenManager {
             return Ok(token);
         }
 
+        let replacing = Replacing::start(&self.replacing);
         let token = self
             .request_token(
                 &mut inner,
@@ -507,6 +528,7 @@ impl OAuth2TokenManager {
                 extra_headers,
             )
             .await?;
+        drop(replacing);
         self.notify(&inner).await?;
         Ok(token)
     }
@@ -737,7 +759,9 @@ impl OAuth2TokenManager {
         for manager in scoped {
             Box::pin(manager.invalidate_access_token()).await;
         }
-        let mut inner = self.inner.lock().await;
+        let Some(mut inner) = self.held_token().await else {
+            return;
+        };
         inner.access_token = String::new();
         inner.token_expiry = None;
     }
@@ -751,10 +775,22 @@ impl OAuth2TokenManager {
         for manager in scoped {
             Box::pin(manager.invalidate_refused_token(refused_token)).await;
         }
-        let mut inner = self.inner.lock().await;
+        let Some(mut inner) = self.held_token().await else {
+            return;
+        };
         if inner.access_token == refused_token {
             inner.access_token = String::new();
             inner.token_expiry = None;
+        }
+    }
+
+    /// The session, or `None` while a request replaces its token: there is
+    /// nothing to drop then, and the new token must be kept.
+    async fn held_token(&self) -> Option<MutexGuard<'_, TokenManagerInner>> {
+        let mut replacing = self.replacing.subscribe();
+        tokio::select! {
+            inner = self.inner.lock() => Some(inner),
+            _ = replacing.wait_for(|running| *running) => None,
         }
     }
 }
@@ -825,29 +861,10 @@ mod pkce_tests {
     use super::*;
 
     #[test]
-    fn the_pkces_256_challenge_matches_the_rfc_7636_appendix_b_value() {
+    fn the_pkce_s256_challenge_matches_the_rfc_7636_appendix_b_value() {
         assert_eq!(
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
             pkce_s256_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
         );
-    }
-}
-
-#[cfg(test)]
-mod expires_in_tests {
-    use super::*;
-
-    #[test]
-    fn an_expires_in_value_is_honoured_only_as_a_decimal_number_otherwise_the_token_is_stale() {
-        for text in ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""] {
-            assert_eq!(
-                parse_expires_in(Some(&serde_json::json!(text))),
-                0,
-                "{text}"
-            );
-        }
-        assert_eq!(parse_expires_in(Some(&serde_json::json!("3600"))), 3600);
-        assert_eq!(parse_expires_in(Some(&serde_json::json!("3600.5"))), 3600);
-        assert_eq!(parse_expires_in(Some(&serde_json::json!(" 12 "))), 12);
     }
 }

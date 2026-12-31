@@ -14,8 +14,8 @@ use {{packageName}}::auth::Authenticator;
 use {{packageName}}::auth::HttpAwareAuthenticator;
 use {{packageName}}::{
     ApiException, ConfigurationException, DefaultApiClient, InternalServerErrorException, NetworkException, NetworkTimeoutException,
-    NotFoundException, OAuth2AuthorizationCodeException, OAuth2TokenException, SecretString, SerializationException,
-    TransportOptionsBuilder,
+    ForbiddenException, NotFoundException, OAuth2AuthorizationCodeException, OAuth2TokenException, SecretString,
+    SerializationException, ServiceUnavailableException, TooManyRequestsException, TransportOptionsBuilder, UnauthorizedException,
 };
 
 mod raw_server;
@@ -354,7 +354,7 @@ async fn discovery_follows_a_redirect_and_carries_none_of_the_transport_default_
 /// A 503 on discovery is retried like any other idempotent request the transport
 /// sends, and a request that sets no retries is sent once.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_discovery_request_answered_with_a_503_is_sent_again_under_the_transport_retry_settings_and_the_authorization_url_is_then_built() {
+async fn a_discovery_request_answered_with_a_503_is_retried_and_the_authorization_url_built() {
     let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = sent.clone();
     let server = RawServer::serve(move |conn| {
@@ -423,6 +423,31 @@ async fn a_discovery_response_with_a_non_2xx_status_raises_an_error() {
     assert_eq!(internal.server_error().api_error().status_code(), 500);
 }
 
+/// Each failing discovery status raises the error class that status maps to.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_discovery_response_with_a_failing_status_raises_the_matching_error_class() {
+    for status in [401u16, 403, 404, 429, 500, 503] {
+        let client = Arc::new(FakeApiClient::new());
+        client.enqueue("failing", status);
+        let mut auth = create_authenticator();
+        auth.set_api_client(client.clone());
+        let err = auth
+            .build_authorization_url("")
+            .await
+            .expect_err("a failing discovery status must produce an error");
+        let matched = match status {
+            401 => err.downcast_ref::<UnauthorizedException>().is_some(),
+            403 => err.downcast_ref::<ForbiddenException>().is_some(),
+            404 => err.downcast_ref::<NotFoundException>().is_some(),
+            429 => err.downcast_ref::<TooManyRequestsException>().is_some(),
+            500 => err.downcast_ref::<InternalServerErrorException>().is_some(),
+            _ => err.downcast_ref::<ServiceUnavailableException>().is_some(),
+        };
+        assert!(matched, "status {status}: got: {err}");
+        assert!(err.to_string().contains(&status.to_string()), "status {status}: got: {err}");
+    }
+}
+
 /// A 404 from discovery is a `NotFoundException`.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_discovery_response_with_status_404_raises_the_not_found_error() {
@@ -441,19 +466,29 @@ async fn a_discovery_response_with_status_404_raises_the_not_found_error() {
     );
 }
 
-/// An unparseable discovery document is a `SerializationException`.
 #[tokio::test(flavor = "multi_thread")]
 async fn malformed_discovery_document_raises_serialization_exception() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue("<html>not json</html>", 200);
+    let mut auth = create_authenticator();
+    auth.set_api_client(client.clone());
+    let err = auth.build_authorization_url("").await.expect_err("malformed discovery must fail");
+    assert!(err.downcast_ref::<SerializationException>().is_some(), "expected SerializationException, got: {err}");
+}
+
+/// An unparseable discovery document is a `SerializationException`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_discovery_document_that_does_not_parse_raises_a_serialization_error_without_parser_detail() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue("{not json", 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
     let err = auth.try_auth_headers().await.expect_err("malformed discovery must fail");
-    assert!(
-        err.downcast_ref::<SerializationException>().is_some(),
-        "expected SerializationException, got: {}",
-        err
-    );
+    let refused = err
+        .downcast_ref::<SerializationException>()
+        .unwrap_or_else(|| panic!("expected SerializationException, got: {}", err));
+    assert_eq!("OIDC discovery document is not valid JSON", refused.message());
+    assert!(std::error::Error::source(refused).is_none(), "the parser error is left out");
 }
 
 /// A transport failure during the authorization code exchange reaches the caller
@@ -539,7 +574,7 @@ async fn obtains_token_after_code_exchange() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn get_auth_headers_returns_bearer_after_exchange() {
+async fn the_auth_headers_carry_the_bearer_token_after_a_code_exchange() {
     let client = Arc::new(FakeApiClient::new());
     // Discovery document
     client.enqueue(
@@ -1296,7 +1331,7 @@ async fn after_the_cached_discovery_document_expires_later_calls_use_the_newly_f
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_discovery_document_that_is_not_a_json_object_raises_a_serialization_error_without_the_body() {
+async fn a_non_object_json_discovery_document_raises_a_serialization_error_without_the_body() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"["leaked-body"]"#, 200);
     let mut auth = create_authenticator();

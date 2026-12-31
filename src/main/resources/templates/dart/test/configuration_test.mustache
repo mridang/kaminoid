@@ -289,6 +289,16 @@ void main() {
     });
 
 
+    test('changing a builder after build leaves the built object unchanged', () {
+      final builder = ConfigurationBuilder().baseUrl('https://a.example.com').defaultHeader('X-A', '1');
+      final built = builder.build();
+
+      builder.baseUrl('https://b.example.com').defaultHeader('X-B', '2');
+
+      expect(built.baseUrl, equals('https://a.example.com'));
+      expect(built.defaultHeaders, equals({'X-A': '1'}));
+    });
+
     test('changing the headers returned from a configuration does not change the headers it holds', () {
       final config = Configuration.builder().defaultHeader('X-Keep', 'yes').build();
 

@@ -21,7 +21,7 @@ from petstore_client.auth.oauth.oauth2_authorization_code_authenticator import (
 from petstore_client.auth.oauth.oauth2_token import OAuth2Token
 from petstore_client.secret_string import SecretString
 from petstore_client.api_http_response import ApiHttpResponse, ResponseHeaders
-from petstore_client.errors import OpenAPIException, OAuth2TokenException
+from petstore_client.errors import OpenAPIException
 
 
 class _SentRequest(NamedTuple):
@@ -135,7 +135,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         with pytest.raises(ValueError, match="^Authorization code must not be empty$"):
             auth.exchange_code("")
 
-    def test_an_oauth2_authorization_code_error_is_a_plain_value_error_with_no_source(
+    def test_an_oauth2_authorization_code_error_is_a_plain_error_with_no_source(
         self,
     ) -> None:
         auth = _create_authenticator()
@@ -155,7 +155,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         # The token POST must never have been issued for an empty code.
         assert api_client.requests == []
 
-    def test_a_synchronous_header_call_on_a_credential_that_needs_an_async_step_raises_an_error(
+    def test_a_synchronous_header_call_on_a_credential_needing_an_async_step_raises_an_error(
         self,
     ) -> None:
         auth = _create_authenticator()
@@ -586,6 +586,7 @@ class TestAuthorizationCodeSession:
     def test_second_exchange_without_refresh_token_drops_the_old_refresh_token(
         self,
     ) -> None:
+        from petstore_client.errors import OAuth2TokenException
 
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
@@ -643,29 +644,22 @@ class TestUserAuthWrapper:
         assert auth._refresh_url == "https://auth.example.com/oauth/refresh"
         assert auth._redirect_uri == "https://app.example.com/callback"
 
-    def test_the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls(
-        self,
-    ) -> None:
-        from petstore_client.auth.oauth.user_auth_authorization_code_authenticator import (
-            UserAuthAuthorizationCodeAuthenticator,
-        )
-
-        auth = UserAuthAuthorizationCodeAuthenticator(
+        spec_auth = UserAuthAuthorizationCodeAuthenticator(
             "https://api.example.com", "cid", "sec", "https://app.example.com/cb"
         )
         api_client = _ScriptedApiClient(
             _code_reply(access_token="t1", refresh_token="r1", expires_in=0),
             _code_reply(access_token="t2", expires_in=3600),
         )
-        auth.set_api_client(api_client)
+        spec_auth.set_api_client(api_client)
 
-        assert _without_pkce(auth.build_authorization_url()) == (
+        assert _without_pkce(spec_auth.build_authorization_url()) == (
             "https://auth.example.com/authorize?response_type=code&client_id=cid"
             "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb"
             "&scope=pets%3Aread%20pets%3Awrite"
         )
-        auth.exchange_code("code")
-        auth.get_auth_headers()
+        spec_auth.exchange_code("code")
+        spec_auth.get_auth_headers()
 
         first, second = api_client.requests
         assert first.url == "https://auth.example.com/oauth/token"
@@ -745,7 +739,7 @@ class TestPkce:
 
         assert "code_verifier" not in _form_of(api_client.requests[-1])
 
-    def test_a_pkce_code_verifier_is_sent_only_with_the_first_code_exchange_and_never_with_a_refresh(
+    def test_a_pkce_code_verifier_is_sent_only_on_first_code_exchange_never_on_refresh(
         self,
     ) -> None:
         auth = _create_authenticator()
@@ -782,7 +776,25 @@ class TestInvalidateAccessToken:
 
 
 class TestPkceAppendixB:
-    def test_the_pkces_256_challenge_matches_the_rfc_7636_appendix_b_value(
+    @pytest.mark.parametrize(
+        ("text", "digest"),
+        [
+            ("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+            ("abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+            (
+                "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+                "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+            ),
+        ],
+    )
+    def test_the_sha256_digest_matches_the_published_known_answers(
+        self, text: str, digest: str
+    ) -> None:
+        # The challenge is the base64url form of the digest without its padding.
+        challenge = OAuth2AuthorizationCodeAuthenticator._pkce_challenge(text)
+        assert base64.urlsafe_b64decode(challenge + "=").hex() == digest
+
+    def test_the_pkce_s256_challenge_matches_the_rfc_7636_appendix_b_value(
         self,
     ) -> None:
         challenge = OAuth2AuthorizationCodeAuthenticator._pkce_challenge(
@@ -818,3 +830,15 @@ class TestSavedTokens:
         assert (
             str(raised.value) == "Must call exchange_code() before making API requests"
         )
+
+    def test_shared_authenticator_state_is_safe_under_concurrent_use(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        auth = _create_authenticator()
+        auth.set_api_client(
+            _ScriptedApiClient(_code_reply(access_token="t", expires_in=3600))
+        )
+        auth.exchange_code("code")
+        with ThreadPoolExecutor(max_workers=50) as pool:
+            headers = list(pool.map(lambda _: auth.get_auth_headers(), range(50)))
+        assert all(received == {"Authorization": "Bearer t"} for received in headers)

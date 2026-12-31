@@ -11,14 +11,16 @@ import { VERSION } from "./version.js";
 
 /**
  * Render a proxy URL for an error message or a printed form with any userinfo, a
- * user name that stands alone included, replaced by `***@`. The rest of the
- * URL is shown as it was given.
+ * user name that stands alone included, replaced by `***@`. The query string
+ * and the fragment, which may hold a token, are left out.
  *
  * @param proxy proxy URL as supplied by the caller
- * @returns the URL with its userinfo masked
+ * @returns the URL with its userinfo masked and without its query string and fragment
  */
 function redactedProxy(proxy: string): string {
-  return proxy.replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/?#]*@/, "$1***@");
+  return proxy
+    .replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/?#]*@/, "$1***@")
+    .replace(/[?#].*$/s, "");
 }
 
 /**

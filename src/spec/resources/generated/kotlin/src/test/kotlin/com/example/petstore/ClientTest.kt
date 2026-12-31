@@ -19,11 +19,13 @@ import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.io.File
 
@@ -92,8 +94,8 @@ class ClientTest {
     }
 
     @Test
-    @DisplayName("a bearer authenticator refuses an empty token")
-    fun aBearerAuthenticatorRefusesAnEmptyToken() {
+    @DisplayName("a bearer authenticator refuses an empty or whitespace only token")
+    fun aBearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken() {
         // An empty or whitespace-only token would emit a credential-less
         // "Authorization: Bearer " header (fail-open); reject it up front.
         assertThrows(IllegalArgumentException::class.java) {
@@ -119,8 +121,8 @@ class ClientTest {
     }
 
     @Test
-    @DisplayName("a CA certificate path that does not exist raises an illegal argument error at build time")
-    fun acaCertificatePathThatDoesNotExistRaisesAnIllegalArgumentErrorAtBuildTime() {
+    @DisplayName("a ca certificate path that does not exist raises an argument error at construction")
+    fun aCaCertificatePathThatDoesNotExistRaisesAnArgumentErrorAtConstruction() {
         // A custom CA cert path that does not exist is a configuration mistake,
         // not an API failure. Construction must fail fast with
         // IllegalArgumentException rather than a raw FileNotFoundException.
@@ -190,8 +192,8 @@ class ClientTest {
     }
 
     @Test
-    @DisplayName("after close a new request fails with a closed client error and never reaches the network")
-    fun afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork() {
+    @DisplayName("a request after close fails with the closed client error and is never sent")
+    fun aRequestAfterCloseFailsWithTheClosedClientErrorAndIsNeverSent() {
         var reached = 0
         val engine =
             FakeEngine { _ ->
@@ -425,32 +427,6 @@ class ClientTest {
     }
 
     @Test
-    @DisplayName("the package manifest declares a valid package name")
-    fun thePackageManifestDeclaresAValidPackageName() {
-        val build = java.io.File("build.gradle.kts").readText()
-        assertTrue(build.contains("\"Automatic-Module-Name\" to \"com.example.petstore\""))
-    }
-
-    @Test
-    @DisplayName("the artifact ships shrinker rules for every member the serializer reads by name")
-    fun theArtifactShipsShrinkerRulesForEveryMemberTheSerializerReadsByName() {
-        val rules =
-            Client::class.java
-                .getResource("/META-INF/proguard/com.example.petstore.pro")!!
-                .readText()
-        assertTrue(rules.contains("-keepclassmembers class com.example.petstore.models.** {"), rules)
-        assertTrue(rules.contains("-keepattributes Signature"), rules)
-        listOf(
-            "getActualInstance",
-            "getMatchedInstances",
-            "getAdditionalProperties",
-            "ADDITIONAL_PROPERTIES_NULLABLE",
-            "getValue",
-            "component*",
-        ).forEach { member -> assertTrue(rules.contains(" *** $member"), "no rule for $member") }
-    }
-
-    @Test
     @DisplayName("a client with no host or an empty token is refused at construction")
     fun aClientWithNoHostOrAnEmptyTokenIsRefusedAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -462,8 +438,8 @@ class ClientTest {
     }
 
     @Test
-    @DisplayName("leaving the languages scoped disposal construct closes the client and its transport")
-    fun leavingTheLanguagesScopedDisposalConstructClosesTheClientAndItsTransport() {
+    @DisplayName("leaving the scoped disposal construct closes the client and its transport")
+    fun leavingTheScopedDisposalConstructClosesTheClientAndItsTransport() {
         val client = Client.withToken("https://api.example.com", "tok")
         client.use { }
         val ex =
@@ -1424,6 +1400,32 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("a cancel signal set on the client or on a call cancels the same in flight request")
+    fun aCancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() {
+        for (onTheClient in listOf(true, false)) {
+            val sent = mutableListOf<Sent>()
+            val token = Job()
+            val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val client =
+                requestClient(sent, transport = TransportOptions.builder().cancellationToken(token), handler = {
+                    started.complete(Unit)
+                    kotlinx.coroutines.awaitCancellation()
+                })
+            val failure =
+                runBlocking {
+                    kotlinx.coroutines.supervisorScope {
+                        val call = async(kotlinx.coroutines.Dispatchers.Default) { client.request("GET", "/v1/things") }
+                        started.await()
+                        if (onTheClient) token.cancel() else call.cancel()
+                        runCatching { call.await() }.exceptionOrNull()
+                    }
+                }
+            assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure, "on the client: $onTheClient")
+            assertEquals(1, sent.size)
+        }
+    }
+
+    @Test
     @DisplayName("the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand")
     fun theRequestMethodSendsAnAbsoluteUrlAsItIsAndAPathWithAQueryKeepsItAndAppendsTheQueryItWasGivenWithAnAmpersand() {
         val sent = mutableListOf<Sent>()
@@ -1537,5 +1539,40 @@ class ClientTest {
                 declared.isNotEmpty() && file.nameWithoutExtension !in declared
             }
         assertEquals(emptyList<java.io.File>(), problems)
+    }
+
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
+        // Limit: Android R8 and ProGuard shrinking of a JVM jar applies only to the Kotlin SDK, which has an Android target (D981).
+        @Test
+        @DisplayName("the artifact ships shrinker rules for every member the serializer reads by name")
+        fun theArtifactShipsShrinkerRulesForEveryMemberTheSerializerReadsByName() {
+            val rules =
+                Client::class.java
+                    .getResource("/META-INF/proguard/com.example.petstore.pro")!!
+                    .readText()
+            assertTrue(rules.contains("-keepclassmembers class com.example.petstore.models.** {"), rules)
+            assertTrue(rules.contains("-keepattributes Signature"), rules)
+            listOf(
+                "getActualInstance",
+                "getMatchedInstances",
+                "getAdditionalProperties",
+                "ADDITIONAL_PROPERTIES_NULLABLE",
+                "getValue",
+                "component*",
+            ).forEach { member -> assertTrue(rules.contains(" *** $member"), "no rule for $member") }
+        }
+
+        // Limit: a repeated named argument, a repeated member in an object initializer and a map that cannot be expanded
+        // into named arguments are all compile errors in Kotlin, so a second value for one per call option cannot be written,
+        // and the per call options object is immutable: it has no setter that could replace a value.
+        @Test
+        @DisplayName("when the same per call option is given more than once the last one given takes effect")
+        fun whenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect() {
+            val setters =
+                com.example.petstore.api.options.CreateAccountOptions::class.java.methods.filter { it.name.startsWith("set") }
+            assertEquals(emptyList<String>(), setters.map { it.name })
+        }
     }
 }

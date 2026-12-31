@@ -199,8 +199,8 @@ import Testing
       "Build() should produce independent instances")
   }
 
-  @Test("changing a builder after build leaves the object it built unchanged")
-  func testChangingABuilderAfterBuildLeavesTheObjectItBuiltUnchanged() {
+  @Test("changing a builder after build leaves the built object unchanged")
+  func testChangingABuilderAfterBuildLeavesTheBuiltObjectUnchanged() {
     let builder = ConfigurationBuilder().baseURL("https://example.com")
     let built = builder.build()
     _ = builder.baseURL("https://changed.example.com")
@@ -333,5 +333,16 @@ import Testing
       .baseURL("https://last.example.com")
       .build()
     #expect(config.baseURL == "https://last.example.com")
+  }
+
+  /* The compiler refuses such a value, so the type the builder takes is the check. */
+  @Test("the configuration builder refuses a call hook that cannot start a call")
+  func testTheConfigurationBuilderRefusesACallHookThatCannotStartACall() {
+    let assign: (ConfigurationBuilder) -> ((any CallHook)?) -> ConfigurationBuilder =
+      ConfigurationBuilder.callHook(_:)
+    #expect(assign(ConfigurationBuilder())(NoopHook()).build().callHook is NoopHook)
+
+    let candidates: [Any] = [NoopHook(), "not a hook"]
+    #expect(candidates.map { $0 is any CallHook } == [true, false])
   }
 }

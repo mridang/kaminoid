@@ -147,6 +147,12 @@ impl ProblemsApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.base.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.base = self.base.with_call_hook(hook);
@@ -166,6 +172,8 @@ impl ProblemsApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /fallbacks/{fallbackId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -198,6 +206,8 @@ impl ProblemsApi {
     /// Read a fallback, declaring a default response, with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /fallbacks/{fallbackId}`
     pub async fn get_fallback_with_http_info(
         &self,
         fallback_id: String,
@@ -216,6 +226,8 @@ impl ProblemsApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /fallbacks/{fallbackId}`
     pub async fn get_fallback_as_request(
         &self,
         fallback_id: String,
@@ -230,6 +242,8 @@ impl ProblemsApi {
     /// as a stream.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /fallbacks/{fallbackId}`
     pub async fn get_fallback_with_streaming_response(
         &self,
         fallback_id: String,
@@ -347,6 +361,8 @@ impl ProblemsApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /members/{memberId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -377,6 +393,8 @@ impl ProblemsApi {
     /// Read a member, declaring a 404 with a different schema, with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /members/{memberId}`
     pub async fn get_member_with_http_info(
         &self,
         member_id: String,
@@ -395,6 +413,8 @@ impl ProblemsApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /members/{memberId}`
     pub async fn get_member_as_request(
         &self,
         member_id: String,
@@ -409,6 +429,8 @@ impl ProblemsApi {
     /// as a stream.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /members/{memberId}`
     pub async fn get_member_with_streaming_response(
         &self,
         member_id: String,
@@ -523,6 +545,8 @@ impl ProblemsApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /projects/{projectId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -553,6 +577,8 @@ impl ProblemsApi {
     /// Read a project, declaring a 404 with its own schema, with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /projects/{projectId}`
     pub async fn get_project_with_http_info(
         &self,
         project_id: String,
@@ -571,6 +597,8 @@ impl ProblemsApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /projects/{projectId}`
     pub async fn get_project_as_request(
         &self,
         project_id: String,
@@ -585,6 +613,8 @@ impl ProblemsApi {
     /// as a stream.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /projects/{projectId}`
     pub async fn get_project_with_streaming_response(
         &self,
         project_id: String,
@@ -702,6 +732,8 @@ impl ProblemsApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /ranges/{rangeId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -732,6 +764,8 @@ impl ProblemsApi {
     /// Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /ranges/{rangeId}`
     pub async fn get_range_with_http_info(
         &self,
         range_id: String,
@@ -750,6 +784,8 @@ impl ProblemsApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /ranges/{rangeId}`
     pub async fn get_range_as_request(
         &self,
         range_id: String,
@@ -764,6 +800,8 @@ impl ProblemsApi {
     /// as a stream.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /ranges/{rangeId}`
     pub async fn get_range_with_streaming_response(
         &self,
         range_id: String,
@@ -878,6 +916,8 @@ impl ProblemsApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /upstreams/{upstreamId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -910,6 +950,8 @@ impl ProblemsApi {
     /// Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /upstreams/{upstreamId}`
     pub async fn get_upstream_with_http_info(
         &self,
         upstream_id: String,
@@ -928,6 +970,8 @@ impl ProblemsApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /upstreams/{upstreamId}`
     pub async fn get_upstream_as_request(
         &self,
         upstream_id: String,
@@ -942,6 +986,8 @@ impl ProblemsApi {
     /// as a stream.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /upstreams/{upstreamId}`
     pub async fn get_upstream_with_streaming_response(
         &self,
         upstream_id: String,
@@ -1059,6 +1105,8 @@ impl ProblemsApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: problems
+    ///
+    /// `PUT /locks/{lockId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -1090,6 +1138,8 @@ impl ProblemsApi {
     /// Take a lock, declaring one schema under two statuses, with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `PUT /locks/{lockId}`
     pub async fn take_lock_with_http_info(
         &self,
         lock_id: String,
@@ -1108,6 +1158,8 @@ impl ProblemsApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: problems
+    ///
+    /// `PUT /locks/{lockId}`
     pub async fn take_lock_as_request(
         &self,
         lock_id: String,
@@ -1122,6 +1174,8 @@ impl ProblemsApi {
     /// as a stream.
     ///
     /// - Tags: problems
+    ///
+    /// `PUT /locks/{lockId}`
     pub async fn take_lock_with_streaming_response(
         &self,
         lock_id: String,
@@ -1253,6 +1307,8 @@ pub trait ProblemsApiTrait {
     /// The `get_fallback` operation.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /fallbacks/{fallbackId}`
     fn get_fallback(
         &self,
         fallback_id: String,
@@ -1261,6 +1317,8 @@ pub trait ProblemsApiTrait {
     /// The `get_fallback` operation with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /fallbacks/{fallbackId}`
     fn get_fallback_with_http_info(
         &self,
         fallback_id: String,
@@ -1269,6 +1327,8 @@ pub trait ProblemsApiTrait {
     /// The request of the `get_fallback` operation, built and not sent.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /fallbacks/{fallbackId}`
     fn get_fallback_as_request(
         &self,
         fallback_id: String,
@@ -1277,6 +1337,8 @@ pub trait ProblemsApiTrait {
     /// The `get_fallback` operation with its body unread and undecoded.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /fallbacks/{fallbackId}`
     fn get_fallback_with_streaming_response(
         &self,
         fallback_id: String,
@@ -1285,6 +1347,8 @@ pub trait ProblemsApiTrait {
     /// The `get_member` operation.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /members/{memberId}`
     fn get_member(
         &self,
         member_id: String,
@@ -1293,6 +1357,8 @@ pub trait ProblemsApiTrait {
     /// The `get_member` operation with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /members/{memberId}`
     fn get_member_with_http_info(
         &self,
         member_id: String,
@@ -1301,6 +1367,8 @@ pub trait ProblemsApiTrait {
     /// The request of the `get_member` operation, built and not sent.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /members/{memberId}`
     fn get_member_as_request(
         &self,
         member_id: String,
@@ -1309,6 +1377,8 @@ pub trait ProblemsApiTrait {
     /// The `get_member` operation with its body unread and undecoded.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /members/{memberId}`
     fn get_member_with_streaming_response(
         &self,
         member_id: String,
@@ -1317,6 +1387,8 @@ pub trait ProblemsApiTrait {
     /// The `get_project` operation.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /projects/{projectId}`
     fn get_project(
         &self,
         project_id: String,
@@ -1325,6 +1397,8 @@ pub trait ProblemsApiTrait {
     /// The `get_project` operation with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /projects/{projectId}`
     fn get_project_with_http_info(
         &self,
         project_id: String,
@@ -1333,6 +1407,8 @@ pub trait ProblemsApiTrait {
     /// The request of the `get_project` operation, built and not sent.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /projects/{projectId}`
     fn get_project_as_request(
         &self,
         project_id: String,
@@ -1341,6 +1417,8 @@ pub trait ProblemsApiTrait {
     /// The `get_project` operation with its body unread and undecoded.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /projects/{projectId}`
     fn get_project_with_streaming_response(
         &self,
         project_id: String,
@@ -1349,6 +1427,8 @@ pub trait ProblemsApiTrait {
     /// The `get_range` operation.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /ranges/{rangeId}`
     fn get_range(
         &self,
         range_id: String,
@@ -1357,6 +1437,8 @@ pub trait ProblemsApiTrait {
     /// The `get_range` operation with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /ranges/{rangeId}`
     fn get_range_with_http_info(
         &self,
         range_id: String,
@@ -1365,6 +1447,8 @@ pub trait ProblemsApiTrait {
     /// The request of the `get_range` operation, built and not sent.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /ranges/{rangeId}`
     fn get_range_as_request(
         &self,
         range_id: String,
@@ -1373,6 +1457,8 @@ pub trait ProblemsApiTrait {
     /// The `get_range` operation with its body unread and undecoded.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /ranges/{rangeId}`
     fn get_range_with_streaming_response(
         &self,
         range_id: String,
@@ -1381,6 +1467,8 @@ pub trait ProblemsApiTrait {
     /// The `get_upstream` operation.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /upstreams/{upstreamId}`
     fn get_upstream(
         &self,
         upstream_id: String,
@@ -1389,6 +1477,8 @@ pub trait ProblemsApiTrait {
     /// The `get_upstream` operation with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /upstreams/{upstreamId}`
     fn get_upstream_with_http_info(
         &self,
         upstream_id: String,
@@ -1397,6 +1487,8 @@ pub trait ProblemsApiTrait {
     /// The request of the `get_upstream` operation, built and not sent.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /upstreams/{upstreamId}`
     fn get_upstream_as_request(
         &self,
         upstream_id: String,
@@ -1405,6 +1497,8 @@ pub trait ProblemsApiTrait {
     /// The `get_upstream` operation with its body unread and undecoded.
     ///
     /// - Tags: problems
+    ///
+    /// `GET /upstreams/{upstreamId}`
     fn get_upstream_with_streaming_response(
         &self,
         upstream_id: String,
@@ -1413,6 +1507,8 @@ pub trait ProblemsApiTrait {
     /// The `take_lock` operation.
     ///
     /// - Tags: problems
+    ///
+    /// `PUT /locks/{lockId}`
     fn take_lock(
         &self,
         lock_id: String,
@@ -1421,6 +1517,8 @@ pub trait ProblemsApiTrait {
     /// The `take_lock` operation with its status code, headers and body.
     ///
     /// - Tags: problems
+    ///
+    /// `PUT /locks/{lockId}`
     fn take_lock_with_http_info(
         &self,
         lock_id: String,
@@ -1429,6 +1527,8 @@ pub trait ProblemsApiTrait {
     /// The request of the `take_lock` operation, built and not sent.
     ///
     /// - Tags: problems
+    ///
+    /// `PUT /locks/{lockId}`
     fn take_lock_as_request(
         &self,
         lock_id: String,
@@ -1437,6 +1537,8 @@ pub trait ProblemsApiTrait {
     /// The `take_lock` operation with its body unread and undecoded.
     ///
     /// - Tags: problems
+    ///
+    /// `PUT /locks/{lockId}`
     fn take_lock_with_streaming_response(
         &self,
         lock_id: String,

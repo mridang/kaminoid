@@ -828,6 +828,21 @@ mod tests {
         assert_eq!(super::encode_cookie_value("{\"a\":1}"), "%7B%22a%22%3A1%7D");
     }
 
+    #[test]
+    fn a_json_content_value_in_a_path_is_percent_encoded_once() {
+        let result = super::serialize_styled(
+            "p",
+            Some(r#"{"k":"a b"}"#),
+            None,
+            "path",
+            "",
+            "",
+            "simple",
+            false,
+        );
+        assert_eq!(unwrap_single(result), "%7B%22k%22:%22a%20b%22%7D");
+    }
+
     /* -- style: cookie and allowReserved in a path (OpenAPI 3.2) -- */
 
     #[test]
@@ -866,7 +881,8 @@ mod tests {
     }
 
     #[test]
-    fn a_cookie_value_holding_a_character_outside_the_cookie_octet_set_is_refused_naming_it() {
+    fn a_cookie_style_value_with_a_character_outside_the_cookie_octet_set_is_refused_naming_the_cookie(
+    ) {
         let errors = [
             super::cookie_pairs("region", Some(&vec!["a b"]), false).unwrap_err(),
             super::cookie_pairs("region", Some(&"a;b"), true).unwrap_err(),
@@ -946,6 +962,24 @@ mod tests {
                 ),
                 err
             );
+        }
+    }
+
+    #[test]
+    fn a_number_has_one_text_in_every_location() {
+        let ratio = crate::object_serializer::stringify(&2.5_f64);
+        for (location, style) in [("path", "simple"), ("query", "form"), ("header", "simple")] {
+            let text = unwrap_single(super::serialize_styled(
+                "ratio",
+                Some(&ratio),
+                None,
+                location,
+                "number",
+                "",
+                style,
+                false,
+            ));
+            assert_eq!("2.5", text, "{location}");
         }
     }
 
@@ -1056,20 +1090,6 @@ mod tests {
         let items: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
         let result = super::serialize_array_value(&items, "query", "tsv");
         assert_eq!(unwrap_single(result), "a\tb\tc");
-    }
-
-    #[test]
-    fn array_joins_with_pipe_for_pipes() {
-        let items: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
-        let result = super::serialize_array_value(&items, "query", "pipes");
-        assert_eq!(unwrap_single(result), "a|b|c");
-    }
-
-    #[test]
-    fn array_returns_list_for_multi() {
-        let items: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
-        let result = super::serialize_array_value(&items, "query", "multi");
-        assert_eq!(unwrap_multi(result), vec!["a", "b", "c"]);
     }
 
     #[test]
@@ -1205,22 +1225,6 @@ mod tests {
 
     #[test]
     fn matrix_array_with_explode_true_repeats_name() {
-        let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
-        let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "matrix",
-            false,
-        );
-        assert_eq!(unwrap_single(result), ";color=red,green,blue");
-    }
-
-    #[test]
-    fn matrix_array_with_explode_false_joins_with_comma() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
         let result = super::serialize_styled(
             "color",
@@ -1409,22 +1413,6 @@ mod tests {
     }
 
     #[test]
-    fn form_array_with_explode_true_returns_list() {
-        let items: Vec<String> = vec!["red".into(), "green".into()];
-        let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            true,
-        );
-        assert_eq!(unwrap_multi(result), vec!["red", "green"]);
-    }
-
-    #[test]
     fn form_null_returns_null_for_query_location() {
         let result = super::serialize_styled(
             "color",
@@ -1442,7 +1430,7 @@ mod tests {
     /* -- serialize_styled: spaceDelimited -- */
 
     #[test]
-    fn space_delimited_array_joins_with_space() {
+    fn a_space_delimited_array_joins_with_space() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
         let result = super::serialize_styled(
             "color",
@@ -1455,6 +1443,18 @@ mod tests {
             false,
         );
         assert_eq!(unwrap_single(result), "red green blue");
+        let sizes = vec!["S".to_string(), "M".to_string()];
+        let result = unwrap_single(serialize_styled(
+            "sizes",
+            None,
+            Some(sizes.as_slice()),
+            "query",
+            "array",
+            "ssv",
+            "spaceDelimited",
+            false,
+        ));
+        assert_eq!("S M", result);
     }
 
     #[test]
@@ -1567,7 +1567,7 @@ mod tests {
     }
 
     #[test]
-    fn a_list_of_strings_is_written_as_json_array_text() {
+    fn a_list_of_strings_is_written_as_a_json_array_text() {
         let items = vec!["a".to_string(), "b".to_string()];
         assert_eq!(serialize_query_content(&items).unwrap(), r#"["a","b"]"#);
     }
@@ -1966,19 +1966,24 @@ mod tests {
      * everything else (space, control chars, non-ASCII) is still percent-encoded.
      * Mirrors the Java AllowReservedTests. */
     #[test]
-    fn allow_reserved_leaves_reserved_chars_literal_but_still_encodes_others() {
+    fn an_allow_reserved_query_value_keeps_reserved_characters_literal_and_encodes_other_characters(
+    ) {
         /* Reserved characters `/` and `:` are left literal. */
         assert_eq!(
             super::encode_query_allowing_reserved("v1.0/beta:rc1"),
             "v1.0/beta:rc1"
         );
-    }
-
-    #[test]
-    fn an_allow_reserved_value_still_percent_encodes_non_ascii_characters() {
+        assert_eq!(
+            super::encode_query_allowing_reserved(":/?@!$&'()*+,;=~"),
+            ":/?@!$&'()*+,;=~"
+        );
         assert_eq!(
             super::encode_query_allowing_reserved("é/ü"),
             "%C3%A9/%C3%BC"
+        );
+        assert_eq!(
+            super::encode_query_allowing_reserved("a/b#c[d]"),
+            "a/b%23c%5Bd%5D"
         );
     }
 
@@ -1995,20 +2000,37 @@ mod tests {
     }
 
     #[test]
-    fn only_the_rfc_3986_query_legal_reserved_set_stays_literal() {
-        /* `#` would start the fragment and `[`/`]` are not legal in a query, so
-         * they are percent-encoded; the rest of the reserved set stays literal. */
+    fn an_allow_reserved_query_value_still_percent_encodes_hash_and_bracket_characters() {
         assert_eq!(
-            super::encode_query_allowing_reserved("a:b/c?d[e]f@g!h$i&j'k(l)m*n+o,p;q=r~s#t u"),
-            "a:b/c?d%5Be%5Df@g!h$i&j'k(l)m*n+o,p;q=r~s%23t%20u"
+            "a%23b%5Bc%5D",
+            super::encode_query_allowing_reserved("a#b[c]")
         );
     }
 
     #[test]
     fn an_allow_reserved_query_value_keeps_its_reserved_characters_literal_on_the_wire() {
         assert_eq!(
-            super::encode_query_allowing_reserved(":/?@!$&'()*+,;=~"),
-            ":/?@!$&'()*+,;=~"
+            "a/b:c?d=e&f;g",
+            super::encode_query_allowing_reserved("a/b:c?d=e&f;g")
+        );
+        assert_eq!("a/b?c=d", super::encode_query_allowing_reserved("a/b?c=d"));
+    }
+
+    #[test]
+    fn an_allow_reserved_value_still_percent_encodes_non_ascii_characters() {
+        assert_eq!(
+            "%C3%A9/%C3%BC",
+            super::encode_query_allowing_reserved("\u{e9}/\u{fc}")
+        );
+    }
+
+    #[test]
+    fn only_the_rfc_3986_query_legal_reserved_set_stays_literal() {
+        /* `#` would start the fragment and `[`/`]` are not legal in a query, so
+         * they are percent-encoded; the rest of the reserved set stays literal. */
+        assert_eq!(
+            super::encode_query_allowing_reserved("a:b/c?d[e]f@g!h$i&j'k(l)m*n+o,p;q=r~s#t u"),
+            "a:b/c?d%5Be%5Df@g!h$i&j'k(l)m*n+o,p;q=r~s%23t%20u"
         );
     }
 
@@ -2063,13 +2085,6 @@ mod tests {
         assert!(got.contains(r#"{"a":1}"#), "got: {}", got);
     }
 
-    #[test]
-    fn an_allow_reserved_query_value_still_percent_encodes_hash_and_bracket_characters() {
-        assert_eq!(
-            super::encode_query_allowing_reserved("a/b#c[d]"),
-            "a/b%23c%5Bd%5D"
-        );
-    }
     /* -- wire-form parity for query arrays and path values (chunk 14) -- */
 
     #[test]
@@ -2089,7 +2104,7 @@ mod tests {
     }
 
     #[test]
-    fn an_item_holding_a_comma_stays_one_item_of_an_exploded_query_array() {
+    fn an_item_holding_a_comma_stays_one_item_of_a_repeated_query_value() {
         let items: Vec<String> = vec!["a,b".into(), "c".into()];
         let result = super::serialize_styled(
             "tags",
@@ -2105,7 +2120,7 @@ mod tests {
     }
 
     #[test]
-    fn an_object_parameter_with_no_property_set_adds_no_pair_to_the_query() {
+    fn an_object_parameter_with_no_property_set_is_left_out_of_the_query() {
         let empty: std::collections::HashMap<String, String> = std::collections::HashMap::new();
         let result =
             crate::object_serializer::deep_object_pairs("filter", &empty).expect("serializes");
@@ -2158,6 +2173,65 @@ mod tests {
         assert_eq!(
             super::encode_path_segment("a~b-._z \u{e9}"),
             "a~b-._z%20%C3%A9"
+        );
+    }
+
+    /* A `format: date` parameter is a `chrono::NaiveDate`, so the compiler refuses a date-time and the
+     * caller gives its calendar date, read at the offset the date-time holds. */
+    #[test]
+    fn a_date_time_for_a_date_format_parameter_is_written_as_its_calendar_date() {
+        for text in ["2024-05-06T07:08:09Z", "2024-05-06T23:30:00-05:00"] {
+            let at: crate::date_time::DateTime = text.parse().expect("an RFC 3339 date-time");
+            let date = crate::object_serializer::stringify(&at.date_naive());
+            let listed = [date.clone()];
+            assert_eq!(
+                "2024-05-06",
+                unwrap_single(serialize_styled(
+                    "d",
+                    Some(&date),
+                    None,
+                    "query",
+                    "date",
+                    "",
+                    "form",
+                    false
+                ))
+            );
+            assert_eq!(
+                "2024-05-06",
+                unwrap_single(serialize_styled(
+                    "d",
+                    None,
+                    Some(&listed),
+                    "query",
+                    "date",
+                    "",
+                    "form",
+                    false
+                ))
+            );
+            assert_eq!(
+                "2024-05-06",
+                unwrap_single(serialize_styled(
+                    "d",
+                    None,
+                    Some(&listed),
+                    "path",
+                    "date",
+                    "",
+                    "simple",
+                    false
+                ))
+            );
+        }
+    }
+
+    #[test]
+    fn a_byte_array_parameter_is_sent_as_one_padded_base64_string() {
+        let text = crate::object_serializer::stringify(&vec![0xfb_u8, 0xff]);
+        assert_eq!(
+            Some("+/8="),
+            super::serialize_value(Some(&text), "query", "string", "").as_deref()
         );
     }
 
@@ -2253,22 +2327,9 @@ mod tests {
             false,
         ));
         assert_eq!("blue|black", from_enum);
-    }
-
-    #[test]
-    fn a_space_delimited_array_joins_with_space() {
-        let sizes = vec!["S".to_string(), "M".to_string()];
-        let result = unwrap_single(serialize_styled(
-            "sizes",
-            None,
-            Some(sizes.as_slice()),
-            "query",
-            "array",
-            "ssv",
-            "spaceDelimited",
-            false,
-        ));
-        assert_eq!("S M", result);
+        let items: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
+        let result = super::serialize_array_value(&items, "query", "pipes");
+        assert_eq!(unwrap_single(result), "a|b|c");
     }
 
     #[test]
@@ -2285,6 +2346,19 @@ mod tests {
             true,
         ));
         assert_eq!(vec!["blue".to_string(), "black".to_string()], result);
+
+        let items: Vec<String> = vec!["red".into(), "green".into()];
+        let result = super::serialize_styled(
+            "color",
+            None,
+            Some(&items),
+            "query",
+            "array",
+            "",
+            "form",
+            true,
+        );
+        assert_eq!(unwrap_multi(result), vec!["red", "green"]);
     }
 
     #[test]
@@ -2304,6 +2378,22 @@ mod tests {
     }
 
     #[test]
+    fn a_pipe_delimited_array_of_enum_values_joins_the_wire_values_with_pipes() {
+        let wire_values = vec!["blue".to_string(), "black".to_string()];
+        let result = unwrap_single(serialize_styled(
+            "colors",
+            None,
+            Some(wire_values.as_slice()),
+            "query",
+            "array",
+            "pipes",
+            "pipeDelimited",
+            false,
+        ));
+        assert_eq!("blue|black", result);
+    }
+
+    #[test]
     fn a_matrix_array_with_explode_false_joins_with_comma() {
         let colors = vec!["red".to_string(), "green".to_string()];
         let result = unwrap_single(serialize_styled(
@@ -2317,6 +2407,18 @@ mod tests {
             false,
         ));
         assert_eq!(";color=red,green", result);
+        let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
+        let joined = unwrap_single(serialize_styled(
+            "color",
+            None,
+            Some(items.as_slice()),
+            "path",
+            "array",
+            "",
+            "matrix",
+            false,
+        ));
+        assert_eq!(";color=red,green,blue", joined);
     }
 
     #[test]
@@ -2324,36 +2426,9 @@ mod tests {
         let colors = vec!["blue".to_string(), "black".to_string()];
         let result = unwrap_multi(serialize_array_value(colors.as_slice(), "query", "multi"));
         assert_eq!(vec!["blue".to_string(), "black".to_string()], result);
-    }
-
-    #[test]
-    fn a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry_at_all() {
-        let mut query_params: Vec<(String, String, bool)> = Vec::new();
-        push_styled_query(
-            &mut query_params,
-            "colors",
-            None,
-            None,
-            "",
-            "form",
-            true,
-            false,
-        );
-        push_styled_query(
-            &mut query_params,
-            "tags",
-            None,
-            Some(&[]),
-            "",
-            "form",
-            true,
-            false,
-        );
-        assert!(
-            query_params.is_empty(),
-            "expected no query entry, got {:?}",
-            query_params
-        );
+        let items: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
+        let result = super::serialize_array_value(&items, "query", "multi");
+        assert_eq!(unwrap_multi(result), vec!["a", "b", "c"]);
     }
 
     #[test]

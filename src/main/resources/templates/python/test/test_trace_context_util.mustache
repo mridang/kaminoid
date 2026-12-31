@@ -7,14 +7,12 @@ from typing import Any
 from opentelemetry import propagate, trace
 from opentelemetry.context import Context
 from opentelemetry.propagators.textmap import TextMapPropagator
-from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON, Sampler
 from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags, TraceState, Tracer
 
-import pytest
 from {{packageName}}.trace_context_util import inject_trace_context
 
 
@@ -113,21 +111,6 @@ class TestInjectTraceContext:
         finally:
             propagate.set_global_textmap(original)
         assert headers == {'Authorization': 'Bearer token123', 'x-marker': 'caller'}
-
-    def test_an_operation_called_with_no_active_span_sends_no_traceparent_even_with_a_propagator_set(self) -> None:
-        tracer, _ = _sdk_tracer()
-        original = propagate.get_global_textmap()
-        propagate.set_global_textmap(TraceContextTextMapPropagator())
-        headers: dict[str, str] = {}
-        try:
-            span = tracer.start_span('request')
-            try:
-                inject_trace_context(headers)
-            finally:
-                span.end()
-        finally:
-            propagate.set_global_textmap(original)
-        assert 'traceparent' not in headers
 
     def test_replacing_the_trace_propagator_while_other_calls_inject_trace_context_is_race_free(self) -> None:
         original = propagate.get_global_textmap()

@@ -17,6 +17,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.capturedKClass
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -348,9 +350,21 @@ internal data class DefaultsHolder(
 )
 
 @Serializable
+internal data class NullableCountHolder(
+    @SerialName("count")
+    val count: Int? = null,
+)
+
+@Serializable
 internal data class TextMapHolder(
     @SerialName("entries")
     val entries: Map<String, String>,
+)
+
+@Serializable
+internal data class NestedMapHolder(
+    @SerialName("scopes")
+    val scopes: Map<String, Map<String, com.example.petstore.models.Category>>,
 )
 
 class ObjectSerializerTest {
@@ -366,10 +380,11 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("raw bytes as a top level value are written as padded standard base64 text")
-        fun rawBytesAsATopLevelValueAreWrittenAsPaddedStandardBase64Text() {
+        @DisplayName("raw bytes are written as padded base64 as a property or top level value")
+        fun rawBytesAreWrittenAsPaddedBase64AsAPropertyOrTopLevelValue() {
             val raw = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
             assertEquals("\"iVBORw0KGgo=\"", serializer.serialize(raw))
+            assertEquals("\"AQIDBA==\"", serializer.serialize(byteArrayOf(1, 2, 3, 4)))
         }
 
         @Test
@@ -449,6 +464,14 @@ class ObjectSerializerTest {
         }
 
         @Test
+        @DisplayName("an empty duration text is refused")
+        fun anEmptyDurationTextIsRefused() {
+            assertThrowsExactly(SerializationException::class.java) {
+                serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"\"}")
+            }
+        }
+
+        @Test
         @DisplayName("a uri that is not absolute is refused when decoded")
         fun aUriThatIsNotAbsoluteIsRefusedWhenDecoded() {
             assertThrowsExactly(SerializationException::class.java) {
@@ -493,6 +516,10 @@ class ObjectSerializerTest {
         fun aKeySpelledAsTheSdkPropertyNameIsIgnoredAsAnUnknownKey() {
             val order = serializer.deserialize<com.example.petstore.models.Order>("{\"pet_id\":5}")
             assertNull(order!!.petId)
+            val byWireName = serializer.deserialize<WireNamedHolder>("{\"owner_id\":5}")
+            assertEquals(5L, byWireName!!.ownerId)
+            val byAttributeName = serializer.deserialize<WireNamedHolder>("{\"ownerId\":5}")
+            assertNull(byAttributeName!!.ownerId)
         }
 
         @Test
@@ -537,17 +564,6 @@ class ObjectSerializerTest {
         @DisplayName("a value that breaks its declared pattern decodes as given")
         fun aValueThatBreaksItsDeclaredPatternDecodesAsGiven() {
             assertEquals("ab/12", serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"slug\":\"ab/12\"}")!!.slug)
-        }
-
-        @Test
-        @DisplayName("building a model in code keeps a value that breaks its schema constraint")
-        fun buildingAModelInCodeKeepsAValueThatBreaksItsSchemaConstraint() {
-            assertEquals(
-                "ab/12",
-                com.example.petstore.models
-                    .EdgeCases(slug = "ab/12")
-                    .slug,
-            )
         }
     }
 
@@ -644,14 +660,6 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a date time is read from any standard spelling to the same instant whatever its offset")
-        fun aDateTimeIsReadFromAnyStandardSpellingToTheSameInstantWhateverItsOffset() {
-            val dt = serializer.deserialize<OffsetDateTime>("\"2024-01-01T12:30:45.123456789+01:00\"")
-            assertNotNull(dt)
-            assertEquals(ZoneOffset.ofHours(1), dt!!.offset)
-        }
-
-        @Test
         @DisplayName("a date time that is not in the standard format is rejected")
         fun aDateTimeThatIsNotInTheStandardFormatIsRejected() {
             assertThrowsExactly(SerializationException::class.java) {
@@ -663,13 +671,6 @@ class ObjectSerializerTest {
     @Nested
     @DisplayName("NonAsciiSerializationTests")
     inner class NonAsciiSerializationTests {
-        @Test
-        @DisplayName("CJK characters serialize without unicode escape")
-        fun cjkCharactersSerializeWithoutUnicodeEscape() {
-            val result = serializer.serialize("日本")
-            assertTrue(result.contains("日本"), "should contain literal CJK chars, got: $result")
-        }
-
         @Test
         @DisplayName("non-ASCII text is written literally in serialized output and never escaped")
         fun nonASCIITextIsWrittenLiterallyInSerializedOutputAndNeverEscaped() {
@@ -755,6 +756,22 @@ class ObjectSerializerTest {
         }
 
         @Test
+        @DisplayName("an unknown enum value in a map of enum values fails at decode")
+        fun anUnknownEnumValueInAMapOfEnumValuesFailsAtDecode() {
+            assertThrowsExactly(SerializationException::class.java) {
+                serializer.deserialize<Map<String, com.example.petstore.models.Availability>>("{\"a\":\"bogus\"}")
+            }
+        }
+
+        @Test
+        @DisplayName("an unknown enum value in an array of arrays of enum values fails at decode")
+        fun anUnknownEnumValueInAnArrayOfArraysOfEnumValuesFailsAtDecode() {
+            assertThrowsExactly(SerializationException::class.java) {
+                serializer.deserialize<List<List<com.example.petstore.models.Availability>>>("[[\"on-hold\",\"bogus\"]]")
+            }
+        }
+
+        @Test
         @DisplayName("deserialize raises when a required field is missing")
         fun deserializeRaisesWhenARequiredFieldIsMissing() {
             val ex =
@@ -809,14 +826,6 @@ class ObjectSerializerTest {
                 serializer.deserialize<com.example.petstore.models.Pet>("{\"name\":\"x\",\"photoUrls\":[],\"category\":[1,2]}")
             }
         }
-    }
-
-    @Test
-    @DisplayName("an array of encoded byte strings decodes each element to its raw bytes")
-    fun anArrayOfEncodedByteStringsDecodesEachElementToItsRawBytes() {
-        val decoded = serializer.deserialize<List<ByteArray>>("[\"aGVsbG8=\"]")!!
-        assertEquals(1, decoded.size)
-        assertArrayEquals("hello".toByteArray(), decoded[0])
     }
 
     @Test
@@ -978,8 +987,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("query parameters and model keys are written in the order given by the caller or schema")
-        fun queryParametersAndModelKeysAreWrittenInTheOrderGivenByTheCallerOrSchema() {
+        @DisplayName("model keys are written in the order the schema declares them")
+        fun modelKeysAreWrittenInTheOrderTheSchemaDeclaresThem() {
             val category =
                 com.example.petstore.models
                     .Category(name = "x", id = 1L)
@@ -987,8 +996,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a URI-format value must be absolute, and a relative, empty or non-URI string is refused")
-        fun aUriFormatValueMustBeAbsoluteAndARelativeEmptyOrNonUriStringIsRefused() {
+        @DisplayName("a uri value must be absolute and a relative empty or malformed one is refused")
+        fun aUriValueMustBeAbsoluteAndARelativeEmptyOrMalformedOneIsRefused() {
             assertEquals(
                 "https://example.com/a",
                 serializer.deserialize<java.net.URI>("\"https://example.com/a\"")?.toString(),
@@ -996,11 +1005,6 @@ class ObjectSerializerTest {
             assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
                 serializer.deserialize<java.net.URI>("\"relative/path\"")
             }
-        }
-
-        @Test
-        @DisplayName("a uri value must be absolute and a relative empty or malformed one is refused")
-        fun aUriValueMustBeAbsoluteAndARelativeEmptyOrMalformedOneIsRefused() {
             for (uri in listOf("/relative", "not a uri", "")) {
                 assertThrowsExactly(SerializationException::class.java, {
                     serializer.deserialize<java.net.URI>("\"$uri\"")
@@ -1009,8 +1013,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("an array body where an object model is expected raises a serialization error")
-        fun anArrayBodyWhereAnObjectModelIsExpectedRaisesASerializationError() {
+        @DisplayName("an array body where a discriminated union is expected raises a serialization error")
+        fun anArrayBodyWhereADiscriminatedUnionIsExpectedRaisesASerializationError() {
             val ex =
                 assertThrowsExactly(SerializationException::class.java) {
                     serializer.deserialize<com.example.petstore.models.PetFood>("[1,2]")
@@ -1065,6 +1069,15 @@ class ObjectSerializerTest {
                     it.name.lowercase(java.util.Locale.ROOT).contains("unknown")
                 }
             assertEquals(0, unknownKeyMethods)
+        }
+
+        @Test
+        @DisplayName("a model without additional properties drops unknown json fields on serialization")
+        fun aModelWithoutAdditionalPropertiesDropsUnknownJsonFieldsOnSerialization() {
+            val decoded = serializer.deserialize<com.example.petstore.models.Pet>("{\"id\":9,\"name\":\"Rex\",\"photoUrls\":[\"http://x/z.jpg\"],\"unknownLeak\":\"should not appear\"}")
+            assertNotNull(decoded)
+            val reserialized = serializer.serialize(decoded!!)
+            assertFalse(reserialized.contains("unknownLeak"), "unknown fields read by deserialize must not be re-emitted: $reserialized")
         }
 
         @Test
@@ -1259,17 +1272,17 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("raw bytes are written as padded standard base64 text as a property or a top level value")
-        fun rawBytesAreWrittenAsPaddedStandardBase64TextAsAPropertyOrATopLevelValue() {
-            val json = serializer.serialize(byteArrayOf(1, 2, 3, 4))
-            assertEquals("\"AQIDBA==\"", json)
-        }
-
-        @Test
         @DisplayName("byte values are written as base64 strings including each element of a list of bytes")
         fun byteValuesAreWrittenAsBase64StringsIncludingEachElementOfAListOfBytes() {
             val json = serializer.serialize(listOf(byteArrayOf(1, 2, 3, 4)))
             assertEquals("[\"AQIDBA==\"]", json)
+        }
+
+        @Test
+        @DisplayName("stringify a list of bytes writes each byte element as base64 text")
+        fun stringifyAListOfBytesWritesEachByteElementAsBase64Text() {
+            // The string form of a container is its JSON text, so the bytes are written as base64 text inside it.
+            assertEquals("[\"aGk=\"]", serializer.serialize(listOf(byteArrayOf(104, 105))))
         }
 
         @Test
@@ -1309,6 +1322,104 @@ class ObjectSerializerTest {
             assertEquals(setOf("dogs", "cats"), decoded?.keys)
             assertEquals(1L, decoded?.get("dogs")?.id)
             assertEquals("Cats", decoded?.get("cats")?.name)
+        }
+
+        @Test
+        @DisplayName("a model with a nested map property decodes its innermost values to the model")
+        fun aModelWithANestedMapPropertyDecodesItsInnermostValuesToTheModel() {
+            val holder =
+                serializer.deserialize<com.example.petstore.models.NestedMapHolder>(
+                    "{\"scopes\":{\"outer\":{\"inner\":{\"id\":7,\"name\":\"deep\"}}}}",
+                )
+            assertEquals(
+                com.example.petstore.models
+                    .Tag(id = 7L, name = "deep"),
+                holder!!.scopes!!["outer"]!!["inner"],
+            )
+        }
+
+        @Test
+        @DisplayName("a map of maps of models decodes its innermost values to the model")
+        fun aMapOfMapsOfModelsDecodesItsInnermostValuesToTheModel() {
+            val decoded =
+                serializer.deserialize<Map<String, Map<String, com.example.petstore.models.Category>>>(
+                    "{\"a\":{\"b\":{\"id\":1,\"name\":\"x\"}}}",
+                )
+            assertEquals("x", decoded?.get("a")?.get("b")?.name)
+        }
+
+        @Test
+        @DisplayName("a vector of maps of models decodes its innermost values to the model")
+        fun aVectorOfMapsOfModelsDecodesItsInnermostValuesToTheModel() {
+            val rows =
+                serializer.deserialize<List<Map<String, com.example.petstore.models.Category>>>(
+                    "[{\"a\":{\"id\":1}},{\"b\":{\"id\":2}}]",
+                )
+            assertEquals(2L, rows?.get(1)?.get("b")?.id)
+        }
+
+        @Test
+        @DisplayName("a map of vectors of models decodes its innermost values to the model")
+        fun aMapOfVectorsOfModelsDecodesItsInnermostValuesToTheModel() {
+            val groups =
+                serializer.deserialize<Map<String, List<com.example.petstore.models.Category>>>(
+                    "{\"x\":[{\"id\":3,\"name\":\"c\"}]}",
+                )
+            assertEquals(3L, groups?.get("x")?.get(0)?.id)
+            assertEquals("c", groups?.get("x")?.get(0)?.name)
+        }
+
+        @Test
+        @DisplayName("nested containers decode their innermost values to the model")
+        fun nestedContainersDecodeTheirInnermostValuesToTheModel() {
+            val holder =
+                serializer.deserialize<NestedMapHolder>(
+                    "{\"scopes\":{\"outer\":{\"inner\":{\"id\":7,\"name\":\"deep\"}}}}",
+                )
+            assertEquals(
+                "deep",
+                holder
+                    ?.scopes
+                    ?.get("outer")
+                    ?.get("inner")
+                    ?.name,
+            )
+            val mapOfMaps =
+                serializer.deserialize<Map<String, Map<String, com.example.petstore.models.Pet>>>(
+                    "{\"a\":{\"b\":{\"name\":\"x\",\"photoUrls\":[]}}}",
+                )
+            assertEquals("x", mapOfMaps?.get("a")?.get("b")?.name)
+            val listOfMaps =
+                serializer.deserialize<List<Map<String, com.example.petstore.models.Pet>>>(
+                    "[{\"b\":{\"name\":\"y\",\"photoUrls\":[]}}]",
+                )
+            assertEquals("y", listOfMaps?.first()?.get("b")?.name)
+        }
+
+        @Test
+        @DisplayName("three levels of nested containers decode to the innermost model")
+        fun threeLevelsOfNestedContainersDecodeToTheInnermostModel() {
+            val deep = serializer.deserialize<List<List<Map<String, com.example.petstore.models.Category>>>>("[[{\"a\":{\"id\":5}}]]")
+            assertEquals(
+                com.example.petstore.models
+                    .Category(id = 5L),
+                deep?.get(0)?.get(0)?.get("a"),
+            )
+        }
+
+        @Test
+        @DisplayName("a map of sets decodes each set as a set")
+        fun aMapOfSetsDecodesEachSetAsASet() {
+            val decoded = serializer.deserialize<Map<String, Set<Int>>>("{\"a\":[1,2,2]}")
+            assertEquals(setOf(1, 2), decoded?.get("a"))
+        }
+
+        @Test
+        @DisplayName("a map key is written and read back unchanged")
+        fun aMapKeyIsWrittenAndReadBackUnchanged() {
+            val json = serializer.serialize(mapOf("a key" to 1))
+            assertEquals("{\"a key\":1}", json)
+            assertEquals(mapOf("a key" to 1), serializer.deserialize<Map<String, Int>>(json))
         }
 
         @Test
@@ -1352,14 +1463,22 @@ class ObjectSerializerTest {
         fun anExplicitValueOnTheWireReplacesTheDeclaredDefault() {
             val item = serializer.deserialize<com.example.petstore.models.StockItem>("{\"priority\":1,\"availability\":\"Sold\"}")
             assertEquals(com.example.petstore.models.Availability.SOLD, item!!.availability)
-        }
-
-        @Test
-        @DisplayName("a value sent in the payload replaces the schema default")
-        fun aValueSentInThePayloadReplacesTheSchemaDefault() {
             val defaults = serializer.deserialize<com.example.petstore.models.Defaults>("{\"label\":\"x\",\"retries\":9}")
             assertNotNull(defaults)
             assertEquals(9, defaults!!.retries)
+        }
+
+        @Test
+        @DisplayName("a value the caller sets replaces the schema default when written")
+        fun aValueTheCallerSetsReplacesTheSchemaDefaultWhenWritten() {
+            val written =
+                serializer.serialize(
+                    com.example.petstore.models
+                        .Defaults(retries = 9),
+                )
+            val back = serializer.deserialize<com.example.petstore.models.Defaults>(written)
+            assertNotNull(back)
+            assertEquals(9, back!!.retries)
         }
 
         @Test
@@ -1370,14 +1489,6 @@ class ObjectSerializerTest {
             assertEquals(3, defaults!!.retries)
             assertEquals(com.example.petstore.models.Defaults.ModeEnum.MEDIUM, defaults.mode)
             assertEquals("x", defaults.label)
-        }
-
-        @Test
-        @DisplayName("deserialize preserves an explicit null over the default")
-        fun deserializePreservesAnExplicitNullOverTheDefault() {
-            val order = serializer.deserialize<com.example.petstore.models.Order>("{\"id\":10,\"status\":null}")
-            assertNotNull(order)
-            assertNull(order!!.status)
         }
 
         @Test
@@ -1585,6 +1696,25 @@ class ObjectSerializerTest {
         }
 
         @Test
+        @DisplayName("a number valued enum decodes a whole number token as its member")
+        fun aNumberValuedEnumDecodesAWholeNumberTokenAsItsMember() {
+            val allowance = serializer.deserialize<com.example.petstore.models.Allowance>("{\"weight\":1}")
+            assertNotNull(allowance)
+            assertEquals(com.example.petstore.models.Allowance.WeightEnum.NUMBER_1_DOT_0, allowance!!.weight)
+        }
+
+        @Test
+        @DisplayName("a number valued enum refuses a number that is not a member")
+        fun aNumberValuedEnumRefusesANumberThatIsNotAMember() {
+            val flags = serializer.deserialize<com.example.petstore.models.EnumFlags>("""{"flag":true,"ratio":2.5}""")
+            assertNotNull(flags)
+            assertTrue(serializer.serialize(flags!!).contains("\"ratio\":2.5"))
+            assertThrowsExactly(SerializationException::class.java) {
+                serializer.deserialize<com.example.petstore.models.EnumFlags>("""{"flag":true,"ratio":2}""")
+            }
+        }
+
+        @Test
         @DisplayName("a boolean array or object default applies to an absent property")
         fun aBooleanArrayOrObjectDefaultAppliesToAnAbsentProperty() {
             val filled = serializer.deserialize<com.example.petstore.models.Defaults>("{}")
@@ -1779,6 +1909,12 @@ class ObjectSerializerTest {
                 }
             assertTrue(ex.message!!.contains("'banana'"), "got: ${ex.message}")
             assertTrue(ex.message!!.contains("StatusEnum"), "got: ${ex.message}")
+            val error =
+                assertThrows(SerializationException::class.java) {
+                    serializer.deserialize<com.example.petstore.models.Subscription>("{\"rank\":1,\"tier\":\"xl\"}")
+                }
+            val message = error.message.orEmpty()
+            assertTrue(message.contains("xl") && message.contains("Tier"), message)
         }
 
         @Test
@@ -1815,7 +1951,7 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a JSON value of the wrong primitive type raises a serialization error")
+        @DisplayName("a json value of the wrong primitive type raises a serialization error")
         fun aJsonValueOfTheWrongPrimitiveTypeRaisesASerializationError() {
             // isLenient=true accepts an unquoted bare literal as a string value
             // ({"name":Dogs}), coercing malformed JSON into a valid object and
@@ -1833,16 +1969,11 @@ class ObjectSerializerTest {
             for (body in listOf("\"1.5\"", "true")) {
                 assertThrows(SerializationException::class.java, { serializer.deserialize<Double>(body) }, body)
             }
-        }
-
-        @Test
-        @DisplayName("a JSON value of the wrong primitive type raises a serialization error")
-        fun aJSONValueOfTheWrongPrimitiveTypeRaisesASerializationError() {
             // Another isLenient=true coercion: a bare numeric token decoded into
             // a String field. Strict mode requires the value to be quoted.
-            val json = "{\"name\":42}"
+            val bareNumber = "{\"name\":42}"
             assertThrows(SerializationException::class.java) {
-                serializer.deserialize<com.example.petstore.models.Category>(json)
+                serializer.deserialize<com.example.petstore.models.Category>(bareNumber)
             }
         }
 
@@ -1976,8 +2107,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a null element of a map of int32 or of a nested int32 array is rejected")
-        fun aNullElementOfAMapOfInt32OrOfANestedInt32ArrayIsRejected() {
+        @DisplayName("a null element of a map or nested array of integers is rejected")
+        fun aNullElementOfAMapOrNestedArrayOfIntegersIsRejected() {
             assertThrowsExactly(SerializationException::class.java) {
                 serializer.deserialize<Map<String, Int>>("{\"a\":null}")
             }
@@ -2003,6 +2134,10 @@ class ObjectSerializerTest {
             assertThrows(SerializationException::class.java) {
                 serializer.deserialize<com.example.petstore.models.Order>(json)
             }
+            val quoted = "{\"complete\":\"true\"}"
+            assertThrows(SerializationException::class.java) {
+                serializer.deserialize<com.example.petstore.models.Order>(quoted)
+            }
         }
 
         @Test
@@ -2021,15 +2156,6 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a scalar or enum field refuses a JSON value of the wrong kind")
-        fun aScalarOrEnumFieldRefusesAJSONValueOfTheWrongKindQuoted() {
-            val json = "{\"complete\":\"true\"}"
-            assertThrows(SerializationException::class.java) {
-                serializer.deserialize<com.example.petstore.models.Order>(json)
-            }
-        }
-
-        @Test
         @DisplayName("a valid payload with several declared fields decodes every field through the typed decoder")
         fun aValidPayloadWithSeveralDeclaredFieldsDecodesEveryFieldThroughTheTypedDecoder() {
             val json = "{\"id\":42,\"petId\":7,\"quantity\":3,\"complete\":true}"
@@ -2042,8 +2168,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("an integer with no format is 64 bit so a value above 2 31 decodes exactly into its field")
-        fun anIntegerWithNoFormatIs64BitSoAValueAbove231DecodesExactlyIntoItsField() {
+        @DisplayName("an integer with no format decodes exactly above 2 to the power 31")
+        fun anIntegerWithNoFormatDecodesExactlyAbove2ToThePower31() {
             val ledger = serializer.deserialize<com.example.petstore.models.Ledger>("{\"entryId\":3000000000,\"entryIds\":[4000000000]}")
             assertEquals(3000000000L, ledger!!.entryId)
         }
@@ -2081,8 +2207,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("an integer above two to the power fifty three keeps its exact value.")
-        fun anInt64Above253KeepsEveryDigitWhenDecoded() {
+        @DisplayName("an integer above 2 to the power 53 keeps its exact value")
+        fun anIntegerAbove2ToThePower53KeepsItsExactValue() {
             val big = serializer.deserialize<com.example.petstore.models.Order>("{\"id\":9007199254740993}")
             assertEquals(9007199254740993L, big!!.id)
             for (wire in listOf("1.5", "9223372036854775808")) {
@@ -2324,24 +2450,6 @@ class ObjectSerializerTest {
     @DisplayName("stringify")
     inner class StringifyTests {
         @Test
-        @DisplayName("a time value survives a stringify and parse round trip")
-        fun aTimeValueSurvivesAStringifyAndParseRoundTrip() {
-            val original = java.time.LocalTime.of(11, 22, 33)
-            val text = serializer.stringify(original)
-            assertEquals("11:22:33", text)
-            assertEquals(original, java.time.LocalTime.parse(text))
-        }
-
-        @Test
-        @DisplayName("a time of day round trips through its string form to the same time")
-        fun aTimeOfDayRoundTripsThroughItsStringFormToTheSameTime() {
-            val original = java.time.LocalTime.of(14, 25, 0)
-            val text = serializer.stringify(original)
-            assertEquals("14:25:00", text)
-            assertEquals(original, serializer.deserialize<java.time.LocalTime>("\"$text\""))
-        }
-
-        @Test
         @DisplayName("stringify bytes is written as padded standard base64 text")
         fun stringifyBytesIsWrittenAsPaddedStandardBase64Text() {
             assertEquals("aGk=", serializer.stringify("hi".toByteArray(Charsets.UTF_8)))
@@ -2381,35 +2489,9 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a duration of hours and minutes is written as its total seconds")
-        fun aDurationOfHoursAndMinutesIsWrittenAsItsTotalSeconds() {
-            assertEquals(
-                "5400s",
-                serializer.stringify(
-                    java.time.Duration
-                        .ofHours(1)
-                        .plusMinutes(30),
-                ),
-            )
-        }
-
-        @Test
         @DisplayName("a whole second duration is written without a fraction")
         fun aWholeSecondDurationIsWrittenWithoutAFraction() {
             assertEquals("45s", serializer.stringify(java.time.Duration.ofSeconds(45)))
-        }
-
-        @Test
-        @DisplayName("a nanosecond precision duration is written with a nine digit fraction")
-        fun aNanosecondPrecisionDurationIsWrittenWithANineDigitFraction() {
-            assertEquals(
-                "3600.000000001s",
-                serializer.stringify(
-                    java.time.Duration
-                        .ofSeconds(3600)
-                        .plusNanos(1),
-                ),
-            )
         }
 
         @Test
@@ -2419,8 +2501,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a sub 0 0001 second or negative duration is written without scientific notation")
-        fun aSub00001SecondOrNegativeDurationIsWrittenWithoutScientificNotation() {
+        @DisplayName("a very small duration is written as fixed point digits never in scientific notation")
+        fun aVerySmallDurationIsWrittenAsFixedPointDigitsNeverInScientificNotation() {
             assertEquals("0.000050s", serializer.stringify(java.time.Duration.ofNanos(50_000)))
             assertEquals("-0.000050s", serializer.stringify(java.time.Duration.ofNanos(-50_000)))
         }
@@ -2438,12 +2520,6 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("float returns string representation")
-        fun floatReturnsStringRepresentation() {
-            assertEquals("3.14", serializer.stringify(3.14))
-        }
-
-        @Test
         @DisplayName("passes through plain string unchanged")
         fun passesThroughPlainStringUnchanged() {
             assertEquals("hello", serializer.stringify("hello"))
@@ -2458,8 +2534,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("returns ISO 8601 date string for Date")
-        fun returnsIso8601DateStringForDate() {
+        @DisplayName("stringify writes a calendar date as an iso 8601 date string")
+        fun stringifyWritesACalendarDateAsAnIso8601DateString() {
             val date = LocalDate.of(2024, 1, 15)
             assertEquals("2024-01-15", serializer.stringify(date))
         }
@@ -2478,21 +2554,15 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a time stringifies as HH mm ss with milliseconds only when they are non zero")
-        fun aTimeStringifiesAsHhMmSsWithMillisecondsOnlyWhenTheyAreNonZero() {
-            assertEquals("10:30:00", serializer.stringify(java.time.LocalTime.of(10, 30, 0)))
-            assertEquals("10:30:00.123", serializer.stringify(java.time.LocalTime.of(10, 30, 0, 123_456_789)))
-            assertEquals("10:30:00.999", serializer.stringify(java.time.LocalTime.of(10, 30, 0, 999_600_000)))
-            assertEquals("10:30:00", serializer.stringify(java.time.LocalTime.of(10, 30, 0, 500_000)))
-        }
-
-        @Test
-        @DisplayName("a time of day is written with milliseconds only when they are non zero and finer digits are dropped")
-        fun aTimeOfDayIsWrittenWithMillisecondsOnlyWhenTheyAreNonZeroAndFinerDigitsAreDropped() {
+        @DisplayName("a time of day keeps milliseconds only when non zero and drops finer digits")
+        fun aTimeOfDayKeepsMillisecondsOnlyWhenNonZeroAndDropsFinerDigits() {
             assertEquals("10:30:00", serializer.stringify(java.time.LocalTime.parse("10:30:00")))
             assertEquals("10:30:00.123", serializer.stringify(java.time.LocalTime.parse("10:30:00.123456789")))
             assertEquals("10:30:00.999", serializer.stringify(java.time.LocalTime.parse("10:30:00.9996")))
             assertEquals("10:30:00", serializer.stringify(java.time.LocalTime.parse("10:30:00.000999")))
+            assertEquals("10:30:00.123", serializer.stringify(java.time.LocalTime.of(10, 30, 0, 123_456_789)))
+            assertEquals("10:30:00.999", serializer.stringify(java.time.LocalTime.of(10, 30, 0, 999_600_000)))
+            assertEquals("10:30:00", serializer.stringify(java.time.LocalTime.of(10, 30, 0, 500_000)))
         }
 
         @Test
@@ -2506,14 +2576,7 @@ class ObjectSerializerTest {
         fun aTimeOfDayInAPlainObjectIsWrittenAsAClockTimeString() {
             val result = serializer.serialize(mapOf("opens_at" to java.time.LocalTime.of(9, 0, 0)))
             assertTrue(result.contains("\"09:00:00\""), result)
-        }
-
-        @Test
-        @DisplayName("a time of day in a query keeps non zero milliseconds and drops finer precision")
-        fun aTimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision() {
-            assertEquals("06:00:00", serializer.toQueryValue(java.time.LocalTime.of(6, 0), null))
-            assertEquals("06:00:00.500", serializer.toQueryValue(java.time.LocalTime.of(6, 0, 0, 500_000_000), null))
-            assertEquals("06:00:00.123", serializer.toQueryValue(java.time.LocalTime.parse("06:00:00.123456789"), null))
+            assertEquals("{\"at\":\"10:20:30\"}", serializer.serialize(mapOf("at" to java.time.LocalTime.of(10, 20, 30))))
         }
 
         @Test
@@ -2534,12 +2597,6 @@ class ObjectSerializerTest {
         @DisplayName("a date only cookie value is written as a bare date")
         fun aDateOnlyCookieValueIsWrittenAsABareDate() {
             assertEquals("2024-01-01", ValueSerializer.serializeStyled("c", LocalDate.of(2024, 1, 1), "cookie", "date", null, "form", true))
-        }
-
-        @Test
-        @DisplayName("stringifying null gives an empty string")
-        fun stringifyingNullGivesAnEmptyString() {
-            assertEquals("", serializer.stringify(null))
         }
     }
 
@@ -2606,13 +2663,6 @@ class ObjectSerializerTest {
         fun joinsArrayWithTabForTsv() {
             val list = listOf("a", "b", "c")
             assertEquals("a\tb\tc", serializer.toQueryValue(list, "tsv"))
-        }
-
-        @Test
-        @DisplayName("joins array with pipe for pipes")
-        fun joinsArrayWithPipeForPipes() {
-            val list = listOf("a", "b", "c")
-            assertEquals("a|b|c", serializer.toQueryValue(list, "pipes"))
         }
 
         @Test
@@ -2709,6 +2759,16 @@ class ObjectSerializerTest {
             assertNotNull(decoded)
             assertEquals(original.id, decoded!!.id)
             assertEquals(original.optional, decoded.optional)
+        }
+
+        @Test
+        @DisplayName("a uuid round trips unchanged through serialization")
+        fun aUuidRoundTripsUnchangedThroughSerialization() {
+            val id = "6f1e0c2a-4b5d-4e8f-9a1b-2c3d4e5f6a7b"
+            val holder = serializer.deserialize<UuidHolder>("{\"id\":\"$id\"}")
+            assertNotNull(holder)
+            val back = serializer.deserialize<UuidHolder>(serializer.serialize(holder!!))
+            assertEquals(Uuid.parse(id), back!!.id)
         }
 
         @Test
@@ -2929,8 +2989,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a bare number type is exact and written in plain notation")
-        fun aBareNumberTypeIsExactAndWrittenInPlainNotation() {
+        @DisplayName("a bare number type is read and written back as the same number in plain notation")
+        fun aBareNumberTypeIsReadAndWrittenBackAsTheSameNumberInPlainNotation() {
             // D83/F1162: a bare `type: number` keeps every digit and is written in plain
             // notation, whatever notation the wire value used.
             val rows =
@@ -3088,6 +3148,15 @@ class ObjectSerializerTest {
         }
 
         @Test
+        @DisplayName("a tuple writes string elements without html escaping")
+        fun aTupleWritesStringElementsWithoutHtmlEscaping() {
+            val json = "[1.5,2.5,\"<a&b>\"]"
+            val point = serializer.deserialize<com.example.petstore.models.GeoPoint>(json)
+            assertNotNull(point)
+            assertEquals(json, serializer.serialize(point!!))
+        }
+
+        @Test
         @DisplayName("a tuple refuses a json array whose length is not its arity")
         fun aTupleRefusesAJsonArrayWhoseLengthIsNotItsArity() {
             assertThrows(SerializationException::class.java) {
@@ -3096,6 +3165,32 @@ class ObjectSerializerTest {
             assertThrows(SerializationException::class.java) {
                 serializer.deserialize<com.example.petstore.models.GeoPoint>("[1.5,2.5,\"x\",true]")
             }
+        }
+
+        @Test
+        @DisplayName("a tuple accepts null for a nullable element")
+        fun aTupleAcceptsNullForANullableElement() {
+            assertEquals(NullableFirst(null, "x"), serializer.deserialize<NullableFirst>("[null,\"x\"]"))
+        }
+
+        @Test
+        @DisplayName("a null element of a tuple is refused")
+        fun aNullElementOfATupleIsRefused() {
+            assertThrowsExactly(SerializationException::class.java) {
+                serializer.deserialize<com.example.petstore.models.GeoPoint>("[1.5,null,\"north\"]")
+            }
+        }
+
+        @Test
+        @DisplayName("a tuple keeps its value unchanged when an element has the wrong type")
+        fun aTupleKeepsItsValueUnchangedWhenAnElementHasTheWrongType() {
+            val point = serializer.deserialize<com.example.petstore.models.GeoPoint>("[1,2,\"keep\"]")!!
+            assertThrowsExactly(SerializationException::class.java) {
+                serializer.deserialize<com.example.petstore.models.GeoPoint>("[3,\"not a number\",\"x\"]")
+            }
+            assertEquals(1.0, point.item0)
+            assertEquals(2.0, point.item1)
+            assertEquals("keep", point.item2)
         }
 
         @Test
@@ -3452,6 +3547,9 @@ class ObjectSerializerTest {
             assertEquals(2, passport!!.scans!!.size)
             assertArrayEquals(rawA, passport.scans!![0])
             assertArrayEquals(rawB, passport.scans!![1])
+            val decoded = serializer.deserialize<List<ByteArray>>("[\"aGVsbG8=\"]")!!
+            assertEquals(1, decoded.size)
+            assertArrayEquals("hello".toByteArray(), decoded[0])
         }
 
         @Test
@@ -3561,8 +3659,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("round trip duration yields equivalent value")
-        fun roundTripDurationYieldsEquivalentValue() {
+        @DisplayName("a duration round trips through its string form to the same value")
+        fun aDurationRoundTripsThroughItsStringFormToTheSameValue() {
             // EdgeCases.retryAfter is format:duration, wire-encoded as a
             // protobuf-JSON google.protobuf.Duration ("-?\\d+(\\.\\d{1,9})?s").
             // A negative duration keeps its sign, and a sub-0.0001s magnitude
@@ -3592,11 +3690,20 @@ class ObjectSerializerTest {
             val tinyDecoded = serializer.deserialize<com.example.petstore.models.EdgeCases>(tinyJson)
             assertNotNull(tinyDecoded)
             assertEquals(tiny, tinyDecoded!!.retryAfter)
+
+            val original = java.time.Duration.ofHours(2)
+            val wire = serializer.stringify(original)
+            val parsed = serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"$wire\"}")
+            assertEquals(original, parsed!!.retryAfter)
+            assertEquals("0s", serializer.stringify(java.time.Duration.ZERO))
+            assertEquals("-1.500s", serializer.stringify(java.time.Duration.ofMillis(-1500)))
+            assertEquals("0.250s", serializer.stringify(java.time.Duration.ofMillis(250)))
+            assertEquals("259200s", serializer.stringify(java.time.Duration.ofDays(3)))
         }
 
         @Test
-        @DisplayName("a duration too large for a 64 bit nanosecond count round trips and an out of range one is refused")
-        fun aDurationTooLargeForA64BitNanosecondCountRoundTripsAndAnOutOfRangeOneIsRefused() {
+        @DisplayName("a duration past 64 bit nanoseconds round trips and an out of range one is refused")
+        fun aDurationPast64BitNanosecondsRoundTripsAndAnOutOfRangeOneIsRefused() {
             // Regression for M3: the old encoder derived seconds from
             // Duration.toNanos(), which throws ArithmeticException once the
             // duration exceeds ~292 years (Long nanosecond overflow). parse()
@@ -3642,12 +3749,23 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a duration value survives a round trip through sanitising and back")
-        fun aDurationValueSurvivesARoundTripThroughSanitisingAndBack() {
-            val original = java.time.Duration.ofHours(2)
-            val wire = serializer.stringify(original)
-            val parsed = serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"$wire\"}")
-            assertEquals(original, parsed!!.retryAfter)
+        @DisplayName("a duration decodes back unchanged from its wire string at every extreme")
+        fun aDurationDecodesBackUnchangedFromItsWireStringAtEveryExtreme() {
+            val values =
+                listOf(
+                    java.time.Duration.ZERO,
+                    java.time.Duration.ofMillis(-1500),
+                    java.time.Duration.ofMillis(250),
+                    java.time.Duration
+                        .ofDays(3)
+                        .plusSeconds(7),
+                    java.time.Duration.ofDays(3652500L),
+                )
+            for (value in values) {
+                val wire = serializer.stringify(value)
+                val decoded = serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"$wire\"}")
+                assertEquals(value, decoded!!.retryAfter, wire)
+            }
         }
 
         @Test
@@ -3667,7 +3785,7 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a date time is written in one canonical wire form in headers paths queries and bodies")
+        @DisplayName("a date time has one canonical wire form in headers paths queries and bodies")
         fun aDateTimeIsWrittenInOneCanonicalWireFormInHeadersPathsQueriesAndBodies() {
             val canonical = "2024-01-01T12:30:45.000+00:00"
             val value = OffsetDateTime.parse("2024-01-01T12:30:45Z")
@@ -3676,15 +3794,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a date-time with an offset keeps its numeric offset on the wire")
-        fun aDateTimeWithAnOffsetKeepsItsNumericOffsetOnTheWire() {
-            assertEquals("2024-01-01T12:30:45.000+05:30", serializer.stringify(OffsetDateTime.parse("2024-01-01T12:30:45+05:30")))
-            assertEquals("2024-01-01T12:30:45.000-08:00", serializer.stringify(OffsetDateTime.parse("2024-01-01T12:30:45-08:00")))
-        }
-
-        @Test
-        @DisplayName("deserialize duration parses fractional protobuf seconds")
-        fun deserializeDurationParsesFractionalProtobufSeconds() {
+        @DisplayName("a duration string with fractional seconds parses to the exact duration")
+        fun aDurationStringWithFractionalSecondsParsesToTheExactDuration() {
             val edge = serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"1.5s\"}")
             assertEquals(java.time.Duration.ofMillis(1500), edge!!.retryAfter)
         }
@@ -3699,6 +3810,19 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("duration round trips through a model body")
         fun durationRoundTripsThroughAModelBody() {
+            val original = java.time.Duration.ofMinutes(-45)
+            val wire =
+                serializer.serialize(
+                    com.example.petstore.models
+                        .EdgeCases(retryAfter = original),
+                )
+            assertTrue(wire.contains("\"retryAfter\":\"-2700s\""), wire)
+            assertEquals(original, serializer.deserialize<com.example.petstore.models.EdgeCases>(wire)!!.retryAfter)
+        }
+
+        @Test
+        @DisplayName("a duration serialized and read back keeps its value")
+        fun aDurationSerializedAndReadBackKeepsItsValue() {
             val wire =
                 serializer.serialize(
                     com.example.petstore.models
@@ -3710,19 +3834,39 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a duration is written as a count of seconds with an s suffix.")
-        fun aWholeSecondDurationIsWrittenWithoutAFraction() {
-            val wire =
-                serializer.serialize(
-                    com.example.petstore.models
-                        .EdgeCases(retryAfter = java.time.Duration.ofHours(1)),
-                )
-            assertTrue(wire.contains("\"retryAfter\":\"3600s\""), "got: $wire")
+        @DisplayName("serializing a model with a deprecated field emits no warning")
+        fun serializingAModelWithADeprecatedFieldEmitsNoWarning() {
+            val pet = serializer.deserialize<com.example.petstore.models.Pet>("{\"name\":\"Fido\",\"photoUrls\":[],\"status\":\"available\"}")
+            val original = System.err
+            val emitted = java.io.ByteArrayOutputStream()
+            System.setErr(java.io.PrintStream(emitted, true))
+            try {
+                assertTrue(serializer.serialize(pet).contains("\"status\":\"available\""))
+            } finally {
+                System.setErr(original)
+            }
+            assertEquals("", emitted.toString())
         }
 
         @Test
-        @DisplayName("a protobuf duration at the plus or minus bound is accepted and one past it is rejected")
-        fun aProtobufDurationAtThePlusOrMinusBoundIsAcceptedAndOnePastItIsRejected() {
+        @DisplayName("decoding a response with a deprecated field emits no warning")
+        fun decodingAResponseWithADeprecatedFieldEmitsNoWarning() {
+            val original = System.err
+            val emitted = java.io.ByteArrayOutputStream()
+            System.setErr(java.io.PrintStream(emitted, true))
+            try {
+                assertNotNull(
+                    serializer.deserialize<com.example.petstore.models.Pet>("{\"name\":\"Fido\",\"photoUrls\":[],\"status\":\"available\"}"),
+                )
+            } finally {
+                System.setErr(original)
+            }
+            assertEquals("", emitted.toString())
+        }
+
+        @Test
+        @DisplayName("protobuf duration at the plus or minus bound is accepted, one past is rejected")
+        fun protobufDurationAtThePlusOrMinusBoundIsAcceptedOnePastIsRejected() {
             val atBound = serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"315576000000s\"}")
             assertEquals(java.time.Duration.ofSeconds(315_576_000_000L), atBound!!.retryAfter)
             val negAtBound = serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"-315576000000s\"}")
@@ -3731,14 +3875,6 @@ class ObjectSerializerTest {
                 assertThrowsExactly(SerializationException::class.java) {
                     serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"$text\"}")
                 }
-            }
-        }
-
-        @Test
-        @DisplayName("a duration without its seconds suffix is refused")
-        fun aDurationWithoutItsSecondsSuffixIsRefused() {
-            assertThrowsExactly(SerializationException::class.java) {
-                serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"3600\"}")
             }
         }
 
@@ -3768,20 +3904,15 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a duration string without its seconds suffix is refused")
-        fun aDurationStringWithoutItsSecondsSuffixIsRefused() {
-            assertThrowsExactly(SerializationException::class.java) {
-                serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"3600\"}")
-            }
-        }
-
-        @Test
         @DisplayName("a malformed duration string is refused with a serialization error")
         fun aMalformedDurationStringIsRefusedWithASerializationError() {
             for (text in listOf("not-a-duration", "3600", "18000.000000000")) {
                 assertThrowsExactly(SerializationException::class.java) {
                     serializer.deserialize<com.example.petstore.models.EdgeCases>("{\"retryAfter\":\"$text\"}")
                 }
+            }
+            assertThrowsExactly(SerializationException::class.java) {
+                serializer.deserialize<java.time.Duration>("\"ten seconds\"")
             }
         }
     }
@@ -4320,6 +4451,16 @@ class ObjectSerializerTest {
         }
 
         @Test
+        @DisplayName("a body that is not well formed JSON is rejected with an error describing the document")
+        fun aBodyThatIsNotWellFormedJsonIsRejectedWithAnErrorDescribingTheDocument() {
+            val ex =
+                assertThrowsExactly(SerializationException::class.java) {
+                    serializer.deserialize<com.example.petstore.models.Category>("{\"a\":")
+                }
+            assertFalse(ex.message.isNullOrBlank())
+        }
+
+        @Test
         @DisplayName("a payload that is not well formed JSON including trailing content fails with a serialization error")
         fun aPayloadThatIsNotWellFormedJsonIncludingTrailingContentFailsWithASerializationError() {
             assertThrows(SerializationException::class.java) {
@@ -4354,15 +4495,15 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a JSON object decodes to a map of its typed values and an empty object to an empty map")
-        fun aJsonObjectDecodesToAMapOfItsTypedValuesAndAnEmptyObjectToAnEmptyMap() {
+        @DisplayName("json object decodes to a typed map, an empty object to an empty map")
+        fun jsonObjectDecodesToATypedMapAnEmptyObjectToAnEmptyMap() {
             assertEquals(mapOf("a" to "b"), serializer.deserialize<Map<String, String>>("{\"a\":\"b\"}"))
             assertEquals(emptyMap<String, String>(), serializer.deserialize<Map<String, String>>("{}"))
         }
 
         @Test
-        @DisplayName("a JSON value of the wrong kind for a model, list or map is refused with a serialization error")
-        fun aJsonValueOfTheWrongKindForAModelListOrMapIsRefusedWithASerializationError() {
+        @DisplayName("a wrong kind of json value for a model list or map is refused")
+        fun aWrongKindOfJsonValueForAModelListOrMapIsRefused() {
             assertThrows(SerializationException::class.java) { serializer.deserialize<com.example.petstore.models.Pet>("[]") }
             assertThrows(SerializationException::class.java) { serializer.deserialize<List<Int>>("{}") }
             assertThrows(SerializationException::class.java) { serializer.deserialize<Map<String, Int>>("[]") }
@@ -4426,13 +4567,6 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a whole number within an integer range including the largest 32 and 64 bit values decodes exactly")
-        fun aWholeNumberWithinAnIntegerRangeIncludingTheLargest32And64BitValuesDecodesExactly() {
-            assertEquals(Int.MIN_VALUE, serializer.deserialize<com.example.petstore.models.Order>("{\"quantity\":-2147483648}")!!.quantity)
-            assertEquals(Long.MIN_VALUE, serializer.deserialize<com.example.petstore.models.Order>("{\"id\":-9223372036854775808}")!!.id)
-        }
-
-        @Test
         @DisplayName("an integer field refuses any number written with a fraction or an exponent even when whole")
         fun anIntegerFieldRefusesAnyNumberWrittenWithAFractionOrAnExponentEvenWhenWhole() {
             for (value in listOf("2.0", "1e2")) {
@@ -4464,8 +4598,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("an integer outside the 64 bit range is refused in a field and in an array")
-        fun anIntegerOutsideThe64BitRangeIsRefusedInAFieldAndInAnArray() {
+        @DisplayName("an integer outside the 64 bit range is refused in a field or array")
+        fun anIntegerOutsideThe64BitRangeIsRefusedInAFieldOrArray() {
             assertThrowsExactly(SerializationException::class.java) {
                 serializer.deserialize<com.example.petstore.models.Order>("{\"id\":9223372036854775808}")
             }
@@ -4516,8 +4650,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a whole number floating point value is written with a decimal point and a zero fraction")
-        fun aWholeNumberFloatingPointValueIsWrittenWithADecimalPointAndAZeroFraction() {
+        @DisplayName("a whole number float is written with a decimal point and zero fraction")
+        fun aWholeNumberFloatIsWrittenWithADecimalPointAndZeroFraction() {
             assertEquals("1.0", serializer.serialize(1.0))
         }
 
@@ -4563,12 +4697,13 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a time value that is not an exact HH MM SS time of day is rejected")
+        @DisplayName("a time value that is not an exact hh mm ss time is rejected")
         fun aTimeValueThatIsNotAnExactHHMMSSTimeOfDayIsRejected() {
             for (text in listOf(
                 "10:30",
                 "noon",
                 "24:00:00",
+                "25:00:00",
                 "10:30:60",
                 "10:30:00Z",
                 "2024-01-15T10:30:00Z",
@@ -4617,13 +4752,23 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a date time is read from any RFC 3339 spelling to the same instant whatever its offset")
+        @DisplayName("a date time is read from any standard spelling to the same instant whatever its offset")
+        fun aDateTimeIsReadFromAnyStandardSpellingToTheSameInstantWhateverItsOffset() {
+            val value = serializer.deserialize<OffsetDateTime>("\"2024-01-01T12:30:45.123456789+01:00\"")!!
+            assertEquals(ZoneOffset.ofHours(1), value.offset)
+            assertEquals(java.time.Instant.parse("2024-01-01T11:30:45.123456789Z"), value.toInstant())
+        }
+
+        @Test
+        @DisplayName("a date time is read from any rfc 3339 spelling to the same instant")
         fun aDateTimeIsReadFromAnyRfc3339SpellingToTheSameInstantWhateverItsOffset() {
             val z = serializer.deserialize<OffsetDateTime>("\"2024-01-01T12:30:45Z\"")
             val offset = serializer.deserialize<OffsetDateTime>("\"2024-01-01T12:30:45+00:00\"")
             val fraction = serializer.deserialize<OffsetDateTime>("\"2024-01-01T12:30:45.000Z\"")
             assertEquals(z!!.toInstant(), offset!!.toInstant())
             assertEquals(z.toInstant(), fraction!!.toInstant())
+            val nanos = serializer.deserialize<OffsetDateTime>("\"2024-01-01T12:30:45.123456789+01:00\"")
+            assertEquals(ZoneOffset.ofHours(1), nanos!!.offset)
             val whole = OffsetDateTime.parse("2024-01-02T03:04:05Z")
             for (text in listOf(
                 "2024-01-02T03:04:05Z",
@@ -4662,17 +4807,6 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a malformed time or duration string is refused with a serialization error rather than decoded wrongly")
-        fun aMalformedTimeOrDurationStringIsRefusedWithASerializationErrorRatherThanDecodedWrongly() {
-            assertThrows(SerializationException::class.java) {
-                serializer.deserialize<java.time.LocalTime>("\"25:00:00\"")
-            }
-            assertThrows(SerializationException::class.java) {
-                serializer.deserialize<java.time.Duration>("\"ten seconds\"")
-            }
-        }
-
-        @Test
         @DisplayName("a duration written outside a model is written as its protobuf JSON seconds string")
         fun aDurationWrittenOutsideAModelIsWrittenAsItsProtobufJsonSecondsString() {
             assertEquals("90s", serializer.stringify(java.time.Duration.ofSeconds(90)))
@@ -4700,8 +4834,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a null inside an array or map of plain or timestamp values is kept in its own position")
-        fun aNullInsideAnArrayOrMapOfPlainOrTimestampValuesIsKeptInItsOwnPosition() {
+        @DisplayName("a null inside a decoded array or map keeps its own position")
+        fun aNullInsideADecodedArrayOrMapKeepsItsOwnPosition() {
             assertEquals(listOf("a", null), serializer.deserialize<List<String?>>("[\"a\",null]"))
             assertEquals(mapOf("a" to null), serializer.deserialize<Map<String, OffsetDateTime?>>("{\"a\":null}"))
         }
@@ -4763,7 +4897,7 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a duration finer than the native type keeps every digit it can hold and truncates the rest")
+        @DisplayName("a duration finer than the native type is truncated to the digits that type holds")
         fun aDurationFinerThanTheNativeTypeKeepsEveryDigitItCanHoldAndTruncatesTheRest() {
             val decoded = decode("{\"wait\":\"-1.123456789s\"}")
             assertEquals(java.time.Duration.ofSeconds(-1, -123456789), decoded.wait)
@@ -4848,15 +4982,10 @@ class ObjectSerializerTest {
             val passport = serializer.deserialize<com.example.petstore.models.PetPassport>(text)
             assertEquals(java.math.BigDecimal("0.1000000000000000055511151231257827"), passport?.pet?.weightKg)
             assertTrue(serializer.serialize(passport).contains("\"weightKg\":0.1000000000000000055511151231257827"))
-        }
-
-        @Test
-        @DisplayName("a number field keeps all 25 digits from decode to encode as a bare JSON number")
-        fun aNumberFieldKeepsAll25DigitsFromDecodeToEncodeAsABareJsonNumber() {
-            val json = "{\"amount\":12.345678901234567890123}"
-            val decoded = decode(json)
+            val wide = "{\"amount\":12.345678901234567890123}"
+            val decoded = decode(wide)
             assertEquals(java.math.BigDecimal("12.345678901234567890123"), decoded.amount)
-            assertEquals(json, serializer.serialize(decoded))
+            assertEquals(wide, serializer.serialize(decoded))
         }
 
         @Test
@@ -5059,17 +5188,6 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("an enum value the spec does not list fails decoding and the message names it")
-        fun anEnumValueTheSpecDoesNotListFailsDecodingAndTheMessageNamesIt() {
-            val error =
-                assertThrows(SerializationException::class.java) {
-                    serializer.deserialize<com.example.petstore.models.Subscription>("{\"rank\":1,\"tier\":\"xl\"}")
-                }
-            val message = error.message.orEmpty()
-            assertTrue(message.contains("xl") && message.contains("Tier"), message)
-        }
-
-        @Test
         @DisplayName("a member with a description carries it as a one line doc comment directly above it")
         fun aMemberWithADescriptionCarriesItAsAOneLineDocCommentDirectlyAboveIt() {
             assertTrue(modelSource("Tier").contains("/** The smallest tier. */\n    @SerialName(\"s\")\n    SMALL("))
@@ -5136,15 +5254,6 @@ class ObjectSerializerTest {
             assertTrue(serializer.serialize(listOf(at)).contains(canonical))
             assertTrue(serializer.serialize(setOf(at)).contains(canonical))
             assertTrue(serializer.serialize(mapOf("k" to at)).contains(canonical))
-        }
-
-        @Test
-        @DisplayName("properties are read and matched only by their wire name never by the SDKs attribute name")
-        fun propertiesAreReadAndMatchedOnlyByTheirWireNameNeverByTheSDKsAttributeName() {
-            val byWireName = serializer.deserialize<WireNamedHolder>("{\"owner_id\":5}")
-            assertEquals(5L, byWireName!!.ownerId)
-            val byAttributeName = serializer.deserialize<WireNamedHolder>("{\"ownerId\":5}")
-            assertNull(byAttributeName!!.ownerId)
         }
 
         @Test
@@ -5236,8 +5345,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("a list of dates is refused with a type error when any element is not a calendar date")
-        fun aListOfDatesIsRefusedWithATypeErrorWhenAnyElementIsNotACalendarDate() {
+        @DisplayName("a list of dates is refused when any element is not a calendar date")
+        fun aListOfDatesIsRefusedWhenAnyElementIsNotACalendarDate() {
             assertThrows(SerializationException::class.java) {
                 serializer.deserialize<DayHolder>("{\"day\":\"2024-02-30\"}")
             }
@@ -5314,19 +5423,29 @@ class ObjectSerializerTest {
         }
 
         @Test
+        @DisplayName("a nullable field with no value is unset")
+        fun aNullableFieldWithNoValueIsUnset() {
+            val read = serializer.deserialize<NullableCountHolder>("{}")
+            assertNull(read!!.count)
+            assertEquals("{}", serializer.serialize(NullableCountHolder()))
+            val reading = serializer.deserialize<com.example.petstore.models.Reading>("{\"level\":1}")!!
+            assertNull(reading.nothing)
+            assertEquals("{\"level\":1}", serializer.serialize(reading))
+        }
+
+        @Test
         @DisplayName("values stored in additional properties are returned unchanged when read back by key")
         fun valuesStoredInAdditionalPropertiesAreReturnedUnchangedWhenReadBackByKey() {
             val meta = serializer.deserialize<com.example.petstore.models.Metadata>("{\"region\":\"emea\",\"tier\":\"gold\"}")
             assertEquals(mapOf("region" to "emea", "tier" to "gold"), meta!!.additionalProperties)
-        }
-
-        @Test
-        @DisplayName("a model with an additional properties map keeps those entries and its copy compares equal")
-        fun aModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
-            val original = serializer.deserialize<com.example.petstore.models.Metadata>("{\"region\":\"emea\"}")!!
-            val copy = original.copy()
-            assertEquals(original, copy)
-            assertEquals("emea", copy.additionalProperties["region"])
+            val built =
+                com.example.petstore.models
+                    .Metadata()
+            built.additionalProperties["customField"] = "hello"
+            built.additionalProperties["anotherField"] = "world"
+            assertEquals("hello", built.additionalProperties["customField"])
+            assertEquals("world", built.additionalProperties["anotherField"])
+            assertEquals(2, built.additionalProperties.size)
         }
 
         @Test
@@ -5354,6 +5473,15 @@ class ObjectSerializerTest {
         fun aCopyOfAModelHoldsTheSameNestedObjectAsTheOriginalRatherThanADuplicate() {
             val holder = MetadataHolder(meta = serializer.deserialize<com.example.petstore.models.Metadata>("{\"region\":\"emea\"}"))
             assertSame(holder.meta, holder.copy().meta)
+        }
+
+        @Test
+        @DisplayName("reading the undeclared keys returns a copy so changing it leaves the instance unchanged")
+        fun readingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstanceUnchanged() {
+            val metadata = serializer.deserialize<com.example.petstore.models.Metadata>("{\"note\":\"x\"}")
+            val copy = HashMap(metadata!!.additionalProperties)
+            copy["note"] = "changed"
+            assertEquals("x", metadata.additionalProperties["note"])
         }
 
         @Test
@@ -5413,6 +5541,32 @@ class ObjectSerializerTest {
         }
 
     @Test
+    @DisplayName("building a model with additional properties keeps a wrong value and unknown keys")
+    fun buildingAModelWithAdditionalPropertiesKeepsAWrongValueAndUnknownKeys() {
+        // The compiler refuses a wrong value for a declared field, so only the unknown key is left to check.
+        val metadata =
+            com.example.petstore.models
+                .Metadata(additionalProperties = mutableMapOf("extra" to "1"))
+        assertEquals(mapOf("extra" to "1"), metadata.additionalProperties)
+    }
+
+    @Test
+    @DisplayName("building a model in code keeps its other values unchanged when one value has a wrong type or is unknown")
+    fun buildingAModelInCodeKeepsItsOtherValuesUnchangedWhenOneValueHasAWrongTypeOrIsUnknown() {
+        // The compiler refuses a wrong type, so the one wrong value here breaks the pattern of its field.
+        val pet =
+            com.example.petstore.models
+                .Pet(id = 7L, name = "Fido", photoUrls = emptySet(), nickname = "not matching the pattern!")
+        assertEquals(7L, pet.id)
+        assertEquals("Fido", pet.name)
+        assertTrue(pet.photoUrls.isEmpty())
+        assertEquals("not matching the pattern!", pet.nickname)
+        assertNull(pet.category)
+        assertNull(pet.tags)
+        assertNull(pet.weightKg)
+    }
+
+    @Test
     @DisplayName("building a model in code does not validate it so wrong types are kept as given")
     fun buildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven() =
         runBlocking<Unit> {
@@ -5431,8 +5585,8 @@ class ObjectSerializerTest {
         }
 
     @Test
-    @DisplayName("a JSON null is accepted where a field is optional or nullable and decodes to null")
-    fun ajsonNullIsAcceptedWhereAFieldIsOptionalOrNullableAndDecodesToNull() =
+    @DisplayName("json null is accepted for an optional or nullable field and decodes to null")
+    fun jsonNullIsAcceptedForAnOptionalOrNullableFieldAndDecodesToNull() =
         runBlocking<Unit> {
             val holder = serializer.deserialize<MetadataHolder>("{\"label\":null,\"meta\":null}")
             assertNull(holder!!.label)
@@ -5479,16 +5633,6 @@ class ObjectSerializerTest {
         }
 
     @Test
-    @DisplayName("a duration round trips through its string form to the same value.")
-    fun aDurationWrittenToItsWireStringAndDecodedBackIsTheSameAtEveryExtreme() =
-        runBlocking<Unit> {
-            assertEquals("0s", serializer.stringify(java.time.Duration.ZERO))
-            assertEquals("-1.500s", serializer.stringify(java.time.Duration.ofMillis(-1500)))
-            assertEquals("0.250s", serializer.stringify(java.time.Duration.ofMillis(250)))
-            assertEquals("259200s", serializer.stringify(java.time.Duration.ofDays(3)))
-        }
-
-    @Test
     @DisplayName("a serialization error can be caught as the librarys error type with a non empty message")
     fun aSerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage() =
         runBlocking<Unit> {
@@ -5497,18 +5641,20 @@ class ObjectSerializerTest {
                     serializer.deserialize<com.example.petstore.models.Category>("{bad json")
                 }
             assertFalse(ex.message.isNullOrEmpty())
+            assertInstanceOf(OpenAPIException::class.java, ex)
+            assertInstanceOf(RuntimeException::class.java, ex)
         }
 
     @Test
-    @DisplayName("a time of day is written as zero padded HHMMSS with a fraction only when non zero")
-    fun aTimeOfDayIsWrittenAsZeroPaddedHHMMSSWithAFractionOnlyWhenNonZero() =
+    @DisplayName("a time of day is written as zero padded hh mm ss with a fraction only when non zero")
+    fun aTimeOfDayIsWrittenAsZeroPaddedHhMmSsWithAFractionOnlyWhenNonZero() =
         runBlocking<Unit> {
             assertEquals("09:05:00", serializer.stringify(java.time.LocalTime.of(9, 5, 0)))
             assertTrue(serializer.stringify(java.time.LocalTime.of(9, 5, 0, 500000000)).startsWith("09:05:00."))
         }
 
     @Test
-    @DisplayName("a date time field in a model decodes from its ISO 8601 string into a date time value")
+    @DisplayName("a date time field in a model decodes from its iso 8601 string")
     fun aDateTimeFieldInAModelDecodesFromItsISO8601StringIntoADateTimeValue() =
         runBlocking<Unit> {
             val value = serializer.deserialize<java.time.OffsetDateTime>("\"2024-01-02T03:04:05Z\"")
@@ -5527,6 +5673,7 @@ class ObjectSerializerTest {
                         .plusMillis(500),
                 ),
             )
+            assertEquals("3600s", serializer.stringify(java.time.Duration.ofHours(1)))
             assertEquals("0s", serializer.stringify(java.time.Duration.ZERO))
         }
 
@@ -5561,15 +5708,64 @@ class ObjectSerializerTest {
         runBlocking<Unit> {
             val time = java.time.LocalTime.of(9, 5)
             assertEquals(time, serializer.deserialize<java.time.LocalTime>(serializer.serialize(time)))
+            val original = java.time.LocalTime.of(11, 22, 33)
+            val text = serializer.stringify(original)
+            assertEquals("11:22:33", text)
+            assertEquals(original, java.time.LocalTime.parse(text))
+            val afternoon = java.time.LocalTime.of(14, 25, 0)
+            assertEquals("14:25:00", serializer.stringify(afternoon))
+            assertEquals(afternoon, serializer.deserialize<java.time.LocalTime>("\"14:25:00\""))
         }
 
     @Test
-    @DisplayName("a date time is written as ISO 8601 with a numeric UTC offset never Z")
+    @DisplayName("a time value is written as an iso 8601 time string")
+    fun aTimeValueIsWrittenAsAnISO8601TimeString() {
+        assertEquals("\"12:30:15\"", serializer.serialize(java.time.LocalTime.of(12, 30, 15)))
+    }
+
+    @Test
+    @DisplayName("a top level date time given as a json string decodes to a date time")
+    fun aTopLevelDateTimeGivenAsAJsonStringDecodesToADateTime() {
+        val value = checkNotNull(serializer.deserialize<java.time.OffsetDateTime>("\"2024-01-02T03:04:05Z\""))
+        assertEquals(
+            java.time.OffsetDateTime
+                .parse("2024-01-02T03:04:05Z")
+                .toInstant(),
+            value.toInstant(),
+        )
+    }
+
+    @Test
+    @DisplayName("a date time is written with a numeric utc offset never z")
     fun aDateTimeIsWrittenAsISO8601WithANumericUTCOffsetNeverZ() =
         runBlocking<Unit> {
             val text = serializer.stringify(java.time.OffsetDateTime.of(2024, 1, 2, 3, 4, 5, 600000000, java.time.ZoneOffset.UTC))
             assertTrue(text.endsWith("+00:00"), text)
             assertTrue(text.contains(".6"), text)
+        }
+
+    @Test
+    @DisplayName("a date-time value keeps its instant when converted to and from the date type")
+    fun aDateTimeValueKeepsItsInstantWhenConvertedToAndFromTheDateType() =
+        runBlocking<Unit> {
+            val instant = java.time.Instant.parse("2024-01-01T12:30:45Z")
+            val order = serializer.deserialize<com.example.petstore.models.Order>("{\"shipDate\":\"2024-01-01T12:30:45Z\"}")
+            assertEquals(instant, order!!.shipDate!!.toInstant())
+
+            val written =
+                serializer.serialize(
+                    com.example.petstore.models
+                        .Order(shipDate = instant.atOffset(java.time.ZoneOffset.UTC)),
+                )
+            val back = serializer.deserialize<com.example.petstore.models.Order>(written)
+            assertEquals(instant, back!!.shipDate!!.toInstant())
+            assertEquals(
+                "1970-01-01T00:00:00.000+00:00",
+                serializer.stringify(
+                    java.time.Instant.EPOCH
+                        .atOffset(java.time.ZoneOffset.UTC),
+                ),
+            )
         }
 
     @Test
@@ -5588,11 +5784,15 @@ class ObjectSerializerTest {
             assertNull(order!!.status)
             val item = serializer.deserialize<com.example.petstore.models.StockItem>("{\"priority\":2,\"availability\":\"Sold\"}")
             assertEquals(com.example.petstore.models.Availability.SOLD, item!!.availability)
+            val defaults = serializer.deserialize<com.example.petstore.models.Defaults>("{\"retries\":null,\"mode\":null,\"label\":null}")!!
+            assertNull(defaults.retries)
+            assertNull(defaults.mode)
+            assertNull(defaults.label)
         }
 
     @Test
-    @DisplayName("a JSON null read and written again stays null and does not become the default")
-    fun aJsonNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault() {
+    @DisplayName("json null read and written again stays null and does not become the default")
+    fun jsonNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault() {
         val once = serializer.deserialize<com.example.petstore.models.Defaults>("{\"label\":null}")!!
         val again = serializer.deserialize<com.example.petstore.models.Defaults>(serializer.serialize(once))!!
         assertNull(again.label)
@@ -5636,8 +5836,8 @@ class ObjectSerializerTest {
         }
 
     @Test
-    @DisplayName("an integer-backed enum is written as a JSON number and decodes back to its member")
-    fun anIntegerBackedEnumIsWrittenAsAJSONNumberAndDecodesBackToItsMember() =
+    @DisplayName("an integer-backed enum is written as a JSON number and decodes to its member")
+    fun anIntegerBackedEnumIsWrittenAsAJSONNumberAndDecodesToItsMember() =
         runBlocking<Unit> {
             val item =
                 com.example.petstore.models
@@ -5647,12 +5847,16 @@ class ObjectSerializerTest {
         }
 
     @Test
-    @DisplayName("a date time keeps a non UTC offset on the wire and a Z timestamp decodes to the same instant")
+    @DisplayName("a date time keeps its offset on the wire and z decodes as utc")
     fun aDateTimeKeepsANonUTCOffsetOnTheWireAndAZTimestampDecodesToTheSameInstant() =
         runBlocking<Unit> {
             val value = serializer.deserialize<java.time.OffsetDateTime>("\"2024-01-02T03:04:05+02:00\"")
             assertEquals(java.time.ZoneOffset.ofHours(2), value!!.offset)
             assertTrue(serializer.stringify(value).endsWith("+02:00"))
+            assertEquals("2024-01-01T12:30:45.000+05:30", serializer.stringify(java.time.OffsetDateTime.parse("2024-01-01T12:30:45+05:30")))
+            assertEquals("2024-01-01T12:30:45.000-08:00", serializer.stringify(java.time.OffsetDateTime.parse("2024-01-01T12:30:45-08:00")))
+            val zulu = serializer.deserialize<java.time.OffsetDateTime>("\"2024-01-02T03:04:05Z\"")
+            assertEquals(java.time.ZoneOffset.UTC, zulu!!.offset)
         }
 
     @Test
@@ -5721,6 +5925,14 @@ class ObjectSerializerTest {
     fun aNanosecondPrecisionDurationIsWrittenWithANineDigitFraction() =
         runBlocking<Unit> {
             assertEquals("1.000000001s", serializer.stringify(java.time.Duration.ofNanos(1_000_000_001L)))
+            assertEquals(
+                "3600.000000001s",
+                serializer.stringify(
+                    java.time.Duration
+                        .ofSeconds(3600)
+                        .plusNanos(1),
+                ),
+            )
         }
 
     @Test
@@ -5744,13 +5956,6 @@ class ObjectSerializerTest {
     fun aDurationFieldWithFractionalSecondsKeepsItsFractionWhenSerialized() {
         val json = serializer.serialize(mapOf("ttl" to java.time.Duration.ofMillis(1500)))
         assertTrue(json.contains("\"ttl\":\"1.500s\""), json)
-    }
-
-    @Test
-    @DisplayName("a time of day in a plain object is serialized as a JSON string")
-    fun aTimeOfDayInAPlainObjectIsSerializedAsAJSONString() {
-        val json = serializer.serialize(mapOf("at" to java.time.LocalTime.of(10, 20, 30)))
-        assertEquals("{\"at\":\"10:20:30\"}", json)
     }
 
     @Test
@@ -5794,7 +5999,7 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s")
+    @DisplayName("a duration fraction is never trimmed below three digits")
     fun aDurationFractionIsNeverTrimmedBelowThreeDigitsSo15SecondsIs1500s() {
         assertEquals("1.500s", serializer.stringify(java.time.Duration.ofMillis(1500)))
     }
@@ -5820,6 +6025,39 @@ class ObjectSerializerTest {
                         ),
             )
         assertEquals("{\"nickname\":null,\"keeper\":{\"phone\":null}}", serializer.serialize(body))
+    }
+
+    @Test
+    @DisplayName("reading a nullable value gives a copy that cannot change the field")
+    fun readingANullableValueGivesACopyThatCannotChangeTheField() {
+        val aliases = mutableListOf("Rexy")
+        val update =
+            com.example.petstore.models
+                .PetProfileUpdate(
+                    aliases =
+                        com.example.petstore.PatchValue
+                            .of(aliases),
+                )
+
+        // The type is a read-only List, so only a cast reaches a mutating call.
+        @Suppress("UNCHECKED_CAST")
+        val read = update.aliases.value as MutableList<String>
+        assertThrows(UnsupportedOperationException::class.java) { read.add("Max") }
+        aliases.add("Max")
+        assertEquals(listOf("Rexy"), update.aliases.value)
+    }
+
+    @Test
+    @DisplayName("every model and every enum inside one has metadata made at compile time")
+    fun everyModelAndEveryEnumInsideOneHasMetadataMadeAtCompileTime() {
+        val root = java.io.File("src/main/kotlin/" + "com.example.petstore.models".replace('.', '/'))
+        val models = root.listFiles()!!.filter { it.extension == "kt" }.map { Class.forName("com.example.petstore.models." + it.nameWithoutExtension) }
+        assertTrue(models.isNotEmpty(), "the model sources must be found")
+        for (model in models + models.flatMap { it.declaredClasses.toList() }.filter { it.isEnum }) {
+            // Without the annotation the compiler plugin makes no serializer, and an enum falls back to one made at run time.
+            assertTrue(model.isAnnotationPresent(Serializable::class.java), "$model has no metadata")
+            assertNotNull(kotlinx.serialization.serializerOrNull(model), "$model has no serializer")
+        }
     }
 
     @Test
@@ -5952,8 +6190,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a copy of a PATCH body can clear one property and keeps the absent ones absent")
-    fun aCopyOfAPatchBodyCanClearOnePropertyAndKeepsTheAbsentOnesAbsent() {
+    @DisplayName("a copy of a PATCH body clears one property and keeps absent ones absent")
+    fun aCopyOfAPatchBodyClearsOnePropertyAndKeepsAbsentOnesAbsent() {
         val update =
             com.example.petstore.models
                 .PetProfileUpdate(
@@ -8591,8 +8829,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a null value is written as an empty string at every location")
-    fun aNullValueIsWrittenAsAnEmptyStringAtEveryLocation() {
+    @DisplayName("a null path header form or cookie value is written as an empty string")
+    fun aNullPathHeaderFormOrCookieValueIsWrittenAsAnEmptyString() {
         assertEquals("", serializer.toPathValue(null))
         assertEquals("", serializer.toCookieValue(null))
         assertEquals("", serializer.toHeaderValue(null))
@@ -8600,8 +8838,35 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("returns the string for a string value for every location")
-    fun returnsTheStringForAStringValueForEveryLocation() {
+    @DisplayName("only a bare json null body counts as null ignoring surrounding whitespace and a byte order mark")
+    fun onlyABareJsonNullBodyCountsAsNullIgnoringSurroundingWhitespaceAndAByteOrderMark() {
+        assertNull(serializer.deserialize<String>("null"))
+        assertNull(serializer.deserialize<String>("  null\n"))
+        assertNull(serializer.deserialize<String>("\uFEFFnull"))
+        assertEquals("null", serializer.deserialize<String>("\"null\""))
+        assertEquals(emptyMap<String, Any?>(), serializer.deserialize<Map<String, Any?>>("{}"))
+        assertEquals(0, serializer.deserialize<Int>("0"))
+        assertThrows(com.example.petstore.errors.SerializationException::class.java) {
+            serializer.deserialize<String>("nullx")
+        }
+    }
+
+    @Test
+    @DisplayName("object fields are keyed by their wire names and null fields are left out")
+    fun objectFieldsAreKeyedByTheirWireNamesAndNullFieldsAreLeftOut() {
+        val json =
+            serializer.serialize(
+                com.example.petstore.models
+                    .Order(petId = 3L),
+            )
+        assertTrue(json.contains("\"petId\":3"))
+        assertFalse(json.contains("\"quantity\""))
+        assertFalse(json.contains("\"trackingId\""))
+    }
+
+    @Test
+    @DisplayName("returns the string for a string value for a cookie value")
+    fun returnsTheStringForAStringValueForACookieValue() {
         assertEquals("hello", serializer.toPathValue("hello"))
         assertEquals("hello", serializer.toQueryValue("hello", null))
         assertEquals("hello", serializer.toCookieValue("hello"))
@@ -8610,10 +8875,37 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a collection passed into a model keeps the same instance it was given")
-    fun aCollectionPassedIntoAModelKeepsTheSameInstanceItWasGiven() {
+    @DisplayName("a hand constructed model keeps the set it was given")
+    fun aHandConstructedModelKeepsTheSetItWasGiven() {
         val tags = setOf("a", "b")
         assertSame(tags, UniqueHolder(tags).tags)
+    }
+
+    @Test
+    @DisplayName("a collection passed into a model keeps the members it was given")
+    fun aCollectionPassedIntoAModelKeepsTheMembersItWasGiven() {
+        val source = listOf(byteArrayOf(4, 5), byteArrayOf(6))
+        val shards =
+            com.example.petstore.models
+                .BinaryVault(seal = byteArrayOf(1), shards = source)
+                .shards!!
+        assertEquals(2, shards.size)
+        assertArrayEquals(byteArrayOf(4, 5), shards[0])
+        assertArrayEquals(byteArrayOf(6), shards[1])
+    }
+
+    @Test
+    @DisplayName("a copy of a model held through its base type keeps its concrete subtype")
+    fun aCopyOfAModelHeldThroughItsBaseTypeKeepsItsConcreteSubtype() {
+        val held = serializer.deserialize<com.example.petstore.models.Vehicle>("{\"vehicleType\":\"car\",\"plate\":\"A1\",\"doorCount\":5}")!!
+        val copy: com.example.petstore.models.Vehicle =
+            when (held) {
+                is com.example.petstore.models.Car -> held.copy()
+                is com.example.petstore.models.Truck -> held.copy()
+            }
+        assertInstanceOf(com.example.petstore.models.Car::class.java, copy)
+        assertNotSame(held, copy)
+        assertEquals(held, copy)
     }
 
     @Test
@@ -8670,8 +8962,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a property is set only from the key whose letter case matches its wire name")
-    fun aPropertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName() {
+    @DisplayName("a property is set only from the key whose case matches its wire name")
+    fun aPropertyIsSetOnlyFromTheKeyWhoseCaseMatchesItsWireName() {
         val category = serializer.deserialize<com.example.petstore.models.Category>("{\"ID\":7}")
         assertNull(category!!.id, "a key that differs in letter case from the wire name sets nothing")
         val exact = serializer.deserialize<com.example.petstore.models.Category>("{\"id\":7}")
@@ -8810,6 +9102,34 @@ class ObjectSerializerTest {
             }
         assertEquals("{\"blobs\":{$entries}}", serializer.serialize(mapOf("blobs" to blobs)))
         assertEquals("{\"blobs\":null}", serializer.serialize(mapOf("blobs" to null)))
+    }
+}
+
+// File-scoped fixture: a tuple whose first element may be null, read as a generated tuple is.
+@Serializable(with = NullableFirst.Serializer::class)
+internal data class NullableFirst(
+    val first: Double?,
+    val second: String,
+) {
+    internal object Serializer : kotlinx.serialization.KSerializer<NullableFirst> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("NullableFirst") {
+                annotations = listOf(ArrayForm())
+            }
+
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: NullableFirst,
+        ): Unit = throw UnsupportedOperationException("this fixture is only read")
+
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): NullableFirst {
+            val reader = decoder as kotlinx.serialization.json.JsonDecoder
+            val items = reader.decodeJsonElement() as kotlinx.serialization.json.JsonArray
+            return NullableFirst(
+                ObjectSerializer.decodeItem(reader, Double.serializer().nullable, items[0], 0),
+                ObjectSerializer.decodeItem(reader, String.serializer(), items[1], 1),
+            )
+        }
     }
 }
 

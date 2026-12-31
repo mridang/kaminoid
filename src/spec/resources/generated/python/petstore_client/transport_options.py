@@ -21,8 +21,9 @@ _PROXY_USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*://)[^/?#]*@")
 
 
 def _proxy_in_message(proxy: str) -> str:
-    """The proxy URL for an error message, with any ``user:pass@`` userinfo shown as ``***@`` (D79)."""
-    return _PROXY_USERINFO.sub(r"\1***@", proxy)
+    """The proxy URL for an error message, without its query string and fragment and with any
+    ``user:pass@`` userinfo shown as ``***@`` (D79)."""
+    return re.split(r"[?#]", _PROXY_USERINFO.sub(r"\1***@", proxy), maxsplit=1)[0]
 
 
 def _assert_valid_proxy(proxy: Optional[str]) -> None:

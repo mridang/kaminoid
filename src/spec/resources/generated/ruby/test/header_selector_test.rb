@@ -21,7 +21,7 @@ describe Petstore::Client::HeaderSelector do
       _(@header_selector.json_mime?('application/json; charset=UTF-8')).must_equal(true)
     end
 
-    it 'returns true for APPLICATION JSON in any case' do
+    it 'application json in any letter case is recognised as a json media type' do
       _(@header_selector.json_mime?('APPLICATION/JSON')).must_equal(true)
     end
 

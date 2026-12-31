@@ -290,7 +290,7 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  it 'a 503 on the second page is retried under the retry rules and iteration continues' do
+  it 'a 503 on the second page is retried and iteration continues' do
     server = PagedServer.new do |_request, number|
       page = number == 1 ? 0 : 1
       number == 2 ? PagedReply.status(503) : PagedReply.ok(catalog_body(page, 1, 2))

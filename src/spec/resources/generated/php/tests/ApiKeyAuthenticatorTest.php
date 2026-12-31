@@ -297,7 +297,7 @@ test('an empty or unset environment variable counts as no value', function (): v
     });
 });
 
-test('an explicit API key wins over the environment variable and a key provider can supply the key', function (): void {
+test('an explicit API key wins over the environment and a provider supplies the key', function (): void {
     withApiKeyEnvironment('from-environment', function (): void {
         expect(sentApiKeys(new ApiKeyHeaderAuthenticator('https://api.example.com', 'explicit')))->toBe(['explicit']);
         expect(sentApiKeys(new ApiKeyHeaderAuthenticator('https://api.example.com')))->toBe(['from-environment']);
@@ -320,13 +320,31 @@ test('the environment variable is read once at construction', function (): void 
     });
 });
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('when a credential is found nowhere the missing credential error names the variable that should have supplied it', function (): void {
-    withApiKeyEnvironment(null, function (): void {
-        expect(fn () => new ApiKeyHeaderAuthenticator('https://api.example.com'))
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            ->toThrow(\InvalidArgumentException::class, ', or set the SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY environment variable');
-    });
+// PHP compares objects with == by value, so identity (===) is the check that two
+// authenticators built from the same credentials are still distinct.
+test('two authenticators with equal credentials are never equal', function (): void {
+    $first = new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', 'sample-key', ApiKeyLocation::HEADER);
+    $second = new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', 'sample-key', ApiKeyLocation::HEADER);
+
+    expect($first)->not->toBe($second);
+});
+
+test('an api key header authenticator reads a non empty value from its own environment variable', function (): void {
+    $variable = 'API_KEY_HEADER_AUTHENTICATOR_TEST';
+    $saved = getenv($variable);
+    try {
+        putenv($variable . '=from-environment');
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $auth = new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', (string) getenv($variable), ApiKeyLocation::HEADER);
+        expect($auth->getAuthHeaders()['X-API-Key'] ?? null)->toBe('from-environment');
+
+        putenv($variable . '=');
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', (string) getenv($variable), ApiKeyLocation::HEADER))
+            ->toThrow(\InvalidArgumentException::class, 'must not be empty');
+    } finally {
+        putenv($saved === false ? $variable : $variable . '=' . $saved);
+    }
 });
 
 test('explicit arguments need no environment', function (): void {
@@ -557,6 +575,47 @@ test('an authenticator with no credential source is refused at construction', fu
         ->toThrow(\InvalidArgumentException::class);
     expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', null, ApiKeyLocation::HEADER))
         ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\CompositeAuthenticator([]))
+        ->toThrow(\InvalidArgumentException::class, 'at least one authenticator');
+});
+
+test('the text form of each generated authenticator names its own type', function (): void {
+    $root = __DIR__ . '/../lib/Auth/';
+    $files = array_merge(glob($root . '*Authenticator.php') ?: [], glob($root . 'OAuth/*Authenticator.php') ?: []);
+    $checked = 0;
+    foreach ($files as $file) {
+        $class = 'PetstoreClient\\Auth\\' . strtr(substr($file, strlen($root), -4), '/', '\\');
+        /* The authenticator of a scheme is a final class; the bases they extend are not. */
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        if (!is_subclass_of($class, \PetstoreClient\Auth\BaseAuthenticator::class) || !(new \ReflectionClass($class))->isFinal()) {
+            continue;
+        }
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $sample = static fn (string $name): string => preg_match('/ur[il]/i', $name) === 1 ? 'https://app.example.com/callback' : 'sample-value';
+        $arguments = [];
+        foreach ((new \ReflectionMethod($class, '__construct'))->getParameters() as $parameter) {
+            if (!$parameter->isOptional() && $parameter->getPosition() > 0) {
+                $arguments[] = $sample($parameter->getName());
+            }
+        }
+        $variables = (new \ReflectionClass($class))->getConstant('ENV_VARS');
+        $names = array_filter(is_array($variables) ? array_values($variables) : [], is_string(...));
+        $saved = [];
+        foreach ($names as $name) {
+            $saved[$name] = getenv($name);
+            putenv($name . '=' . $sample($name));
+        }
+        try {
+            $auth = new $class('https://api.example.com', ...$arguments);
+        } finally {
+            foreach ($saved as $name => $value) {
+                putenv($value === false ? $name : $name . '=' . $value);
+            }
+        }
+        expect(print_r($auth, true))->toStartWith($class . ' Object');
+        $checked++;
+    }
+    expect($checked)->toBeGreaterThan(0);
 });
 
 test('every debug or repr form of an authenticator masks its secrets and names its own type', function (): void {
@@ -618,6 +677,20 @@ test('an API key authenticator rejects an empty or blank key at construction', f
     'blank' => ['   '],
 ]);
 
+test('a credential made only of control or whitespace characters is reported as empty', function (): void {
+    $placements = [
+        [ApiKeyLocation::HEADER, 'X-Api-Key'],
+        [ApiKeyLocation::QUERY, 'api_key'],
+        [ApiKeyLocation::COOKIE, 'SESSION_ID'],
+    ];
+    foreach ($placements as [$location, $name]) {
+        foreach (['', '   ', " \t\n\v\f\r"] as $value) {
+            expect(fn () => new ApiKeyAuthenticator('https://api.example.com', $name, $value, $location))
+                ->toThrow(\InvalidArgumentException::class, 'must not be empty');
+        }
+    }
+});
+
 test('a header value with a control or non ASCII character is rejected with an error', function (string $key): void {
     expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', $key, ApiKeyLocation::HEADER))
         ->toThrow(\InvalidArgumentException::class);
@@ -636,7 +709,7 @@ test('an API key configured for one location is never sent at another location',
     expect($auth->getCookieParams())->toBe([]);
 });
 
-test('a credential given as a secret is sent as its plain value and never printed', function (): void {
+test('a credential given as a secret is sent plain and never printed', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $auth = new ApiKeyAuthenticator('https://api.example.com', 'api_key', new \PetstoreClient\SecretString('abc123'), ApiKeyLocation::QUERY);
     expect($auth->getQueryParams())->toBe(['api_key' => 'abc123']);

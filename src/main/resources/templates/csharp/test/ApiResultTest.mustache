@@ -136,8 +136,8 @@ public class ApiResultTest
         Assert.Null(property!.SetMethod);
     }
 
-    [Fact(DisplayName = "the response headers list their names in lower case in the order they arrived")]
-    public void TheResponseHeadersListTheirNamesInLowerCaseInTheOrderTheyArrived()
+    [Fact(DisplayName = "the response headers list their names in lower case")]
+    public void TheResponseHeadersListTheirNamesInLowerCase()
     {
         var headers = ResponseHeaders.From(new List<KeyValuePair<string, string>>
         {

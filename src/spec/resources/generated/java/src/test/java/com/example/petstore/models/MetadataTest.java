@@ -89,6 +89,7 @@ class MetadataTest {
 
     Metadata copied = metadata.toBuilder().createdAt(null).build();
     assertThat(copied.getAdditionalProperties().get("k")).isEqualTo("v");
+    assertThat(copied.getAdditionalProperties()).isEqualTo(java.util.Map.of("k", "v"));
     assertThat(copied).isEqualTo(metadata);
   }
 
@@ -145,8 +146,8 @@ class MetadataTest {
   }
 
   @Test
-  @DisplayName("a builder adds bulk adds removes and replaces additional properties")
-  void builderAddsBulkAddsRemovesAndReplacesAdditionalProperties() {
+  @DisplayName("additional properties are added bulk added removed and replaced in a new model")
+  void additionalPropertiesAreAddedBulkAddedRemovedAndReplacedInANewModel() {
     Metadata.Builder builder =
         Metadata.builder()
             .putAllAdditionalProperties(java.util.Map.of("a", "1", "b", "2"))
@@ -396,9 +397,72 @@ class MetadataTest {
   }
 
   @Test
-  @DisplayName(
-      "the hand written spec directory is compiled, run and linted by the project's own build")
-  void theHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild() throws IOException {
+  @DisplayName("the generated model sources are found on disk for documentation checks")
+  void theGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks() throws IOException {
+    Path modelDir = Path.of("src/main/java", "com.example.petstore.models".replace('.', '/'));
+    assertThat(Files.isDirectory(modelDir))
+        .as("the generated model sources must be on disk")
+        .isTrue();
+    assertThat(Files.exists(modelDir.resolve("Metadata.java")))
+        .as("Metadata.java must be on disk")
+        .isTrue();
+    assertThat(Files.exists(modelDir.resolve("Pet.java"))).as("Pet.java must be on disk").isTrue();
+  }
+
+  @Test
+  @DisplayName("genuine examples declared in the spec are still documented")
+  void genuineExamplesDeclaredInTheSpecAreStillDocumented() throws IOException {
+    String category =
+        Files.readString(
+            Path.of(
+                "src/main/java", "com.example.petstore.models".replace('.', '/'), "Category.java"));
+    assertThat(category).contains("Example: {@code 1}").contains("Example: {@code Dogs}");
+  }
+
+  @Test
+  @DisplayName("the package description keeps the quotes ampersands and hash marks of the document")
+  void thePackageDescriptionKeepsTheQuotesAmpersandsAndHashMarksOfTheDocument() throws Exception {
+    /* The description is XML text, so it is read with an XML parser and not as it is written. */
+    org.w3c.dom.NodeList children =
+        javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            .newDocumentBuilder()
+            .parse(Path.of("pom.xml").toFile())
+            .getDocumentElement()
+            .getChildNodes();
+    String description = "";
+    for (int i = 0; i < children.getLength(); i++) {
+      if (children.item(i).getNodeName().equals("description")) {
+        description = children.item(i).getTextContent();
+      }
+    }
+    assertThat(description)
+        .contains("pets & owners, <admin> notes, \"quoted\" text")
+        .contains("# A line that starts with a hash mark");
+  }
+
+  @Test
+  @DisplayName("the internal no auth sentinel is hidden from the public api")
+  void theInternalNoAuthSentinelIsHiddenFromThePublicApi() throws NoSuchFieldException {
+    java.lang.reflect.Field sentinel =
+        com.example.petstore.api.BaseApi.class.getDeclaredField("NO_AUTH");
+    assertThat(java.lang.reflect.Modifier.isPublic(sentinel.getModifiers()))
+        .as("the no auth sentinel must not be a public field")
+        .isFalse();
+    for (Class<?> api :
+        new Class<?>[] {
+          com.example.petstore.api.BaseApi.class,
+          com.example.petstore.api.PetApi.class,
+          com.example.petstore.api.PetApiInterface.class
+        }) {
+      assertThat(api.getFields())
+          .as(api.getName())
+          .noneMatch(field -> field.getName().equals("NO_AUTH"));
+    }
+  }
+
+  @Test
+  @DisplayName("the projects own build compiles runs and lints the hand written spec directory")
+  void theProjectsOwnBuildCompilesRunsAndLintsTheHandWrittenSpecDirectory() throws IOException {
     assertThat(Path.of("src/spec/java")).isDirectory();
     assertThat(Files.readString(Path.of("pom.xml")))
         .contains("<testSourceDirectory>src/spec/java</testSourceDirectory>")
@@ -511,18 +575,14 @@ class MetadataTest {
   }
 
   @Test
-  @DisplayName("a copy clears an optional field only when null is passed explicitly else keeps it")
-  void copyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt() {
+  @DisplayName("a copy keeps an omitted optional field and clears it when null is passed")
+  void aCopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
     java.time.OffsetDateTime when = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z");
     com.example.petstore.models.Metadata set =
         com.example.petstore.models.Metadata.builder().createdAt(when).build();
     assertEquals(when, set.toBuilder().build().createdAt);
     assertNull(set.toBuilder().createdAt(null).build().createdAt);
-  }
 
-  @Test
-  @DisplayName("a copy keeps an omitted optional field and clears it when null is passed")
-  void aCopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
     com.example.petstore.models.TreeNode original =
         com.example.petstore.models.TreeNode.builder()
             .value("root")
@@ -569,15 +629,6 @@ class MetadataTest {
 
   @Test
   @DisplayName(
-      "properties are read and matched only by their wire name never by the SDKs attribute name")
-  void propertiesAreReadAndMatchedOnlyByTheirWireNameNeverByTheSDKsAttributeName() {
-    Metadata metadata =
-        serializer.deserialize("{\"createdAt\":\"2024-01-15T10:00:00Z\"}", METADATA_TYPE);
-    assertEquals(java.time.OffsetDateTime.parse("2024-01-15T10:00:00Z"), metadata.createdAt);
-  }
-
-  @Test
-  @DisplayName(
       "additional properties with numeric names are written as members beside the named fields")
   void additionalPropertiesWithNumericNamesAreWrittenAsMembersBesideTheNamedFields() {
     Metadata metadata =
@@ -602,8 +653,8 @@ class MetadataTest {
   }
 
   @Test
-  @DisplayName("a property is set only from the key whose letter case matches its wire name")
-  void propertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName() {
+  @DisplayName("a property is set only from the key whose case matches its wire name")
+  void propertyIsSetOnlyFromTheKeyWhoseCaseMatchesItsWireName() {
     String json = "{\"CreatedAt\":\"2024-01-01T00:00:00Z\"}";
 
     Metadata metadata = Objects.requireNonNull(serializer.deserialize(json, METADATA_TYPE));
@@ -666,6 +717,7 @@ class MetadataTest {
     assertThat(artifact.find()).as("pom.xml must declare an artifactId").isTrue();
     assertThat(group.group(1)).matches("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*");
     assertThat(artifact.group(1)).matches("[a-z][a-z0-9_.-]*");
+    assertThat(pom).contains("<Automatic-Module-Name>com.example.petstore</Automatic-Module-Name>");
   }
 
   @Test
@@ -772,5 +824,28 @@ class MetadataTest {
       }
     }
     assertThat(violations).isEmpty();
+  }
+
+  @Test
+  @DisplayName("the makefile test target also runs the hand written spec directory")
+  void theMakefileTestTargetAlsoRunsTheHandWrittenSpecDirectory() throws IOException {
+    String makefile = Files.readString(Path.of("Makefile"));
+    Matcher testRecipe = Pattern.compile("\ntest:\n(.*?)\n\n", Pattern.DOTALL).matcher(makefile);
+    assertThat(testRecipe.find()).as("the Makefile must have a test target").isTrue();
+    assertThat(testRecipe.group(1)).as("the test target must run mvn test").contains("mvn test");
+    assertThat(Files.readString(Path.of("pom.xml")))
+        .contains("<testSourceDirectory>src/spec/java</testSourceDirectory>");
+  }
+
+  @Test
+  @DisplayName("the dependency audit section of the readme agrees with the makefile")
+  void theDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile() throws IOException {
+    /* D181: the toolchain has no audit command without an external scanner, so there is no target. */
+    assertThat(Files.readString(Path.of("Makefile"))).doesNotContain("\naudit:");
+    assertThat(Files.readString(Path.of("README.md")))
+        .contains(
+            "### Dependency audit\n\n"
+                + "The package has no `audit` target, because the toolchain has no audit command of"
+                + " its own.");
   }
 }

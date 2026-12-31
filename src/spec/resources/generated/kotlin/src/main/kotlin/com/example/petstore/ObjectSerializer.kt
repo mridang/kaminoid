@@ -1536,6 +1536,7 @@ internal class ObjectSerializer(
      *
      * @param value the value to stringify (may be null)
      * @return the string representation, never null
+     * @throws SerializationException if the value is a number that is not finite
      */
     fun stringify(value: Any?): String {
         if (value == null) return ""
@@ -1556,6 +1557,8 @@ internal class ObjectSerializer(
             is Uuid -> value.toString()
             is java.net.URI -> value.toString()
             is BigDecimal -> value.toPlainString()
+            is Double -> if (value.isFinite()) value.toString() else throw nonFinite("double", value)
+            is Float -> if (value.isFinite()) value.toString() else throw nonFinite("float", value)
             is Enum<*> -> {
                 try {
                     val method = value::class.java.getMethod("getValue")
@@ -1567,6 +1570,11 @@ internal class ObjectSerializer(
             else -> value.toString()
         }
     }
+
+    private fun nonFinite(
+        type: String,
+        value: Number,
+    ): SerializationException = SerializationException("Non-finite $type value '$value' is not permitted by RFC 8259")
 
     /**
      * Convert a value to a string suitable for use as a URL path parameter.

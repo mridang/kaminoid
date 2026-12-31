@@ -568,3 +568,43 @@ impl ClientTrait for Client {
         Client::is_closed(self)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An authenticator that adds nothing to a request.
+    struct NoCredential;
+
+    impl Authenticator for NoCredential {
+        fn host(&self) -> &str {
+            "http://localhost"
+        }
+
+        fn auth_headers<'a>(
+            &'a self,
+        ) -> std::pin::Pin<
+            Box<
+                dyn std::future::Future<Output = std::collections::HashMap<String, String>>
+                    + Send
+                    + 'a,
+            >,
+        > {
+            Box::pin(std::future::ready(std::collections::HashMap::new()))
+        }
+    }
+
+    #[test]
+    fn a_client_built_without_a_call_hook_has_none_on_any_api_group() {
+        let client = Client::new(Box::new(NoCredential), None);
+        assert!(client.base.call_hook().is_none());
+        assert!(client.adoptions.call_hook().is_none(), "adoptions");
+        assert!(client.documents.call_hook().is_none(), "documents");
+        assert!(client.health.call_hook().is_none(), "health");
+        assert!(client.notices.call_hook().is_none(), "notices");
+        assert!(client.pet.call_hook().is_none(), "pet");
+        assert!(client.problems.call_hook().is_none(), "problems");
+        assert!(client.store.call_hook().is_none(), "store");
+        assert!(client.tasks.call_hook().is_none(), "tasks");
+    }
+}

@@ -143,6 +143,10 @@ class TransportOptions private constructor(
             return if (at <= start) url else url.substring(0, start) + "***@" + url.substring(at + 1)
         }
 
+        /* The proxy URL as an error message shows it: scheme, host, port and path. The user-info is masked,
+         * and the query string and the fragment, which may hold a token, are left out. */
+        private fun urlForMessage(url: String): String = maskUserInfo(url).substringBefore('#').substringBefore('?')
+
         /**
          * Create a new builder for constructing [TransportOptions] instances.
          *
@@ -465,14 +469,14 @@ class TransportOptions private constructor(
             }
             val schemeEnd = proxy.indexOf("://")
             if (schemeEnd == -1) {
-                throw IllegalArgumentException("Invalid proxy URL (must use http or https scheme): ${maskUserInfo(proxy)}")
+                throw IllegalArgumentException("Invalid proxy URL (must use http or https scheme): ${urlForMessage(proxy)}")
             }
             // RFC 3986 schemes are case-insensitive: accept HTTP:// and
             // keep the lower-case form.
             val scheme = proxy.substring(0, schemeEnd).lowercase()
             if (scheme !in listOf("http", "https")) {
                 throw IllegalArgumentException(
-                    "Invalid proxy URL (must use http or https scheme): ${maskUserInfo(proxy)}",
+                    "Invalid proxy URL (must use http or https scheme): ${urlForMessage(proxy)}",
                 )
             }
             /* The host is what follows the optional user-info and precedes the
@@ -484,7 +488,7 @@ class TransportOptions private constructor(
                     // An IPv6 literal must be closed by a bracket.
                     if (!hostAndPort.contains(']')) {
                         throw IllegalArgumentException(
-                            "Invalid proxy URL: ${maskUserInfo(proxy)}",
+                            "Invalid proxy URL: ${urlForMessage(proxy)}",
                         )
                     }
                     hostAndPort.substringBefore(']').removePrefix("[")
@@ -492,7 +496,7 @@ class TransportOptions private constructor(
                     hostAndPort.substringBefore(':')
                 }
             if (host.isEmpty()) {
-                throw IllegalArgumentException("Invalid proxy URL (missing host): ${maskUserInfo(proxy)}")
+                throw IllegalArgumentException("Invalid proxy URL (missing host): ${urlForMessage(proxy)}")
             }
             return scheme + proxy.substring(schemeEnd)
         }

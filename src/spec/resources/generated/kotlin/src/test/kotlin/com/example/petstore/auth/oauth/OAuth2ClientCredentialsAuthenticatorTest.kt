@@ -381,33 +381,17 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("scheme wrapper sends the spec scopes to the spec token url")
-    fun schemeWrapperSendsTheSpecScopesToTheSpecTokenUrl() {
+    @DisplayName("the scheme wrapper sends the declared scopes to the declared token url")
+    fun theSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"wrapped","expires_in":3600}""")
-
         val auth =
-            MachineAuthClientCredentialsAuthenticator("https://api.example.com", "cid", "sec")
+            MachineAuthClientCredentialsAuthenticator("https://api.example.com", "my-client-id", "my-client-secret")
         auth.setApiClient(client)
 
         val headers = runBlocking { auth.getAuthHeaders() }
 
         assertEquals("Bearer wrapped", headers["Authorization"])
-        assertEquals("https://auth.example.com/oauth/token", client.lastUrl)
-        assertTrue(client.lastBody!!.contains("scope=pets%3Aread+pets%3Awrite"), client.lastBody)
-    }
-
-    @Test
-    @DisplayName("the scheme wrapper sends the declared scopes to the declared token url")
-    fun theSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-        val auth =
-            MachineAuthClientCredentialsAuthenticator("https://api.example.com", "my-client-id", "my-client-secret")
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
         assertEquals("https://auth.example.com/oauth/token", client.lastUrl)
         assertTrue(client.lastBody!!.contains("scope=pets%3Aread+pets%3Awrite"), client.lastBody)
     }
@@ -476,8 +460,8 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("a scheme reads its own credential variables from the environment")
-    fun aSchemeReadsItsOwnCredentialVariablesFromTheEnvironment() {
+    @DisplayName("a client credentials wrapper reads both credentials from its own environment variables")
+    fun aClientCredentialsWrapperReadsBothCredentialsFromItsOwnEnvironmentVariables() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"from-env","expires_in":3600}""")
         val env =
@@ -492,6 +476,24 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         assertEquals("Bearer from-env", runBlocking { auth.getAuthHeaders() }["Authorization"])
         assertTrue(client.lastBody!!.contains("client_id=env-id"), client.lastBody)
         assertTrue(client.lastBody!!.contains("client_secret=env-secret"), client.lastBody)
+    }
+
+    @Test
+    @DisplayName("an oauth2 credential read from the environment without a line break is accepted")
+    fun anOauth2CredentialReadFromTheEnvironmentWithoutALineBreakIsAccepted() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok","expires_in":3600}""")
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "from-env",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
+            )
+        val auth =
+            withEnvironment(env) { MachineAuthClientCredentialsAuthenticator("https://api.example.com") }
+        auth.setApiClient(client)
+
+        runBlocking { auth.getAuthHeaders() }
+        assertTrue(client.lastBody!!.split("&").contains("client_id=from-env"), client.lastBody)
     }
 
     @Test

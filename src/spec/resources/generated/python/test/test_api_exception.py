@@ -105,7 +105,9 @@ class TestApiExceptionShape:
         ) == "application/json"
         assert err.error_body is None
 
-    def test_a_failure_with_no_response_has_no_response_headers(self) -> None:
+    def test_an_error_built_without_a_response_has_null_headers_and_a_null_body(
+        self,
+    ) -> None:
         # apierror-responsebody-headers-nullable-split: None is distinct from an
         # empty header map / empty body so a pre-response transport failure can
         # be encoded.
@@ -138,6 +140,9 @@ class TestApiExceptionShape:
         err = ApiException(status_code=0, message="")
 
         assert str(err) == "Error message: the server returns an error"
+
+    def test_the_message_accessor_is_empty_when_an_error_has_no_message(self) -> None:
+        assert ApiException(status_code=500, message="").message == ""
 
     def test_status_error_constructors_default_the_response_context_to_null(
         self,
@@ -245,7 +250,7 @@ class TestCause:
             NetworkTimeoutException,
         ],
     )
-    def test_every_status_specific_error_keeps_the_cause_it_is_given(
+    def test_every_status_specific_error_accepts_an_optional_cause(
         self, error_type: Any
     ) -> None:
         cause = ValueError("root cause")
@@ -253,9 +258,7 @@ class TestCause:
         err = error_type(message="boom", cause=cause)
 
         assert err.__cause__ is cause
-
-    def test_every_status_specific_error_accepts_an_optional_cause(self) -> None:
-        assert NotFoundException(message="missing").__cause__ is None
+        assert error_type(message="missing").__cause__ is None
 
 
 class TestErrorTreeExports:
@@ -267,6 +270,19 @@ class TestErrorTreeExports:
             assert getattr(petstore_client.errors, name).__module__.startswith(
                 "petstore_client.errors"
             )
+            assert name in petstore_client.__all__
+            assert getattr(petstore_client, name) is getattr(
+                petstore_client.errors, name
+            )
+
+    def test_the_error_factory_for_an_unusable_response_is_not_part_of_the_public_surface(
+        self,
+    ) -> None:
+        public = [name for name in dir(ApiException) if not name.startswith("_")]
+        assert callable(ApiException._status_fallback)
+        assert "status_fallback" not in public
+        assert "status_error" not in public
+        assert "build" not in public
 
     def test_every_sdk_error_including_serialization_network_and_oauth_errors_is_the_root_error(
         self,
@@ -299,15 +315,6 @@ class TestErrorTreeExports:
 
         wrapper = ServerException(status_code=500, message="boom")
         assert str(wrapper) == str(ApiException(status_code=500, message="boom"))
-
-    def test_the_packages_root_module_re_exports_every_error_type_in_the_error_tree(
-        self,
-    ) -> None:
-        for name in ERROR_TREE:
-            assert name in petstore_client.__all__
-            assert getattr(petstore_client, name) is getattr(
-                petstore_client.errors, name
-            )
 
 
 class TestFromResponse:
@@ -353,6 +360,41 @@ class TestFromResponse:
         ) == "abc"
         assert err.response_body == '{"code":7}'
         assert err.error_body == {"code": 7}
+
+    def test_each_status_error_renders_the_same_text_as_the_generic_api_error(
+        self,
+    ) -> None:
+        for status in [400, 401, 403, 404, 409, 418, 422, 500, 503]:
+            boxed = ApiException.from_response(
+                status, ResponseHeaders({"x-trace": "abc"}), "detail-body"
+            )
+            expected = ApiException(
+                status_code=status,
+                message="detail-body",
+                response_headers=ResponseHeaders({"x-trace": "abc"}),
+                response_body="detail-body",
+            )
+            assert str(expected) == str(boxed), f"status {status}"
+            assert "Response body: detail-body" in str(boxed), f"status {status}"
+
+    def test_a_status_with_no_specific_class_raises_the_generic_server_or_api_error(
+        self,
+    ) -> None:
+        assert (
+            type(ApiException.from_response(520, ResponseHeaders({}), None))
+            is ServerException
+        )
+        assert (
+            type(ApiException.from_response(399, ResponseHeaders({}), None))
+            is ApiException
+        )
+
+    def test_a_status_at_or_above_600_yields_the_base_error_not_a_server_error(
+        self,
+    ) -> None:
+        err = ApiException.from_response(600, ResponseHeaders({}), None)
+        assert type(err) is ApiException
+        assert not isinstance(err, ServerException)
 
     def test_a_status_outside_a_class_range_is_not_classified_into_that_class(
         self,
@@ -457,7 +499,7 @@ class TestApiErrorTypedBody:
         assert typed.id == 7
         assert typed.name == "Cats"
 
-    def test_a_declared_error_schema_exception_holds_no_typed_body_until_one_is_decoded(
+    def test_a_declared_error_schema_exception_holds_no_typed_body_until_a_body_is_decoded(
         self,
     ) -> None:
         err = ApiException(
@@ -470,10 +512,31 @@ class TestApiErrorTypedBody:
         assert isinstance(typed, Category)
         assert typed.id == 42
 
+    def test_the_typed_error_body_is_null_for_an_empty_response_body(self) -> None:
+        err = ApiException.from_response(404, ResponseHeaders({}), "")
+
+        assert type(err) is NotFoundException
+        assert err.response_body == ""
+        assert err.error_body is None
+        assert err.get_typed_error_body(Category) is None
+
+    def test_the_typed_error_body_is_null_for_an_empty_body(self) -> None:
+        err = ApiException.from_response(500, ResponseHeaders({}), "")
+
+        assert err.get_typed_error_body(Category) is None
+
     def test_the_typed_error_body_is_null_when_there_is_no_response_body(self) -> None:
         err = ApiException(status_code=500, message="oops", response_body=None)
 
         assert err.get_typed_error_body(Category) is None
+
+        bad_request = BadRequestException(
+            message="boom", response_headers=ResponseHeaders(), response_body=None
+        )
+        assert bad_request.get_typed_error_body(Category) is None
+
+        empty = ApiException(status_code=400, message="bad request", response_body="")
+        assert empty.get_typed_error_body(Category) is None
 
     def test_get_typed_error_body_ignores_extraneous_fields_not_on_the_model(
         self,
@@ -577,6 +640,20 @@ class TestApiErrorRendering:
 
         assert err.response_headers is not None
         assert (err.response_headers or ResponseHeaders({})).get("retry-after") == "5"
+
+        from petstore_client.api.base_api import BaseApi
+        from petstore_client.api_http_response import ApiHttpResponse
+
+        resp = ApiHttpResponse(
+            status_code=400,
+            body='{"error":"bad"}',
+            headers=ResponseHeaders({"content-type": "application/json"}),
+        )
+        with pytest.raises(BadRequestException) as exc_info:
+            BaseApi._throw_api_exception(resp)
+        assert (exc_info.value.response_headers or ResponseHeaders({})).get(
+            "content-type"
+        ) == "application/json"
 
     def test_the_error_text_cuts_a_long_response_body_at_1_kib_and_counts_the_bytes_left_out(
         self,
@@ -1050,7 +1127,7 @@ class TestFromResponseBodyShapes:
         assert err.error_body == "just a string"
         assert err.response_body == '"just a string"'
 
-    def test_an_error_built_from_a_response_exposes_the_decoded_error_body_alongside_the_raw_body(
+    def test_an_error_from_a_response_exposes_the_decoded_error_body_alongside_the_raw_body(
         self,
     ) -> None:
         body = '﻿{"a":1}'
@@ -1075,22 +1152,14 @@ class TestApiErrorTypedBodyFailures:
 
         assert type(excinfo.value) is SerializationException
 
-    def test_a_typed_error_body_that_is_not_json_is_a_serialization_error(
-        self,
-    ) -> None:
-        err = ApiException(
+        not_json = ApiException(
             status_code=400, message="bad request", response_body="not json"
         )
 
         with pytest.raises(SerializationException) as excinfo:
-            err.get_typed_error_body(Category)
+            not_json.get_typed_error_body(Category)
 
         assert type(excinfo.value) is SerializationException
-
-    def test_the_typed_error_body_is_null_for_an_empty_response_body(self) -> None:
-        err = ApiException(status_code=400, message="bad request", response_body="")
-
-        assert err.get_typed_error_body(Category) is None
 
 
 class TestOAuth2ServerExceptionMessage:
@@ -1186,17 +1255,6 @@ class TestErrorBehaviours:
             assert not isinstance(wrapped, OpenAPIException)
             assert not isinstance(wrapped.__cause__, OpenAPIException)
 
-    def test_attaching_request_details_to_an_error_keeps_the_first_request_and_ignores_later_ones(
-        self,
-    ) -> None:
-        failure = ApiException.from_response(404, ResponseHeaders({}), "")
-
-        failure._with_request("GET", "/first?x=1")
-        failure._with_request("POST", "/second")
-
-        assert failure.request_method == "GET"
-        assert failure.request_path == "/first"
-
     def test_attaching_request_details_keeps_the_first_complete_request_and_ignores_later_ones(
         self,
     ) -> None:
@@ -1210,6 +1268,11 @@ class TestErrorBehaviours:
 
         assert incomplete.request_method is None
         assert incomplete.request_path is None
+        failure = ApiException.from_response(404, ResponseHeaders({}), "")
+        failure._with_request("GET", "/first?x=1")
+        failure._with_request("POST", "/second")
+        assert failure.request_method == "GET"
+        assert failure.request_path == "/first"
 
     def test_a_typed_http_error_is_caught_by_a_handler_for_the_sdk_root_error_and_keeps_its_status_code(
         self,
@@ -1238,12 +1301,26 @@ class TestErrorBehaviours:
             assert caught.value.status_code == 400
             assert caught.value.message == "bad request"
 
-    def test_a_serialization_error_can_be_caught_as_the_librarys_error_type_with_a_non_empty_message(
+    def test_a_typed_client_error_is_caught_by_a_base_api_error_handler_and_chains_to_the_root(
         self,
     ) -> None:
-        with pytest.raises(OpenAPIException) as caught:
-            raise SerializationException("bad json")
-        assert str(caught.value) != ""
+        # Typed HTTP errors extend the common ApiException base, so one handler for ApiException
+        # catches every concrete subtype. The chain for a 4xx leaf is
+        # BadRequestException -> ClientException -> ApiException -> OpenAPIException -> Exception.
+        bad_request = BadRequestException(
+            message="bad request",
+            response_headers=ResponseHeaders(),
+            response_body="{}",
+        )
+
+        assert isinstance(bad_request, ClientException)
+        assert isinstance(bad_request, ApiException)
+        assert isinstance(bad_request, OpenAPIException)
+        assert isinstance(bad_request, Exception)
+
+        with pytest.raises(ApiException) as caught:
+            raise bad_request
+        assert caught.value.status_code == 400
 
     def test_an_error_message_shows_each_invalid_byte_as_the_replacement_character(
         self,

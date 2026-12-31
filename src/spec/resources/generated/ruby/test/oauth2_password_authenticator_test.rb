@@ -57,6 +57,24 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
     _(headers['Authorization']).must_equal 'Bearer pw_tok'
   end
 
+  it 'a password scheme authenticator keeps its credentials and the urls the spec declares' do
+    client = FakePasswordClient.new([{ status: 200, body: { 'access_token' => 'tok1', 'expires_in' => 3600 } }])
+    auth = Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator.new(
+      'https://api.example.com', 'my-client-id', 'my-client-secret',
+      'https://auth.example.com/token', 'testuser', 'testpass', %w[read write]
+    )
+    auth.api_client = client
+
+    _(auth.host).must_equal 'https://api.example.com'
+    auth.auth_headers
+
+    _(client.last_url).must_equal 'https://auth.example.com/token'
+    _(client.last_body).must_include 'client_id=my-client-id'
+    _(client.last_body).must_include 'client_secret=my-client-secret'
+    _(client.last_body).must_include 'username=testuser'
+    _(client.last_body).must_include 'password=testpass'
+  end
+
   it 'sends scopes with spaces as plus in the token body' do
     client = FakePasswordClient.new([
                                       { status: 200, body: { 'access_token' => 'pw_tok', 'expires_in' => 3600 } }

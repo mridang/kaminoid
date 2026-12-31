@@ -2882,7 +2882,16 @@ public abstract class BaseApi {
    * @return the form-encoded string
    */
   static String formEncode(String value) {
+    requireWellFormed(value);
     return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("*", "%2A").replace("%7E", "~");
+  }
+
+  /* A lone surrogate has no UTF-8 form: it is refused, not replaced. */
+  private static void requireWellFormed(String value) {
+    if (!StandardCharsets.UTF_8.newEncoder().canEncode(value)) {
+      throw new SerializationException(
+          "A form field holds a lone surrogate character, which has no UTF-8 form");
+    }
   }
 
   /**
@@ -2894,6 +2903,7 @@ public abstract class BaseApi {
    * @return the encoded value
    */
   static String formEncodeValue(String value, boolean allowReserved) {
+    requireWellFormed(value);
     return allowReserved ? ValueSerializer.encodeQueryAllowingReserved(value) : formEncode(value);
   }
 

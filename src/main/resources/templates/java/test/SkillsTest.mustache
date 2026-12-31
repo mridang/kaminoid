@@ -80,6 +80,14 @@ class SkillsTest {
     }
 
     @Test
+    @DisplayName("the skills guide says how to cancel a call")
+    void theSkillsGuideSaysHowToCancelACall() throws IOException {
+        String section = section("### Cancellation", "### Raw responses, timeouts and the request id");
+        assertTrue(section.contains("Interrupt the calling thread"), section);
+        assertTrue(section.contains("throws `java.util.concurrent.CancellationException`"), section);
+    }
+
+    @Test
     @DisplayName("the skills configuration has the shared subsections in the shared order")
     void theConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() throws IOException {
         String skills = skills();
@@ -147,8 +155,8 @@ class SkillsTest {
 {{/javaDocs.firstCalls}}
 
     @Test
-    @DisplayName("the skill documents the credential of each security scheme.")
-    void theSkillDocumentsTheCredentialOfEachSecurityScheme() throws IOException {
+    @DisplayName("the skills guide documents the credential of each security scheme")
+    void theSkillsGuideDocumentsTheCredentialOfEachSecurityScheme() throws IOException {
         String section = section("### Credentials per security scheme", "### Credentials from the environment");
         assertTrue(section.contains("`{{clientClassName}}.builder(host)`"), "expected the builder that takes each credential");
         assertTrue(section.contains("named after the scheme"), "expected the credential to be named after its scheme");
@@ -156,8 +164,8 @@ class SkillsTest {
 
 
     @Test
-    @DisplayName("the error handling example in the skills guide passes real arguments")
-    void theErrorHandlingExampleInTheSkillsGuidePassesRealArguments() throws IOException {
+    @DisplayName("the error handling example passes real arguments")
+    void theErrorHandlingExamplePassesRealArguments() throws IOException {
         String errorHandling = section("## Error Handling", "## Configuration");
         java.util.regex.Matcher call = java.util.regex.Pattern
                 .compile("client\\.\\w+\\.\\w+\\(\\w+(, \\w+)*\\)")

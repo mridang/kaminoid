@@ -451,8 +451,8 @@ import Testing
   }
 
   /* A 503 on the second page is retried under the retry rules and iteration continues. */
-  @Test("a 503 on the second page is retried under the retry rules and iteration continues")
-  func testA503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues() async throws {
+  @Test("a 503 on the second page is retried and iteration continues")
+  func testA503OnTheSecondPageIsRetriedAndIterationContinues() async throws {
     let server = try pagedServer { _, number in
       number == 2
         ? .failed(503, "{}", ["Retry-After": "0"])
@@ -910,6 +910,11 @@ import Testing
         LinkHeader.Link(
           target: "https://example.com/a", relations: ["next", "last", "prev", "first"])
       ])
+  }
+
+  @Test("the first rel parameter of a link counts even when it is empty")
+  func testTheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {
+    #expect(LinkHeader.next("<https://example.com/a>; rel=\"\"; rel=\"next\"") == nil)
   }
 
   @Test("the text form of a page shows its item count and status and never its items or body")

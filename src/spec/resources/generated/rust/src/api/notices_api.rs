@@ -92,6 +92,12 @@ impl NoticesApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.base.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.base = self.base.with_call_hook(hook);
@@ -111,6 +117,8 @@ impl NoticesApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: notices
+    ///
+    /// `POST /notices/acknowledgement`
     ///
     /// Response 200 example: Example
     /// ```json
@@ -141,6 +149,8 @@ impl NoticesApi {
     /// Acknowledge a notice, with its status code, headers and body.
     ///
     /// - Tags: notices
+    ///
+    /// `POST /notices/acknowledgement`
     pub async fn acknowledge_notice_with_http_info(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
@@ -158,6 +168,8 @@ impl NoticesApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: notices
+    ///
+    /// `POST /notices/acknowledgement`
     pub async fn acknowledge_notice_as_request(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
@@ -171,6 +183,8 @@ impl NoticesApi {
     /// as a stream.
     ///
     /// - Tags: notices
+    ///
+    /// `POST /notices/acknowledgement`
     pub async fn acknowledge_notice_with_streaming_response(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
@@ -261,6 +275,8 @@ impl NoticesApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: notices
+    ///
+    /// `PUT /notices/attachment`
     pub async fn attach_notice_image(
         &self,
         body: BodySource,
@@ -278,6 +294,8 @@ impl NoticesApi {
     /// Attach an image to the notice board, with its status code, headers and body.
     ///
     /// - Tags: notices
+    ///
+    /// `PUT /notices/attachment`
     pub async fn attach_notice_image_with_http_info(
         &self,
         body: BodySource,
@@ -298,6 +316,8 @@ impl NoticesApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: notices
+    ///
+    /// `PUT /notices/attachment`
     pub async fn attach_notice_image_as_request(
         &self,
         body: BodySource,
@@ -417,6 +437,8 @@ pub trait NoticesApiTrait {
     /// The `acknowledge_notice` operation.
     ///
     /// - Tags: notices
+    ///
+    /// `POST /notices/acknowledgement`
     fn acknowledge_notice(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
@@ -424,6 +446,8 @@ pub trait NoticesApiTrait {
     /// The `acknowledge_notice` operation with its status code, headers and body.
     ///
     /// - Tags: notices
+    ///
+    /// `POST /notices/acknowledgement`
     fn acknowledge_notice_with_http_info(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
@@ -431,6 +455,8 @@ pub trait NoticesApiTrait {
     /// The request of the `acknowledge_notice` operation, built and not sent.
     ///
     /// - Tags: notices
+    ///
+    /// `POST /notices/acknowledgement`
     fn acknowledge_notice_as_request(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
@@ -438,6 +464,8 @@ pub trait NoticesApiTrait {
     /// The `acknowledge_notice` operation with its body unread and undecoded.
     ///
     /// - Tags: notices
+    ///
+    /// `POST /notices/acknowledgement`
     fn acknowledge_notice_with_streaming_response(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
@@ -445,6 +473,8 @@ pub trait NoticesApiTrait {
     /// The `attach_notice_image` operation.
     ///
     /// - Tags: notices
+    ///
+    /// `PUT /notices/attachment`
     fn attach_notice_image(
         &self,
         body: BodySource,
@@ -455,6 +485,8 @@ pub trait NoticesApiTrait {
     /// The `attach_notice_image` operation with its status code, headers and body.
     ///
     /// - Tags: notices
+    ///
+    /// `PUT /notices/attachment`
     fn attach_notice_image_with_http_info(
         &self,
         body: BodySource,
@@ -465,6 +497,8 @@ pub trait NoticesApiTrait {
     /// The request of the `attach_notice_image` operation, built and not sent.
     ///
     /// - Tags: notices
+    ///
+    /// `PUT /notices/attachment`
     fn attach_notice_image_as_request(
         &self,
         body: BodySource,

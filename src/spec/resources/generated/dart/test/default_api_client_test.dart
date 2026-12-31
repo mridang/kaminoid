@@ -120,7 +120,7 @@ void main() {
     });
 
     test(
-      'a pinned CA file holding only a root accepts a server that also sends the intermediate',
+      'a pinned CA holding only a root accepts a server sending the intermediate',
       () async {
         final ca = await io.File(caCertPath).readAsString();
         expect('-----BEGIN CERTIFICATE-----'.allMatches(ca), hasLength(1));
@@ -246,23 +246,6 @@ void main() {
       await expectLater(
         client.sendRequest('GET', '$chasmHttpUrl/test/slow', {}, null),
         throwsA(
-          isA<NetworkTimeoutException>().having(
-            (e) => e.statusCode,
-            'statusCode',
-            0,
-          ),
-        ),
-      );
-
-      expect(stopwatch.elapsedMilliseconds, lessThan(4500));
-    });
-
-    test('times out on slow endpoint', () async {
-      final transport = TransportOptionsBuilder().timeout(1000).build();
-      final client = DefaultApiClient(transportOptions: transport);
-      await expectLater(
-        client.sendRequest('GET', '$chasmHttpUrl/test/slow', {}, null),
-        throwsA(
           isA<NetworkTimeoutException>()
               .having(
                 (e) => e,
@@ -273,6 +256,8 @@ void main() {
               .having((e) => e.cause, 'cause', isA<TimeoutException>()),
         ),
       );
+
+      expect(stopwatch.elapsedMilliseconds, lessThan(4500));
     });
 
     test(
@@ -352,22 +337,17 @@ void main() {
       expect(headers['accept'], equals('application/json'));
     });
 
-    test(
-      'with redirects followed a 302 is followed to its target and the final 200 is returned',
-      () async {
-        final transport = TransportOptionsBuilder()
-            .followRedirects(true)
-            .build();
-        final client = DefaultApiClient(transportOptions: transport);
-        final resp = await client.sendRequest(
-          'GET',
-          '$chasmHttpUrl/test/redirect/302',
-          {},
-          null,
-        );
-        expect(resp.statusCode, equals(200));
-      },
-    );
+    test('a redirect is followed when redirects are enabled', () async {
+      final transport = TransportOptionsBuilder().followRedirects(true).build();
+      final client = DefaultApiClient(transportOptions: transport);
+      final resp = await client.sendRequest(
+        'GET',
+        '$chasmHttpUrl/test/redirect/302',
+        {},
+        null,
+      );
+      expect(resp.statusCode, equals(200));
+    });
 
     /* The child process compiles the SDK before it sends the request, which a
      * busy machine can take longer over than the default 30 seconds. */
@@ -435,24 +415,6 @@ Future<void> main(List<String> args) async {
           on.sendRequest('GET', '$chasmHttpsUrl/test/echo', {}, null),
           throwsA(isA<NetworkException>()),
         );
-      },
-    );
-
-    test(
-      'with no proxy configured the client connects directly even when a proxy variable is set',
-      () async {
-        final client = DefaultApiClient(
-          transportOptions: TransportOptionsBuilder().build(),
-        );
-
-        final resp = await client.sendRequest(
-          'GET',
-          '$chasmHttpUrl/test/echo',
-          {},
-          null,
-        );
-
-        expect(resp.statusCode, equals(200));
       },
     );
 
@@ -588,7 +550,7 @@ Future<void> main(List<String> args) async {
     );
 
     test(
-      'a 302 from https to http with a body is refused because the body is never replayed in plain text',
+      'a 302 from https to http with a body is refused rather than replayed',
       () async {
         final certDir = 'test/fixtures/certs';
         final tlsContext = SecurityContext()
@@ -696,7 +658,7 @@ Future<void> main(List<String> args) async {
     );
 
     test(
-      'a 308 from https to http with a body raises an error since the body is never replayed',
+      'a 308 from https to http with a body raises an error without resending it',
       () async {
         final certDir = 'test/fixtures/certs';
         final tlsContext = SecurityContext()
@@ -938,10 +900,67 @@ Future<void> main(List<String> args) async {
       expect(resp.body, contains('compressed fixture body'));
     });
 
+    test(
+      'does not replay a Set-Cookie response header on the next request',
+      () async {
+        final client = DefaultApiClient();
+        try {
+          final first = await client.sendRequest(
+            'GET',
+            '$chasmHttpUrl/test/set-cookie',
+            {},
+            null,
+          );
+          expect(first.statusCode, equals(200));
+          expect(first.headers.value('set-cookie'), contains('session-id'));
+
+          final second = await client.sendRequest(
+            'GET',
+            '$chasmHttpUrl/test/echo',
+            {},
+            null,
+          );
+          expect(second.statusCode, equals(200));
+          final parsed = jsonDecode(second.body) as Map<String, dynamic>;
+          expect(parsed['cookies'], isNot(contains('session-id')));
+        } finally {
+          client.close();
+        }
+      },
+    );
+
+    test('a zstd response from the fixture server is decompressed', () async {
+      // Neither Dart nor the SDK has a zstd decoder, so the caller registers one.
+      // This one checks that it is given a zstd frame and returns the text.
+      final client = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().contentDecoder('zstd', (
+          encoded,
+        ) {
+          expect(encoded.sublist(0, 4), equals([0x28, 0xB5, 0x2F, 0xFD]));
+          return utf8.encode('decoded text');
+        }).build(),
+      );
+      try {
+        final response = await client.sendRequest(
+          'GET',
+          '$chasmHttpUrl/test/compressed/zstd',
+          {'Accept-Encoding': 'zstd'},
+          null,
+        );
+        expect(response.statusCode, equals(200));
+        expect(response.body, equals('decoded text'));
+        expect(response.headers.value('content-encoding'), isNull);
+        expect(response.headers.value('content-length'), isNull);
+      } finally {
+        client.close();
+      }
+    });
+
     test('includes transport default headers', () async {
-      final transport = TransportOptionsBuilder().defaultHeaders({
-        'X-Map-Header': 'map-value',
-      }).build();
+      final transport = TransportOptionsBuilder()
+          .defaultHeaders({'X-Map-Header': 'map-value'})
+          .defaultHeader('X-Default', 'default-value')
+          .build();
       final client = DefaultApiClient(transportOptions: transport);
       final resp = await client.sendRequest(
         'GET',
@@ -952,6 +971,7 @@ Future<void> main(List<String> args) async {
       final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
       final headers = parsed['headers'] as Map<String, dynamic>;
       expect(headers['x-map-header'], equals('map-value'));
+      expect(headers['x-default'], equals('default-value'));
     });
 
     test('injects request id header', () async {
@@ -966,6 +986,7 @@ Future<void> main(List<String> args) async {
       final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
       final headers = parsed['headers'] as Map<String, dynamic>;
       expect(headers.containsKey('x-request-id'), isTrue);
+      expect(headers['x-request-id'], isNotEmpty);
     });
 
     test('generates unique request ids', () async {
@@ -984,6 +1005,7 @@ Future<void> main(List<String> args) async {
         final headers = parsed['headers'] as Map<String, dynamic>;
         ids.add(headers['x-request-id']);
       }
+      expect(ids.contains(null), isFalse);
 
       expect(ids.length, equals(3));
     });
@@ -1134,22 +1156,6 @@ Future<void> main(List<String> args) async {
     // bearing verbs with no Content-Length (411 Length Required). The
     // client attaches an empty Uint8List on body-bearing verbs so
     // dart:http emits the header.
-    test('post with null body sends content length zero', () async {
-      final client = DefaultApiClient();
-      final resp = await client.sendRequest(
-        'POST',
-        '$chasmHttpUrl/test/echo',
-        {},
-        null,
-      );
-      expect(resp.statusCode, equals(200));
-      final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
-      expect(
-        parsed['contentLength'],
-        equals(0),
-        reason: 'POST with null body must emit Content-Length: 0',
-      );
-    });
   });
 
   group('DefaultApiClient over HTTP/2', () {

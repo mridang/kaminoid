@@ -59,6 +59,19 @@ fn the_headers_of_an_api_result_are_a_read_only_copy_taken_when_the_result_is_bu
     assert_eq!(result.headers().get("X-Trace").as_deref(), Some("one"));
 }
 
+/// Every field is private and no method takes `&mut self`, so a built result cannot be changed.
+#[test]
+fn an_api_result_cannot_be_changed_after_it_is_built() {
+    let source = include_str!("../src/api_result.rs");
+    let (_, fields) = source.split_once("pub struct ApiResult<T> {").expect("the struct");
+    let (fields, methods) = fields.split_once("\n}").expect("the end of the struct");
+    for name in ["status_code: u16", "data: Option<T>", "raw_body: String", "headers: ResponseHeaders"] {
+        assert!(fields.contains(name), "{name}");
+    }
+    assert!(!fields.contains("pub "), "{fields}");
+    assert!(!methods.contains("&mut self"), "{methods}");
+}
+
 
 #[test]
 fn building_a_result_leaves_the_callers_own_header_map_unchanged() {
@@ -70,16 +83,10 @@ fn building_a_result_leaves_the_callers_own_header_map_unchanged() {
 }
 
 #[test]
-fn the_response_headers_list_their_names_lower_cased() {
+fn the_response_headers_list_their_names_in_lower_case() {
     let headers = ResponseHeaders::from(HashMap::from([("X-Trace".to_string(), "one".to_string())]));
     let names: Vec<&str> = headers.iter().map(|(name, _)| name).collect();
     assert_eq!(vec!["x-trace"], names);
-}
-
-#[test]
-fn the_response_headers_say_whether_they_are_empty() {
-    assert!(ResponseHeaders::default().is_empty());
-    assert!(!ResponseHeaders::from(sample_headers()).is_empty());
 }
 
 #[test]

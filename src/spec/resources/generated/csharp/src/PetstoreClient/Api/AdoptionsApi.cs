@@ -127,6 +127,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// Create an adoption request
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     /// <para>Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.</para>
     /// <param name="adoption"> (required)</param>
@@ -180,6 +181,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// Create an adoption request, with its status code, headers and body.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     /// <para>Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.</para>
     /// <param name="adoption"> (required)</param>
@@ -258,6 +260,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// and the call hook is not called.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -288,6 +291,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -320,6 +324,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -387,6 +392,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -544,6 +550,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [Obsolete(
@@ -584,6 +591,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -626,6 +634,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// Fetch the decision on an adoption
     /// <para>Tags: adoptions</para>
     /// <para>Security: adoptionClientAuth (adoptions:read)</para>
+    /// <para><![CDATA[GET /adoptions/{adoptionId}]]></para>
     /// </summary>
     /// <para>Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.</para>
     /// <param name="adoptionId"> (required)</param>
@@ -680,6 +689,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// Fetch the decision on an adoption, with its status code, headers and body.
     /// <para>Tags: adoptions</para>
     /// <para>Security: adoptionClientAuth (adoptions:read)</para>
+    /// <para><![CDATA[GET /adoptions/{adoptionId}]]></para>
     /// </summary>
     /// <para>Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.</para>
     /// <param name="adoptionId"> (required)</param>
@@ -805,6 +815,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// and the call hook is not called.
     /// <para>Tags: adoptions</para>
     /// <para>Security: adoptionClientAuth (adoptions:read)</para>
+    /// <para><![CDATA[GET /adoptions/{adoptionId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -835,6 +846,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: adoptions</para>
     /// <para>Security: adoptionClientAuth (adoptions:read)</para>
+    /// <para><![CDATA[GET /adoptions/{adoptionId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -865,6 +877,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// Upload the signed adoption contract
     /// <para>Tags: adoptions</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /adoptions/{adoptionId}/contract]]></para>
     /// </summary>
     /// <param name="adoptionId"> (required)</param>
     /// <param name="body"> (required)</param>
@@ -898,6 +911,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// Upload the signed adoption contract, with its status code, headers and body.
     /// <para>Tags: adoptions</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /adoptions/{adoptionId}/contract]]></para>
     /// </summary>
     /// <param name="adoptionId"> (required)</param>
     /// <param name="body"> (required)</param>
@@ -999,6 +1013,7 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /// and the call hook is not called.
     /// <para>Tags: adoptions</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /adoptions/{adoptionId}/contract]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(

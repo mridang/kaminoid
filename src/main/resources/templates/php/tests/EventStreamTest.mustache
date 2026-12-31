@@ -177,12 +177,12 @@ test('a JSON Lines stream yields one decoded item per line and skips blank lines
     expect(lineItems("a\n\n  \nb\nc\n"))->toBe(['a', 'b', 'c']);
 });
 
-test('a JSON Lines stream accepts CRLF line ends and a last line without a newline', function (): void {
+test('JSON Lines stream accepts CRLF line ends and a last line without a newline', function (): void {
     expect(lineItems("a\r\nb\r\nc"))->toBe(['a', 'b', 'c']);
     expect(lineItems("a\r", "\nb\r", "\n", 'c'))->toBe(['a', 'b', 'c']);
 });
 
-test('a JSON Lines line that does not decode raises a serialization error naming its line', function (): void {
+test('JSON Lines line that does not decode raises a serialization error naming its line', function (): void {
     $stream = EventStream::jsonLines(eventBytes("1\n2\nnope\n4\n"), numberDecoder(), 1024, 'GET', '/items');
     $seen = [];
 
@@ -200,7 +200,7 @@ test('a JSON Lines line that does not decode raises a serialization error naming
     expect($stream->valid())->toBeFalse();
 });
 
-test('a null item of a json lines or json sequence stream raises the serialization error naming its line or record', function (): void {
+test('a null stream item raises a serialization error naming its line or record', function (): void {
     $decoder = static fn (string $text): mixed => json_decode($text, true, 512, JSON_THROW_ON_ERROR);
     $lines = EventStream::jsonLines(eventBytes("{\"a\":1}\nnull\n{\"b\":2}\n"), $decoder, 1024, 'GET', '/items');
     $seen = [];
@@ -243,7 +243,7 @@ test('an empty JSON sequence record is skipped', function (): void {
     expect(recordItems("\x1e\n\x1e{\"a\":1}\n\x1e  \n"))->toBe(['{"a":1}']);
 });
 
-test('a JSON sequence record that does not decode names its record number and ends the stream', function (): void {
+test('JSON sequence record that does not decode names its number and ends the stream', function (): void {
     $stream = EventStream::jsonLines(eventBytes("\x1e1\n\x1e2\n\x1enope\n\x1e4\n"), numberDecoder(), 1024, 'GET', '/items', true);
     $seen = [];
 

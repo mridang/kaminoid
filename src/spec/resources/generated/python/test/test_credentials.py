@@ -26,17 +26,6 @@ class TestResolveCredential:
 
         assert resolve_credential("passed", VARIABLE, "token") == "passed"
 
-    def test_each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable(
-        self, environment: Any
-    ) -> None:
-        second = VARIABLE + "_SECOND"
-        environment.set(VARIABLE, "env-first")
-        environment.set(second, "env-second")
-
-        assert resolve_credential("passed-first", VARIABLE, "first") == "passed-first"
-        assert resolve_credential(None, VARIABLE, "first") == "env-first"
-        assert resolve_credential(None, second, "second") == "env-second"
-
     def test_an_empty_or_unset_environment_variable_counts_as_no_value(
         self, environment: Any
     ) -> None:
@@ -66,3 +55,10 @@ class TestResolveCredential:
         environment.set(VARIABLE, "from-environment")
 
         assert resolve_credential("", VARIABLE, "token") == ""
+
+    def test_an_oauth2_credential_read_from_the_environment_without_a_line_break_is_accepted(
+        self, environment: Any
+    ) -> None:
+        environment.set(VARIABLE, "from-env")
+
+        assert resolve_credential(None, VARIABLE, "OAuth2 client ID") == "from-env"

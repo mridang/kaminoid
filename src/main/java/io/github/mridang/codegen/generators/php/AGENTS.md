@@ -655,3 +655,6 @@ Rule: phpcs enforces PSR-12's 120 columns on every PHP file outside `vendor/`. A
 - **Redirect with an empty Location (D70, #1134).** An empty `Location` is no target: the redirect answer is returned as it is.
 - **Unknown charset (D91, #1136).** A body whose charset label is unknown is read as UTF-8 with U+FFFD for each bad byte.
 - **Empty time of day (D81, #1116).** The empty string is refused like any other malformed `format: time` value.
+- **Form text is UTF-8.** `BaseApi::utf8FormText()` refuses a form field, or its name, whose bytes are not UTF-8 (a lone surrogate) with a `SerializationException`, as the other SDKs do; query and path text is not checked. Test: `BaseApiTest`.
+- **An exchange wins over the token request it overlaps.** `OAuth2TokenManager::$exchanges` counts the sessions `exchange()` gave: an answer to a request that another fiber sent before the exchange ended serves its call and is not kept, and a revocation sent before it does not drop the new session, because PHP has no lock to make the exchange wait. Test: `OAuth2TokenManagerTest`.
+- **Route in the docblock.** `api/operation_doc_route.mustache` prints `phpView.route` (`GET /pet/{petId}`) as the last text before the tags of an operation, its `WithHttpInfo` variant and its `Pages` variant. Test: `PetApiTest`.

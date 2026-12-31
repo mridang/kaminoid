@@ -143,7 +143,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).wont_include 'code_verifier'
   end
 
-  it 'a PKCE code verifier is sent only with the first code exchange and never with a refresh' do
+  it 'a pkce code verifier is sent only on first code exchange, never on refresh' do
     client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
     auth.api_client = client
 
@@ -357,6 +357,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     auth.api_client = FakeAuthCodeClient.new([{ status: 200, body: {} }])
     err = assert_raises(ArgumentError) { auth.exchange_code('') }
     _(err.message).must_equal 'Authorization code must not be empty'
+    blank = _ { auth.exchange_code('  ') }.must_raise ArgumentError
+    _(blank.message).must_equal 'Authorization code must not be empty'
   end
 
   it 'an oauth2 authorization code error is a plain error with no source' do
@@ -453,7 +455,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     )
   end
 
-  it 'the PKCES 256 challenge matches the RFC 7636 appendix b value' do
+  it 'the pkce s256 challenge matches the rfc 7636 appendix b value' do
     client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
     appendix_b = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
     pinned = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
@@ -467,6 +469,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     verifier = URI.decode_www_form(client.last_body.to_s).to_h['code_verifier']
     _(verifier).must_equal appendix_b
     _([Digest::SHA256.digest(verifier)].pack('m0').tr('+/', '-_').delete('=')).must_equal 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+    source = File.read($LOADED_FEATURES.grep(%r{auth/oauth/oauth2_authorization_code_authenticator\.rb\z}).fetch(0))
+    _(source).must_include "require 'digest/sha2'"
   end
 
   it 'the authorization URL encodes spaces between scopes as %20 and never as a plus sign' do
@@ -503,10 +507,18 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     err = _(-> { auth.auth_headers }).must_raise RuntimeError
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
   end
-  it 'the SHA 256 implementation is loaded with the authorization code authenticator' do
-    source = File.read($LOADED_FEATURES.grep(%r{auth/oauth/oauth2_authorization_code_authenticator\.rb\z}).fetch(0))
 
-    _(source).must_include "require 'digest/sha2'"
+  it 'the sha256 digest matches the published known answers' do
+    # SHA-256 known answers (FIPS 180-4): the S256 challenge is the unpadded base64url
+    # encoding of the digest of the verifier, so the digest must match these values.
+    {
+      '' => 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      'abc' => 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq' =>
+        '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'
+    }.each do |input, hex|
+      _(Digest::SHA256.hexdigest(input)).must_equal hex
+    end
   end
 
   it 'a restored token authenticates without an exchange and a revoked one needs a new exchange' do
@@ -535,14 +547,5 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
     _(client.urls).must_be_empty
-  end
-
-  it 'an empty authorization code is refused with the canonical message' do
-    auth = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
-      'https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/authorize',
-      'https://auth.example.com/token', 'https://app.example.com/callback', %w[read write]
-    )
-    error = _ { auth.exchange_code('  ') }.must_raise ArgumentError
-    _(error.message).must_equal 'Authorization code must not be empty'
   end
 end

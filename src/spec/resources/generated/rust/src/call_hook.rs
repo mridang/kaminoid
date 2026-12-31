@@ -608,7 +608,7 @@ mod tests {
     }
 
     #[test]
-    fn the_observer_is_told_how_long_the_call_took_on_the_client_clock() {
+    fn a_call_hook_is_told_the_duration_measured_on_the_injected_clock() {
         let (clock, dyn_clock) = fake_clock();
         let seen = Arc::new(Mutex::new(None));
         let hook: Arc<dyn CallHook> = Arc::new(SlowStart {
@@ -624,6 +624,15 @@ mod tests {
         scope.finish(&result);
 
         assert_eq!(Some(TimeDelta::milliseconds(250)), *seen.lock().unwrap());
+
+        /* A call that waits two seconds for a retry, as the client's retry path does, reports two seconds. */
+        let retried_seen = Arc::new(Mutex::new(None));
+        let retried_hook: Arc<dyn CallHook> = Arc::new(Timed(retried_seen.clone()));
+        let mut retried_scope = CallScope::new();
+        retried_scope.begin(Some(&retried_hook), &mut HashMap::new(), &dyn_clock, info);
+        clock.advance(Duration::from_secs(2));
+        retried_scope.finish(&result);
+        assert_eq!(Some(TimeDelta::seconds(2)), *retried_seen.lock().unwrap());
 
         let dropped_seen = Arc::new(Mutex::new(None));
         let dropped_hook: Arc<dyn CallHook> = Arc::new(Timed(dropped_seen.clone()));
@@ -788,6 +797,30 @@ mod tests {
             .finish(&outcome());
 
         assert_eq!(vec!["start a", "finish a"], *events.lock().unwrap());
+    }
+
+    /// Whether the compiler takes a `T` where the chain wants its list of hooks.
+    struct HookList<T>(std::marker::PhantomData<T>);
+
+    trait RefusedList {
+        const ACCEPTED: bool = false;
+    }
+
+    impl<T> RefusedList for HookList<T> {}
+
+    impl<T: Into<Vec<Arc<dyn CallHook>>>> HookList<T> {
+        const ACCEPTED: bool = true;
+    }
+
+    /// The chain takes a list only, so the compiler refuses an absent one.
+    #[test]
+    fn a_call_hook_chain_refuses_a_null_hook_list() {
+        let _: fn(Vec<Arc<dyn CallHook>>) -> Arc<dyn CallHook> = chain;
+        let accepted = [
+            HookList::<Vec<Arc<dyn CallHook>>>::ACCEPTED,
+            HookList::<Option<Vec<Arc<dyn CallHook>>>>::ACCEPTED,
+        ];
+        assert_eq!([true, false], accepted);
     }
 
     #[test]

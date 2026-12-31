@@ -185,16 +185,14 @@ void main() {
       },
     );
 
-    test(
-      'the error handling example in the skills guide passes real arguments',
-      () {
-        final skills = skillsGuide();
-        expect(
-          skills,
-          contains('await client.adoptions.createAdoption(adoption, options);'),
-        );
-      },
-    );
+    test('the error handling example passes real arguments', () {
+      final skills = skillsGuide();
+      expect(
+        skills,
+        contains('await client.adoptions.createAdoption(adoption, options);'),
+      );
+      expect(skills, contains('on NotFoundException catch (e) {'));
+    });
 
     test('the error handling example leaves no undefined variable.', () {
       final skills = skillsGuide();
@@ -217,15 +215,6 @@ void main() {
       expect(count('{'), equals(count('}')));
       expect(count('('), equals(count(')')));
     });
-
-    test(
-      'the generated usage notes show error handling with real arguments',
-      () {
-        final skills = skillsGuide();
-        expect(skills, contains('on NotFoundException catch (e) {'));
-        expect(skills, contains('createAdoptionOrReport(Client client'));
-      },
-    );
   });
   group('pubspec manifest', () {
     test('declares a non empty description', () {
@@ -256,7 +245,7 @@ void main() {
     });
 
     test(
-      'the description is written as a quoted scalar in the package metadata',
+      'the package description keeps the quotes ampersands and hash marks of the document',
       () {
         final contents = io.File(
           '${Directory.current.path}/pubspec.yaml',
@@ -439,7 +428,7 @@ void main() {
       },
     );
     test(
-      'the project and issue tracker links are declared in the package metadata and the readme',
+      'the issue tracker link is declared in the package metadata and the readme',
       () {
         final root = Directory.current.path;
         expect(
@@ -476,6 +465,25 @@ void main() {
         contains('Authors: Acme Platform Team'),
       );
     });
+    test(
+      'the readme lists xml bodies link objects and mutual tls as not supported',
+      () {
+        final readme = io.File(
+          '${Directory.current.path}/README.md',
+        ).readAsStringSync();
+        final section = readme.substring(
+          readme.indexOf('\n## Not supported\n') + 1,
+        );
+        for (final heading in [
+          '### XML bodies',
+          '### Link Objects',
+          '### Mutual TLS',
+        ]) {
+          expect(section, contains(heading));
+        }
+      },
+    );
+
     test('the README names the environment variable of every credential', () {
       final readme = io.File(
         '${Directory.current.path}/README.md',
@@ -535,28 +543,31 @@ void main() {
         }
       },
     );
-    test('the readme documents the behaviours that most surprise callers', () {
-      final readme = io.File(
-        '${Directory.current.path}/README.md',
-      ).readAsStringSync();
-      for (final heading in [
-        '### Per-call options',
-        '### Errors',
-        '### Credentials',
-        '### Models',
-        '### Operations with several success responses',
-        '### Response compression',
-        '### Logging',
-        '### Versioning',
-        '### Optional and nullable',
-        '### Unknown enum values and discriminators',
-        '### Response headers',
-        '### Streaming',
-        '### Configuration and transport options',
-      ]) {
-        expect(readme, contains(heading));
-      }
-    });
+    test(
+      'the readme has sections for optional and nullable, unknown enum values, response headers and streaming',
+      () {
+        final readme = io.File(
+          '${Directory.current.path}/README.md',
+        ).readAsStringSync();
+        for (final heading in [
+          '### Per-call options',
+          '### Errors',
+          '### Credentials',
+          '### Models',
+          '### Operations with several success responses',
+          '### Response compression',
+          '### Logging',
+          '### Versioning',
+          '### Optional and nullable',
+          '### Unknown enum values and discriminators',
+          '### Response headers',
+          '### Streaming',
+          '### Configuration and transport options',
+        ]) {
+          expect(readme, contains(heading));
+        }
+      },
+    );
   });
 
   group('dev dependencies', () {
@@ -624,11 +635,23 @@ void main() {
       },
     );
 
-    test('the skills guide copies a model with copyWith', () {
+    test('the skills models sample builds or copies a valid model', () {
       final skills = io.File(
         '${Directory.current.path}/SKILLS.md',
       ).readAsStringSync();
       expect(skills, contains('.copyWith('));
+    });
+
+    test('the skills guide says how to cancel a call', () {
+      final skills = io.File(
+        '${Directory.current.path}/SKILLS.md',
+      ).readAsStringSync();
+      final start = skills.indexOf('### Cancellation');
+      expect(start, greaterThanOrEqualTo(0));
+      final end = skills.indexOf('\n### ', start + 1);
+      final section = skills.substring(start, end < 0 ? skills.length : end);
+      expect(section, contains('cancel()'));
+      expect(section, contains('CancelledException'));
     });
 
     test(
@@ -809,7 +832,7 @@ void main() {
     );
 
     test(
-      'the hand written spec directory is compiled, run and linted by the project\'s own build',
+      'the projects own build compiles runs and lints the hand written spec directory',
       () {
         final root = Directory.current.path;
         expect(Directory('$root/test/spec').existsSync(), isTrue);
@@ -823,6 +846,25 @@ void main() {
         final makefile = io.File('$root/Makefile').readAsStringSync();
         expect(makefile, matches(RegExp(r'^\tdart test ', multiLine: true)));
         expect(makefile, matches(RegExp(r'^\tdart analyze ', multiLine: true)));
+      },
+    );
+
+    test(
+      'the makefile test target also runs the hand written spec directory',
+      () {
+        final root = Directory.current.path;
+        final makefile = io.File('$root/Makefile').readAsStringSync();
+        final marker = '\ntest:\n';
+        final afterTest = makefile.contains(marker)
+            ? makefile.substring(makefile.indexOf(marker) + marker.length)
+            : '';
+        final testRecipe = afterTest.split('\n\n').first;
+        expect(
+          testRecipe,
+          contains('dart test'),
+          reason: 'the test target must run dart test, got: $testRecipe',
+        );
+        expect(Directory('$root/test/spec').existsSync(), isTrue);
       },
     );
   });
@@ -872,6 +914,53 @@ void main() {
         const metadata = Metadata(additionalProperties: {'k': 'v'});
         expect(metadata.additionalProperties, equals({'k': 'v'}));
         expect(metadata.additionalProperties['k'], equals('v'));
+      },
+    );
+
+    test(
+      'additional properties are written through the builder and the built object has no setter',
+      () {
+        // A Dart model has no builder: its constructor and copyWith take the entries.
+        const built = Metadata(additionalProperties: {'a': '1'});
+        expect(built.additionalProperties, equals({'a': '1'}));
+        expect(
+          built.copyWith(additionalProperties: {'b': '2'}).additionalProperties,
+          equals({'b': '2'}),
+        );
+
+        expect(
+          () => (built as dynamic).additionalProperties = {'c': '3'},
+          throwsNoSuchMethodError,
+        );
+        built.additionalProperties['c'] = '3';
+        expect(built.additionalProperties, equals({'a': '1'}));
+      },
+    );
+
+    test(
+      'additional properties are added bulk added removed and replaced in a new model',
+      () {
+        const original = Metadata(additionalProperties: {'a': '1'});
+        final added = original.copyWith(
+          additionalProperties: {
+            ...original.additionalProperties,
+            'b': '2',
+            'c': '3',
+          },
+        );
+        expect(
+          added.additionalProperties,
+          equals({'a': '1', 'b': '2', 'c': '3'}),
+        );
+
+        final removed = added.copyWith(
+          additionalProperties: Map.of(added.additionalProperties)..remove('a'),
+        );
+        expect(removed.additionalProperties, equals({'b': '2', 'c': '3'}));
+
+        final replaced = removed.copyWith(additionalProperties: {'c': '4'});
+        expect(replaced.additionalProperties, equals({'c': '4'}));
+        expect(original.additionalProperties, equals({'a': '1'}));
       },
     );
 
@@ -1460,6 +1549,27 @@ void main() {
     });
 
     test(
+      'the dependency audit section of the readme agrees with the makefile',
+      () {
+        final makefile = io.File(
+          '${Directory.current.path}/Makefile',
+        ).readAsStringSync();
+        final readme = io.File(
+          '${Directory.current.path}/README.md',
+        ).readAsStringSync();
+        final start = readme.indexOf('\n### Dependency audit\n');
+        expect(start, greaterThanOrEqualTo(0));
+        final end = readme.indexOf('\n### ', start + 4);
+        final section = end < 0
+            ? readme.substring(start)
+            : readme.substring(start, end);
+        expect(makefile, contains('\naudit:'));
+        expect(makefile, contains('dart pub outdated'));
+        expect(section, contains('dart pub outdated'));
+      },
+    );
+
+    test(
       'the generated model sources are found on disk for documentation checks',
       () {
         final source = io.File(
@@ -1555,16 +1665,21 @@ void main() {
       'the readme and the skills guide name the credential of each security scheme',
       () {
         expect(readmeText(), contains('### Credentials per security scheme'));
+        expect(readmeText(), contains('### Closing the client'));
+        expect(readmeText(), contains('### Cookie parameters'));
         expect(skillsText(), contains('### Credentials per security scheme'));
       },
     );
 
-    test('the skill documents the credential of each security scheme', () {
-      final skills = skillsText();
-      expect(skills, contains('### Credentials per security scheme'));
-      expect(skills, contains('### Cookie parameters'));
-      expect(skills, contains('### Closing the client'));
-    });
+    test(
+      'the skills guide documents the credential of each security scheme',
+      () {
+        final skills = skillsText();
+        expect(skills, contains('### Credentials per security scheme'));
+        expect(skills, contains('### Cookie parameters'));
+        expect(skills, contains('### Closing the client'));
+      },
+    );
 
     test(
       'the skill documents the environment variable of every credential',

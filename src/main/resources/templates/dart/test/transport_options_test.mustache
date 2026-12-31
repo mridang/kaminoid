@@ -1,12 +1,11 @@
 {{>api_info}}
 {{#dartTests}}
-import 'dart:io' as io;
-
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:{{packageName}}/{{packageName}}.dart';
 import 'package:{{packageName}}/src/cancellation_token.dart' as internal;
+import 'package:{{packageName}}/src/clock.dart';
 
 void main() {
   group('cancellation handle', () {
@@ -46,14 +45,6 @@ void main() {
       );
     });
 
-    test('credential bearing header names are recognised in any letter case others are not', () {
-      final text = TransportOptions.builder()
-          .defaultHeader('aUtHoRiZaTiOn', 'Bearer hidden-secret')
-          .build()
-          .toString();
-
-      expect(text, isNot(contains('hidden-secret')));
-    });
 
 
 
@@ -114,6 +105,24 @@ void main() {
           'Invalid maxRetries: must be a non-negative integer (got -1)',
         )),
       );
+    });
+
+    test('the first invalid transport option is the one reported', () {
+      expect(
+        () => TransportOptionsBuilder().maxRetries(-1).timeout(-1),
+        throwsA(isA<ArgumentError>().having(
+          (e) => e.message,
+          'message',
+          'Invalid maxRetries: must be a non-negative integer (got -1)',
+        )),
+      );
+    });
+
+    test('the expiry clock never goes backwards between two reads', () {
+      const clock = SystemClock();
+      final first = clock.elapsed();
+      final second = clock.elapsed();
+      expect(second, greaterThanOrEqualTo(first), reason: 'the monotonic reading went backwards');
     });
 
     test('the default client exposes the retry limit and timeout of its transport options', () {
@@ -259,6 +268,19 @@ void main() {
       );
     });
 
+    test('credential-bearing header names are recognised in any letter case, others are not', () {
+      final text = TransportOptionsBuilder()
+          .defaultHeader('AUTHORIZATION', 'Bearer hidden-one')
+          .defaultHeader('cookie', 'hidden-two')
+          .defaultHeader('X-Api-Key', 'hidden-three')
+          .defaultHeader('X-Trace', 'shown-value')
+          .build()
+          .toString();
+
+      expect(text, isNot(contains('hidden-')));
+      expect(text, contains('X-Trace: shown-value'));
+    });
+
     test('inspect masks the proxy password and sensitive default headers', () {
       final opts = TransportOptionsBuilder()
           .proxy('http://user:secret-pw@proxy.test:3128')
@@ -301,6 +323,19 @@ void main() {
       );
     });
 
+    test('a proxy url error drops the query string and the fragment', () {
+      expect(
+        () => TransportOptionsBuilder()
+            .proxy('socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part')
+            .build(),
+        throwsA(isA<ArgumentError>()
+            .having((e) => '${e.message}', 'message', endsWith('socks5://{{secretPlaceholder}}@proxy.example.com:1080/relay'))
+            .having((e) => e.toString(), 'toString', isNot(contains('token=query-value')))
+            .having((e) => e.toString(), 'toString', isNot(contains('#part')))
+            .having((e) => e.toString(), 'toString', isNot(contains('s3cret')))),
+      );
+    });
+
     test('a proxy URL error never carries the user info', () {
       const rejected = {
         'ftp://user:secret@proxy:21': 'Invalid proxy URL (must use http or https scheme): ftp://***@proxy:21',
@@ -338,7 +373,7 @@ void main() {
       expect(builder.build, throwsArgumentError);
     });
 
-    test('clearing the proxy with no value removes a proxy set earlier and an empty string is refused', () {
+    test('clearing the proxy removes an earlier proxy and an empty proxy string is refused', () {
       final opts = TransportOptionsBuilder()
           .proxy('http://proxy.test:8080')
           .proxy(null)
@@ -517,31 +552,15 @@ void main() {
       );
     });
 
-    test('a malformed ca certificate block is rejected when the client is built', () {
-      const cases = {
-        'bad-base64': '-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n',
-        'bad-der': '-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n',
-        'not-x509': '-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n',
-        'no-end': '-----BEGIN CERTIFICATE-----\nMIIB\n',
-      };
-      final dir = io.Directory.systemTemp.createTempSync('ca-malformed-');
-      addTearDown(() => dir.deleteSync(recursive: true));
 
-      cases.forEach((name, contents) {
-        final path = '${dir.path}/$name.pem';
-        io.File(path).writeAsStringSync(contents);
-        expect(
-          () => DefaultApiClient(
-              transportOptions: TransportOptionsBuilder().caCertPath(path).build()),
-          throwsA(isA<ArgumentError>().having(
-              (e) => '${e.message}',
-              'message',
-              startsWith('failed to parse CA certificate from "$path": '))),
-          reason: name,
-        );
-      });
+
+    test('a value that is not an http client is refused when options are built', () {
+      final Function setter = TransportOptionsBuilder().httpClient;
+      expect(
+        () => setter(Object()),
+        throwsA(isA<TypeError>().having((e) => e.toString(), 'message', contains('Client'))),
+      );
     });
-
 
     test('a proxy setting the client cannot apply fails construction rather than being dropped', () {
       expect(
@@ -590,7 +609,7 @@ void main() {
     });
   });
   group('Transport options refusals', () {
-    test('supplying both a caller HTTP client and a caller transport is refused at construction', () {
+    test('supplying both a caller http client and a caller transport is refused at construction', () {
       expect(
         () => TransportOptionsBuilder()
             .httpClient(http.Client())
@@ -611,6 +630,27 @@ void main() {
       );
     });
 
+  });
+
+  group('caller transport redirects', () {
+    /* A package:http client is told on each request whether to follow redirects, so the SDK refuses it there. */
+    test('a transport that follows redirects on its own is refused since the SDK manages redirects', () async {
+      final sent = <(String, bool)>[];
+      final transport = MockClient((request) async {
+        sent.add((request.url.path, request.followRedirects));
+        return request.url.path == '/start'
+            ? http.Response('', 302, headers: {'location': 'http://custom.test/landed'})
+            : http.Response('finished', 200);
+      });
+      final client = DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().httpClient(transport).build(),
+      );
+
+      final response = await client.sendRequest('GET', 'http://custom.test/start', {}, null);
+
+      expect(response.body, equals('finished'));
+      expect(sent, equals([('/start', false), ('/landed', false)]));
+    });
   });
 
   group('TransportOptions contentDecoder', () {

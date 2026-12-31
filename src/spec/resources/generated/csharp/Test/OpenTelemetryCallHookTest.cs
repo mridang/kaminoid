@@ -144,9 +144,9 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(
-        DisplayName = "a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset"
+        DisplayName = "a 2xx response sets method url server and status attributes with span status unset"
     )]
-    public void A2xxResponseSetsTheMethodUrlTemplateServerAddressAndStatusCodeOnTheSpanAndLeavesTheSpanStatusUnset()
+    public void A2xxResponseSetsMethodUrlServerAndStatusAttributesWithSpanStatusUnset()
     {
         using var hook = new OpenTelemetryCallHook();
 
@@ -162,9 +162,7 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
         Assert.Equal(ActivityStatusCode.Unset, span.Status);
     }
 
-    [Theory(
-        DisplayName = "a 4xx or 5xx response sets the error type to the status code and marks the span as an error"
-    )]
+    [Theory(DisplayName = "a 4xx or 5xx status becomes the error type and marks the span failed")]
     [InlineData(404)]
     [InlineData(503)]
     public void A4xxOr5xxResponseSetsTheErrorTypeToTheStatusCodeAndMarksTheSpanAsAnError(int status)
@@ -385,6 +383,26 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
         Assert.Equal(1.5, (double)duration.Value);
     }
 
+    [Fact(DisplayName = "metric instruments carry a name and a unit but no description")]
+    public void MetricInstrumentsCarryANameAndAUnitButNoDescription()
+    {
+        using var hook = new OpenTelemetryCallHook();
+
+        Run(hook, new CallOutcome(503, NoHeaders, new ApiException("status"), TimeSpan.Zero));
+
+        Assert.Null(Assert.Single(_stopped).StatusDescription);
+        Assert.Equal(2, _measurements.Count);
+        Assert.All(
+            _measurements,
+            m =>
+            {
+                Assert.False(string.IsNullOrEmpty(m.Name));
+                Assert.False(string.IsNullOrEmpty(m.Unit));
+                Assert.Null(m.Description);
+            }
+        );
+    }
+
     [Fact(
         DisplayName = "the instrumentation scope is named after the published package and carries the SDK version"
     )]
@@ -437,7 +455,7 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(
-        DisplayName = "a propagator handed to the adapter writes the trace headers instead of the global one"
+        DisplayName = "a propagator handed to the adapter writes trace headers instead of the global one"
     )]
     public void APropagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfTheGlobalOne()
     {
@@ -455,8 +473,10 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
         );
     }
 
-    [Fact(DisplayName = "the trace headers are written through the globally installed propagator")]
-    public void TheTraceHeadersAreWrittenThroughTheGloballyInstalledPropagator()
+    [Fact(
+        DisplayName = "the adapter writes trace headers through the globally installed propagator"
+    )]
+    public void TheAdapterWritesTraceHeadersThroughTheGloballyInstalledPropagator()
     {
         DistributedContextPropagator previous = DistributedContextPropagator.Current;
         DistributedContextPropagator.Current = new MarkerPropagator();

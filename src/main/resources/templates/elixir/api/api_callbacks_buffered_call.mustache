@@ -1,14 +1,26 @@
 
+{{#vendorExtensions.ex.deprecatedAttributeLines}}
+  @doc deprecated: "{{{vendorExtensions.decided.opDeprecationLiteral}}}"
+{{/vendorExtensions.ex.deprecatedAttributeLines}}
   @callback {{operationId}}({{moduleName}}.Api.{{classname}}.t(){{{vendorExtensions.elixirText.argTypes}}}, keyword()) ::
           {:ok, {{{vendorExtensions.ex.returnSpec}}}} | {:error, Exception.t()}
 
+{{#vendorExtensions.ex.deprecatedAttributeLines}}
+  @doc deprecated: "{{{vendorExtensions.decided.opDeprecationLiteral}}}"
+{{/vendorExtensions.ex.deprecatedAttributeLines}}
   @callback {{vendorExtensions.ex.bangName}}({{moduleName}}.Api.{{classname}}.t(){{{vendorExtensions.elixirText.argTypes}}}, keyword()) ::
           {{{vendorExtensions.ex.returnSpec}}}
 
+{{#vendorExtensions.ex.deprecatedAttributeLines}}
+  @doc deprecated: "{{{vendorExtensions.decided.opDeprecationLiteral}}}"
+{{/vendorExtensions.ex.deprecatedAttributeLines}}
   @callback {{vendorExtensions.op.httpInfoName}}({{moduleName}}.Api.{{classname}}.t(){{{vendorExtensions.elixirText.argTypes}}}, keyword()) ::
           {:ok, {{moduleName}}.ApiResult.t()} | {:error, Exception.t()}
 {{#vendorExtensions.ex.when.opHasPagesMethod}}
 
+{{#vendorExtensions.ex.deprecatedAttributeLines}}
+  @doc deprecated: "{{{vendorExtensions.decided.opDeprecationLiteral}}}"
+{{/vendorExtensions.ex.deprecatedAttributeLines}}
   @callback {{vendorExtensions.op.pagesMethodName}}({{moduleName}}.Api.{{classname}}.t(){{{vendorExtensions.elixirText.argTypes}}}, keyword()) ::
           {{moduleName}}.Paginator.t()
 {{/vendorExtensions.ex.when.opHasPagesMethod}}

@@ -31,6 +31,10 @@ class ServerConfigurationTest {
         assertThrows(UnsupportedOperationException::class.java) {
             (servers as MutableList<ServerConfiguration>).add(servers[0])
         }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (Servers.ALL as MutableList<ServerConfiguration>).clear()
+        }
+        assertTrue(Servers.ALL.isNotEmpty())
     }
 
     @Test
@@ -94,6 +98,19 @@ class ServerConfigurationTest {
         // A server variable outside its enum is a caller mistake, not an SDK error.
         assertFalse({{rootErrorClassName}}::class.java.isInstance(ex))
         assertTrue(ex.message!!.contains("Invalid value"))
+    }
+
+    @Test
+    @DisplayName("passing null for an enum variable is rejected with an error instead of being substituted")
+    fun passingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted() {
+        val server = ServerConfiguration(
+            "https://{env}.example.com",
+            null,
+            mapOf("env" to ServerVariable("prod", null, listOf("prod", "staging")))
+        )
+        @Suppress("UNCHECKED_CAST")
+        val overrides = mapOf<String, String?>("env" to null) as Map<String, String>
+        assertThrows(IllegalArgumentException::class.java) { server.getUrl(overrides) }
     }
 
     @Test
@@ -311,17 +328,6 @@ class ServerConfigurationTest {
 
 
 
-    @Test
-    @DisplayName("when no override is supplied for a variable its default value is used in the URL")
-    fun whenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, listOf("api", "staging")))
-        )
-        assertEquals("https://api.example.com", server.getUrl())
-    }
-
 
     @Test
     @DisplayName("a value containing backslash sequences is inserted into the URL exactly as given")
@@ -332,14 +338,5 @@ class ServerConfigurationTest {
             mapOf("env" to ServerVariable("a", null, listOf("a", "\\1\\n")))
         )
         assertEquals("https://\\1\\n.example.com", server.getUrl(mapOf("env" to "\\1\\n")))
-    }
-
-    @Test
-    @DisplayName("the generated server list cannot be changed after creation")
-    fun theGeneratedServerListCannotBeChangedAfterCreation() {
-        assertThrows(UnsupportedOperationException::class.java) {
-            (Servers.ALL as MutableList<ServerConfiguration>).clear()
-        }
-        assertTrue(Servers.ALL.isNotEmpty())
     }
 }

@@ -150,12 +150,32 @@ test('a per call options object carries the call settings and no authenticator',
     expect((new \ReflectionClass($options))->hasProperty('auth'))->toBeFalse();
 });
 
-test('an invalid per call timeout retry count or header set is refused with an argument error', function (): void {
+test('when the same per call option is given more than once the last one given takes effect', function (): void {
+    $first = ['timeout' => 1000];
+    $options = new GetInventoryOptions(...[...$first, 'timeout' => 2500]);
+
+    expect($options->timeout)->toBe(2500);
+});
+
+test('an invalid per call timeout retry count or header set raises an argument error', function (): void {
     expect(fn () => new GetInventoryOptions(timeout: 0))
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid timeout: must be a positive number of milliseconds (got 0)');
     expect(fn () => new GetInventoryOptions(maxRetries: -1))
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries: must be a non-negative integer (got -1)');
+    foreach ([0, -5] as $timeout) {
+        expect(fn () => new \PetstoreClient\RequestOptions(timeout: $timeout))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, "Invalid timeout: must be a positive number of milliseconds (got $timeout)");
+    }
+    expect(fn () => new \PetstoreClient\RequestOptions(maxRetries: -1))
+        ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries: must be a non-negative integer (got -1)');
+});
+
+test('a map operation that receives a bare JSON null body raises an API error', function (): void {
+    $api = newStoreApiForMock(200, 'application/json', 'null');
+
+    expect(fn (): mixed => $api->getInventory())->toThrow(\PetstoreClient\Errors\ApiException::class);
 });
 
 // -- Integration tests via Chasm --
@@ -322,7 +342,7 @@ test('placing an order that fails with a server error raises the server error', 
     expect(fn () => $api->placeOrder($order))->toThrow(ServerException::class);
 });
 
-test('a null required argument is refused by name before the request is sent', function (): void {
+test('a null required argument raises an argument error naming it and sends nothing', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     expect(fn (): mixed => callUnchecked($api, 'createAccount', null))
@@ -424,6 +444,12 @@ test('a content query parameter that cannot be serialized raises a serialization
     expect(fn () => $api->searchStore(new \PetstoreClient\Api\Options\SearchStoreOptions(q: $photo)))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
     expect($client->capturedUrl)->toBe('');
+
+    // A self referencing array has no wire form and is refused by the serializer too.
+    $cyclic = [];
+    $cyclic['self'] = &$cyclic;
+    expect(fn () => \PetstoreClient\ObjectSerializer::serialize($cyclic))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 });
 
 test('a malformed 2xx JSON body propagates the deserialization error', function (): void {
@@ -555,6 +581,10 @@ test('test get order by tracking id puts the lowercase uuid in the path', functi
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($captured->url)->toStartWith('http://api.invalid/store/order/by-tracking/123e4567-e89b-12d3-a456-426614174000?');
+
+    // An uppercase uuid is written in lowercase wherever the serializer reads it.
+    $uuid = \PetstoreClient\ObjectSerializer::parseUuid('0F8FAD5B-D9CB-469F-A165-70867728950E');
+    expect($uuid->toRfc4122())->toBe('0f8fad5b-d9cb-469f-a165-70867728950e');
 });
 
 test('getOrderByTrackingId rejects a malformed uuid before sending a request', function (): void {
@@ -649,12 +679,6 @@ test('get tree decodes the self recursive model', function (): void {
     expect($tree->child?->child)->toBeNull();
 });
 
-test('an operation with no parameters is called without any argument', function (): void {
-    $api = newStoreApiForMock(200, 'application/json', '{"available":1}');
-
-    expect($api->getInventory())->toBeInstanceOf(\Ds\Map::class);
-});
-
 test('a success response with an empty body returns no data for any success status', function (): void {
     $api = newStoreApiForMock(201, 'application/json', '');
 
@@ -669,6 +693,10 @@ test('an API group can be constructed with no arguments', function (): void {
 });
 
 test('an operation with no parameters can be called with no argument and returns its result', function (): void {
+    $inventory = newStoreApiForMock(200, 'application/json', '{"available":1}');
+
+    expect($inventory->getInventory())->toBeInstanceOf(\Ds\Map::class);
+
     $api = newStoreApiForMock(200, 'application/json', '{"retries":9}');
 
     expect($api->getDefaults()->retries)->toBe(9);
@@ -979,7 +1007,7 @@ test('the shouldRetry of the per call options decides for that call only', funct
     expect(count($log))->toBe(4);
 });
 
-test('a call with a null body and an order still sends the json body', function (): void {
+test('a call with an order sends the order as a json body', function (): void {
     /** @var \ArrayObject<string, mixed> $captured */
     $captured = new \ArrayObject(['body' => null, 'headers' => []]);
 

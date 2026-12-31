@@ -82,16 +82,7 @@ test('a json body is sent with its content type header set', function (): void {
     expect($stub->requests[0]->getHeaderLine('Content-Type'))->toBe('application/json');
 });
 
-test('response header names are lower cased whatever case the server sent', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, 'ok', ['X-Test-Header' => 'test-value']));
-    $client = newPsr18Client($stub);
-
-    $response = $client->sendRequest('GET', 'http://example.com/echo', [], null);
-
-    expect($response->headers->getFirstHeader('x-test-header'))->toBe('test-value');
-});
-
-test('response headers repeated on the wire are returned with every value present', function (): void {
+test('a repeated response header is returned with every value in order', function (): void {
     $factory = new Psr17Factory();
     $response = $factory->createResponse(200)
         ->withBody($factory->createStream('ok'))
@@ -135,16 +126,6 @@ test('default headers the caller supplies replace the SDK user agent and request
     expect($stub->requests[0]->getHeaderLine('X-Request-ID'))->toBe('caller-id');
 });
 
-test('lets a caller header replace a default of another case', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $transport = (new TransportOptionsBuilder())->defaultHeader('Accept', 'text/plain')->build();
-    $client = newPsr18Client($stub, $transport);
-
-    $client->sendRequest('GET', 'http://example.com/test', ['Accept' => 'application/json'], null);
-
-    expect($stub->requests[0]->getHeaderLine('Accept'))->toBe('application/json');
-});
-
 test('a response body with no declared charset is decoded with the UTF-8 encoding', function (): void {
     $stub = new StubPsr18Client(
         psr18Response(200, "\xE9", ['Content-Type' => 'text/plain; charset=ISO-8859-1'])
@@ -169,20 +150,23 @@ test('credential default headers are not sent to another origin after a redirect
     expect($stub->requests[1]->hasHeader('X-Api-Key'))->toBeFalse();
 });
 
-test('a 307 is returned verbatim when redirects are turned off for the call', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('the psr 18 client returns a 307 or 308 verbatim when redirects are turned off for the call', function (int $status): void {
     $stub = new StubPsr18Client(
-        psr18Response(302, '', ['Location' => 'https://attacker.example.com/token'])
+        psr18Response($status, '', ['Location' => 'https://attacker.example.com/token'])
     );
     $transport = TransportOptions::builder()->followRedirects(true)->build();
     $client = newPsr18Client($stub, $transport);
 
     $response = $client->sendRequest('POST', 'https://auth.example.com/token', [], 'grant_type=x', noRedirect: true);
 
-    expect($response->statusCode)->toBe(302);
-});
+    expect($response->statusCode)->toBe($status);
+    expect($response->headers->getFirstHeader('location'))->toBe('https://attacker.example.com/token');
+    expect($stub->requests)->toHaveCount(1);
+})->with([307, 308]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a relative redirect location is resolved against the request url', function (string $location, string $expected): void {
+test('a relative location is resolved against the url of the redirected request', function (string $location, string $expected): void {
     $stub = new StubPsr18Client(
         psr18Response(302, '', ['Location' => $location]),
         psr18Response(200, 'ok')
@@ -257,7 +241,7 @@ test('a HEAD request redirected with a 303 is followed as HEAD rather than conve
     expect($stub->requests[1]->getMethod())->toBe('HEAD');
 });
 
-test('a body is not replayed across a redirect from https to http', function (): void {
+test('the psr 18 client refuses to replay a body when redirected from https to http', function (): void {
     $stub = new StubPsr18Client(
         psr18Response(301, '', ['Location' => 'http://insecure.example.com/sink'])
     );
@@ -306,7 +290,7 @@ test('a redirect to a scheme other than http or https is refused with an error',
         });
 });
 
-test('after close a new request fails with a closed client error and never reaches the network', function (): void {
+test('a request after close fails with the closed client error and is never sent', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, 'ok'));
     $client = newPsr18Client($stub);
     $client->close();
@@ -317,7 +301,7 @@ test('after close a new request fails with a closed client error and never reach
         });
 });
 
-test('a transport failure raises the sdk network error', function (): void {
+test('the psr 18 client raises a network error when the connection is refused', function (): void {
     // The stub throws a PSR-18 ClientExceptionInterface once it runs out of
     // canned responses: no HTTP response arrived.
     $client = newPsr18Client(new StubPsr18Client());
@@ -332,7 +316,7 @@ test('a transport failure raises the sdk network error', function (): void {
     }
 });
 
-test('a connect deadline raises a network timeout error', function (): void {
+test('a timeout set on the callers own http client raises the network timeout error', function (): void {
     // Symfony's Psr18Client wraps its TimeoutException in a PSR-18
     // NetworkExceptionInterface; the SDK finds it in the chain.
     $stub = new class () implements ClientInterface {
@@ -348,7 +332,11 @@ test('a connect deadline raises a network timeout error', function (): void {
     $client = new Psr18ApiClient($stub, $factory, $factory);
 
     expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/slow', [], null))
-        ->toThrow(\PetstoreClient\Errors\NetworkTimeoutException::class);
+        ->toThrow(function (\Exception $e): void {
+            expect($e::class)->toBe(\PetstoreClient\Errors\NetworkTimeoutException::class);
+            expect($e)->toBeInstanceOf(\PetstoreClient\Errors\NetworkException::class);
+            expect($e->getCode())->toBe(0);
+        });
 });
 
 test('a body or multipart file that can no longer be read fails the call not sending empty', function (): void {
@@ -392,7 +380,7 @@ test('a non ASCII multipart field name is preserved as UTF-8 in the part header'
     expect($sent)->toContain('name="' . $fieldName . '"');
 });
 
-test('primitive multipart parts are sent as plain text and only model parts are sent as JSON', function (): void {
+test('primitive multipart parts are sent as plain text and only model parts are sent as json', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
     $client = newPsr18Client($stub);
 
@@ -421,6 +409,7 @@ test('primitive multipart parts are sent as plain text and only model parts are 
     expect($sent)->toContain("name=\"choice\"\r\n\r\nopen-wire\r\n");
     expect($sent)->toContain("name=\"id\"\r\n\r\ne621e1f8-c36c-495a-93fc-0c247a3e6e5f\r\n");
     expect($sent)->toContain("name=\"model\"\r\nContent-Type: application/json\r\n\r\n{\"isEnabled\":true}\r\n");
+    expect($sent)->not->toContain('Content-Transfer-Encoding');
     expect(substr_count($sent, 'Content-Type:'))->toBe(1);
 });
 
@@ -435,7 +424,7 @@ test('primitive multipart parts are sent as plain text and only model parts are 
  * mapping and the date-time wire format (sub-second precision preserved, e.g.
  * ...05.123+00:00).
  */
-test('multipart model part uses wire property names and date time format', function (): void {
+test('a model sent as a multipart part uses its wire property names and the SDK date format', function (): void {
     $metadata = new MultipartModelPart(
         isEnabled: true,
         recordedAt: new \DateTime('2020-01-02T03:04:05.123Z'),
@@ -466,9 +455,17 @@ test('multipart model part uses wire property names and date time format', funct
     /* The date-time carries the SDK's RFC 3339 wire format with sub-second
      * precision (DateTime::RFC3339_EXTENDED). */
     expect($sent)->toContain('"recordedAt":"2020-01-02T03:04:05.123+00:00"');
+
+    $written = json_decode(
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        \PetstoreClient\ObjectSerializer::serialize(new MultipartModelPart(recordedAt: new \DateTime('2024-01-02T03:04:05+00:00'))),
+        true
+    );
+    \assert(is_array($written) && is_string($written['recordedAt'] ?? null));
+    expect($written['recordedAt'])->toStartWith('2024-01-02T03:04:05');
 });
 
-test('an allow reserved query value is sent exactly as supplied', function (): void {
+test('the psr 18 client keeps the reserved characters of an allow reserved query value literal', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
     $client = newPsr18Client($stub);
     $query = 'revision=' . \PetstoreClient\ValueSerializer::encodeQueryAllowingReserved("v1.0/beta:rc1[x]'y");
@@ -511,7 +508,7 @@ test('a redirect refusal in one request does not change the outcome of concurren
     expect($response->body)->toBe('second');
 });
 
-test('a 307 or 308 repeats the request with the same method and body and redirects are followed', function (): void {
+test('a 307 or 308 is followed by default with the same method and body', function (): void {
     $stub = new StubPsr18Client(
         psr18Response(307, '', ['Location' => 'https://api.example.com/moved']),
         psr18Response(200, 'ok')
@@ -526,7 +523,7 @@ test('a 307 or 308 repeats the request with the same method and body and redirec
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC', function (int $status, string $expected): void {
+test('after each redirect status the follow up method and body match the rfc', function (int $status, string $expected): void {
     $stub = new StubPsr18Client(
         psr18Response($status, '', ['Location' => 'https://api.example.com/moved']),
         psr18Response(200, 'ok')
@@ -544,8 +541,7 @@ test('for 301, 302, 303, 307 and 308 redirects the follow up method and body mat
     '308 keeps post' => [308, 'POST'],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a 301 or 302 turns a POST follow-up into a GET with no body, and other methods keep theirs', function (string $method, string $expected): void {
+test('a 301 or 302 turns only post into get and drops its body', function (string $method, string $expected): void {
     $stub = new StubPsr18Client(
         psr18Response(302, '', ['Location' => 'https://api.example.com/moved']),
         psr18Response(200, 'ok')

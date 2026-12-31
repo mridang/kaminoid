@@ -103,6 +103,15 @@ var (
 // decimalValueType is the reflect type of a decimal.Decimal.
 var decimalValueType = reflect.TypeOf(decimal.Decimal{})
 
+// unwritableInteger is an integer above the signed 64 bit range, the widest an
+// integer schema has. Writing it fails, as in the other SDKs.
+type unwritableInteger uint64
+
+// MarshalJSON refuses the integer.
+func (n unwritableInteger) MarshalJSON() ([]byte, error) {
+	return nil, fmt.Errorf("integer %d is above the signed 64 bit range", uint64(n))
+}
+
 func convertWireScalars(rv reflect.Value) (any, bool) {
 	if !rv.IsValid() {
 		return nil, false
@@ -120,6 +129,11 @@ func convertWireScalars(rv reflect.Value) (any, bool) {
 		return nil, false
 	}
 	switch rv.Kind() {
+	case reflect.Uint, reflect.Uint64, reflect.Uintptr:
+		if rv.Uint() > math.MaxInt64 {
+			return unwritableInteger(rv.Uint()), true
+		}
+		return nil, false
 	case reflect.Interface, reflect.Pointer:
 		if rv.IsNil() {
 			return nil, false

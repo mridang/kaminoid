@@ -444,7 +444,7 @@ void main() {
       }
     });
 
-    test('a 503 on the second page is retried under the retry rules and iteration continues', () async {
+    test('a 503 on the second page is retried and iteration continues', () async {
       final server = await _PagedServer.start((request, number) => number == 2
           ? _Reply.status(503)
           : _Reply.ok(_catalogBody(number == 1 ? 0 : 1, 1, 2)));

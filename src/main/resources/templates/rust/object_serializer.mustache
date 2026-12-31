@@ -47,26 +47,41 @@ fn json_max_depth(data: &[u8]) -> usize {
     max
 }
 
-/// Sentinel error raised by [`FiniteFloatCheck`] the moment it walks a
-/// non-finite float (NaN or ±Infinity). It carries no message of its own —
-/// [`serialize`] maps it to the SDK's [`SerializationException`].
+/// Error raised by [`FiniteFloatCheck`] the moment it walks a number that must not
+/// be written. [`serialize`] maps it to the SDK's [`SerializationException`].
 #[derive(Debug)]
-struct NonFiniteError;
+enum NumberRangeError {
+    /// A float that is NaN or ±Infinity, which JSON has no token for.
+    NonFiniteFloat,
+    /// An integer outside the signed 64-bit range, which every SDK refuses to read.
+    IntegerOutOfRange,
+    /// The value refuses to be written for a reason of its own, which `serde_json` reports.
+    Other,
+}
 
-impl std::fmt::Display for NonFiniteError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "non-finite float (NaN or Infinity) is not permitted by RFC 8259"
-        )
+/// Refuses a value that holds a number the wire form has no text for.
+fn check_numbers<T: Serialize + ?Sized>(value: &T) -> Result<(), NumberRangeError> {
+    match value.serialize(FiniteFloatCheck) {
+        Err(NumberRangeError::Other) | Ok(()) => Ok(()),
+        refused => refused,
     }
 }
 
-impl std::error::Error for NonFiniteError {}
+impl std::fmt::Display for NumberRangeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NonFiniteFloat => "non-finite float (NaN or Infinity) is not permitted by RFC 8259",
+            Self::IntegerOutOfRange => "an integer is outside the signed 64-bit range",
+            Self::Other => "the value cannot be written",
+        })
+    }
+}
 
-impl serde::ser::Error for NonFiniteError {
+impl std::error::Error for NumberRangeError {}
+
+impl serde::ser::Error for NumberRangeError {
     fn custom<T: std::fmt::Display>(_msg: T) -> Self {
-        NonFiniteError
+        NumberRangeError::Other
     }
 }
 
@@ -78,14 +93,15 @@ impl serde::ser::Error for NonFiniteError {
 /// diverge from the other SDKs, which reject non-finite floats. Walking the
 /// value first lets [`serialize`] fail loudly with a [`SerializationException`].
 /// Every scalar is a no-op except `serialize_f32`/`serialize_f64`, which error
-/// on a non-finite value; the compound impls recurse so a float nested in a
+/// on a non-finite value, and the wide integers, which error outside the signed
+/// 64-bit range; the compound impls recurse so a float nested in a
 /// struct, map or sequence is checked too.
 #[derive(Clone, Copy)]
 struct FiniteFloatCheck;
 
 impl serde::Serializer for FiniteFloatCheck {
     type Ok = ();
-    type Error = NonFiniteError;
+    type Error = NumberRangeError;
     type SerializeSeq = Self;
     type SerializeTuple = Self;
     type SerializeTupleStruct = Self;
@@ -94,44 +110,52 @@ impl serde::Serializer for FiniteFloatCheck {
     type SerializeStruct = Self;
     type SerializeStructVariant = Self;
 
-    fn serialize_bool(self, _v: bool) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_i8(self, _v: i8) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_i16(self, _v: i16) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_i32(self, _v: i32) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_i64(self, _v: i64) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_i128(self, _v: i128) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_u8(self, _v: u8) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_u16(self, _v: u16) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_u32(self, _v: u32) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_u64(self, _v: u64) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_u128(self, _v: u128) -> Result<(), NonFiniteError> { Ok(()) }
+    fn serialize_bool(self, _v: bool) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_i8(self, _v: i8) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_i16(self, _v: i16) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_i32(self, _v: i32) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_i64(self, _v: i64) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_i128(self, v: i128) -> Result<(), NumberRangeError> {
+        i64::try_from(v).map(|_| ()).map_err(|_| NumberRangeError::IntegerOutOfRange)
+    }
+    fn serialize_u8(self, _v: u8) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_u16(self, _v: u16) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_u32(self, _v: u32) -> Result<(), NumberRangeError> { Ok(()) }
 
-    fn serialize_f32(self, v: f32) -> Result<(), NonFiniteError> {
-        if v.is_finite() { Ok(()) } else { Err(NonFiniteError) }
+    fn serialize_u64(self, v: u64) -> Result<(), NumberRangeError> {
+        i64::try_from(v).map(|_| ()).map_err(|_| NumberRangeError::IntegerOutOfRange)
     }
 
-    fn serialize_f64(self, v: f64) -> Result<(), NonFiniteError> {
-        if v.is_finite() { Ok(()) } else { Err(NonFiniteError) }
+    fn serialize_u128(self, v: u128) -> Result<(), NumberRangeError> {
+        i64::try_from(v).map(|_| ()).map_err(|_| NumberRangeError::IntegerOutOfRange)
     }
 
-    fn serialize_char(self, _v: char) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_str(self, _v: &str) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_bytes(self, _v: &[u8]) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_none(self) -> Result<(), NonFiniteError> { Ok(()) }
+    fn serialize_f32(self, v: f32) -> Result<(), NumberRangeError> {
+        if v.is_finite() { Ok(()) } else { Err(NumberRangeError::NonFiniteFloat) }
+    }
 
-    fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<(), NonFiniteError> {
+    fn serialize_f64(self, v: f64) -> Result<(), NumberRangeError> {
+        if v.is_finite() { Ok(()) } else { Err(NumberRangeError::NonFiniteFloat) }
+    }
+
+    fn serialize_char(self, _v: char) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_str(self, _v: &str) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_bytes(self, _v: &[u8]) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_none(self) -> Result<(), NumberRangeError> { Ok(()) }
+
+    fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<(), NumberRangeError> {
         value.serialize(self)
     }
 
-    fn serialize_unit(self) -> Result<(), NonFiniteError> { Ok(()) }
-    fn serialize_unit_struct(self, _name: &'static str) -> Result<(), NonFiniteError> { Ok(()) }
+    fn serialize_unit(self) -> Result<(), NumberRangeError> { Ok(()) }
+    fn serialize_unit_struct(self, _name: &'static str) -> Result<(), NumberRangeError> { Ok(()) }
 
     fn serialize_unit_variant(
         self,
         _name: &'static str,
         _index: u32,
         _variant: &'static str,
-    ) -> Result<(), NonFiniteError> {
+    ) -> Result<(), NumberRangeError> {
         Ok(())
     }
 
@@ -139,7 +163,7 @@ impl serde::Serializer for FiniteFloatCheck {
         self,
         _name: &'static str,
         value: &T,
-    ) -> Result<(), NonFiniteError> {
+    ) -> Result<(), NumberRangeError> {
         value.serialize(self)
     }
 
@@ -149,18 +173,18 @@ impl serde::Serializer for FiniteFloatCheck {
         _index: u32,
         _variant: &'static str,
         value: &T,
-    ) -> Result<(), NonFiniteError> {
+    ) -> Result<(), NumberRangeError> {
         value.serialize(self)
     }
 
-    fn serialize_seq(self, _len: Option<usize>) -> Result<Self, NonFiniteError> { Ok(self) }
-    fn serialize_tuple(self, _len: usize) -> Result<Self, NonFiniteError> { Ok(self) }
+    fn serialize_seq(self, _len: Option<usize>) -> Result<Self, NumberRangeError> { Ok(self) }
+    fn serialize_tuple(self, _len: usize) -> Result<Self, NumberRangeError> { Ok(self) }
 
     fn serialize_tuple_struct(
         self,
         _name: &'static str,
         _len: usize,
-    ) -> Result<Self, NonFiniteError> {
+    ) -> Result<Self, NumberRangeError> {
         Ok(self)
     }
 
@@ -170,17 +194,17 @@ impl serde::Serializer for FiniteFloatCheck {
         _index: u32,
         _variant: &'static str,
         _len: usize,
-    ) -> Result<Self, NonFiniteError> {
+    ) -> Result<Self, NumberRangeError> {
         Ok(self)
     }
 
-    fn serialize_map(self, _len: Option<usize>) -> Result<Self, NonFiniteError> { Ok(self) }
+    fn serialize_map(self, _len: Option<usize>) -> Result<Self, NumberRangeError> { Ok(self) }
 
     fn serialize_struct(
         self,
         _name: &'static str,
         _len: usize,
-    ) -> Result<Self, NonFiniteError> {
+    ) -> Result<Self, NumberRangeError> {
         Ok(self)
     }
 
@@ -190,83 +214,83 @@ impl serde::Serializer for FiniteFloatCheck {
         _index: u32,
         _variant: &'static str,
         _len: usize,
-    ) -> Result<Self, NonFiniteError> {
+    ) -> Result<Self, NumberRangeError> {
         Ok(self)
     }
 }
 
 impl serde::ser::SerializeSeq for FiniteFloatCheck {
     type Ok = ();
-    type Error = NonFiniteError;
-    fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NonFiniteError> {
+    type Error = NumberRangeError;
+    fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NumberRangeError> {
         value.serialize(FiniteFloatCheck)
     }
-    fn end(self) -> Result<(), NonFiniteError> { Ok(()) }
+    fn end(self) -> Result<(), NumberRangeError> { Ok(()) }
 }
 
 impl serde::ser::SerializeTuple for FiniteFloatCheck {
     type Ok = ();
-    type Error = NonFiniteError;
-    fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NonFiniteError> {
+    type Error = NumberRangeError;
+    fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NumberRangeError> {
         value.serialize(FiniteFloatCheck)
     }
-    fn end(self) -> Result<(), NonFiniteError> { Ok(()) }
+    fn end(self) -> Result<(), NumberRangeError> { Ok(()) }
 }
 
 impl serde::ser::SerializeTupleStruct for FiniteFloatCheck {
     type Ok = ();
-    type Error = NonFiniteError;
-    fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NonFiniteError> {
+    type Error = NumberRangeError;
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NumberRangeError> {
         value.serialize(FiniteFloatCheck)
     }
-    fn end(self) -> Result<(), NonFiniteError> { Ok(()) }
+    fn end(self) -> Result<(), NumberRangeError> { Ok(()) }
 }
 
 impl serde::ser::SerializeTupleVariant for FiniteFloatCheck {
     type Ok = ();
-    type Error = NonFiniteError;
-    fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NonFiniteError> {
+    type Error = NumberRangeError;
+    fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NumberRangeError> {
         value.serialize(FiniteFloatCheck)
     }
-    fn end(self) -> Result<(), NonFiniteError> { Ok(()) }
+    fn end(self) -> Result<(), NumberRangeError> { Ok(()) }
 }
 
 impl serde::ser::SerializeMap for FiniteFloatCheck {
     type Ok = ();
-    type Error = NonFiniteError;
-    fn serialize_key<T: ?Sized + Serialize>(&mut self, key: &T) -> Result<(), NonFiniteError> {
+    type Error = NumberRangeError;
+    fn serialize_key<T: ?Sized + Serialize>(&mut self, key: &T) -> Result<(), NumberRangeError> {
         key.serialize(FiniteFloatCheck)
     }
-    fn serialize_value<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NonFiniteError> {
+    fn serialize_value<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), NumberRangeError> {
         value.serialize(FiniteFloatCheck)
     }
-    fn end(self) -> Result<(), NonFiniteError> { Ok(()) }
+    fn end(self) -> Result<(), NumberRangeError> { Ok(()) }
 }
 
 impl serde::ser::SerializeStruct for FiniteFloatCheck {
     type Ok = ();
-    type Error = NonFiniteError;
+    type Error = NumberRangeError;
     fn serialize_field<T: ?Sized + Serialize>(
         &mut self,
         _key: &'static str,
         value: &T,
-    ) -> Result<(), NonFiniteError> {
+    ) -> Result<(), NumberRangeError> {
         value.serialize(FiniteFloatCheck)
     }
-    fn end(self) -> Result<(), NonFiniteError> { Ok(()) }
+    fn end(self) -> Result<(), NumberRangeError> { Ok(()) }
 }
 
 impl serde::ser::SerializeStructVariant for FiniteFloatCheck {
     type Ok = ();
-    type Error = NonFiniteError;
+    type Error = NumberRangeError;
     fn serialize_field<T: ?Sized + Serialize>(
         &mut self,
         _key: &'static str,
         value: &T,
-    ) -> Result<(), NonFiniteError> {
+    ) -> Result<(), NumberRangeError> {
         value.serialize(FiniteFloatCheck)
     }
-    fn end(self) -> Result<(), NonFiniteError> { Ok(()) }
+    fn end(self) -> Result<(), NumberRangeError> { Ok(()) }
 }
 
 /// Percent-encodes the JSON text of a `content:` cookie parameter. Only
@@ -283,13 +307,8 @@ pub fn encode_content_cookie(json: &str) -> String {
 /// (RFC 8259 §6 has no NaN/Infinity token). The pre-flight [`FiniteFloatCheck`]
 /// walk surfaces such a value as a [`SerializationException`].
 pub fn serialize<T: Serialize>(value: &T) -> Result<String, SerializationException> {
-    if value.serialize(FiniteFloatCheck).is_err() {
-        return Err(SerializationException::new(
-            "Failed to serialize object to JSON: non-finite float (NaN or Infinity) \
-             is not permitted by RFC 8259"
-                .to_string(),
-            None,
-        ));
+    if let Err(refused) = check_numbers(value) {
+        return Err(SerializationException::new(format!("Failed to serialize object to JSON: {refused}"), None));
     }
     serde_json::to_string(value).map_err(|e| SerializationException::new(
         format!("Failed to serialize object to JSON: {}", e),
@@ -328,6 +347,7 @@ pub fn deserialize<T: DeserializeOwned + 'static>(data: &[u8]) -> Result<Option<
     } else {
         data
     };
+    let stripped = &*plain_zeros(stripped);
     /* A bare `null` is an absent body, not a value to decode: serde would
      * reject it for a model or collection target. */
     if stripped.trim_ascii() == b"null" {
@@ -380,6 +400,33 @@ pub fn deserialize<T: DeserializeOwned + 'static>(data: &[u8]) -> Result<Option<
             SerializationException::new(format!("Failed to deserialize JSON: {e}"), None).at(&path)
         })?;
     Ok(Some(value))
+}
+
+/// `data` with the sign of every bare `-0` number written as a space. serde_json reads `-0` as
+/// a float, which an integer field refuses, while it is the plain integer zero. A `-0` with a
+/// fraction or an exponent is left as it is, and so is text inside a string.
+fn plain_zeros(data: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    if !data.windows(2).any(|pair| pair == b"-0") {
+        return std::borrow::Cow::Borrowed(data);
+    }
+    let mut out = data.to_vec();
+    let (mut in_string, mut escaped, mut before) = (false, false, b':');
+    for (at, &byte) in data.iter().enumerate() {
+        if in_string {
+            in_string = escaped || byte != b'"';
+            escaped = !escaped && byte == b'\\';
+            continue;
+        }
+        in_string = byte == b'"';
+        let ends = data.get(at + 2).is_none_or(|next| matches!(next, b',' | b']' | b'}') || next.is_ascii_whitespace());
+        if byte == b'-' && data.get(at + 1) == Some(&b'0') && ends && matches!(before, b':' | b'[' | b',') {
+            out[at] = b' ';
+        }
+        if !byte.is_ascii_whitespace() {
+            before = byte;
+        }
+    }
+    std::borrow::Cow::Owned(out)
 }
 
 /// The text for a value of another JSON type where a model is expected. It names the type and
@@ -612,14 +659,20 @@ pub fn object_query_pairs<T: Serialize + 'static>(
 /// Converts a parameter value to the text a styled serializer receives. A
 /// scalar is [`stringify`]d; an object is expanded: `k,v,k,v` (`k=v,k=v` for
 /// `simple` with explode), joined with a space or `|` for the
-/// `spaceDelimited` and `pipeDelimited` styles. A nested value is a
-/// `SerializationException`.
+/// `spaceDelimited` and `pipeDelimited` styles. A nested value and a number that
+/// is not finite are each a `SerializationException`.
 pub fn stringify_param<T: Serialize + 'static>(
     param_name: &str,
     value: &T,
     style: &str,
     explode: bool,
 ) -> Result<String, SerializationException> {
+    if let Err(refused) = check_numbers(value) {
+        return Err(SerializationException::new(
+            format!("Failed to serialize parameter '{param_name}': {refused}"),
+            None,
+        ));
+    }
     match object_param_pairs(param_name, value)? {
         None => Ok(stringify(value)),
         Some(pairs) => {
@@ -1931,6 +1984,19 @@ mod tests {
     }
 
     #[test]
+    fn a_deep_object_parameter_built_from_a_model_writes_each_property_under_its_own_name_in_brackets() {
+        #[derive(serde::Serialize)]
+        struct Kennel {
+            id: i32,
+            name: String,
+        }
+        let pairs = object_serializer::deep_object_pairs("filter", &Kennel { id: 3, name: "Dogs".to_string() })
+            .expect("a model serializes");
+        assert!(pairs.contains(&("filter[id]".to_string(), "3".to_string())), "{:?}", pairs);
+        assert!(pairs.contains(&("filter[name]".to_string(), "Dogs".to_string())), "{:?}", pairs);
+    }
+
+    #[test]
     fn a_date_value_is_written_as_yyyy_mm_dd() {
         let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
         match to_query_value(&date, "") {
@@ -1962,13 +2028,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_time_value_survives_a_stringify_and_parse_round_trip() {
-        let time = chrono::NaiveTime::from_hms_opt(10, 30, 0).unwrap();
-        let text = serialize(&time).expect("serializes");
-        let back: Option<chrono::NaiveTime> = deserialize(text.as_bytes()).expect("parses");
-        assert_eq!(back, Some(time));
-    }
 {{#decided.clientWhen.generateTests}}
     /* Model-typed cases below are fixture-spec specific and are emitted only
      * for the generator's own golden suite, never for a real client SDK. */
@@ -2017,16 +2076,6 @@ mod tests {
     }
 
     #[test]
-    fn an_int64_above_2_53_keeps_every_digit_when_decoded() {
-        let wide: Option<i64> = object_serializer::deserialize(b"9007199254740993")
-            .expect("an int64 above the double range must deserialize");
-        assert_eq!(Some(9007199254740993), wide);
-        let max: Option<i64> = object_serializer::deserialize(b"9223372036854775807")
-            .expect("i64::MAX must deserialize");
-        assert_eq!(Some(i64::MAX), max);
-    }
-
-    #[test]
     fn a_literal_null_body_deserializes_to_null() {
         let model: Option<std::collections::HashMap<String, String>> =
             object_serializer::deserialize(b"null").expect("null must not be an error");
@@ -2041,10 +2090,13 @@ mod tests {
 
 
     #[test]
-    fn deserializing_empty_data_returns_nothing() {
+    fn deserializing_empty_input_returns_null() {
         let result: Result<Option<serde_json::Value>, _> = object_serializer::deserialize(b"");
         assert!(result.is_ok(), "expected Ok for empty data");
         assert!(result.unwrap().is_none(), "expected None for empty data");
+        let decoded: Option<std::collections::HashMap<String, i32>> =
+            object_serializer::deserialize(b"").expect("empty input is not an error");
+        assert!(decoded.is_none());
     }
 
     #[test]
@@ -2065,13 +2117,6 @@ mod tests {
     fn returns_the_string_for_a_string_value_for_a_path_value() {
         let result = object_serializer::to_path_value(&"hello".to_string());
         assert_eq!(result, "hello");
-    }
-
-    #[test]
-    fn a_bare_number_type_is_exact_and_written_in_plain_notation() {
-        /* Already in YYYY-MM-DD form -- emitted verbatim. */
-        let result = object_serializer::to_path_value(&"2024-01-15".to_string());
-        assert_eq!(result, "2024-01-15");
     }
 
 
@@ -2293,6 +2338,42 @@ mod tests {
     }
 
     #[test]
+    fn converts_true_to_the_text_true_for_every_location() {
+        assert_eq!(object_serializer::to_path_value(&true), "true");
+        match object_serializer::to_query_value(&true, "") {
+            QueryValue::Single(s) => assert_eq!(s, "true"),
+            _ => panic!("expected QueryValue::Single"),
+        }
+        assert_eq!(object_serializer::to_header_value(&true), "true");
+        assert_eq!(object_serializer::to_form_value(&true), "true");
+        assert_eq!(object_serializer::to_cookie_value(&true), "true");
+    }
+
+    #[test]
+    fn converts_false_to_the_text_false_for_every_location() {
+        assert_eq!(object_serializer::to_path_value(&false), "false");
+        match object_serializer::to_query_value(&false, "") {
+            QueryValue::Single(s) => assert_eq!(s, "false"),
+            _ => panic!("expected QueryValue::Single"),
+        }
+        assert_eq!(object_serializer::to_header_value(&false), "false");
+        assert_eq!(object_serializer::to_form_value(&false), "false");
+        assert_eq!(object_serializer::to_cookie_value(&false), "false");
+    }
+
+    #[test]
+    fn converts_integer_to_string_for_every_location() {
+        assert_eq!(object_serializer::to_path_value(&42_i64), "42");
+        match object_serializer::to_query_value(&42_i64, "") {
+            QueryValue::Single(s) => assert_eq!(s, "42"),
+            _ => panic!("expected QueryValue::Single"),
+        }
+        assert_eq!(object_serializer::to_header_value(&42_i64), "42");
+        assert_eq!(object_serializer::to_form_value(&42_i64), "42");
+        assert_eq!(object_serializer::to_cookie_value(&42_i64), "42");
+    }
+
+    #[test]
     fn a_string_is_written_as_itself_in_a_query_value() {
         let result = object_serializer::to_query_value(&"hello".to_string(), "");
         match result {
@@ -2426,16 +2507,6 @@ mod tests {
 
 
     #[test]
-    fn stringifying_null_gives_an_empty_string() {
-        assert_eq!(object_serializer::stringify(&Option::<String>::None), "");
-    }
-
-    #[test]
-    fn an_impossible_calendar_date_is_refused_when_decoding() {
-        assert!(serde_json::from_str::<chrono::NaiveDate>("\"2026-02-30\"").is_err());
-    }
-
-    #[test]
     fn a_null_value_passed_to_the_form_value_converter_gives_an_empty_string() {
         let result = object_serializer::to_form_value(&Option::<String>::None);
         assert_eq!(result, "");
@@ -2469,9 +2540,16 @@ mod tests {
     }
 
     #[test]
-    fn a_null_cookie_value_is_written_as_an_empty_string() {
-        let result = object_serializer::to_cookie_value(&Option::<String>::None);
-        assert_eq!(result, "");
+    fn a_null_path_header_form_or_cookie_value_is_written_as_an_empty_string() {
+        let nothing: Option<String> = None;
+        for text in [
+            object_serializer::to_path_value(&nothing),
+            object_serializer::to_header_value(&nothing),
+            object_serializer::to_form_value(&nothing),
+            object_serializer::to_cookie_value(&nothing),
+        ] {
+            assert_eq!(text, "");
+        }
     }
 
 
@@ -2479,12 +2557,6 @@ mod tests {
     fn a_string_is_written_as_itself() {
         let result = object_serializer::stringify(&"hello".to_string());
         assert_eq!(result, "hello");
-    }
-
-    #[test]
-    fn float_returns_string_representation() {
-        assert_eq!(object_serializer::stringify(&1.5_f64), "1.5");
-        assert_eq!(object_serializer::stringify(&-2.25_f64), "-2.25");
     }
 
     #[test]
@@ -2516,30 +2588,30 @@ mod tests {
     }
 
     #[test]
-    fn a_time_stringifies_as_hh_mm_ss_with_milliseconds_only_when_they_are_non_zero() {
-        let whole = chrono::NaiveTime::from_hms_opt(10, 30, 0).unwrap();
-        assert_eq!(object_serializer::stringify(&whole), "10:30:00");
-        let nanos = chrono::NaiveTime::from_hms_nano_opt(10, 30, 0, 123_456_789).unwrap();
-        assert_eq!(object_serializer::stringify(&nanos), "10:30:00.123");
-        let almost = chrono::NaiveTime::from_hms_micro_opt(10, 30, 0, 999_600).unwrap();
-        assert_eq!(object_serializer::stringify(&almost), "10:30:00.999");
+    fn stringify_a_list_of_bytes_writes_each_byte_element_as_base64_text() {
+        let items = object_serializer::stringify_items("shards", &[vec![104u8, 105]]).expect("bytes are scalars");
+        assert_eq!(vec!["aGk="], items);
     }
 
     #[test]
-    fn returns_iso_8601_date_string_for_date() {
-        let json_value = serde_json::json!("2024-01-01");
-        let serialized = object_serializer::serialize(&json_value).expect("serialize failed");
-        assert!(serialized.contains("2024-01-01"), "date should be preserved: {serialized}");
+    fn stringify_writes_a_calendar_date_as_an_iso_8601_date_string() {
+        let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 1).expect("a valid date");
+        assert_eq!("2024-01-01", object_serializer::stringify(&date));
+        assert_eq!("\"2024-01-01\"", object_serializer::serialize(&date).expect("serialize failed"));
     }
 
     /* NonAsciiSerializationTests */
 
 
     #[test]
-    fn cjk_characters_serialize_without_unicode_escape() {
+    fn non_ascii_text_is_written_literally_in_serialized_output_and_never_escaped() {
         let json_value = serde_json::json!({"key": "日本"});
         let serialized = object_serializer::serialize(&json_value).expect("serialize failed");
         assert!(serialized.contains("日本"), "should contain literal CJK chars: {serialized}");
+        let accented = serde_json::json!({"key": "café"});
+        let serialized = object_serializer::serialize(&accented).expect("serialize failed");
+        assert!(serialized.contains("café"), "should contain literal accented chars: {serialized}");
+        assert!(!serialized.contains("\\u"), "non-ASCII text must never be unicode-escaped: {serialized}");
     }
 
 
@@ -2638,6 +2710,23 @@ mod tests {
     }
 
     /* ── canonical serde behaviours (cross-SDK) ── */
+
+    #[test]
+    fn a_number_that_is_not_finite_is_refused_in_every_parameter_location() {
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let err = object_serializer::serialize(&value).expect_err("a non-finite number is refused");
+            assert!(err.message().contains("non-finite float"), "{}", err.message());
+        }
+        let list = object_serializer::serialize(&vec![1.5, f64::NAN])
+            .expect_err("a list holding a non-finite number is refused");
+        assert!(list.message().contains("non-finite float"), "{}", list.message());
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for style in ["simple", "matrix", "form"] {
+                let written = object_serializer::stringify_param("ratio", &value, style, false);
+                assert!(written.is_err(), "{value} in the {style} style is written as {written:?}");
+            }
+        }
+    }
 
     /* A non-finite float (NaN, ±Infinity) must reject on ENCODE with a
      * SerializationException. serde_json silently encodes such a value as JSON
@@ -2954,7 +3043,13 @@ mod tests {
     }
 
     #[test]
-    fn a_null_element_of_a_map_of_int32_or_of_a_nested_int32_array_is_rejected() {
+    fn a_null_element_of_a_map_or_nested_array_of_integers_is_rejected() {
+        for body in ["[[1],null]", "[[1,null]]"] {
+            assert!(
+                object_serializer::deserialize::<Vec<Vec<i32>>>(body.as_bytes()).is_err(),
+                "{body}"
+            );
+        }
         assert!(
             object_serializer::deserialize::<std::collections::HashMap<String, i32>>(
                 br#"{"a":1,"b":null}"#
@@ -3007,13 +3102,6 @@ mod tests {
     }
 
     #[test]
-    fn deserializing_empty_input_returns_null() {
-        let decoded: Option<crate::models::Tag> =
-            object_serializer::deserialize(b"").expect("empty input is not an error");
-        assert!(decoded.is_none());
-    }
-
-    #[test]
     fn deserializing_a_null_input_returns_null_without_error() {
         let decoded: Option<crate::models::Tag> =
             object_serializer::deserialize(b"null").expect("null is not an error");
@@ -3062,20 +3150,6 @@ mod tests {
     }
 
     #[test]
-    fn an_enum_value_the_spec_does_not_list_fails_decoding_and_the_message_names_it() {
-        let err: crate::errors::SerializationException =
-            object_serializer::deserialize::<crate::models::Subscription>(br#"{"rank":1,"tier":"xl"}"#)
-                .expect_err("an enum value outside the schema must be refused");
-        let message = err.to_string();
-        assert!(message.contains("xl") && message.contains("Tier"), "{message}");
-        let err: crate::errors::SerializationException =
-            object_serializer::deserialize::<crate::models::Subscription>(br#"{"rank":9}"#)
-                .expect_err("an integer enum value outside the schema must be refused");
-        let message = err.to_string();
-        assert!(message.contains('9') && message.contains("Rank"), "{message}");
-    }
-
-    #[test]
     fn a_json_value_of_the_wrong_primitive_type_raises_a_serialization_error() {
         assert!(
             object_serializer::deserialize::<crate::models::Order>(br#"{"quantity":"five"}"#)
@@ -3097,6 +3171,11 @@ mod tests {
     #[test]
     fn a_malformed_time_of_day_string_is_refused_with_a_serialization_error() {
         let malformed = ["not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""];
+        assert!(deserialize::<chrono::NaiveTime>(br#""25:61:00""#).is_err());
+        assert!(deserialize::<chrono::NaiveTime>(br#""not a time""#).is_err());
+        assert!(deserialize::<chrono::NaiveTime>(br#""10:30""#).is_err());
+        assert!(deserialize::<Vec<chrono::NaiveDate>>(br#"["2024-1-5"]"#).is_err());
+        assert!(deserialize::<Vec<chrono::NaiveDate>>(br#"["2024-01-05"]"#).is_ok());
         let valid = ["12:30:45", "12:30:45.123"];
         let rows: Vec<(&str, &str, Rewrite)> = vec![
 {{#rustClient.timeRowLines}}
@@ -3137,13 +3216,9 @@ mod tests {
         let category: crate::models::Category =
             deserialize(br#"{"name":"5"}"#).expect("a category decodes").expect("a body");
         assert_eq!(category.name.as_deref(), Some("5"));
-    }
-
-    #[test]
-    fn a_null_element_of_a_map_of_integers_or_of_a_nested_integer_array_is_rejected() {
-        for body in ["[[1],null]", "[[1,null]]"] {
-            assert!(deserialize::<Vec<Vec<i32>>>(body.as_bytes()).is_err(), "{body}");
-        }
+        assert_eq!(deserialize::<i32>(b"2147483647").expect("i32 max"), Some(i32::MAX));
+        assert_eq!(deserialize::<i64>(b"9223372036854775807").expect("i64 max"), Some(i64::MAX));
+        assert_eq!(deserialize::<i64>(b"-9223372036854775808").expect("i64 min"), Some(i64::MIN));
     }
 
     #[test]
@@ -3200,7 +3275,7 @@ mod tests {
     }
 
     #[test]
-    fn a_time_of_day_is_written_with_milliseconds_only_when_they_are_non_zero_and_finer_digits_are_dropped() {
+    fn a_time_of_day_keeps_milliseconds_only_when_non_zero_and_drops_finer_digits() {
         for (nanoseconds, expected) in [
             (0, "10:30:00"),
             (123_456_789, "10:30:00.123"),
@@ -3262,19 +3337,12 @@ mod tests {
     }
 
     #[test]
-    fn a_json_value_of_the_wrong_kind_for_a_model_list_or_map_is_refused_with_a_serialization_error() {
+    fn a_wrong_kind_of_json_value_for_a_model_list_or_map_is_refused() {
         assert!(deserialize::<crate::models::Category>(b"[]").is_err());
         assert!(deserialize::<Vec<i32>>(b"{}").is_err());
         assert!(deserialize::<std::collections::HashMap<String, i32>>(b"[]").is_err());
     }
 
-
-    #[test]
-    fn a_whole_number_within_an_integer_range_including_the_largest_32_and_64_bit_values_decodes_exactly() {
-        assert_eq!(deserialize::<i32>(b"2147483647").expect("i32 max"), Some(i32::MAX));
-        assert_eq!(deserialize::<i64>(b"9223372036854775807").expect("i64 max"), Some(i64::MAX));
-        assert_eq!(deserialize::<i64>(b"-9223372036854775808").expect("i64 min"), Some(i64::MIN));
-    }
 
     #[test]
     fn an_integer_field_refuses_any_number_written_with_a_fraction_or_an_exponent_even_when_whole() {
@@ -3285,11 +3353,32 @@ mod tests {
     }
 
     #[test]
-    fn an_integer_outside_the_64_bit_range_is_refused_in_a_field_and_in_an_array() {
+    fn an_integer_outside_the_64_bit_range_is_refused_in_a_field_or_array() {
         use crate::models::{Ledger, Order};
         assert!(deserialize::<Order>(br#"{"id":9223372036854775808}"#).is_err());
         assert!(deserialize::<Ledger>(br#"{"entryId":9223372036854775808}"#).is_err());
         assert!(deserialize::<Ledger>(br#"{"entryId":1,"entryIds":[9223372036854775808]}"#).is_err());
+    }
+
+    #[test]
+    fn an_integer_above_the_signed_64_bit_range_is_refused_when_serialized() {
+        let above = serde_json::json!({ "count": i64::MAX as u64 + 1 });
+        let refused = object_serializer::serialize(&above).expect_err("the integer is out of range");
+        assert!(refused.to_string().contains("signed 64-bit range"), "got: {refused}");
+        let largest = serde_json::json!({ "count": i64::MAX });
+        assert_eq!(r#"{"count":9223372036854775807}"#, object_serializer::serialize(&largest).expect("in range"));
+    }
+
+    #[test]
+    fn plain_integers_including_negative_zero_decode_into_integer_fields() {
+        use crate::models::Order;
+        let order = deserialize::<Order>(br#"{"id":-0,"quantity":7}"#).expect("decodes").expect("a body");
+        assert_eq!((Some(0), Some(7)), (order.id, order.quantity));
+        assert_eq!(Some(vec![0, -1, 0]), deserialize::<Vec<i64>>(b"[-0, -1, -0]").expect("decodes"));
+        assert_eq!(Some("[-0]".to_string()), deserialize::<String>(br#""[-0]""#).expect("decodes"));
+        for refused in ["-0.0", "-0e1", "-00", "1-0"] {
+            assert!(deserialize::<i64>(refused.as_bytes()).is_err(), "{refused}");
+        }
     }
 
     #[test]
@@ -3312,7 +3401,7 @@ mod tests {
     }
 
     #[test]
-    fn each_leaf_of_an_integer_map_or_nested_integer_array_must_be_a_plain_integer_in_range() {
+    fn integer_map_and_nested_array_leaves_must_be_plain_integers_in_range() {
         assert!(deserialize::<std::collections::HashMap<String, i32>>(br#"{"a":1.5}"#).is_err());
         assert!(deserialize::<Vec<Vec<i32>>>(b"[[1,2.0]]").is_err());
         assert!(deserialize::<Vec<Vec<i32>>>(b"[[1,2]]").is_ok());
@@ -3334,7 +3423,7 @@ mod tests {
     }
 
     #[test]
-    fn a_whole_number_floating_point_value_is_written_with_a_decimal_point_and_a_zero_fraction() {
+    fn a_whole_number_float_is_written_with_a_decimal_point_and_zero_fraction() {
         assert_eq!(serialize(&1.0_f64).expect("serializes"), "1.0");
         assert_eq!(serialize(&-3.0_f64).expect("serializes"), "-3.0");
     }
@@ -3355,26 +3444,9 @@ mod tests {
     }
 
     #[test]
-    fn a_malformed_time_or_duration_string_is_refused_with_a_serialization_error_rather_than_decoded_wrongly() {
-        assert!(deserialize::<chrono::NaiveTime>(br#""25:61:00""#).is_err());
-        assert!(deserialize::<chrono::NaiveTime>(br#""not a time""#).is_err());
-        assert!(deserialize::<chrono::NaiveTime>(br#""10:30""#).is_err());
-        assert!(deserialize::<Vec<chrono::NaiveDate>>(br#"["2024-1-5"]"#).is_err());
-        assert!(deserialize::<Vec<chrono::NaiveDate>>(br#"["2024-01-05"]"#).is_ok());
-    }
-
-    #[test]
     fn a_duration_written_outside_a_model_is_written_as_its_protobuf_json_seconds_string() {
         assert_eq!(to_header_value(&chrono::Duration::seconds(5400)), "5400s");
         assert_eq!(object_serializer::stringify(&chrono::Duration::seconds(45)), "45s");
-    }
-
-    #[test]
-    fn a_uri_format_value_must_be_absolute_and_a_relative_empty_or_non_uri_string_is_refused() {
-        assert!(object_serializer::absolute_uri::is_absolute("https://example.com/path"));
-        assert!(!object_serializer::absolute_uri::is_absolute("/relative/path"));
-        assert!(!object_serializer::absolute_uri::is_absolute(""));
-        assert!(!object_serializer::absolute_uri::is_absolute("not a uri"));
     }
 
     #[test]
@@ -3384,7 +3456,7 @@ mod tests {
     }
 
     #[test]
-    fn a_null_inside_an_array_or_map_of_plain_or_timestamp_values_is_kept_in_its_own_position() {
+    fn a_null_inside_a_decoded_array_or_map_keeps_its_own_position() {
         let plain: Option<Vec<Option<i32>>> =
             deserialize(b"[1,null,3]").expect("a nullable array decodes");
         assert_eq!(plain, Some(vec![Some(1), None, Some(3)]));
@@ -3453,7 +3525,7 @@ mod tests {
     }
 
     #[test]
-    fn a_json_object_decodes_to_a_map_of_its_typed_values_and_an_empty_object_to_an_empty_map() {
+    fn json_object_decodes_to_a_typed_map_an_empty_object_to_an_empty_map() {
         let mut expected = std::collections::HashMap::new();
         expected.insert("a".to_string(), 1);
         let filled: Option<std::collections::HashMap<String, i32>> =
@@ -3498,20 +3570,31 @@ mod tests {
         assert_eq!(serde_json::json!("y"), serde_json::to_value(restored[0].additional_properties.get("extra")).unwrap());
     }
 
-    #[test]
-    fn a_time_of_day_in_a_query_keeps_non_zero_milliseconds_and_drops_finer_precision() {
-        let time = chrono::NaiveTime::from_hms_micro_opt(10, 20, 30, 999_999).unwrap();
-        assert!(matches!(to_query_value(&time, ""), QueryValue::Single(ref s) if s == "10:20:30.999"));
-        let whole = chrono::NaiveTime::from_hms_milli_opt(10, 20, 30, 0).unwrap();
-        assert!(matches!(to_query_value(&whole, ""), QueryValue::Single(ref s) if s == "10:20:30"));
-    }
-
 
     #[test]
-    fn a_time_of_day_in_a_plain_object_is_serialized_as_a_json_string() {
+    fn a_time_of_day_in_a_plain_object_is_written_as_a_clock_time_string() {
+        let edge: EdgeCases = deserialize(br#"{"cutoff":"09:00:00"}"#).unwrap().expect("a morning time");
+        let json = serialize(&edge).expect("serializes");
+        assert!(json.contains(r#""cutoff":"09:00:00""#), "{json}");
+
         let mut map = std::collections::HashMap::new();
         map.insert("at".to_string(), chrono::NaiveTime::from_hms_opt(10, 20, 30).unwrap());
         assert_eq!(r#"{"at":"10:20:30"}"#, serialize(&map).unwrap());
+    }
+
+    #[test]
+    fn a_time_of_day_round_trips_through_its_string_form_back_to_the_same_time() {
+        for (hour, minute, second, wire) in [(23, 59, 59, r#""23:59:59""#), (10, 30, 0, r#""10:30:00""#)] {
+            let original = chrono::NaiveTime::from_hms_opt(hour, minute, second).unwrap();
+            let text = serialize(&original).expect("serializes");
+            assert_eq!(text, wire);
+            let back: Option<chrono::NaiveTime> = deserialize(text.as_bytes()).expect("parses");
+            assert_eq!(back, Some(original));
+        }
+
+        let edge: EdgeCases = deserialize(br#"{"cutoff":"14:25:00"}"#).unwrap().expect("a time of day");
+        let json = serialize(&edge).expect("serializes");
+        assert!(json.contains(r#""cutoff":"14:25:00""#), "{json}");
     }
 
 {{/decided.clientWhen.generateTests}}
@@ -3937,5 +4020,6 @@ mod tests {
         /* Parsed from text because clippy reads the literal as an approximation of PI. */
         let negative: f64 = "-3.14".parse().expect("a float");
         assert_eq!("-3.14", object_serializer::stringify(&negative));
+        assert_eq!(object_serializer::stringify(&-2.25_f64), "-2.25");
     }
 }

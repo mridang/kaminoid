@@ -98,14 +98,10 @@ describe 'scheme authenticators' do
       _(emitted.first.values).must_equal ['wrapper-key'], klass.name
       _(emitted.first.keys.first).wont_be_empty
     end
-  end
-
-  it 'generated scheme wrappers emit their key at their declared location only' do
-    auth = scheme_class('ApiKeyQueryAuthenticator').new('https://api.example.com', 'k1')
-
-    _(auth.query_params).must_equal({ 'api_key' => 'k1' })
-    _(auth.auth_headers).must_be_empty
-    _(auth.cookie_params).must_be_empty
+    query = scheme_class('ApiKeyQueryAuthenticator').new('https://api.example.com', 'k1')
+    _(query.query_params).must_equal({ 'api_key' => 'k1' })
+    _(query.auth_headers).must_be_empty
+    _(query.cookie_params).must_be_empty
   end
 
   it 'every API key wrapper validates eagerly and redacts the key' do
@@ -245,7 +241,7 @@ describe 'scheme authenticators' do
     end
   end
 
-  it 'when a credential is found nowhere the missing credential error names the variable that should have supplied it' do
+  it 'a missing credential error names the variable that should have supplied it' do
     environment_schemes.each do |name, _base, credentials|
       error = _(-> { scheme_class(name).new('https://api.example.com', env: {}) }).must_raise ArgumentError
       _(error.message).must_match(/\AMissing .+: pass it or set the environment variable #{credentials.values.first}\z/, name)
@@ -387,7 +383,7 @@ describe 'scheme authenticators' do
     end
   end
 
-  it 'a bearer scheme wrapper uses a passed token provider even when the environment holds a token' do
+  it 'a bearer scheme wrapper prefers a passed token provider over the environment token' do
     environment_schemes.each do |name, base, credentials|
       next unless base == 'BearerAuthenticator'
 
@@ -399,26 +395,6 @@ describe 'scheme authenticators' do
     end
   end
 
-  it 'scheme wrapper sends the spec scopes to the spec token url' do
-    wrappers_of(Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator).each do |klass|
-      client = SchemeRecordingClient.new
-      auth = klass.new('https://api.example.com', 'wrapper_id', 'wrapper_secret')
-      auth.api_client = client
-      auth.auth_headers
-      _(client.url).must_match(%r{\Ahttps://}, klass.name)
-      _(client.body).must_match(/scope=\S+/, klass.name)
-    end
-  end
-
-  it 'the authorization code scheme wrapper sends the spec scopes and urls' do
-    wrappers_of(Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator).each do |klass|
-      auth = klass.new('https://api.example.com', 'wrapper_id', 'wrapper_secret', 'https://app.example.com/callback')
-      url = auth.build_authorization_url
-      _(url).must_match(%r{\Ahttps://}, klass.name)
-      _(url).must_match(/[?&]scope=\S+/, klass.name)
-    end
-  end
-
   it 'the scheme wrapper sends the declared scopes to the declared token url' do
     client = SchemeRecordingClient.new
     auth = scheme_class('MachineAuthClientCredentialsAuthenticator').new('https://api.example.com', 'my-client-id', 'my-client-secret')
@@ -427,6 +403,26 @@ describe 'scheme authenticators' do
 
     _(client.url).must_equal 'https://auth.example.com/oauth/token'
     _(client.body).must_equal 'grant_type=client_credentials&client_id=my-client-id&client_secret=my-client-secret&scope=pets%3Aread+pets%3Awrite'
+    wrappers_of(Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator).each do |klass|
+      wrapper_client = SchemeRecordingClient.new
+      wrapper = klass.new('https://api.example.com', 'wrapper_id', 'wrapper_secret')
+      wrapper.api_client = wrapper_client
+      wrapper.auth_headers
+      _(wrapper_client.url).must_match(%r{\Ahttps://}, klass.name)
+      _(wrapper_client.body).must_match(/scope=\S+/, klass.name)
+    end
+  end
+
+  it 'a client credentials wrapper reads both credentials from its own environment variables' do
+    credentials = environment_schemes.find { |name, _base, _credentials| name == 'MachineAuthClientCredentialsAuthenticator' }.last
+    env = credentials.values.zip(%w[env-id env-client-secret]).to_h
+    client = SchemeRecordingClient.new
+    auth = scheme_class('MachineAuthClientCredentialsAuthenticator').new('https://api.example.com', env: env)
+    auth.api_client = client
+    auth.auth_headers
+
+    _(client.body).must_include 'client_id=env-id'
+    _(client.body).must_include 'client_secret=env-client-secret'
   end
 
   it 'the authorization code scheme wrapper sends the declared scopes and urls' do
@@ -444,6 +440,12 @@ describe 'scheme authenticators' do
     _(query['scope']).must_equal 'pets:read pets:write'
     _(query['redirect_uri']).must_equal 'https://app.example.com/callback'
     _(client.urls).must_equal ['https://auth.example.com/oauth/token', 'https://auth.example.com/oauth/refresh']
+    wrappers_of(Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator).each do |klass|
+      wrapper = klass.new('https://api.example.com', 'wrapper_id', 'wrapper_secret', 'https://app.example.com/callback')
+      wrapper_url = wrapper.build_authorization_url
+      _(wrapper_url).must_match(%r{\Ahttps://}, klass.name)
+      _(wrapper_url).must_match(/[?&]scope=\S+/, klass.name)
+    end
   end
 
   it 'explicit arguments need no environment' do
@@ -500,6 +502,18 @@ describe 'scheme authenticators' do
       _(client.url).must_match(%r{\Ahttps://}, klass.name)
       _(client.body).must_match(/scope=\S+/, klass.name)
     end
+  end
+
+  it 'a password scheme wrapper keeps its username password and token url' do
+    client = SchemeRecordingClient.new
+    auth = scheme_class('LegacyAuthPasswordAuthenticator').new('https://api.example.com', 'id', 'secret', 'user', 'pass')
+    auth.api_client = client
+    auth.auth_headers
+
+    pairs = client.body.split('&')
+    _(pairs).must_include 'username=user'
+    _(pairs).must_include 'password=pass'
+    _(client.url).must_equal 'https://auth.example.com/oauth/token'
   end
 
   it 'the password wrapper sends the first grant to the token URL and refreshes at its URL' do

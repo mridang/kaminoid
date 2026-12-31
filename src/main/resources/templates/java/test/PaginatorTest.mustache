@@ -333,6 +333,13 @@ class PaginatorTest {
     }
 
     @Test
+    @DisplayName("the first rel parameter of a link counts even when it is empty")
+    void theFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {
+        assertNull(LinkHeader.next("<https://example.com/a>; rel=\"\"; rel=\"next\""),
+                "the first rel parameter decides, even when it is empty");
+    }
+
+    @Test
     @DisplayName("a Link next URL on another origin is refused and no credentials are sent to it")
     void linkNextUrlOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt() {
         try (PagedServer elsewhere = new PagedServer((request, number) -> Reply.ok("[" + petJson("stolen") + "]"));
@@ -478,8 +485,8 @@ class PaginatorTest {
     }
 
     @Test
-    @DisplayName("a 503 on the second page is retried under the retry rules and iteration continues")
-    void a503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues() {
+    @DisplayName("a 503 on the second page is retried and iteration continues")
+    void a503OnTheSecondPageIsRetriedAndIterationContinues() {
         try (PagedServer server = new PagedServer((request, number) -> number == 2
                 ? Reply.status(503)
                 : Reply.ok(catalogBody(number == 1 ? 0 : 1, 1, 2)))) {
@@ -826,6 +833,7 @@ class PaginatorTest {
         assertEquals(List.of("i1", "i2"), pages.stream().toList());
         assertEquals(List.of("null", "http://localhost/items?page=2"), asked);
     }
+
 
     @Test
     @DisplayName("white space around a next link is trimmed, line breaks included")

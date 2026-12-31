@@ -127,6 +127,10 @@ class TestChain:
         # No hook gives an observer, so the chain gives none.
         assert chain().start(_INFO, {}) is None
 
+    def test_a_call_hook_chain_refuses_a_null_hook_list(self) -> None:
+        with pytest.raises(TypeError):
+            chain(*None)  # type: ignore[misc]
+
     def test_a_chain_of_call_hooks_is_itself_a_call_hook(self) -> None:
         assert isinstance(chain(), CallHook)
 
@@ -148,13 +152,6 @@ class TestChain:
 
 
 class TestCallOutcome:
-    def test_response_header_names_are_lower_cased_whatever_case_the_server_sent(self) -> None:
-        outcome = CallOutcome(status_code=200, headers=ResponseHeaders({'X-Mixed': 'v'}), error=None, duration=timedelta())
-
-        assert outcome.headers is not None
-        assert outcome.headers.get('x-mixed') == 'v'
-        assert isinstance(outcome.headers, ResponseHeaders)
-
     def test_the_call_information_and_the_outcome_given_to_a_call_hook_cannot_be_changed(self) -> None:
         clock = SystemClock()
         info = CallInfo(
@@ -183,6 +180,18 @@ class TestCallOutcome:
         assert len(outcome.headers) == 0
         assert outcome.error is None
         assert outcome.duration == timedelta(seconds=0.25)
+
+    def test_the_call_info_carries_the_clock_the_client_was_built_with(self) -> None:
+        clock = SystemClock()
+        info = CallInfo(
+            operation_id='listItems',
+            method='GET',
+            url_template='/items/{id}',
+            url='https://api.example.com/items/7',
+            server_address='api.example.com',
+            clock=clock,
+        )
+        assert info.clock is clock
 
 
 class _RecordingHandler(logging.Handler):

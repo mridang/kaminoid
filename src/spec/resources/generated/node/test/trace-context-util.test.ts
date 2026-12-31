@@ -131,6 +131,56 @@ describe("TraceContextUtil", () => {
     }
   });
 
+  test("replacing the trace propagator while other calls inject trace context is race free", async () => {
+    // Node runs one thread, so the injecting calls and the replacements interleave at each await.
+    const { tracer } = sdkTracer();
+    const noOutput = {
+      inject: () => undefined,
+      extract: (ctx: Context) => ctx,
+      fields: () => [],
+    };
+    const w3c = new W3CTraceContextPropagator();
+    const { spanContext, injected } = await tracer.startActiveSpan(
+      "race",
+      async (span) => {
+        const readers = Array.from({ length: 4 }, async () => {
+          const carriers: Record<string, string>[] = [];
+          for (let j = 0; j < 200; j++) {
+            const carrier: Record<string, string> = {};
+            injectTraceContext(carrier);
+            carriers.push(carrier);
+            await Promise.resolve();
+          }
+          return carriers;
+        });
+        const replacer = (async () => {
+          for (let j = 0; j < 200; j++) {
+            propagation.disable();
+            propagation.setGlobalPropagator(
+              noOutput as unknown as Parameters<
+                typeof propagation.setGlobalPropagator
+              >[0],
+            );
+            propagation.disable();
+            propagation.setGlobalPropagator(w3c);
+            await Promise.resolve();
+          }
+        })();
+        await replacer;
+        const injected = (await Promise.all(readers)).flat();
+        span.end();
+        return { spanContext: span.spanContext(), injected };
+      },
+    );
+    const flags = spanContext.traceFlags.toString(16).padStart(2, "0");
+    const traceparent = `00-${spanContext.traceId}-${spanContext.spanId}-${flags}`;
+    expect(
+      injected
+        .map((carrier) => carrier["traceparent"])
+        .filter((value) => value !== undefined && value !== traceparent),
+    ).toEqual([]);
+  });
+
   test("injects traceparent when a span is active", async () => {
     const { tracer, exporter } = sdkTracer();
     const headers: Record<string, string> = {};

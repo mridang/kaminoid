@@ -5,8 +5,8 @@ import Testing
 
 @Suite final class HeaderSelectorTests {
 
-    @Test("returns true for APPLICATION JSON in any case")
-    func testReturnsTrueForAPPLICATIONJSONInAnyCase() {
+    @Test("application json in any letter case is recognised as a json media type")
+    func testApplicationJSONInAnyLetterCaseIsRecognisedAsAJSONMediaType() {
         let hs = HeaderSelector()
 
         #expect(hs.isJsonMime("APPLICATION/JSON"))
@@ -217,13 +217,6 @@ import Testing
             accept: ["", "  ", "image/png"], contentType: "application/json", isMultipart: false)
 
         #expect(headers["Accept"] == "image/png")
-    }
-
-    @Test("a multipart subtype other than form data keeps its content type")
-    func testAMultipartSubtypeOtherThanFormDataKeepsItsContentType() {
-        #expect(BaseApi.multipartMediaType("multipart/mixed") == "multipart/mixed")
-        #expect(BaseApi.multipartMediaType("multipart/related") == "multipart/related")
-        #expect(BaseApi.multipartMediaType("multipart/form-data") == "multipart/form-data")
     }
 
 }

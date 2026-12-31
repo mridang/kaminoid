@@ -237,26 +237,9 @@ void main() {
       );
     });
 
-    test('a negative token lifetime is read as zero', () {
-      expect(OAuth2TokenManager.lifetimeSeconds(-7), equals(0));
-      expect(OAuth2TokenManager.lifetimeSeconds('-7'), equals(0));
-    });
-
     test(
-      'a negative or malformed lifetime of a device response is read as zero',
-      () {
-        expect(OAuth2TokenManager.lifetimeSeconds(-1), equals(0));
-        expect(OAuth2TokenManager.lifetimeSeconds('not a number'), equals(0));
-        expect(
-          OAuth2TokenManager.lifetimeSeconds(null, malformed: 0),
-          equals(0),
-        );
-      },
-    );
-
-    test(
-      'an expires in value is honoured only as a decimal number otherwise the token is stale',
-      () {
+      'expires in is honoured only as a decimal otherwise the token is stale',
+      () async {
         for (final text in ['3600.', '.5', '1e3', '-1', '0x10', 'NaN', '']) {
           expect(
             OAuth2TokenManager.lifetimeSeconds(text),
@@ -267,6 +250,17 @@ void main() {
         expect(OAuth2TokenManager.lifetimeSeconds('3600'), equals(3600));
         expect(OAuth2TokenManager.lifetimeSeconds('3600.5'), equals(3600));
         expect(OAuth2TokenManager.lifetimeSeconds(' 12 '), equals(12));
+
+        /* A lifetime that is not a decimal leaves the token stale, so the next call fetches again. */
+        final api = _FakeApiClient()
+          ..enqueue('{"access_token":"tok1","expires_in":"soon"}')
+          ..enqueue('{"access_token":"tok2","expires_in":3600}');
+        final manager = OAuth2TokenManager()..setApiClient(api);
+        const url = 'https://auth.example.com/token';
+        const grant = {'grant_type': 'client_credentials'};
+        await manager.getAccessToken(url, grant);
+        await manager.getAccessToken(url, grant);
+        expect(api.requestCount, equals(2));
       },
     );
   });
@@ -517,7 +511,7 @@ void main() {
     );
 
     test(
-      'a call that waited for a failed exchange is not failed by it',
+      'a call that waited for a failed exchange is served the kept session',
       () async {
         final client = _HeldApiClient();
         final manager = OAuth2TokenManager();
@@ -541,6 +535,34 @@ void main() {
         await client.answer(1, '{"access_token":"new-session"}');
         await working;
         expect(await waiting, equals('new-session'));
+        expect(client.requests, hasLength(2));
+      },
+    );
+
+    test(
+      'a call that waited for a failed exchange with no session fetches its own token',
+      () async {
+        final client = _HeldApiClient();
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+        const url = 'https://auth.example.com/token';
+
+        final failing = manager.exchange(url, {
+          'grant_type': 'authorization_code',
+        });
+        final waiting = manager.getAccessToken(url, {
+          'grant_type': 'client_credentials',
+        });
+        final failure = expectLater(
+          failing,
+          throwsA(isA<OAuth2ServerException>()),
+        );
+        await client.answer(0, '{"error":"invalid_grant"}', statusCode: 400);
+        await failure;
+        await pumpEventQueue();
+        await client.answer(1, '{"access_token":"fetched","expires_in":3600}');
+
+        expect(await waiting, equals('fetched'));
         expect(client.requests, hasLength(2));
       },
     );
@@ -591,7 +613,7 @@ void main() {
     });
 
     test(
-      'dropping a refused access token never holds up other calls while a token request is running',
+      'dropping a refused token never holds up other calls during a token request',
       () async {
         final api = _PausedApiClient();
         final manager = OAuth2TokenManager()..setApiClient(api);
@@ -766,6 +788,11 @@ void main() {
       expect(first, equals('neg1'));
       expect(second, equals('neg2'));
       expect(client.requestCount, equals(2));
+      expect(OAuth2TokenManager.lifetimeSeconds(-7), equals(0));
+      expect(OAuth2TokenManager.lifetimeSeconds('-7'), equals(0));
+      expect(OAuth2TokenManager.lifetimeSeconds(-1), equals(0));
+      expect(OAuth2TokenManager.lifetimeSeconds('not a number'), equals(0));
+      expect(OAuth2TokenManager.lifetimeSeconds(null, malformed: 0), equals(0));
     });
 
     /* A lifetime beyond the one-year ceiling is clamped before the expiry
@@ -975,7 +1002,7 @@ void main() {
     );
 
     test(
-      'a 2xx token response that is not a JSON object is refused and its body is not echoed',
+      'a 2xx token response not holding a json object is refused without echoing it',
       () async {
         final client = _FakeApiClient();
         client.enqueue('[1]');
@@ -1261,18 +1288,6 @@ void main() {
         for (final token in results) {
           expect(token, equals('tok2'));
         }
-      },
-    );
-
-    test(
-      'every SDK error including serialization network and OAuth errors is the root error',
-      () {
-        final err = OAuth2TokenException('boom');
-
-        expect(err, isA<OAuth2TokenException>());
-        expect(err, isA<OpenAPIException>());
-        expect(err, isA<Exception>());
-        expect(err.message, equals('boom'));
       },
     );
 
@@ -1795,7 +1810,7 @@ void main() {
     );
 
     test(
-      'an error of the token listener fails the call and keeps the token and the original grant is not run again',
+      'a token listener error fails the call and the obtained token is kept',
       () async {
         final api = _FakeApiClient()
           ..enqueue('{"access_token":"tok2","expires_in":3600}')
@@ -1837,6 +1852,28 @@ void main() {
         );
         expect(await manager.getAccessToken(tokenUrl, grant), equals('tok3'));
         expect(api.requestCount, equals(3));
+      },
+    );
+
+    test(
+      'a call that joined a token request gets its token when the listener fails',
+      () async {
+        final api = _FakeApiClient()
+          ..enqueue('{"access_token":"tok1","expires_in":3600}');
+        final failure = StateError('the disk is full');
+        final manager = OAuth2TokenManager()
+          ..setApiClient(api)
+          ..setTokenListener((_) => throw failure);
+        const url = 'https://auth.example.com/token';
+        const grant = {'grant_type': 'client_credentials'};
+
+        final starter = expectLater(
+          manager.getAccessToken(url, grant),
+          throwsA(same(failure)),
+        );
+        expect(await manager.getAccessToken(url, grant), equals('tok1'));
+        await starter;
+        expect(api.requestCount, equals(1));
       },
     );
 
@@ -2326,6 +2363,13 @@ void main() {
         final auth = _InstantDeviceAuthenticator()..setApiClient(client);
         await auth.pollForToken(_deviceAuthorization(interval: 0));
         expect(auth.pauses, isEmpty, reason: 'a wait of zero is skipped');
+
+        expect(OAuth2TokenManager.lifetimeSeconds(-1), equals(0));
+        expect(OAuth2TokenManager.lifetimeSeconds('not a number'), equals(0));
+        expect(
+          OAuth2TokenManager.lifetimeSeconds(null, malformed: 0),
+          equals(0),
+        );
       },
     );
 
@@ -2422,7 +2466,7 @@ void main() {
 
   group('a call that waits on a token request in flight', () {
     test(
-      'a call waiting on a request in flight leaves when its own cancellation fires',
+      'a call waiting for a token request leaves when its own cancellation fires',
       () async {
         final client = _PausedApiClient();
         final manager = OAuth2TokenManager();

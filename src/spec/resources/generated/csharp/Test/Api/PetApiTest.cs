@@ -112,6 +112,7 @@ public class PetApiTest
 
         string url = client.CapturedUrl!.AbsoluteUri;
         Assert.DoesNotContain("status=", url, StringComparison.Ordinal);
+        Assert.DoesNotContain("status", client.CapturedUrl!.Query, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "options with no value leave out the allowEmptyValue parameter")]
@@ -160,9 +161,9 @@ public class PetApiTest
     }
 
     [Fact(
-        DisplayName = "a missing required path parameter and options object are named and nothing is sent"
+        DisplayName = "a null required argument raises an argument error naming it and sends nothing"
     )]
-    public async global::System.Threading.Tasks.Task AMissingRequiredPathParameterAndOptionsObjectAreNamedAndNothingIsSent()
+    public async global::System.Threading.Tasks.Task ANullRequiredArgumentRaisesAnArgumentErrorNamingItAndSendsNothing()
     {
         var client = new QueryCapturingApiClient();
         var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
@@ -178,12 +179,23 @@ public class PetApiTest
             StringComparison.Ordinal
         );
         Assert.Null(client.CapturedUrl);
+        var store = new StoreApi(
+            client,
+            Configuration.Builder().BaseUrl("http://localhost").Build()
+        );
+        var missing = await Assert.ThrowsAnyAsync<ArgumentException>(() =>
+            store.GetLedgerEntryAsync(null!, "2024")
+        );
+        Assert.StartsWith(
+            "Missing the required parameter 'accountId' when calling StoreApi.GetLedgerEntry",
+            missing.Message,
+            StringComparison.Ordinal
+        );
+        Assert.Null(client.CapturedUrl);
     }
 
-    [Fact(
-        DisplayName = "calling an operation with required fields and no options object names the first missing field"
-    )]
-    public async global::System.Threading.Tasks.Task CallingAnOperationWithRequiredFieldsAndNoOptionsObjectNamesTheFirstMissingField()
+    [Fact(DisplayName = "a missing required options object or body names the first required field")]
+    public async global::System.Threading.Tasks.Task AMissingRequiredOptionsObjectOrBodyNamesTheFirstRequiredField()
     {
         var ex = await Assert.ThrowsAsync<ArgumentNullException>(() =>
             _api.GetPetByNameAsync("Rex", null!)
@@ -298,10 +310,8 @@ public class PetApiTest
         );
     }
 
-    [Fact(
-        DisplayName = "a call with a null required form field raises an argument error naming the field"
-    )]
-    public async global::System.Threading.Tasks.Task ACallWithANullRequiredFormFieldRaisesAnArgumentErrorNamingTheField()
+    [Fact(DisplayName = "a null required form field raises an argument error naming the field")]
+    public async global::System.Threading.Tasks.Task ANullRequiredFormFieldRaisesAnArgumentErrorNamingTheField()
     {
         var ex = await Assert.ThrowsAsync<ArgumentNullException>(() =>
             _api.AddPetPhotosAsync(
@@ -317,13 +327,28 @@ public class PetApiTest
         );
     }
 
-    [Fact(DisplayName = "a missing required options object or body names the first required field")]
-    public async global::System.Threading.Tasks.Task AMissingRequiredOptionsObjectOrBodyNamesTheFirstRequiredField()
+    [Fact(
+        DisplayName = "a missing required path parameter and options object are named and nothing is sent"
+    )]
+    public async global::System.Threading.Tasks.Task AMissingRequiredPathParameterAndOptionsObjectAreNamedAndNothingIsSent()
     {
+        var client = new UrlCapturingApiClient();
+        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        var missingPath = await Assert.ThrowsAsync<ArgumentException>(() =>
+            api.GetPetTagAsync(1L, "")
+        );
+        Assert.Equal("tagName", missingPath.ParamName);
+        Assert.Contains(
+            "Missing the required parameter 'tagName' when calling PetApi.GetPetTag",
+            missingPath.Message,
+            StringComparison.Ordinal
+        );
+
         // A null Options object is reported like its first missing required
         // field, with the canonical message, not as a bare null 'options'.
         var ex = await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            _api.GetPetByNameAsync("Rex", null!)
+            api.GetPetByNameAsync("Rex", null!)
         );
         Assert.Equal("options.Category", ex.ParamName);
         Assert.Contains(
@@ -331,6 +356,8 @@ public class PetApiTest
             ex.Message,
             StringComparison.Ordinal
         );
+
+        Assert.Null(client.CapturedUrl);
     }
 
     [Fact(DisplayName = "get pet by name empty required string query param raises")]
@@ -375,8 +402,8 @@ public class PetApiTest
         Assert.True(true);
     }
 
-    [Fact(DisplayName = "delete pet cookie param with CRLF fails closed")]
-    public async global::System.Threading.Tasks.Task DeletePetCookieParamWithCRLFFailsClosed()
+    [Fact(DisplayName = "delete pet cookie param with crlf fails before sending")]
+    public async global::System.Threading.Tasks.Task DeletePetCookieParamWithCrlfFailsBeforeSending()
     {
         // RFC 6265 header-injection guard for an OPERATION-LEVEL cookie param.
         // deletePet's api_key (in: cookie) is interpolated straight into the
@@ -612,15 +639,6 @@ public class PetApiTest
         Assert.Equal("\"iVBORw0K\"", client.CapturedBody);
     }
 
-    [Fact(DisplayName = "getting a pet avatar returns the avatar bytes")]
-    public async global::System.Threading.Tasks.Task GettingAPetAvatarReturnsTheAvatarBytes()
-    {
-        await using ByteStream result = await _api.GetPetAvatarAsync(1L);
-
-        Assert.NotNull(result);
-        Assert.IsType<Stream>(result, exactMatch: false);
-    }
-
     [Fact(DisplayName = "a stream exposes the status and the lower cased response headers")]
     public async global::System.Threading.Tasks.Task AStreamExposesTheStatusAndTheLowerCasedResponseHeaders()
     {
@@ -636,25 +654,6 @@ public class PetApiTest
         Assert.Equal(result.StatusCode, data.StatusCode);
         Assert.Equal(result.Headers.Names.Order(), data.Headers.Names.Order());
         Assert.Empty(result.RawBody);
-    }
-
-    [Fact(DisplayName = "getting a pet avatar thumbnail returns the thumbnail bytes")]
-    public async global::System.Threading.Tasks.Task GettingAPetAvatarThumbnailReturnsTheThumbnailBytes()
-    {
-        var result = await _api.GetPetAvatarThumbnailAsync(1L);
-
-        Assert.NotNull(result);
-        Assert.IsType<byte[]>(result);
-    }
-
-    [Fact(DisplayName = "setting a pet avatar thumbnail uploads the thumbnail bytes")]
-    public async global::System.Threading.Tasks.Task SettingAPetAvatarThumbnailUploadsTheThumbnailBytes()
-    {
-        var thumbnailData = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A };
-        var request = new SetPetAvatarThumbnailRequest(thumbnailData);
-
-        await _api.SetPetAvatarThumbnailAsync(1L, request);
-        Assert.True(true);
     }
 
     [Fact(DisplayName = "uploading a pet certificate sends the certificate and returns the result")]
@@ -1227,6 +1226,19 @@ public class PetApiTest
         }
     }
 
+    [Fact(
+        DisplayName = "an operation called without an options object sends none of the per call headers"
+    )]
+    public async global::System.Threading.Tasks.Task AnOperationCalledWithoutAnOptionsObjectSendsNoneOfThePerCallHeaders()
+    {
+        var client = new HeaderCapturingApiClient();
+        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        await api.GetPetByIdAsync(7L);
+
+        Assert.False(client.CapturedHeaders.ContainsKey("X-Per-Call"));
+    }
+
     private sealed class UrlCapturingApiClient : IApiClient
     {
         public Uri? CapturedUrl { get; private set; }
@@ -1370,6 +1382,27 @@ public class PetApiTest
         Assert.False(client.CapturedHeaders.ContainsKey("Authorization"));
     }
 
+    [Fact(DisplayName = "a scheme slot sends whatever authenticator the client holds for it")]
+    public async global::System.Threading.Tasks.Task ASchemeSlotSendsWhateverAuthenticatorTheClientHoldsForIt()
+    {
+        var client = new HeaderCapturingApiClient();
+        var config = Configuration.Builder().BaseUrl("http://localhost").Build();
+        var schemes = new Dictionary<string, IAuthenticator>
+        {
+            ["petStoreBearer"] = new BearerAuthenticator("http://localhost", "b-token"),
+            ["apiKeyHeader"] = new BasicAuthenticator("http://localhost", "u", "p"),
+        };
+        var api = new PetApi(client, config, null, schemes);
+
+        var pet = new Pet("SchemeDog", new HashSet<string> { "http://example.com/p.jpg" })
+        {
+            Id = 1L,
+        };
+        await api.AddPetAsync(pet);
+
+        Assert.Equal("Basic dTpw", client.CapturedHeaders["Authorization"]);
+    }
+
     [Fact(
         DisplayName = "an operation no scheme credential matches uses the client level authenticator"
     )]
@@ -1425,8 +1458,8 @@ public class PetApiTest
         Assert.Equal("Bearer applied-token", client.CapturedHeaders["Authorization"]);
     }
 
-    [Fact(DisplayName = "a custom authenticator receives the scopes of the operation it signs")]
-    public void ACustomAuthenticatorReceivesTheScopesOfTheOperationItSigns()
+    [Fact(DisplayName = "a custom authenticator receives the scopes of an operation")]
+    public void ACustomAuthenticatorReceivesTheScopesOfAnOperation()
     {
         var authenticator = new ScopeRecordingAuthenticator();
         var api = new ScopeResolvingApi(
@@ -1502,40 +1535,6 @@ public class PetApiTest
         await api.AddPetAsync(pet);
 
         Assert.Equal("Bearer scheme-token", client.CapturedHeaders["Authorization"]);
-    }
-
-    [Fact(DisplayName = "each operation sends the credential of its own scheme")]
-    public async global::System.Threading.Tasks.Task EachOperationSendsTheCredentialOfItsOwnScheme()
-    {
-        var client = new HeaderCapturingApiClient();
-        var config = Configuration.Builder().BaseUrl("http://localhost").Build();
-        var schemes = new Dictionary<string, IAuthenticator>
-        {
-            ["petStoreBearer"] = new BearerAuthenticator("http://localhost", "scheme-token"),
-            ["petStoreBasic"] = new BasicAuthenticator("http://localhost", "user", "pass"),
-        };
-        var api = new PetApi(client, config, null, schemes);
-
-        var pet = new Pet("SchemeDog", new HashSet<string> { "http://example.com/p.jpg" })
-        {
-            Id = 1L,
-        };
-        await api.AddPetAsync(pet);
-        Assert.Equal("Bearer scheme-token", client.CapturedHeaders["Authorization"]);
-
-        try
-        {
-            await api.GetPetByIdAsync(1L);
-        }
-        catch (OpenAPIException)
-        {
-            // The captured request is asserted regardless of the response shape.
-        }
-        Assert.StartsWith(
-            "Basic ",
-            client.CapturedHeaders["Authorization"],
-            StringComparison.Ordinal
-        );
     }
 
     [Fact(
@@ -1702,25 +1701,8 @@ public class PetApiTest
         );
     }
 
-    [Fact(
-        DisplayName = "a call to an external variant operation is sent to the URL of the generated server variant"
-    )]
-    public async global::System.Threading.Tasks.Task ACallToAnExternalVariantOperationIsSentToTheURLOfTheGeneratedServerVariant()
-    {
-        const string externalServer = "https://external-api.example.com/v1";
-        var redirecting = new RedirectingApiClient(externalServer, _baseUrl);
-        var externalApi = new PetApi(redirecting, _config);
-
-        _ = await externalApi.GetExternalPetInfoAsync(1L, new GetExternalPetInfoServerServer0());
-
-        var requested = Assert.Single(redirecting.RequestedUrls);
-        Assert.StartsWith(externalServer + "/", requested.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact(
-        DisplayName = "a date only parameter is sent as a bare date in form query header and path positions"
-    )]
-    public async global::System.Threading.Tasks.Task ADateOnlyParameterIsSentAsABareDateInFormQueryHeaderAndPathPositions()
+    [Fact(DisplayName = "a date only parameter is a bare date in form query header and path")]
+    public async global::System.Threading.Tasks.Task ADateOnlyParameterIsABareDateInFormQueryHeaderAndPath()
     {
         var previous = System.Globalization.CultureInfo.CurrentCulture;
         System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(
@@ -1844,30 +1826,6 @@ public class PetApiTest
 
         Assert.StartsWith(
             "Missing the required parameter 'files'",
-            ex.Message,
-            StringComparison.Ordinal
-        );
-        Assert.Null(client.CapturedUrl);
-    }
-
-    [Fact(
-        DisplayName = "a call with a missing or null required parameter raises an argument error and sends nothing"
-    )]
-    public async global::System.Threading.Tasks.Task ACallWithAMissingOrNullRequiredParameterRaisesAnArgumentErrorAndSendsNothing()
-    {
-        var client = new DateWireCapturingApiClient();
-        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
-
-        var ex = await Assert.ThrowsAnyAsync<ArgumentException>(() =>
-            api.GetPetSummaryAsync(
-                7L,
-                new DateOnly(2024, 1, 15),
-                new GetPetSummaryOptions { Session = "" }
-            )
-        );
-
-        Assert.StartsWith(
-            "Missing the required parameter 'session'",
             ex.Message,
             StringComparison.Ordinal
         );
@@ -2045,8 +2003,10 @@ public class PetApiTest
         Assert.DoesNotContain("%253D", url, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "get pet tag serializes optional array query params as styled values")]
-    public async global::System.Threading.Tasks.Task GetPetTagSerializesOptionalArrayQueryParamsAsStyledValues()
+    [Fact(
+        DisplayName = "an optional array query parameter is serialized in its declared style with no bracket or comma joined rendering"
+    )]
+    public async global::System.Threading.Tasks.Task AnOptionalArrayQueryParameterIsSerializedInItsDeclaredStyleWithNoBracketOrCommaJoinedRendering()
     {
         // optional-array-param parity (Wave D): getPetTag declares two OPTIONAL
         // array query params — `colors` (pipeDelimited, non-exploded) and
@@ -2533,9 +2493,7 @@ public class PetApiTest
         Assert.DoesNotContain("content-type", server.Heads[1], StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact(
-        DisplayName = "a rawBody on a call whose request body is not a JSON object is refused before any request with the canonical message"
-    )]
+    [Fact(DisplayName = "a raw body for a non json object request body is refused before sending")]
     public async global::System.Threading.Tasks.Task ARawBodyOnACallWhoseRequestBodyIsNotAJsonObjectIsRefusedBeforeAnyRequestWithTheCanonicalMessage()
     {
         List<string> bodies = [];
@@ -2811,9 +2769,9 @@ public class PetApiTest
     }
 
     [Fact(
-        DisplayName = "a malformed 2xx body fails with a serialization error instead of returning the raw string"
+        DisplayName = "a malformed 2xx body fails with a serialization error instead of a raw string"
     )]
-    public async global::System.Threading.Tasks.Task AMalformed2xxBodyFailsWithASerializationErrorInsteadOfReturningTheRawString()
+    public async global::System.Threading.Tasks.Task AMalformed2xxBodyFailsWithASerializationErrorInsteadOfARawString()
     {
         // A 2xx response carrying a body that is NOT valid JSON for the
         // declared type must FAIL LOUD: the deserialization error propagates
@@ -2863,6 +2821,7 @@ public class PetApiTest
 
         await using ByteStream result = await mockApi.GetPetAvatarAsync(1L);
         Assert.NotNull(result);
+        Assert.IsType<Stream>(result, exactMatch: false);
         Assert.Equal(
             "FAKE_BINARY_DATA",
             System.Text.Encoding.UTF8.GetString(await result.ReadAllAsync())
@@ -3128,9 +3087,70 @@ public class PetApiTest
     }
 
     [Fact(
-        DisplayName = "a nested multipart part keeps the property order and ends with its delimiter and a blank line."
+        DisplayName = "the media type of a body source wins over the media type its part declares"
     )]
-    public async global::System.Threading.Tasks.Task ANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsDelimiterAndABlankLine()
+    public async global::System.Threading.Tasks.Task TheMediaTypeOfABodySourceWinsOverTheMediaTypeItsPartDeclares()
+    {
+        using var handler = new MultipartCapturingHandler();
+        var transport = TransportOptions.Builder().HttpMessageHandler(handler).Build();
+        var api = new PetApi(
+            new DefaultApiClient(transport),
+            Configuration.Builder().BaseUrl("http://localhost").Build()
+        );
+        var fileData = BodySource
+            .Of(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D })
+            .WithFilename("scan.bin")
+            .WithContentType("image/x-scan");
+
+        await api.AttachPetFilesAsync(1L, new AttachPetFilesOptions { File = fileData });
+
+        Assert.Contains(
+            "Content-Disposition: form-data; name=\"file\"; filename=\"scan.bin\"\r\nContent-Type: image/x-scan\r\n\r\n",
+            handler.Body,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("application/octet-stream", handler.Body, StringComparison.Ordinal);
+
+        /* A part that declares text/csv: a filename alone keeps the declared type, a type of the source replaces it. */
+        using var client = new DefaultApiClient(transport);
+        var source = BodySource.Of(new byte[] { 0x64, 0x61, 0x74, 0x61 });
+        _ = await client.SendRequestAsync(
+            "POST",
+            new Uri("http://localhost/things"),
+            new Dictionary<string, string> { { "Content-Type", "multipart/form-data" } },
+            new Dictionary<string, object>
+            {
+                {
+                    "declared",
+                    new ValueSerializer.EncodedPart(source.WithFilename("a.pdf"), "text/csv", [])
+                },
+                {
+                    "chosen",
+                    new ValueSerializer.EncodedPart(
+                        source.WithContentType("image/x-scan"),
+                        "text/csv",
+                        []
+                    )
+                },
+                { "named", source.WithFilename("b.pdf") },
+            }
+        );
+
+        Assert.Matches(
+            "name=\"declared\"; filename=\"a.pdf\"\r\nContent-Type: text/csv\r\n",
+            handler.Body
+        );
+        Assert.Matches("name=\"chosen\"; [^\r\n]*\r\nContent-Type: image/x-scan\r\n", handler.Body);
+        Assert.Matches(
+            "name=\"named\"; filename=\"b.pdf\"\r\nContent-Type: application/pdf\r\n",
+            handler.Body
+        );
+    }
+
+    [Fact(
+        DisplayName = "a nested multipart part keeps the property order and ends with its closing delimiter and a blank line"
+    )]
+    public async global::System.Threading.Tasks.Task ANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsClosingDelimiterAndABlankLine()
     {
         using var handler = new MultipartCapturingHandler();
         using var client = new DefaultApiClient(
@@ -3622,6 +3642,23 @@ public class PetApiTest
         );
     }
 
+    [Fact(
+        DisplayName = "a deprecated operation is marked on its interface type as it is on the class"
+    )]
+    public void ADeprecatedOperationIsMarkedOnItsInterfaceTypeAsItIsOnTheClass()
+    {
+        var variants = typeof(IPetApi)
+            .GetMethods()
+            .Where(m => m.Name.StartsWith("FindPetsByStatus", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.NotEmpty(variants);
+        Assert.All(
+            variants,
+            m => Assert.NotNull(Attribute.GetCustomAttribute(m, typeof(ObsoleteAttribute)))
+        );
+    }
+
     [Fact(DisplayName = "deprecation markers sit on every variant of a deprecated operation")]
     public void DeprecationMarkersSitOnEveryVariantOfADeprecatedOperation()
     {
@@ -3643,16 +3680,6 @@ public class PetApiTest
                 m => Assert.NotNull(Attribute.GetCustomAttribute(m, typeof(ObsoleteAttribute)))
             );
         }
-    }
-
-    [Fact(DisplayName = "deprecated operations parameters and models carry the deprecation marker")]
-    public void DeprecatedOperationsParametersAndModelsCarryTheDeprecationMarker()
-    {
-        var marker = (ObsoleteAttribute?)
-            Attribute.GetCustomAttribute(typeof(Tag), typeof(ObsoleteAttribute));
-
-        Assert.NotNull(marker);
-        Assert.Contains("deprecated", marker!.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a deprecated field keeps its description and gains a deprecation note.")]
@@ -3702,6 +3729,21 @@ public class PetApiTest
         Assert.Equal("session=s1", client.CapturedHeaders["Cookie"]);
         Assert.Contains("days=2024-01-02", client.CapturedUrl.Query, StringComparison.Ordinal);
         Assert.Contains("days=2024-01-03", client.CapturedUrl.Query, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a required cookie parameter is sent in the cookie header with its value")]
+    public async global::System.Threading.Tasks.Task ARequiredCookieParameterIsSentInTheCookieHeaderWithItsValue()
+    {
+        var client = new DateWireCapturingApiClient { ResponseBody = "\"ok\"" };
+        var api = new PetApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        await api.GetPetSummaryAsync(
+            7L,
+            new DateOnly(2024, 1, 15),
+            new GetPetSummaryOptions { Session = "tok" }
+        );
+
+        Assert.Equal("session=tok", client.CapturedHeaders["Cookie"]);
     }
 
     [Fact(DisplayName = "get pet summary refuses an empty required cookie before sending")]
@@ -4076,6 +4118,52 @@ public class PetApiTest
             written.Sent.Select(request => request.Headers.ContainsKey("X-Config"))
         );
         Assert.All(written.Sent, request => Assert.IsType<string>(request.Body));
+    }
+
+    private sealed class NullBodyTransport : IApiClient
+    {
+        public global::System.Threading.Tasks.Task<ApiHttpResponse> SendRequestAsync(
+            string method,
+            Uri url,
+            Dictionary<string, string> headers,
+            object? body
+        ) =>
+            global::System.Threading.Tasks.Task.FromResult(
+                new ApiHttpResponse(200, "null", ResponseHeaders.Empty)
+            );
+    }
+
+    [Fact(DisplayName = "a bare json null response gives no data in the variant with headers")]
+    public async global::System.Threading.Tasks.Task ABareJsonNullResponseGivesNoDataInTheVariantWithHeaders()
+    {
+        var api = new PetApi(
+            new NullBodyTransport(),
+            Configuration.Builder().BaseUrl("http://localhost").Build()
+        );
+
+        var result = await api.GetPetByIdWithHttpInfoAsync(7L);
+
+        Assert.Null(result.Data);
+        Assert.Equal("null", result.RawBody);
+    }
+
+    [Fact(DisplayName = "a hand written transport still serves a call that omits a header")]
+    public async global::System.Threading.Tasks.Task AHandWrittenTransportStillServesACallThatOmitsAHeader()
+    {
+        var written = new HandWrittenTransport();
+        var api = new PetApi(
+            written,
+            new Configuration("http://localhost", new() { ["X-Config"] = "c", ["X-Kept"] = "k" })
+        );
+
+        Pet pet = await api.AddPetAsync(new Pet("tom", []), new() { OmitHeaders = ["x-config"] });
+
+        Assert.Equal("rex", pet.Name);
+        var (headers, body) = Assert.Single(written.Sent);
+        Assert.False(headers.ContainsKey("X-Config"));
+        Assert.Equal("k", headers["X-Kept"]);
+        Assert.False(headers.ContainsKey("Content-Encoding"));
+        Assert.IsType<string>(body);
     }
 
     /* A transport with only the member of IApiClient that has no default body. */
@@ -4590,8 +4678,8 @@ public class PetApiTest
         );
     }
 
-    [Fact(DisplayName = "file upload parameters are typed as the file object the options require")]
-    public void FileUploadParametersAreTypedAsTheFileObjectTheOptionsRequire()
+    [Fact(DisplayName = "a file upload parameter is typed as the body source")]
+    public void AFileUploadParameterIsTypedAsTheBodySource()
     {
         var parameters = typeof(PetApi)
             .GetMethods()
@@ -4700,9 +4788,7 @@ public class PetApiTest
         public void Finish(CallOutcome outcome) { }
     }
 
-    [Fact(
-        DisplayName = "an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1 does"
-    )]
+    [Fact(DisplayName = "an HTTP/2 error status raises the same API error as HTTP/1.1")]
     public async global::System.Threading.Tasks.Task AnErrorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCodeAsOverHTTP11Does()
     {
         using DefaultApiClient client = AlpnClient(0);

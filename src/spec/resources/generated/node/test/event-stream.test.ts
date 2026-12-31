@@ -210,7 +210,7 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect(await lines("a\n\n  \nb\nc\n")).toEqual(["a", "b", "c"]);
   });
 
-  test("a JSON Lines stream accepts CRLF line ends and a last line without a newline", async () => {
+  test("JSON Lines stream accepts CRLF line ends and a last line without a newline", async () => {
     expect(await lines("a\r\nb\r\nc")).toEqual(["a", "b", "c"]);
 
     const split = new ByteStream(
@@ -231,7 +231,7 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect(read).toEqual(["a", "b", "c"]);
   });
 
-  test("a JSON Lines line that does not decode raises a serialization error naming its line", async () => {
+  test("JSON Lines line that does not decode raises a serialization error naming its line", async () => {
     const stream = new JsonLinesStream<number>(
       bytes("1\n2\nnope\n4\n"),
       numberOf,
@@ -254,7 +254,7 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect(String(stream)).toContain("linesRead=3");
   });
 
-  test("a null item of a json lines or json sequence stream raises the serialization error naming its line or record", async () => {
+  test("a null stream item raises a serialization error naming its line or record", async () => {
     const decode = (text: string): unknown => JSON.parse(text);
     const lineStream = new JsonLinesStream<unknown>(
       bytes('{"a":1}\nnull\n{"b":2}\n'),
@@ -314,7 +314,7 @@ describe("the line splitter and the JSON Lines stream", () => {
     ]);
   });
 
-  test("a JSON sequence record that does not decode names its record number and ends the stream", async () => {
+  test("JSON sequence record that does not decode names its number and ends the stream", async () => {
     const stream = new JsonLinesStream<number>(
       bytes("\u001e1\n\u001e2\n\u001enope\n\u001e4\n"),
       numberOf,

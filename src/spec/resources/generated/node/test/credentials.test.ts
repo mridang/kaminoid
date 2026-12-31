@@ -12,6 +12,7 @@ import {
   resolveCredential,
   resolveOAuthCredential,
 } from "../src/auth/credentials.js";
+import { BearerAuthenticator } from "../src/auth/bearer-authenticator.js";
 
 const TOKEN_VARIABLE = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN";
 
@@ -53,7 +54,7 @@ describe("credentials", () => {
     expect(resolveCredential("", TOKEN_VARIABLE, "Token")).toBe("");
   });
 
-  it("when a credential is found nowhere, the missing-credential error names the variable that should have supplied it", () => {
+  it("a missing credential error names the variable that should have supplied it", () => {
     delete process.env[TOKEN_VARIABLE];
     expect(() => resolveCredential(undefined, TOKEN_VARIABLE, "Token")).toThrow(
       new TypeError(
@@ -100,11 +101,13 @@ describe("credentials", () => {
     }
   });
 
-  it("a resolved credential does not follow later changes to the environment.", () => {
+  it("the environment variable is read once at construction", () => {
     process.env[TOKEN_VARIABLE] = "first";
     const resolved = resolveCredential(undefined, TOKEN_VARIABLE, "Token");
+    const auth = new BearerAuthenticator("https://api.example.com");
     process.env[TOKEN_VARIABLE] = "second";
     expect(resolved).toBe("first");
+    expect(auth.getAuthHeaders()).toEqual({ Authorization: "Bearer first" });
   });
 });
 

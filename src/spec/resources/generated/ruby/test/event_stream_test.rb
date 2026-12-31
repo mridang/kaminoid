@@ -119,7 +119,7 @@ describe 'Petstore::Client::EventStream' do
     _(lines("a\n\n  \nb\nc\n")).must_equal %w[a b c]
   end
 
-  it 'a JSON Lines stream accepts CRLF line ends and a last line without a newline' do
+  it 'json lines stream accepts crlf line ends and a last line without a newline' do
     _(lines("a\r\nb\r\nc")).must_equal %w[a b c]
 
     split = Petstore::Client::JsonLinesStream.new(source: chunked(["a\r", "\nb\r", "\n", 'c']), decoder: nil,
@@ -127,7 +127,7 @@ describe 'Petstore::Client::EventStream' do
     _(split.to_a).must_equal %w[a b c]
   end
 
-  it 'a JSON Lines line that does not decode raises a serialization error naming its line' do
+  it 'json lines line that does not decode raises a serialization error naming its line' do
     stream = Petstore::Client::JsonLinesStream.new(source: bytes("1\n2\nnope\n4\n"), decoder: number, max_line_bytes: 1024,
                                                    method: 'GET', path: '/items')
     items = []
@@ -152,7 +152,7 @@ describe 'Petstore::Client::EventStream' do
     _(records("\u001e\n\u001e{\"a\":1}\n\u001e  \n")).must_equal ['{"a":1}']
   end
 
-  it 'a JSON sequence record that does not decode names its record number and ends the stream' do
+  it 'json sequence record that does not decode names its number and ends the stream' do
     stream = Petstore::Client::JsonLinesStream.new(source: bytes("\u001e1\n\u001e2\n\u001enope\n\u001e4\n"), decoder: number,
                                                    max_line_bytes: 1024, method: 'GET', path: '/items', record_separated: true)
     items = []
@@ -224,7 +224,7 @@ describe 'Petstore::Client::EventStream' do
     _(parts("\u001e1\n\u001e2\n", content_type: 'application/json-seq; charset=utf-8')).must_equal %w[1 2]
   end
 
-  it 'a null item of a json lines or json sequence stream raises the serialization error naming its line or record' do
+  it 'a null stream item raises a serialization error naming its line or record' do
     decoder = ->(text) { JSON.parse(text) }
     lines_stream = Petstore::Client::JsonLinesStream.new(source: bytes("{\"a\":1}\nnull\n{\"b\":2}\n"), decoder: decoder,
                                                          max_line_bytes: 1024, method: 'GET', path: '/items')

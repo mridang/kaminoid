@@ -451,14 +451,6 @@ class TestMachineAuthWrapper:
             "write",
         ]
 
-    def test_scheme_wrapper_sends_the_spec_scopes_to_the_spec_token_url(self) -> None:
-        from petstore_client.auth.oauth.machine_auth_client_credentials_authenticator import (
-            MachineAuthClientCredentialsAuthenticator,
-        )
-
-        auth = MachineAuthClientCredentialsAuthenticator(
-            "https://api.example.com", "cid", "sec"
-        )
         api_client = _ScriptedApiClient(_reply_token())
         auth.set_api_client(api_client)
 
@@ -467,10 +459,36 @@ class TestMachineAuthWrapper:
         call = api_client.requests[-1]
         assert call.url == "https://auth.example.com/oauth/token"
         assert call.body == (
-            "grant_type=client_credentials&client_id=cid&client_secret=sec"
+            "grant_type=client_credentials&client_id=my-client-id&client_secret=my-client-secret"
             "&scope=pets%3Aread+pets%3Awrite"
         )
         assert auth.get_host() == "https://api.example.com"
+
+    def test_a_client_credentials_wrapper_reads_both_credentials_from_its_own_environment_variables(
+        self, environment: Any
+    ) -> None:
+        from petstore_client.auth.oauth.machine_auth_client_credentials_authenticator import (
+            MachineAuthClientCredentialsAuthenticator,
+        )
+
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", "env-id"
+        )
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+            "env-client-secret",
+        )
+        auth = MachineAuthClientCredentialsAuthenticator(
+            "https://api.example.com", None, None
+        )
+        api_client = _ScriptedApiClient(_reply_token())
+        auth.set_api_client(api_client)
+
+        assert auth.get_auth_headers() == {"Authorization": "Bearer at"}
+
+        body = api_client.requests[-1].body
+        assert "client_id=env-id" in body
+        assert "client_secret=env-client-secret" in body
 
 
 class TestClientCredentialsRedactedRepr:

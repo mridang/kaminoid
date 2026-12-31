@@ -94,6 +94,7 @@ public final class PhpOperationView {
         out.put("httpInfoSummary",
                 DocText.Unescape.DOUBLE_QUOTED.apply(OperationProse.withHttpInfo(op.summary, op.operationId)));
         out.put("notes", op.notes == null || op.notes.isEmpty() ? List.of() : List.of(text.comment(op.notes)));
+        out.put("route", text.comment(op.httpMethod + " " + op.path));
         out.put("metadataName",
                 SNAKE_BOUNDARY.matcher(Objects.toString(op.operationId, "")).replaceAll("_").toUpperCase(Locale.ROOT) + "_OPERATION");
         final List<String> metadata = new ArrayList<>();

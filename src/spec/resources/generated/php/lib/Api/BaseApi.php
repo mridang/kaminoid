@@ -2504,8 +2504,7 @@ class BaseApi
         }
 
         if ($contentType === 'text/plain') {
-            assert(is_string($body));
-            return $body;
+            return is_string($body) ? $body : ObjectSerializer::stringify($body);
         }
 
         if ($contentType === 'application/x-www-form-urlencoded') {

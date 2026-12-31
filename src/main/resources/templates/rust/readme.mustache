@@ -319,7 +319,8 @@ double), and so does the client's
 `with_http_client(authenticator, client, transport_options)` constructor. The SDK defaults (timeout,
 `User-Agent`, request ids, default headers, redirect handling) still apply on
 top. Build the client with `reqwest::redirect::Policy::none()` so the SDK's own
-redirect handling stays in charge. You own the client's lifecycle: the SDK never
+redirect handling stays in charge; a call whose redirect the client followed on
+its own fails with `ConfigurationException::InvalidArgument`. You own the client's lifecycle: the SDK never
 shuts it down. Setting a proxy, a CA certificate or `verify_ssl(false)` on
 `TransportOptions` together with a supplied client fails with
 `ConfigurationException::InvalidArgument`, because those belong to the client you

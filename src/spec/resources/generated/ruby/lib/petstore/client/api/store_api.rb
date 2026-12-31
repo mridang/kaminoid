@@ -54,6 +54,8 @@ module Petstore::Client
       # @param options [AuditShelvesOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [AuditShelvesResponse]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/shelf-audit</tt>
       def audit_shelves(options = nil)
         result = audit_shelves_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -158,6 +160,8 @@ module Petstore::Client
       # @param options [Auditr153Options] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/tickets/audits</tt>
       def auditr153(options = nil)
         auditr153_with_http_info(options).data
       end
@@ -234,6 +238,8 @@ module Petstore::Client
       # @param options [CountShelvesOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [CountShelvesResponse]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/shelf-count</tt>
       def count_shelves(options = nil)
         result = count_shelves_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -340,6 +346,8 @@ module Petstore::Client
       # @param options [CreateAccountOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Account]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /store/account</tt>
       def create_account(account, options = nil)
         result = create_account_with_http_info(account, options)
         # This operation declares a non-void return type. When the server
@@ -465,6 +473,8 @@ module Petstore::Client
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>DELETE /store/order/{orderId}</tt>
       def delete_order(order_id, options = nil)
         delete_order_with_http_info(order_id, options).data
       end
@@ -557,6 +567,8 @@ module Petstore::Client
       # @param stream_options [StreamOptions, nil] the stream settings (idle timeout, reconnects, event size), or nil for the defaults
       # @return [JsonLinesStream] the open stream; close it when you stop early
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/orders/lines</tt>
       def export_order_lines_stream(options = nil, stream_options = nil)
         call = export_order_lines_call_description(options)
         invoke_api_for_json_lines(
@@ -631,6 +643,8 @@ module Petstore::Client
       # @param stream_options [StreamOptions, nil] the stream settings (idle timeout, reconnects, event size), or nil for the defaults
       # @return [JsonLinesStream] the open stream; close it when you stop early
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/orders/parts</tt>
       def export_order_parts_stream(options = nil, stream_options = nil)
         call = export_order_parts_call_description(options)
         invoke_api_for_json_lines(
@@ -705,6 +719,8 @@ module Petstore::Client
       # @param stream_options [StreamOptions, nil] the stream settings (idle timeout, reconnects, event size), or nil for the defaults
       # @return [JsonLinesStream] the open stream; close it when you stop early
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/orders/export</tt>
       def export_orders_stream(options = nil, stream_options = nil)
         call = export_orders_call_description(options)
         invoke_api_for_json_lines(
@@ -779,6 +795,8 @@ module Petstore::Client
       # @param stream_options [StreamOptions, nil] the stream settings (idle timeout, reconnects, event size), or nil for the defaults
       # @return [JsonLinesStream] the open stream; close it when you stop early
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/orders/sequence</tt>
       def export_orders_sequence_stream(options = nil, stream_options = nil)
         call = export_orders_sequence_call_description(options)
         invoke_api_for_json_lines(
@@ -852,6 +870,8 @@ module Petstore::Client
       # @param options [ExportShelvesOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [ExportShelvesResponse]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/shelf-export</tt>
       def export_shelves(options = nil)
         result = export_shelves_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -956,6 +976,8 @@ module Petstore::Client
       # @param options [FollowOrdersOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Order]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/orders/feed</tt>
       def follow_orders(options = nil)
         result = follow_orders_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -1048,6 +1070,8 @@ module Petstore::Client
       # @param stream_options [StreamOptions, nil] the stream settings (idle timeout, reconnects, event size), or nil for the defaults
       # @return [SseStream] the open stream; close it when you stop early
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/orders/feed</tt>
       def follow_orders_stream(options = nil, stream_options = nil)
         call = follow_orders_stream_call_description(options)
         invoke_api_for_sse(
@@ -1124,6 +1148,8 @@ module Petstore::Client
       # @param options [GetAuditTrailOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [ApiResponse]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/audit</tt>
       def get_audit_trail(options = nil)
         result = get_audit_trail_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -1232,6 +1258,8 @@ module Petstore::Client
       # @param options [GetBySwatchOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Category]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/by-swatch/{pathSwatch}</tt>
       def get_by_swatch(path_swatch, options = nil)
         result = get_by_swatch_with_http_info(path_swatch, options)
         # This operation declares a non-void return type. When the server
@@ -1353,6 +1381,8 @@ module Petstore::Client
       # @param options [GetDefaultsOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Defaults]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/defaults</tt>
       def get_defaults(options = nil)
         result = get_defaults_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -1457,6 +1487,8 @@ module Petstore::Client
       # @param options [GetDepartmentOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Department]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/department</tt>
       def get_department(options = nil)
         result = get_department_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -1561,6 +1593,8 @@ module Petstore::Client
       # @param options [GetGroupedCategoriesOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Array<Hash<String, Category>>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/grouped-categories</tt>
       def get_grouped_categories(options = nil)
         result = get_grouped_categories_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -1665,6 +1699,8 @@ module Petstore::Client
       # @param options [GetInventoryOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Hash<String, Integer>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/inventory</tt>
       def get_inventory(options = nil)
         result = get_inventory_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -1773,6 +1809,8 @@ module Petstore::Client
       # @param options [GetLedgerEntryOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [ApiResponse]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/ledgers/{accountId}/{path}</tt>
       def get_ledger_entry(account_id, path_param, options = nil)
         result = get_ledger_entry_with_http_info(account_id, path_param, options)
         # This operation declares a non-void return type. When the server
@@ -1914,6 +1952,8 @@ module Petstore::Client
       # @param options [GetMatrixOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Array<Array<Integer>>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/matrix</tt>
       def get_matrix(options = nil)
         result = get_matrix_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -2028,6 +2068,8 @@ module Petstore::Client
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
       # @raise [::Petstore::Client::Errors::ServerException] on HTTP 5XX
+      #
+      # <tt>GET /store/memos/{memoId}</tt>
       def get_memo(memo_id, options = nil, server: nil)
         result = get_memo_with_http_info(memo_id, options, server: server)
         # This operation declares a non-void return type. When the server
@@ -2161,6 +2203,8 @@ module Petstore::Client
       # @param options [GetNativeAmountOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [BigDecimal]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/native-values/amount</tt>
       def get_native_amount(options = nil)
         result = get_native_amount_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -2265,6 +2309,8 @@ module Petstore::Client
       # @param options [GetNativeValuesOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [NativeValues]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/native-values</tt>
       def get_native_values(options = nil)
         result = get_native_values_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -2414,6 +2460,8 @@ module Petstore::Client
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /store/order/{orderId}</tt>
       def get_order_by_id(order_id, options = nil)
         result = get_order_by_id_with_http_info(order_id, options)
         # This operation declares a non-void return type. When the server
@@ -2538,6 +2586,8 @@ module Petstore::Client
       # @param options [GetOrderByTrackingIdOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Order]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/order/by-tracking/{trackingId}</tt>
       def get_order_by_tracking_id(tracking_id, options)
         result = get_order_by_tracking_id_with_http_info(tracking_id, options)
         # This operation declares a non-void return type. When the server
@@ -2686,6 +2736,8 @@ module Petstore::Client
       # @param options [GetStockItemOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [StockItem]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/stock-item</tt>
       def get_stock_item(options = nil)
         result = get_stock_item_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -2798,6 +2850,8 @@ module Petstore::Client
       # @param options [GetSwatchOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Swatch]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/swatch</tt>
       def get_swatch(options = nil)
         result = get_swatch_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -2902,6 +2956,8 @@ module Petstore::Client
       # @param options [GetSwatchGroupsOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Array<Hash<String, Swatch>>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/swatch-groups</tt>
       def get_swatch_groups(options = nil)
         result = get_swatch_groups_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -3006,6 +3062,8 @@ module Petstore::Client
       # @param options [GetTimestampGroupsOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Array<Hash<String, Time>>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/timestamp-groups</tt>
       def get_timestamp_groups(options = nil)
         result = get_timestamp_groups_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -3110,6 +3168,8 @@ module Petstore::Client
       # @param options [GetTreeOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [TreeNode]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/tree</tt>
       def get_tree(options = nil)
         result = get_tree_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -3218,6 +3278,8 @@ module Petstore::Client
       # <tt>{"accept":"*/*"}</tt>
       # @return [Workspace]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/workspaces/{quote}</tt>
       def get_workspace(quote, options)
         result = get_workspace_with_http_info(quote, options)
         # This operation declares a non-void return type. When the server
@@ -3345,6 +3407,8 @@ module Petstore::Client
       # @param options [HeadMemoOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>HEAD /store/memos/{memoId}/revisions</tt>
       def head_memo(memo_id, options = nil)
         head_memo_with_http_info(memo_id, options).data
       end
@@ -3434,6 +3498,8 @@ module Petstore::Client
       # @param options [ListNativeAmountsOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Array<BigDecimal>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/native-values/amounts</tt>
       def list_native_amounts(options = nil)
         result = list_native_amounts_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -3538,6 +3604,8 @@ module Petstore::Client
       # @param options [LookupAccountOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Account]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/account/lookup</tt>
       def lookup_account(options)
         result = lookup_account_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -3664,6 +3732,8 @@ module Petstore::Client
       # @param options [OptionsMemoOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>OPTIONS /store/memos/{memoId}/revisions</tt>
       def options_memo(memo_id, options = nil)
         options_memo_with_http_info(memo_id, options).data
       end
@@ -3766,6 +3836,8 @@ module Petstore::Client
       # <tt>{"memoId":"m1","text":"Restock on Friday"}</tt>
       # @return [Memo]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>PATCH /store/memos/{memoId}/revisions</tt>
       def patch_memo(memo_id, memo, options = nil)
         result = patch_memo_with_http_info(memo_id, memo, options)
         # This operation declares a non-void return type. When the server
@@ -3901,6 +3973,8 @@ module Petstore::Client
       # @return [Order]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
+      #
+      # <tt>POST /store/order</tt>
       def place_order(order = nil, options = nil)
         result = place_order_with_http_info(order, options)
         # This operation declares a non-void return type. When the server
@@ -4021,6 +4095,8 @@ module Petstore::Client
       # @param options [PlanShelvesOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [File2]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /store/shelf-plan</tt>
       def plan_shelves(options)
         result = plan_shelves_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4135,6 +4211,8 @@ module Petstore::Client
       # @return [ReserveStockResponse]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
+      #
+      # <tt>POST /store/reservation</tt>
       def reserve_stock(options = nil)
         result = reserve_stock_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4244,6 +4322,8 @@ module Petstore::Client
       # @param options [SearchStoreOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Array<Order>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/search</tt>
       def search_store(options = nil)
         result = search_store_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4368,6 +4448,8 @@ module Petstore::Client
       # @param options [SubmitAllowanceOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /store/allowance</tt>
       def submit_allowance(allowance, options = nil)
         submit_allowance_with_http_info(allowance, options).data
       end
@@ -4466,6 +4548,8 @@ module Petstore::Client
       # @raise [::Petstore::Client::Errors::AccessRefusalException] on HTTP 403 with a AccessRefusal body
       # @raise [::Petstore::Client::Errors::NotImplementedModelException] on HTTP 501 with a NotImplemented body
       # @raise [::Petstore::Client::Errors::ResponseTooLargeModelException] on HTTP 503 with a ResponseTooLarge body
+      #
+      # <tt>POST /store/tickets</tt>
       def submit_ticket(submit_ticket, options = nil)
         result = submit_ticket_with_http_info(submit_ticket, options)
         # This operation declares a non-void return type. When the server
@@ -4595,6 +4679,8 @@ module Petstore::Client
       # @param options [SubmitTicket0Options] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /store/tickets/resubmissions</tt>
       def submit_ticket_0(options = nil)
         submit_ticket_0_with_http_info(options).data
       end
@@ -4672,6 +4758,8 @@ module Petstore::Client
       # @param options [TicketsSettingsOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [TicketSettings]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/tickets/settings/{ticketCode}</tt>
       def tickets_settings(ticket_code, options = nil)
         result = tickets_settings_with_http_info(ticket_code, options)
         # This operation declares a non-void return type. When the server
@@ -4792,6 +4880,8 @@ module Petstore::Client
       # @param options [TraceMemoOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>TRACE /store/memos/{memoId}/revisions</tt>
       def trace_memo(memo_id, options = nil)
         trace_memo_with_http_info(memo_id, options).data
       end
@@ -4882,6 +4972,8 @@ module Petstore::Client
       # @param stream_options [StreamOptions, nil] the stream settings (idle timeout, reconnects, event size), or nil for the defaults
       # @return [SseStream] the open stream; close it when you stop early
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/notices</tt>
       def watch_notices_stream(options = nil, stream_options = nil)
         call = watch_notices_call_description(options)
         invoke_api_for_sse(
@@ -4957,6 +5049,8 @@ module Petstore::Client
       # @param stream_options [StreamOptions, nil] the stream settings (idle timeout, reconnects, event size), or nil for the defaults
       # @return [SseStream] the open stream; close it when you stop early
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/orders/envelopes</tt>
       def watch_order_envelopes_stream(options = nil, stream_options = nil)
         call = watch_order_envelopes_call_description(options)
         invoke_api_for_sse(
@@ -5032,6 +5126,8 @@ module Petstore::Client
       # @param stream_options [StreamOptions, nil] the stream settings (idle timeout, reconnects, event size), or nil for the defaults
       # @return [SseStream] the open stream; close it when you stop early
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /store/orders/events</tt>
       def watch_orders_stream(options = nil, stream_options = nil)
         call = watch_orders_call_description(options)
         invoke_api_for_sse(

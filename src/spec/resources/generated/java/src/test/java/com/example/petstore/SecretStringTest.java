@@ -34,9 +34,43 @@ class SecretStringTest {
   }
 
   @Test
+  @DisplayName("two secrets with the same value are equal")
+  void twoSecretsWithTheSameValueAreEqual() {
+    SecretString first = new SecretString("same value");
+    SecretString second = new SecretString("same value");
+    assertEquals(first, second);
+    assertEquals(first.hashCode(), second.hashCode());
+    assertNotEquals(first, new SecretString("another value"));
+  }
+
+  @Test
   @DisplayName("only the accessor reveals the value")
   void onlyTheAccessorRevealsTheValue() {
     assertEquals("hunter2", new SecretString("hunter2").expose());
+  }
+
+  @Test
+  @DisplayName("a secret held in a nested value prints as the placeholder at any depth")
+  void aSecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
+    SecretString secret = new SecretString("hunter2");
+    assertEquals("[[***]]", java.util.List.of(java.util.List.of(secret)).toString());
+    assertFalse(Map.of("k", java.util.List.of(Map.of("v", secret))).toString().contains("hunter2"));
+  }
+
+  @Test
+  @DisplayName("a copy of a secret keeps its value")
+  void aCopyOfASecretKeepsItsValue() {
+    SecretString secret = new SecretString("hunter2");
+    SecretString copy = new SecretString(secret.expose());
+    assertEquals("hunter2", copy.expose());
+    assertEquals(secret, copy);
+  }
+
+  @Test
+  @SuppressWarnings("NullAway")
+  @DisplayName("a secret string refuses a null value")
+  void aSecretStringRefusesANullValue() {
+    assertThrows(NullPointerException.class, () -> new SecretString(null));
   }
 
   @Test
@@ -57,16 +91,16 @@ class SecretStringTest {
   }
 
   @Test
-  @DisplayName("two secrets with the same value are equal")
-  void twoSecretsWithTheSameValueAreEqual() {
+  @DisplayName("a secret is built from a plain string and equality compares the values")
+  void aSecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() {
     assertEquals(new SecretString("a"), new SecretString("a"));
     assertEquals(new SecretString("a").hashCode(), new SecretString("a").hashCode());
     assertNotEquals(new SecretString("a"), new SecretString("b"));
   }
 
   @Test
-  @DisplayName("the native serialisation of a secret is refused so the value is never written")
-  void theNativeSerialisationOfASecretIsRefusedSoTheValueIsNeverWritten() throws Exception {
+  @DisplayName("the native serialisation of a secret never writes the value")
+  void theNativeSerialisationOfASecretNeverWritesTheValue() throws Exception {
     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
     assertThrows(
         java.io.NotSerializableException.class,

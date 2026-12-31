@@ -21,7 +21,7 @@ import (
 	"testing"
 )
 
-func TestTlsFailureTinygo_EveryTLSAndCertificateFailureIsRecognisedEvenWhenWrapped(t *testing.T) {
+func TestLanguageSpecifics_EveryTlsOrCertificateFailureIsRecognisedEvenWhenItIsWrapped(t *testing.T) {
 	t.Parallel()
 	failures := map[string]error{
 		"unknown authority":   x509.UnknownAuthorityError{},
@@ -37,7 +37,7 @@ func TestTlsFailureTinygo_EveryTLSAndCertificateFailureIsRecognisedEvenWhenWrapp
 	}
 }
 
-func TestTlsFailureTinygo_OtherFailuresAreNotTlsOrCertificateFailures(t *testing.T) {
+func TestLanguageSpecifics_OtherFailuresAreNotTlsOrCertificateFailures(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{io.EOF, errors.New("connection refused"), fmt.Errorf("send: %w", io.ErrUnexpectedEOF)} {
 		if isTLSFailure(err) {

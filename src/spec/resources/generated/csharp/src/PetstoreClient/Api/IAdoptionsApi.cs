@@ -24,6 +24,7 @@ public interface IAdoptionsApi
     /// The <c>CreateAdoption</c> operation.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Adoption> CreateAdoptionAsync(
         Adoption adoption,
@@ -35,6 +36,7 @@ public interface IAdoptionsApi
     /// The <c>CreateAdoption</c> operation with its status code, headers and body.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Adoption>> CreateAdoptionWithHttpInfoAsync(
         Adoption adoption,
@@ -46,6 +48,7 @@ public interface IAdoptionsApi
     /// The request of the <c>CreateAdoption</c> operation, built and not sent.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> CreateAdoptionAsRequestAsync(
         Adoption adoption,
@@ -57,6 +60,7 @@ public interface IAdoptionsApi
     /// The <c>CreateAdoption</c> operation with its response body unread and undecoded.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> CreateAdoptionWithStreamingResponseAsync(
         Adoption adoption,
@@ -70,6 +74,7 @@ public interface IAdoptionsApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     [Obsolete(
         "This operation is deprecated. Listing by status moved to the paged catalog. Use ListPetCatalogAsync instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
@@ -85,6 +90,7 @@ public interface IAdoptionsApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     [Obsolete(
         "This operation is deprecated. Listing by status moved to the paged catalog. Use ListPetCatalogAsync instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
@@ -100,6 +106,7 @@ public interface IAdoptionsApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     [Obsolete(
         "This operation is deprecated. Listing by status moved to the paged catalog. Use ListPetCatalogAsync instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
@@ -115,6 +122,7 @@ public interface IAdoptionsApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     [Obsolete(
         "This operation is deprecated. Listing by status moved to the paged catalog. Use ListPetCatalogAsync instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
@@ -128,6 +136,7 @@ public interface IAdoptionsApi
     /// The <c>GetAdoption</c> operation.
     /// <para>Tags: adoptions</para>
     /// <para>Security: adoptionClientAuth (adoptions:read)</para>
+    /// <para><![CDATA[GET /adoptions/{adoptionId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<AdoptionResult> GetAdoptionAsync(
         Guid adoptionId,
@@ -139,6 +148,7 @@ public interface IAdoptionsApi
     /// The <c>GetAdoption</c> operation with its status code, headers and body.
     /// <para>Tags: adoptions</para>
     /// <para>Security: adoptionClientAuth (adoptions:read)</para>
+    /// <para><![CDATA[GET /adoptions/{adoptionId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<AdoptionResult>> GetAdoptionWithHttpInfoAsync(
         Guid adoptionId,
@@ -150,6 +160,7 @@ public interface IAdoptionsApi
     /// The request of the <c>GetAdoption</c> operation, built and not sent.
     /// <para>Tags: adoptions</para>
     /// <para>Security: adoptionClientAuth (adoptions:read)</para>
+    /// <para><![CDATA[GET /adoptions/{adoptionId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetAdoptionAsRequestAsync(
         Guid adoptionId,
@@ -161,6 +172,7 @@ public interface IAdoptionsApi
     /// The <c>GetAdoption</c> operation with its response body unread and undecoded.
     /// <para>Tags: adoptions</para>
     /// <para>Security: adoptionClientAuth (adoptions:read)</para>
+    /// <para><![CDATA[GET /adoptions/{adoptionId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetAdoptionWithStreamingResponseAsync(
         Guid adoptionId,
@@ -172,6 +184,7 @@ public interface IAdoptionsApi
     /// The <c>UploadAdoptionContract</c> operation.
     /// <para>Tags: adoptions</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /adoptions/{adoptionId}/contract]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task UploadAdoptionContractAsync(
         Guid adoptionId,
@@ -184,6 +197,7 @@ public interface IAdoptionsApi
     /// The <c>UploadAdoptionContract</c> operation with its status code, headers and body.
     /// <para>Tags: adoptions</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /adoptions/{adoptionId}/contract]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> UploadAdoptionContractWithHttpInfoAsync(
         Guid adoptionId,
@@ -196,6 +210,7 @@ public interface IAdoptionsApi
     /// The request of the <c>UploadAdoptionContract</c> operation, built and not sent.
     /// <para>Tags: adoptions</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /adoptions/{adoptionId}/contract]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> UploadAdoptionContractAsRequestAsync(
         Guid adoptionId,

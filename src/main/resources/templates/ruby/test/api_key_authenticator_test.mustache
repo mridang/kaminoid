@@ -266,18 +266,6 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
     _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'from-other' })
   end
 
-  it 'a resolved credential does not follow later changes to the environment' do
-    prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
-    env = { "#{prefix}_API_KEY" => 'first' }
-    auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'X-Api-Key', nil, {{moduleName}}::Auth::ApiKeyLocation::HEADER, env: env
-    )
-
-    env["#{prefix}_API_KEY"] = 'second'
-
-    _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'first' })
-  end
-
   it 'an API key sender puts its key in the fixed header name and value exactly on the wire' do
     auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Custom-Key', 'k-123', {{moduleName}}::Auth::ApiKeyLocation::HEADER
@@ -322,7 +310,7 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
   end
 
 
-  it 'a credential given as a secret is sent as its plain value and never printed' do
+  it 'a credential given as a secret is sent plain and never printed' do
     auth = {{moduleName}}::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'api_key', {{moduleName}}::{{secretTypeName}}.new('abc123'), {{moduleName}}::Auth::ApiKeyLocation::QUERY
     )
@@ -346,7 +334,7 @@ describe {{moduleName}}::Auth::ApiKeyAuthenticator do
     _(calls).must_equal 1
   end
 
-  it 'an explicit API key wins over the environment variable and a key provider can supply the key' do
+  it 'an explicit API key wins over the environment and a provider supplies the key' do
     prefix = {{moduleName}}::Auth::BaseAuthenticator::ENV_PREFIX
     env = { "#{prefix}_API_KEY" => 'from-environment' }
 

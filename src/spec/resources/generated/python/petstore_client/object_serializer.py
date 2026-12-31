@@ -1150,6 +1150,9 @@ class ObjectSerializer:
             return format(value, "f")
         if isinstance(value, (bytes, bytearray)):
             return base64.b64encode(value).decode("ascii")
+        if isinstance(value, (list, tuple)):
+            # The string form of a list is its JSON text, with each element in its wire form.
+            return cls().serialize(value)
         return str(value)
 
     @classmethod

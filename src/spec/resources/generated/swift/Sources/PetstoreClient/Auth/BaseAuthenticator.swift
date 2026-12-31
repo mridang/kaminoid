@@ -60,7 +60,8 @@ extension BaseAuthenticator {
   ///   - name: The credential's name, for the error message.
   ///   - variable: The environment variable that supplies it when none was passed.
   ///   - environment: The environment to read.
-  /// - Throws: ``ConfigurationException/invalidArgument(_:)`` when neither supplies it.
+  /// - Throws: ``ConfigurationException/invalidArgument(_:)`` when neither supplies it,
+  ///   or when the environment variable holds a line break or a NUL.
   static func credential(
     _ explicit: String?,
     name: String,
@@ -71,6 +72,11 @@ extension BaseAuthenticator {
       return explicit
     }
     if let value = environment[variable], !value.isEmpty {
+      /* The value itself is never shown, because it is a secret. */
+      if value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" || $0 == "\0" }) {
+        throw ConfigurationException.invalidArgument(
+          "The credential '\(name)' must not contain CR, LF or NUL")
+      }
       return value
     }
     throw ConfigurationException.invalidArgument(

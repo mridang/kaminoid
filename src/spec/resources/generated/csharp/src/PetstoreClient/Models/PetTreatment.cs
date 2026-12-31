@@ -19,22 +19,40 @@ namespace PetstoreClient.Models;
 [JsonConverter(typeof(PetTreatmentConverter))]
 public record PetTreatment : global::PetstoreClient.IOpenUnion
 {
-    /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
+    /// <summary>Value equality on the distinct retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals(PetTreatment? other)
     {
         return other is not null
             && (
                 ReferenceEquals(this, other)
                 || global::PetstoreClient.ObjectSerializer.StructuralEquals(
-                    MatchedInstances,
-                    other.MatchedInstances
+                    DistinctInstances(),
+                    other.DistinctInstances()
                 )
             );
     }
 
     public override int GetHashCode()
     {
-        return global::PetstoreClient.ObjectSerializer.StructuralHashCode(MatchedInstances);
+        return global::PetstoreClient.ObjectSerializer.StructuralHashCode(DistinctInstances());
+    }
+
+    /* The retained variants with every repeat of an equal value left out. */
+    private List<object> DistinctInstances()
+    {
+        List<object> distinct = [];
+        foreach (object instance in MatchedInstances)
+        {
+            if (
+                !distinct.Exists(kept =>
+                    global::PetstoreClient.ObjectSerializer.StructuralEquals(kept, instance)
+                )
+            )
+            {
+                distinct.Add(instance);
+            }
+        }
+        return distinct;
     }
 
     /// <summary>The string form shows the values the union holds, each in its own string form, so a secret stays masked.</summary>

@@ -63,23 +63,16 @@ class BearerAuthenticatorTest {
     assertEquals("Bearer abc def\tghi", headers.get("Authorization"));
   }
 
+  // A null token is refused too: the test that casts null to String below
+  // reaches the constructor and expects the same message as the empty token.
   @Test
-  @DisplayName("empty token is rejected at construction")
-  void emptyTokenIsRejectedAtConstruction() {
+  @DisplayName("a bearer authenticator refuses an empty or whitespace only token")
+  void aBearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken() {
     IllegalArgumentException ex =
         assertThrows(
             IllegalArgumentException.class,
             () -> new BearerAuthenticator("https://api.example.com", ""));
     assertEquals("Bearer token must not be empty", ex.getMessage());
-  }
-
-  // A null token is refused too: the test that casts null to String below
-  // reaches the constructor and expects the same message as the empty token.
-  // The empty and whitespace cases above exercise the runtime guard.
-
-  @Test
-  @DisplayName("whitespace only token is rejected at construction")
-  void whitespaceOnlyTokenIsRejectedAtConstruction() {
     for (String token :
         new String[] {
           "   ",
@@ -94,11 +87,11 @@ class BearerAuthenticatorTest {
           "\r",
           "  \n"
         }) {
-      IllegalArgumentException ex =
+      IllegalArgumentException blank =
           assertThrows(
               IllegalArgumentException.class,
               () -> new BearerAuthenticator("https://api.example.com", token));
-      assertEquals("Bearer token must not be empty", ex.getMessage());
+      assertEquals("Bearer token must not be empty", blank.getMessage());
     }
   }
 
@@ -244,7 +237,8 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @DisplayName("rejects crlf and non ascii characters that rfc 7230 forbids")
+  @DisplayName(
+      "a bearer token with crlf or non ascii characters is rejected as rfc 7230 forbids them")
   void rejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
     for (String token :
         new String[] {
@@ -340,6 +334,32 @@ class BearerAuthenticatorTest {
   void tokenProvidersValueIsSentAsTheBearerCredentialOnTheAuthenticatedRequest() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", () -> "live");
     assertEquals("Bearer live", auth.getAuthHeaders().get("Authorization"));
+    BearerAuthenticator synchronous =
+        new BearerAuthenticator("https://api.example.com", () -> "sync-token");
+    assertEquals("Bearer sync-token", synchronous.getAuthHeaders().get("Authorization"));
+  }
+
+  @Test
+  @DisplayName("a token provider may return its value asynchronously")
+  void aTokenProviderMayReturnItsValueAsynchronously() throws InterruptedException {
+    // The provider blocks on a queue that another thread fills, then returns what it took.
+    java.util.concurrent.BlockingQueue<String> ready =
+        new java.util.concurrent.ArrayBlockingQueue<>(1);
+    Thread filler = new Thread(() -> ready.add("late-token"));
+    filler.start();
+    BearerAuthenticator auth =
+        new BearerAuthenticator(
+            "https://api.example.com",
+            () -> {
+              try {
+                return ready.take();
+              } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(ex);
+              }
+            });
+    assertEquals("Bearer late-token", auth.getAuthHeaders().get("Authorization"));
+    filler.join();
   }
 
   @Test
@@ -360,15 +380,8 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @DisplayName("printed output of the authenticator hides the secret")
-  void printedOutputOfTheAuthenticatorHidesTheSecret() {
-    String text = new BearerAuthenticator("http://localhost", "super-secret-token").toString();
-    assertFalse(text.contains("super-secret-token"), text);
-  }
-
-  @Test
-  @DisplayName("a credential given as a secret is sent as its plain value and never printed")
-  void secretTokenIsSentAsTheSameHeader() {
+  @DisplayName("a credential given as a secret is sent plain and never printed")
+  void aCredentialGivenAsASecretIsSentPlainAndNeverPrinted() {
     BearerAuthenticator auth = new BearerAuthenticator(HOST, new SecretString("tok-1"));
     assertEquals("Bearer tok-1", auth.getAuthHeaders().get("Authorization"));
     assertFalse(auth.toString().contains("tok-1"));
@@ -398,20 +411,20 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @DisplayName("a synchronous token provider also serves the synchronous header getter")
-  void synchronousTokenProviderAlsoServesTheSynchronousHeaderGetter() {
-    BearerAuthenticator auth =
-        new BearerAuthenticator("https://api.example.com", () -> "sync-token");
-    assertEquals("Bearer sync-token", auth.getAuthHeaders().get("Authorization"));
-  }
-
-  @Test
-  @DisplayName("a generic authenticator without credentials ignores the environment and fails")
-  void aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails() {
+  @DisplayName(
+      "a generic authenticator without credentials ignores the environment variables of the"
+          + " security schemes and fails")
+  void
+      aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentVariablesOfTheSecuritySchemesAndFails() {
     IllegalArgumentException ex =
         assertThrows(
             IllegalArgumentException.class,
             () -> new BearerAuthenticator("https://api.example.com", (String) null));
     assertEquals("Bearer token must not be empty", ex.getMessage());
+    IllegalArgumentException basic =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new BasicAuthenticator("https://api.example.com", null, (String) null));
+    assertEquals("Basic auth needs both a username and a password", basic.getMessage());
   }
 }

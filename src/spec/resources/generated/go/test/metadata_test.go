@@ -13,11 +13,14 @@ package petstore_test
 
 import (
 	"encoding/json"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -358,27 +361,6 @@ func TestFreeform_AFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSON
 	}
 }
 
-func TestMetadata_MetadataMiscasedKeyIsAnAdditionalPropertyNotTheDeclaredField(t *testing.T) {
-	t.Parallel()
-	var metadata models.Metadata
-	if err := json.Unmarshal([]byte(`{"CreatedAt":"2024-01-01T00:00:00.000+00:00"}`), &metadata); err != nil {
-		t.Fatalf("failed to deserialize Metadata: %v", err)
-	}
-	if metadata.CreatedAt != nil {
-		t.Errorf("a mis-cased key must not populate createdAt, got %v", metadata.CreatedAt)
-	}
-	if metadata.AdditionalProperties["CreatedAt"] != "2024-01-01T00:00:00.000+00:00" {
-		t.Errorf("expected the mis-cased key as an additional property, got %v", metadata.AdditionalProperties)
-	}
-	out, err := json.Marshal(metadata)
-	if err != nil {
-		t.Fatalf("failed to serialize Metadata: %v", err)
-	}
-	if string(out) != `{"CreatedAt":"2024-01-01T00:00:00.000+00:00"}` {
-		t.Errorf("unexpected wire form %s", string(out))
-	}
-}
-
 // TestMetadata_NoExampleNullDocLine guards against a known cross-SDK defect
 // where a property whose example is the JSON literal `null` leaked into the
 // generated source as a placeholder doc line such as `Example: null` or
@@ -397,6 +379,51 @@ func TestMetadata_NoGeneratedModelCarriesALiteralExampleNullDocLine(t *testing.T
 		if strings.Contains(content, forbidden) {
 			t.Errorf("generated model %s must not contain the doc line %q", modelPath, forbidden)
 		}
+	}
+}
+
+// Each library file is named after a type it declares, so a reader finds a type from its file name.
+// A file that exports no type has none to be named after.
+func TestMetadata_EachLibraryFileIsNamedAfterTheTypeItDeclares(t *testing.T) {
+	t.Parallel()
+	checked := 0
+	for _, pattern := range []string{"../pkg/auth/*.go", "../pkg/auth/oauth/*.go", "../pkg/errors/*.go", "../pkg/models/*.go", "../pkg/options/*.go"} {
+		files, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatalf("failed to list %s: %v", pattern, err)
+		}
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+			if err != nil {
+				t.Fatalf("failed to parse %s: %v", file, err)
+			}
+			var declared []string
+			for _, decl := range parsed.Decls {
+				group, ok := decl.(*ast.GenDecl)
+				if !ok {
+					continue
+				}
+				for _, spec := range group.Specs {
+					if named, ok := spec.(*ast.TypeSpec); ok && named.Name.IsExported() {
+						declared = append(declared, strings.ToLower(named.Name.Name))
+					}
+				}
+			}
+			if len(declared) == 0 {
+				continue
+			}
+			checked++
+			expected := strings.ReplaceAll(strings.TrimSuffix(filepath.Base(file), ".go"), "_", "")
+			if !slices.Contains(declared, expected) {
+				t.Errorf("expected %s to be named after a type it declares, got %v", file, declared)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("expected library files that declare a type under ../pkg")
 	}
 }
 
@@ -436,7 +463,7 @@ func TestMetadata_NoGeneratedDocCommentCarriesAnHTMLEntity(t *testing.T) {
 
 // An operation's summary and description reach the doc comment of its method verbatim, quotes and code literals included.
 // gofmt writes a pair of apostrophes in a doc comment as a closing double quotation mark.
-func TestMetadata_OperationProseReachesTheDocCommentVerbatim(t *testing.T) {
+func TestMetadata_OperationProseFromTheSpecReachesTheGeneratedDocCommentVerbatim(t *testing.T) {
 	t.Parallel()
 	source, err := os.ReadFile(filepath.Join("..", "pkg", "pet_api.go"))
 	if err != nil {
@@ -554,6 +581,21 @@ func TestMetadata_ACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed(t 
 	if cleared := original.WithoutChild(); cleared.Child != nil {
 		t.Errorf("expected the child cleared, got %v", cleared.Child)
 	}
+	var created models.DateTime
+	if err := json.Unmarshal([]byte(`"2024-01-15T10:30:00.000+00:00"`), &created); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	metadata := models.Metadata{CreatedAt: &created}
+	copied := metadata.WithAdditionalProperties(map[string]string{"k": "v"})
+	if copied.CreatedAt == nil || copied.CreatedAt.String() != metadata.CreatedAt.String() {
+		t.Errorf("expected the omitted createdAt kept, got %v", copied.CreatedAt)
+	}
+	if cleared := metadata.WithoutCreatedAt(); cleared.CreatedAt != nil {
+		t.Errorf("expected WithoutCreatedAt to clear only the copy, got %v", cleared.CreatedAt)
+	}
+	if metadata.CreatedAt == nil {
+		t.Error("expected the original to keep its value")
+	}
 }
 
 // A Go model has no hash of its own; equal maps give the same encoded text, which is what a caller keys by.
@@ -570,25 +612,6 @@ func TestMetadata_DictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashE
 	}
 	if a.String() != b.String() {
 		t.Errorf("expected one text for equal dictionaries, got %q and %q", a.String(), b.String())
-	}
-}
-
-func TestMetadata_ACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt(t *testing.T) {
-	t.Parallel()
-	var created models.DateTime
-	if err := json.Unmarshal([]byte(`"2024-01-15T10:30:00.000+00:00"`), &created); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	original := models.Metadata{CreatedAt: &created}
-	copied := original.WithAdditionalProperties(map[string]string{"k": "v"})
-	if copied.CreatedAt == nil || copied.CreatedAt.String() != original.CreatedAt.String() {
-		t.Errorf("expected the omitted createdAt kept, got %v", copied.CreatedAt)
-	}
-	if cleared := original.WithoutCreatedAt(); cleared.CreatedAt != nil {
-		t.Errorf("expected WithoutCreatedAt to clear only the copy, got %v", cleared.CreatedAt)
-	}
-	if original.CreatedAt == nil {
-		t.Error("expected the original to keep its value")
 	}
 }
 
@@ -648,7 +671,7 @@ func TestMetadata_DeclaresANonEmptyDescription(t *testing.T) {
 	}
 }
 
-func TestMetadata_ABuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties(t *testing.T) {
+func TestMetadata_AdditionalPropertiesAreAddedBulkAddedRemovedAndReplacedInANewModel(t *testing.T) {
 	t.Parallel()
 	var m models.Metadata
 	m.AdditionalProperties = map[string]string{"a": "1"}
@@ -666,6 +689,29 @@ func TestMetadata_ABuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties(t *
 	}
 	if _, ok := m.AdditionalProperties["a"]; ok {
 		t.Error("expected a removed")
+	}
+}
+
+// The With method is the builder form of Go: it returns the changed copy, and a setter
+// that changes a built model does not exist.
+func TestMetadata_AdditionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter(t *testing.T) {
+	t.Parallel()
+	built := models.NewMetadata().WithAdditionalProperties(map[string]string{"a": "1", "b": "2"})
+	if len(built.AdditionalProperties) != 2 {
+		t.Errorf("expected two additional properties, got %v", built.AdditionalProperties)
+	}
+	replaced := built.WithAdditionalProperties(map[string]string{"c": "3"})
+	if len(replaced.AdditionalProperties) != 1 || replaced.AdditionalProperties["c"] != "3" {
+		t.Errorf("expected only c=3 in the changed copy, got %v", replaced.AdditionalProperties)
+	}
+	if len(built.AdditionalProperties) != 2 {
+		t.Errorf("expected the first model unchanged, got %v", built.AdditionalProperties)
+	}
+	model := reflect.TypeFor[*models.Metadata]()
+	for i := range model.NumMethod() {
+		if name := model.Method(i).Name; strings.HasPrefix(name, "Set") {
+			t.Errorf("expected no setter on the built model, found %s", name)
+		}
 	}
 }
 

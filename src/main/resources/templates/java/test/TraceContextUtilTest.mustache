@@ -164,20 +164,49 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @DisplayName("an operation called with no active span sends no traceparent even with a propagator set")
-  void anOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet() {
+  @DisplayName("replacing the trace propagator while other calls inject trace context is race free")
+  void replacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree() throws InterruptedException {
     GlobalOpenTelemetry.resetForTest();
+    java.util.Queue<Throwable> failures = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    java.util.List<Thread> workers = new java.util.ArrayList<>();
+    for (int worker = 0; worker < 4; worker++) {
+      Thread thread =
+          new Thread(
+              () -> {
+                try {
+                  for (int i = 0; i < 200; i++) {
+                    Map<String, String> headers = new HashMap<>();
+                    headers.put("Authorization", "Bearer racing");
+                    TraceContextUtil.injectTraceContext(headers);
+                    assertEquals("Bearer racing", headers.get("Authorization"));
+                  }
+                } catch (Throwable error) {
+                  failures.add(error);
+                }
+              });
+      workers.add(thread);
+      thread.start();
+    }
     try {
-      OpenTelemetrySdk.builder()
-          .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
-          .buildAndRegisterGlobal();
-      Map<String, String> headers = new HashMap<>();
-      TraceContextUtil.injectTraceContext(headers);
-      assertFalse(headers.containsKey("traceparent"),
-          "no traceparent may be sent when there is no active span");
+      for (int i = 0; i < 20; i++) {
+        GlobalOpenTelemetry.resetForTest();
+        ContextPropagators propagators =
+            i % 2 == 0
+                ? ContextPropagators.create(W3CTraceContextPropagator.getInstance())
+                : ContextPropagators.noop();
+        try {
+          OpenTelemetrySdk.builder().setPropagators(propagators).buildAndRegisterGlobal();
+        } catch (IllegalStateException installed) {
+          /* A worker that read the unset global first installed the no-op one, which is a replacement too. */
+        }
+      }
     } finally {
+      for (Thread thread : workers) {
+        thread.join();
+      }
       GlobalOpenTelemetry.resetForTest();
     }
+    assertTrue(failures.isEmpty(), failures.toString());
   }
 
   /**

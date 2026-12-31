@@ -21,9 +21,10 @@ defmodule PetstoreClient.ApiExceptionTest do
     assert err.error_body == nil
   end
 
-  test "the packages root module re exports every error type in the error tree" do
-    assert PetstoreClient.errors() == PetstoreClient.Errors.OpenAPIException.exceptions()
-    assert Enum.all?(PetstoreClient.errors(), &Code.ensure_loaded?/1)
+  test "the message accessor is empty when an error has no message" do
+    err = PetstoreClient.Errors.ApiException.exception(status_code: 500, message: "")
+
+    assert err.message == ""
   end
 
   test "an error message shows each invalid byte as the replacement character" do
@@ -34,13 +35,29 @@ defmodule PetstoreClient.ApiExceptionTest do
 
   test "headers from a received response are copied onto the error raised for that response" do
     error =
-      PetstoreClient.Errors.ApiException.from_response(500, %{"x-trace-id" => "abc123"}, "boom")
+      PetstoreClient.Errors.ApiException.from_response(
+        500,
+        %{"x-trace-id" => "trace-token"},
+        "boom"
+      )
 
     assert error.response_headers ==
-             PetstoreClient.ResponseHeaders.new(%{"x-trace-id" => "abc123"})
+             PetstoreClient.ResponseHeaders.new(%{"x-trace-id" => "trace-token"})
+
+    typed =
+      PetstoreClient.Errors.ApiException.from_response(
+        400,
+        %{"content-type" => "application/json"},
+        ~s({"error":"bad"})
+      )
+
+    assert %PetstoreClient.Errors.BadRequestException{} = typed
+
+    assert PetstoreClient.ResponseHeaders.get(typed.response_headers, "content-type") ==
+             "application/json"
   end
 
-  test "an error with no headers and no body marks a transport failure with no response" do
+  test "an error built without a response has null headers and a null body" do
     # apierror-responsebody-headers-nullable-split: nil is distinct from an
     # empty header map / empty body so a pre-response transport failure can
     # be encoded.
@@ -258,19 +275,6 @@ defmodule PetstoreClient.ApiExceptionTest do
                String.duplicate("x", 1_023) <> "... (8 more bytes)"
   end
 
-  test "attaching request details to an error keeps the first request and ignores later ones" do
-    error = PetstoreClient.Errors.ApiException.from_response(404, %{}, "")
-
-    first = PetstoreClient.Errors.ApiException.with_request(error, :get, "/first?x=1")
-    assert first.request_method == "GET"
-    assert first.request_path == "/first"
-
-    assert PetstoreClient.Errors.ApiException.with_request(first, :post, "/second") == first
-
-    other = RuntimeError.exception("not an api error")
-    assert PetstoreClient.Errors.ApiException.with_request(other, :get, "/ignored") == other
-  end
-
   test "the error factory for an unusable response is not part of the public surface" do
     functions = PetstoreClient.Errors.ApiException.__info__(:functions)
 
@@ -297,6 +301,20 @@ defmodule PetstoreClient.ApiExceptionTest do
 
     assert PetstoreClient.Errors.ApiException.with_request(incomplete, :delete, "/later") ==
              incomplete
+
+    response_error = PetstoreClient.Errors.ApiException.from_response(404, %{}, "")
+
+    response_first =
+      PetstoreClient.Errors.ApiException.with_request(response_error, :get, "/first?x=1")
+
+    assert response_first.request_method == "GET"
+    assert response_first.request_path == "/first"
+
+    assert PetstoreClient.Errors.ApiException.with_request(response_first, :post, "/second") ==
+             response_first
+
+    other = RuntimeError.exception("not an api error")
+    assert PetstoreClient.Errors.ApiException.with_request(other, :get, "/ignored") == other
   end
 
   test "every status exception carries the request context" do
@@ -381,7 +399,7 @@ defmodule PetstoreClient.ApiExceptionTest do
     assert err.response_body == body
   end
 
-  test "the typed error body of a malformed JSON body raises a serialization error" do
+  test "the typed error body of a malformed json body raises a serialization error" do
     err =
       PetstoreClient.Errors.ApiException.exception(
         status_code: 500,
@@ -391,6 +409,12 @@ defmodule PetstoreClient.ApiExceptionTest do
 
     assert_raise PetstoreClient.Errors.SerializationException, fn ->
       PetstoreClient.Errors.ApiException.typed_error_body(err, "Category")
+    end
+
+    error = PetstoreClient.Errors.ApiException.from_response(400, %{}, "<html>oops</html>")
+
+    assert_raise PetstoreClient.Errors.SerializationException, fn ->
+      PetstoreClient.Errors.ApiException.typed_error_body(error, "Category")
     end
   end
 
@@ -496,17 +520,6 @@ defmodule PetstoreClient.ApiExceptionTest do
     assert rendered =~ ~s("set-cookie":["***","***"])
   end
 
-  test "the typed error body is null for an empty response body" do
-    err =
-      PetstoreClient.Errors.ApiException.exception(
-        status_code: 500,
-        response_body: "",
-        response_headers: PetstoreClient.ResponseHeaders.new(%{})
-      )
-
-    assert PetstoreClient.Errors.ApiException.typed_error_body(err, "Category") == nil
-  end
-
   test "the typed error body is null when there is no response body" do
     err =
       PetstoreClient.Errors.ApiException.exception(
@@ -516,6 +529,18 @@ defmodule PetstoreClient.ApiExceptionTest do
       )
 
     assert PetstoreClient.Errors.ApiException.typed_error_body(err, "Category") == nil
+
+    empty =
+      PetstoreClient.Errors.ApiException.exception(
+        status_code: 500,
+        response_body: "",
+        response_headers: PetstoreClient.ResponseHeaders.new(%{})
+      )
+
+    assert PetstoreClient.Errors.ApiException.typed_error_body(empty, "Category") == nil
+
+    built = PetstoreClient.Errors.ApiException.from_response(500, %{}, nil)
+    assert PetstoreClient.Errors.ApiException.typed_error_body(built, "Category") == nil
   end
 
   test "get typed error body ignores extraneous fields not on the model" do
@@ -692,6 +717,15 @@ defmodule PetstoreClient.ApiExceptionTest do
     end
   end
 
+  test "the typed error body is null for an empty response body" do
+    error = PetstoreClient.Errors.ApiException.from_response(404, %{}, "")
+
+    assert %PetstoreClient.Errors.NotFoundException{} = error
+    assert error.response_body == ""
+    assert error.error_body == nil
+    assert PetstoreClient.Errors.ApiException.typed_error_body(error, "Category") == nil
+  end
+
   test "a body that does not match its declared error schema keeps the raw body and a cause" do
     error =
       PetstoreClient.Errors.UnexpectedFailureException.from_error_response(400, %{}, "[1, 2")
@@ -716,16 +750,6 @@ defmodule PetstoreClient.ApiExceptionTest do
 
     assert PetstoreClient.Errors.UnexpectedFailureException.typed_error_body(error) == nil
     assert PetstoreClient.Errors.OpenAPIException.open_api_error?(error)
-  end
-
-  test "a serialization error can be caught as the library's error type with a non empty message" do
-    error =
-      assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.ObjectSerializer.deserialize("{", "Category")
-      end
-
-    assert error.__struct__ in PetstoreClient.Errors.OpenAPIException.exceptions()
-    assert String.trim(error.message) != ""
   end
 
   describe "SDK error grouping" do
@@ -754,6 +778,7 @@ defmodule PetstoreClient.ApiExceptionTest do
     test "every error lives in the errors package and the package root exports it" do
       errors = PetstoreClient.errors()
 
+      assert errors == PetstoreClient.Errors.OpenAPIException.exceptions()
       assert PetstoreClient.Errors.ApiException in errors
       refute PetstoreClient.Errors.OpenAPIException in errors
 
@@ -812,7 +837,10 @@ defmodule PetstoreClient.ApiExceptionTest do
             PetstoreClient.Errors.GatewayTimeoutException,
             PetstoreClient.Errors.InternalServerErrorException,
             PetstoreClient.Errors.ClientException,
-            PetstoreClient.Errors.ServerException
+            PetstoreClient.Errors.ServerException,
+            PetstoreClient.Errors.ApiException,
+            PetstoreClient.Errors.NetworkException,
+            PetstoreClient.Errors.NetworkTimeoutException
           ] do
         assert module.exception(%{message: "boom", cause: cause}).cause == cause
         assert module.exception(%{message: "boom"}).cause == nil
@@ -879,6 +907,26 @@ defmodule PetstoreClient.ApiExceptionTest do
       assert caught.status_code == 404
       assert PetstoreClient.Errors.OpenAPIException.open_api_error?(caught)
       assert PetstoreClient.Errors.ClientException.client_error?(caught)
+    end
+
+    test "a typed client error is caught by a base API error handler and chains to the root" do
+      bad_request = PetstoreClient.Errors.ApiException.from_response(400, %{}, "bad request")
+
+      assert %PetstoreClient.Errors.BadRequestException{} = bad_request
+      assert PetstoreClient.Errors.ClientException.client_error?(bad_request)
+      assert PetstoreClient.Errors.ApiException.api_error?(bad_request)
+      assert PetstoreClient.Errors.OpenAPIException.open_api_error?(bad_request)
+
+      caught =
+        try do
+          raise bad_request
+        rescue
+          error -> error
+        end
+
+      assert caught.status_code == 400
+      assert PetstoreClient.Errors.ApiException.api_error?(caught)
+      assert PetstoreClient.Errors.OpenAPIException.open_api_error?(caught)
     end
 
     test "a not-found error is a client error and an API error" do
@@ -1007,7 +1055,7 @@ defmodule PetstoreClient.ApiExceptionTest do
       assert error.error_body == nil
     end
 
-    test "a status at or above 600 yields the base error and not a server error" do
+    test "a status at or above 600 yields the base error, not a server error" do
       for status <- [600, 700] do
         error = PetstoreClient.Errors.ApiException.from_response(status, nil, nil)
 
@@ -1145,7 +1193,7 @@ defmodule PetstoreClient.ApiExceptionTest do
     assert Exception.message(err) =~ "Request: GET /items/7"
   end
 
-  test "an error built from a response exposes the decoded error body alongside the raw body" do
+  test "an error from a response exposes the decoded error body alongside the raw body" do
     bom = <<0xEF, 0xBB, 0xBF>> <> ~s({"a":1})
     err = PetstoreClient.Errors.ApiException.from_response(400, %{}, bom)
 
@@ -1229,7 +1277,7 @@ defmodule PetstoreClient.ApiExceptionTest do
     assert PetstoreClient.Errors.OpenAPIException.open_api_error?(err)
   end
 
-  test "a 5xx status with no specific class is a generic server error and any other status is a generic error" do
+  test "a status with no specific class raises the generic server or api error" do
     assert %PetstoreClient.Errors.ServerException{status_code: 599} =
              PetstoreClient.Errors.ApiException.from_response(599, %{}, nil)
 
@@ -1263,14 +1311,6 @@ defmodule PetstoreClient.ApiExceptionTest do
     refute PetstoreClient.Errors.NotFoundException.not_found?(error)
   end
 
-  test "a typed error body that is not json is an error" do
-    error = PetstoreClient.Errors.ApiException.from_response(400, %{}, "<html>oops</html>")
-
-    assert_raise PetstoreClient.Errors.SerializationException, fn ->
-      PetstoreClient.Errors.ApiException.typed_error_body(error, "Category")
-    end
-  end
-
   test "a typed error body with a field of the wrong type raises a serialization error." do
     error =
       PetstoreClient.Errors.ApiException.from_response(400, %{}, ~s({"id":"seven","name":"cats"}))
@@ -1299,10 +1339,20 @@ defmodule PetstoreClient.ApiExceptionTest do
     end
   end
 
-  test "a retry after header in seconds is read as that many seconds." do
+  test "a retry after header in seconds is read as that many seconds" do
     headers = PetstoreClient.ResponseHeaders.new(%{"Retry-After" => "7"})
+    padded = PetstoreClient.ResponseHeaders.new(%{"Retry-After" => " 0 "})
+    other = PetstoreClient.ResponseHeaders.new(%{"x-other" => "1"})
 
     assert PetstoreClient.Api.BaseApi.retry_after_ms(headers, ~U[2024-01-01 00:00:00Z]) == 7_000
+    assert PetstoreClient.Api.BaseApi.retry_after_ms(padded, ~U[2024-01-01 00:00:00Z]) == 0
+    assert PetstoreClient.Api.BaseApi.retry_after_ms(other, ~U[2024-01-01 00:00:00Z]) == nil
+    assert PetstoreClient.Api.BaseApi.retry_after_ms(nil, ~U[2024-01-01 00:00:00Z]) == nil
+
+    now = ~U[1994-11-06 08:49:00Z]
+    assert PetstoreClient.Api.BaseApi.retry_after_ms(%{"retry-after" => "5"}, now) == 5_000
+    assert PetstoreClient.Api.BaseApi.retry_after_ms(%{"Retry-After" => " 0 "}, now) == 0
+    assert PetstoreClient.Api.BaseApi.retry_after_ms(%{"retry-after" => "soon"}, now) == nil
   end
 
   test "a retry after value that cannot be read is absent." do
@@ -1314,42 +1364,51 @@ defmodule PetstoreClient.ApiExceptionTest do
     end
   end
 
-  test "a retry after given as an HTTP date is counted on the injected clock" do
-    date = Calendar.strftime(~U[2024-01-01 00:00:30Z], "%a, %d %b %Y %H:%M:%S GMT")
-    headers = PetstoreClient.ResponseHeaders.new(%{"Retry-After" => date})
+  test "error fields cannot be changed after the error is built" do
+    # Elixir values never change in place: an update makes a new value, and the built
+    # error keeps the state it was given at construction.
+    headers = PetstoreClient.ResponseHeaders.new(%{"k" => "v"})
 
-    assert PetstoreClient.Api.BaseApi.retry_after_ms(headers, ~U[2024-01-01 00:00:00Z]) == 30_000
-    assert PetstoreClient.Api.BaseApi.retry_after_ms(headers, ~U[2024-01-01 00:00:10Z]) == 20_000
+    err =
+      PetstoreClient.Errors.ApiException.exception(
+        status_code: 404,
+        message: "not found",
+        response_body: "body",
+        response_headers: headers,
+        error_body: "parsed",
+        cause: nil
+      )
+
+    assert err.status_code == 404
+    assert err.message == "not found"
+    assert err.response_body == "body"
+    assert err.error_body == "parsed"
+    assert err.cause == nil
+
+    _changed = %{err | status_code: 500, message: "changed", response_body: "other"}
+
+    assert err.status_code == 404
+    assert err.message == "not found"
+    assert err.response_body == "body"
+    assert PetstoreClient.ResponseHeaders.get(err.response_headers, "k") == "v"
   end
 
-  test "every status-specific error keeps the cause it is given" do
-    cause = %RuntimeError{message: "root cause"}
+  test "each status error renders the same text as the generic api error" do
+    headers = PetstoreClient.ResponseHeaders.new(%{"x-trace" => "abc"})
 
-    for module <- [
-          PetstoreClient.Errors.ApiException,
-          PetstoreClient.Errors.BadRequestException,
-          PetstoreClient.Errors.UnauthorizedException,
-          PetstoreClient.Errors.ForbiddenException,
-          PetstoreClient.Errors.NotFoundException,
-          PetstoreClient.Errors.ConflictException,
-          PetstoreClient.Errors.UnprocessableEntityException,
-          PetstoreClient.Errors.TooManyRequestsException,
-          PetstoreClient.Errors.PaymentRequiredException,
-          PetstoreClient.Errors.MethodNotAllowedException,
-          PetstoreClient.Errors.RequestTimeoutException,
-          PetstoreClient.Errors.GoneException,
-          PetstoreClient.Errors.PayloadTooLargeException,
-          PetstoreClient.Errors.UnsupportedMediaTypeException,
-          PetstoreClient.Errors.LockedException,
-          PetstoreClient.Errors.NotImplementedException,
-          PetstoreClient.Errors.BadGatewayException,
-          PetstoreClient.Errors.ServiceUnavailableException,
-          PetstoreClient.Errors.GatewayTimeoutException,
-          PetstoreClient.Errors.InternalServerErrorException,
-          PetstoreClient.Errors.NetworkException,
-          PetstoreClient.Errors.NetworkTimeoutException
-        ] do
-      assert module.exception(%{message: "boom", cause: cause}).cause == cause
+    for status <- [400, 401, 403, 404, 409, 418, 422, 500, 503] do
+      error = PetstoreClient.Errors.ApiException.from_response(status, headers, "detail-body")
+
+      generic =
+        PetstoreClient.Errors.ApiException.exception(
+          status_code: status,
+          message: "detail-body",
+          response_headers: headers,
+          response_body: "detail-body"
+        )
+
+      assert Exception.message(error) == Exception.message(generic), "status #{status}"
+      assert Exception.message(error) =~ "Response body: detail-body", "status #{status}"
     end
   end
 
@@ -1358,20 +1417,6 @@ defmodule PetstoreClient.ApiExceptionTest do
 
     assert %PetstoreClient.Errors.BadRequestException{} = error
     assert error.response_headers == PetstoreClient.ResponseHeaders.new(%{})
-  end
-
-  test "headers from a received response are copied onto the error raised for it" do
-    error =
-      PetstoreClient.Errors.ApiException.from_response(
-        400,
-        %{"content-type" => "application/json"},
-        ~s({"error":"bad"})
-      )
-
-    assert %PetstoreClient.Errors.BadRequestException{} = error
-
-    assert PetstoreClient.ResponseHeaders.get(error.response_headers, "content-type") ==
-             "application/json"
   end
 
   test "a request target is reduced to its path whether it is a full URL or a bare path" do

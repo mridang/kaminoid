@@ -145,6 +145,26 @@ func TestStoreApi_TestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath(t *testi
 	}
 }
 
+// Every form of the operation takes a uuid.UUID, so a malformed text never reaches a request.
+func TestStoreApi_GetOrderByTrackingIdRejectsAMalformedUUIDBeforeSendingARequest(t *testing.T) {
+	t.Parallel()
+	api := reflect.TypeOf(&{{packageName}}.StoreApi{})
+	found := 0
+	for i := 0; i < api.NumMethod(); i++ {
+		method := api.Method(i)
+		if !strings.HasPrefix(method.Name, "GetOrderByTrackingId") {
+			continue
+		}
+		found++
+		if got := method.Type.In(2); got != reflect.TypeOf(uuid.UUID{}) {
+			t.Errorf("expected %s to take a uuid.UUID, got %v", method.Name, got)
+		}
+	}
+	if found == 0 {
+		t.Error("expected at least one form of the operation")
+	}
+}
+
 func TestStoreApi_PlacingAnOrderReturnsThePlacedOrder(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
@@ -477,7 +497,7 @@ func TestStoreApi_ANestedArrayResponseWithAnElementOfTheWrongTypeRaisesASerializ
 	}
 }
 
-func TestStoreApi_AnArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError(t *testing.T) {
+func TestStoreApi_AResponseElementOfTheWrongTypeRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `[[1,"x"]]`, func(*http.Request) {})
 	_, err := newStoreApiForMock(t, server.URL).GetMatrix(context.Background())
@@ -485,6 +505,18 @@ func TestStoreApi_AnArrayResponseWithAnElementOfTheWrongTypeRaisesASerialization
 	var serErr *pkgerrors.SerializationException
 	if !errors.As(err, &serErr) {
 		t.Fatalf("expected *SerializationException for a string element in an integer array, got %T: %v", err, err)
+	}
+}
+
+// A map operation whose body is a bare JSON null is not an empty map: it raises an API error.
+func TestStoreApi_AMapOperationThatReceivesABareJsonNullBodyRaisesAnAPIError(t *testing.T) {
+	t.Parallel()
+	server := jsonStoreServer(t, `null`, func(*http.Request) {})
+	_, err := newStoreApiForMock(t, server.URL).GetInventory(context.Background())
+
+	var apiErr *pkgerrors.ApiException
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *ApiException for a bare null body, got %T: %v", err, err)
 	}
 }
 
@@ -581,10 +613,9 @@ func TestStoreApi_TestGetDefaultsAppliesTheSchemaDefaultsToMissingFields(t *test
 	}
 }
 
-// A model with schema defaults decodes through the operation: the values the
-// server sent win, an explicit null stays null, and an absent key takes its
-// declared default.
-func TestStoreApi_AnExplicitNullFromTheServerIsKeptOverTheSchemaDefault(t *testing.T) {
+// A model with schema defaults decodes through the operation: a value present on the wire, even an explicit null, replaces the schema default,
+// and an absent key takes its declared default.
+func TestStoreApi_AValuePresentOnTheWireEvenAnExplicitNullReplacesTheSchemaDefault(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"retries":5,"mode":"high","label":null,"swatch":"blue","ceiling":9000000001}`, func(*http.Request) {})
 
@@ -680,7 +711,7 @@ func TestStoreApi_AValueThatCannotBeSerializedRaisesTheSerializationErrorBeforeA
 	}
 }
 
-func TestStoreApi_AnOperationWithNoParametersIsCalledWithoutAnyArgument(t *testing.T) {
+func TestStoreApi_AnOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"available":1}`, func(_ *http.Request) {})
 
@@ -733,23 +764,26 @@ func TestStoreApi_ContentJsonQueryParamIsTheObjectSerializerOutput(t *testing.T)
 // *SerializationException and no request is sent.
 func TestStoreApi_AContentQueryParameterThatCannotBeSerializedRaisesASerializationErrorSendingNothing(t *testing.T) {
 	t.Parallel()
-	requests := 0
-	server := jsonStoreServer(t, `[]`, func(_ *http.Request) {
-		requests++
-	})
+	for name, lat := range map[string]float64{"not a number": math.NaN(), "infinity": math.Inf(1)} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			requests := 0
+			server := jsonStoreServer(t, `[]`, func(_ *http.Request) {
+				requests++
+			})
 
-	api := newStoreApiForMock(t, server.URL)
-	lat := math.NaN()
-	_, err := api.SearchStore(context.Background(), &options.SearchStoreOptions{
-		Q: &models.PhotoMetadata{Location: &models.PhotoMetadataLocation{Lat: &lat}},
-	})
+			_, err := newStoreApiForMock(t, server.URL).SearchStore(context.Background(), &options.SearchStoreOptions{
+				Q: &models.PhotoMetadata{Location: &models.PhotoMetadataLocation{Lat: &lat}},
+			})
 
-	var serErr *pkgerrors.SerializationException
-	if !errors.As(err, &serErr) {
-		t.Fatalf("expected *SerializationException, got %T: %v", err, err)
-	}
-	if requests != 0 {
-		t.Errorf("expected no request, got %d", requests)
+			var serErr *pkgerrors.SerializationException
+			if !errors.As(err, &serErr) {
+				t.Fatalf("expected *SerializationException, got %T: %v", err, err)
+			}
+			if requests != 0 {
+				t.Errorf("expected no request, got %d", requests)
+			}
+		})
 	}
 }
 
@@ -891,25 +925,6 @@ func TestStoreApi_ADateTimeInsideAJSONQueryParameterKeepsItsWireDateTimeForm(t *
 	}
 }
 
-// An unserializable query content value raises a serialization error before any request is sent.
-func TestStoreApi_AnUnserializableQueryContentValueRaisesASerializationErrorBeforeAnyRequest(t *testing.T) {
-	t.Parallel()
-	requests := 0
-	server := jsonStoreServer(t, `[]`, func(r *http.Request) { requests++ })
-
-	lat := math.Inf(1)
-	_, err := newStoreApiForMock(t, server.URL).SearchStore(context.Background(), &options.SearchStoreOptions{
-		Q: &models.PhotoMetadata{Location: &models.PhotoMetadataLocation{Lat: &lat}},
-	})
-	var serErr *pkgerrors.SerializationException
-	if !errors.As(err, &serErr) {
-		t.Fatalf("expected *SerializationException, got %T: %v", err, err)
-	}
-	if requests != 0 {
-		t.Errorf("expected no request, got %d", requests)
-	}
-}
-
 // memoRecordingRoundTripper answers every request locally and reports the method and URL it was sent with.
 type memoRecordingRoundTripper struct {
 	methods chan string
@@ -986,6 +1001,18 @@ func TestStoreApi_TypedResponseHeadersReadEachDeclaredHeaderInItsTypeLeavingAbse
 	}
 	if archived := headers.XArchived(); archived != nil {
 		t.Errorf("expected archived to be nil, got %v", *archived)
+	}
+}
+
+// A declared list header reads every line of a repeated header, each line split on its commas.
+func TestStoreApi_ADeclaredListHeaderReadsEveryLineOfARepeatedHeader(t *testing.T) {
+	t.Parallel()
+	headers, err := options.NewGetMemoResponseHeadersFrom({{packageName}}.NewResponseHeaders(map[string][]string{"X-LABELS": {"a, b", "c"}}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if labels := headers.XLabels(); len(labels) != 3 || labels[0] != "a" || labels[1] != "b" || labels[2] != "c" {
+		t.Errorf("expected labels [a b c], got %q", labels)
 	}
 }
 
@@ -1069,7 +1096,7 @@ func TestStoreApi_AHeaderDeclaredOnA5XXResponseIsReadInItsDeclaredTypeAndAnAbsen
 }
 
 // A PATCH, HEAD, OPTIONS or TRACE operation is sent with its own HTTP method.
-func TestStoreApi_APATCHHEADOPTIONSOrTRACEOperationIsSentWithItsOwnHTTPMethod(t *testing.T) {
+func TestStoreApi_APatchHeadOptionsOrTraceOperationIsSentWithItsOwnHTTPMethod(t *testing.T) {
 	t.Parallel()
 	rt := newMemoRecordingRoundTripper()
 	client := newMemoRecordingClient(t, rt)
@@ -1146,7 +1173,7 @@ func TestStoreApi_AnOperationWhoseDocumentTurnsRetriesOffIsSentOnceWhateverMaxRe
 	}
 }
 
-func TestStoreApi_ARequestSentWithoutOptionsToAnOperationWhoseDocumentTurnsRetriesOffIsSentOnce(t *testing.T) {
+func TestStoreApi_ARequestSentWithoutOptionsIsSentOnceWhenTheOperationTurnsRetriesOff(t *testing.T) {
 	t.Parallel()
 	api, hits := newUnavailableStoreApi(t)
 	password := secret.New{{secretTypeName}}("p")

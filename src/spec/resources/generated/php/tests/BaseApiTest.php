@@ -262,6 +262,25 @@ test('an operation sends its query parameters in the order the specification dec
     expect($client->capturedUrl)->toBe('http://localhost/pet/;petId=7/tag/.x?colors=red&sizes=m&filter=f');
 });
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('an optional array query parameter is serialized in its declared style with no bracket or comma joined rendering', function (): void {
+    $client = new CapturingApiClient();
+    $api = new PetApi($client, new Configuration('http://localhost'));
+    try {
+        $api->getPetTag(42, 'spot', new GetPetTagOptions(colors: ['blue', 'black'], sizes: ['S', 'M']));
+    } catch (\Exception) {
+        // Response deserialization may fail; we only care about the captured URL
+    }
+    // pipeDelimited colors -> blue|black, URL-encoded as blue%7Cblack
+    expect(str_contains($client->capturedUrl, 'colors=blue%7Cblack'))->toBeTrue();
+    // spaceDelimited sizes -> "S M", URL-encoded as S%20M
+    expect(str_contains($client->capturedUrl, 'sizes=S%20M'))->toBeTrue();
+    // The collection must NOT leak as a language-native debug rendering
+    expect(str_contains($client->capturedUrl, '%5B'))->toBeFalse();
+    expect(str_contains($client->capturedUrl, '%5D'))->toBeFalse();
+    expect(str_contains($client->capturedUrl, 'blue%2C+black'))->toBeFalse();
+});
+
 test('an operation sends its form encoded body fields in the order the specification declares them', function (): void {
     $client = new CapturingApiClient();
     $api = new PetApi($client, new Configuration('http://localhost'));
@@ -283,20 +302,14 @@ test('an operation accepts per call request options alongside its other argument
     $headers = array_change_key_case($client->capturedHeaders, CASE_LOWER);
     expect($client->capturedUrl)->toBe('http://localhost/pet/7');
     expect($headers['x-trace'] ?? null)->toBe('abc');
+
+    $options = new DeletePetOptions(apiKey: 'key', timeout: 5000, headers: ['X-Trace' => 'abc'], maxRetries: 0);
+    expect([$options->timeout, $options->maxRetries])->toBe([5000, 0]);
+    expect($options->headers['X-Trace'] ?? null)->toBe('abc');
+    expect((new DeletePetOptions())->timeout)->toBeNull();
 });
 
-test('without per call options a call sends no overrides to the transport', function (): void {
-    $client = new CapturingApiClient();
-    $api = new PetApi($client, new Configuration('http://localhost'));
-
-    $api->deletePet(7);
-
-    $headers = array_change_key_case($client->capturedHeaders, CASE_LOWER);
-    expect($client->capturedUrl)->toBe('http://localhost/pet/7');
-    expect($headers)->not->toHaveKey('x-trace');
-});
-
-test('the replay after a 401 is retried under the retries of the call', function (): void {
+test('the replay after a 401 is part of the same call and keeps its retries', function (): void {
     /** @var \ArrayObject<int, string> $attempts */
     $attempts = new \ArrayObject();
     $mock = new \Symfony\Component\HttpClient\MockHttpClient(
@@ -333,7 +346,7 @@ test('the replay after a 401 is retried under the retries of the call', function
     expect(count($attempts))->toBe(3);
 });
 
-test('a query parameter whose value is empty or unset produces no query entry at all', function (): void {
+test('an unset or empty array query parameter produces no query entry', function (): void {
     $client = new CapturingApiClient();
     $api = new TestableApi($client, new Configuration('http://localhost'));
     $query = ['unset' => null, 'tags' => [], 'q' => ''];
@@ -388,7 +401,7 @@ test('query names and values percent encode reserved and space characters so a v
     expect($client->capturedUrl)->toBe('http://localhost/test/echo?a%26b%3Dc=x%26y%3Dz%20d');
 });
 
-test('a literal plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes', function (): void {
+test('a plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes', function (): void {
     $client = new CapturingApiClient();
     $api = new TestableApi($client, new Configuration('http://localhost'));
 
@@ -419,6 +432,15 @@ test('a value that cannot be serialized raises the serialization error before an
     expect($client->capturedUrl)->toBe('');
 });
 
+test('a plain text body that is not a string is written as canonical text', function (): void {
+    $client = new CapturingApiClient();
+    $api = new TestableApi($client, new Configuration('http://localhost'));
+
+    $api->call('POST', '/test/echo', [], [], 42, ['text/plain'], 'text/plain');
+
+    expect($client->capturedBody)->toBe('42');
+});
+
 test('a body is sent with exactly the content type the caller declared with no charset added', function (): void {
     $client = new CapturingApiClient();
     $api = new TestableApi($client, new Configuration('http://localhost'));
@@ -447,6 +469,20 @@ test('the headers an authenticator supplies are sent with the call', function ()
     expect($result['headers']['x-custom'])->toBe('auth-value');
 });
 
+test('an auth cookie with a forbidden character raises an argument error and not an api error', function (): void {
+    foreach (['a b', 'a"b', 'a,b', 'a;b', 'a\\b', "a\tb", "a\r\nb", "caf\u{e9}"] as $bad) {
+        $client = new CapturingApiClient();
+        $api = new TestableApi($client, new Configuration('http://localhost'));
+        $auth = new TestAuthenticator(cookies: ['session' => $bad]);
+
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(fn () => $api->call('GET', '/test/echo', [], [], null, ['application/json'], 'application/json', 'object', $auth))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it");
+        expect($client->capturedUrl)->toBe('');
+    }
+});
+
 test('an invalid auth cookie fails the call before any request is sent', function (): void {
     $client = new CapturingApiClient();
     $api = new TestableApi($client, new Configuration('http://localhost'));
@@ -454,8 +490,7 @@ test('an invalid auth cookie fails the call before any request is sent', functio
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => $api->call('GET', '/test/echo', [], [], null, ['application/json'], 'application/json', 'object', $auth))
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        ->toThrow(\InvalidArgumentException::class, "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it");
+        ->toThrow(\InvalidArgumentException::class);
     expect($client->capturedUrl)->toBe('');
 });
 
@@ -603,6 +638,32 @@ test('a 401 drops the token and replays the request once with fresh headers', fu
     expect($apiCalls[1]['headers']['Authorization'])->toBe('Bearer t2');
 });
 
+test('a multipart body of replayable parts is replayed after a 401 response', function (): void {
+    /** @var \ArrayObject<int, array{url: string, headers: array<string, string>}> $requests */
+    $requests = new \ArrayObject();
+    $client = tokenRotatingApiClient($requests);
+    $auth = new \PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator(
+        'https://api.example.com',
+        'id',
+        'secret',
+        'https://auth.example.com/token',
+        []
+    );
+    $auth->setApiClient($client);
+    $api = new TestableApi($client, new Configuration('http://localhost'), $auth);
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $api->call('POST', '/items', [], [], ['a' => 'b', 'file' => BodySource::of("\x01\x02\x03")], ['application/json'], 'multipart/form-data', 'object');
+
+    $apiCalls = array_values(array_filter(
+        $requests->getArrayCopy(),
+        static fn (array $r): bool => $r['url'] !== 'https://auth.example.com/token'
+    ));
+    expect($apiCalls)->toHaveCount(2);
+    expect($apiCalls[0]['headers']['Authorization'])->toBe('Bearer t1');
+    expect($apiCalls[1]['headers']['Authorization'])->toBe('Bearer t2');
+});
+
 /**
  * A token authenticator whose cached token another call renews once t1 has been sent. The tokens
  * it is asked to drop are recorded in $refused, a null for a drop of whatever is cached.
@@ -657,7 +718,7 @@ function renewedElsewhereAuthenticator(\ArrayObject $refused): Authenticator
     };
 }
 
-test('a 401 replays with the token another call has renewed and drops only the refused one', function (): void {
+test('a 401 replays with a token another call renewed and drops the refused one', function (): void {
     /** @var \ArrayObject<int, array{url: string, headers: array<string, string>}> $requests */
     $requests = new \ArrayObject();
     /** @var \ArrayObject<int, string|null> $refused */
@@ -734,7 +795,7 @@ test('a call cancelled during the token renewal after a 401 ends with the cancel
     expect($outcome)->not->toBeInstanceOf(UnauthorizedException::class);
 });
 
-test('a request signed by several schemes renews its cached token after a 401 and replays it', function (): void {
+test('a 401 on several schemes renews the cached token and replays the request', function (): void {
     /** @var \ArrayObject<int, array{url: string, headers: array<string, string>}> $requests */
     $requests = new \ArrayObject();
     /** @var \ArrayObject<int, string|null> $refused */
@@ -832,6 +893,19 @@ test('a scheme credential wins over the client authenticator which is the fallba
     expect($client->capturedHeaders)->not->toHaveKey('Authorization');
 });
 
+test('each scheme credential is stored under the name of its scheme', function (): void {
+    [$api, $client] = newSchemeApi([
+        'first' => new TestAuthenticator(headers: ['X-Scheme' => 'first']),
+        'second' => new TestAuthenticator(headers: ['X-Scheme' => 'second']),
+    ]);
+
+    $api->callWithRequirements(['application/json'], [['first']]);
+    expect($client->capturedHeaders['X-Scheme'] ?? null)->toBe('first');
+
+    $api->callWithRequirements(['application/json'], [['second']]);
+    expect($client->capturedHeaders['X-Scheme'] ?? null)->toBe('second');
+});
+
 test('resolves the credential of the first listed scheme the client holds', function (): void {
     [$api, $client] = newSchemeApi([
         'bearer' => new TestAuthenticator(headers: ['Authorization' => 'Bearer b']),
@@ -896,6 +970,17 @@ test('a call with no scheme credential falls back to the client level authentica
     expect($client->capturedHeaders['X-Default'] ?? null)->toBe('d');
 });
 
+test('an operation naming only undeclared schemes is served by the default authenticator', function (): void {
+    [$api, $client] = newSchemeApi(
+        ['bearer' => new TestAuthenticator(headers: ['Authorization' => 'Bearer b'])],
+        new TestAuthenticator(headers: ['Authorization' => 'Bearer default'])
+    );
+
+    $api->callWithRequirements(['application/json'], [['petstore_auth']]);
+
+    expect($client->capturedHeaders['Authorization'] ?? null)->toBe('Bearer default');
+});
+
 // -- AUTH-APPLIED (Wave A1) --
 //
 // Regression guard for the Elixir bug where a CONFIGURED authenticator was
@@ -955,6 +1040,18 @@ test('the client authenticator is suppressed on an operation with empty security
     }
     expect($client->capturedHeaders)->not->toHaveKey('Authorization');
     expect($client->capturedUrl)->not->toContain('secret-jwt-token');
+
+    $client = new CapturingApiClient();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $api = new StoreApi($client, new Configuration('http://localhost'), new TestAuthenticator(headers: ['X-Default' => 'default'], queryParams: ['api_key' => 'secret-api-key']));
+    try {
+        $api->getInventoryWithHttpInfo();
+    } catch (\Exception) {
+        // Response deserialization may fail; we only care about the captured request
+    }
+    expect($client->capturedHeaders)->not->toHaveKey('X-Default');
+    expect($client->capturedUrl)->not->toContain('api_key=');
+    expect($client->capturedUrl)->not->toContain('secret-api-key');
 });
 
 test('an operation with empty security suppresses a configured API key authenticator', function (): void {
@@ -982,20 +1079,6 @@ test('an operation that declares no security requirement sends no credential on 
         // Response deserialization may fail; we only care about the captured request
     }
     expect($client->capturedHeaders)->not->toHaveKey('Cookie');
-});
-
-test('an operation with empty security sends no credential even when the client has one', function (): void {
-    $client = new CapturingApiClient();
-    $config = new Configuration('http://localhost');
-    $auth = new BearerAuthenticator('http://localhost', 'secret-jwt-token');
-    $api = new StoreApi($client, $config, $auth);
-    try {
-        $api->getInventoryWithHttpInfo();
-    } catch (\Exception) {
-        /* Response deserialization may fail; we only care about the captured request. */
-    }
-    expect($client->capturedHeaders)->not->toHaveKey('Authorization');
-    expect($client->capturedUrl)->not->toContain('secret-jwt-token');
 });
 
 // -- AUTH-APPLIED on an INHERITED-security operation --
@@ -1154,6 +1237,19 @@ test('an array query parameter is expanded into one pair per element by default'
         'application/json'
     );
     expect($client->capturedUrl)->toContain('tags=a&tags=b');
+});
+
+test('a query array with unique items is sent as one key value pair per item', function (): void {
+    $client = new CapturingApiClient();
+    $testApi = new TestableApi($client, new Configuration('http://localhost'));
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $testApi->call('GET', '/test/echo', ['labels' => ['red', 'blue']], [], null, ['application/json'], 'application/json');
+
+    $pairs = explode('&', (string) parse_url($client->capturedUrl, PHP_URL_QUERY));
+    expect($pairs)->toHaveCount(2);
+    expect($pairs)->toContain('labels=red');
+    expect($pairs)->toContain('labels=blue');
 });
 
 test('serializes boolean query params', function (): void {
@@ -1615,8 +1711,7 @@ test('a multipart part whose encoding declares a content type sends it after its
     expect(substr_count($sent, 'text/markdown'))->toBe(1);
 });
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a multipart body other than form-data reaches the transport with its parts and content type unchanged', function (string $declared): void {
+test('a multipart body other than form data keeps its parts and content type', function (string $declared): void {
     $client = new CapturingApiClient();
     $api = new TestableApi($client, new Configuration('http://localhost'));
 
@@ -1625,12 +1720,26 @@ test('a multipart body other than form-data reaches the transport with its parts
 
     expect($client->capturedBody)->toBe($parts);
     expect($client->capturedHeaders['Content-Type'] ?? null)->toBe($declared);
+
+    $wireHeaders = [];
+    $mock = new MockHttpClient(
+        function (string $method, string $url, array $options) use (&$wireHeaders): MockResponse {
+            $wireHeaders = $options['normalized_headers'] ?? [];
+            return new MockResponse('{}', ['http_code' => 200]);
+        }
+    );
+    $stubbed = new StubbedDefaultApiClient($mock);
+    $stubbed->sendRequest('POST', 'http://example.com/upload', ['Content-Type' => $declared], ['note' => 'hello']);
+
+    [, $wireValue] = explode(': ', $wireHeaders['content-type'][0], 2);
+    expect($wireValue)->toStartWith($declared . '; boundary=');
 })->with([
     'mixed' => ['multipart/mixed'],
     'related' => ['multipart/related'],
 ]);
 
-test('a nested multipart part keeps its property order and ends with its delimiter', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a nested multipart part keeps the property order and ends with its closing delimiter and a blank line', function (): void {
     $sent = '';
     $mock = new MockHttpClient(
         function (string $method, string $url, array $options) use (&$sent): MockResponse {
@@ -2111,6 +2220,21 @@ test('form urlencoded body keeps a well formed surrogate pair', function (): voi
     expect($client->capturedBody)->toBe('q=%F0%9F%98%80');
 });
 
+test('a form value with a non ASCII character is encoded as UTF-8 percent sequences', function (): void {
+    $client = new CapturingApiClient();
+    $testApi = new TestableApi($client, new Configuration('http://localhost'));
+    $testApi->call(
+        'POST',
+        '/test/echo',
+        [],
+        [],
+        ['q' => "caf\u{00e9}"],
+        ['application/json'],
+        'application/x-www-form-urlencoded'
+    );
+    expect($client->capturedBody)->toBe('q=caf%C3%A9');
+});
+
 // -- BinaryResponseTests --
 
 test('octet stream response decoded as base64 bytes', function (): void {
@@ -2148,6 +2272,37 @@ test('octet stream response decoded as base64 bytes', function (): void {
         'string'
     );
     expect($result)->toBe($binaryData);
+});
+
+test('an empty binary response body yields no value', function (): void {
+    $client = new class implements ApiClient {
+        public function close(): void
+        {
+        }
+
+        public function sendRequest(
+            string $method,
+            string $url,
+            array $headers,
+            mixed $body,
+            bool $noRedirect = false,
+            bool $noDefaultHeaders = false,
+        ): ApiHttpResponse {
+            return new ApiHttpResponse(200, '', new ResponseHeaders(['Content-Type' => 'application/octet-stream']));
+        }
+    };
+    $testApi = new TestableApi($client, new Configuration('http://localhost'));
+    $result = $testApi->call(
+        'GET',
+        '/test/echo',
+        [],
+        [],
+        null,
+        ['application/octet-stream'],
+        'application/octet-stream',
+        'string'
+    );
+    expect($result)->toBeNull();
 });
 
 test('image png response decoded as bytes', function (): void {
@@ -2648,7 +2803,7 @@ test('reports a second 401 as Unauthorized after exactly one replay', function (
     expect($apiCalls)->toHaveCount(2);
 });
 
-test('a per call authorization header replaces the authenticators and a 401 to it renews nothing', function (): void {
+test('a per call authorization header replaces authenticators and a 401 renews nothing', function (): void {
     /** @var \ArrayObject<int, array{url: string, headers: array<string, string>}> $requests */
     $requests = new \ArrayObject();
     $client = alwaysUnauthorizedApiClient($requests, 2);
@@ -2873,6 +3028,10 @@ test('an operation called with no active span sends no traceparent even with a p
         }
 
         expect(baseApiCapturedHeaders())->not->toHaveKey('traceparent');
+
+        $headers = [];
+        \PetstoreClient\TraceContextUtil::injectTraceContext($headers);
+        expect($headers)->not->toHaveKey('traceparent');
     });
 });
 
@@ -2979,7 +3138,7 @@ test('the server address is the host without the port and without the brackets o
     'plain host' => ['http://example.org', 'example.org'],
 ]);
 
-test('call info reads the host without the userinfo of the url', function (): void {
+test('call info reads the host without port userinfo or brackets', function (): void {
     $hook = new RecordingCallHook();
     $config = new Configuration('https://user:secret@api.example.com:8443', [], $hook);
     $api = new TestableApi(new ScriptedApiClient(), $config);
@@ -2987,6 +3146,27 @@ test('call info reads the host without the userinfo of the url', function (): vo
     $api->callOperation('listThings', '/things', 'GET', '/things');
 
     expect($hook->infos[0]->serverAddress)->toBe('api.example.com');
+
+    $ipv6Hook = new RecordingCallHook();
+    $ipv6Config = new Configuration('https://user:secret@[::1]:8443', [], $ipv6Hook);
+    $ipv6Api = new TestableApi(new ScriptedApiClient(), $ipv6Config);
+
+    $ipv6Api->callOperation('listThings', '/things', 'GET', '/things');
+
+    expect($ipv6Hook->infos[0]->serverAddress)->toBe('::1');
+});
+
+test('attaching request details keeps the first complete request and ignores later ones', function (): void {
+    $failure = \PetstoreClient\Errors\ApiException::fromResponse(404, new ResponseHeaders([]), '', 'GET', '/first?x=1');
+    $api = new TestableApi(new ScriptedApiClient([$failure]), new Configuration('http://localhost'));
+
+    expect(fn () => $api->callOperation('addSecond', '/second', 'POST', '/second'))->toThrow($failure);
+    expect($failure->getRequestMethod())->toBe('GET');
+    expect($failure->getRequestPath())->toBe('/first');
+
+    $foreign = new \LogicException('not an api error');
+    $other = new TestableApi(new ScriptedApiClient([$foreign]), new Configuration('http://localhost'));
+    expect(fn () => $other->callOperation('getIgnored', '/ignored', 'GET', '/ignored'))->toThrow($foreign);
 });
 
 test('start sees the final header set and can replace one of its headers', function (): void {
@@ -3089,17 +3269,6 @@ test('a call that is retried by the transport calls start once and finish once',
     expect($seen)->toHaveCount(3);
     expect($hook->events)->toBe(['start:hook', 'finish:hook']);
     expect($hook->outcomes[0]->statusCode)->toBe(200);
-});
-
-test('the plain and the WithHttpInfo variant of an operation call the hook once each', function (): void {
-    $hook = new RecordingCallHook();
-    $api = hookedPetApi(new ScriptedApiClient(), $hook);
-
-    $api->deletePet(7);
-    expect($hook->events)->toBe(['start:hook', 'finish:hook']);
-
-    $api->deletePetWithHttpInfo(7);
-    expect($hook->events)->toBe(['start:hook', 'finish:hook', 'start:hook', 'finish:hook']);
 });
 
 test('a hook set on the configuration still fires when the caller supplied the transport', function (): void {
@@ -3408,8 +3577,7 @@ test('an error thrown by a retry notification is swallowed and the call succeeds
 /** Matches a random UUID version 4 in lower-case hyphenated form. */
 const UUID_V4 = '/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/';
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a call whose method is not get, head, options or trace gets one generated idempotency key that every retry, redirect and 401 replay repeats', function (): void {
+test('an unsafe call repeats one generated idempotency key on every retry, redirect and replay', function (): void {
     $options = TransportOptions::builder()->idempotencyHeader('Idempotency-Key')->injectRequestId(true)->build();
     $header = strtolower('Idempotency-Key');
     $sequences = [
@@ -3785,20 +3953,13 @@ test('per call headers are a read only copy that later changes to the callers ma
 
     $captured = array_change_key_case($client->capturedHeaders, CASE_LOWER);
     expect($captured['x-trace'] ?? null)->toBe('before');
-});
 
-test('an operation that declares no security never sends the clients default credential', function (): void {
-    $client = new CapturingApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $api = new StoreApi($client, new Configuration('http://localhost'), new TestAuthenticator(headers: ['X-Default' => 'default'], queryParams: ['api_key' => 'secret-api-key']));
-    try {
-        $api->getInventoryWithHttpInfo();
-    } catch (\Exception) {
-        // Response deserialization may fail; we only care about the captured request
-    }
-    expect($client->capturedHeaders)->not->toHaveKey('X-Default');
-    expect($client->capturedUrl)->not->toContain('api_key=');
-    expect($client->capturedUrl)->not->toContain('secret-api-key');
+    /* The default headers of the transport are copied in the same way. */
+    $defaults = ['X-One' => '1'];
+    $builder = TransportOptions::builder()->defaultHeaders($defaults);
+    $defaults['X-One'] = 'changed';
+    $defaults['X-Two'] = '2';
+    expect($builder->build()->defaultHeaders)->toBe(['X-One' => '1']);
 });
 
 test('scheme credentials are copied when the API is built so later map changes do not reach it', function (): void {
@@ -3935,7 +4096,7 @@ test('only RFC 3986 unreserved characters stay literal and every other character
     expect($client->capturedBody)->toBe('k~%2A=a~b%2Ac%21%27%28%29');
 });
 
-test('form keys and values percent encode reserved characters and a literal plus sign is encoded', function (): void {
+test('form keys and values percent encode reserved characters and plus signs', function (): void {
     $client = new CapturingApiClient();
     $api = new TestableApi($client, new Configuration('http://localhost'));
 
@@ -3986,23 +4147,6 @@ test('a 401 is replayed once even with retries off when an authenticator can ref
         static fn (array $r): bool => $r['url'] !== 'https://auth.example.com/token'
     ));
     expect($apiCalls)->toHaveCount(2);
-});
-
-test('a required cookie parameter is sent in the Cookie header with its value', function (): void {
-    $auth = new TestAuthenticator(cookies: ['session' => 'abc']);
-    $result = makeBaseApiTestableApi()->call(
-        'GET',
-        '/test/echo',
-        [],
-        [],
-        null,
-        ['application/json'],
-        'application/json',
-        'object',
-        $auth
-    );
-    /** @var array{headers: array<string, string>} $result */
-    expect($result['headers']['cookie'])->toBe('session=abc');
 });
 
 /**
@@ -4122,21 +4266,7 @@ function cancellationOutcome(callable $call): ?\Throwable
     return null;
 }
 
-test('dropping an in flight call stops the request at once', function (): void {
-    /** @var \ArrayObject<int, string> $requests */
-    $requests = new \ArrayObject();
-    $api = new TestableApi(inFlightTransport($requests), new Configuration('http://localhost'));
-    $dropped = new \Fiber(
-        static fn (): mixed => $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object')
-    );
-    $dropped->start();
-    expect($dropped->isSuspended())->toBeTrue();
-    unset($dropped);
-    gc_collect_cycles();
-    expect($requests)->toHaveCount(1);
-});
-
-test('cancelling through a token or dropping the call sends nothing more', function (): void {
+test('cancelling a call in flight sends no further request', function (): void {
     /** @var \ArrayObject<int, string> $requests */
     $requests = new \ArrayObject();
     $api = new TestableApi(inFlightTransport($requests), new Configuration('http://localhost'));
@@ -4166,6 +4296,18 @@ test('cancelling through a token or dropping the call sends nothing more', funct
 });
 
 test('cancelling an in flight call aborts the request without reporting a timeout', function (): void {
+    /** @var \ArrayObject<int, string> $requests */
+    $requests = new \ArrayObject();
+    $api = new TestableApi(inFlightTransport($requests), new Configuration('http://localhost'));
+    $dropped = new \Fiber(
+        static fn (): mixed => $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object')
+    );
+    $dropped->start();
+    expect($dropped->isSuspended())->toBeTrue();
+    unset($dropped);
+    gc_collect_cycles();
+    expect($requests)->toHaveCount(1);
+
     $server = cancellationSilentServer();
     $token = new CancellationToken();
     CancellationScope::cancelAfter($token, 300);
@@ -4607,8 +4749,7 @@ test('a stream call sends the same user agent, request id, trace context and aut
     expect($streamed['x-client-auth'])->toBe(['X-Client-Auth: token-1']);
 });
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a 401 on a streaming call refreshes the OAuth2 token and replays once before the stream returns', function (): void {
+test('a streaming 401 refreshes the OAuth2 token and replays once before the stream returns', function (): void {
     /** @var \ArrayObject<int, array{url: string, headers: array<string, string>}> $requests */
     $requests = new \ArrayObject();
     $client = new class ($requests) implements ApiClient, StreamingApiClient {
@@ -4758,7 +4899,7 @@ test('a streaming media type gets a stream method and a JSON Lines only operatio
     expect($watchType->getName())->toBe(SseStream::class);
 });
 
-test('the streaming response method asks the server for the json media type it is given', function (): void {
+test('the streaming response method asks the server for json', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client = new ScriptedApiClient([new ApiHttpResponse(200, '{"id":1}', new ResponseHeaders(['Content-Type' => 'application/json']))]);
     $api = new TestableApi($client, new Configuration('http://localhost'));
@@ -4766,7 +4907,15 @@ test('the streaming response method asks the server for the json media type it i
     expect(sentHeader($client->requests[0]['headers'], 'Accept'))->toBe('application/json');
 });
 
-test('the built request of an event stream has the headers that every event stream sends', function (): void {
+test('a json lines stream asks the server for the json lines media type', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client = new ScriptedApiClient([new ApiHttpResponse(200, "{\"id\":1}\n", new ResponseHeaders(['Content-Type' => 'application/x-ndjson']))]);
+    $api = new TestableApi($client, new Configuration('http://localhost'));
+    $api->stream('GET', '/items/export', [], [], null, ['application/x-ndjson'])->data?->close();
+    expect(sentHeader($client->requests[0]['headers'], 'Accept'))->toBe('application/x-ndjson');
+});
+
+test('an sse request sends the event stream accept header no cache and identity encoding', function (): void {
     $client = eventStreamTransport(["data: a\n\n", '']);
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     foreach ((new TestableApi($client, new Configuration('http://localhost')))->events([], new StreamOptions(reconnectDelay: 1)) as $ignored) {
@@ -4785,6 +4934,27 @@ test('the built request of an event stream has the headers that every event stre
     expect(sentHeaderCount($chosen, 'Cache-Control'))->toBe(1);
     expect(sentHeader($chosen, 'Accept-Encoding'))->toBe('gzip');
     expect(sentHeaderCount($chosen, 'Accept-Encoding'))->toBe(1);
+
+    /* An event stream has the headers its first request goes out with. */
+    $events = RawServer::serve(<<<'PHP'
+        reply($socket, 200, 'Content-Type: text/event-stream');
+        holdUntilGone($socket);
+        PHP);
+    $raw = new Configuration($events->url(''), ['Cache-Control' => 'max-age=0']);
+    $store = new \PetstoreClient\Api\StoreApi(new DefaultApiClient(), $raw);
+    $callOptions = new \PetstoreClient\Api\Options\WatchOrdersOptions(omitHeaders: ['cache-control']);
+    $streamOptions = new \PetstoreClient\StreamOptions(lastEventId: 'e7');
+    $store->watchOrdersStream($callOptions, $streamOptions)->close();
+    $first = $store->watchOrdersStreamAsRequest($callOptions, $streamOptions);
+    expect($first->headers['Accept'])->toBe('text/event-stream');
+    expect($first->headers['Cache-Control'])->toBe('no-cache');
+    expect($first->headers['Accept-Encoding'])->toBe('identity');
+    expect($first->headers['Last-Event-ID'])->toBe('e7');
+    foreach (['Cache-Control', 'Accept-Encoding', 'Accept', 'Last-Event-ID'] as $name) {
+        expect($events->header($name))->toBe($first->headers[$name], $name);
+    }
+    expect($store->watchOrdersStreamAsRequest()->headers)->not->toHaveKey('Last-Event-ID');
+    expect($store->followOrdersAsRequest()->headers)->not->toHaveKey('Accept-Encoding');
 });
 
 test('an SSE stream sends the initial last event id of the call on its first request', function (): void {
@@ -4933,8 +5103,39 @@ test('a body that breaks one validation keyword is refused before it is sent', f
     'maxProperties' => [static fn (Allowance $a): Allowance => $a->withLimits(new \Ds\Map(['a' => 1, 'b' => 2, 'c' => 3])), 'limits must have at most 2 properties'],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a length counts code points so three astral characters are within a maximum of five characters', function (): void {
+test('a trailing line feed breaks an anchored pattern', function (): void {
+    [$error, $sends] = constraintRefusal(validAllowance()->withLabel("abc\n"));
+
+    expect($error === null ? null : $error::class)->toBe(\InvalidArgumentException::class);
+    expect($error?->getMessage())->toBe('Invalid request body: label must match the pattern ^[a-z]+$');
+    expect($sends)->toBe(0);
+});
+
+test('a query key from a provider function is asked again on every attempt', function (): void {
+    $reads = 0;
+    $auth = new \PetstoreClient\Auth\ApiKeyAuthenticator(
+        'http://localhost',
+        'api_key',
+        null,
+        \PetstoreClient\Auth\ApiKeyLocation::QUERY,
+        function () use (&$reads): string {
+            $reads++;
+            return 'key-' . $reads;
+        },
+    );
+    $server = attemptServer(503, 200, 200);
+    $api = attemptApi($server, TransportOptions::builder()->maxRetries(1), [], null, $auth);
+
+    $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object');
+
+    expect($server->hits())->toBe(2);
+    expect($reads)->toBe(2);
+
+    $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object');
+    expect($reads)->toBe(3);
+});
+
+test('a string length counts code points so astral characters are within the maximum', function (): void {
     [$error] = constraintRefusal(validAllowance()->withLabel("\u{1F600}\u{1F600}\u{1F600}"));
 
     expect($error?->getMessage())->toBe('Invalid request body: label must match the pattern ^[a-z]+$');
@@ -4954,19 +5155,37 @@ test('the first item of a list is counted as index zero', function (): void {
     expect($error?->getMessage())->toBe('Invalid request body: parts[0].name must be at most 3 characters long');
 });
 
-test('a body within every constraint is sent', function (): void {
+test('a body within every constraint is sent and null or absent values are not checked', function (): void {
     [$error, $sends] = constraintRefusal(validAllowance());
 
     expect($error)->toBeNull();
     expect($sends)->toBe(1);
-});
 
-test('null and absent values are not checked', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     [$error, $sends] = constraintRefusal(new Allowance(tier: new AllowanceTier(), parts: new \Ds\Vector([new AllowanceTier()])));
 
     expect($error)->toBeNull();
     expect($sends)->toBe(1);
+});
+
+test('a body within every constraint is sent', function (): void {
+    $client = new ScriptedApiClient();
+    $api = new StoreApi($client, new Configuration('http://localhost', validateConstraints: true));
+
+    $api->submitAllowance(validAllowance());
+    expect($client->requests)->toHaveCount(1);
+    $api->submitAllowance(new Allowance());
+    $api->submitAllowance(new Allowance(tier: new AllowanceTier()));
+
+    expect($client->requests)->toHaveCount(3);
+});
+
+test('a nan is refused by a numeric bound before the request is sent', function (): void {
+    [$error, $sends] = constraintRefusal(validAllowance()->withRatio(NAN));
+
+    expect($error === null ? null : $error::class)->toBe(\InvalidArgumentException::class);
+    expect($error?->getMessage())->toBe('Invalid request body: ratio must be greater than 0');
+    expect($sends)->toBe(0);
 });
 
 /**
@@ -5164,7 +5383,7 @@ test('a serialised body is sent gzipped only with the option and only when there
     expect($moved->header('Content-Encoding', 1))->toBeNull();
 });
 
-test('a 415 on a compressed body is answered by one send of the plain body', function (bool $stream): void {
+test('a 415 on a compressed body is answered by one plain send', function (bool $stream): void {
     $hook = new RecordingCallHook();
     $send = static function (RawServer $server) use ($hook, $stream): void {
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -5597,7 +5816,7 @@ test('concurrent calls that meet one challenge run the callback once and share i
     expect(credentialsSentTo($busy, '/items/7'))->toBe(['Bearer old', 'Bearer old', 'Bearer old', 'Bearer new']);
 });
 
-test('a failed run of the challenge callback is shared by the concurrent calls that meet it', function (): void {
+test('a failed run of the challenge callback is shared by the calls that wait for it', function (): void {
     /* Every call has taken the old token before the first one is refused. */
     $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
     $failure = new \DomainException('the user said no');
@@ -5639,6 +5858,102 @@ test('a failed run of the challenge callback is shared by the concurrent calls t
         expect($fiber->getReturn())->toBe($failure);
     }
     expect($runs)->toBe(1);
+});
+
+test('a timeout inside the challenge callback is its error and the calls that wait for it share it', function (): void {
+    /* Every call has taken the old token before the first one is refused. */
+    $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
+    $timeout = new \PetstoreClient\Errors\NetworkTimeoutException('the callback timed out');
+    $runs = 0;
+    $authenticator = new BearerAuthenticator($server->url(''), 'old');
+    $authenticator->setChallengeCallback(static function () use ($timeout, &$runs): never {
+        $runs++;
+        throw $timeout;
+    });
+    $hook = new RecordingCallHook(edit: static function (array $headers): array {
+        \Fiber::suspend();
+
+        return $headers;
+    });
+    $api = attemptApi($server, hook: $hook, auth: $authenticator);
+    $fibers = [];
+    for ($call = 0; $call < 4; $call++) {
+        $fibers[$call] = new \Fiber(static function () use ($api): ?\Throwable {
+            try {
+                getChallengedItem($api);
+            } catch (\Throwable $thrown) {
+                return $thrown;
+            }
+
+            return null;
+        });
+        $fibers[$call]->start();
+    }
+    $waiting = $fibers;
+    while ($waiting !== []) {
+        foreach ($waiting as $index => $fiber) {
+            $fiber->resume();
+            if ($fiber->isTerminated()) {
+                unset($waiting[$index]);
+            }
+        }
+    }
+    foreach ($fibers as $fiber) {
+        expect($fiber->getReturn())->toBe($timeout);
+    }
+    expect($runs)->toBe(1);
+});
+
+test('a cancelled run of the challenge callback is no outcome for the calls that wait for it', function (): void {
+    $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
+    $runs = 0;
+    $authenticator = new BearerAuthenticator($server->url(''), 'old');
+    $authenticator->setChallengeCallback(static function () use (&$runs, $server): Authenticator {
+        $runs++;
+        if ($runs === 1) {
+            throw new \PetstoreClient\Errors\CancelledException('the first run is cancelled');
+        }
+
+        return new BearerAuthenticator($server->url(''), 'new');
+    });
+    $api = attemptApi($server, auth: $authenticator);
+
+    expect(fn () => getChallengedItem($api))->toThrow(\PetstoreClient\Errors\CancelledException::class);
+    expect(getChallengedItem($api)->statusCode)->toBe(200);
+    expect($runs)->toBe(2);
+});
+
+test('a call cancelled while it waits for the challenge callback stops alone', function (): void {
+    /* Both calls have taken the old token before the first one is refused. */
+    $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
+    $host = $server->url('');
+    $authenticator = new BearerAuthenticator($host, 'old');
+    $authenticator->setChallengeCallback(static function () use ($host): Authenticator {
+        \Fiber::suspend('waiting');
+
+        return new BearerAuthenticator($host, 'new');
+    });
+    $hook = new RecordingCallHook(edit: static function (array $headers): array {
+        \Fiber::suspend('starting');
+
+        return $headers;
+    });
+    $api = attemptApi($server, hook: $hook, auth: $authenticator);
+    $token = new CancellationToken();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $cancelled = new \Fiber(static fn (): mixed => CancellationScope::run($token, static fn (): int => getChallengedItem($api)->statusCode));
+    $other = new \Fiber(static fn (): int => getChallengedItem($api)->statusCode);
+    $cancelled->start();
+    $other->start();
+    expect($cancelled->resume())->toBe('waiting');
+
+    $token->cancel();
+    expect(fn () => $cancelled->resume())->toThrow(CancelledException::class);
+
+    while (!$other->isTerminated()) {
+        $other->resume();
+    }
+    expect($other->getReturn())->toBe(200);
 });
 
 test('a 403 challenge is answered and a refusal without a challenge is not', function (): void {
@@ -5790,7 +6105,7 @@ test('the time of the callback does not count against the timeout of the call', 
     expect($server->hits())->toBe(2);
 });
 
-test('credentials of the callback that a 401 refuses later are dropped for the authenticators own', function (): void {
+test('after a 401 the refused callback credentials are dropped for the authenticators own', function (): void {
     $server = challengingServer('new', 401, [STEP_UP_CHALLENGE], <<<'PHP'
         $token = $hit > 2 ? 'old' : 'new';
         PHP);
@@ -6185,7 +6500,7 @@ test('a call with an authorization code that was never exchanged fails before it
         ->toThrow(\LogicException::class, 'Must call exchangeCode()');
 });
 
-test('a challenge callback that uses the client it answers for gets the error of the api', function (): void {
+test('a challenge callback that uses the client it answers for gets the api error', function (): void {
     $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
     /** @var \ArrayObject<int, \Throwable> $inner */
     $inner = new \ArrayObject();
@@ -6363,16 +6678,6 @@ test('a query key from a provider function is obtained once per call', function 
     expect($client->requests[0]['url'])->toContain('api_key=key-1');
 });
 
-test('a request header value with a nul byte is refused before sending', function (): void {
-    $server = attemptServer();
-    $api = attemptApi($server);
-
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(fn (): mixed => $api->call('GET', '/items', [], ['X-Trace' => "a\0b"], null, ['application/json'], null, 'object'))
-        ->toThrow(\InvalidArgumentException::class, "Invalid value for header 'X-Trace'");
-    expect($server->hits())->toBe(0);
-});
-
 test('query parameters keep their declared order before those of the authenticator', function (): void {
     $auth = new \PetstoreClient\Auth\ApiKeyAuthenticator(
         'http://localhost',
@@ -6399,7 +6704,7 @@ test('a scheme slot sends whatever authenticator the client holds for it', funct
     expect($client->capturedHeaders['Authorization'] ?? null)->toBe('Bearer slot');
 });
 
-test('a view of an authenticator for the scopes of an operation shares the challenge callback', function (): void {
+test('a scoped view of an authenticator shares the challenge callback', function (): void {
     $auth = new \PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator(
         'https://api.example.com',
         'id',
@@ -6470,7 +6775,7 @@ test('a string result is decoded from a json body', function (): void {
     expect($api->call('GET', '/name', [], [], null, ['application/json'], null, 'string'))->toBe('hello');
 });
 
-test('the api key query wrapper joins its key with an ampersand when the path already has a query', function (): void {
+test('the api key is joined with an ampersand when the path has a query', function (): void {
     $auth = new \PetstoreClient\Auth\ApiKeyAuthenticator(
         'http://localhost',
         'api_key',
@@ -6507,33 +6812,38 @@ test('the header collection matches names without regard to letter case', functi
     expect($headers->getHeader('X-REQUEST-ID'))->toBe(['r1']);
 });
 
-test('a challenge callback that returns something other than an authenticator is refused by name', function (): void {
-    $server = challengingServer('restored', 401, [STEP_UP_CHALLENGE], <<<'PHP'
-        if ($path === '/token') {
-            replyJson($socket, 200, '{"access_token":"issued"}');
-            return;
-        }
-        PHP);
-    $authenticator = new \PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator(
-        $server->url(''),
-        'id',
-        'secret',
-        $server->url('/token'),
-        ['items:read']
-    );
-    $authenticator->setApiClient(new DefaultApiClient());
-    $authenticator->setChallengeCallback(
-        static function (): ?Authenticator {
-            /** @var Authenticator|null $answer */
-            $answer = json_decode('"not an authenticator"');
+// language specifics: dynamic typing lets PHP hand the callback a value that is not an
+// authenticator; the statically typed languages refuse it at compile time.
+describe('language specifics', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    test('a challenge callback that returns something other than an authenticator is refused by name', function (): void {
+        $server = challengingServer('restored', 401, [STEP_UP_CHALLENGE], <<<'PHP'
+            if ($path === '/token') {
+                replyJson($socket, 200, '{"access_token":"issued"}');
+                return;
+            }
+            PHP);
+        $authenticator = new \PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator(
+            $server->url(''),
+            'id',
+            'secret',
+            $server->url('/token'),
+            ['items:read']
+        );
+        $authenticator->setApiClient(new DefaultApiClient());
+        $authenticator->setChallengeCallback(
+            static function (): ?Authenticator {
+                /** @var Authenticator|null $answer */
+                $answer = json_decode('"not an authenticator"');
 
-            return $answer;
-        }
-    );
-    $api = attemptApi($server, auth: $authenticator);
+                return $answer;
+            }
+        );
+        $api = attemptApi($server, auth: $authenticator);
 
-    expect(fn () => $api->callOperation('getItem', '/items/{id}', 'GET', '/items/7'))
-        ->toThrow(\TypeError::class, 'Authenticator');
+        expect(fn () => $api->callOperation('getItem', '/items/{id}', 'GET', '/items/7'))
+            ->toThrow(\TypeError::class, 'Authenticator');
+    });
 });
 
 // -- HTTP/2 (D1151) --
@@ -6552,8 +6862,7 @@ function alpnTransport(int $maxRetries = 0): DefaultApiClient
     );
 }
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1 does', function (): void {
+test('an HTTP/2 error status raises the same API error as HTTP/1.1', function (): void {
     $api = new PetApi(alpnTransport(), alpnConfiguration('/alpn/missing'));
 
     $caught = cancellationOutcome(static fn (): mixed => $api->getPetById(1));

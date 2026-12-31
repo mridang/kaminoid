@@ -14,8 +14,8 @@ import Testing
 
 @Suite final class SecretStringTests {
 
-  @Test("a null value is refused")
-  func testANullValueIsRefused() throws {
+  @Test("a secret string refuses a null value")
+  func testASecretStringRefusesANullValue() throws {
     #expect(throws: (any Error).self) {
       _ = try JSONDecoder().decode(SecretString.self, from: Data("null".utf8))
     }
@@ -27,8 +27,8 @@ import Testing
     #expect(SecretString("abc") != SecretString("abd"))
   }
 
-  @Test("a copy keeps the value")
-  func testACopyKeepsTheValue() throws {
+  @Test("a copy of a secret keeps its value")
+  func testACopyOfASecretKeepsItsValue() throws {
     let value = SecretString("hunter2")
     let copy = value
     #expect(copy.expose() == "hunter2")
@@ -45,6 +45,11 @@ import Testing
     #expect(json.contains("\"token\":\"abc\""))
     let read = try ObjectSerializer.deserialize("\"abc\"", as: SecretString.self)
     #expect(read == SecretString("abc"))
+    let decoded = try JSONDecoder().decode([SecretString].self, from: Data("[\"abc\"]".utf8))
+    #expect(decoded == [SecretString("abc")])
+    #expect(decoded != [SecretString("abd")])
+    let encoded = try JSONEncoder().encode(decoded)
+    #expect(String(data: encoded, encoding: .utf8) == "[\"abc\"]")
   }
 
   @Test("every default text form prints the placeholder and never the value")
@@ -72,12 +77,4 @@ import Testing
     #expect(SecretString("hunter2").expose() == "hunter2")
   }
 
-  @Test("a json string is read and written as a secret and equality compares the values")
-  func testAJsonStringIsReadAndWrittenAsASecretAndEqualityComparesTheValues() throws {
-    let decoded = try JSONDecoder().decode([SecretString].self, from: Data("[\"abc\"]".utf8))
-    #expect(decoded == [SecretString("abc")])
-    #expect(decoded != [SecretString("abd")])
-    let encoded = try JSONEncoder().encode(decoded)
-    #expect(String(data: encoded, encoding: .utf8) == "[\"abc\"]")
-  }
 }

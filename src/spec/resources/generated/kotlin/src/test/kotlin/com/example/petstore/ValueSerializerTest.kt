@@ -119,7 +119,7 @@ class ValueSerializerTest {
     @DisplayName("format:date path parameter emits YYYY-MM-DD")
     inner class FormatDatePathParamTests {
         @Test
-        @DisplayName("a date only parameter is sent as a bare date in form query header and path positions")
+        @DisplayName("a date only parameter is a bare date in form query header and path")
         fun aDateOnlyParameterIsSentAsABareDateInFormQueryHeaderAndPathPositions() {
             for (location in listOf("form", "query", "header", "path")) {
                 assertEquals("2024-01-01", ValueSerializer.serialize(LocalDate.of(2024, 1, 1), location, "string", null), location)
@@ -245,6 +245,12 @@ class ValueSerializerTest {
         }
 
         @Test
+        @DisplayName("a request url holding non ascii text is percent encoded on the wire")
+        fun aRequestUrlHoldingNonAsciiTextIsPercentEncodedOnTheWire() {
+            assertEquals("caf%C3%A9", ValueSerializer.serialize("caf\u00e9", "path", "string", null))
+        }
+
+        @Test
         @DisplayName("path array item with reserved char is percent encoded")
         fun pathArrayItemWithReservedCharIsPercentEncoded() {
             // Gap W1 regression: every per-item path value in a styled array
@@ -320,12 +326,6 @@ class ValueSerializerTest {
         }
 
         @Test
-        @DisplayName("array returns list for multi")
-        fun arrayReturnsListForMulti() {
-            assertEquals(listOf("a", "b", "c"), ValueSerializer.serialize(listOf("a", "b", "c"), "query", "array", "multi"))
-        }
-
-        @Test
         @DisplayName("array joins with space for ssv")
         fun arrayJoinsWithSpaceForSsv() {
             assertEquals("a b c", ValueSerializer.serialize(listOf("a", "b", "c"), "query", "array", "ssv"))
@@ -341,12 +341,6 @@ class ValueSerializerTest {
         @DisplayName("array joins with tab for tsv")
         fun arrayJoinsWithTabForTsv() {
             assertEquals("a\tb\tc", ValueSerializer.serialize(listOf("a", "b", "c"), "query", "array", "tsv"))
-        }
-
-        @Test
-        @DisplayName("array joins with pipe for pipes")
-        fun arrayJoinsWithPipeForPipes() {
-            assertEquals("a|b|c", ValueSerializer.serialize(listOf("a", "b", "c"), "query", "array", "pipes"))
         }
 
         @Test
@@ -409,10 +403,18 @@ class ValueSerializerTest {
         }
 
         @Test
+        @DisplayName("joins array with pipe for pipes")
+        fun joinsArrayWithPipeForPipes() {
+            assertEquals("a|b|c", ObjectSerializer().toQueryValue(listOf("a", "b", "c"), "pipes"))
+        }
+
+        @Test
         @DisplayName("an array joins with pipe for pipes")
         fun anArrayJoinsWithPipeForPipes() {
             val colors = listOf("blue", "black")
             assertEquals("blue|black", ValueSerializer.serializeStyled("colors", colors, "query", "array", "pipes", "pipeDelimited", false))
+            assertEquals("a|b|c", ValueSerializer.serialize(listOf("a", "b", "c"), "query", "array", "pipes"))
+            assertEquals("a|b|c", ObjectSerializer().toQueryValue(listOf("a", "b", "c"), "pipes"))
         }
 
         @Test
@@ -420,6 +422,8 @@ class ValueSerializerTest {
         fun aSpaceDelimitedArrayJoinsWithSpace() {
             val sizes = listOf("S", "M")
             assertEquals("S M", ValueSerializer.serializeStyled("sizes", sizes, "query", "array", "ssv", "spaceDelimited", false))
+            assertEquals("blue black", ValueSerializer.serializeStyled("color", listOf("blue", "black"), "query", "array", null, "spaceDelimited", false))
+            assertEquals(listOf("blue", "black"), ValueSerializer.serializeStyled("color", listOf("blue", "black"), "query", "array", null, "spaceDelimited", true))
         }
 
         @Test
@@ -437,8 +441,8 @@ class ValueSerializerTest {
         }
 
         @Test
-        @DisplayName("an array joins with pipe for pipes")
-        fun anArrayOfEnumValuesJoinsWithPipeForPipes() {
+        @DisplayName("a pipe delimited array of enum values joins the wire values with pipes")
+        fun aPipeDelimitedArrayOfEnumValuesJoinsTheWireValuesWithPipes() {
             val colors: List<ColorFixture>? = listOf(ColorFixture.BLUE, ColorFixture.BLACK)
             assertEquals("blue|black", ValueSerializer.serializeStyled("colors", colors, "query", "array", "pipes", "pipeDelimited", false))
         }
@@ -481,24 +485,11 @@ class ValueSerializerTest {
         }
 
         @Test
-        @DisplayName("a matrix array with explode false joins with comma")
-        fun aMatrixArrayWithExplodeFalseJoinsWithComma() {
-            val colors = listOf("red", "green")
-            assertEquals(";color=red,green", ValueSerializer.serializeStyled("color", colors, "path", "array", null, "matrix", false))
-        }
-
-        @Test
         @DisplayName("an array returns a list for multi")
         fun anArrayReturnsAListForMulti() {
             val colors = listOf("blue", "black")
             assertEquals(colors, ValueSerializer.serialize(colors, "query", "array", "multi"))
-        }
-
-        @Test
-        @DisplayName("a query parameter whose value is empty or unset produces no query entry at all")
-        fun aQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryEntryAtAll() {
-            val colors: List<String>? = null
-            assertNull(ValueSerializer.serializeStyled("colors", colors, "query", "array", null, "form", true))
+            assertEquals(listOf("a", "b", "c"), ValueSerializer.serialize(listOf("a", "b", "c"), "query", "array", "multi"))
         }
 
         @Test
@@ -513,6 +504,8 @@ class ValueSerializerTest {
         fun aFloatReturnsItsStringRepresentation() {
             assertEquals("1.5", ValueSerializer.serialize(1.5, "query", "number", null))
             assertEquals("-3.14", ValueSerializer.serialize(-3.14, "query", "number", null))
+            assertEquals("3.14", ValueSerializer.serialize(3.14, "query", "number", null))
+            assertEquals("3.14", ObjectSerializer().stringify(3.14))
         }
     }
 
@@ -548,7 +541,7 @@ class ValueSerializerTest {
     @DisplayName("serialize - header location")
     inner class HeaderSerializeTests {
         @Test
-        @DisplayName("a byte array parameter is sent as one padded base64 string.")
+        @DisplayName("a byte array parameter is sent as one padded base64 string")
         fun aByteArrayParameterIsSentAsOnePaddedBase64String() {
             assertEquals("aGk=", ValueSerializer.serialize(byteArrayOf(0x68, 0x69), "header", "string", null))
         }
@@ -636,6 +629,7 @@ class ValueSerializerTest {
         fun anAbsentOptionalStringIsWrittenAsAnEmptyString() {
             val absent: String? = null
             assertEquals("", ValueSerializer.serialize(absent, "header", "string", null))
+            assertEquals("", ObjectSerializer().stringify(null))
         }
 
         @Test
@@ -684,9 +678,11 @@ class ValueSerializerTest {
         }
 
         @Test
-        @DisplayName("matrix array with explode false joins with comma")
+        @DisplayName("a matrix array with explode false joins with comma")
         fun matrixArrayWithExplodeFalseJoinsWithComma() {
             assertEquals(";color=blue,black", ValueSerializer.serializeStyled("color", listOf("blue", "black"), "path", "array", null, "matrix", false))
+            val colors = listOf("red", "green")
+            assertEquals(";color=red,green", ValueSerializer.serializeStyled("color", colors, "path", "array", null, "matrix", false))
         }
 
         @Test
@@ -763,12 +759,6 @@ class ValueSerializerTest {
     @DisplayName("serializeStyled - form style")
     inner class FormStyleTests {
         @Test
-        @DisplayName("form array with explode true returns list")
-        fun formArrayWithExplodeTrueReturnsList() {
-            assertEquals(listOf("blue", "black"), ValueSerializer.serializeStyled("color", listOf("blue", "black"), "query", "array", null, "form", true))
-        }
-
-        @Test
         @DisplayName("form array with explode false joins with comma")
         fun formArrayWithExplodeFalseJoinsWithComma() {
             assertEquals("blue,black", ValueSerializer.serializeStyled("color", listOf("blue", "black"), "query", "array", null, "form", false))
@@ -796,13 +786,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeStyled - spaceDelimited style")
     inner class SpaceDelimitedStyleTests {
-        @Test
-        @DisplayName("space Delimited array joins with space")
-        fun spaceDelimitedArrayJoinsWithSpace() {
-            assertEquals("blue black", ValueSerializer.serializeStyled("color", listOf("blue", "black"), "query", "array", null, "spaceDelimited", false))
-            assertEquals(listOf("blue", "black"), ValueSerializer.serializeStyled("color", listOf("blue", "black"), "query", "array", null, "spaceDelimited", true))
-        }
-
         @Test
         @DisplayName("space Delimited scalar returns stringified value")
         fun spaceDelimitedScalarReturnsStringifiedValue() {
@@ -859,6 +842,29 @@ class ValueSerializerTest {
         }
     }
 
+    @Test
+    @DisplayName("a number has one text in every location")
+    fun aNumberHasOneTextInEveryLocation() {
+        for ((location, style) in listOf("path" to "simple", "query" to "form", "header" to "simple")) {
+            assertEquals("2.5", ValueSerializer.serializeStyled("ratio", 2.5, location, "number", null, style, false), location)
+        }
+    }
+
+    @Test
+    @DisplayName("a number that is not finite is refused in every parameter location")
+    fun aNumberThatIsNotFiniteIsRefusedInEveryParameterLocation() {
+        for (value in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            for (location in listOf("path", "query", "header", "cookie", "form")) {
+                assertThrowsExactly(SerializationException::class.java) {
+                    ValueSerializer.serialize(value, location, "number", null)
+                }
+            }
+        }
+        assertThrowsExactly(SerializationException::class.java) {
+            ValueSerializer.serialize(listOf(1.5, Double.NaN), "query", "array", "multi")
+        }
+    }
+
     @Nested
     @DisplayName("serializeDeepObject")
     inner class DeepObjectTests {
@@ -876,6 +882,13 @@ class ValueSerializerTest {
 
         @Test
         @DisplayName("an object parameter with no property set is left out of the query.")
+        fun anObjectParameterWithNoPropertySetIsLeftOutOfTheQuery() {
+            val unset = mapOf<String, Any?>("name" to null, "count" to null)
+            assertTrue(ValueSerializer.serializeDeepObject("filter", unset).isEmpty())
+        }
+
+        @Test
+        @DisplayName("a null deep object parameter serializes to no pairs")
         fun aNullDeepObjectParameterSerializesToNoPairs() {
             val result = ValueSerializer.serializeDeepObject("filter", null)
             assertTrue(result.isEmpty())
@@ -889,12 +902,6 @@ class ValueSerializerTest {
         @DisplayName("empty style falls back to location default")
         fun emptyStyleFallsBackToLocationDefault() {
             assertEquals("5", ValueSerializer.serializeStyled("id", "5", "path", "string", null, "", false))
-        }
-
-        @Test
-        @DisplayName("an allow reserved query value is sent exactly as supplied")
-        fun anAllowReservedQueryValueIsSentExactlyAsSupplied() {
-            assertEquals("v1.0/beta:rc1%5Bx%5D'y", ValueSerializer.encodeQueryAllowingReserved("v1.0/beta:rc1[x]'y"))
         }
 
         @Test
@@ -916,12 +923,22 @@ class ValueSerializerTest {
         @Test
         @DisplayName("reserved characters left literal other characters still encoded")
         fun reservedCharactersLeftLiteralOtherCharactersStillEncoded() {
+            assertEquals("a/b?c=d&e%20f%22g", ValueSerializer.encodeQueryAllowingReserved("a/b?c=d&e f\"g"))
+            // A percent sign is encoded like any character, so an existing triplet is not kept.
+            assertEquals("a%252Fb", ValueSerializer.encodeQueryAllowingReserved("a%2Fb"))
+        }
+
+        @Test
+        @DisplayName("an allow reserved query value keeps reserved characters literal and encodes other characters")
+        fun anAllowReservedQueryValueKeepsReservedCharactersLiteralAndEncodesOtherCharacters() {
             assertEquals("v1.0/beta:rc1", ValueSerializer.encodeQueryAllowingReserved("v1.0/beta:rc1"))
             // Space is illegal in a URL and must still be percent-encoded even
             // when reserved characters are preserved.
             assertEquals("a%20b:c", ValueSerializer.encodeQueryAllowingReserved("a b:c"))
             // A percent sign is encoded like any character, so an existing triplet is not kept.
             assertEquals("a%252Fb", ValueSerializer.encodeQueryAllowingReserved("a%2Fb"))
+            assertEquals("a/b:c?d=e&f", ValueSerializer.encodeQueryAllowingReserved("a/b:c?d=e&f"))
+            assertEquals("a%23b%20c", ValueSerializer.encodeQueryAllowingReserved("a#b c"))
         }
 
         @Test
@@ -974,12 +991,6 @@ class ValueSerializerTest {
         }
 
         @Test
-        @DisplayName("content json query param is the object serializer output")
-        fun contentJsonQueryParamIsTheObjectSerializerOutput() {
-            assertEquals("{\"cutoff\":\"10:30:00.123\"}", ValueSerializer.serializeContent("p", model, "query"))
-        }
-
-        @Test
         @DisplayName("an absent or null value is sent as null in the query and as an empty value elsewhere")
         fun anAbsentOrNullValueIsSentAsNullInTheQueryAndAsAnEmptyValueElsewhere() {
             assertNull(ValueSerializer.serializeContent("p", null, "query"))
@@ -990,13 +1001,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("style, allowReserved and date-time edge cases")
     inner class StyleAndReservedEdgeTests {
-        @Test
-        @DisplayName("allow reserved leaves reserved chars literal but still encodes others")
-        fun allowReservedLeavesReservedCharsLiteralButStillEncodesOthers() {
-            assertEquals("a/b:c?d=e&f", ValueSerializer.encodeQueryAllowingReserved("a/b:c?d=e&f"))
-            assertEquals("a%23b%20c", ValueSerializer.encodeQueryAllowingReserved("a#b c"))
-        }
-
         @Test
         @DisplayName("an allowReserved value still percent-encodes non-ASCII characters")
         fun anAllowreservedValueStillPercentEncodesNonAsciiCharacters() {
@@ -1180,8 +1184,10 @@ class ValueSerializerTest {
         }
 
         @Test
-        @DisplayName("a query parameter whose value is empty or unset produces no query entry at all")
-        fun aQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryEntryAtAll() {
+        @DisplayName("an unset or empty array query parameter produces no query entry")
+        fun anUnsetOrEmptyArrayQueryParameterProducesNoQueryEntry() {
+            val colors: List<String>? = null
+            assertNull(ValueSerializer.serializeStyled("colors", colors, "query", "array", null, "form", true))
             assertNull(ValueSerializer.serialize(null, "query", "string", null))
             val query = mutableMapOf<String, Any?>()
             ValueSerializer.putQuery(query, "filter", null, false)
@@ -1393,19 +1399,6 @@ class ValueSerializerTest {
     }
 
     @Test
-    @DisplayName("a time of day in a query keeps non zero milliseconds and drops finer precision")
-    fun aTimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision() {
-        assertEquals(
-            "10:20:30.999",
-            ValueSerializer.serialize(java.time.LocalTime.of(10, 20, 30, 999_999_000), "query", "string", null),
-        )
-        assertEquals(
-            "10:20:30",
-            ValueSerializer.serialize(java.time.LocalTime.of(10, 20, 30), "query", "string", null),
-        )
-    }
-
-    @Test
     @DisplayName("array items containing a comma keep the literal comma across path styles")
     fun arrayItemsContainingACommaKeepTheLiteralCommaAcrossPathStyles() {
         assertEquals(
@@ -1422,6 +1415,24 @@ class ValueSerializerTest {
     @DisplayName("an allow Reserved query value still percent encodes hash and bracket characters")
     fun anAllowReservedQueryValueStillPercentEncodesHashAndBracketCharacters() {
         assertEquals("a/b%23c%5Bd%5D", ValueSerializer.encodeQueryAllowingReserved("a/b#c[d]"))
+    }
+
+    @Test
+    @DisplayName("a cookie style value with a character outside the cookie octet set is refused naming the cookie")
+    fun aCookieStyleValueWithACharacterOutsideTheCookieOctetSetIsRefusedNamingTheCookie() {
+        val calls: List<() -> Any?> =
+            listOf(
+                { ValueSerializer.cookiePairs("region", listOf("a b"), false) },
+                { ValueSerializer.cookiePairs("region", "a;b", true) },
+                { ValueSerializer.cookiePairs("region", listOf("a,b"), true) },
+            )
+        for (call in calls) {
+            val ex = assertThrows(IllegalArgumentException::class.java) { call() }
+            assertEquals(
+                "Cookie value for 'region' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it",
+                ex.message,
+            )
+        }
     }
 
     @Test
@@ -1478,14 +1489,6 @@ class ValueSerializerTest {
     @DisplayName("an empty non-exploded object or array in a query is sent as an empty value")
     fun anEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue() {
         assertEquals("", ValueSerializer.serializeStyled("p", emptyList<String>(), "query", "array", null, "form", false))
-    }
-
-    @Test
-    @DisplayName("an uppercase uuid parameter is written in lowercase")
-    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-    fun anUppercaseUuidParameterIsWrittenInLowercase() {
-        val id = kotlin.uuid.Uuid.parse("ABCDEF01-2345-6789-ABCD-EF0123456789")
-        assertEquals("abcdef01-2345-6789-abcd-ef0123456789", ValueSerializer.serializeStyled("id", id, "path", "string", null, "simple", false))
     }
 
     @Test

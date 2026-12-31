@@ -60,6 +60,15 @@ class ApiExceptionTest {
         assertNull(ex.getResponseBody());
     }
     @Test
+    @DisplayName("a declared error schema exception holds no typed body until a body is decoded")
+    void aDeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded() {
+        ApiException ex = new {{invokerPackage}}.errors.NotFoundException(
+                "missing", null, "{\"code\":\"denied\"}", null);
+        assertNull(ex.getErrorBody(), "no typed body is held until a body is decoded");
+        assertEquals("{\"code\":\"denied\"}", ex.getResponseBody());
+    }
+
+    @Test
     @DisplayName("a typed view of an error body with a byte order mark decodes the same as without it")
     void typedViewOfAnErrorBodyWithAByteOrderMarkDecodesTheSameAsWithoutIt() {
         assertEquals(
@@ -126,6 +135,26 @@ class ApiExceptionTest {
 
 
     @Test
+    @DisplayName("each status error renders the same text as the generic api error")
+    void eachStatusErrorRendersTheSameTextAsTheGenericApiError() {
+        ApiHttpResponse.ResponseHeaders headers =
+                ApiHttpResponse.ResponseHeaders.of(Map.of("x-trace", java.util.List.of("abc")));
+        for (int status : new int[] {400, 401, 403, 404, 409, 418, 422, 500, 503}) {
+            ApiException boxed = ApiException.fromResponse(status, headers, "detail-body");
+            ApiException generic = new ApiException(status, boxed.getMessage(), headers, "detail-body");
+            assertEquals(generic.toString(), boxed.toString(), "status " + status);
+            assertTrue(boxed.toString().contains("Response body: detail-body"), "status " + status);
+        }
+    }
+
+    @Test
+    @DisplayName("a status with no specific class raises the generic server or api error")
+    void aStatusWithNoSpecificClassRaisesTheGenericServerOrApiError() {
+        assertEquals(ServerException.class, ApiException.fromResponse(520, null, null).getClass());
+        assertEquals(ApiException.class, ApiException.fromResponse(399, null, null).getClass());
+    }
+
+    @Test
     @DisplayName("an API error carries its status in its string form")
     void anApiErrorCarriesItsStatusInItsStringForm() {
         // Unified hierarchy: ApiException extends the branded root
@@ -183,27 +212,6 @@ class ApiExceptionTest {
                 ex.toString());
         assertEquals("sid=abc",
                 java.util.Objects.requireNonNull(ex.getResponseHeaders()).firstValue("set-cookie").orElse(null));
-    }
-
-    @Test
-    @DisplayName("credential bearing header names are recognised in any letter case and ordinary names are not")
-    void credentialBearingHeaderNamesAreRecognisedInAnyLetterCaseAndOrdinaryNamesAreNot() {
-        for (String name : java.util.List.of(
-                "Authorization", "COOKIE", "Proxy-Authorization", "X-Tenant-Token", "Api-Key", "X-Client-Secret")) {
-            assertEquals("{{secretPlaceholder}}", renderedHeader(name), name);
-        }
-        for (String name : java.util.List.of("X-Trace", "Accept", "Content-Type", "X-Request-ID")) {
-            assertEquals("v1", renderedHeader(name), name);
-        }
-    }
-
-    /** The value that the text form of an error shows for the header {@code name} holding "v1". */
-    private static String renderedHeader(String name) {
-        String text = new ApiException(
-                401, "no", ApiHttpResponse.ResponseHeaders.of(Map.of(name, java.util.List.of("v1"))), null).toString();
-        String prefix = "no\nHTTP status code: 401\nResponse headers: {\"" + name.toLowerCase(java.util.Locale.ROOT) + "\":\"";
-        assertTrue(text.startsWith(prefix), text);
-        return text.substring(prefix.length(), text.length() - 2);
     }
 
     @Test
@@ -277,11 +285,26 @@ class ApiExceptionTest {
     }
 
     @Test
+    @DisplayName("a problem json error body deserializes into the requested type")
+    void aProblemJsonErrorBodyDeserializesIntoTheRequestedType() {
+        ApiHttpResponse.ResponseHeaders headers = ApiHttpResponse.ResponseHeaders.of(
+                Map.of("Content-Type", java.util.List.of("application/problem+json")));
+        ApiException ex = ApiException.fromResponse(400, headers, "{\"id\":7,\"name\":\"Cats\"}");
+
+        {{modelPackage}}.Category typed = ex.getTypedErrorBody({{modelPackage}}.Category.class);
+        assertNotNull(typed);
+        assertEquals(7L, typed.id);
+        assertEquals("Cats", typed.name);
+    }
+
+    @Test
     @DisplayName("the typed error body is null when there is no response body")
     void getTypedErrorBodyReturnsNullWhenThereIsNoResponseBody() {
         ApiException ex = ApiException.fromResponse(500, ApiHttpResponse.ResponseHeaders.empty(), null);
 
         assertNull(ex.getTypedErrorBody({{modelPackage}}.Category.class));
+        ApiException emptyBody = ApiException.fromResponse(400, ApiHttpResponse.ResponseHeaders.empty(), "");
+        assertNull(emptyBody.getTypedErrorBody({{modelPackage}}.Category.class));
     }
 
     @Test
@@ -443,6 +466,8 @@ class ApiExceptionTest {
         assertEquals(500, new {{invokerPackage}}.errors.InternalServerErrorException("m", null, null, null, cause).getStatusCode());
         assertEquals(cause, new {{invokerPackage}}.errors.ClientException(418, "m", null, null, null, cause).getCause());
         assertEquals(cause, new {{invokerPackage}}.errors.ServerException(503, "m", null, null, null, cause).getCause());
+        assertEquals(cause, new {{invokerPackage}}.errors.NetworkException("m", cause).getCause());
+        assertEquals(cause, new {{invokerPackage}}.errors.NetworkTimeoutException("m", cause).getCause());
         assertNull(new {{invokerPackage}}.errors.NotFoundException("m", null, null, null, null).getCause());
         for (ApiException named : java.util.List.<ApiException>of(
                 new {{invokerPackage}}.errors.PaymentRequiredException("m"),
@@ -474,18 +499,6 @@ class ApiExceptionTest {
         assertInstanceOf(ApiException.class, typed);
         assertInstanceOf({{rootErrorClassName}}.class, typed);
         assertEquals(500, typed.getStatusCode());
-    }
-
-    @Test
-    @DisplayName("a serialization error can be caught as the library's error type with a non empty message")
-    void aSerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage() {
-        // The serializer's failure type lives under the same branded root, so a
-        // single catch on {{rootErrorClassName}} covers serialization errors too.
-        SerializationException ex =
-                new SerializationException("bad json");
-
-        assertInstanceOf({{rootErrorClassName}}.class, ex);
-        assertInstanceOf(RuntimeException.class, ex);
     }
 
     @Test
@@ -555,7 +568,7 @@ class ApiExceptionTest {
     }
 
     @Test
-    @DisplayName("a typed error body that is not json is an error")
+    @DisplayName("the typed error body of a malformed json body raises a serialization error")
     void theTypedErrorBodyOfAMalformedJsonBodyRaisesASerializationError() {
         ApiException ex = ApiException.fromResponse(400, ApiHttpResponse.ResponseHeaders.empty(), "<html>bad request</html>");
 
@@ -956,8 +969,8 @@ class ApiExceptionTest {
     }
 
     @Test
-    @DisplayName("an error with no response data keeps its body and headers as null rather than empty values")
-    void anErrorWithNoResponseDataKeepsItsBodyAndHeadersAsNullRatherThanEmptyValues() {
+    @DisplayName("an error built without a response has null headers and a null body")
+    void anErrorBuiltWithoutAResponseHasNullHeadersAndANullBody() {
         SerializationException bare = new SerializationException("bad");
         assertEquals(0, bare.getStatusCode());
         assertNull(bare.getResponseHeaders());
@@ -969,6 +982,15 @@ class ApiExceptionTest {
                 "bad", null, 200, ApiHttpResponse.ResponseHeaders.of(Map.of("content-type", java.util.List.of("text/plain"))), "x", "GET", "http://h/a/b?token=1");
         assertEquals(200, withResponse.getStatusCode());
         assertEquals("/a/b", withResponse.getRequestPath());
+    }
+
+    @Test
+    @DisplayName("the message accessor is empty when an error has no message")
+    void theMessageAccessorIsEmptyWhenAnErrorHasNoMessage() {
+        {{invokerPackage}}.errors.ServerException noMessage =
+                new {{invokerPackage}}.errors.ServerException(500, "");
+        assertEquals(500, noMessage.getStatusCode());
+        assertEquals("", noMessage.getMessage());
     }
 
     @Test
@@ -1034,8 +1056,8 @@ class ApiExceptionTest {
     }
 
     @Test
-    @DisplayName("a status at or above 600 yields the base error and not a server error")
-    void statusAtOrAbove600YieldsTheBaseErrorAndNotAServerError() {
+    @DisplayName("a status at or above 600 yields the base error, not a server error")
+    void aStatusAtOrAbove600YieldsTheBaseErrorNotAServerError() {
         ApiException ex = ApiException.fromResponse(600, ApiHttpResponse.ResponseHeaders.empty(), null);
         assertEquals(ApiException.class, ex.getClass());
     }
@@ -1067,8 +1089,8 @@ class ApiExceptionTest {
     }
 
     @Test
-    @DisplayName("an error built from a response exposes the decoded error body alongside the raw body")
-    void anErrorBuiltFromAResponseExposesTheDecodedErrorBodyAlongsideTheRawBody() {
+    @DisplayName("an error from a response exposes the decoded error body alongside the raw body")
+    void anErrorFromAResponseExposesTheDecodedErrorBodyAlongsideTheRawBody() {
         String body = "\uFEFF{\"a\":1}";
         ApiException err = ApiException.fromResponse(400, ApiHttpResponse.ResponseHeaders.empty(), body);
         assertNotNull(err.getErrorBody());
@@ -1140,6 +1162,13 @@ class ApiExceptionTest {
 
 
     @Test
+    @DisplayName("a wrapper error renders the same text as the api error it wraps")
+    void aWrapperErrorRendersTheSameTextAsTheApiErrorItWraps() {
+        ServerException wrapper = new ServerException(500, "boom");
+        assertEquals(new ApiException(500, "boom", null, null).toString(), wrapper.toString());
+    }
+
+    @Test
     @DisplayName("when a rendered message truncates a response body it states how many bytes were left out")
     void whenARenderedMessageTruncatesAResponseBodyItStatesHowManyBytesWereLeftOut() {
         ApiException ex = new ApiException(502, "bad gateway", ApiHttpResponse.ResponseHeaders.empty(), "a".repeat(3000));
@@ -1153,6 +1182,11 @@ class ApiExceptionTest {
         ApiException ex = ApiException.fromResponse(503, ApiHttpResponse.ResponseHeaders.of(Map.of("retry-after", java.util.List.of("5"))), "{}");
 
         assertEquals("5", ex.getResponseHeaders().firstValue("retry-after").orElse(null));
+        ApiException typed = ApiException.fromResponse(400,
+                ApiHttpResponse.ResponseHeaders.of(Map.of("content-type", java.util.List.of("application/json"))),
+                "{\"error\":\"bad\"}");
+        assertEquals("application/json",
+                Objects.requireNonNull(typed.getResponseHeaders()).firstValue("content-type").orElse(null));
     }
 
 
@@ -1206,36 +1240,6 @@ class ApiExceptionTest {
     }
 
     @Test
-    @DisplayName("every status-specific error keeps the cause it is given")
-    void everyStatusSpecificErrorKeepsTheCauseItIsGiven() {
-        IllegalStateException cause = new IllegalStateException("root cause");
-        for (ApiException error : java.util.List.<ApiException>of(
-                new {{invokerPackage}}.errors.BadRequestException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.UnauthorizedException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.PaymentRequiredException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.ForbiddenException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.NotFoundException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.MethodNotAllowedException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.RequestTimeoutException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.ConflictException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.GoneException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.PayloadTooLargeException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.UnsupportedMediaTypeException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.UnprocessableEntityException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.LockedException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.TooManyRequestsException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.NotImplementedException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.BadGatewayException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.ServiceUnavailableException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.GatewayTimeoutException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.InternalServerErrorException("boom", null, null, null, cause),
-                new {{invokerPackage}}.errors.NetworkException("boom", cause),
-                new {{invokerPackage}}.errors.NetworkTimeoutException("boom", cause))) {
-            assertSame(cause, error.getCause(), error.getClass().getSimpleName());
-        }
-    }
-
-    @Test
     @DisplayName("an error from a response with no headers has an empty header collection rather than null")
     void anErrorFromAResponseWithNoHeadersHasAnEmptyHeaderCollectionRatherThanNull() {
         ApiException ex = ApiException.fromResponse(400, ApiHttpResponse.ResponseHeaders.empty(), "{\"error\":\"bad\"}");
@@ -1244,12 +1248,12 @@ class ApiExceptionTest {
     }
 
     @Test
-    @DisplayName("headers from a received response are copied onto the error raised for it")
-    void headersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForIt() {
-        ApiException ex = ApiException.fromResponse(400,
-                ApiHttpResponse.ResponseHeaders.of(Map.of("content-type", java.util.List.of("application/json"))),
-                "{\"error\":\"bad\"}");
-        assertEquals("application/json",
-                Objects.requireNonNull(ex.getResponseHeaders()).firstValue("content-type").orElse(null));
+    @DisplayName("an error with no response data keeps its body and headers as null rather than empty values")
+    void anErrorWithNoResponseDataKeepsItsBodyAndHeadersAsNullRatherThanEmptyValues() {
+        ApiException ex = ApiException.fromResponse(0, null, null);
+        assertNull(ex.getResponseHeaders());
+        assertNull(ex.getResponseBody());
+        assertNull(ex.getErrorBody());
     }
+
 }

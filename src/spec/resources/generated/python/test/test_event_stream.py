@@ -163,7 +163,7 @@ class TestJsonLines:
     ) -> None:
         assert await _lines("a\n\n  \nb\nc\n") == ["a", "b", "c"]
 
-    async def test_a_json_lines_stream_accepts_crlf_line_ends_and_a_last_line_without_a_newline(
+    async def test_json_lines_stream_accepts_crlf_line_ends_and_a_last_line_without_a_newline(
         self,
     ) -> None:
         assert await _lines("a\r\nb\r\nc") == ["a", "b", "c"]
@@ -175,7 +175,7 @@ class TestJsonLines:
         ) as stream:
             assert [line async for line in stream] == ["a", "b", "c"]
 
-    async def test_a_json_lines_line_that_does_not_decode_raises_a_serialization_error_naming_its_line(
+    async def test_json_lines_line_that_does_not_decode_raises_a_serialization_error_naming_its_line(
         self,
     ) -> None:
         def number(line: str) -> int:
@@ -215,7 +215,7 @@ class TestJsonLines:
     async def test_an_empty_json_sequence_record_is_skipped(self) -> None:
         assert await _records('\x1e\n\x1e{"a":1}\n\x1e  \n') == ['{"a":1}']
 
-    async def test_a_json_sequence_record_that_does_not_decode_names_its_record_number_and_ends_the_stream(
+    async def test_json_sequence_record_that_does_not_decode_names_its_number_and_ends_the_stream(
         self,
     ) -> None:
         def number(record: str) -> int:
@@ -258,7 +258,7 @@ class TestJsonLines:
             ),
         ],
     )
-    async def test_a_null_item_of_a_json_lines_or_json_sequence_stream_raises_the_serialization_error_naming_its_line_or_record(
+    async def test_a_null_stream_item_raises_a_serialization_error_naming_its_line_or_record(
         self, text: str, record_separated: bool, message: str
     ) -> None:
         stream = JsonLinesStream(

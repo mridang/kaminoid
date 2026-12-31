@@ -1359,6 +1359,12 @@ impl PetApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.base.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.base = self.base.with_call_hook(hook);
@@ -1380,6 +1386,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: apiKeyHeader or petStoreBearer
+    ///
+    /// `POST /pet`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -1411,6 +1419,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: apiKeyHeader or petStoreBearer
+    ///
+    /// `POST /pet`
     pub async fn add_pet_with_http_info(
         &self,
         pet: Pet,
@@ -1430,6 +1440,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: apiKeyHeader or petStoreBearer
+    ///
+    /// `POST /pet`
     pub async fn add_pet_as_request(
         &self,
         pet: Pet,
@@ -1445,6 +1457,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: apiKeyHeader or petStoreBearer
+    ///
+    /// `POST /pet`
     pub async fn add_pet_with_streaming_response(
         &self,
         pet: Pet,
@@ -1535,6 +1549,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -1556,6 +1572,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     pub async fn add_pet_label_with_http_info(
         &self,
         pet_id: i64,
@@ -1576,6 +1594,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     pub async fn add_pet_label_as_request(
         &self,
         pet_id: i64,
@@ -1685,6 +1705,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -1705,6 +1727,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     pub async fn add_pet_label_form_with_http_info(
         &self,
         pet_id: i64,
@@ -1724,6 +1748,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     pub async fn add_pet_label_form_as_request(
         &self,
         pet_id: i64,
@@ -1847,6 +1873,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/photos`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -1878,6 +1906,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/photos`
     pub async fn add_pet_photos_with_http_info(
         &self,
         pet_id: i64,
@@ -1897,6 +1927,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/photos`
     pub async fn add_pet_photos_as_request(
         &self,
         pet_id: i64,
@@ -1912,6 +1944,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/photos`
     pub async fn add_pet_photos_with_streaming_response(
         &self,
         pet_id: i64,
@@ -2066,6 +2100,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petstore_auth (write:pets)
+    ///
+    /// `POST /pet/{petId}/treatment`
     pub async fn add_pet_treatment(
         &self,
         pet_id: i64,
@@ -2096,6 +2132,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petstore_auth (write:pets)
+    ///
+    /// `POST /pet/{petId}/treatment`
     pub async fn add_pet_treatment_with_http_info(
         &self,
         pet_id: i64,
@@ -2116,6 +2154,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petstore_auth (write:pets)
+    ///
+    /// `POST /pet/{petId}/treatment`
     pub async fn add_pet_treatment_as_request(
         &self,
         pet_id: i64,
@@ -2132,6 +2172,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petstore_auth (write:pets)
+    ///
+    /// `POST /pet/{petId}/treatment`
     pub async fn add_pet_treatment_with_streaming_response(
         &self,
         pet_id: i64,
@@ -2229,6 +2271,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/notes/append`
     pub async fn append_pet_note(
         &self,
         pet_id: i64,
@@ -2243,6 +2287,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/notes/append`
     pub async fn append_pet_note_with_http_info(
         &self,
         pet_id: i64,
@@ -2262,6 +2308,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/notes/append`
     pub async fn append_pet_note_as_request(
         &self,
         pet_id: i64,
@@ -2374,6 +2422,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/attachments`
     pub async fn attach_pet_files(
         &self,
         pet_id: i64,
@@ -2403,6 +2453,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/attachments`
     pub async fn attach_pet_files_with_http_info(
         &self,
         pet_id: i64,
@@ -2422,6 +2474,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/attachments`
     pub async fn attach_pet_files_as_request(
         &self,
         pet_id: i64,
@@ -2437,6 +2491,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/attachments`
     pub async fn attach_pet_files_with_streaming_response(
         &self,
         pet_id: i64,
@@ -2577,6 +2633,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/images`
     pub async fn attach_pet_image(
         &self,
         pet_id: i64,
@@ -2606,6 +2664,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/images`
     pub async fn attach_pet_image_with_http_info(
         &self,
         pet_id: i64,
@@ -2625,6 +2685,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/images`
     pub async fn attach_pet_image_as_request(
         &self,
         pet_id: i64,
@@ -2640,6 +2702,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/images`
     pub async fn attach_pet_image_with_streaming_response(
         &self,
         pet_id: i64,
@@ -2795,6 +2859,8 @@ impl PetApi {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     pub async fn create_adoption(
         &self,
         adoption: Adoption,
@@ -2824,6 +2890,8 @@ impl PetApi {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     pub async fn create_adoption_with_http_info(
         &self,
         adoption: Adoption,
@@ -2843,6 +2911,8 @@ impl PetApi {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     pub async fn create_adoption_as_request(
         &self,
         adoption: Adoption,
@@ -2858,6 +2928,8 @@ impl PetApi {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     pub async fn create_adoption_with_streaming_response(
         &self,
         adoption: Adoption,
@@ -2944,6 +3016,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: adminBasic or machineAuth (pets:write)
+    ///
+    /// `DELETE /pet/{petId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -2962,6 +3036,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: adminBasic or machineAuth (pets:write)
+    ///
+    /// `DELETE /pet/{petId}`
     pub async fn delete_pet_with_http_info(
         &self,
         pet_id: i64,
@@ -2981,6 +3057,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: adminBasic or machineAuth (pets:write)
+    ///
+    /// `DELETE /pet/{petId}`
     pub async fn delete_pet_as_request(
         &self,
         pet_id: i64,
@@ -3128,6 +3206,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/documents/{documentId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -3162,6 +3242,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/documents/{documentId}`
     pub async fn download_pet_document_with_http_info(
         &self,
         pet_id: i64,
@@ -3182,6 +3264,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/documents/{documentId}`
     pub async fn download_pet_document_as_request(
         &self,
         pet_id: i64,
@@ -3313,6 +3397,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/born-on/{bornOn}`
     pub async fn find_pets_born_on(
         &self,
         born_on: chrono::NaiveDate,
@@ -3342,6 +3428,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/born-on/{bornOn}`
     pub async fn find_pets_born_on_with_http_info(
         &self,
         born_on: chrono::NaiveDate,
@@ -3361,6 +3449,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/born-on/{bornOn}`
     pub async fn find_pets_born_on_as_request(
         &self,
         born_on: chrono::NaiveDate,
@@ -3376,6 +3466,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/born-on/{bornOn}`
     pub async fn find_pets_born_on_with_streaming_response(
         &self,
         born_on: chrono::NaiveDate,
@@ -3483,6 +3575,8 @@ impl PetApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -3519,6 +3613,8 @@ impl PetApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -3542,6 +3638,8 @@ impl PetApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -3561,6 +3659,8 @@ impl PetApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -3755,6 +3855,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/external`
     pub async fn get_external_pet_info(
         &self,
         pet_id: i64,
@@ -3785,6 +3887,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/external`
     pub async fn get_external_pet_info_with_http_info(
         &self,
         pet_id: i64,
@@ -3805,6 +3909,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/external`
     pub async fn get_external_pet_info_as_request(
         &self,
         pet_id: i64,
@@ -3821,6 +3927,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/external`
     pub async fn get_external_pet_info_with_streaming_response(
         &self,
         pet_id: i64,
@@ -3928,6 +4036,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/multi`
     pub async fn get_multi_server_pet_info(
         &self,
         pet_id: i64,
@@ -3959,6 +4069,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/multi`
     pub async fn get_multi_server_pet_info_with_http_info(
         &self,
         pet_id: i64,
@@ -3979,6 +4091,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/multi`
     pub async fn get_multi_server_pet_info_as_request(
         &self,
         pet_id: i64,
@@ -3995,6 +4109,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/multi`
     pub async fn get_multi_server_pet_info_with_streaming_response(
         &self,
         pet_id: i64,
@@ -4103,6 +4219,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -4134,6 +4252,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar`
     pub async fn get_pet_avatar_with_http_info(
         &self,
         pet_id: i64,
@@ -4153,6 +4273,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar`
     pub async fn get_pet_avatar_as_request(
         &self,
         pet_id: i64,
@@ -4260,6 +4382,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar/thumbnail`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -4294,6 +4418,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar/thumbnail`
     pub async fn get_pet_avatar_thumbnail_with_http_info(
         &self,
         pet_id: i64,
@@ -4313,6 +4439,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar/thumbnail`
     pub async fn get_pet_avatar_thumbnail_as_request(
         &self,
         pet_id: i64,
@@ -4328,6 +4456,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar/thumbnail`
     pub async fn get_pet_avatar_thumbnail_with_streaming_response(
         &self,
         pet_id: i64,
@@ -4441,6 +4571,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -4493,6 +4625,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}`
     #[deprecated(note = "This operation is deprecated.")]
     pub async fn get_pet_by_id_with_http_info(
         &self,
@@ -4515,6 +4649,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}`
     #[deprecated(note = "This operation is deprecated.")]
     pub async fn get_pet_by_id_as_request(
         &self,
@@ -4533,6 +4669,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}`
     #[deprecated(note = "This operation is deprecated.")]
     pub async fn get_pet_by_id_with_streaming_response(
         &self,
@@ -4661,6 +4799,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byName/{name}`
     pub async fn get_pet_by_name(
         &self,
         name: String,
@@ -4688,6 +4828,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byName/{name}`
     pub async fn get_pet_by_name_with_http_info(
         &self,
         name: String,
@@ -4707,6 +4849,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byName/{name}`
     pub async fn get_pet_by_name_as_request(
         &self,
         name: String,
@@ -4722,6 +4866,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byName/{name}`
     pub async fn get_pet_by_name_with_streaming_response(
         &self,
         name: String,
@@ -4919,6 +5065,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byNote`
     pub async fn get_pet_by_note(
         &self,
         options: Option<&GetPetByNoteOptions>,
@@ -4945,6 +5093,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byNote`
     pub async fn get_pet_by_note_with_http_info(
         &self,
         options: Option<&GetPetByNoteOptions>,
@@ -4963,6 +5113,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byNote`
     pub async fn get_pet_by_note_as_request(
         &self,
         options: Option<&GetPetByNoteOptions>,
@@ -4977,6 +5129,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byNote`
     pub async fn get_pet_by_note_with_streaming_response(
         &self,
         options: Option<&GetPetByNoteOptions>,
@@ -5146,6 +5300,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-fern-availability="beta"
+    ///
+    /// `GET /pet/{petId}/passport`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -5180,6 +5336,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-fern-availability="beta"
+    ///
+    /// `GET /pet/{petId}/passport`
     pub async fn get_pet_passport_with_http_info(
         &self,
         pet_id: i64,
@@ -5200,6 +5358,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-fern-availability="beta"
+    ///
+    /// `GET /pet/{petId}/passport`
     pub async fn get_pet_passport_as_request(
         &self,
         pet_id: i64,
@@ -5216,6 +5376,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-fern-availability="beta"
+    ///
+    /// `GET /pet/{petId}/passport`
     pub async fn get_pet_passport_with_streaming_response(
         &self,
         pet_id: i64,
@@ -5326,6 +5488,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -5360,6 +5524,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     pub async fn get_pet_photo_with_http_info(
         &self,
         pet_id: i64,
@@ -5380,6 +5546,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     pub async fn get_pet_photo_as_request(
         &self,
         pet_id: i64,
@@ -5508,6 +5676,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -5542,6 +5712,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     pub async fn get_pet_photo_jpeg_with_http_info(
         &self,
         pet_id: i64,
@@ -5562,6 +5734,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     pub async fn get_pet_photo_jpeg_as_request(
         &self,
         pet_id: i64,
@@ -5690,6 +5864,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -5724,6 +5900,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     pub async fn get_pet_photo_png_with_http_info(
         &self,
         pet_id: i64,
@@ -5744,6 +5922,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     pub async fn get_pet_photo_png_as_request(
         &self,
         pet_id: i64,
@@ -5875,6 +6055,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/summary/{asOf}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -5914,6 +6096,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/summary/{asOf}`
     pub async fn get_pet_summary_with_http_info(
         &self,
         pet_id: i64,
@@ -5934,6 +6118,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/summary/{asOf}`
     pub async fn get_pet_summary_as_request(
         &self,
         pet_id: i64,
@@ -5950,6 +6136,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/summary/{asOf}`
     pub async fn get_pet_summary_with_streaming_response(
         &self,
         pet_id: i64,
@@ -6158,6 +6346,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/tag/{tagName}`
     pub async fn get_pet_tag(
         &self,
         pet_id: i64,
@@ -6188,6 +6378,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/tag/{tagName}`
     pub async fn get_pet_tag_with_http_info(
         &self,
         pet_id: i64,
@@ -6208,6 +6400,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/tag/{tagName}`
     pub async fn get_pet_tag_as_request(
         &self,
         pet_id: i64,
@@ -6224,6 +6418,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/tag/{tagName}`
     pub async fn get_pet_tag_with_streaming_response(
         &self,
         pet_id: i64,
@@ -6558,6 +6754,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/staging`
     pub async fn get_staging_pet_info(
         &self,
         pet_id: i64,
@@ -6588,6 +6786,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/staging`
     pub async fn get_staging_pet_info_with_http_info(
         &self,
         pet_id: i64,
@@ -6608,6 +6808,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/staging`
     pub async fn get_staging_pet_info_as_request(
         &self,
         pet_id: i64,
@@ -6624,6 +6826,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/staging`
     pub async fn get_staging_pet_info_with_streaming_response(
         &self,
         pet_id: i64,
@@ -6730,6 +6934,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/archive`
     pub async fn list_pet_archive(
         &self,
         options: Option<&ListPetArchiveOptions>,
@@ -6756,6 +6962,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/archive`
     pub async fn list_pet_archive_with_http_info(
         &self,
         options: Option<&ListPetArchiveOptions>,
@@ -6774,6 +6982,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/archive`
     pub async fn list_pet_archive_as_request(
         &self,
         options: Option<&ListPetArchiveOptions>,
@@ -6788,6 +6998,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/archive`
     pub async fn list_pet_archive_with_streaming_response(
         &self,
         options: Option<&ListPetArchiveOptions>,
@@ -6894,6 +7106,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     pub async fn list_pet_catalog(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -6920,6 +7134,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     pub async fn list_pet_catalog_with_http_info(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -6938,6 +7154,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     pub async fn list_pet_catalog_as_request(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -6952,6 +7170,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     pub async fn list_pet_catalog_with_streaming_response(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -7109,6 +7329,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     pub fn list_pet_catalog_pages(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -7154,6 +7376,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     pub async fn list_pet_events(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -7180,6 +7404,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     pub async fn list_pet_events_with_http_info(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -7198,6 +7424,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     pub async fn list_pet_events_as_request(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -7212,6 +7440,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     pub async fn list_pet_events_with_streaming_response(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -7321,6 +7551,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     pub fn list_pet_events_pages(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -7367,6 +7599,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     pub async fn list_pet_feed(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -7393,6 +7627,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     pub async fn list_pet_feed_with_http_info(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -7411,6 +7647,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     pub async fn list_pet_feed_as_request(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -7425,6 +7663,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     pub async fn list_pet_feed_with_streaming_response(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -7534,6 +7774,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     pub fn list_pet_feed_pages(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -7571,6 +7813,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/matches`
     pub async fn list_pet_matches(
         &self,
         options: Option<&ListPetMatchesOptions>,
@@ -7597,6 +7841,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/matches`
     pub async fn list_pet_matches_with_http_info(
         &self,
         options: Option<&ListPetMatchesOptions>,
@@ -7615,6 +7861,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/matches`
     pub async fn list_pet_matches_as_request(
         &self,
         options: Option<&ListPetMatchesOptions>,
@@ -7629,6 +7877,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/matches`
     pub async fn list_pet_matches_with_streaming_response(
         &self,
         options: Option<&ListPetMatchesOptions>,
@@ -7733,6 +7983,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     pub async fn list_pet_next_url(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -7759,6 +8011,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     pub async fn list_pet_next_url_with_http_info(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -7777,6 +8031,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     pub async fn list_pet_next_url_as_request(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -7791,6 +8047,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     pub async fn list_pet_next_url_with_streaming_response(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -7899,6 +8157,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     pub fn list_pet_next_url_pages(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -7939,6 +8199,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     pub async fn list_pet_notes(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -7966,6 +8228,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     pub async fn list_pet_notes_with_http_info(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -7985,6 +8249,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     pub async fn list_pet_notes_as_request(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -8000,6 +8266,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     pub async fn list_pet_notes_with_streaming_response(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -8109,6 +8377,8 @@ impl PetApi {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     pub fn list_pet_notes_pages(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -8156,6 +8426,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     pub async fn list_pet_offsets(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -8182,6 +8454,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     pub async fn list_pet_offsets_with_http_info(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -8200,6 +8474,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     pub async fn list_pet_offsets_as_request(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -8214,6 +8490,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     pub async fn list_pet_offsets_with_streaming_response(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -8347,6 +8625,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     pub fn list_pet_offsets_pages(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -8394,6 +8674,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     pub async fn list_pet_page_numbers(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -8420,6 +8702,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     pub async fn list_pet_page_numbers_with_http_info(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -8438,6 +8722,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     pub async fn list_pet_page_numbers_as_request(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -8452,6 +8738,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     pub async fn list_pet_page_numbers_with_streaming_response(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -8585,6 +8873,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     pub fn list_pet_page_numbers_pages(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -8632,6 +8922,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     pub async fn list_pets_after(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -8658,6 +8950,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     pub async fn list_pets_after_with_http_info(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -8676,6 +8970,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     pub async fn list_pets_after_as_request(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -8690,6 +8986,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     pub async fn list_pets_after_with_streaming_response(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -8827,6 +9125,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     pub fn list_pets_after_pages(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -8871,6 +9171,8 @@ impl PetApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     pub async fn post_note(
         &self,
         post_note_request: PostNoteRequest,
@@ -8886,6 +9188,8 @@ impl PetApi {
     /// Post a note in either JSON or XML, with its status code, headers and body.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     pub async fn post_note_with_http_info(
         &self,
         post_note_request: PostNoteRequest,
@@ -8904,6 +9208,8 @@ impl PetApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     pub async fn post_note_as_request(
         &self,
         post_note_request: PostNoteRequest,
@@ -8976,6 +9282,8 @@ impl PetApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     pub async fn post_note_xml(
         &self,
         post_note_request: PostNoteRequest,
@@ -8991,6 +9299,8 @@ impl PetApi {
     /// Post a note in either JSON or XML, with its status code, headers and body.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     pub async fn post_note_xml_with_http_info(
         &self,
         post_note_request: PostNoteRequest,
@@ -9009,6 +9319,8 @@ impl PetApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     pub async fn post_note_xml_as_request(
         &self,
         post_note_request: PostNoteRequest,
@@ -9084,6 +9396,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: machineAuth (pets:read)
+    ///
+    /// `GET /pet/{petId}/machine-read`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -9117,6 +9431,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: machineAuth (pets:read)
+    ///
+    /// `GET /pet/{petId}/machine-read`
     pub async fn read_pet_as_machine_with_http_info(
         &self,
         pet_id: i64,
@@ -9136,6 +9452,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: machineAuth (pets:read)
+    ///
+    /// `GET /pet/{petId}/machine-read`
     pub async fn read_pet_as_machine_as_request(
         &self,
         pet_id: i64,
@@ -9151,6 +9469,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: machineAuth (pets:read)
+    ///
+    /// `GET /pet/{petId}/machine-read`
     pub async fn read_pet_as_machine_with_streaming_response(
         &self,
         pet_id: i64,
@@ -9259,6 +9579,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/catalog-entries`
     pub async fn record_pet_catalog_entry(
         &self,
         pet_id: i64,
@@ -9279,6 +9601,8 @@ impl PetApi {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/catalog-entries`
     pub async fn record_pet_catalog_entry_with_http_info(
         &self,
         pet_id: i64,
@@ -9306,6 +9630,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/catalog-entries`
     pub async fn record_pet_catalog_entry_as_request(
         &self,
         pet_id: i64,
@@ -9411,6 +9737,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/webhooks`
     pub async fn register_pet_webhook(
         &self,
         pet_id: i64,
@@ -9427,6 +9755,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/webhooks`
     pub async fn register_pet_webhook_with_http_info(
         &self,
         pet_id: i64,
@@ -9446,6 +9776,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/webhooks`
     pub async fn register_pet_webhook_as_request(
         &self,
         pet_id: i64,
@@ -9615,6 +9947,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/reminder`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -9636,6 +9970,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/reminder`
     pub async fn schedule_pet_reminder_with_http_info(
         &self,
         pet_id: i64,
@@ -9656,6 +9992,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/reminder`
     pub async fn schedule_pet_reminder_as_request(
         &self,
         pet_id: i64,
@@ -9839,6 +10177,8 @@ self.record_pet_catalog_entry_prepared_call(
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     pub async fn search_pets_by_owner(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -9866,6 +10206,8 @@ self.record_pet_catalog_entry_prepared_call(
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     pub async fn search_pets_by_owner_with_http_info(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -9885,6 +10227,8 @@ self.record_pet_catalog_entry_prepared_call(
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     pub async fn search_pets_by_owner_as_request(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -9900,6 +10244,8 @@ self.record_pet_catalog_entry_prepared_call(
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     pub async fn search_pets_by_owner_with_streaming_response(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -10091,6 +10437,8 @@ self.record_pet_catalog_entry_prepared_call(
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     pub fn search_pets_by_owner_pages(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -10135,6 +10483,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -10156,6 +10506,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     pub async fn set_pet_avatar_with_http_info(
         &self,
         pet_id: i64,
@@ -10177,6 +10529,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     pub async fn set_pet_avatar_as_request(
         &self,
         pet_id: i64,
@@ -10287,6 +10641,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -10308,6 +10664,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     pub async fn set_pet_avatar_jpeg_with_http_info(
         &self,
         pet_id: i64,
@@ -10328,6 +10686,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     pub async fn set_pet_avatar_jpeg_as_request(
         &self,
         pet_id: i64,
@@ -10443,6 +10803,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -10464,6 +10826,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     pub async fn set_pet_avatar_png_with_http_info(
         &self,
         pet_id: i64,
@@ -10484,6 +10848,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     pub async fn set_pet_avatar_png_as_request(
         &self,
         pet_id: i64,
@@ -10599,6 +10965,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar/thumbnail`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -10624,6 +10992,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar/thumbnail`
     pub async fn set_pet_avatar_thumbnail_with_http_info(
         &self,
         pet_id: i64,
@@ -10649,6 +11019,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar/thumbnail`
     pub async fn set_pet_avatar_thumbnail_as_request(
         &self,
         pet_id: i64,
@@ -10764,6 +11136,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/preferences`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -10797,6 +11171,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/preferences`
     pub async fn set_pet_preferences_with_http_info(
         &self,
         pet_id: i64,
@@ -10816,6 +11192,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/preferences`
     pub async fn set_pet_preferences_as_request(
         &self,
         pet_id: i64,
@@ -10831,6 +11209,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/preferences`
     pub async fn set_pet_preferences_with_streaming_response(
         &self,
         pet_id: i64,
@@ -11015,6 +11395,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -11048,6 +11430,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}`
     pub async fn update_pet_with_http_info(
         &self,
         pet_id: i64,
@@ -11068,6 +11452,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}`
     pub async fn update_pet_as_request(
         &self,
         pet_id: i64,
@@ -11084,6 +11470,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}`
     pub async fn update_pet_with_streaming_response(
         &self,
         pet_id: i64,
@@ -11208,6 +11596,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PATCH /pet/{petId}/profile`
     pub async fn update_pet_profile(
         &self,
         pet_id: i64,
@@ -11225,6 +11615,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PATCH /pet/{petId}/profile`
     pub async fn update_pet_profile_with_http_info(
         &self,
         pet_id: i64,
@@ -11246,6 +11638,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PATCH /pet/{petId}/profile`
     pub async fn update_pet_profile_as_request(
         &self,
         pet_id: i64,
@@ -11346,6 +11740,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/certificate`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -11379,6 +11775,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/certificate`
     pub async fn upload_pet_certificate_with_http_info(
         &self,
         pet_id: i64,
@@ -11398,6 +11796,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/certificate`
     pub async fn upload_pet_certificate_as_request(
         &self,
         pet_id: i64,
@@ -11413,6 +11813,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/certificate`
     pub async fn upload_pet_certificate_with_streaming_response(
         &self,
         pet_id: i64,
@@ -11545,6 +11947,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -11578,6 +11982,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     pub async fn upload_pet_document_with_http_info(
         &self,
         pet_id: i64,
@@ -11597,6 +12003,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     pub async fn upload_pet_document_as_request(
         &self,
         pet_id: i64,
@@ -11612,6 +12020,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     pub async fn upload_pet_document_with_streaming_response(
         &self,
         pet_id: i64,
@@ -11780,6 +12190,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -11815,6 +12227,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     pub async fn upload_pet_document_octet_with_http_info(
         &self,
         pet_id: i64,
@@ -11835,6 +12249,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     pub async fn upload_pet_document_octet_as_request(
         &self,
         pet_id: i64,
@@ -11851,6 +12267,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     pub async fn upload_pet_document_octet_with_streaming_response(
         &self,
         pet_id: i64,
@@ -11975,6 +12393,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/scan`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -12011,6 +12431,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/scan`
     pub async fn upload_pet_scan_with_http_info(
         &self,
         pet_id: i64,
@@ -12034,6 +12456,8 @@ self.record_pet_catalog_entry_prepared_call(
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/scan`
     pub async fn upload_pet_scan_as_request(
         &self,
         pet_id: i64,
@@ -12191,6 +12615,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: apiKeyHeader or petStoreBearer
+    ///
+    /// `POST /pet`
     fn add_pet(
         &self,
         pet: Pet,
@@ -12200,6 +12626,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: apiKeyHeader or petStoreBearer
+    ///
+    /// `POST /pet`
     fn add_pet_with_http_info(
         &self,
         pet: Pet,
@@ -12209,6 +12637,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: apiKeyHeader or petStoreBearer
+    ///
+    /// `POST /pet`
     fn add_pet_as_request(
         &self,
         pet: Pet,
@@ -12218,6 +12648,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: apiKeyHeader or petStoreBearer
+    ///
+    /// `POST /pet`
     fn add_pet_with_streaming_response(
         &self,
         pet: Pet,
@@ -12227,6 +12659,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     fn add_pet_label(
         &self,
         pet_id: i64,
@@ -12237,6 +12671,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     fn add_pet_label_with_http_info(
         &self,
         pet_id: i64,
@@ -12247,6 +12683,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     fn add_pet_label_as_request(
         &self,
         pet_id: i64,
@@ -12257,6 +12695,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     fn add_pet_label_form(
         &self,
         pet_id: i64,
@@ -12266,6 +12706,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     fn add_pet_label_form_with_http_info(
         &self,
         pet_id: i64,
@@ -12275,6 +12717,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/label`
     fn add_pet_label_form_as_request(
         &self,
         pet_id: i64,
@@ -12284,6 +12728,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/photos`
     fn add_pet_photos(
         &self,
         pet_id: i64,
@@ -12293,6 +12739,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/photos`
     fn add_pet_photos_with_http_info(
         &self,
         pet_id: i64,
@@ -12302,6 +12750,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/photos`
     fn add_pet_photos_as_request(
         &self,
         pet_id: i64,
@@ -12311,6 +12761,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/photos`
     fn add_pet_photos_with_streaming_response(
         &self,
         pet_id: i64,
@@ -12320,6 +12772,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petstore_auth (write:pets)
+    ///
+    /// `POST /pet/{petId}/treatment`
     fn add_pet_treatment(
         &self,
         pet_id: i64,
@@ -12330,6 +12784,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petstore_auth (write:pets)
+    ///
+    /// `POST /pet/{petId}/treatment`
     fn add_pet_treatment_with_http_info(
         &self,
         pet_id: i64,
@@ -12340,6 +12796,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petstore_auth (write:pets)
+    ///
+    /// `POST /pet/{petId}/treatment`
     fn add_pet_treatment_as_request(
         &self,
         pet_id: i64,
@@ -12350,6 +12808,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petstore_auth (write:pets)
+    ///
+    /// `POST /pet/{petId}/treatment`
     fn add_pet_treatment_with_streaming_response(
         &self,
         pet_id: i64,
@@ -12360,6 +12820,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/notes/append`
     fn append_pet_note(
         &self,
         pet_id: i64,
@@ -12369,6 +12831,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/notes/append`
     fn append_pet_note_with_http_info(
         &self,
         pet_id: i64,
@@ -12378,6 +12842,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/notes/append`
     fn append_pet_note_as_request(
         &self,
         pet_id: i64,
@@ -12387,6 +12853,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/attachments`
     fn attach_pet_files(
         &self,
         pet_id: i64,
@@ -12396,6 +12864,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/attachments`
     fn attach_pet_files_with_http_info(
         &self,
         pet_id: i64,
@@ -12405,6 +12875,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/attachments`
     fn attach_pet_files_as_request(
         &self,
         pet_id: i64,
@@ -12414,6 +12886,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/attachments`
     fn attach_pet_files_with_streaming_response(
         &self,
         pet_id: i64,
@@ -12423,6 +12897,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/images`
     fn attach_pet_image(
         &self,
         pet_id: i64,
@@ -12432,6 +12908,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/images`
     fn attach_pet_image_with_http_info(
         &self,
         pet_id: i64,
@@ -12441,6 +12919,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/images`
     fn attach_pet_image_as_request(
         &self,
         pet_id: i64,
@@ -12450,6 +12930,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/images`
     fn attach_pet_image_with_streaming_response(
         &self,
         pet_id: i64,
@@ -12459,6 +12941,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     fn create_adoption(
         &self,
         adoption: Adoption,
@@ -12468,6 +12952,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     fn create_adoption_with_http_info(
         &self,
         adoption: Adoption,
@@ -12477,6 +12963,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     fn create_adoption_as_request(
         &self,
         adoption: Adoption,
@@ -12486,6 +12974,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     fn create_adoption_with_streaming_response(
         &self,
         adoption: Adoption,
@@ -12495,6 +12985,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: adminBasic or machineAuth (pets:write)
+    ///
+    /// `DELETE /pet/{petId}`
     fn delete_pet(
         &self,
         pet_id: i64,
@@ -12504,6 +12996,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: adminBasic or machineAuth (pets:write)
+    ///
+    /// `DELETE /pet/{petId}`
     fn delete_pet_with_http_info(
         &self,
         pet_id: i64,
@@ -12513,6 +13007,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: adminBasic or machineAuth (pets:write)
+    ///
+    /// `DELETE /pet/{petId}`
     fn delete_pet_as_request(
         &self,
         pet_id: i64,
@@ -12522,6 +13018,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/documents/{documentId}`
     fn download_pet_document(
         &self,
         pet_id: i64,
@@ -12532,6 +13030,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/documents/{documentId}`
     fn download_pet_document_with_http_info(
         &self,
         pet_id: i64,
@@ -12542,6 +13042,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/documents/{documentId}`
     fn download_pet_document_as_request(
         &self,
         pet_id: i64,
@@ -12552,6 +13054,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/born-on/{bornOn}`
     fn find_pets_born_on(
         &self,
         born_on: chrono::NaiveDate,
@@ -12561,6 +13065,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/born-on/{bornOn}`
     fn find_pets_born_on_with_http_info(
         &self,
         born_on: chrono::NaiveDate,
@@ -12570,6 +13076,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/born-on/{bornOn}`
     fn find_pets_born_on_as_request(
         &self,
         born_on: chrono::NaiveDate,
@@ -12579,6 +13087,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/born-on/{bornOn}`
     fn find_pets_born_on_with_streaming_response(
         &self,
         born_on: chrono::NaiveDate,
@@ -12590,6 +13100,8 @@ pub trait PetApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -12603,6 +13115,8 @@ pub trait PetApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -12616,6 +13130,8 @@ pub trait PetApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -12629,6 +13145,8 @@ pub trait PetApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -12640,6 +13158,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/external`
     fn get_external_pet_info(
         &self,
         pet_id: i64,
@@ -12650,6 +13170,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/external`
     fn get_external_pet_info_with_http_info(
         &self,
         pet_id: i64,
@@ -12660,6 +13182,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/external`
     fn get_external_pet_info_as_request(
         &self,
         pet_id: i64,
@@ -12670,6 +13194,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/external`
     fn get_external_pet_info_with_streaming_response(
         &self,
         pet_id: i64,
@@ -12680,6 +13206,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/multi`
     fn get_multi_server_pet_info(
         &self,
         pet_id: i64,
@@ -12690,6 +13218,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/multi`
     fn get_multi_server_pet_info_with_http_info(
         &self,
         pet_id: i64,
@@ -12700,6 +13230,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/multi`
     fn get_multi_server_pet_info_as_request(
         &self,
         pet_id: i64,
@@ -12710,6 +13242,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/multi`
     fn get_multi_server_pet_info_with_streaming_response(
         &self,
         pet_id: i64,
@@ -12720,6 +13254,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar`
     fn get_pet_avatar(
         &self,
         pet_id: i64,
@@ -12729,6 +13265,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar`
     fn get_pet_avatar_with_http_info(
         &self,
         pet_id: i64,
@@ -12738,6 +13276,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar`
     fn get_pet_avatar_as_request(
         &self,
         pet_id: i64,
@@ -12747,6 +13287,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar/thumbnail`
     fn get_pet_avatar_thumbnail(
         &self,
         pet_id: i64,
@@ -12756,6 +13298,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar/thumbnail`
     fn get_pet_avatar_thumbnail_with_http_info(
         &self,
         pet_id: i64,
@@ -12765,6 +13309,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar/thumbnail`
     fn get_pet_avatar_thumbnail_as_request(
         &self,
         pet_id: i64,
@@ -12774,6 +13320,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/avatar/thumbnail`
     fn get_pet_avatar_thumbnail_with_streaming_response(
         &self,
         pet_id: i64,
@@ -12784,6 +13332,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}`
     #[deprecated(note = "This operation is deprecated.")]
     fn get_pet_by_id(
         &self,
@@ -12796,6 +13346,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}`
     #[deprecated(note = "This operation is deprecated.")]
     fn get_pet_by_id_with_http_info(
         &self,
@@ -12808,6 +13360,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}`
     #[deprecated(note = "This operation is deprecated.")]
     fn get_pet_by_id_as_request(
         &self,
@@ -12820,6 +13374,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}`
     #[deprecated(note = "This operation is deprecated.")]
     fn get_pet_by_id_with_streaming_response(
         &self,
@@ -12831,6 +13387,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byName/{name}`
     fn get_pet_by_name(
         &self,
         name: String,
@@ -12840,6 +13398,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byName/{name}`
     fn get_pet_by_name_with_http_info(
         &self,
         name: String,
@@ -12849,6 +13409,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byName/{name}`
     fn get_pet_by_name_as_request(
         &self,
         name: String,
@@ -12858,6 +13420,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byName/{name}`
     fn get_pet_by_name_with_streaming_response(
         &self,
         name: String,
@@ -12867,6 +13431,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byNote`
     fn get_pet_by_note(
         &self,
         options: Option<&GetPetByNoteOptions>,
@@ -12875,6 +13441,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byNote`
     fn get_pet_by_note_with_http_info(
         &self,
         options: Option<&GetPetByNoteOptions>,
@@ -12883,6 +13451,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byNote`
     fn get_pet_by_note_as_request(
         &self,
         options: Option<&GetPetByNoteOptions>,
@@ -12891,6 +13461,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/byNote`
     fn get_pet_by_note_with_streaming_response(
         &self,
         options: Option<&GetPetByNoteOptions>,
@@ -12900,6 +13472,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-fern-availability="beta"
+    ///
+    /// `GET /pet/{petId}/passport`
     fn get_pet_passport(
         &self,
         pet_id: i64,
@@ -12910,6 +13484,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-fern-availability="beta"
+    ///
+    /// `GET /pet/{petId}/passport`
     fn get_pet_passport_with_http_info(
         &self,
         pet_id: i64,
@@ -12920,6 +13496,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-fern-availability="beta"
+    ///
+    /// `GET /pet/{petId}/passport`
     fn get_pet_passport_as_request(
         &self,
         pet_id: i64,
@@ -12930,6 +13508,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-fern-availability="beta"
+    ///
+    /// `GET /pet/{petId}/passport`
     fn get_pet_passport_with_streaming_response(
         &self,
         pet_id: i64,
@@ -12939,6 +13519,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo(
         &self,
         pet_id: i64,
@@ -12949,6 +13531,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo_with_http_info(
         &self,
         pet_id: i64,
@@ -12959,6 +13543,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo_as_request(
         &self,
         pet_id: i64,
@@ -12969,6 +13555,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo_jpeg(
         &self,
         pet_id: i64,
@@ -12979,6 +13567,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo_jpeg_with_http_info(
         &self,
         pet_id: i64,
@@ -12989,6 +13579,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo_jpeg_as_request(
         &self,
         pet_id: i64,
@@ -12999,6 +13591,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo_png(
         &self,
         pet_id: i64,
@@ -13009,6 +13603,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo_png_with_http_info(
         &self,
         pet_id: i64,
@@ -13019,6 +13615,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/photos/{photoId}`
     fn get_pet_photo_png_as_request(
         &self,
         pet_id: i64,
@@ -13029,6 +13627,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/summary/{asOf}`
     fn get_pet_summary(
         &self,
         pet_id: i64,
@@ -13039,6 +13639,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/summary/{asOf}`
     fn get_pet_summary_with_http_info(
         &self,
         pet_id: i64,
@@ -13049,6 +13651,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/summary/{asOf}`
     fn get_pet_summary_as_request(
         &self,
         pet_id: i64,
@@ -13059,6 +13663,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/summary/{asOf}`
     fn get_pet_summary_with_streaming_response(
         &self,
         pet_id: i64,
@@ -13069,6 +13675,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/tag/{tagName}`
     fn get_pet_tag(
         &self,
         pet_id: i64,
@@ -13079,6 +13687,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/tag/{tagName}`
     fn get_pet_tag_with_http_info(
         &self,
         pet_id: i64,
@@ -13089,6 +13699,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/tag/{tagName}`
     fn get_pet_tag_as_request(
         &self,
         pet_id: i64,
@@ -13099,6 +13711,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/tag/{tagName}`
     fn get_pet_tag_with_streaming_response(
         &self,
         pet_id: i64,
@@ -13109,6 +13723,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/staging`
     fn get_staging_pet_info(
         &self,
         pet_id: i64,
@@ -13119,6 +13735,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/staging`
     fn get_staging_pet_info_with_http_info(
         &self,
         pet_id: i64,
@@ -13129,6 +13747,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/staging`
     fn get_staging_pet_info_as_request(
         &self,
         pet_id: i64,
@@ -13139,6 +13759,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `GET /pet/{petId}/staging`
     fn get_staging_pet_info_with_streaming_response(
         &self,
         pet_id: i64,
@@ -13149,6 +13771,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/archive`
     fn list_pet_archive(
         &self,
         options: Option<&ListPetArchiveOptions>,
@@ -13157,6 +13781,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/archive`
     fn list_pet_archive_with_http_info(
         &self,
         options: Option<&ListPetArchiveOptions>,
@@ -13165,6 +13791,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/archive`
     fn list_pet_archive_as_request(
         &self,
         options: Option<&ListPetArchiveOptions>,
@@ -13173,6 +13801,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/archive`
     fn list_pet_archive_with_streaming_response(
         &self,
         options: Option<&ListPetArchiveOptions>,
@@ -13181,6 +13811,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     fn list_pet_catalog(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -13189,6 +13821,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     fn list_pet_catalog_with_http_info(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -13197,6 +13831,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     fn list_pet_catalog_pages(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -13205,6 +13841,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     fn list_pet_catalog_as_request(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -13213,6 +13851,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/catalog`
     fn list_pet_catalog_with_streaming_response(
         &self,
         options: Option<&ListPetCatalogOptions>,
@@ -13221,6 +13861,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     fn list_pet_events(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -13229,6 +13871,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     fn list_pet_events_with_http_info(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -13237,6 +13881,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     fn list_pet_events_pages(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -13245,6 +13891,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     fn list_pet_events_as_request(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -13253,6 +13901,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/events`
     fn list_pet_events_with_streaming_response(
         &self,
         options: Option<&ListPetEventsOptions>,
@@ -13261,6 +13911,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     fn list_pet_feed(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -13269,6 +13921,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     fn list_pet_feed_with_http_info(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -13277,6 +13931,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     fn list_pet_feed_pages(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -13285,6 +13941,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     fn list_pet_feed_as_request(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -13293,6 +13951,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/feed`
     fn list_pet_feed_with_streaming_response(
         &self,
         options: Option<&ListPetFeedOptions>,
@@ -13301,6 +13961,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/matches`
     fn list_pet_matches(
         &self,
         options: Option<&ListPetMatchesOptions>,
@@ -13309,6 +13971,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/matches`
     fn list_pet_matches_with_http_info(
         &self,
         options: Option<&ListPetMatchesOptions>,
@@ -13317,6 +13981,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/matches`
     fn list_pet_matches_as_request(
         &self,
         options: Option<&ListPetMatchesOptions>,
@@ -13325,6 +13991,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/matches`
     fn list_pet_matches_with_streaming_response(
         &self,
         options: Option<&ListPetMatchesOptions>,
@@ -13333,6 +14001,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     fn list_pet_next_url(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -13341,6 +14011,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     fn list_pet_next_url_with_http_info(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -13349,6 +14021,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     fn list_pet_next_url_pages(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -13357,6 +14031,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     fn list_pet_next_url_as_request(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -13365,6 +14041,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/next`
     fn list_pet_next_url_with_streaming_response(
         &self,
         options: Option<&ListPetNextUrlOptions>,
@@ -13374,6 +14052,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     fn list_pet_notes(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -13383,6 +14063,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     fn list_pet_notes_with_http_info(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -13392,6 +14074,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     fn list_pet_notes_pages(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -13401,6 +14085,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     fn list_pet_notes_as_request(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -13410,6 +14096,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/notes`
     fn list_pet_notes_with_streaming_response(
         &self,
         options: Option<&ListPetNotesOptions>,
@@ -13418,6 +14106,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     fn list_pet_offsets(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -13426,6 +14116,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     fn list_pet_offsets_with_http_info(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -13434,6 +14126,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     fn list_pet_offsets_pages(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -13442,6 +14136,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     fn list_pet_offsets_as_request(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -13450,6 +14146,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/offsets`
     fn list_pet_offsets_with_streaming_response(
         &self,
         options: Option<&ListPetOffsetsOptions>,
@@ -13458,6 +14156,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     fn list_pet_page_numbers(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -13466,6 +14166,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     fn list_pet_page_numbers_with_http_info(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -13474,6 +14176,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     fn list_pet_page_numbers_pages(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -13482,6 +14186,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     fn list_pet_page_numbers_as_request(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -13490,6 +14196,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/pages`
     fn list_pet_page_numbers_with_streaming_response(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
@@ -13498,6 +14206,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     fn list_pets_after(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -13506,6 +14216,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     fn list_pets_after_with_http_info(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -13514,6 +14226,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     fn list_pets_after_pages(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -13522,6 +14236,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     fn list_pets_after_as_request(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -13530,6 +14246,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBearer
+    ///
+    /// `GET /pet/after`
     fn list_pets_after_with_streaming_response(
         &self,
         options: Option<&ListPetsAfterOptions>,
@@ -13537,6 +14255,8 @@ pub trait PetApiTrait {
     /// The `post_note` operation.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     fn post_note(
         &self,
         post_note_request: PostNoteRequest,
@@ -13545,6 +14265,8 @@ pub trait PetApiTrait {
     /// The `post_note` operation with its status code, headers and body.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     fn post_note_with_http_info(
         &self,
         post_note_request: PostNoteRequest,
@@ -13553,6 +14275,8 @@ pub trait PetApiTrait {
     /// The request of the `post_note` operation, built and not sent.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     fn post_note_as_request(
         &self,
         post_note_request: PostNoteRequest,
@@ -13561,6 +14285,8 @@ pub trait PetApiTrait {
     /// The `post_note_xml` operation.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     fn post_note_xml(
         &self,
         post_note_request: PostNoteRequest,
@@ -13569,6 +14295,8 @@ pub trait PetApiTrait {
     /// The `post_note_xml` operation with its status code, headers and body.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     fn post_note_xml_with_http_info(
         &self,
         post_note_request: PostNoteRequest,
@@ -13577,6 +14305,8 @@ pub trait PetApiTrait {
     /// The request of the `post_note_xml` operation, built and not sent.
     ///
     /// - Tags: pet
+    ///
+    /// `POST /notes`
     fn post_note_xml_as_request(
         &self,
         post_note_request: PostNoteRequest,
@@ -13586,6 +14316,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: machineAuth (pets:read)
+    ///
+    /// `GET /pet/{petId}/machine-read`
     fn read_pet_as_machine(
         &self,
         pet_id: i64,
@@ -13595,6 +14327,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: machineAuth (pets:read)
+    ///
+    /// `GET /pet/{petId}/machine-read`
     fn read_pet_as_machine_with_http_info(
         &self,
         pet_id: i64,
@@ -13604,6 +14338,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: machineAuth (pets:read)
+    ///
+    /// `GET /pet/{petId}/machine-read`
     fn read_pet_as_machine_as_request(
         &self,
         pet_id: i64,
@@ -13613,6 +14349,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: machineAuth (pets:read)
+    ///
+    /// `GET /pet/{petId}/machine-read`
     fn read_pet_as_machine_with_streaming_response(
         &self,
         pet_id: i64,
@@ -13622,6 +14360,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/catalog-entries`
     fn record_pet_catalog_entry(
         &self,
         pet_id: i64,
@@ -13632,6 +14372,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/catalog-entries`
     fn record_pet_catalog_entry_with_http_info(
         &self,
         pet_id: i64,
@@ -13642,6 +14384,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/catalog-entries`
     fn record_pet_catalog_entry_as_request(
         &self,
         pet_id: i64,
@@ -13652,6 +14396,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/webhooks`
     fn register_pet_webhook(
         &self,
         pet_id: i64,
@@ -13661,6 +14407,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/webhooks`
     fn register_pet_webhook_with_http_info(
         &self,
         pet_id: i64,
@@ -13670,6 +14418,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/webhooks`
     fn register_pet_webhook_as_request(
         &self,
         pet_id: i64,
@@ -13679,6 +14429,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/reminder`
     fn schedule_pet_reminder(
         &self,
         pet_id: i64,
@@ -13689,6 +14441,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/reminder`
     fn schedule_pet_reminder_with_http_info(
         &self,
         pet_id: i64,
@@ -13699,6 +14453,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/reminder`
     fn schedule_pet_reminder_as_request(
         &self,
         pet_id: i64,
@@ -13710,6 +14466,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     fn search_pets_by_owner(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -13719,6 +14477,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     fn search_pets_by_owner_with_http_info(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -13728,6 +14488,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     fn search_pets_by_owner_pages(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -13737,6 +14499,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     fn search_pets_by_owner_as_request(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -13746,6 +14510,8 @@ pub trait PetApiTrait {
     /// - Tags: pet
     /// - Security: petStoreBearer
     /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+    ///
+    /// `GET /pet/search`
     fn search_pets_by_owner_with_streaming_response(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
@@ -13754,6 +14520,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar(
         &self,
         pet_id: i64,
@@ -13764,6 +14532,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar_with_http_info(
         &self,
         pet_id: i64,
@@ -13774,6 +14544,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar_as_request(
         &self,
         pet_id: i64,
@@ -13784,6 +14556,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar_jpeg(
         &self,
         pet_id: i64,
@@ -13794,6 +14568,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar_jpeg_with_http_info(
         &self,
         pet_id: i64,
@@ -13804,6 +14580,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar_jpeg_as_request(
         &self,
         pet_id: i64,
@@ -13814,6 +14592,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar_png(
         &self,
         pet_id: i64,
@@ -13824,6 +14604,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar_png_with_http_info(
         &self,
         pet_id: i64,
@@ -13834,6 +14616,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar`
     fn set_pet_avatar_png_as_request(
         &self,
         pet_id: i64,
@@ -13844,6 +14628,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar/thumbnail`
     fn set_pet_avatar_thumbnail(
         &self,
         pet_id: i64,
@@ -13854,6 +14640,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar/thumbnail`
     fn set_pet_avatar_thumbnail_with_http_info(
         &self,
         pet_id: i64,
@@ -13864,6 +14652,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/avatar/thumbnail`
     fn set_pet_avatar_thumbnail_as_request(
         &self,
         pet_id: i64,
@@ -13874,6 +14664,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/preferences`
     fn set_pet_preferences(
         &self,
         pet_id: i64,
@@ -13883,6 +14675,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/preferences`
     fn set_pet_preferences_with_http_info(
         &self,
         pet_id: i64,
@@ -13892,6 +14686,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/preferences`
     fn set_pet_preferences_as_request(
         &self,
         pet_id: i64,
@@ -13901,6 +14697,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/preferences`
     fn set_pet_preferences_with_streaming_response(
         &self,
         pet_id: i64,
@@ -13910,6 +14708,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}`
     fn update_pet(
         &self,
         pet_id: i64,
@@ -13920,6 +14720,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}`
     fn update_pet_with_http_info(
         &self,
         pet_id: i64,
@@ -13930,6 +14732,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}`
     fn update_pet_as_request(
         &self,
         pet_id: i64,
@@ -13940,6 +14744,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}`
     fn update_pet_with_streaming_response(
         &self,
         pet_id: i64,
@@ -13950,6 +14756,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PATCH /pet/{petId}/profile`
     fn update_pet_profile(
         &self,
         pet_id: i64,
@@ -13960,6 +14768,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PATCH /pet/{petId}/profile`
     fn update_pet_profile_with_http_info(
         &self,
         pet_id: i64,
@@ -13970,6 +14780,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PATCH /pet/{petId}/profile`
     fn update_pet_profile_as_request(
         &self,
         pet_id: i64,
@@ -13980,6 +14792,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/certificate`
     fn upload_pet_certificate(
         &self,
         pet_id: i64,
@@ -13989,6 +14803,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/certificate`
     fn upload_pet_certificate_with_http_info(
         &self,
         pet_id: i64,
@@ -13998,6 +14814,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/certificate`
     fn upload_pet_certificate_as_request(
         &self,
         pet_id: i64,
@@ -14007,6 +14825,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/certificate`
     fn upload_pet_certificate_with_streaming_response(
         &self,
         pet_id: i64,
@@ -14016,6 +14836,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     fn upload_pet_document(
         &self,
         pet_id: i64,
@@ -14025,6 +14847,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     fn upload_pet_document_with_http_info(
         &self,
         pet_id: i64,
@@ -14034,6 +14858,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     fn upload_pet_document_as_request(
         &self,
         pet_id: i64,
@@ -14043,6 +14869,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     fn upload_pet_document_with_streaming_response(
         &self,
         pet_id: i64,
@@ -14052,6 +14880,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     fn upload_pet_document_octet(
         &self,
         pet_id: i64,
@@ -14062,6 +14892,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     fn upload_pet_document_octet_with_http_info(
         &self,
         pet_id: i64,
@@ -14072,6 +14904,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     fn upload_pet_document_octet_as_request(
         &self,
         pet_id: i64,
@@ -14082,6 +14916,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `POST /pet/{petId}/documents`
     fn upload_pet_document_octet_with_streaming_response(
         &self,
         pet_id: i64,
@@ -14092,6 +14928,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/scan`
     fn upload_pet_scan(
         &self,
         pet_id: i64,
@@ -14104,6 +14942,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/scan`
     fn upload_pet_scan_with_http_info(
         &self,
         pet_id: i64,
@@ -14116,6 +14956,8 @@ pub trait PetApiTrait {
     ///
     /// - Tags: pet
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /pet/{petId}/scan`
     fn upload_pet_scan_as_request(
         &self,
         pet_id: i64,

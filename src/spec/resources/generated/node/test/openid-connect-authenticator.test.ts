@@ -12,9 +12,13 @@ import { createHash } from "node:crypto";
 import * as util from "node:util";
 import { OpenIdConnectAuthenticator } from "../src/auth/oauth/openid-connect-authenticator.js";
 import {
+  ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
   OAuth2ServerException,
+  ServiceUnavailableException,
+  TooManyRequestsException,
+  UnauthorizedException,
 } from "../src/errors/index.js";
 import { ApiException } from "../src/errors/api-exception.js";
 import { NetworkException } from "../src/errors/network-exception.js";
@@ -90,10 +94,14 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(util.inspect(authenticator)).toContain("***");
   });
 
-  test("a synchronous header call on a credential that needs an async step raises an error", () => {
-    expect(() => authenticator.getAuthHeaders()).toThrow(
-      "OAuth2 authenticators require async token exchange; use getAuthHeadersAsync() instead.",
-    );
+  describe("language specifics", () => {
+    // Limit: C#, Node and Dart have two header getters, a synchronous one and one that returns a Promise,
+    // and the synchronous one cannot wait for the asynchronous step, so it refuses (D12).
+    test("a synchronous header call on a credential needing an async step raises an error", () => {
+      expect(() => authenticator.getAuthHeaders()).toThrow(
+        "OAuth2 authenticators require async token exchange; use getAuthHeadersAsync() instead.",
+      );
+    });
   });
 
   test("builds authorization url from discovery", async () => {
@@ -234,6 +242,32 @@ describe("OpenIdConnectAuthenticator", () => {
     expect((error as ApiException).requestPath).toBe(
       "/.well-known/openid-configuration",
     );
+  });
+
+  test("a discovery response with a failing status raises the matching error class", async () => {
+    for (const [statusCode, errorClass] of [
+      [401, UnauthorizedException],
+      [403, ForbiddenException],
+      [404, NotFoundException],
+      [429, TooManyRequestsException],
+      [503, ServiceUnavailableException],
+    ] as const) {
+      freshAuthenticator();
+      mockClient.responses = [
+        {
+          statusCode,
+          body: '{"error":"failing"}',
+          headers: new ResponseHeaders({ "content-type": "application/json" }),
+        },
+      ];
+
+      const error = await authenticator
+        .buildAuthorizationUrl()
+        .catch((e: unknown) => e);
+
+      expect((error as Error).constructor).toBe(errorClass);
+      expect((error as ApiException).statusCode).toBe(statusCode);
+    }
   });
 
   test("a discovery response with a non-2xx status raises an error", async () => {
@@ -464,7 +498,7 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(params.get("code")).toBe("my-auth-code");
   });
 
-  test("get auth headers returns bearer after exchange", async () => {
+  test("the auth headers carry the bearer token after a code exchange", async () => {
     mockClient.responses = [
       {
         statusCode: 200,
@@ -491,32 +525,22 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(headers["Authorization"]).toBe("Bearer oidc-tok");
   });
 
-  test("the auth headers carry the bearer token after a code exchange", async () => {
+  test("malformed discovery document raises serialization exception", async () => {
     mockClient.responses = [
       {
         statusCode: 200,
-        body: JSON.stringify({
-          issuer: "https://auth.example.com",
-          authorization_endpoint: "https://auth.example.com/authorize",
-          token_endpoint: "https://auth.example.com/token",
-        }),
-        headers: new ResponseHeaders({ "content-type": "application/json" }),
-      },
-      {
-        statusCode: 200,
-        body: JSON.stringify({ access_token: "oidc-tok", expires_in: 3600 }),
-        headers: new ResponseHeaders({ "content-type": "application/json" }),
+        body: "<html>not json</html>",
+        headers: new ResponseHeaders({ "content-type": "text/html" }),
       },
     ];
 
-    await authenticator.exchangeCode("oidc-code");
-
-    expect((await authenticator.getAuthHeadersAsync())["Authorization"]).toBe(
-      "Bearer oidc-tok",
-    );
+    const error = await authenticator
+      .buildAuthorizationUrl()
+      .catch((e: unknown) => e);
+    expect((error as Error).constructor).toBe(SerializationException);
   });
 
-  test("malformed discovery document raises serialization exception", async () => {
+  test("a discovery document that does not parse raises a serialization error without parser detail", async () => {
     mockClient.responses = [
       {
         statusCode: 200,
@@ -535,7 +559,7 @@ describe("OpenIdConnectAuthenticator", () => {
     expect((error as Error).cause).toBeUndefined();
   });
 
-  test("a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built", async () => {
+  test("a discovery request answered with a 503 is retried and the authorization URL built", async () => {
     const answers = [
       { status: 503, body: "busy" },
       {
@@ -566,16 +590,16 @@ describe("OpenIdConnectAuthenticator", () => {
       "https://auth.example.com/authorize",
     );
     expect(sent).toBe(2);
-  });
 
-  test("a discovery request answered with a service unavailable status is sent again under the transport retry settings", async () => {
+    /* A service unavailable status is sent again under the transport retry settings. */
+    freshAuthenticator();
     const document = JSON.stringify({
       issuer: "https://auth.example.com",
       authorization_endpoint: "https://auth.example.com/authorize",
       token_endpoint: "https://auth.example.com/token",
     });
     const methods: string[] = [];
-    const stub = (async (
+    const unavailable = (async (
       _input: string | URL | Request,
       init?: RequestInit,
     ) => {
@@ -588,7 +612,7 @@ describe("OpenIdConnectAuthenticator", () => {
     }) as typeof fetch;
     authenticator.setApiClient(
       new DefaultApiClient(
-        TransportOptions.builder().fetch(stub).build(),
+        TransportOptions.builder().fetch(unavailable).build(),
         testClock,
       ),
     );
@@ -1104,7 +1128,7 @@ describe("OpenIdConnectAuthenticator", () => {
 });
 
 describe("OpenIdConnectAuthenticator discovery document", () => {
-  it("a discovery document that is not a JSON object raises a serialization error without the body", async () => {
+  it("a non-object JSON discovery document raises a serialization error without the body", async () => {
     const client = new MockApiClient();
     client.responses = [
       {

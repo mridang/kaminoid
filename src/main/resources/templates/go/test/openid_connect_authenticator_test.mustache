@@ -84,7 +84,7 @@ func openIdConnectAuthenticatorAt(discoveryURL string) *oauth.OpenIdConnectAuthe
 
 // The client hands the authenticator its own transport, so discovery follows
 // the retry settings.
-func TestOpenIdConnectAuthenticator_ADiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt(t *testing.T) {
+func TestOpenIdConnectAuthenticator_ADiscoveryRequestAnsweredWithA503IsRetriedAndTheAuthorizationURLBuilt(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
 	var issuer string
@@ -338,7 +338,7 @@ func TestOpenIdConnectAuthenticator_ACallWithoutAnInjectedApiClientRaisesAnError
 // *SerializationException, a transport failure is returned unchanged as the
 // *NetworkException / *NetworkTimeoutException it already is, and AuthHeadersOrError
 // surfaces the same error instead of sending the request unauthenticated.
-func TestOpenIdConnectAuthenticator_MalformedDiscoveryDocumentRaisesSerializationException(t *testing.T) {
+func TestOpenIdConnectAuthenticator_ADiscoveryDocumentThatDoesNotParseRaisesASerializationErrorWithoutParserDetail(t *testing.T) {
 	t.Parallel()
 	malformed := &fakeOIDCClient{responses: []fakeOIDCResponse{
 		{body: `{not json`, statusCode: 200},
@@ -348,7 +348,13 @@ func TestOpenIdConnectAuthenticator_MalformedDiscoveryDocumentRaisesSerializatio
 	_, err := authObj.AuthHeadersOrError()
 	var serErr *apierrors.SerializationException
 	if !errors.As(err, &serErr) {
-		t.Errorf("expected *SerializationException for a malformed discovery document, got %T: %v", err, err)
+		t.Fatalf("expected *SerializationException for a malformed discovery document, got %T: %v", err, err)
+	}
+	if serErr.Error() != "The discovery document is not valid JSON" {
+		t.Errorf("unexpected message %q", serErr.Error())
+	}
+	if cause := errors.Unwrap(serErr); cause != nil {
+		t.Errorf("expected no parser detail as the cause, got %v", cause)
 	}
 }
 
@@ -756,6 +762,41 @@ func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithStatus404RaisesTheNotF
 	var notFoundErr *apierrors.NotFoundException
 	if !errors.As(err, &notFoundErr) {
 		t.Errorf("expected *NotFoundException for a 404 discovery response, got %T: %v", err, err)
+	}
+}
+
+// A discovery response with a failing status raises the matching error class, and that class keeps the status.
+func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithAFailingStatusRaisesTheMatchingErrorClass(t *testing.T) {
+	t.Parallel()
+	var unauthorized *apierrors.UnauthorizedException
+	var forbidden *apierrors.ForbiddenException
+	var notFound *apierrors.NotFoundException
+	var tooManyRequests *apierrors.TooManyRequestsException
+	var unavailable *apierrors.ServiceUnavailableException
+	for _, c := range []struct {
+		status int
+		target any
+	}{
+		{401, &unauthorized},
+		{403, &forbidden},
+		{404, &notFound},
+		{429, &tooManyRequests},
+		{503, &unavailable},
+	} {
+		client := &fakeOIDCClient{responses: []fakeOIDCResponse{
+			{body: `{"error":"failing"}`, statusCode: c.status},
+		}}
+		authObj := createOpenIdConnectAuthenticator()
+		authObj.SetApiClient(client)
+		_, err := authObj.BuildAuthorizationURL("")
+		if !errors.As(err, c.target) {
+			t.Errorf("status %d: expected the matching error class, got %T: %v", c.status, err, err)
+			continue
+		}
+		var status interface{ StatusCode() int }
+		if !errors.As(err, &status) || status.StatusCode() != c.status {
+			t.Errorf("status %d: expected the error to keep its status, got %v", c.status, err)
+		}
 	}
 }
 
@@ -1226,7 +1267,23 @@ func TestOpenIdConnectAuthenticator_AnOpenIDConnectAuthorizationURLCarriesAnS256
 	}
 }
 
-func TestOpenIdConnectAuthenticator_ADiscoveryDocumentThatIsNotAJSONObjectRaisesASerializationErrorWithoutTheBody(t *testing.T) {
+func TestOpenIdConnectAuthenticator_MalformedDiscoveryDocumentRaisesSerializationException(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{`<html>not json</html>`, `[1, 2]`} {
+		authObj := createOpenIdConnectAuthenticator()
+		authObj.SetApiClient(&fakeOIDCClient{responses: []fakeOIDCResponse{
+			{body: body, statusCode: 200},
+		}})
+
+		_, err := authObj.BuildAuthorizationURL("")
+		var malformed *apierrors.SerializationException
+		if !errors.As(err, &malformed) {
+			t.Errorf("%s: expected *SerializationException, got %T: %v", body, err, err)
+		}
+	}
+}
+
+func TestOpenIdConnectAuthenticator_ANonObjectJSONDiscoveryDocumentRaisesASerializationErrorWithoutTheBody(t *testing.T) {
 	t.Parallel()
 	for body, want := range map[string]string{
 		`<html>not json</html>`: "The discovery document is not valid JSON",

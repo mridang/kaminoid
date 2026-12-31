@@ -306,13 +306,8 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(span.kind == .client)
   }
 
-  @Test(
-    "a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset"
-  )
-  func
-    testA2xxResponseSetsTheMethodURLTemplateServerAddressAndStatusCodeOnTheSpanAndLeavesTheSpanStatusUnset()
-    async throws
-  {
+  @Test("a 2xx response sets method url server and status attributes with span status unset")
+  func testA2xxResponseSetsMethodURLServerAndStatusAttributesWithSpanStatusUnset() async throws {
     let rig = Rig()
 
     try await call(rig.hook())
@@ -326,9 +321,8 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(span.status == .unset)
   }
 
-  @Test(
-    "a 4xx or 5xx response sets the error type to the status code and marks the span as an error")
-  func testA4xxOr5xxResponseSetsTheErrorTypeToTheStatusCodeAndMarksTheSpanAsAnError() async throws {
+  @Test("a 4xx or 5xx status becomes the error type and marks the span failed")
+  func testA4xxOr5xxStatusBecomesTheErrorTypeAndMarksTheSpanFailed() async throws {
     for status in [404, 503] {
       let rig = Rig()
 
@@ -444,6 +438,18 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(timing.1 == span.attributes)
   }
 
+  @Test("the duration histogram records the outcome duration in seconds")
+  func testTheDurationHistogramRecordsTheOutcomeDurationInSeconds() async throws {
+    let rig = Rig()
+
+    let transport = Transport(clock: ManualClock(), elapse: .milliseconds(1500))
+    try await call(rig.hook(), transport: transport)
+
+    let timing = try #require(rig.collected.timings.first)
+    #expect(rig.collected.timings.count == 1)
+    #expect(timing.0 == 1.5)
+  }
+
   @Test(
     "the instrumentation scope is named after the published package and carries the SDK version")
   func testTheInstrumentationScopeIsNamedAfterThePublishedPackageAndCarriesTheSDKVersion()
@@ -469,8 +475,8 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(transport.sent.first?["traceparent"]?.contains(span.spanId.hexString) == true)
   }
 
-  @Test("a propagator handed to the adapter writes the trace headers instead of the global one")
-  func testAPropagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfTheGlobalOne() async throws {
+  @Test("a propagator handed to the adapter writes trace headers instead of the global one")
+  func testAPropagatorHandedToTheAdapterWritesTraceHeadersInsteadOfTheGlobalOne() async throws {
     let rig = Rig()
     let transport = Transport()
 

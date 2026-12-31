@@ -69,7 +69,7 @@ pub use api_key_scheme_authenticator::*;
 /// wins (an empty one is kept and rejected by the authenticator itself), then the
 /// environment variable, read once, where an empty value counts as unset. A
 /// credential found in neither place is a `ConfigurationException` naming the
-/// variable.
+/// variable, and so is one read from the environment with a line break or a NUL.
 pub(crate) fn resolve_credential(
     explicit: Option<&str>,
     variable: &str,
@@ -77,12 +77,24 @@ pub(crate) fn resolve_credential(
     if let Some(value) = explicit {
         return Ok(value.to_string());
     }
-    std::env::var(variable)
+    let value = std::env::var(variable)
         .ok()
         .filter(|value| !value.is_empty())
         .ok_or_else(|| {
             crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
                 format!("The credential is required: pass it or set {}", variable),
             )
-        })
+        })?;
+    if value.contains(['\r', '\n', '\0']) {
+        /* The value itself is never shown, because it is a secret. */
+        return Err(
+            crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
+                format!(
+                    "The credential in {} must not contain CR, LF or NUL",
+                    variable
+                ),
+            ),
+        );
+    }
+    Ok(value)
 }

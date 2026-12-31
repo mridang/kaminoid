@@ -246,6 +246,37 @@ class TestMetadataTypedAdditionalProperties:
 
         assert metadata.additional_properties == {"region": "eu"}
 
+    def test_additional_properties_are_added_bulk_added_removed_and_replaced_in_a_new_model(
+        self,
+    ) -> None:
+        from petstore_client.models import Metadata
+
+        metadata = Metadata(additional_properties={"a": "1", "b": "2"})
+        assert metadata.additional_properties == {"a": "1", "b": "2"}
+
+        without_a = Metadata(
+            additional_properties={
+                k: v for k, v in metadata.additional_properties.items() if k != "a"
+            }
+        )
+        assert without_a.additional_properties == {"b": "2"}
+
+        replaced = Metadata(additional_properties={"c": "3"})
+        assert replaced.additional_properties == {"c": "3"}
+
+    def test_additional_properties_are_written_through_the_builder_and_the_built_object_has_no_setter(
+        self,
+    ) -> None:
+        from petstore_client.models import Metadata
+
+        # The constructor is the builder of a Python model.
+        metadata = Metadata(additional_properties={"a": "1"})
+        assert metadata.additional_properties == {"a": "1"}
+        assert not hasattr(metadata, "set_additional_property")
+        with pytest.raises(ValueError):
+            setattr(metadata, "additional_properties", {"b": "2"})
+        assert metadata.additional_properties == {"a": "1"}
+
     def test_an_additional_property_named_like_an_unset_declared_property_is_not_written(
         self,
     ) -> None:
@@ -275,6 +306,23 @@ class TestMetadataTypedAdditionalProperties:
         # An unset declared property keeps its name too: the extra of that name is dropped.
         unset = Metadata(additional_properties={"createdAt": "x", "extra": "y"})
         assert ObjectSerializer().serialize(unset) == '{"extra":"y"}'
+
+    def test_a_declared_property_wins_over_a_colliding_additional_property(
+        self,
+    ) -> None:
+        from datetime import datetime, timezone
+
+        from petstore_client.models import Metadata
+
+        stamp = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        metadata = Metadata.model_validate(
+            {"created_at": stamp, "additional_properties": {"createdAt": "x"}}
+        )
+
+        assert (
+            ObjectSerializer().serialize(metadata)
+            == '{"createdAt":"2024-01-01T00:00:00.000+00:00"}'
+        )
 
 
 class TestModelDocstringNoExampleNull:
@@ -317,6 +365,16 @@ class TestPackageManifest:
         description = manifest["project"]["description"]
         assert isinstance(description, str)
         assert description.strip() != ""
+
+    def test_the_package_description_keeps_the_quotes_ampersands_and_hash_marks_of_the_document(
+        self,
+    ) -> None:
+        with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
+            description = tomllib.load(handle)["project"]["description"]
+        assert (
+            description
+            == 'A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it\'s $USD and #{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.'
+        )
 
     def test_the_manifest_names_the_contact_of_the_specification_as_its_author(
         self,
@@ -361,7 +419,7 @@ class TestReadmeAndSkillsText:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             return str(tomllib.load(handle)["project"]["name"])
 
-    def test_the_readme_names_the_authors_of_the_manifest(self) -> None:
+    def test_the_readme_names_the_authors(self) -> None:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             authors = tomllib.load(handle)["project"]["authors"]
         readme = self._read("README.md")
@@ -369,7 +427,7 @@ class TestReadmeAndSkillsText:
         for author in authors:
             assert author["name"] in readme
 
-    def test_the_cancellation_section_documents_the_client_wide_token_not_only_the_per_call_cancel(
+    def test_the_readme_cancellation_section_documents_the_client_wide_cancel_as_well_as_the_per_call_cancel(
         self,
     ) -> None:
         section = (
@@ -380,6 +438,84 @@ class TestReadmeAndSkillsText:
         flat = " ".join(section.split())
         assert "TransportOptions.builder().cancellation_token(token)" in flat
         assert "does the same for every call of the client" in flat
+
+    def test_the_readme_cancellation_section_names_what_cancels_a_call_and_the_error_it_throws(
+        self,
+    ) -> None:
+        section = (
+            self._read("README.md")
+            .split("### Cancellation", 1)[1]
+            .split("\n### ", 1)[0]
+        )
+        flat = " ".join(section.split())
+        assert (
+            "Cancelling the asyncio task that awaits an operation aborts that request"
+            in flat
+        )
+        assert '`RuntimeError` ("The call was cancelled")' in flat
+
+    def test_the_cancellation_section_of_the_readme_says_how_to_cancel_one_call(
+        self,
+    ) -> None:
+        section = (
+            self._read("README.md")
+            .split("### Cancellation", 1)[1]
+            .split("\n### ", 1)[0]
+        )
+        flat = " ".join(section.split())
+        assert (
+            "Cancelling the asyncio task that awaits an operation aborts that request itself: "
+            "its socket is shut down and the connection dropped"
+        ) in flat
+
+    def test_the_skills_guide_says_how_to_cancel_a_call(self) -> None:
+        section = (
+            self._read("SKILLS.md")
+            .split("### Cancellation", 1)[1]
+            .split("\n### ", 1)[0]
+        )
+        flat = " ".join(section.split())
+        assert (
+            "Cancelling the asyncio task awaiting an operation aborts that request"
+            in flat
+        )
+        assert "cancels every call of the client" in flat
+
+    def test_the_readme_caveats_section_covers_decimal_precision_and_optional_and_nullable(
+        self,
+    ) -> None:
+        readme = self._read("README.md")
+        assert "\n## Caveats\n" in readme
+        assert "### Decimal precision" in readme
+        assert "### Optional and nullable" in readme
+
+    def test_the_readme_carries_its_sections_in_the_shared_order(self) -> None:
+        readme = self._read("README.md")
+        position = -1
+        for heading in (
+            "## Installation",
+            "## Usage",
+            "### Raw responses",
+            "### Timeouts",
+            "### Automatic retries",
+            "### Expired tokens",
+            "### Request id",
+            "### Cancellation",
+            "### Custom HTTP client",
+            "### Testing your code",
+            "### Build",
+            "### Test",
+            "## Caveats",
+            "### Schema constraints",
+            "## Not supported",
+            "### Webhooks and callbacks",
+            "### XML bodies and `nodeType`",
+            "### Link Objects",
+            "### Mutual TLS security schemes",
+        ):
+            next_position = readme.index("\n" + heading + "\n")
+            assert next_position > position, heading
+            position = next_position
 
     @pytest.mark.parametrize(
         "module,helper",
@@ -422,12 +558,15 @@ class TestReadmeAndSkillsText:
     ) -> None:
         readme = self._read("README.md")
         assert f"- Name: `{self._manifest_name()}`" in readme
-        assert f"pip install {self._manifest_name()}" in self._read("SKILLS.md")
+        assert f"- Name: `{self._manifest_name()}`\n" in readme
+        assert f"pip install {self._manifest_name()}\n" in self._read("SKILLS.md")
         assert "`TransportOptions.builder().proxy()` accepts only" in readme
         assert "dead code" not in readme
 
-    def test_readme_package_name_is_the_manifest_name(self) -> None:
-        assert f"- Name: `{self._manifest_name()}`\n" in self._read("README.md")
+    def test_the_install_command_in_the_skills_guide_uses_the_manifest_package_name(
+        self,
+    ) -> None:
+        assert f"pip install {self._manifest_name()}\n" in self._read("SKILLS.md")
 
     def test_the_readme_carries_an_api_information_section_with_the_spec_metadata(
         self,
@@ -450,11 +589,6 @@ class TestReadmeAndSkillsText:
         ):
             assert f"\n{target}:" in makefile
 
-    def test_the_install_command_in_the_skills_guide_uses_the_manifest_package_name(
-        self,
-    ) -> None:
-        assert f"pip install {self._manifest_name()}\n" in self._read("SKILLS.md")
-
     def test_the_readme_has_a_testing_your_code_section_that_names_the_interfaces_and_shows_a_fake(
         self,
     ) -> None:
@@ -466,7 +600,7 @@ class TestReadmeAndSkillsText:
         assert "ClientProtocol" in section
         assert "class Fake" in section
 
-    def test_readme_opens_with_installation_and_usage_that_link_the_skills(
+    def test_the_generated_readme_opens_with_an_installation_and_a_usage_section(
         self,
     ) -> None:
         readme = self._read("README.md")
@@ -491,7 +625,7 @@ class TestReadmeAndSkillsText:
         ):
             assert readme.index(heading) < not_supported
 
-    def test_the_readme_documents_the_behaviours_that_most_surprise_callers(
+    def test_the_readme_has_sections_for_optional_and_nullable_unknown_enum_values_response_headers_and_streaming(
         self,
     ) -> None:
         readme = self._read("README.md")
@@ -506,7 +640,10 @@ class TestReadmeAndSkillsText:
             "### Models",
             "### Logging",
             "### Versioning",
+            "### Optional and nullable",
             "### Unknown enum values and discriminators",
+            "### Response headers",
+            "### Streaming",
             "### Configuration and transport options",
         ):
             assert readme.index(heading) < not_supported
@@ -618,21 +755,6 @@ class TestReadmeAndSkillsText:
         )
         assert "`TransportOptions.proxy()`" not in readme
 
-    def test_the_skills_configuration_section_lists_its_transport_subsections_in_the_shared_order(
-        self,
-    ) -> None:
-        section = (
-            self._read("SKILLS.md").split("## Configuration", 1)[1].split("\n## ", 1)[0]
-        )
-        headings = [
-            "### Custom Transport Options",
-            "### Retries",
-            "### Custom HTTP client",
-            "### Cancellation",
-        ]
-        positions = [section.index(heading) for heading in headings]
-        assert positions == sorted(positions)
-
     def test_the_skills_guide_names_the_root_error_and_the_error_types_that_are_siblings_of_the_api_error(
         self,
     ) -> None:
@@ -666,9 +788,7 @@ class TestReadmeAndSkillsText:
         assert "The `Authenticator` abstract base class is the seam for tests" in skills
         assert "`Authenticator` protocol" not in skills
 
-    def test_the_error_handling_example_in_the_skills_guide_passes_real_arguments(
-        self,
-    ) -> None:
+    def test_the_error_handling_example_passes_real_arguments(self) -> None:
         skills = self._read("SKILLS.md")
         section = skills.split("## Error Handling", 1)[1].split("\n## ", 1)[0]
         block = section.split("```python file\n", 1)[1].split("```", 1)[0]
@@ -809,7 +929,7 @@ class TestOptionsPerCallSettings:
 
         return FindPetsByStatusOptions
 
-    def test_a_call_made_without_per_call_options_keeps_the_client_timeout_retry_limit_and_headers(
+    def test_a_call_without_per_call_options_keeps_the_client_timeout_retry_limit_and_headers(
         self,
     ) -> None:
         options = self._options()()
@@ -839,7 +959,7 @@ class TestOptionsPerCallSettings:
             self._options()(should_retry=max_retries)
 
     @pytest.mark.parametrize("timeout, max_retries", [(0, None), (None, -1)])
-    def test_an_invalid_per_call_timeout_retry_count_or_header_set_is_refused_with_an_argument_error(
+    def test_an_invalid_per_call_timeout_retry_count_or_header_set_raises_an_argument_error(
         self,
         timeout: Any,
         max_retries: Any,
@@ -851,11 +971,11 @@ class TestOptionsPerCallSettings:
         ):
             self._options()(omit_headers="X-Default")
 
-    def test_the_first_invalid_per_call_option_is_the_one_reported(self) -> None:
+    def test_the_first_invalid_call_option_is_the_one_reported(self) -> None:
         with pytest.raises(ValueError, match="Invalid timeout"):
             self._options()(timeout=0, max_retries=-1)
 
-    def test_a_header_map_given_to_an_option_is_copied_when_the_option_is_built(
+    def test_per_call_headers_are_a_read_only_copy_that_later_changes_to_the_callers_map_do_not_reach(
         self,
     ) -> None:
         source = {"X-A": "1"}
@@ -1755,6 +1875,21 @@ class TestEveryOperationTakesOptions:
     @pytest.mark.parametrize(
         "module,api,operation,options_name,call_settings_only", OPERATIONS
     )
+    def test_the_options_argument_of_an_operation_is_documented_in_its_generated_doc_comment(
+        self,
+        module: str,
+        api: str,
+        operation: str,
+        options_name: str,
+        call_settings_only: bool,
+    ) -> None:
+        method = getattr(getattr(importlib.import_module(module), api), operation)
+
+        assert ":param options:" in (method.__doc__ or "")
+
+    @pytest.mark.parametrize(
+        "module,api,operation,options_name,call_settings_only", OPERATIONS
+    )
     def test_has_no_per_call_authenticator_on_any_options_object(
         self,
         module: str,
@@ -1835,6 +1970,10 @@ class TestMetadataBehaviours:
         assert copied.additional_properties["k"] == "v"
         assert copied == metadata
 
+        copy_with = Metadata(additional_properties={"customField": "a"}).copy_with()
+        assert copy_with.additional_properties == {"customField": "a"}
+        assert copy_with == Metadata(additional_properties={"customField": "a"})
+
     def test_undeclared_keys_are_kept_as_additional_properties_on_every_nested_model_and_every_list_or_map_element(
         self,
     ) -> None:
@@ -1846,21 +1985,6 @@ class TestMetadataBehaviours:
         )
         assert entries is not None
         assert entries["k"].additional_properties == {"zone": "z1"}
-
-    def test_a_copy_clears_an_optional_field_only_when_null_is_passed_explicitly_else_keeps_it(
-        self,
-    ) -> None:
-        from petstore_client.models import Metadata
-
-        original = ObjectSerializer().deserialize(
-            '{"createdAt":"2024-01-01T00:00:00Z"}', Metadata
-        )
-        assert original is not None
-        kept = original.model_copy()
-        cleared = original.model_copy(update={"created_at": None})
-
-        assert kept.created_at == original.created_at
-        assert cleared.created_at is None
 
     def test_a_copy_can_set_or_clear_an_optional_field_and_the_original_model_keeps_its_value(
         self,
@@ -2123,7 +2247,7 @@ class TestSharedDocumentationAndManifest:
         assert "uniqueItems" in readme
         assert "### Cancellation" in readme
 
-    def test_generated_usage_notes_import_every_symbol_from_the_published_package(
+    def test_the_generated_usage_notes_import_only_from_the_published_package(
         self,
     ) -> None:
         readme = self._read("README.md")
@@ -2239,12 +2363,35 @@ class TestSharedReadmeAndManifestRules:
                 item == name or item.startswith(name + "_") for item in declared
             ), name
 
-    def test_the_license_name_and_its_url_in_the_manifest_come_from_the_same_license_choice(
+    def test_the_license_name_and_url_in_the_package_manifest_come_from_one_license_choice(
         self,
     ) -> None:
         license_id = str(self._manifest()["project"]["license"])
         readme = self._read("README.md")
         assert f"https://spdx.org/licenses/{license_id}.html" in readme
+
+    def test_the_readme_lists_the_license_in_the_package_section(self) -> None:
+        license_id = str(self._manifest()["project"]["license"])
+        readme = self._read("README.md")
+        section = self._section(readme, "\n### Package\n")
+        license_line = next(
+            line for line in section.splitlines() if line.startswith("- License: ")
+        )
+        assert license_id in license_line
+
+    def test_the_readme_lists_the_unsupported_features_by_heading(self) -> None:
+        readme = self._read("README.md")
+        assert "## Not supported" in readme
+        assert "### Webhooks and callbacks" in readme
+        assert "### Link Objects" in readme
+
+    def test_the_dependency_audit_section_of_the_readme_agrees_with_the_makefile(
+        self,
+    ) -> None:
+        makefile = self._read("Makefile")
+        section = self._section(self._read("README.md"), "\n### Dependency audit\n")
+        assert re.search(r"^audit:", makefile, re.M) is not None
+        assert "```bash\nmake audit\n```" in section
 
     def test_the_makefile_carries_a_dependency_audit_target(self) -> None:
         makefile = self._read("Makefile")
@@ -2326,7 +2473,7 @@ class TestSharedReadmeAndManifestRules:
             assert key not in tools["ruff"]["lint"]
             assert key not in tools["mypy"]
 
-    def test_the_hand_written_spec_directory_is_compiled_run_and_linted_by_the_projects_own_build(
+    def test_the_projects_own_build_compiles_runs_and_lints_the_hand_written_spec_directory(
         self,
     ) -> None:
         assert os.path.isdir("spec")
@@ -2364,14 +2511,10 @@ class TestSharedReadmeAndManifestRules:
         assert "max_retries(n)" in readme
         assert "requests are never retried" not in readme
 
-    def test_the_readme_makes_no_claim_about_how_other_sdks_handle_a_discriminator_with_no_match(
-        self,
-    ) -> None:
-        section = self._section(
-            self._read("README.md"), "### Unknown enum values and discriminators"
-        ).lower()
-        assert "other sdk" not in section
-        assert "other language" not in section
+    def test_the_readme_makes_no_claim_about_how_other_sdks_behave(self) -> None:
+        readme = self._read("README.md").lower()
+        assert "other sdk" not in readme
+        assert "other language" not in readme
 
     def test_the_readme_names_the_request_context_that_errors_carry(self) -> None:
         section = self._section(self._read("README.md"), "### Errors")
@@ -2415,6 +2558,36 @@ class TestSharedSkillsGuideHarmonised:
         ) as handle:
             return handle.read()
 
+    def test_the_skills_guide_documents_the_credential_of_each_security_scheme(
+        self,
+    ) -> None:
+        section = self._section(
+            self._read_skills(), "\n### Credentials per security scheme\n"
+        )
+        for name in [
+            "pet_store_basic",
+            "admin_basic",
+            "archive_digest",
+            "pet_store_bearer",
+            "service_token",
+            "api_key_header",
+            "internal_api_key",
+            "api_key_query",
+            "session_cookie",
+            "api_key",
+            "machine_auth",
+            "legacy_auth",
+            "user_auth",
+            "browser_auth",
+            "device_auth",
+            "adoption_auth",
+            "pkce_auth",
+            "adoption_client_auth",
+            "sso_auth",
+            "partner_auth",
+        ]:
+            assert f"`{name}`" in section
+
     @staticmethod
     def _section(text: str, heading: str) -> str:
         start = text.index(heading)
@@ -2444,16 +2617,14 @@ class TestSharedSkillsGuideHarmonised:
         positions = [section.index(heading) for heading in headings]
         assert positions == sorted(positions)
 
-    def test_the_skills_servers_section_documents_every_server_of_the_spec(
-        self,
-    ) -> None:
+    def test_the_skills_guide_documents_every_generated_server(self) -> None:
         from petstore_client.servers import ALL
 
         section = self._section(self._read_skills(), "\n## Servers\n")
         for index in range(len(ALL)):
             assert f"SERVER_{index}" in section
 
-    def test_the_skills_binary_section_types_multipart_file_parameters_as_the_body_source(
+    def test_the_skills_guide_types_multipart_file_parameters_as_the_body_source(
         self,
     ) -> None:
         section = self._section(self._read_skills(), "\n## Binary / File Uploads\n")

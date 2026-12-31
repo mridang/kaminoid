@@ -52,19 +52,6 @@ describe 'Client' do
     server&.close
   end
 
-  it 'a bearer authenticator refuses an empty token' do
-    # bearer-no-empty-token-guard: an empty/whitespace token would emit a
-    # bare "Authorization: Bearer " header, sending the request
-    # unauthenticated, so the constructor must reject it.
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', '')
-    }).must_raise ArgumentError
-
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', '   ')
-    }).must_raise ArgumentError
-  end
-
   it 'an API key in header mode rejects CRLF and non-ASCII characters' do
     # RFC 7230 section 3.2.6: a header value must not carry CR or LF, or the
     # key would inject a second header.
@@ -188,14 +175,12 @@ describe 'Client' do
     client.instance_variables.map { |name| client.instance_variable_get(name) }.grep(Petstore::Client::Api::BaseApi)
   end
 
-  it 'takes one optional keyword credential per security scheme named after it' do
+  it 'each security scheme credential is optional and is passed only by its name' do
     keywords = Petstore::Client::Petstore.instance_method(:initialize).parameters
                                                   .filter_map { |kind, name| name if kind == :key }
 
     _(keywords).must_equal %i[pet_store_basic admin_basic archive_digest pet_store_bearer service_token api_key_header internal_api_key api_key_query session_cookie api_key machine_auth legacy_auth user_auth browser_auth device_auth adoption_auth pkce_auth adoption_client_auth sso_auth partner_auth call_hook default_query_params clock]
-  end
 
-  it 'each security scheme credential is optional and is passed only by its name' do
     parameters = Petstore::Client::Petstore.instance_method(:initialize).parameters
 
     _(parameters).must_include %i[key pet_store_basic]
@@ -218,6 +203,23 @@ describe 'Client' do
     _(parameters).must_include %i[key adoption_client_auth]
     _(parameters).must_include %i[key sso_auth]
     _(parameters).must_include %i[key partner_auth]
+  end
+
+  it 'a client constructor takes the credential of each scheme' do
+    server, seen = request_server(json_reply(200, '{}'))
+    keywords = Petstore::Client::Petstore.instance_method(:initialize).parameters.filter_map { |kind, name| name if kind == :key }
+    credentials = (keywords - %i[call_hook default_query_params clock]).to_h do |name|
+      [name, Petstore::Client::Auth::BearerAuthenticator.new(server.url(''), "token-#{name}")]
+    end
+    client = Petstore::Client::Petstore.new(nil, nil, **credentials)
+
+    stored = api_groups_of(client).map { |api| api.instance_variable_get(:@scheme_authenticators).values }.reject(&:empty?)
+    _(stored).wont_be_empty
+    _(stored.uniq).must_equal [credentials.values]
+    _(client.request('GET', '/things').status_code).must_equal 200
+    _(seen.length).must_equal 1
+  ensure
+    server&.close
   end
 
   it 'a cancel signal set on the client or on a call cancels the same in flight request' do
@@ -268,11 +270,15 @@ describe 'Client' do
     _(stored.first['petStoreBasic']).must_be_same_as credential
   end
 
-  it 'a credential keyed to a scheme the API does not declare is refused when the client is built' do
-    credential = Petstore::Client::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
-    constructor = :new
+  describe 'language specifics' do
+    # Limit: keyword arguments are resolved at run time, so an undeclared scheme
+    # name can reach the constructor in Ruby; in statically typed languages it is a compile error.
+    it 'a credential keyed to a scheme the API does not declare is refused when the client is built' do
+      credential = Petstore::Client::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
+      constructor = :new
 
-    _ { Petstore::Client::Petstore.public_send(constructor, nil, nil, undeclared_scheme: credential) }.must_raise ArgumentError
+      _ { Petstore::Client::Petstore.public_send(constructor, nil, nil, undeclared_scheme: credential) }.must_raise ArgumentError
+    end
   end
 
   it 'a credential that sends HTTP requests uses the clients transport' do
@@ -349,7 +355,7 @@ describe 'Client' do
     server&.close
   end
 
-  it 'a request after close fails with the closed client error and never reaches the transport' do
+  it 'a request after close fails with the closed client error and is never sent' do
     reached = []
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.get('/ping') do
@@ -1039,9 +1045,6 @@ describe 'Client' do
     source = File.read(Dir.glob(File.join(signature_dir, '**', 'tasks_api.rbs')).fetch(0))
     _(interface_methods(source, '_TasksApiInterface'))
       .must_equal Petstore::Client::Api::TasksApi.public_instance_methods(false).map(&:to_s).sort
-  end
-
-  it 'the Sorbet definitions declare exactly the public operations of every group class' do
     rbi_dir = File.expand_path('../rbi', File.dirname(__FILE__))
     source = File.read(Dir.glob(File.join(rbi_dir, '**', 'adoptions_api.rbi')).fetch(0))
     _(sorbet_methods(source, 'AdoptionsApi'))

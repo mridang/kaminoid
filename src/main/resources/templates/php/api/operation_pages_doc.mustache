@@ -32,6 +32,7 @@
      * The page after each one is the URL in its `{{vendorExtensions.op.pagination.nextUrlProperty}}` property,
      * followed only within the origin of the client.
 {{/vendorExtensions.phpView.pagedBody}}
+{{>api/operation_doc_route}}
      *
 {{#pathParams}}
      * @param {{{vendorExtensions.phpDocType}}} ${{paramName}}{{#vendorExtensions.phpView.pagedDescriptions}} {{{.}}}{{/vendorExtensions.phpView.pagedDescriptions}}

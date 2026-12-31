@@ -43,7 +43,7 @@ test('a oneOf value with a wet food payload decodes to its wet food variant', fu
     expect($instance->foodType)->toBe('wet');
 });
 
-test('a one Of wrappers typed accessor returns the held variant and nothing for the other', function (): void {
+test('a one of wrappers typed accessor returns the held variant and nothing for the other', function (): void {
     $dry = new DryFood(weightKg: 2.5);
     $food = PetFood::fromDryFood($dry);
 
@@ -52,6 +52,10 @@ test('a one Of wrappers typed accessor returns the held variant and nothing for 
     expect($food->isWetFood())->toBeFalse();
     expect($food->asDryFood())->toBe($dry);
     expect($food->asWetFood())->toBeNull();
+    $wet = PetFood::build(['foodType' => 'wet', 'volumeMl' => 400]);
+
+    expect($wet->asDryFood())->toBeNull();
+    expect($wet->asWetFood())->toBeInstanceOf(WetFood::class);
 });
 
 test('a typed union factory accepts its own variant and refuses another type', function (): void {
@@ -71,7 +75,7 @@ test('a union given a value outside its variants is refused', function (): void 
     ))->toThrow(SerializationException::class);
 });
 
-test('the accessor of a value type variant that is not held is null rather than zero', function (): void {
+test('the accessor of a value type variant not held is empty rather than zero', function (): void {
     $measure = \PetstoreClient\Models\DefaultsMeasure::fromString('tall');
 
     expect($measure->asInt())->toBeNull();
@@ -197,7 +201,8 @@ test('an anyOf value survives a serialize and deserialize round trip', function 
     expect($serialized)->not->toBeEmpty();
 });
 
-test('an any Of value that matched two variants equals the value a factory builds from it', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('an anyOf value decoded from data that matches two variants equals the value a factory builds from it', function (): void {
     $data = [
         'drugName' => 'Amoxicillin',
         'dosage' => '250mg',
@@ -206,6 +211,16 @@ test('an any Of value that matched two variants equals the value a factory build
     ];
     $decoded = ObjectSerializer::deserialize((string) json_encode($data), PetTreatment::class);
     expect($decoded == PetTreatment::build($data))->toBeTrue();
+});
+
+test('an any of keeps every variant that decodes even when no key matches', function (): void {
+    $value = ObjectSerializer::deserialize('{"unrelated":1}', \PetstoreClient\Models\Model2faSettingsValueValue::class);
+    \assert($value instanceof \PetstoreClient\Models\Model2faSettingsValueValue);
+
+    $matched = $value->getMatchedInstances();
+    expect($matched)->toHaveCount(2);
+    expect($matched[0])->toBeInstanceOf(\PetstoreClient\Models\Note::class);
+    expect($matched[1])->toBeInstanceOf(\PetstoreClient\Models\Tagged::class);
 });
 
 test('an anyOf payload that matches no variant is refused', function (): void {
@@ -229,7 +244,7 @@ test('a oneof with no discriminator decodes as the first declared variant that c
     ['{"other":1}', null],
 ]);
 
-test('a base64 string or an empty array is refused by a union with no byte variant', function (string $json): void {
+test('a union without a byte variant refuses base64 text and an empty array', function (string $json): void {
     expect(fn (): mixed => ObjectSerializer::deserialize($json, SlotChoice::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
     expect(fn (): mixed => ObjectSerializer::deserialize($json, PetTreatment::class))
@@ -309,6 +324,8 @@ test('an anyOf value is written with its variants and their properties in declar
     expect($instances[0])->toBeInstanceOf(Surgery::class);
     expect($instances[1])->toBeInstanceOf(Medication::class);
     expect($result->getActualInstance())->toBe($instances[0]);
+    $json = '{"drugName":"a","dosage":"d","procedureName":"p","durationMinutes":5}';
+    expect(ObjectSerializer::serialize(ObjectSerializer::deserialize($json, PetTreatment::class)))->toBe($json);
 });
 
 test('a shared property keeps the value of the later declared variant emitted once', function (): void {
@@ -473,6 +490,11 @@ test('a byte variant of a oneOf round trips through base64 text', function (): v
     /** @var SetPetAvatarThumbnailRequest $restored */
     $restored = ObjectSerializer::deserialize($json, SetPetAvatarThumbnailRequest::class);
     expect($restored->getActualInstance())->toBe($raw);
+
+    // The byte helpers encode to a base64 string and decode back to the same bytes.
+    $wire = ObjectSerializer::encodeBase64Param($raw);
+    expect(is_string($wire))->toBeTrue();
+    expect(ObjectSerializer::decodeByteOneOfScalar($wire))->toBe($raw);
 });
 
 test('an array of byte variant of a oneOf round trips through base64 text', function (): void {
@@ -494,6 +516,33 @@ test('an array of byte variant of a oneOf round trips through base64 text', func
     expect($instance)->toBeInstanceOf(\Ds\Vector::class);
     assert($instance instanceof \Ds\Vector);
     expect($instance->toArray())->toBe([$first, $second]);
+});
+
+// PHP has no hash code: "hash equally" is checked as equal values with the same wire JSON.
+test('two unions of bytes decoded from the same json are equal and hash equally', function (): void {
+    $first = ObjectSerializer::deserialize('"AQID"', SetPetAvatarThumbnailRequest::class);
+    $second = ObjectSerializer::deserialize('"AQID"', SetPetAvatarThumbnailRequest::class);
+    \assert($first instanceof SetPetAvatarThumbnailRequest);
+    \assert($second instanceof SetPetAvatarThumbnailRequest);
+
+    expect($first)->not->toBe($second);
+    expect($first)->toEqual($second);
+    expect($first->hash())->toEqual($second->hash());
+    expect(new \Ds\Set([$first, $second]))->toHaveCount(1);
+    expect(ObjectSerializer::serialize($first))->toBe(ObjectSerializer::serialize($second));
+});
+
+test('two unions of a list of bytes decoded from the same json are equal and hash equally', function (): void {
+    $first = ObjectSerializer::deserialize('["AQI=","AwQ="]', SetPetAvatarThumbnailRequest::class);
+    $second = ObjectSerializer::deserialize('["AQI=","AwQ="]', SetPetAvatarThumbnailRequest::class);
+    \assert($first instanceof SetPetAvatarThumbnailRequest);
+    \assert($second instanceof SetPetAvatarThumbnailRequest);
+
+    expect($first)->not->toBe($second);
+    expect($first)->toEqual($second);
+    expect($first->hash())->toEqual($second->hash());
+    expect(new \Ds\Set([$first, $second]))->toHaveCount(1);
+    expect(ObjectSerializer::serialize($first))->toBe(ObjectSerializer::serialize($second));
 });
 
 test('treatment Record tries variants in declaration order', function (): void {
@@ -548,13 +597,6 @@ test('building a union wrapper from a value never validates it or throws even fo
     }
 });
 
-test('a union wrappers typed accessor returns the variant it holds and nothing for the others', function (): void {
-    $food = PetFood::build(['foodType' => 'wet', 'volumeMl' => 400]);
-
-    expect($food->asDryFood())->toBeNull();
-    expect($food->asWetFood())->toBeInstanceOf(WetFood::class);
-});
-
 test('a one Of without a discriminator decodes each JSON shape to the variant that describes it', function (): void {
     /** @var SetPetAvatarThumbnailRequest $byString */
     $byString = ObjectSerializer::deserialize('"AQIDBA=="', SetPetAvatarThumbnailRequest::class);
@@ -565,7 +607,7 @@ test('a one Of without a discriminator decodes each JSON shape to the variant th
     expect($byArray->getActualInstance())->toBeInstanceOf(\Ds\Vector::class);
 });
 
-test('a union wrapper built with no variant holds no instance so every is accessor is false', function (): void {
+test('a union wrapper built with no variant answers false for every variant check', function (): void {
     $nullVariant = null;
 
     foreach ([new PetFood(), new PetFood($nullVariant)] as $food) {
@@ -586,7 +628,7 @@ test('a discriminator value set on a subtype is written as given not replaced by
     expect($decoded['foodType'] ?? null)->toBe('custom');
 });
 
-test('a payload that breaks a variants schema is not accepted as that variant and fails', function (): void {
+test('a payload breaking a variant schema is refused as that variant', function (): void {
     foreach ([['foodType' => 'dry'], ['foodType' => 'dry', 'weightKg' => 'heavy']] as $data) {
         expect(fn () => PetFood::build($data))->toThrow(\Exception::class);
     }
@@ -905,7 +947,7 @@ test('writing a union that holds none of its variants is refused naming the unio
 ]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a union that holds no instance is refused when it is serialized with an error naming the union', function (object $union, string $name): void {
+test('a union with no instance is refused when serialized with an error naming it', function (object $union, string $name): void {
     expect(fn (): string => ObjectSerializer::serialize($union))
         ->toThrow(SerializationException::class, $name . ' holds a value that is not one of its variants');
 })->with([
@@ -913,7 +955,7 @@ test('a union that holds no instance is refused when it is serialized with an er
     'any of' => [new \PetstoreClient\Models\ReadingLevel(), 'ReadingLevel'],
 ]);
 
-test('a union prints the value it holds rather than its type name', function (): void {
+test('a union prints the value it holds', function (): void {
     $reading = new \PetstoreClient\Models\Reading(level: \PetstoreClient\Models\ReadingLevel::fromInt(5));
 
     expect((string) $reading)->toContain('level=ReadingLevel(5)');
@@ -939,8 +981,17 @@ test('a binary value or a list of binary values is written as a list of base64 t
     expect($json)->not->toContain('[1,2,3,4]');
 });
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a union wrapper serializes to the bare variant payload and reading it back restores the value', function (): void {
+test('a union wrapper written to JSON and read back holds the same variant', function (): void {
+    $food = PetFood::build(['foodType' => 'wet', 'volumeMl' => 400]);
+
+    $readBack = ObjectSerializer::deserialize(ObjectSerializer::serialize($food), PetFood::class);
+
+    expect($readBack)->toBeInstanceOf(PetFood::class);
+    assert($readBack instanceof PetFood);
+    expect($readBack->getActualInstance())->toBeInstanceOf(WetFood::class);
+});
+
+test('a union wrapper serializes to its bare variant payload and reads back the value', function (): void {
     $medication = new \PetstoreClient\Models\Medication('Amoxicillin', dosage: '500mg', notes: 'from-medication');
     $treatment = \PetstoreClient\Models\PetTreatment::fromMedication($medication);
 

@@ -193,7 +193,7 @@ func TestComposedSchema_AOneofWithNoDiscriminatorDecodesAsTheFirstDeclaredVarian
 	}
 }
 
-func TestComposedSchema_ABase64StringOrAnEmptyArrayIsRefusedByAUnionWithNoByteVariant(t *testing.T) {
+func TestComposedSchema_AUnionWithoutAByteVariantRefusesBase64TextAndAnEmptyArray(t *testing.T) {
 	t.Parallel()
 	for _, payload := range []string{`"YWJj"`, `[]`} {
 		var choice models.SlotChoice
@@ -390,7 +390,7 @@ func TestComposedSchema_ASingleVariantAnyOfIsItsOwnActualAndMatchedInstance(t *t
 	}
 }
 
-func TestComposedSchema_AnAnyofValueWithAMedicationPayloadDecodesToItsMedicationVariant(t *testing.T) {
+func TestComposedSchema_AnAnyOfValueWithAMedicationPayloadDecodesToItsMedicationVariant(t *testing.T) {
 	t.Parallel()
 	// Single-variant payload: only the Medication variant validates, so only
 	// it is retained and no other variant is kept.
@@ -411,6 +411,23 @@ func TestComposedSchema_AnAnyofValueWithAMedicationPayloadDecodesToItsMedication
 	}
 	if n := len(treatment.MatchedInstances()); n != 1 {
 		t.Errorf("expected exactly one matched variant for a medication-only payload, got %d", n)
+	}
+}
+
+func TestComposedSchema_AnAnyOfValueIsWrittenWithItsVariantsAndTheirPropertiesInDeclarationOrder(t *testing.T) {
+	t.Parallel()
+	jsonData := []byte(`{"drugName":"a","dosage":"d","procedureName":"p","durationMinutes":5}`)
+
+	var treatment models.PetTreatment
+	if err := json.Unmarshal(jsonData, &treatment); err != nil {
+		t.Fatalf("failed to deserialize PetTreatment: %v", err)
+	}
+	out, err := json.Marshal(treatment)
+	if err != nil {
+		t.Fatalf("failed to serialize PetTreatment: %v", err)
+	}
+	if string(out) != string(jsonData) {
+		t.Errorf("expected %s, got %s", jsonData, out)
 	}
 }
 
@@ -681,6 +698,11 @@ func TestComposedSchema_AnAnyOfPayloadThatMatchesNoVariantIsRefused(t *testing.T
 	if err == nil {
 		t.Fatalf("expected error for anyOf payload matching no variant, got nil")
 	}
+
+	var shelves models.AuditShelvesResponse
+	if err := json.Unmarshal([]byte(`1`), &shelves); err == nil || err.Error() != "data does not match any oneOf schemas for AuditShelvesResponse" {
+		t.Errorf("expected the no match report, got %v", err)
+	}
 }
 
 func TestComposedSchema_AnAnyOfValueSurvivesASerializeAndDeserializeRoundTrip(t *testing.T) {
@@ -885,10 +907,21 @@ func TestComposedSchema_AOneOfWrappersTypedAccessorReturnsTheHeldVariantAndNothi
 	if got, ok := union.AsByteSliceSlice(); ok || got != nil {
 		t.Errorf("expected nothing for the other variant, got %v (ok=%v)", got, ok)
 	}
+
+	var food models.PetFood
+	if err := json.Unmarshal([]byte(`{"foodType":"wet","volumeMl":250}`), &food); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := food.AsDryFood(); ok {
+		t.Error("expected no dry food variant for a wet food union")
+	}
+	if _, ok := food.AsWetFood(); !ok {
+		t.Error("expected the wet food variant")
+	}
 }
 
 // An anyOf value decoded from a payload that matches two variants equals the value a factory builds from the same two variants.
-func TestComposedSchema_AnAnyOfValueThatMatchedTwoVariantsEqualsTheValueAFactoryBuildsFromThem(t *testing.T) {
+func TestComposedSchema_AnAnyOfValueDecodedFromDataThatMatchesTwoVariantsEqualsTheValueAFactoryBuildsFromIt(t *testing.T) {
 	t.Parallel()
 	var decoded models.PetTreatment
 	if err := json.Unmarshal([]byte(`{"drugName":"Amoxicillin","procedureName":"Neuter"}`), &decoded); err != nil {
@@ -950,7 +983,7 @@ func TestComposedSchema_AFactoryWrapsItsVariantAndOnlyItsIsAccessorAnswersTrue(t
 	}
 }
 
-func TestComposedSchema_AUnionPrintsTheValueItHoldsRatherThanItsTypeName(t *testing.T) {
+func TestComposedSchema_AUnionPrintsTheValueItHolds(t *testing.T) {
 	t.Parallel()
 	level := models.NewReadingLevelFromString("novice")
 	if got := level.String(); got != `"novice"` {
@@ -983,7 +1016,7 @@ func TestComposedSchema_EachVariantOfAUnionHasATypedConstructorOrFactoryAndAType
 }
 
 // The accessor of a value type variant that is not held reports false, not a zero that looks held.
-func TestComposedSchema_TheAccessorOfAValueTypeVariantThatIsNotHeldReportsFalseNotAZeroThatLooksHeld(t *testing.T) {
+func TestComposedSchema_TheAccessorOfAValueTypeVariantNotHeldIsEmptyRatherThanZero(t *testing.T) {
 	t.Parallel()
 	level := models.NewReadingLevelFromString("advanced")
 	if _, ok := level.AsInt64(); ok {
@@ -1035,20 +1068,6 @@ func TestComposedSchema_BuildingAUnionWrapperFromAValueNeverValidatesItOrThrowsE
 	}
 }
 
-func TestComposedSchema_AUnionWrappersTypedAccessorReturnsTheVariantItHoldsAndNothingForTheOthers(t *testing.T) {
-	t.Parallel()
-	var union models.PetFood
-	if err := json.Unmarshal([]byte(`{"foodType":"wet","volumeMl":250}`), &union); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if _, ok := union.AsDryFood(); ok {
-		t.Error("expected no dry food variant for a wet food union")
-	}
-	if _, ok := union.AsWetFood(); !ok {
-		t.Error("expected the wet food variant")
-	}
-}
-
 func TestComposedSchema_AOneOfWithoutADiscriminatorDecodesEachJSONShapeToTheVariantThatDescribesIt(t *testing.T) {
 	t.Parallel()
 	var byString models.SetPetAvatarThumbnailRequest
@@ -1067,7 +1086,7 @@ func TestComposedSchema_AOneOfWithoutADiscriminatorDecodesEachJSONShapeToTheVari
 	}
 }
 
-func TestComposedSchema_AUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsAccessorIsFalse(t *testing.T) {
+func TestComposedSchema_AUnionWrapperBuiltWithNoVariantAnswersFalseForEveryVariantCheck(t *testing.T) {
 	t.Parallel()
 	for name, union := range map[string]models.PetFood{"zero value": {}, "nil variant": models.NewPetFood(nil)} {
 		if union.IsDryFood() || union.IsWetFood() {
@@ -1125,7 +1144,7 @@ func TestComposedSchema_ADiscriminatorValueThatIsNotAListedMappingNameRaisesACle
 }
 
 // A payload that does not satisfy a variant's schema is not accepted as that variant, and the decode fails.
-func TestComposedSchema_APayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails(t *testing.T) {
+func TestComposedSchema_APayloadBreakingAVariantSchemaIsRefusedAsThatVariant(t *testing.T) {
 	t.Parallel()
 	for _, payload := range []string{`{"foodType":"dry"}`, `{"foodType":"dry","weightKg":"heavy"}`} {
 		var food models.PetFood
@@ -1191,7 +1210,7 @@ func TestComposedSchema_TwoUnionsOfAListOfBytesDecodedFromTheSameJSONAreEqualAnd
 	}
 }
 
-func TestComposedSchema_AUnionWrapperSerializesToTheBareVariantPayloadAndReadingItBackRestoresTheValue(t *testing.T) {
+func TestComposedSchema_AUnionWrapperSerializesToItsBareVariantPayloadAndReadsBackTheValue(t *testing.T) {
 	t.Parallel()
 	dosage := "500mg"
 	wrapper := models.NewPetTreatment(models.Medication{DrugName: "Amoxicillin", Dosage: &dosage})

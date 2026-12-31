@@ -55,6 +55,9 @@ internal enum ValueSerializer {
         guard let value = value else {
             return serializeNil(location: location)
         }
+        if let failure = nonFiniteNumber(value) {
+            return ObjectParameter(fields: [], failure: failure)
+        }
 
         if let items = toStringArray(value) {
             return serializeArray(items, location: location, collectionFormat: collectionFormat)
@@ -162,7 +165,7 @@ internal enum ValueSerializer {
             }
             return part
         }
-        if let failure = nestedItem(value, of: name) {
+        if let failure = nestedItem(value, of: name) ?? nonFiniteNumber(value) {
             throw failure
         }
         if let items = toStringArray(value) {
@@ -547,7 +550,7 @@ internal enum ValueSerializer {
         explode: Bool
     ) -> Any? {
         let value = calendarDateValue(value, schemaType: schemaType)
-        if let failure = nestedItem(value, of: paramName) {
+        if let failure = nestedItem(value, of: paramName) ?? nonFiniteNumber(value) {
             return ObjectParameter(fields: [], failure: failure)
         }
         if style.isEmpty {
@@ -761,7 +764,7 @@ internal enum ValueSerializer {
     }
 
     /// The text of a header, path or cookie parameter: its serialized value, or the
-    /// failure of one that holds a nested object or list.
+    /// failure of one that holds a nested object or list or a number that is not finite.
     static func headerValue(_ value: Any?) throws -> String {
         if let object = value as? ObjectParameter {
             if let failure = object.failure {
@@ -851,6 +854,9 @@ internal enum ValueSerializer {
         if value is [Any] || value is [String: Any] || objectFields(value, of: paramName) != nil {
             throw nestedParameterValue(paramName, key)
         }
+        if let failure = nonFiniteNumber(value) {
+            throw failure
+        }
         return (key: "\(paramName)[\(key)]", value: ObjectSerializer.stringify(value))
     }
 
@@ -873,6 +879,31 @@ internal enum ValueSerializer {
             }
         }
         return nil
+    }
+
+    /// The error of a number that is NaN or infinite, alone or as an item of a list or a map, or nil when the value
+    /// holds none. Such a number has no JSON form, so no parameter and no form field writes it.
+    static func nonFiniteNumber(_ value: Any?) -> SerializationException? {
+        switch value {
+        case let number as Double:
+            return number.isFinite ? nil : nonFinite("\(number)")
+        case let number as Float:
+            return number.isFinite ? nil : nonFinite("\(number)")
+        case let wrapped as AnyCodable:
+            return nonFiniteNumber(wrapped.value)
+        case let set as Set<AnyHashable>:
+            return set.lazy.compactMap { nonFiniteNumber($0.base) }.first
+        case let list as [Any?]:
+            return list.lazy.compactMap { nonFiniteNumber($0) }.first
+        case let map as [String: Any?]:
+            return map.values.lazy.compactMap { nonFiniteNumber($0) }.first
+        default:
+            return nil
+        }
+    }
+
+    private static func nonFinite(_ text: String) -> SerializationException {
+        return SerializationException(message: "'\(text)' is not representable as a finite JSON number")
     }
 
     /// Whether an item of a list parameter is written as a JSON object or a JSON list.

@@ -141,18 +141,6 @@ defmodule PetstoreClient.ValueSerializerTest do
              ) == "a\tb\tc"
     end
 
-    test "array joins with pipe for pipes" do
-      assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :query, "array",
-               collection_format: :pipes
-             ) == "a|b|c"
-    end
-
-    test "array returns list for multi" do
-      assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :query, "array",
-               collection_format: :multi
-             ) == ["a", "b", "c"]
-    end
-
     test "array joins with comma for csv" do
       assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :query, "array",
                collection_format: :csv
@@ -210,6 +198,10 @@ defmodule PetstoreClient.ValueSerializerTest do
 
   describe "array joins in the query" do
     test "an array joins with pipe for pipes" do
+      assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :query, "array",
+               collection_format: :pipes
+             ) == "a|b|c"
+
       assert PetstoreClient.ValueSerializer.serialize(["blue", "black"], :query, "array",
                collection_format: :pipes
              ) == "blue|black"
@@ -219,9 +211,26 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert PetstoreClient.ValueSerializer.serialize(["S", "M"], :query, "array",
                collection_format: :ssv
              ) == "S M"
+
+      styled =
+        PetstoreClient.ValueSerializer.serialize_styled(
+          "color",
+          ["blue", "black"],
+          :query,
+          "array",
+          nil,
+          "spaceDelimited",
+          false
+        )
+
+      assert styled == "blue black"
     end
 
     test "an array returns a list for multi" do
+      assert PetstoreClient.ValueSerializer.serialize(["a", "b", "c"], :query, "array",
+               collection_format: :multi
+             ) == ["a", "b", "c"]
+
       assert PetstoreClient.ValueSerializer.serialize(["blue", "black"], :query, "array",
                collection_format: :multi
              ) == ["blue", "black"]
@@ -231,10 +240,6 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert PetstoreClient.ValueSerializer.serialize([:blue, :black], :query, "array",
                collection_format: :multi
              ) == ["blue", "black"]
-    end
-
-    test "a query parameter whose value is empty or unset produces no query entry at all" do
-      assert PetstoreClient.ValueSerializer.serialize(nil, :query, "array") == nil
     end
   end
 
@@ -310,21 +315,6 @@ defmodule PetstoreClient.ValueSerializerTest do
         )
 
       assert result == ";color=blue"
-    end
-
-    test "matrix array with explode false joins with comma" do
-      result =
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "color",
-          ["blue", "black"],
-          :path,
-          "array",
-          nil,
-          "matrix",
-          false
-        )
-
-      assert result == ";color=blue,black"
     end
 
     test "matrix array with explode true repeats name" do
@@ -417,21 +407,6 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert result == ""
     end
 
-    test "space Delimited array joins with space" do
-      result =
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "color",
-          ["blue", "black"],
-          :query,
-          "array",
-          nil,
-          "spaceDelimited",
-          false
-        )
-
-      assert result == "blue black"
-    end
-
     test "space Delimited array with explode true returns list" do
       result =
         PetstoreClient.ValueSerializer.serialize_styled(
@@ -505,21 +480,6 @@ defmodule PetstoreClient.ValueSerializerTest do
         )
 
       assert result == "blue,black"
-    end
-
-    test "form array with explode true returns list" do
-      result =
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "color",
-          ["blue", "black"],
-          :query,
-          "array",
-          nil,
-          "form",
-          true
-        )
-
-      assert result == ["blue", "black"]
     end
 
     test "form scalar with explode true returns string not list" do
@@ -797,11 +757,31 @@ defmodule PetstoreClient.ValueSerializerTest do
                "matrix",
                false
              ) == ";color=red,green"
+
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "color",
+               ["blue", "black"],
+               :path,
+               "array",
+               nil,
+               "matrix",
+               false
+             ) == ";color=blue,black"
     end
 
     test "a form array with explode true returns a list" do
       assert PetstoreClient.ValueSerializer.serialize_styled(
                "colors",
+               ["blue", "black"],
+               :query,
+               "array",
+               nil,
+               "form",
+               true
+             ) == ["blue", "black"]
+
+      assert PetstoreClient.ValueSerializer.serialize_styled(
+               "color",
                ["blue", "black"],
                :query,
                "array",
@@ -1081,13 +1061,13 @@ defmodule PetstoreClient.ValueSerializerTest do
   end
 
   describe "format:date parameter given a date-time" do
-    test "a cookie parameter carrying a JSON model is fully percent encoded colons and dots included" do
+    test "a cookie parameter carrying a json model is fully percent encoded colons and dots included" do
       result = PetstoreClient.ValueSerializer.encode_content_cookie(~s({"a":1.5}))
 
       assert result == "%7B%22a%22%3A1%2E5%7D"
     end
 
-    test "a date time given for a date format parameter is written as its calendar date only" do
+    test "a date time for a date format parameter is written as its calendar date" do
       assert PetstoreClient.ValueSerializer.serialize(~U[2024-01-02 23:30:00Z], :query, "date") ==
                "2024-01-02"
 
@@ -1272,6 +1252,10 @@ defmodule PetstoreClient.ValueSerializerTest do
     test "unicode encoded as UTF-8 percent" do
       assert PetstoreClient.ValueSerializer.serialize("日本", :path, "string") ==
                "%E6%97%A5%E6%9C%AC"
+    end
+
+    test "a request url holding non ascii text is percent encoded on the wire" do
+      assert PetstoreClient.ValueSerializer.serialize("café", :path, "string") == "caf%C3%A9"
     end
 
     test "an empty string path value is kept as an empty string" do
@@ -1712,7 +1696,7 @@ defmodule PetstoreClient.ValueSerializerTest do
     end
   end
 
-  test "allow reserved leaves reserved chars literal but still encodes others" do
+  test "an allow reserved query value keeps reserved characters literal and encodes other characters" do
     items = ["a/b", "c"]
 
     assert PetstoreClient.ValueSerializer.serialize_styled(
@@ -1822,7 +1806,7 @@ defmodule PetstoreClient.ValueSerializerTest do
       assert vs.cookie_pairs("region", nil, true) == ""
     end
 
-    test "a cookie value holding a character outside the cookie octet set is refused naming it" do
+    test "a cookie style value with a character outside the cookie octet set is refused naming the cookie" do
       vs = PetstoreClient.ValueSerializer
 
       for {value, explode} <- [{["a b"], false}, {"a;b", true}, {["a,b"], true}] do
@@ -1860,7 +1844,7 @@ defmodule PetstoreClient.ValueSerializerTest do
              "%7B%22q%22:%22100%2525%20a%2Fb%22%7D"
   end
 
-  test "a number has one text in every location and a value that is not finite is refused." do
+  test "a number has one text in every location" do
     vs = PetstoreClient.ValueSerializer
     serializer = PetstoreClient.ObjectSerializer
 
@@ -1898,19 +1882,5 @@ defmodule PetstoreClient.ValueSerializerTest do
 
     assert vs.serialize_styled("ids", ["~a", "b~c"], :path, "array", nil, "matrix", false) ==
              ";ids=~a,b~c"
-  end
-
-  test "a null cookie value is written as an empty string." do
-    assert PetstoreClient.ObjectSerializer.to_cookie_value(nil) == ""
-
-    assert PetstoreClient.ValueSerializer.serialize_styled(
-             "session",
-             nil,
-             :cookie,
-             "string",
-             nil,
-             "form",
-             true
-           ) == ""
   end
 end

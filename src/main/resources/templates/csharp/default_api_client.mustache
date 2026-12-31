@@ -151,6 +151,26 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     }
 
     /// <summary>
+    /// The certificate of a CA file in DER form, which starts with an ASN.1 sequence, or null when the
+    /// bytes are not one DER certificate.
+    /// </summary>
+    private static X509Certificate2? DerCertificate(byte[] bytes)
+    {
+        if (bytes is not [0x30, ..])
+        {
+            return null;
+        }
+        try
+        {
+            return X509CertificateLoader.LoadCertificate(bytes);
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The certificates of a CA file. Every certificate block must be a certificate: a damaged one
     /// refuses the whole file, because a certificate that is skipped fails a later TLS handshake.
     /// </summary>
@@ -385,9 +405,11 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 /* Read the bundle as text and normalise CRLF to LF before parsing:
                  * a bundle written on Windows (or by keytool) must load the same
                  * as an LF one, and ImportFromPemFile does not accept CRLF. */
-                string caPem = System.IO.File.ReadAllText(transportOptions.CaCertPath);
-                caCerts = ParseCaCertificates(
-                    caPem.Replace("\r\n", "\n", StringComparison.Ordinal), transportOptions);
+                byte[] caBytes = System.IO.File.ReadAllBytes(transportOptions.CaCertPath);
+                caCerts = DerCertificate(caBytes) is { } der
+                    ? [der]
+                    : ParseCaCertificates(
+                        Encoding.UTF8.GetString(caBytes).Replace("\r\n", "\n", StringComparison.Ordinal), transportOptions);
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
             {
@@ -1052,6 +1074,8 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        /* A client that is already cancelled sends nothing, also through a handler that does not check. */
+        _transportOptions.CancellationToken.ThrowIfCancellationRequested();
 
         if (!url.IsAbsoluteUri)
         {
@@ -3244,6 +3268,11 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         private readonly System.TimeProvider _clock;
         private readonly CancellationTokenRegistration _registration;
         private CancellationTokenRegistration _callRegistration;
+        /* Never disposed: a read that waits its turn must still get it after the stream is closed. The
+           semaphore holds no handle, because AvailableWaitHandle is never read. */
+#pragma warning disable CA2213
+        private readonly SemaphoreSlim _turn = new(1, 1);
+#pragma warning restore CA2213
         private long _delivered;
         private int _disposed;
         private int _aborted;
@@ -3322,6 +3351,21 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             Memory<byte> buffer,
             CancellationToken cancellationToken = default
         )
+        {
+            ThrowIfUnusable();
+            /* Reads take turns: two at the same time would take each other's bytes off the connection. */
+            await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await ReadInTurnAsync(buffer, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _ = _turn.Release();
+            }
+        }
+
+        private async ValueTask<int> ReadInTurnAsync(Memory<byte> buffer, CancellationToken cancellationToken)
         {
             ThrowIfUnusable();
             using CancellationTokenSource? idleSource = _idleMilliseconds is int idle

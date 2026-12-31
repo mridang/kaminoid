@@ -262,6 +262,8 @@ export class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Tags: adoptions, pet
    * Security: adoptionAuth (adoptions:write)
    * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+   *
+   * `POST /adoptions`
    * @param adoption  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @return Adoption
@@ -295,6 +297,8 @@ export class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Create an adoption request, with its status code, headers and body.
    * Tags: adoptions, pet
    * Security: adoptionAuth (adoptions:write)
+   *
+   * `POST /adoptions`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -388,6 +392,8 @@ export class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Deprecated: yes
    * Security: petStoreBasic or petStoreBearer
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * `GET /pet/findByStatus`
    * @param options The query, header, form and cookie parameters.
    * @param options.status Status values that need to be considered for filter (optional) (deprecated)
    * @param options.filter Filter criteria as key-value pairs (optional)
@@ -431,6 +437,8 @@ export class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Deprecated: yes
    * Security: petStoreBasic or petStoreBearer
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * `GET /pet/findByStatus`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws BadRequestException on HTTP 400
@@ -587,6 +595,8 @@ export class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Tags: adoptions
    * Security: adoptionClientAuth (adoptions:read)
    * Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.
+   *
+   * `GET /adoptions/{adoptionId}`
    * @param adoptionId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.maxFee Highest fee in USD the caller will pay (optional)
@@ -626,6 +636,8 @@ export class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Fetch the decision on an adoption, with its status code, headers and body.
    * Tags: adoptions
    * Security: adoptionClientAuth (adoptions:read)
+   *
+   * `GET /adoptions/{adoptionId}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -765,6 +777,8 @@ export class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Upload the signed adoption contract
    * Tags: adoptions
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /adoptions/{adoptionId}/contract`
    * @param adoptionId  (required)
    * @param body  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -788,6 +802,8 @@ export class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Upload the signed adoption contract, with its status code, headers and body.
    * Tags: adoptions
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /adoptions/{adoptionId}/contract`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404

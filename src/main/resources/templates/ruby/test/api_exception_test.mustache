@@ -52,7 +52,7 @@ describe {{moduleName}}::Errors::ApiException do
     assert_nil(err.response_body)
   end
 
-  it 'an error with no headers and no body marks a transport failure with no response' do
+  it 'an error built without a response has null headers and a null body' do
     # apierror-responsebody-headers-nullable-split: nil is distinct from an
     # empty header map / empty body so a pre-response transport failure can
     # be encoded.
@@ -184,8 +184,15 @@ describe {{moduleName}}::Errors::ApiException do
   end
 
   it 'an error with no message whether null or empty renders a default message text' do
-    _({{moduleName}}::Errors::ApiException.new(status_code: 500).detail_message).must_equal('Error message: the server returns an error')
-    _({{moduleName}}::Errors::ApiException.new('').detail_message).must_equal('Error message: the server returns an error')
+    default = "Error message: the server returns an error\nHTTP status code: 500"
+    _({{moduleName}}::Errors::ApiException.new(status_code: 500).message).must_equal default
+    _({{moduleName}}::Errors::ApiException.new(status_code: 500, message: '').message).must_equal default
+  end
+
+  # The text of a Ruby exception is its message, so the bare detail has an accessor of its own.
+  it 'the message accessor is empty when an error has no message' do
+    _({{moduleName}}::Errors::ApiException.new(status_code: 500, message: '').detail_message).must_equal ''
+    _({{moduleName}}::Errors::ApiException.new(status_code: 500).detail_message).must_equal ''
   end
 
   # Unified exception hierarchy: every SDK-thrown error must reach the
@@ -199,6 +206,11 @@ describe {{moduleName}}::Errors::ApiException do
       {{moduleName}}::Errors::OAuth2TokenException.new('no access_token'),
       {{moduleName}}::Errors::OAuth2ServerException.new(400, 'invalid_grant', nil, nil, '{}')
     ].each { |err| _(err).must_be_kind_of({{apiErrorParent}}) }
+
+    err = _ { {{moduleName}}::ObjectSerializer.deserialize('{', 'Category') }
+      .must_raise {{moduleName}}::Errors::SerializationException
+    _(err).must_be_kind_of {{apiErrorParent}}
+    _(err).must_be_kind_of StandardError
   end
 
 
@@ -262,13 +274,6 @@ describe {{moduleName}}::Errors::ApiException do
     _(err.response_headers.get('x-request-id')).must_equal('req-7')
   end
 
-  it 'the packages root module re exports every error type in the error tree' do
-    %i[ApiException NetworkException NetworkTimeoutException SerializationException BadRequestException NotFoundException InternalServerErrorException].each do |name|
-      _({{moduleName}}::Errors.const_get(name)).must_be_kind_of Class
-    end
-  end
-
-
   it 'a transport failure keeps the underlying transport error reachable as its cause' do
     err = {{moduleName}}::Errors::NetworkTimeoutException.new(message: 'timed out')
 
@@ -328,7 +333,10 @@ describe {{moduleName}}::Errors::ApiException do
     end
   end
 
-  it 'a 5xx status with no specific class is a generic server error and any other status is a generic error' do
+  it 'a status with no specific class raises the generic server or api error' do
+    _({{moduleName}}::Errors::ApiException.status_error(520, nil, nil).class).must_equal {{moduleName}}::Errors::ServerException
+    _({{moduleName}}::Errors::ApiException.status_error(399, nil, nil).class).must_equal {{moduleName}}::Errors::ApiException
+
     pinned = {
       {{moduleName}}::Errors::BadRequestException => 400,
       {{moduleName}}::Errors::UnauthorizedException => 401,
@@ -341,6 +349,18 @@ describe {{moduleName}}::Errors::ApiException do
     }
 
     pinned.each { |klass, status| _(klass.new(message: 'x').status_code).must_equal(status, klass.name) }
+  end
+
+  it 'each status error renders the same text as the generic api error' do
+    [400, 401, 403, 404, 409, 418, 422, 500, 503].each do |status|
+      error = {{moduleName}}::Errors::ApiException.from_response(status, { 'x-trace' => 'abc' }, 'detail-body')
+      generic = {{moduleName}}::Errors::ApiException.new(
+        status_code: status, message: 'detail-body', response_headers: { 'x-trace' => 'abc' }, response_body: 'detail-body'
+      )
+
+      _(error.to_s).must_equal generic.to_s, "status #{status}"
+      _(error.to_s).must_include 'Response body: detail-body', "status #{status}"
+    end
   end
 
   it 'each named error pins its own HTTP status code' do
@@ -430,42 +450,6 @@ describe {{moduleName}}::Errors::ApiException do
     end
   end
 
-  it 'a response status raises the exception class declared for that status' do
-    {
-      400 => {{moduleName}}::Errors::BadRequestException,
-      401 => {{moduleName}}::Errors::UnauthorizedException,
-      403 => {{moduleName}}::Errors::ForbiddenException,
-      404 => {{moduleName}}::Errors::NotFoundException,
-      409 => {{moduleName}}::Errors::ConflictException,
-      422 => {{moduleName}}::Errors::UnprocessableEntityException,
-      429 => {{moduleName}}::Errors::TooManyRequestsException,
-      402 => {{moduleName}}::Errors::PaymentRequiredException,
-      405 => {{moduleName}}::Errors::MethodNotAllowedException,
-      408 => {{moduleName}}::Errors::RequestTimeoutException,
-      410 => {{moduleName}}::Errors::GoneException,
-      413 => {{moduleName}}::Errors::PayloadTooLargeException,
-      415 => {{moduleName}}::Errors::UnsupportedMediaTypeException,
-      423 => {{moduleName}}::Errors::LockedException,
-      501 => {{moduleName}}::Errors::NotImplementedException,
-      502 => {{moduleName}}::Errors::BadGatewayException,
-      503 => {{moduleName}}::Errors::ServiceUnavailableException,
-      504 => {{moduleName}}::Errors::GatewayTimeoutException,
-      418 => {{moduleName}}::Errors::ClientException,
-      500 => {{moduleName}}::Errors::InternalServerErrorException,
-      599 => {{moduleName}}::Errors::ServerException,
-      302 => {{moduleName}}::Errors::ApiException
-    }.each_case do |status, expected|
-      err = {{moduleName}}::Errors::ApiException.from_response(status, { 'x-request-id' => 'abc' }, '{"code":7}')
-
-      _(err).must_be_instance_of(expected)
-      _(err).must_be_kind_of({{apiErrorParent}})
-      _(err.status_code).must_equal(status)
-      _(err.response_headers.get('x-request-id')).must_equal('abc')
-      _(err.response_body).must_equal('{"code":7}')
-      _(err.error_body).must_equal({ 'code' => 7 })
-    end
-  end
-
   it 'a typed operation call fails when the server answers with a client error status' do
     err = {{moduleName}}::Errors::ApiException.from_response(401, { 'x-request-id' => 'abc' }, '{"code":7}')
 
@@ -484,7 +468,7 @@ describe {{moduleName}}::Errors::ApiException do
     _(err.status_code).must_equal(600)
   end
 
-  it 'a status at or above 600 yields the base error and not a server error' do
+  it 'a status at or above 600 yields the base error, not a server error' do
     # The 5xx arm is bounded at < 600: a status outside 400-599 yields the
     # base ApiException, never ServerException.
     err = {{moduleName}}::Errors::ApiException.from_response(600, { 'x-request-id' => 'abc' }, nil)
@@ -533,10 +517,13 @@ describe {{moduleName}}::Errors::ApiException do
     _(body.name).must_equal('Dogs')
   end
 
-  it 'get typed error body returns null when there is no response body' do
+  it 'the typed error body is null when there is no response body' do
     err = {{moduleName}}::Errors::ApiException.from_response(0, nil, nil)
 
     assert_nil(err.typed_error_body('Category'))
+
+    server_error = {{moduleName}}::Errors::ApiException.from_response(500, {}, nil)
+    assert_nil(server_error.typed_error_body('Category'))
   end
 
   it 'a problem json error body deserializes into the requested type' do
@@ -576,6 +563,9 @@ describe {{moduleName}}::Errors::ApiException do
                                     .grep(Class)
     _(klasses).wont_be_empty
     klasses.each { |klass| _(klass.name.start_with?('{{moduleName}}::Errors::')).must_equal true }
+    %i[ApiException NetworkException NetworkTimeoutException SerializationException BadRequestException NotFoundException InternalServerErrorException].each do |name|
+      _({{moduleName}}::Errors.const_get(name)).must_be_kind_of Class
+    end
   end
 
   it 'an error built from a response keeps a scalar JSON body as its error body' do
@@ -597,6 +587,11 @@ describe {{moduleName}}::Errors::ApiException do
     end
   end
 
+  it 'a wrapper error renders the same text as the api error it wraps' do
+    wrapper = {{moduleName}}::Errors::ServerException.new(status_code: 500, message: 'boom')
+    _(wrapper.message).must_equal({{moduleName}}::Errors::ApiException.new(status_code: 500, message: 'boom').message)
+  end
+
   it 'every status specific error accepts an optional cause' do
     inner = StandardError.new('transport')
     [
@@ -606,14 +601,6 @@ describe {{moduleName}}::Errors::ApiException do
       _(status_error_with_cause(klass, inner).cause).must_be_same_as inner
       _(klass.new(message: 'failed').cause).must_be_nil
     end
-  end
-
-  it 'a request target shown in an error is reduced to its path without query or fragment' do
-    err = {{moduleName}}::Errors::ApiException.from_response(404, {}, nil,
-                                                         request_method: 'get', request_path: '/items/1?token=abc')
-
-    _(err.request_method).must_equal 'GET'
-    _(err.request_path).must_equal '/items/1'
   end
 
   it 'from response records the request method and path without the query string' do
@@ -657,12 +644,6 @@ describe {{moduleName}}::Errors::ApiException do
     _(err.message).must_equal "API returned status code 404\nHTTP status code: 404\nRequest: GET /items"
   end
 
-  it 'the typed error body accessor returns null without a response body' do
-    err = {{moduleName}}::Errors::ApiException.from_response(500, {}, nil)
-
-    assert_nil(err.typed_error_body('Category'))
-  end
-
   it 'a typed error body that is valid JSON but not an object is refused with a serialization error' do
     err = {{moduleName}}::Errors::ApiException.from_response(400, {}, '<html>oops</html>')
 
@@ -670,11 +651,16 @@ describe {{moduleName}}::Errors::ApiException do
     _(raised).must_be_instance_of({{moduleName}}::Errors::SerializationException)
   end
 
-  it 'the typed error body of a malformed JSON body raises a serialization error' do
+  it 'the typed error body of a malformed json body raises a serialization error' do
     err = {{moduleName}}::Errors::ApiException.from_response(400, {}, '<html>oops</html>')
 
     raised = assert_raises({{moduleName}}::Errors::SerializationException) { err.typed_error_body('Category') }
     _(raised).must_be_instance_of({{moduleName}}::Errors::SerializationException)
+
+    not_json = {{moduleName}}::Errors::ApiException.status_error(404, {}, 'not json at all')
+    _(not_json).must_be_kind_of {{moduleName}}::Errors::NotFoundException
+    _(not_json.error_body).must_be_nil
+    _(not_json.response_body).must_equal 'not json at all'
   end
 
   it 'a typed error body with a field of the wrong type raises a serialization error' do
@@ -684,7 +670,7 @@ describe {{moduleName}}::Errors::ApiException do
     _(raised).must_be_instance_of({{moduleName}}::Errors::SerializationException)
   end
 
-  it 'an error built from a response exposes the decoded error body alongside the raw body' do
+  it 'an error from a response exposes the decoded error body alongside the raw body' do
     with_bom = {{moduleName}}::Errors::ApiException.from_response(400, {}, "﻿{\"id\":42,\"name\":\"Dogs\"}")
     without_bom = {{moduleName}}::Errors::ApiException.from_response(400, {}, '{"id":42,"name":"Dogs"}')
 
@@ -908,14 +894,6 @@ describe {{moduleName}}::Errors::ApiException do
     %i[status_code response_headers response_body error_body request_method request_path].each do |field|
       _(error).wont_respond_to :"#{field}="
     end
-  end
-
-  it 'a typed error body that is not json is an error' do
-    error = {{moduleName}}::Errors::ApiException.status_error(404, {}, 'not json at all')
-
-    _(error).must_be_kind_of {{moduleName}}::Errors::NotFoundException
-    _(error.error_body).must_be_nil
-    _(error.response_body).must_equal 'not json at all'
   end
 
 

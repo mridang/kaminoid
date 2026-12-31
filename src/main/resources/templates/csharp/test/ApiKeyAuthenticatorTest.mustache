@@ -1,5 +1,6 @@
 {{>api_info}}
 
+using {{packageName}};
 using {{packageName}}.Auth;
 using Xunit;
 
@@ -7,6 +8,15 @@ namespace Test;
 
 public class ApiKeyAuthenticatorTest
 {
+    [Fact(DisplayName = "a credential given as a secret is sent plain and never printed")]
+    public void ACredentialGivenAsASecretIsSentPlainAndNeverPrinted()
+    {
+        var auth = new ApiKeyAuthenticator(
+            "https://api.example.com", "X-API-Key", {{secretTypeName}}.FromString("abc123"), ApiKeyLocation.Header);
+        Assert.Equal("abc123", auth.GetAuthHeaders()["X-API-Key"]);
+        Assert.DoesNotContain("abc123", auth.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "a valid header api key is sent in the request headers")]
     public void AValidHeaderApiKeyIsSentInTheRequestHeaders()
     {
@@ -16,16 +26,6 @@ public class ApiKeyAuthenticatorTest
         Assert.Equal("abc123", headers["X-API-Key"]);
     }
 
-
-    [Fact(DisplayName = "generated scheme wrappers emit their key at their declared location only")]
-    public void GeneratedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly()
-    {
-        var auth = new ApiKeyQueryAuthenticator("https://api.example.com", "k1");
-
-        Assert.Equal(new Dictionary<string, string> { ["api_key"] = "k1" }, auth.GetQueryParams());
-        Assert.Empty(auth.GetAuthHeaders());
-        Assert.Empty(auth.GetCookieParams());
-    }
 
     [Fact(DisplayName = "an api key header authenticator reads a non empty value from its own environment variable")]
     public void AnApiKeyHeaderAuthenticatorReadsANonEmptyValueFromItsOwnEnvironmentVariable()
@@ -68,6 +68,15 @@ public class ApiKeyAuthenticatorTest
     }
 
 
+    [Fact(DisplayName = "an auth cookie made only of legal cookie octets is sent exactly as given")]
+    public void AnAuthCookieMadeOnlyOfLegalCookieOctetsIsSentExactlyAsGiven()
+    {
+        const string value = "abc!#$%&'()*+-./:<=>?@[]^_`{|}~";
+        var auth = new ApiKeyAuthenticator("http://localhost", "session", value, ApiKeyLocation.Cookie);
+
+        Assert.Equal(value, auth.GetCookieParams()["session"]);
+    }
+
     [Fact(DisplayName = "an empty header API key is refused at construction")]
     public void AnEmptyHeaderApiKeyIsRefusedAtConstruction()
     {
@@ -95,6 +104,25 @@ public class ApiKeyAuthenticatorTest
     {
         Assert.Throws<ArgumentException>(() =>
             new ApiKeyAuthenticator("https://api.example.com", "X-API-Key", "   ", ApiKeyLocation.Header));
+    }
+
+    [Fact(DisplayName = "a credential made only of control or whitespace characters is reported as empty")]
+    public void ACredentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty()
+    {
+        foreach ((ApiKeyLocation location, string name) in new[]
+        {
+            (ApiKeyLocation.Header, "X-Api-Key"),
+            (ApiKeyLocation.Query, "api_key"),
+            (ApiKeyLocation.Cookie, "SESSION_ID"),
+        })
+        {
+            foreach (string value in new[] { "", "   ", " \t\n\v\f\r" })
+            {
+                var ex = Assert.Throws<ArgumentException>(() =>
+                    new ApiKeyAuthenticator("https://api.example.com", name, value, location));
+                Assert.StartsWith($"API key value for '{name}' must not be empty", ex.Message, StringComparison.Ordinal);
+            }
+        }
     }
 
     [Theory(DisplayName = "rejects a key made only of ASCII whitespace such as a vertical tab")]

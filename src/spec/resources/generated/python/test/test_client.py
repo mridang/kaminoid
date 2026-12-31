@@ -26,7 +26,11 @@ from petstore_client.byte_stream import ByteStream
 from petstore_client.cancellation_token import CancellationToken
 from petstore_client.default_api_client import DefaultApiClient
 from petstore_client.call_hook import CallInfo, CallObserver
-from petstore_client.errors import NetworkTimeoutException, NotFoundException
+from petstore_client.errors import (
+    NetworkTimeoutException,
+    NotFoundException,
+    ServiceUnavailableException,
+)
 from petstore_client.request_options import RequestOptions
 from petstore_client.servers import ALL
 from petstore_client.transport_options import TransportOptions
@@ -143,6 +147,20 @@ class TestClientCredentials:
         assert _authorization(client) == "Bearer provided-1"
         assert _authorization(client) == "Bearer provided-2"
 
+    async def test_a_passed_token_provider_is_used_even_when_the_environment_holds_a_token(
+        self, environment: Any, mount: Any
+    ) -> None:
+        server = _Answering(mount, (204, {}, b""))
+        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", server.url)
+        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "from-environment")
+        client = Client.with_token(token_provider=lambda: "from-provider")
+
+        await client.request("GET", "/items")
+
+        assert [seen["headers"]["authorization"] for seen in server.requests] == [
+            "Bearer from-provider"
+        ]
+
     def test_each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable(
         self, environment: Any
     ) -> None:
@@ -155,6 +173,22 @@ class TestClientCredentials:
 
         assert _host(client) == "https://env.example.com"
         assert _authorization(client) == "Bearer env-token"
+
+        from petstore_client.auth._credentials import resolve_credential
+
+        second = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN_SECOND"
+        environment.set(second, "env-second")
+        assert (
+            resolve_credential(
+                "passed-first", "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first"
+            )
+            == "passed-first"
+        )
+        assert (
+            resolve_credential(None, "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first")
+            == "env-token"
+        )
+        assert resolve_credential(None, second, "second") == "env-second"
 
     def test_an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable(
         self, environment: Any
@@ -173,6 +207,11 @@ class TestClientCredentials:
         environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "second")
 
         assert _authorization(client) == "Bearer first"
+        api = client.adoptions
+        assert api._authenticator is not None
+        assert api._authenticator.get_auth_headers() == {
+            "Authorization": "Bearer first"
+        }
 
     def test_fails_when_the_client_is_built_with_no_token_and_no_variable(
         self, environment: Any
@@ -424,7 +463,7 @@ class TestClientSchemeCredentials:
         assert _host(with_default) == "https://default.example.com"
         assert _host(scheme_only) == "https://scheme.example.com"
 
-    def test_each_api_group_of_a_client_holds_the_default_and_scheme_credentials_it_was_built_with(
+    def test_api_groups_hold_the_default_and_scheme_credentials_they_were_built_with(
         self,
     ) -> None:
         held = BearerAuthenticator("https://scheme.example.com", "tok")
@@ -448,17 +487,6 @@ class TestClientSchemeCredentials:
         assert list(client.store._scheme_authenticators.values()) == [held]
         assert client.tasks._authenticator is default
         assert list(client.tasks._scheme_authenticators.values()) == [held]
-
-    def test_a_credential_keyed_to_a_scheme_the_api_does_not_declare_is_refused_when_the_client_is_built(
-        self,
-    ) -> None:
-        with pytest.raises(TypeError):
-            undeclared: Any = {
-                "undeclaredScheme": BearerAuthenticator(
-                    "https://api.example.com", "tok"
-                )
-            }
-            Client(**undeclared)
 
     def test_the_call_hook_reaches_every_api_group_of_the_client(self) -> None:
         class _Hook:
@@ -566,21 +594,6 @@ class TestClientClose:
     ) -> None:
         pool = _SlowPool()
         client = _owning(pool)
-        request = asyncio.ensure_future(_send(client))
-        try:
-            assert await asyncio.to_thread(pool.started.wait, 5)
-            client.close()
-            assert pool.clears == 0
-        finally:
-            pool.finish.set()
-        assert (await request).status_code == 200
-        assert pool.clears == 1
-
-    async def test_closing_during_in_flight_requests_releases_the_transport_once_after_the_last_one_finishes(
-        self,
-    ) -> None:
-        pool = _SlowPool()
-        client = _owning(pool)
         first = asyncio.ensure_future(_send(client))
         second = asyncio.ensure_future(_send(client))
         try:
@@ -590,9 +603,13 @@ class TestClientClose:
                 await asyncio.sleep(0.01)
             assert pool.requests == 2
             client.close()
+            assert pool.clears == 0
         finally:
             pool.finish.set()
-        await asyncio.gather(first, second)
+        assert [reply.status_code for reply in await asyncio.gather(first, second)] == [
+            200,
+            200,
+        ]
 
         assert pool.clears == 1
 
@@ -620,7 +637,7 @@ class TestClientClose:
 
         assert pool.clears == 1
 
-    async def test_a_request_after_close_fails_with_the_closed_client_error_and_never_reaches_the_transport(
+    async def test_a_request_after_close_fails_with_the_closed_client_error_and_is_never_sent(
         self,
     ) -> None:
         pool = _SlowPool()
@@ -652,7 +669,7 @@ class TestClientClose:
 
         assert pool.clears == 0
 
-    def test_leaving_the_languages_scoped_disposal_construct_closes_the_client_and_its_transport(
+    def test_leaving_the_scoped_disposal_construct_closes_the_client_and_its_transport(
         self,
     ) -> None:
         pool = _SlowPool()
@@ -718,7 +735,7 @@ class TestClientPoolManager:
 
         assert pool.cleared is False
 
-    def test_a_client_built_with_a_caller_supplied_http_transport_sends_its_requests_through_it(
+    def test_a_client_built_with_a_caller_supplied_transport_sends_its_requests_through_it(
         self,
     ) -> None:
         pool = _OwnedPool()
@@ -1288,6 +1305,16 @@ class TestRequest:
         assert result.data == {"ok": True, "n": [1, 2.5, None]}
         assert empty.status_code == 200
 
+    async def test_the_request_method_takes_the_retry_limit_of_the_call(
+        self, mount: Any
+    ) -> None:
+        server = _Answering(mount, (503, {"Content-Type": "application/json"}, b"{}"))
+        client = self._client(server)
+
+        with pytest.raises(ServiceUnavailableException):
+            await client.request("GET", "/busy", options=RequestOptions(max_retries=0))
+        assert len(server.requests) == 1
+
     async def test_the_request_method_sends_a_body_as_json_with_the_content_type_application_json_repeats_the_key_of_a_list_query_value_leaves_out_a_null_query_value_and_sends_no_body_for_a_null_body(
         self, mount: Any
     ) -> None:
@@ -1411,6 +1438,24 @@ class TestRequest:
             "/x?version=3&tenant=one",
             "/y?tenant=one&version=2",
         ]
+
+    async def test_the_url_template_of_a_request_keeps_the_query_written_in_its_path(
+        self, mount: Any
+    ) -> None:
+        seen: List[str] = []
+
+        class _Hook:
+            def start(
+                self, info: CallInfo, headers: Dict[str, str]
+            ) -> Optional[CallObserver]:
+                seen.append(info.url_template)
+                return None
+
+        await self._client(_Answering(mount), call_hook=_Hook()).request(
+            "get", "/items?page=2"
+        )
+
+        assert seen == ["/items?page=2"]
 
     async def test_the_request_method_reports_the_call_to_the_call_hook_with_the_operation_id_request_and_the_path_as_the_url_template(
         self, mount: Any
@@ -1654,3 +1699,20 @@ class TestSharedClientFactoriesHarmonised:
                 asyncio.run(call(client))
             request_line = server.heads[-1].split("\r\n")[0]
             assert "region=eu" in request_line, request_line
+
+
+class TestLanguageSpecifics:
+    # Limit: keyword arguments and keys resolved at run time (Python, PHP, Ruby and Elixir
+    # keyword arguments, Node object keys, Dart Function.apply) can carry an undeclared
+    # scheme name, so this is refused when the client is built; the other six refuse it
+    # at compile time.
+    def test_a_credential_keyed_to_a_scheme_the_api_does_not_declare_is_refused_when_the_client_is_built(
+        self,
+    ) -> None:
+        with pytest.raises(TypeError):
+            undeclared: Any = {
+                "undeclaredScheme": BearerAuthenticator(
+                    "https://api.example.com", "tok"
+                )
+            }
+            Client(**undeclared)

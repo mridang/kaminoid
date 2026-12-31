@@ -145,6 +145,13 @@ describe {{moduleName}}::CallHook do
   end
 
 
+  # The hooks are a splat parameter, so a null list arrives as one hook that is nil.
+  it 'a call hook chain refuses a null hook list' do
+    error = _ { {{moduleName}}::CallHook.chain(nil) }.must_raise ArgumentError
+
+    _(error.message).must_equal 'every hook must respond to start'
+  end
+
   it 'a chain of no hooks does nothing' do
     # No hook gives an observer, so the chain gives none.
     _({{moduleName}}::CallHook.chain.start(info, {})).must_be_nil

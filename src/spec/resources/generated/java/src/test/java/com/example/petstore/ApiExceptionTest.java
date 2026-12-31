@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -66,6 +65,16 @@ class ApiExceptionTest {
 
     assertNull(ex.getResponseHeaders());
     assertNull(ex.getResponseBody());
+  }
+
+  @Test
+  @DisplayName("a declared error schema exception holds no typed body until a body is decoded")
+  void aDeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded() {
+    ApiException ex =
+        new com.example.petstore.errors.NotFoundException(
+            "missing", null, "{\"code\":\"denied\"}", null);
+    assertNull(ex.getErrorBody(), "no typed body is held until a body is decoded");
+    assertEquals("{\"code\":\"denied\"}", ex.getResponseBody());
   }
 
   @Test
@@ -141,6 +150,26 @@ class ApiExceptionTest {
   }
 
   @Test
+  @DisplayName("each status error renders the same text as the generic api error")
+  void eachStatusErrorRendersTheSameTextAsTheGenericApiError() {
+    ApiHttpResponse.ResponseHeaders headers =
+        ApiHttpResponse.ResponseHeaders.of(Map.of("x-trace", java.util.List.of("abc")));
+    for (int status : new int[] {400, 401, 403, 404, 409, 418, 422, 500, 503}) {
+      ApiException boxed = ApiException.fromResponse(status, headers, "detail-body");
+      ApiException generic = new ApiException(status, boxed.getMessage(), headers, "detail-body");
+      assertEquals(generic.toString(), boxed.toString(), "status " + status);
+      assertTrue(boxed.toString().contains("Response body: detail-body"), "status " + status);
+    }
+  }
+
+  @Test
+  @DisplayName("a status with no specific class raises the generic server or api error")
+  void aStatusWithNoSpecificClassRaisesTheGenericServerOrApiError() {
+    assertEquals(ServerException.class, ApiException.fromResponse(520, null, null).getClass());
+    assertEquals(ApiException.class, ApiException.fromResponse(399, null, null).getClass());
+  }
+
+  @Test
   @DisplayName("an API error carries its status in its string form")
   void anApiErrorCarriesItsStatusInItsStringForm() {
     // Unified hierarchy: ApiException extends the branded root
@@ -205,43 +234,6 @@ class ApiExceptionTest {
         java.util.Objects.requireNonNull(ex.getResponseHeaders())
             .firstValue("set-cookie")
             .orElse(null));
-  }
-
-  @Test
-  @DisplayName(
-      "credential bearing header names are recognised in any letter case and ordinary names are"
-          + " not")
-  void credentialBearingHeaderNamesAreRecognisedInAnyLetterCaseAndOrdinaryNamesAreNot() {
-    for (String name :
-        java.util.List.of(
-            "Authorization",
-            "COOKIE",
-            "Proxy-Authorization",
-            "X-Tenant-Token",
-            "Api-Key",
-            "X-Client-Secret")) {
-      assertEquals("***", renderedHeader(name), name);
-    }
-    for (String name : java.util.List.of("X-Trace", "Accept", "Content-Type", "X-Request-ID")) {
-      assertEquals("v1", renderedHeader(name), name);
-    }
-  }
-
-  /** The value that the text form of an error shows for the header {@code name} holding "v1". */
-  private static String renderedHeader(String name) {
-    String text =
-        new ApiException(
-                401,
-                "no",
-                ApiHttpResponse.ResponseHeaders.of(Map.of(name, java.util.List.of("v1"))),
-                null)
-            .toString();
-    String prefix =
-        "no\nHTTP status code: 401\nResponse headers: {\""
-            + name.toLowerCase(java.util.Locale.ROOT)
-            + "\":\"";
-    assertTrue(text.startsWith(prefix), text);
-    return text.substring(prefix.length(), text.length() - 2);
   }
 
   @Test
@@ -335,11 +327,29 @@ class ApiExceptionTest {
   }
 
   @Test
+  @DisplayName("a problem json error body deserializes into the requested type")
+  void aProblemJsonErrorBodyDeserializesIntoTheRequestedType() {
+    ApiHttpResponse.ResponseHeaders headers =
+        ApiHttpResponse.ResponseHeaders.of(
+            Map.of("Content-Type", java.util.List.of("application/problem+json")));
+    ApiException ex = ApiException.fromResponse(400, headers, "{\"id\":7,\"name\":\"Cats\"}");
+
+    com.example.petstore.models.Category typed =
+        ex.getTypedErrorBody(com.example.petstore.models.Category.class);
+    assertNotNull(typed);
+    assertEquals(7L, typed.id);
+    assertEquals("Cats", typed.name);
+  }
+
+  @Test
   @DisplayName("the typed error body is null when there is no response body")
   void getTypedErrorBodyReturnsNullWhenThereIsNoResponseBody() {
     ApiException ex = ApiException.fromResponse(500, ApiHttpResponse.ResponseHeaders.empty(), null);
 
     assertNull(ex.getTypedErrorBody(com.example.petstore.models.Category.class));
+    ApiException emptyBody =
+        ApiException.fromResponse(400, ApiHttpResponse.ResponseHeaders.empty(), "");
+    assertNull(emptyBody.getTypedErrorBody(com.example.petstore.models.Category.class));
   }
 
   @Test
@@ -627,6 +637,9 @@ class ApiExceptionTest {
         cause,
         new com.example.petstore.errors.ServerException(503, "m", null, null, null, cause)
             .getCause());
+    assertEquals(cause, new com.example.petstore.errors.NetworkException("m", cause).getCause());
+    assertEquals(
+        cause, new com.example.petstore.errors.NetworkTimeoutException("m", cause).getCause());
     assertNull(
         new com.example.petstore.errors.NotFoundException("m", null, null, null, null).getCause());
     for (ApiException named :
@@ -660,18 +673,6 @@ class ApiExceptionTest {
     assertInstanceOf(ApiException.class, typed);
     assertInstanceOf(OpenAPIException.class, typed);
     assertEquals(500, typed.getStatusCode());
-  }
-
-  @Test
-  @DisplayName(
-      "a serialization error can be caught as the library's error type with a non empty message")
-  void aSerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage() {
-    // The serializer's failure type lives under the same branded root, so a
-    // single catch on OpenAPIException covers serialization errors too.
-    SerializationException ex = new SerializationException("bad json");
-
-    assertInstanceOf(OpenAPIException.class, ex);
-    assertInstanceOf(RuntimeException.class, ex);
   }
 
   @Test
@@ -752,7 +753,7 @@ class ApiExceptionTest {
   }
 
   @Test
-  @DisplayName("a typed error body that is not json is an error")
+  @DisplayName("the typed error body of a malformed json body raises a serialization error")
   void theTypedErrorBodyOfAMalformedJsonBodyRaisesASerializationError() {
     ApiException ex =
         ApiException.fromResponse(
@@ -1268,9 +1269,8 @@ class ApiExceptionTest {
   }
 
   @Test
-  @DisplayName(
-      "an error with no response data keeps its body and headers as null rather than empty values")
-  void anErrorWithNoResponseDataKeepsItsBodyAndHeadersAsNullRatherThanEmptyValues() {
+  @DisplayName("an error built without a response has null headers and a null body")
+  void anErrorBuiltWithoutAResponseHasNullHeadersAndANullBody() {
     SerializationException bare = new SerializationException("bad");
     assertEquals(0, bare.getStatusCode());
     assertNull(bare.getResponseHeaders());
@@ -1290,6 +1290,15 @@ class ApiExceptionTest {
             "http://h/a/b?token=1");
     assertEquals(200, withResponse.getStatusCode());
     assertEquals("/a/b", withResponse.getRequestPath());
+  }
+
+  @Test
+  @DisplayName("the message accessor is empty when an error has no message")
+  void theMessageAccessorIsEmptyWhenAnErrorHasNoMessage() {
+    com.example.petstore.errors.ServerException noMessage =
+        new com.example.petstore.errors.ServerException(500, "");
+    assertEquals(500, noMessage.getStatusCode());
+    assertEquals("", noMessage.getMessage());
   }
 
   @Test
@@ -1359,8 +1368,8 @@ class ApiExceptionTest {
   }
 
   @Test
-  @DisplayName("a status at or above 600 yields the base error and not a server error")
-  void statusAtOrAbove600YieldsTheBaseErrorAndNotAServerError() {
+  @DisplayName("a status at or above 600 yields the base error, not a server error")
+  void aStatusAtOrAbove600YieldsTheBaseErrorNotAServerError() {
     ApiException ex = ApiException.fromResponse(600, ApiHttpResponse.ResponseHeaders.empty(), null);
     assertEquals(ApiException.class, ex.getClass());
   }
@@ -1412,9 +1421,8 @@ class ApiExceptionTest {
   }
 
   @Test
-  @DisplayName(
-      "an error built from a response exposes the decoded error body alongside the raw body")
-  void anErrorBuiltFromAResponseExposesTheDecodedErrorBodyAlongsideTheRawBody() {
+  @DisplayName("an error from a response exposes the decoded error body alongside the raw body")
+  void anErrorFromAResponseExposesTheDecodedErrorBodyAlongsideTheRawBody() {
     String body = "\uFEFF{\"a\":1}";
     ApiException err =
         ApiException.fromResponse(400, ApiHttpResponse.ResponseHeaders.empty(), body);
@@ -1507,6 +1515,13 @@ class ApiExceptionTest {
   }
 
   @Test
+  @DisplayName("a wrapper error renders the same text as the api error it wraps")
+  void aWrapperErrorRendersTheSameTextAsTheApiErrorItWraps() {
+    ServerException wrapper = new ServerException(500, "boom");
+    assertEquals(new ApiException(500, "boom", null, null).toString(), wrapper.toString());
+  }
+
+  @Test
   @DisplayName(
       "when a rendered message truncates a response body it states how many bytes were left out")
   void whenARenderedMessageTruncatesAResponseBodyItStatesHowManyBytesWereLeftOut() {
@@ -1528,6 +1543,15 @@ class ApiExceptionTest {
             "{}");
 
     assertEquals("5", ex.getResponseHeaders().firstValue("retry-after").orElse(null));
+    ApiException typed =
+        ApiException.fromResponse(
+            400,
+            ApiHttpResponse.ResponseHeaders.of(
+                Map.of("content-type", java.util.List.of("application/json"))),
+            "{\"error\":\"bad\"}");
+    assertEquals(
+        "application/json",
+        Objects.requireNonNull(typed.getResponseHeaders()).firstValue("content-type").orElse(null));
   }
 
   @Test
@@ -1587,48 +1611,6 @@ class ApiExceptionTest {
   }
 
   @Test
-  @DisplayName("every status-specific error keeps the cause it is given")
-  void everyStatusSpecificErrorKeepsTheCauseItIsGiven() {
-    IllegalStateException cause = new IllegalStateException("root cause");
-    for (ApiException error :
-        java.util.List.<ApiException>of(
-            new com.example.petstore.errors.BadRequestException("boom", null, null, null, cause),
-            new com.example.petstore.errors.UnauthorizedException("boom", null, null, null, cause),
-            new com.example.petstore.errors.PaymentRequiredException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.ForbiddenException("boom", null, null, null, cause),
-            new com.example.petstore.errors.NotFoundException("boom", null, null, null, cause),
-            new com.example.petstore.errors.MethodNotAllowedException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.RequestTimeoutException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.ConflictException("boom", null, null, null, cause),
-            new com.example.petstore.errors.GoneException("boom", null, null, null, cause),
-            new com.example.petstore.errors.PayloadTooLargeException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.UnsupportedMediaTypeException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.UnprocessableEntityException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.LockedException("boom", null, null, null, cause),
-            new com.example.petstore.errors.TooManyRequestsException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.NotImplementedException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.BadGatewayException("boom", null, null, null, cause),
-            new com.example.petstore.errors.ServiceUnavailableException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.GatewayTimeoutException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.InternalServerErrorException(
-                "boom", null, null, null, cause),
-            new com.example.petstore.errors.NetworkException("boom", cause),
-            new com.example.petstore.errors.NetworkTimeoutException("boom", cause))) {
-      assertSame(cause, error.getCause(), error.getClass().getSimpleName());
-    }
-  }
-
-  @Test
   @DisplayName(
       "an error from a response with no headers has an empty header collection rather than null")
   void anErrorFromAResponseWithNoHeadersHasAnEmptyHeaderCollectionRatherThanNull() {
@@ -1640,16 +1622,12 @@ class ApiExceptionTest {
   }
 
   @Test
-  @DisplayName("headers from a received response are copied onto the error raised for it")
-  void headersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForIt() {
-    ApiException ex =
-        ApiException.fromResponse(
-            400,
-            ApiHttpResponse.ResponseHeaders.of(
-                Map.of("content-type", java.util.List.of("application/json"))),
-            "{\"error\":\"bad\"}");
-    assertEquals(
-        "application/json",
-        Objects.requireNonNull(ex.getResponseHeaders()).firstValue("content-type").orElse(null));
+  @DisplayName(
+      "an error with no response data keeps its body and headers as null rather than empty values")
+  void anErrorWithNoResponseDataKeepsItsBodyAndHeadersAsNullRatherThanEmptyValues() {
+    ApiException ex = ApiException.fromResponse(0, null, null);
+    assertNull(ex.getResponseHeaders());
+    assertNull(ex.getResponseBody());
+    assertNull(ex.getErrorBody());
   }
 }

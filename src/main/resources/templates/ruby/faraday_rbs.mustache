@@ -38,6 +38,7 @@ module Faraday
   end
 
   class Connection
+    def headers: () -> untyped
     def ssl: () -> SSLOptions
     def adapter: (Symbol | Class, *untyped, **untyped) ?{ (untyped) -> void } -> void
     def options: () -> RequestOptions

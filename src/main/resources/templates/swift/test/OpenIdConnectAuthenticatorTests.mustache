@@ -165,7 +165,7 @@ import FoundationNetworking
 
     /* The code and the client secret go to the token endpoint, so it must be
        https unless it is a loopback host. */
-    @Test(arguments: [
+    @Test("discovery rejects a clear text endpoint unless it is loopback", arguments: [
         ("https://auth.example.com/token", true),
         ("http://auth.example.com/token", false),
         ("http://localhost:8080/token", true),
@@ -187,6 +187,18 @@ import FoundationNetworking
             }
             #expect(error?.message.contains("'token_endpoint' must be an https URL") == true)
         }
+
+        // The authorization endpoint is held to the same rule as the token endpoint.
+        let plainClient = MockApiClient()
+        plainClient.responses.append(.success(makeResponse(body:
+            "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"http://auth.example.com/authorize\","
+            + "\"token_endpoint\":\"https://auth.example.com/token\"}")))
+        let plainAuth = createAuthenticator()
+        plainAuth.setApiClient(plainClient)
+        let plainError = await #expect(throws: SerializationException.self) {
+            _ = try await plainAuth.buildAuthorizationURL()
+        }
+        #expect(plainError?.message == "OIDC discovery document 'authorization_endpoint' must be an https URL")
     }
 
     /* The issuer is a required member of the discovery document. */
@@ -253,22 +265,6 @@ import FoundationNetworking
         }
     }
 
-    @Test("discovery rejects a clear text endpoint unless it is loopback")
-    func testDiscoveryRejectsAClearTextEndpointUnlessItIsLoopback() async {
-        let client = MockApiClient()
-        client.responses.append(.success(makeResponse(body:
-            "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"http://auth.example.com/authorize\","
-            + "\"token_endpoint\":\"https://auth.example.com/token\"}")))
-
-        let auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        let error = await #expect(throws: SerializationException.self) {
-            _ = try await auth.buildAuthorizationURL()
-        }
-        #expect(error?.message == "OIDC discovery document 'authorization_endpoint' must be an https URL")
-    }
-
     /* A max-age past the range of an integer is beyond the ceiling, not a missing one. */
     @Test("a max age too long for an integer is read as the one year ceiling")
     func testAMaxAgeTooLongForAnIntegerIsReadAsTheOneYearCeiling() async throws {
@@ -325,26 +321,11 @@ import FoundationNetworking
         #expect(bodyString.contains("code=oidc-code"))
     }
 
-    @Test("get auth headers returns bearer after exchange")
-    func testGetAuthHeadersReturnsBearerAfterExchange() async throws {
-        let client = MockApiClient()
-        client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
-        client.responses.append(.success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
-        client.responses.append(.success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
-
-        let auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        try await auth.exchangeCode("oidc-code")
-        let headers = try await auth.authHeaders()
-
-        #expect(headers["Authorization"] == "Bearer oidc-tok")
-    }
-
     @Test("the auth headers carry the bearer token after a code exchange")
     func testTheAuthHeadersCarryTheBearerTokenAfterACodeExchange() async throws {
         let client = MockApiClient()
         client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
+        client.responses.append(.success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
         client.responses.append(.success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
 
         let auth = createAuthenticator()
@@ -428,6 +409,32 @@ import FoundationNetworking
             _ = try await auth.buildAuthorizationURL()
         }
         #expect(error?.statusCode == 500)
+    }
+
+    @Test("a discovery response with a failing status raises the matching error class")
+    func testADiscoveryResponseWithAFailingStatusRaisesTheMatchingErrorClass() async {
+        let cases: [(status: Int, matches: (Error) -> Bool)] = [
+            (401, { $0 is UnauthorizedException }),
+            (403, { $0 is ForbiddenException }),
+            (404, { $0 is NotFoundException }),
+            (429, { $0 is TooManyRequestsException }),
+            (503, { $0 is ServiceUnavailableException }),
+        ]
+        for testCase in cases {
+            let client = MockApiClient()
+            client.responses.append(.success(makeResponse(body: "{\"error\":\"failing\"}", statusCode: testCase.status)))
+
+            let auth = createAuthenticator()
+            auth.setApiClient(client)
+
+            do {
+                _ = try await auth.buildAuthorizationURL()
+                Issue.record("Expected an error for status \(testCase.status)")
+            } catch {
+                #expect(testCase.matches(error), "status \(testCase.status)")
+                #expect((error as? ApiException)?.statusCode == testCase.status)
+            }
+        }
     }
 
     @Test("a discovery document without an authorization endpoint is refused")
@@ -817,8 +824,8 @@ import FoundationNetworking
     }
 
     /* A 503 on discovery is retried like any other idempotent request the transport sends. */
-    @Test("a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built")
-    func testADiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt() async throws {
+    @Test("a discovery request answered with a 503 is retried and the authorization URL built")
+    func testADiscoveryRequestAnsweredWithA503IsRetriedAndTheAuthorizationURLBuilt() async throws {
         var sent = 0
         var issuer = ""
         let server = try scriptedServer { _ in
@@ -895,8 +902,8 @@ import FoundationNetworking
     }
 
     /* A body that does not parse and a JSON value that is not an object each have one text, with no parser detail. */
-    @Test("a discovery document that does not parse raises the serialization error with no parser detail")
-    func testADiscoveryDocumentThatDoesNotParseRaisesTheSerializationErrorWithNoParserDetail() async throws {
+    @Test("a discovery document that does not parse raises a serialization error without parser detail")
+    func testADiscoveryDocumentThatDoesNotParseRaisesASerializationErrorWithoutParserDetail() async throws {
         let cases = [
             ("<html>", "OIDC discovery document is not valid JSON"),
             ("[1,2]", "OIDC discovery document is not a JSON object"),
@@ -929,8 +936,8 @@ import FoundationNetworking
     }
 
     /* A discovery document that is not a JSON object keeps no cause and does not repeat the body. */
-    @Test("a discovery document that is not a JSON object raises a serialization error without the body")
-    func testADiscoveryDocumentThatIsNotAJSONObjectRaisesASerializationErrorWithoutTheBody() async throws {
+    @Test("a non-object JSON discovery document raises a serialization error without the body")
+    func testANonObjectJSONDiscoveryDocumentRaisesASerializationErrorWithoutTheBody() async throws {
         let client = MockApiClient()
         client.responses.append(.success(makeResponse(body: "[\"<html>not json</html>\"]")))
         let auth = createAuthenticator()

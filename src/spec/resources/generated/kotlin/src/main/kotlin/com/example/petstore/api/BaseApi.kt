@@ -2218,8 +2218,21 @@ abstract class BaseApi {
      *
      * @param value the string to encode
      * @return URL-encoded string
+     * @throws SerializationException if the text holds a lone surrogate
      */
-    internal fun encode(value: String): String = value.encodeURLParameter(spaceToPlus = true)
+    internal fun encode(value: String): String {
+        requireWellFormed(value)
+        return value.encodeURLParameter(spaceToPlus = true)
+    }
+
+    // A lone surrogate has no UTF-8 form: it is refused, not replaced.
+    private fun requireWellFormed(value: String) {
+        if (!Charsets.UTF_8.newEncoder().canEncode(value)) {
+            throw com.example.petstore.errors.SerializationException(
+                "A form field holds a lone surrogate character, which has no UTF-8 form",
+            )
+        }
+    }
 
     /**
      * Encode a form-urlencoded field value, preserving RFC 3986 reserved
@@ -2232,7 +2245,10 @@ abstract class BaseApi {
     private fun encodeFormValue(
         value: String,
         allowReserved: Boolean,
-    ): String = if (allowReserved) ValueSerializer.encodeQueryAllowingReserved(value) else encode(value)
+    ): String {
+        requireWellFormed(value)
+        return if (allowReserved) ValueSerializer.encodeQueryAllowingReserved(value) else encode(value)
+    }
 
     /**
      * The text of one form-urlencoded field value: a scalar in its canonical

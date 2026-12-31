@@ -39,21 +39,25 @@ afterAll(async () => {
 });
 
 describe('Web (portable) transport', () => {
-  it('sends post with json body', async () => {
-    const client = new WebApiClient();
-    const response = await client.sendRequest(
-      'POST',
-      `${baseUrl}/echo`,
-      { 'Content-Type': 'application/json' },
-      '{"key":"value"}'
-    );
-    expect(response.statusCode).toBe(200);
-    const parsed = JSON.parse(response.body) as { method: string; body: string };
-    expect(parsed.method).toBe('POST');
-    expect(parsed.body).toContain('key');
+  describe('language specifics', () => {
+    // Limit: the `#transport` conditional import of package.json gives browsers and edge runtimes a second
+    // transport over plain fetch, so it has to prove on its own that it sends a body.
+    it('the portable fetch transport delivers a posted json body to the server', async () => {
+      const client = new WebApiClient();
+      const response = await client.sendRequest(
+        'POST',
+        `${baseUrl}/echo`,
+        { 'Content-Type': 'application/json' },
+        '{"key":"value"}'
+      );
+      expect(response.statusCode).toBe(200);
+      const parsed = JSON.parse(response.body) as { method: string; body: string };
+      expect(parsed.method).toBe('POST');
+      expect(parsed.body).toContain('key');
+    });
   });
 
-  it('a caller header in any letter case suppresses the injected User-Agent and X Request ID', async () => {
+  it('a caller header in any case suppresses the injected user agent and request id', async () => {
     const transport = TransportOptions.builder().userAgent('Edge/1.0').build();
     const client = new WebApiClient(transport);
     const response = await client.sendRequest('GET', `${baseUrl}/echo`, {}, null);
@@ -72,7 +76,7 @@ describe('Web (portable) transport', () => {
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
-  it('plain requests are still sent when max redirects is set', async () => {
+  it('a plain request is still sent when max redirects is set', async () => {
     const transport = TransportOptions.builder().maxRedirects(3).build();
     const client = new WebApiClient(transport);
     const response = await client.sendRequest('GET', `${baseUrl}/echo`, {}, null);

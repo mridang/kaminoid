@@ -64,6 +64,26 @@ import Testing
     #expect(cookie.cookieParams() == ["SESSION": "key2"])
   }
 
+  /* The provider is asked while the request is built, so the call is what refuses its key, before anything is sent. */
+  @Test("a key that a provider function returns is refused when it is unusable")
+  func testAKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUnusable() async throws {
+    let server = try LoopbackServer.mount { _, _ in .ok() }
+    defer { server.stop() }
+    let auth = ApiKeyAuthenticator(
+      host: server.origin, keyParamName: "X-Key", apiKeyProvider: { "bad\nkey" }, location: .header)
+    let config = ConfigurationBuilder().baseURL(server.origin).build()
+    let api = BaseApi(apiClient: DefaultApiClient(), config: config, authenticator: auth)
+    let params = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/items", queryParams: [:], headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json", returnType: "String",
+      auth: nil)
+
+    await #expect(throws: ConfigurationException.self) {
+      _ = try await api.invokeAPI(params)
+    }
+    #expect(server.requests.isEmpty)
+  }
+
   @Test("an api key header authenticator reads a non empty value from its own environment variable")
   func testAnApiKeyHeaderAuthenticatorReadsANonEmptyValueFromItsOwnEnvironmentVariable()
     async throws
@@ -79,14 +99,22 @@ import Testing
     }
   }
 
-  @Test("a resolved credential does not follow later changes to the environment")
-  func testAResolvedCredentialDoesNotFollowLaterChangesToTheEnvironment() async throws {
-    var env = ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY": "env-key"]
-    let auth = try ApiKeyAuthenticator.fromEnvironment(
+  @Test("an explicit API key wins over the environment and a provider supplies the key")
+  func testAnExplicitAPIKeyWinsOverTheEnvironmentAndAProviderSuppliesTheKey() async throws {
+    let environment = ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY": "from-environment"]
+    let explicit = try ApiKeyAuthenticator.fromEnvironment(
+      host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: "explicit",
+      location: .header,
+      environment: environment)
+    #expect(await explicit.authHeaders() == ["X-API-Key": "explicit"])
+    let fromEnvironment = try ApiKeyAuthenticator.fromEnvironment(
       host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: nil, location: .header,
-      environment: env)
-    env["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"] = "changed-key"
-    #expect(await auth.authHeaders() == ["X-API-Key": "env-key"])
+      environment: environment)
+    #expect(await fromEnvironment.authHeaders() == ["X-API-Key": "from-environment"])
+    let provided = ApiKeyAuthenticator(
+      host: "https://api.example.com", keyParamName: "api_key", apiKeyProvider: { "from-provider" },
+      location: .query)
+    #expect(provided.queryParams() == ["api_key": "from-provider"])
   }
 
   @Test("the environment variable is read once at construction")
@@ -101,6 +129,19 @@ import Testing
       host: "https://api.example.com", keyParamName: "X-Api-Key", apiKey: nil, location: .header)
     setenv(name, "changed", 1)
     #expect(await auth.authHeaders() == ["X-Api-Key": "from-env"])
+
+    var env = ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY": "env-key"]
+    let injected = try ApiKeyAuthenticator.fromEnvironment(
+      host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: nil, location: .header,
+      environment: env)
+    env["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"] = "changed-key"
+    #expect(await injected.authHeaders() == ["X-API-Key": "env-key"])
+
+    var tokens = ["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "first"]
+    let bearer = try PetStoreBearerAuthenticator(
+      host: "https://api.example.com", token: nil, environment: tokens)
+    tokens = ["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "second"]
+    #expect(try await bearer.authHeaders() == ["Authorization": "Bearer first"])
   }
 
   @Test("a valid header api key is sent in the request headers")
@@ -160,14 +201,16 @@ import Testing
   /* Empty or whitespace-only keys and CR/LF/NUL are rejected at every
    * location, and RFC 7230 §3.2.6 rejects non-ASCII in a header key: each
    * with ConfigurationException.invalidArgument, never a trap. */
-  @Test(arguments: [
-    ("", ApiKeyLocation.header),
-    ("   ", ApiKeyLocation.header),
-    ("abc\r\n", ApiKeyLocation.query),
-    ("abc\n", ApiKeyLocation.cookie),
-    ("kéy", ApiKeyLocation.header),
-  ])
-  func testRejectsACRInAHeaderAPIKeyValueAtConstruction(apiKey: String, location: ApiKeyLocation) {
+  @Test(
+    "rejects a cr in a header api key value at construction",
+    arguments: [
+      ("", ApiKeyLocation.header),
+      ("   ", ApiKeyLocation.header),
+      ("abc\r\n", ApiKeyLocation.query),
+      ("abc\n", ApiKeyLocation.cookie),
+      ("kéy", ApiKeyLocation.header),
+    ])
+  func testRejectsACrInAHeaderAPIKeyValueAtConstruction(apiKey: String, location: ApiKeyLocation) {
     let error = #expect(throws: ConfigurationException.self) {
       _ = try ApiKeyAuthenticator(
         host: "https://api.example.com",
@@ -278,12 +321,14 @@ import Testing
    * the scheme's key name and location: the key is emitted there and only
    * there, the empty key is still rejected eagerly with the scheme's key
    * name in the message, and the repr names the wrapper and masks the key. */
-  @Test(arguments: [
-    ("ApiKeyHeader", "X-API-Key", ApiKeyLocation.header),
-    ("InternalApiKey", "X-Internal-Key", ApiKeyLocation.header),
-    ("ApiKeyQuery", "api_key", ApiKeyLocation.query),
-    ("SessionCookie", "SESSION_ID", ApiKeyLocation.cookie),
-  ])
+  @Test(
+    "generated scheme wrappers emit their key at their spec location",
+    arguments: [
+      ("ApiKeyHeader", "X-API-Key", ApiKeyLocation.header),
+      ("InternalApiKey", "X-Internal-Key", ApiKeyLocation.header),
+      ("ApiKeyQuery", "api_key", ApiKeyLocation.query),
+      ("SessionCookie", "SESSION_ID", ApiKeyLocation.cookie),
+    ])
   func testGeneratedSchemeWrappersEmitTheirKeyAtTheirSpecLocation(
     scheme: String, name: String, location: ApiKeyLocation
   ) async throws {
@@ -295,15 +340,6 @@ import Testing
       String(describing: auth)
         == "\(scheme)Authenticator(host: https://api.example.com, keyParamName: \(name), apiKey: ***, location: \(location))"
     )
-  }
-
-  @Test("generated scheme wrappers emit their key at their declared location only")
-  func testGeneratedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly() async throws {
-    let auth = try Self.schemeWrapper("ApiKeyQuery", apiKey: "k1")
-
-    #expect(auth.queryParams() == ["api_key": "k1"])
-    #expect(await auth.authHeaders().isEmpty)
-    #expect(auth.cookieParams().isEmpty)
   }
 
   @Test(arguments: [
@@ -608,13 +644,30 @@ import Testing
     #expect(headers["Authorization"] == nil)
   }
 
-  @Test("a credential given as a secret is sent as its plain value and never printed")
-  func testASecretKeyIsSentAsItsValueAndNeverPrinted() async throws {
+  @Test("a credential given as a secret is sent plain and never printed")
+  func testACredentialGivenAsASecretIsSentPlainAndNeverPrinted() async throws {
     let auth = try ApiKeyAuthenticator(
-      host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: SecretString("abc123"),
-      location: .header)
+      host: "https://api.example.com", keyParamName: "X-API-Key",
+      apiKey: SecretString("plain-key-value"), location: .header)
     let headers = await auth.authHeaders()
-    #expect(headers["X-API-Key"] == "abc123")
-    #expect(!String(describing: auth).contains("abc123"))
+    #expect(headers["X-API-Key"] == "plain-key-value")
+    #expect(!String(describing: auth).contains("plain-key-value"))
+  }
+
+  @Test("a credential made only of control or whitespace characters is reported as empty")
+  func testACredentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty() {
+    for (location, name) in [
+      (ApiKeyLocation.header, "X-Api-Key"), (.query, "api_key"), (.cookie, "SESSION_ID"),
+    ] {
+      for value in ["", "   ", " \t\n\u{0B}\u{0C}\r"] {
+        #expect(
+          throws: ConfigurationException.invalidArgument(
+            "API key value for '\(name)' must not be empty")
+        ) {
+          _ = try ApiKeyAuthenticator(
+            host: "https://api.example.com", keyParamName: name, apiKey: value, location: location)
+        }
+      }
+    }
   }
 }

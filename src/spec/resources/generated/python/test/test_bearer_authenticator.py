@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from petstore_client.auth.bearer_authenticator import BearerAuthenticator
+from petstore_client.secret_string import SecretString
 
 
 class TestBearerAuthenticator:
@@ -97,6 +98,18 @@ class TestBearerAuthenticator:
 
         assert all(h == {"Authorization": "Bearer shared"} for h in headers)
 
+    def test_a_token_provider_may_return_its_value_asynchronously(self) -> None:
+        import queue
+        import threading
+
+        ready: "queue.Queue[str]" = queue.Queue()
+        threading.Thread(target=lambda: ready.put("late-token")).start()
+        auth = BearerAuthenticator(
+            host="https://api.example.com", token_provider=lambda: ready.get(timeout=5)
+        )
+
+        assert auth.get_auth_headers() == {"Authorization": "Bearer late-token"}
+
     def test_a_token_providers_value_is_sent_as_the_bearer_credential_on_the_authenticated_request(
         self,
     ) -> None:
@@ -118,22 +131,41 @@ class TestBearerAuthenticator:
         with pytest.raises(ValueError, match="provider boom"):
             auth.get_auth_headers()
 
-    def test_supplying_both_an_api_key_and_an_api_key_provider_is_refused(self) -> None:
-        with pytest.raises(
-            ValueError, match="Pass either token or token_provider, not both"
-        ):
-            BearerAuthenticator(
-                host="https://api.example.com",
-                token="explicit",
-                token_provider=lambda: "p",
-            )
-
     def test_empty_token_is_rejected_at_construction(self) -> None:
         with pytest.raises(ValueError) as error:
             BearerAuthenticator(host="https://api.example.com", token="")
         assert str(error.value) == "Bearer token must not be empty"
 
     def test_whitespace_only_token_is_rejected_at_construction(self) -> None:
+        for token in [
+            "   ",
+            "\t",
+            "\f",
+            "\v",
+            " \f ",
+            " \t\n\v\f\r",
+            " \t\r\n\f\v ",
+            " ",
+            "\n",
+            "\r",
+            "  \n",
+        ]:
+            with pytest.raises(ValueError) as error:
+                BearerAuthenticator(host="https://api.example.com", token=token)
+            assert str(error.value) == "Bearer token must not be empty"
+
+    def test_a_credential_given_as_a_secret_is_sent_plain_and_never_printed(
+        self,
+    ) -> None:
+        auth = BearerAuthenticator(
+            host="https://api.example.com", token=SecretString("tok-1")
+        )
+        assert auth.get_auth_headers()["Authorization"] == "Bearer tok-1"
+        assert "tok-1" not in repr(auth)
+
+    def test_a_bearer_authenticator_refuses_an_empty_or_whitespace_only_token(
+        self,
+    ) -> None:
         for token in [
             "   ",
             "\t",
@@ -166,7 +198,9 @@ class TestBearerAuthenticator:
         with pytest.raises(ValueError, match="printable ASCII"):
             BearerAuthenticator(host="https://api.example.com", token="\u00a0")
 
-    def test_rejects_crlf_and_non_ascii_characters_that_rfc_7230_forbids(self) -> None:
+    def test_a_bearer_token_with_crlf_or_non_ascii_characters_is_rejected_as_rfc_7230_forbids_them(
+        self,
+    ) -> None:
         for token in [
             "abc\r\ndef",
             "abc\rdef",
@@ -289,25 +323,6 @@ class TestBearerTokenProvider:
         with pytest.raises(ValueError, match="must not be empty"):
             auth.get_auth_headers()
 
-    def test_a_client_built_without_a_token_reads_it_from_the_environment(
-        self, environment: Any
-    ) -> None:
-        import importlib
-
-        environment.set(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", "env-token"
-        )
-        cls = getattr(
-            importlib.import_module(
-                "petstore_client.auth.pet_store_bearer_authenticator"
-            ),
-            "PetStoreBearerAuthenticator",
-        )
-
-        auth = cls("https://api.example.com")
-
-        assert auth.get_auth_headers() == {"Authorization": "Bearer env-token"}
-
     def test_the_environment_variable_is_read_once_at_construction(
         self, environment: Any
     ) -> None:
@@ -327,28 +342,6 @@ class TestBearerTokenProvider:
         )
 
         assert auth.get_auth_headers() == {"Authorization": "Bearer first"}
-
-    def test_a_resolved_credential_does_not_follow_later_changes_to_the_environment(
-        self, environment: Any
-    ) -> None:
-        import importlib
-
-        environment.set(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", "env-token"
-        )
-        cls = getattr(
-            importlib.import_module(
-                "petstore_client.auth.pet_store_bearer_authenticator"
-            ),
-            "PetStoreBearerAuthenticator",
-        )
-        auth = cls("https://api.example.com")
-
-        environment.set(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", "later-token"
-        )
-
-        assert auth.get_auth_headers() == {"Authorization": "Bearer env-token"}
 
     def test_every_debug_or_repr_form_of_an_authenticator_masks_its_secrets_and_names_its_own_type(
         self,

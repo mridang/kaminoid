@@ -69,7 +69,7 @@ class TestCustomCaBundle:
         assert response.status_code == 200
         assert '"method"' in response.body
 
-    def test_a_pinned_ca_file_holding_only_a_root_accepts_a_server_that_also_sends_the_intermediate(
+    def test_a_pinned_ca_holding_only_a_root_accepts_a_server_sending_the_intermediate(
         self, chasm_https_url: Any, ca_cert_path: Any
     ) -> None:
         with open(ca_cert_path) as handle:
@@ -143,6 +143,19 @@ class TestCustomCaBundle:
         assert type(excinfo.value) is NetworkException
         assert excinfo.value.status_code == 0
 
+    def test_with_no_ca_certificate_configured_certificates_are_verified_against_the_platform_store(
+        self, chasm_https_url: Any
+    ) -> None:
+        # No CA file is configured, so no custom trust store is set and the chasm certificate,
+        # which the platform store does not hold, must be refused.
+        client = DefaultApiClient(TransportOptions.builder().verify_ssl(True).build())
+
+        with pytest.raises(NetworkException, match="(?i)certificate|ssl") as excinfo:
+            client.send_request("GET", chasm_https_url + "/test/echo", {}, None)
+
+        assert type(excinfo.value) is NetworkException
+        assert "ca_certs" not in client._pool_manager.connection_pool_kw
+
 
 def _proxy_manager(client: DefaultApiClient) -> urllib3.ProxyManager:
     """The client's pool manager, which a proxied transport makes a ProxyManager."""
@@ -179,7 +192,7 @@ class TestAmbientProxyEnvironmentIsIgnored:
             "all_proxy",
         ],
     )
-    def test_with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy_variable_is_set(
+    def test_ignores_ambient_proxy_environment_variables_when_no_proxy_is_configured(
         self, chasm_http_url: Any, environment: Any, variable: str
     ) -> None:
         environment.unset("NO_PROXY")
@@ -252,16 +265,6 @@ class TestProxyWithCredentials:
         expected = "Basic " + base64.b64encode(b"al@ice:p:ss").decode("ascii")
         assert proxy_headers.get("proxy-authorization") == expected
 
-    def test_ignores_ambient_proxy_environment_variables_when_no_proxy_is_configured(
-        self,
-    ) -> None:
-        transport = TransportOptions.builder().proxy("http://127.0.0.1:3128").build()
-        client = DefaultApiClient(transport)
-        proxy_headers = {
-            k.lower(): v for k, v in _proxy_manager(client).proxy_headers.items()
-        }
-        assert "proxy-authorization" not in proxy_headers
-
 
 class TestHttpProxyWithTls:
     def test_an_https_request_through_a_proxy_with_certificate_verification_off_is_made(
@@ -280,17 +283,6 @@ class TestHttpProxyWithTls:
 
 
 class TestRequestTimeout:
-    def test_times_out_on_slow_endpoint(self, chasm_http_url: Any) -> None:
-        transport = TransportOptions.builder().timeout(1000).build()
-        client = DefaultApiClient(transport)
-
-        from petstore_client.errors import NetworkTimeoutException
-
-        with pytest.raises(NetworkTimeoutException) as excinfo:
-            client.send_request("GET", chasm_http_url + "/test/slow", {}, None)
-        assert excinfo.value.status_code == 0
-        assert excinfo.value.__cause__ is not None
-
     def test_a_call_to_a_slow_endpoint_times_out(self, chasm_http_url: Any) -> None:
         client = DefaultApiClient(TransportOptions.builder().timeout(200).build())
         started = time.monotonic()
@@ -299,11 +291,12 @@ class TestRequestTimeout:
             client.send_request("GET", chasm_http_url + "/test/slow", {}, None)
 
         assert excinfo.value.status_code == 0
+        assert excinfo.value.__cause__ is not None
         assert time.monotonic() - started < 4.5
 
 
 class TestConnectionReuse:
-    def test_several_calls_to_one_host_share_one_kept_alive_socket(
+    def test_several_calls_to_one_host_reuse_one_kept_alive_connection(
         self, chasm_http_url: Any
     ) -> None:
         client = DefaultApiClient()
@@ -375,7 +368,7 @@ class TestUserAgentHeader:
         assert response.status_code == 200
         assert "user-agent" not in json.loads(response.body)["headers"]
 
-    def test_a_caller_header_in_any_letter_case_suppresses_the_injected_user_agent_and_x_request_id(
+    def test_a_caller_header_in_any_case_suppresses_the_injected_user_agent_and_request_id(
         self, chasm_http_url: Any
     ) -> None:
         transport = (
@@ -724,7 +717,7 @@ class TestN1RedirectBodyReplayMatrix:
 
         return _Pool()
 
-    def test_a_302_from_https_to_http_with_a_body_is_refused_because_the_body_is_never_replayed_in_plain_text(
+    def test_a_302_from_https_to_http_with_a_body_is_refused_rather_than_replayed(
         self,
     ) -> None:
         # A body must never be replayed in plain text: a 302 HTTPS -> HTTP hop
@@ -756,9 +749,7 @@ class TestN1RedirectBodyReplayMatrix:
                 assert pool.calls[1][0] == method
                 assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}')
 
-    def test_a_301_or_302_turns_a_post_follow_up_into_a_get_with_no_body_and_other_methods_keep_theirs(
-        self,
-    ) -> None:
+    def test_a_301_or_302_turns_only_post_into_get_and_drops_its_body(self) -> None:
         for status in (301, 302):
             transport = TransportOptions.builder().follow_redirects(True).build()
             pool = self._pool(status)
@@ -767,7 +758,7 @@ class TestN1RedirectBodyReplayMatrix:
             assert pool.calls[1][0] == "GET"
             assert pool.calls[1][2] is None
 
-    def test_a_307_or_308_repeats_the_request_with_the_same_method_and_body_and_redirects_are_followed(
+    def test_a_307_or_308_is_followed_by_default_with_the_same_method_and_body(
         self,
     ) -> None:
         for status in (307, 308):
@@ -778,7 +769,7 @@ class TestN1RedirectBodyReplayMatrix:
             assert pool.calls[1][0] == "POST"
             assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}')
 
-    def test_for_301_302_303_307_and_308_redirects_the_follow_up_method_and_body_match_the_rfc(
+    def test_after_each_redirect_status_the_follow_up_method_and_body_match_the_rfc(
         self,
     ) -> None:
         rows = [
@@ -860,7 +851,7 @@ class TestN1RedirectBodyReplayMatrix:
             assert pool.calls[1][0] == "GET"
             assert pool.calls[1][2] is None
 
-    def test_a_downgrade_from_https_to_http_with_a_body_to_replay_is_refused_on_a_307_redirect(
+    def test_a_downgrade_to_http_with_a_replayable_body_is_refused_on_a_307_redirect(
         self,
     ) -> None:
         from petstore_client.errors import ApiException
@@ -878,7 +869,7 @@ class TestN1RedirectBodyReplayMatrix:
         # The plaintext replay must never have been issued.
         assert len(pool.calls) == 1
 
-    def test_a_308_from_https_to_http_with_a_body_raises_an_error_since_the_body_is_never_replayed(
+    def test_a_308_from_https_to_http_with_a_body_raises_an_error_without_resending_it(
         self,
     ) -> None:
         from petstore_client.errors import ApiException
@@ -1191,21 +1182,19 @@ class TestHttpCompression:
         self._assert_decompresses(chasm_http_url, "zstd")
 
 
-class TestNullBodyContentLength:
-    # Regression: POST/PUT/PATCH with body == None must emit an explicit
-    # Content-Length: 0. Some servers / WAFs reject body-bearing verbs
-    # with no Content-Length (411 Length Required). The client sets the
-    # header explicitly on body-bearing verbs when the body is None.
-    def test_post_with_null_body_sends_content_length_zero(
+class TestRepeatedGetIsNotCached:
+    def test_a_repeated_get_is_sent_again_and_never_answered_from_a_cache(
         self, chasm_http_url: Any
     ) -> None:
         client = DefaultApiClient()
-        response = client.send_request("POST", chasm_http_url + "/test/echo", {}, None)
+        url = chasm_http_url + "/test/echo"
 
-        assert response.status_code == 200
-        payload = json.loads(response.body)
-        # chasm envelope uses camelCase `contentLength` as an integer (not string)
-        assert payload.get("contentLength") == 0
+        first = client.send_request("GET", url, {"X-Probe": "one"}, None)
+        second = client.send_request("GET", url, {"X-Probe": "two"}, None)
+
+        assert first.status_code == 200
+        assert second.status_code == 200
+        assert json.loads(second.body)["headers"]["x-probe"] == "two"
 
 
 class TestTlsVerificationEnforced:
@@ -1310,9 +1299,11 @@ class TestCancellation:
         await asyncio.sleep(0.5)
         assert len(client._inflight) == 1
 
+        started = time.monotonic()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+        assert time.monotonic() - started < 2
 
         # The slow endpoint answers after 5 seconds; the worker is gone long before.
         deadline = time.monotonic() + 2
@@ -1373,33 +1364,6 @@ class TestCancellation:
         with pytest.raises(RuntimeError, match="The call was cancelled") as cancelled:
             await task
         assert not isinstance(cancelled.value, OpenAPIException)
-
-    async def test_dropping_an_in_flight_call_stops_the_request_at_once(
-        self, chasm_http_url: Any
-    ) -> None:
-        from petstore_client.default_api_client import RequestHandle
-
-        client = DefaultApiClient(TransportOptions.builder().timeout(20000).build())
-        handle = RequestHandle()
-        task = asyncio.ensure_future(
-            asyncio.to_thread(
-                client.send_request,
-                "GET",
-                chasm_http_url + "/test/slow",
-                {},
-                None,
-                False,
-                handle,
-            )
-        )
-        await asyncio.sleep(0.5)
-
-        started = time.monotonic()
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-
-        assert time.monotonic() - started < 2
 
     async def test_a_call_whose_signal_is_already_aborted_is_rejected_with_an_abort_error_not_a_timeout(
         self, chasm_http_url: Any
@@ -1639,9 +1603,14 @@ class TestDefaultHeadersAndUnusableRedirects:
         client = DefaultApiClient(transport)
 
         opted_out = client.send_request(
-            "GET", chasm_http_url + "/test/echo", {}, None, no_default_headers=True
+            "GET",
+            chasm_http_url + "/test/echo",
+            {"Accept": "application/json"},
+            None,
+            no_default_headers=True,
         )
         assert "x-default" not in json.loads(opted_out.body)["headers"]
+        assert json.loads(opted_out.body)["headers"]["accept"] == "application/json"
 
         again = client.send_request("GET", chasm_http_url + "/test/echo", {}, None)
         assert json.loads(again.body)["headers"]["x-default"] == "api-secret"

@@ -165,6 +165,16 @@ pub(crate) async fn send(builder: reqwest::RequestBuilder) -> Result<Response, r
     builder.send().await
 }
 
+/// Whether the HTTP client followed a redirect on its own, so that the response
+/// answers another URL than the one the SDK sent. reqwest drops the user
+/// information and the fragment of a URL, so neither is compared.
+pub(crate) fn followed_redirect(sent: &reqwest::Url, response: &Response) -> bool {
+    fn target(url: &reqwest::Url) -> (&str, Option<&str>, Option<u16>, &str, Option<&str>) {
+        (url.scheme(), url.host_str(), url.port_or_known_default(), url.path(), url.query())
+    }
+    target(sent) != target(response.url())
+}
+
 /// Reads the whole body of a response.
 pub(crate) async fn read_all(response: Response) -> Result<Bytes, reqwest::Error> {
     response.bytes().await

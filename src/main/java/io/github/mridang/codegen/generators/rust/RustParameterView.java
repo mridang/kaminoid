@@ -257,6 +257,17 @@ public final class RustParameterView {
         return parameter.isArray ? "Some(&items)" : "None";
     }
 
+    /** Whether a path value is not a list and its style writes an object one property at a time. */
+    public boolean explodedPathValue() {
+        return singleFlag() && parameter.isExplode
+                && ("matrix".equals(parameter.style) || "label".equals(parameter.style));
+    }
+
+    /** Whether a path value is written from one text or from the texts of its items. */
+    public boolean joinedPathValue() {
+        return !explodedPathValue();
+    }
+
     /** The value argument of a styled path value: None for an array, the serialized value otherwise. */
     public String pathValueArgument() {
         return parameter.isArray

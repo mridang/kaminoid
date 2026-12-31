@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:io' as io;
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -127,11 +128,19 @@ class DefaultApiClient extends AbstractApiClient {
       /* The reason is the SDK's own before the platform parser runs: a file with
        * no PEM marker, and a file whose markers hold no CERTIFICATE block, each
        * say so, whatever the platform would report. */
-      final pem = latin1.decode(bytes);
+      var pem = latin1.decode(bytes);
       if (!pem.contains('-----BEGIN ')) {
-        throw ArgumentError(
-          'failed to parse CA certificate from "$path": no PEM blocks found',
-        );
+        /* A file with no marker is one DER certificate, or it has no PEM block.
+         * The platform reads only PEM, so the DER bytes are wrapped as a block. */
+        pem = _pemOf(bytes);
+        try {
+          SecurityContext(withTrustedRoots: false)
+              .setTrustedCertificatesBytes(latin1.encode(pem));
+        } on TlsException {
+          throw ArgumentError(
+            'failed to parse CA certificate from "$path": no PEM blocks found',
+          );
+        }
       }
       if (!pem.contains('-----BEGIN CERTIFICATE-----')) {
         throw ArgumentError(
@@ -164,7 +173,7 @@ class DefaultApiClient extends AbstractApiClient {
           'failed to parse CA certificate from "$path": $reason',
         );
       }
-      context.setTrustedCertificatesBytes(bytes);
+      context.setTrustedCertificatesBytes(latin1.encode(pem));
     }
 
     final ioClient = HttpClient(context: context);
@@ -309,6 +318,16 @@ class DefaultApiClient extends AbstractApiClient {
       ..close();
     return output.takeBytes();
   }
+}
+
+/// The PEM form of the DER certificate [der], in lines of 64 characters.
+String _pemOf(List<int> der) {
+  final text = base64Encode(der);
+  final lines = [
+    for (var i = 0; i < text.length; i += 64)
+      text.substring(i, min(i + 64, text.length)),
+  ];
+  return '-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----\n';
 }
 
 /// Collects decoded bytes and throws [ResponseTooLargeException] as soon as

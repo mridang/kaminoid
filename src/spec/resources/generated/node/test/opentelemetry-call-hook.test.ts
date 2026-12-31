@@ -218,7 +218,7 @@ describe("OpenTelemetryCallHook", () => {
     expect(span!.kind).toBe(SpanKind.CLIENT);
   });
 
-  test("a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset", () => {
+  test("a 2xx response sets method url server and status attributes with span status unset", () => {
     const { hook, exporter } = telemetry();
 
     run(hook, ok);
@@ -233,7 +233,7 @@ describe("OpenTelemetryCallHook", () => {
     expect(span!.status.code).toBe(SpanStatusCode.UNSET);
   });
 
-  test("a 4xx or 5xx response sets the error type to the status code and marks the span as an error", () => {
+  test("a 4xx or 5xx status becomes the error type and marks the span failed", () => {
     for (const [status] of [[404], [503]]) {
       const { hook, exporter } = telemetry();
 
@@ -452,7 +452,7 @@ describe("OpenTelemetryCallHook", () => {
     }
   });
 
-  test("a propagator handed to the adapter writes the trace headers instead of the global one", () => {
+  test("a propagator handed to the adapter writes trace headers instead of the global one", () => {
     const exporter = new InMemorySpanExporter();
     const marker: TextMapPropagator = {
       inject: (from, carrier, setter) =>

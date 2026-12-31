@@ -34,6 +34,7 @@ interface {{apiInterfaceName}}
     /**
 {{>api/operation_doc_summary}}
 {{>api/operation_doc_examples}}
+{{>api/operation_doc_route}}
 {{#vendorExtensions.phpView.interfaceMethodTags}}
 {{>api/operation_doc_param}}
 {{/vendorExtensions.phpView.interfaceMethodTags}}
@@ -55,6 +56,7 @@ interface {{apiInterfaceName}}
     /**
      * {{{vendorExtensions.phpView.httpInfoSummary}}}
 {{>api/operation_doc_metadata}}
+{{>api/operation_doc_route}}
      *
 {{>api/operation_interface_info_doc}}
      * @return ApiResult<{{{vendorExtensions.phpDocReturnType}}}>
@@ -70,6 +72,7 @@ interface {{apiInterfaceName}}
     /**
      * {{{vendorExtensions.phpView.httpInfoSummary}}}
 {{>api/operation_doc_metadata}}
+{{>api/operation_doc_route}}
      *
 {{>api/operation_interface_info_doc}}
      * @return ApiResult<null>

@@ -79,7 +79,11 @@ test('a chain of call hooks is itself a call hook', function (): void {
     expect(CallHookChain::chain())->toBeInstanceOf(\{{invokerPackage}}\CallHook::class);
 });
 
-test('a chain of hooks that observe nothing returns no observer', function (): void {
+test('a call hook chain refuses a null hook list', function (): void {
+    expect(fn (): object => newUnchecked(CallHookChain::class, [null]))->toThrow(\TypeError::class);
+});
+
+test('a call hook chain returns no observer when no hook returns one', function (): void {
     $headers = [];
 
     $observer = CallHookChain::chain(new RecordingCallHook(observe: false))->start(chainTestInfo(), $headers);

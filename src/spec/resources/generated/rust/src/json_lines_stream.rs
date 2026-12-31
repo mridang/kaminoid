@@ -560,7 +560,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_json_lines_stream_accepts_crlf_line_ends_and_a_last_line_without_a_newline() {
+    async fn json_lines_stream_accepts_crlf_line_ends_and_a_last_line_without_a_newline() {
         let items = collect(text_lines(bytes("a\r\nb\r\nc"), 1024)).await;
         assert_eq!(vec!["a", "b", "c"], items);
 
@@ -575,7 +575,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_json_lines_line_that_does_not_decode_raises_a_serialization_error_naming_its_line() {
+    async fn json_lines_line_that_does_not_decode_raises_a_serialization_error_naming_its_line() {
         let decoder: LineDecoder<i64> = Box::new(|line| {
             line.parse::<i64>().map_err(|e| {
                 SerializationException::new("not a number".to_string(), Some(Box::new(e)))
@@ -613,8 +613,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_null_item_of_a_json_lines_or_json_sequence_stream_raises_the_serialization_error_naming_its_line_or_record(
-    ) {
+    async fn a_null_stream_item_raises_a_serialization_error_naming_its_line_or_record() {
         let mut lines = text_lines(bytes("{\"a\":1}\nnull\n{\"b\":2}\n"), 1024);
         assert_eq!(
             "{\"a\":1}",
@@ -689,8 +688,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_json_sequence_record_that_does_not_decode_names_its_record_number_and_ends_the_stream(
-    ) {
+    async fn json_sequence_record_that_does_not_decode_names_its_number_and_ends_the_stream() {
         let decoder: LineDecoder<i64> = Box::new(|record| {
             record.parse::<i64>().map_err(|e| {
                 SerializationException::new("not a number".to_string(), Some(Box::new(e)))

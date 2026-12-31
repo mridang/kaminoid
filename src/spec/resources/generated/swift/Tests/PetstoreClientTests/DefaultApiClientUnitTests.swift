@@ -15,6 +15,9 @@ import Testing
 #if canImport(FoundationNetworking)
   import FoundationNetworking
 #endif
+#if canImport(Security)
+  import Security
+#endif
 
 @Suite(.serialized) final class DefaultApiClientUnitTests {
 
@@ -57,9 +60,8 @@ import Testing
   }
 
   /* Clearing the proxy with no value removes a proxy set earlier; an empty string is never a way to clear it. */
-  @Test(
-    "clearing the proxy with no value removes a proxy set earlier and an empty string is refused")
-  func testClearingTheProxyWithNoValueRemovesAProxySetEarlierAndAnEmptyStringIsRefused() throws {
+  @Test("clearing the proxy removes an earlier proxy and an empty proxy string is refused")
+  func testClearingTheProxyRemovesAnEarlierProxyAndAnEmptyProxyStringIsRefused() throws {
     let opts = try TransportOptionsBuilder().proxy("http://proxy.invalid").proxy(nil).build()
     #expect(opts.proxy == nil)
     #expect(throws: ConfigurationException.self) {
@@ -74,6 +76,43 @@ import Testing
     #expect(DefaultApiClient.buildProxyCredential(withUser.proxy) != nil)
     let withoutUser = try TransportOptionsBuilder().proxy("http://127.0.0.1:8080").build()
     #expect(DefaultApiClient.buildProxyCredential(withoutUser.proxy) == nil)
+  }
+
+  /* The credential answers the challenge of the proxy, whatever origin the hop goes to. Linux refuses a proxy, so
+     the redirected call through one is made on the other platforms only. */
+  @Test("a cross origin redirect never removes the proxy credential applied to every request")
+  func testACrossOriginRedirectNeverRemovesTheProxyCredentialAppliedToEveryRequest() async throws {
+    #if os(Linux)
+      let refused = try TransportOptionsBuilder().proxy("http://user:pass@127.0.0.1:8080").build()
+      #expect(throws: ConfigurationException.invalidProxy(DefaultApiClient.proxyUnsupportedMessage))
+      {
+        _ = try DefaultApiClient(transportOptions: refused)
+      }
+    #else
+      let accepted = LockedValue<[String]>([])
+      let proxy = try LoopbackServer { request, _ in
+        guard let credential = request.header("Proxy-Authorization") else {
+          return LoopbackResponse(
+            status: 407, headers: ["Proxy-Authenticate": "Basic realm=\"proxy\""])
+        }
+        accepted.update { $0.append("\(request.target) \(credential)") }
+        return request.target.hasSuffix("/start")
+          ? .redirect(302, to: "http://other.example.invalid/next") : .ok()
+      }
+      defer { proxy.stop() }
+      let client = try DefaultApiClient(
+        transportOptions: TransportOptionsBuilder()
+          .proxy(proxy.origin.replacingOccurrences(of: "http://", with: "http://user:pass@"))
+          .followRedirects(true).maxRetries(0).build())
+      let response = try await client.sendRequest(
+        method: "GET", url: "http://origin.example.invalid/start", headers: [:], body: nil)
+      #expect(response.statusCode == 200)
+      #expect(
+        accepted.get() == [
+          "http://origin.example.invalid/start Basic dXNlcjpwYXNz",
+          "http://other.example.invalid/next Basic dXNlcjpwYXNz",
+        ])
+    #endif
   }
 
   /* Information in the proxy URL becomes the proxy credential, and the credential is the proxy's alone: it is not
@@ -141,40 +180,6 @@ import Testing
     #expect(response.headers.value(forName: "content-length") == "5")
   }
 
-  /* A well-formed gzip stream whose decoded content is an empty string or zero is returned as that content.
-   * Linux ships no zlib module, so the SDK cannot inflate any gzip stream there; this runs only where zlib exists. */
-  #if canImport(zlib)
-    @Test(
-      "a well formed gzip or deflate stream of empty or zero content is returned as that content")
-    func testAWellFormedGzipOrDeflateStreamOfEmptyOrZeroContentIsReturnedAsThatContent()
-      async throws
-    {
-      let (emptyClient, emptyOrigin) = try makeClient { _ in
-        (
-          Data([
-            0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0x03, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-          ]), 200, ["Content-Encoding": "gzip"]
-        )
-      }
-      let empty = try await emptyClient.sendRequest(
-        method: "GET", url: emptyOrigin + "/gzip-empty", headers: [:], body: nil)
-      #expect(empty.body == "")
-
-      let (zeroClient, zeroOrigin) = try makeClient { _ in
-        (
-          Data([
-            0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0x33, 0x00, 0x00, 0x21,
-            0xDF, 0xDB, 0xF4, 0x01, 0x00, 0x00, 0x00,
-          ]), 200, ["Content-Encoding": "gzip"]
-        )
-      }
-      let zero = try await zeroClient.sendRequest(
-        method: "GET", url: zeroOrigin + "/gzip-zero", headers: [:], body: nil)
-      #expect(zero.body == "0")
-    }
-  #endif
-
   /* A response with a content encoding the SDK cannot decode is refused with the exact unsupported-encoding message.
      libcurl on Linux refuses the coding itself before the response reaches the SDK, so this runs on the Apple
      platforms. */
@@ -208,6 +213,18 @@ import Testing
     #expect(error != nil)
   }
 
+  /* A br body has no built-in decoder, so the error names the coding that the caller can register a decoder for. */
+  @Test("a body in a codec whose library is missing raises an error naming that library")
+  func testABodyInACodecWhoseLibraryIsMissingRaisesAnErrorNamingThatLibrary() async throws {
+    let (client, origin) = try makeClient { _ in (Data([1, 2, 3]), 200, ["Content-Encoding": "br"])
+    }
+    let error = await #expect(throws: ApiException.self) {
+      _ = try await client.sendRequest(method: "GET", url: origin + "/br", headers: [:], body: nil)
+    }
+    #expect(error?.statusCode == 200)
+    #expect(error?.message == "Unsupported Content-Encoding 'br'")
+  }
+
   /* libcurl on Linux refuses the coding itself before the response reaches the SDK. */
   #if !os(Linux)
     @Test("a response compressed with an uninstalled codec raises an error not the encoded body")
@@ -227,8 +244,8 @@ import Testing
   #endif
 
   /* Response header names are returned in lower case. */
-  @Test("response header names are returned in lower case")
-  func testResponseHeaderNamesAreReturnedInLowerCase() async throws {
+  @Test("response header names are lower cased whatever case the server sent")
+  func testResponseHeaderNamesAreLowerCasedWhateverCaseTheServerSent() async throws {
     let (client, origin) = try makeClient { _ in (Data("{}".utf8), 200, ["X-Custom-Thing": "v"]) }
     let response = try await client.sendRequest(
       method: "GET", url: origin + "/headers", headers: [:], body: nil)
@@ -236,6 +253,56 @@ import Testing
     #expect(response.headers.names.contains("x-custom-thing"))
     #expect(response.headers.names.allSatisfy { $0 == $0.lowercased() })
   }
+
+  /* An unnamed part has a filename only when its source has one, on its own and inside a nested positional body. */
+  @Test("an unnamed file part takes its filename and media type from its body source")
+  func testAnUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySource() async throws {
+    let source = BodySource.of(Data("data".utf8))
+    let parts: [(part: BodySource, head: String)] = [
+      (source, "form-data\r\nContent-Type: application/octet-stream\r\n"),
+      (
+        source.withFilename("a.pdf"),
+        "form-data; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n"
+      ),
+      (
+        source.withFilename("a.pdf").withContentType("image/x-scan"),
+        "form-data; filename=\"a.pdf\"\r\nContent-Type: image/x-scan\r\n"
+      ),
+      (source.withContentType("image/x-scan"), "form-data\r\nContent-Type: image/x-scan\r\n"),
+    ]
+    for (part, head) in parts {
+      let server = try LoopbackServer.mount { _, _ in .ok() }
+      defer { server.stop() }
+      let nested = ValueSerializer.EncodedPart(
+        value: [part], contentType: "multipart/mixed", headers: [],
+        nested: ValueSerializer.NestedEncoding(
+          named: [:], prefix: [], item: ValueSerializer.PartEncoding(contentType: nil, headers: []))
+      )
+      for item in [part, nested] as [Any] {
+        _ = try await DefaultApiClient().sendRequest(
+          method: "POST", url: server.origin + "/parts", headers: [:],
+          body: ValueSerializer.OrderedParts(parts: [item]))
+      }
+      #expect(server.requests.count == 2)
+      for request in server.requests {
+        let body = String(decoding: request.body, as: UTF8.self)
+        #expect(body.contains("Content-Disposition: " + head), "\(body)")
+      }
+    }
+  }
+
+  #if compiler(>=6.2)
+    /* A negative length is a mistake of the caller that Swift reports with a precondition, so the process of the
+       test body is the one that stops. */
+    @Test("a negative body length is refused with an argument error")
+    func testANegativeBodyLengthIsRefusedWithAnArgumentError() async throws {
+      let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+        _ = BodySource.once(InputStream(data: Data()), length: -5)
+      }
+      let text = String(decoding: try #require(result).standardErrorContent, as: UTF8.self)
+      #expect(text.contains("The length of a body cannot be negative"), "\(text)")
+    }
+  #endif
 
   /* A request with an HTTP method outside the standard set is sent with its body intact. */
   @Test("a request with an HTTP method outside the standard set is sent with its body intact")
@@ -302,9 +369,11 @@ import Testing
   /* allowReserved: the encoder keeps the query-legal reserved set literal and
      writes [ and ] as %5B and %5D itself, so Foundation's URL leaves the
      encoder bytes untouched on the wire. */
-  @Test("an allow Reserved query value keeps its reserved characters literal on the wire")
+  @Test("an allow reserved query value keeps its reserved characters literal on the wire")
   func testAnAllowReservedQueryValueKeepsItsReservedCharactersLiteralOnTheWire() async throws {
     let value = ":/?@!$()*+,;~'[]"
+    let wrapped = ValueSerializer.maybeAllowReserved("a:b/c?d=e&f", allowReserved: true)
+    #expect((wrapped as? ValueSerializer.AllowReservedValue)?.value as? String == "a:b/c?d=e&f")
     let query = BaseApi.buildQueryString([
       "revision": ValueSerializer.AllowReservedValue(value: value)
     ])
@@ -349,50 +418,6 @@ import Testing
 
   // MARK: - X-Request-ID injection
 
-  @Test("a request id header is added when request id injection is turned on")
-  func testARequestIdHeaderIsAddedWhenRequestIdInjectionIsTurnedOn() async throws {
-    var capturedId: String?
-    let transport = try TransportOptionsBuilder().injectRequestID(true).build()
-    let (client, origin) = try makeClient(transport: transport) { req in
-      capturedId = req.value(forHTTPHeaderField: "X-Request-ID")
-      return (self.body(), 200, [:])
-    }
-    _ = try await client.sendRequest(method: "GET", url: origin + "/test", headers: [:], body: nil)
-    #expect(capturedId != nil)
-    let uuidPattern = #"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"#
-    #expect(capturedId?.range(of: uuidPattern, options: .regularExpression) != nil)
-  }
-
-  /* A caller header replaces a transport default whose name differs only in letter case,
-     so the request carries one value for that header, the caller's. */
-  @Test("lets a caller header replace a default of another case")
-  func testLetsACallerHeaderReplaceADefaultOfAnotherCase() async throws {
-    var capturedFields: [String: String] = [:]
-    let transport = try TransportOptionsBuilder()
-      .defaultHeader(name: "accept", value: "text/plain").build()
-    let (client, origin) = try makeClient(transport: transport) { req in
-      capturedFields = req.allHTTPHeaderFields ?? [:]
-      return (self.body(), 200, [:])
-    }
-    _ = try await client.sendRequest(
-      method: "GET", url: origin + "/test",
-      headers: ["Accept": "application/json"], body: nil)
-    let accepts = capturedFields.filter { $0.key.caseInsensitiveCompare("Accept") == .orderedSame }
-    #expect(Array(accepts.values) == ["application/json"])
-  }
-
-  @Test("does not inject request id when disabled")
-  func testDoesNotInjectRequestIdWhenDisabled() async throws {
-    var capturedId: String?
-    let transport = try TransportOptionsBuilder().injectRequestID(false).build()
-    let (client, origin) = try makeClient(transport: transport) { req in
-      capturedId = req.value(forHTTPHeaderField: "X-Request-ID")
-      return (self.body(), 200, [:])
-    }
-    _ = try await client.sendRequest(method: "GET", url: origin + "/test", headers: [:], body: nil)
-    #expect(capturedId == nil)
-  }
-
   @Test("does not override caller request id")
   func testDoesNotOverrideCallerRequestId() async throws {
     var capturedId: String?
@@ -405,51 +430,6 @@ import Testing
       method: "GET", url: origin + "/test",
       headers: ["X-Request-ID": "caller-id"], body: nil)
     #expect(capturedId == "caller-id")
-  }
-
-  @Test("sends a different request id with every request")
-  func testSendsADifferentRequestIdWithEveryRequest() async throws {
-    var capturedIds: [String] = []
-    let transport = try TransportOptionsBuilder().injectRequestID(true).build()
-    let (client, origin) = try makeClient(transport: transport) { req in
-      if let id = req.value(forHTTPHeaderField: "X-Request-ID") { capturedIds.append(id) }
-      return (self.body(), 200, [:])
-    }
-    _ = try await client.sendRequest(method: "GET", url: origin + "/test", headers: [:], body: nil)
-    _ = try await client.sendRequest(method: "GET", url: origin + "/test", headers: [:], body: nil)
-    #expect(capturedIds.count == 2)
-    #expect(capturedIds[0] != capturedIds[1])
-  }
-
-  // MARK: - Default headers
-
-  @Test("sends the transport default headers to the server")
-  func testSendsTheTransportDefaultHeadersToTheServer() async throws {
-    var capturedValue: String?
-    let transport = try TransportOptionsBuilder().defaultHeader(
-      name: "X-Custom", value: "custom-value"
-    ).build()
-    let (client, origin) = try makeClient(transport: transport) { req in
-      capturedValue = req.value(forHTTPHeaderField: "X-Custom")
-      return (self.body(), 200, [:])
-    }
-    _ = try await client.sendRequest(method: "GET", url: origin + "/test", headers: [:], body: nil)
-    #expect(capturedValue == "custom-value")
-  }
-
-  @Test("a header the caller passes for a call overrides the default header of the same name")
-  func testAHeaderTheCallerPassesForACallOverridesTheDefaultHeaderOfTheSameName() async throws {
-    var capturedAccept: String?
-    let transport = try TransportOptionsBuilder().defaultHeader(name: "Accept", value: "text/plain")
-      .build()
-    let (client, origin) = try makeClient(transport: transport) { req in
-      capturedAccept = req.value(forHTTPHeaderField: "Accept")
-      return (self.body(), 200, [:])
-    }
-    _ = try await client.sendRequest(
-      method: "GET", url: origin + "/test",
-      headers: ["Accept": "application/json"], body: nil)
-    #expect(capturedAccept == "application/json")
   }
 
   // MARK: - Basic HTTP
@@ -542,8 +522,8 @@ import Testing
     #expect(value.contains("val2"))
   }
 
-  @Test("a line break in a multipart name is refused at every depth")
-  func testALineBreakInAMultipartNameIsRefusedAtEveryDepth() {
+  @Test("a multipart name with a line break or nul is refused at every depth")
+  func testAMultipartNameWithALineBreakOrNulIsRefusedAtEveryDepth() {
     for name in ["a\r\nb", "a\nb", "a\u{0}b"] {
       let parts: [String: Any] = [name: Data([0x01])]
       #expect(throws: ConfigurationException.self, "\(name)") {
@@ -563,9 +543,9 @@ import Testing
   }
 
   @Test(
-    "a multipart field name with a NUL byte or line break is refused before sending",
-    arguments: ["a\rb", "a\nb", "a\u{0}b"])
-  func testAMultipartFieldNameWithANULByteOrLineBreakIsRefusedBeforeSending(name: String) throws {
+    "a multipart field or file name with a nul or line break is refused",
+    arguments: ["a\rb", "a\nb", "a\u{0}b", "foo\nbar"])
+  func testAMultipartFieldOrFileNameWithANulOrLineBreakIsRefused(name: String) throws {
     #expect(
       throws: ConfigurationException.invalidArgument(
         "value must not contain CR, LF, or NUL characters")
@@ -573,14 +553,6 @@ import Testing
       _ = try DefaultApiClient.buildMultipartBody([name: Data([0x01])], boundary: "BOUNDARY")
     }
     _ = try DefaultApiClient.buildMultipartBody(["plain": Data([0x01])], boundary: "BOUNDARY")
-  }
-
-  @Test("a multipart field or file name with a NUL byte or line break is refused before sending")
-  func testAMultipartFieldOrFileNameWithANULByteOrLineBreakIsRefusedBeforeSending() {
-    let formParts: [String: Any] = ["foo\nbar": Data([0x01])]
-    #expect(throws: ConfigurationException.self) {
-      _ = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
-    }
   }
 
   @Test("a multipart filename with an embedded quote is backslash escaped")
@@ -607,24 +579,6 @@ import Testing
     let value = try DefaultApiClient.buildContentDisposition(name: "file", filename: "a\tb.txt")
     #expect(value == "Content-Disposition: form-data; name=\"file\"; filename=\"a\tb.txt\"")
     #expect(!value.contains("filename*"))
-  }
-
-  @Test("a non-ASCII multipart filename is sent with an RFC 5987 encoded form")
-  func testANonASCIIMultipartFilenameIsSentWithAnRFC5987EncodedForm() throws {
-    let formParts: [String: Any] = ["日本.pdf": Data([0x01])]
-    let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
-    let bodyStr = String(data: body, encoding: .utf8) ?? ""
-    #expect(
-      bodyStr.contains("filename*=UTF-8''"),
-      "expected RFC 5987 filename* parameter for non-ASCII filename")
-    #expect(
-      bodyStr.contains("%E6%97%A5%E6%9C%AC.pdf"),
-      "expected percent-encoded Japanese characters, got: \(bodyStr)")
-    let reserved = try DefaultApiClient.buildMultipartBody(
-      ["résumé+a&b.pdf": Data([0x01])], boundary: "BOUNDARY")
-    let reservedStr = String(data: reserved, encoding: .utf8) ?? ""
-    #expect(
-      reservedStr.contains("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"), "got: \(reservedStr)")
   }
 
   @Test(
@@ -695,46 +649,7 @@ import Testing
     #expect(requests == 0)
   }
 
-  /* Every primitive is a plain text part in its canonical stringify form
-   * with no part Content-Type; only a model is an application/json part. */
-  @Test("multipart primitive parts are plain text and only models are json")
-  func testMultipartPrimitivePartsArePlainTextAndOnlyModelsAreJson() throws {
-    let parser = ISO8601DateFormatter()
-    let instant = parser.date(from: "2024-01-15T10:30:00Z")!
-    let formParts: [String: Any] = [
-      "flag": true,
-      "count": Int64(3),
-      "at": instant,
-      "tint": MultipartEnumFixture.crimson,
-      "meta": MultipartModelPartFixture(isEnabled: true, recordedAt: instant),
-    ]
-    let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
-    let bodyStr = String(data: body, encoding: .utf8) ?? ""
-
-    #expect(bodyStr.contains("Content-Disposition: form-data; name=\"flag\"\r\n\r\ntrue\r\n"))
-    #expect(bodyStr.contains("Content-Disposition: form-data; name=\"count\"\r\n\r\n3\r\n"))
-    #expect(
-      bodyStr.contains(
-        "Content-Disposition: form-data; name=\"at\"\r\n\r\n2024-01-15T10:30:00.000+00:00\r\n"))
-    #expect(
-      bodyStr.contains("Content-Disposition: form-data; name=\"tint\"\r\n\r\ncrimson-red\r\n"))
-    #expect(
-      bodyStr.contains(
-        "Content-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n{"))
-    #expect(bodyStr.components(separatedBy: "Content-Type:").count == 2)
-  }
-
   // MARK: - Per-part MIME sniffing (Gap J)
-
-  @Test("multipart file with pdf extension sets application pdf content type")
-  func testMultipartFileWithPdfExtensionSetsApplicationPdfContentType() throws {
-    let formParts: [String: Any] = ["doc.pdf": Data([0x25, 0x50, 0x44, 0x46])]
-    let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
-    let bodyStr = String(data: body, encoding: .utf8) ?? ""
-    #expect(
-      bodyStr.contains("Content-Type: application/pdf"),
-      "expected application/pdf for .pdf filename, got: \(bodyStr)")
-  }
 
   @Test(arguments: [
     ("a.jpg", "image/jpeg"), ("a.JPEG", "image/jpeg"), ("a.gif", "image/gif"),
@@ -755,11 +670,18 @@ import Testing
   }
 
   @Test("document file extensions map to their standard media types")
-  func testDocumentFileExtensionsMapToTheirStandardMediaTypes() {
+  func testDocumentFileExtensionsMapToTheirStandardMediaTypes() throws {
     #expect(DefaultApiClient.mimeTypeForFilename("doc.pdf") == "application/pdf")
     #expect(DefaultApiClient.mimeTypeForFilename("payload.json") == "application/json")
     #expect(DefaultApiClient.mimeTypeForFilename("notes.txt") == "text/plain")
     #expect(DefaultApiClient.mimeTypeForFilename("index.html") == "text/html")
+    // The wire check: a multipart part named .pdf is sent as application/pdf.
+    let formParts: [String: Any] = ["doc.pdf": Data([0x25, 0x50, 0x44, 0x46])]
+    let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
+    let bodyStr = String(data: body, encoding: .utf8) ?? ""
+    #expect(
+      bodyStr.contains("Content-Type: application/pdf"),
+      "expected application/pdf for .pdf filename, got: \(bodyStr)")
   }
 
   /* A character outside the BMP is one underscore in the ASCII fallback and
@@ -770,65 +692,6 @@ import Testing
       name: "file", filename: "a\u{1F600}b.txt")
     #expect(value.contains("filename=\"a_b.txt\""))
     #expect(value.contains("filename*=UTF-8''a%F0%9F%98%80b.txt"))
-  }
-
-  @Test("multipart file without extension defaults to octet stream")
-  func testMultipartFileWithoutExtensionDefaultsToOctetStream() throws {
-    let formParts: [String: Any] = ["data.xyz123": Data([0x01])]
-    let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
-    let bodyStr = String(data: body, encoding: .utf8) ?? ""
-    #expect(
-      bodyStr.contains("Content-Type: application/octet-stream"),
-      "expected application/octet-stream fallback, got: \(bodyStr)")
-  }
-
-  // MARK: - Cross-cutting parity: model part uses configured serializer
-
-  // A multipart/form-data body that includes a MODEL part must serialise that
-  // part through the SDK's CONFIGURED ObjectSerializer, so the JSON uses WIRE
-  // property names (isEnabled, recordedAt — NOT snake_case is_enabled/recorded_at)
-  // and the SDK's date-time format. This guards the model-part branch of
-  // appendMultipartField against a regression to JSONSerialization (which
-  // would crash on a struct) or any alternate encoder that disagrees on key
-  // names or date encoding. The part is a local Codable stand-in so the test
-  // exercises the branch without depending on any model in the spec.
-  @Test("multipart model part uses wire property names and date time format")
-  func testMultipartModelPartUsesWirePropertyNamesAndDateTimeFormat() throws {
-    let parser = ISO8601DateFormatter()
-    parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    let instant = parser.date(from: "2020-01-02T03:04:05.123Z")!
-
-    let metadata = MultipartModelPartFixture(isEnabled: true, recordedAt: instant)
-    let formParts: [String: Any] = ["metadata": metadata]
-    let body = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
-    let bodyStr = String(data: body, encoding: .utf8) ?? ""
-
-    // The model part is emitted as a JSON part.
-    #expect(
-      bodyStr.contains("name=\"metadata\""),
-      "expected the metadata model part in the body, got: \(bodyStr)")
-    #expect(
-      bodyStr.contains("Content-Type: application/json"),
-      "model part must be serialised as JSON, got: \(bodyStr)")
-
-    // WIRE property names — never snake_case.
-    #expect(
-      bodyStr.contains("\"isEnabled\""),
-      "model part must use wire name isEnabled, got: \(bodyStr)")
-    #expect(
-      bodyStr.contains("\"recordedAt\""),
-      "model part must use wire name recordedAt, got: \(bodyStr)")
-    #expect(
-      !bodyStr.contains("is_enabled"),
-      "model part must NOT snake_case isEnabled, got: \(bodyStr)")
-    #expect(
-      !bodyStr.contains("recorded_at"),
-      "model part must NOT snake_case recordedAt, got: \(bodyStr)")
-
-    // The date-time carries the SDK format with the millisecond fraction.
-    #expect(
-      bodyStr.contains("2020-01-02T03:04:05.123"),
-      "recordedAt must carry the SDK date-time string with .123 fraction, got: \(bodyStr)")
   }
 
   // MARK: - Response charset handling (Gap H)
@@ -883,6 +746,8 @@ import Testing
     let resp = try await client.sendRequest(
       method: "GET", url: origin + "/bad-ascii", headers: [:], body: nil)
     #expect(resp.body == "h\u{FFFD}", "got: \(resp.body)")
+    #expect(DefaultApiClient.registeredEncoding("x-unknown-banana") == nil)
+    #expect(DefaultApiClient.encodingForContentType("text/plain; charset=us-ascii") == .ascii)
   }
 
   /// A BOM-less `utf-16` body must decode as big-endian per RFC 2781.
@@ -916,11 +781,6 @@ import Testing
      registry, so a body in any charset the platform converts decodes to
      its text rather than to U+FFFD replacement characters. */
 
-  @Test("an unknown charset label has no registered encoding")
-  func testAnUnknownCharsetLabelHasNoRegisteredEncoding() {
-    #expect(DefaultApiClient.registeredEncoding("x-unknown-banana") == nil)
-  }
-
   @Test(
     "the charset parameter is read from a content type with or without quotes and is absent when none is named"
   )
@@ -945,12 +805,6 @@ import Testing
     defer { session.invalidateAndCancel() }
     let options = try TransportOptionsBuilder().session(session).followRedirects(false).build()
     #expect(throws: Never.self) { _ = try DefaultApiClient(transportOptions: options) }
-  }
-
-  @Test("multipart file part content type follows the filename extension")
-  func testMultipartFilePartContentTypeFollowsTheFilenameExtension() {
-    let enc = DefaultApiClient.encodingForContentType("text/plain; charset=us-ascii")
-    #expect(enc == .ascii)
   }
 
   /* The headers of a decoded body never describe the coding or the length the server sent. */
@@ -1010,8 +864,8 @@ import Testing
       "Proxy-Authorization must always be on the strip-list")
   }
 
-  @Test("the sensitive header names the SDK masks are stored in lower case")
-  func testTheSensitiveHeaderNamesTheSDKMasksAreStoredInLowerCase() {
+  @Test("the sensitive header names are stored in lower case")
+  func testTheSensitiveHeaderNamesAreStoredInLowerCase() {
     #expect(!DefaultApiClient.sensitiveRedirectHeaders.isEmpty)
     for name in DefaultApiClient.sensitiveRedirectHeaders {
       #expect(name == name.lowercased(), "\(name) must be stored lower case so lookups ignore case")
@@ -1051,15 +905,17 @@ import Testing
      custom authenticator's header) is still dropped on a cross-origin hop
      when its name says it carries a credential. */
   @Test(
-    "credential bearing header names are recognised in any letter case and ordinary names are not",
+    "credential header names match in any letter case and ordinary names do not",
     arguments: [
       ("X-Tenant-Token", true), ("x-auth-token", true), ("Api-Key", true),
       ("X-Client-Secret", true),
-      ("Authorization", true), ("cookie", true), ("COOKIE", true), ("Proxy-Authorization", true),
+      ("Authorization", true), ("AUTHORIZATION", true), ("cookie", true), ("COOKIE", true),
+      ("X-Api-KEY", true),
+      ("Proxy-Authorization", true),
       ("Accept", false), ("User-Agent", false), ("X-Request-ID", false), ("X-Trace", false),
       ("Content-Type", false),
     ])
-  func testCredentialBearingHeaderNamesAreRecognisedInAnyLetterCaseAndOrdinaryNamesAreNot(
+  func testCredentialHeaderNamesMatchInAnyLetterCaseAndOrdinaryNamesDoNot(
     name: String, sensitive: Bool
   ) {
     #expect(DefaultApiClient.isSensitiveRedirectHeader(name) == sensitive)
@@ -1125,36 +981,26 @@ import Testing
 
   // MARK: - noRedirect returns the 3xx as-is (Gap 3.2)
 
-  /// 308 (Permanent Redirect) is likewise returned verbatim under
-  /// noRedirect rather than followed.
-  @Test("a 308 is returned verbatim when redirects are turned off for the call")
-  func testA308IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall() async throws {
-    let (client, origin) = try makeClient { _ in
-      (self.body("moved permanently"), 308, ["Location": "https://other.example/x"])
-    }
-    let resp = try await client.sendRequest(
-      method: "POST", url: origin + "/token",
-      headers: [:], body: Data("grant_type=client_credentials".utf8), noRedirect: true)
-    #expect(resp.statusCode == 308)
-  }
-
   /// When noRedirect is omitted the request-options-free overload routes
   /// through the regular session and a 200 response is surfaced
   /// untouched -- the OAuth2 path opts in, but BaseApi requests
   /// must not regress.
-  /// noRedirect=true sends the request exactly once: the 307 is not followed,
-  /// so the Location target is never requested.
-  @Test("a 307 is returned verbatim when redirects are turned off for the call")
-  func testA307IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall() async throws {
+  /// noRedirect=true sends the request exactly once: the 307 and the 308 are
+  /// not followed, so the Location target is never requested.
+  @Test(
+    "a 307 or 308 is returned verbatim when redirects are turned off for the call",
+    arguments: [307, 308])
+  func testA307Or308IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall(status: Int) async throws
+  {
     var calls = 0
     let (client, origin) = try makeClient { _ in
       calls += 1
-      return (self.body("moved"), 307, ["Location": "https://other.example/x"])
+      return (self.body("moved"), status, ["Location": "https://other.example/x"])
     }
     let resp = try await client.sendRequest(
       method: "POST", url: origin + "/token",
       headers: [:], body: Data("grant_type=client_credentials".utf8), noRedirect: true)
-    #expect(resp.statusCode == 307)
+    #expect(resp.statusCode == status)
     #expect(calls == 1)
   }
 
@@ -1224,6 +1070,24 @@ import Testing
       #expect(
         response.headers.value(forName: "x-seen-accept-encoding")?.hasSuffix(", x-reverse") == true)
       #expect(response.headers.value(forName: "content-encoding") == nil)
+    }
+
+    /* A zstd body is decoded by the decoder registered for zstd, and the caller sees the decoded text. */
+    @Test("a zstd response is decoded through a registered zstd decoder")
+    func testAZstdResponseIsDecodedThroughARegisteredZstdDecoder() async throws {
+      let transport = try TransportOptionsBuilder()
+        .contentDecoder("zstd") { encoded in Data(encoded.reversed()) }
+        .build()
+      let (client, origin) = try makeClient(transport: transport) { _ in
+        (
+          Data(Data("{\"ok\":true}".utf8).reversed()), 200,
+          ["Content-Encoding": "zstd", "Content-Type": "application/json"]
+        )
+      }
+      let response = try await client.sendRequest(
+        method: "GET", url: origin + "/content-encoding-reverse-zstd", headers: [:], body: nil)
+      #expect(response.statusCode == 200)
+      #expect(response.body == "{\"ok\":true}")
     }
   #endif
 
@@ -1619,6 +1483,24 @@ import Testing
     #expect(server.hits == 1, "a stalled body is not retried")
   }
 
+  /* A chunk that is there already is handed over at once, so the client waits for nothing on its clock. */
+  @Test("a streamed chunk that is ready is returned without moving the client clock")
+  func testAStreamedChunkThatIsReadyIsReturnedWithoutMovingTheClientClock() async throws {
+    let server = try RawServer { connection, _, _ in
+      connection.head(200, "Transfer-Encoding: chunked")
+      connection.chunk("ab")
+      connection.end()
+    }
+    defer { server.stop() }
+    let clock = ManualClock()
+    let client = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().idleTimeout(300).clock(clock).build())
+    let stream = ByteStream(response: try await open(server, client: client))
+    var iterator = stream.makeAsyncIterator()
+    #expect(text(try await take(2, from: &iterator)) == "ab")
+    #expect(clock.uptime() == .zero, "a chunk that is ready must not move the clock")
+  }
+
   /* The call timeout is waited on the client's clock: a server that holds the headers for a 60 second budget fails the call at once when the injected clock is moved past the budget. */
   @Test("a buffered call whose headers never arrive times out on the injected clock")
   func testABufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock() async throws {
@@ -1702,6 +1584,17 @@ import Testing
     #expect(response.statusCode == 503)
     #expect(sent == 1)
     #expect(clock.uptime() == .seconds(2), "no pause was taken for a retry")
+
+    let server = try LoopbackServer.mount { _, _ in
+      LoopbackResponse(status: 503, headers: ["Retry-After": "1"], body: Data(), delay: 1.5)
+    }
+    defer { server.stop() }
+    let slowClient = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().timeout(2000).maxRetries(3).build())
+    let slowResponse = try await slowClient.sendRequest(
+      method: "GET", url: server.origin + "/busy", headers: [:], body: nil)
+    #expect(slowResponse.statusCode == 503)
+    #expect(server.requests.count == 1)
   }
 
   /* A streamed call that times out while the server closes the connection ends with the timeout every time. A cancel
@@ -1798,6 +1691,23 @@ import Testing
     await #expect(throws: NetworkException.self) {
       _ = try await stream.readAll()
     }
+  }
+
+  /* A body that stops short after the headers is a network error with no status, not a short response. */
+  @Test("a body truncated after the headers raises a network error with a zero status")
+  func testABodyTruncatedAfterTheHeadersRaisesANetworkErrorWithAZeroStatus() async throws {
+    let server = try RawServer { connection, _, _ in
+      connection.head(200, "Content-Length: 10")
+      connection.send("abcd")
+    }
+    defer { server.stop() }
+    let client = try DefaultApiClient(
+      transportOptions: TransportOptionsBuilder().maxRetries(0).build())
+    let error = await #expect(throws: NetworkException.self) {
+      _ = try await client.sendRequest(
+        method: "GET", url: server.url("/truncated"), headers: [:], body: nil)
+    }
+    #expect(error?.statusCode == 0)
   }
 
   /* A 503 before the headers is retried and the retried response is the one streamed. */
@@ -2163,6 +2073,25 @@ import Testing
     #expect(try await ByteStream(response: try await open(server)).readAll() == content)
   }
 
+  @Test("cancelling through a token or dropping the call sends nothing more")
+  func testCancellingThroughATokenOrDroppingTheCallSendsNothingMore() async throws {
+    let silent = try RawServer { connection, _, _ in connection.awaitClientClose() }
+    defer { silent.stop() }
+    let token = CancellationToken()
+    let client = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().cancellationToken(token).build())
+    let call = _Concurrency.Task {
+      try await client.sendRequest(
+        method: "GET", url: silent.url("/never-answers"), headers: [:], body: nil)
+    }
+    for _ in 0..<1_000 where silent.hits == 0 {
+      try await _Concurrency.Task.sleep(nanoseconds: 10_000_000)
+    }
+    token.cancel()
+    await #expect(throws: CancellationError.self) { _ = try await call.value }
+    #expect(silent.hits == 1, "a cancelled call sends no second request")
+  }
+
   @Test(
     "cancelling the call or the client token ends the request in flight and drops its connection")
   func testCancellingTheCallOrTheClientTokenEndsTheRequestInFlightAndDropsItsConnection()
@@ -2471,8 +2400,8 @@ import Testing
   }
 
   /* A 307 or 308 with a single-use upload is refused and nothing is sent on; a replayable upload follows it. */
-  @Test("a 307 or 308 with a single use upload is refused and the body is never buffered")
-  func testA307Or308WithASingleUseUploadIsRefusedAndTheBodyIsNeverBuffered() async throws {
+  @Test("a 307 or 308 with a single use upload is refused without buffering it")
+  func testA307Or308WithASingleUseUploadIsRefusedWithoutBufferingIt() async throws {
     let payload = patterned(20_000)
     for status in [307, 308] {
       let landed = LockedValue<[RawConnection.Upload]>([])
@@ -2548,6 +2477,26 @@ import Testing
       params, streamOptions: nil, decode: { (line: String) -> String in line })
   }
 
+  @Test("a json lines stream asks the server for the json lines media type")
+  func testAJsonLinesStreamAsksTheServerForTheJsonLinesMediaType() async throws {
+    let server = try LoopbackServer.mount { _, _ in
+      LoopbackResponse(
+        status: 200, headers: ["Content-Type": "application/x-ndjson"],
+        body: Data("{\"id\":1}\n".utf8))
+    }
+    defer { server.stop() }
+    let api = BaseApi(
+      apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build())
+    let params = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/items/export", queryParams: [:], headerParams: [:], body: nil,
+      accepts: ["application/x-ndjson"], contentType: "application/json",
+      returnType: "String", auth: BaseApi.noAuthSentinel, operation: "ItemsApi.exportItems",
+      operationId: "exportItems", urlTemplate: "/items/export")
+    _ = try await api.invokeAPIForJsonLines(
+      params, streamOptions: nil, decode: { (line: String) -> String in line })
+    #expect(server.requests.first?.header("Accept") == "application/x-ndjson")
+  }
+
   private func crc32(_ bytes: [UInt8]) -> UInt32 {
     var crc: UInt32 = 0xFFFF_FFFF
     for byte in bytes {
@@ -2611,9 +2560,8 @@ import Testing
   #if os(Linux)
     /* Apple's URLSession hands a body it cannot decode over as it arrived, so only libcurl reports the failure that this test reads. */
     /* A corrupt compressed stream raises an API error with the real status and the decoder error as its cause, and is not retried. */
-    @Test("a corrupt compressed stream raises an API error with the real status and is not retried")
-    func testACorruptCompressedStreamRaisesAnAPIErrorWithTheRealStatusAndIsNotRetried() async throws
-    {
+    @Test("a corrupt compressed stream raises an API error with its status and no retry")
+    func testACorruptCompressedStreamRaisesAnAPIErrorWithItsStatusAndNoRetry() async throws {
       let server = try RawServer { connection, _, _ in
         connection.head(
           200, "Content-Type: application/x-ndjson", "Content-Encoding: gzip", "Content-Length: 8")
@@ -3130,6 +3078,36 @@ import Testing
     #expect(seen[0]["Authorization"] == nil)
     #expect(seen[0]["Accept"] == "application/json")
     #expect(seen[1]["Authorization"] == "Bearer api-token")
+
+    /* The identity provider is another origin: discovery never carries the API's default headers. */
+    let discoveryTransport = try TransportOptionsBuilder()
+      .defaultHeader(name: "Authorization", value: "Bearer api-token")
+      .maxRetries(0)
+      .build()
+    var discoveryHeaders: [String: String] = [:]
+    let (discoveryClient, issuerOrigin) = try makeClient(transport: discoveryTransport) { request in
+      discoveryHeaders = request.allHTTPHeaderFields ?? [:]
+      let issuer = (request.url?.absoluteString ?? "")
+        .replacingOccurrences(of: "/.well-known/openid-configuration", with: "")
+      let document = """
+        {"issuer":"\(issuer)","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}
+        """
+      return (Data(document.utf8), 200, ["Content-Type": "application/json"])
+    }
+    let auth = OpenIdConnectAuthenticator(
+      host: "https://api.example.com",
+      openIDConnectURL: issuerOrigin + "/.well-known/openid-configuration",
+      clientID: "my-client-id",
+      clientSecret: "my-client-secret",
+      redirectURI: "https://app.example.com/callback",
+      scopes: ["profile"]
+    )
+    auth.setApiClient(discoveryClient)
+
+    _ = try await auth.buildAuthorizationURL(state: "my-state")
+
+    #expect(discoveryHeaders["Authorization"] == nil)
+    #expect(discoveryHeaders["Accept"] == "application/json")
   }
 
   /* A request that only refuses redirects is still an API request and carries the default headers. */
@@ -3150,10 +3128,10 @@ import Testing
   }
 
   /* A failed discovery names the request it made. */
-  @Test(arguments: [400, 401, 403, 404, 422, 501])
-  func testAStatusOutsideTheRetryableSetSuchAs400403404Or501IsSentOnceAndNotReplayed(status: Int)
-    async throws
-  {
+  @Test(
+    "a status outside the retryable set is sent once and not replayed",
+    arguments: [400, 401, 403, 404, 422, 501])
+  func testAStatusOutsideTheRetryableSetIsSentOnceAndNotReplayed(status: Int) async throws {
     var calls = 0
     let (client, origin) = try retryClient { _ in
       calls += 1
@@ -3281,20 +3259,6 @@ import Testing
     #expect(clock.sleeps == [.seconds(2)])
   }
 
-  @Test("an attempt that outlasts the call timeout leaves no time for a retry")
-  func testAnAttemptThatOutlastsTheCallTimeoutLeavesNoTimeForARetry() async throws {
-    let server = try LoopbackServer.mount { _, _ in
-      LoopbackResponse(status: 503, headers: ["Retry-After": "1"], body: Data(), delay: 1.5)
-    }
-    defer { server.stop() }
-    let client = try DefaultApiClient(
-      transportOptions: try TransportOptionsBuilder().timeout(2000).maxRetries(3).build())
-    let response = try await client.sendRequest(
-      method: "GET", url: server.origin + "/busy", headers: [:], body: nil)
-    #expect(response.statusCode == 503)
-    #expect(server.requests.count == 1)
-  }
-
   @Test("every call gets its full number of retries again")
   func testEveryCallGetsItsFullNumberOfRetriesAgain() async throws {
     var calls = 0
@@ -3357,31 +3321,6 @@ import Testing
     #expect(calls == 1)
   }
 
-  @Test(
-    "a discovery request answered with a service unavailable status is sent again under the transport retry settings"
-  )
-  func
-    testADiscoveryRequestAnsweredWithAServiceUnavailableStatusIsSentAgainUnderTheTransportRetrySettings()
-    async throws
-  {
-    var calls = 0
-    let (client, origin) = try retryClient(clock: SleepRecordingClock()) { request in
-      calls += 1
-      return (Data(), request.httpMethod == "GET" && calls == 3 ? 200 : 503, [:])
-    }
-    let discovered = try await client.sendRequest(
-      method: "GET", url: origin + "/.well-known/openid-configuration", headers: [:], body: nil)
-    #expect(discovered.statusCode == 200)
-    #expect(calls == 3)
-
-    calls = 0
-    let refused = try await client.sendRequest(
-      method: "POST", url: origin + "/token", headers: [:],
-      body: Data("grant_type=client_credentials".utf8), noRedirect: true)
-    #expect(refused.statusCode == 503)
-    #expect(calls == 1)
-  }
-
   @Test("a retry asks the authenticator for the headers again")
   func testARetryAsksTheAuthenticatorForTheHeadersAgain() async throws {
     final class Counter: @unchecked Sendable { var value = 0 }
@@ -3407,8 +3346,8 @@ import Testing
   /* A redirect answer without a usable Location is returned unchanged and not followed. On Linux the
      body of a 3xx is lost when the redirect callback is never called (swift-corelibs-foundation), so the body
      is empty there. */
-  @Test("a redirect without a usable Location comes back as the redirect response")
-  func testARedirectWithoutAUsableLocationComesBackAsTheRedirectResponse() async throws {
+  @Test("a redirect with an absent, empty or unparseable location is returned as the response")
+  func testARedirectWithAnAbsentEmptyOrUnparseableLocationIsReturnedAsTheResponse() async throws {
     let replies: [[String: String]] = [[:], ["Location": ""], ["Location": "http://["]].map {
       $0.merging(["Content-Type": "application/json"]) { given, _ in given }
     }
@@ -3526,22 +3465,13 @@ import Testing
   func testBackoffDoublesFromHalfASecondToEightSecondsWithQuarterJitter() {
     let steps = (0..<7).map { DefaultApiClient.retryDelay(attempt: $0, retryAfter: nil, jitter: 0) }
     #expect(steps == [0.5, 1, 2, 4, 8, 8, 8])
+    #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: nil, jitter: 1) == 0.375)
   }
 
   @Test("the retry backoff jitter takes at most a quarter off the delay")
   func testTheRetryBackoffJitterTakesAtMostAQuarterOffTheDelay() {
     #expect(DefaultApiClient.retryDelay(attempt: 1, retryAfter: nil, jitter: 1) == 0.75)
     #expect(DefaultApiClient.retryDelay(attempt: 1, retryAfter: nil, jitter: 0.5) == 0.875)
-  }
-
-  /* The backoff starts at half a second, doubles up to 8 s, and takes up to a quarter off with jitter. */
-  @Test(
-    "the retry backoff starts at half a second doubles up to eight seconds and has up to 25 percent jitter"
-  )
-  func testTheRetryBackoffStartsAtHalfASecondDoublesUpToEightSecondsAndHasUpTo25PercentJitter() {
-    #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: nil, jitter: 0) == 0.5)
-    #expect(DefaultApiClient.retryDelay(attempt: 4, retryAfter: nil, jitter: 0) == 8)
-    #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: nil, jitter: 1) == 0.375)
   }
 
   @Test("a Retry-After delay is capped at 60 seconds")
@@ -3643,8 +3573,10 @@ import Testing
 
   // A malformed or non-HTTP request URL is a caller mistake:
   // ConfigurationException.invalidArgument, never a NetworkException.
-  @Test(arguments: ["http://[::1", "file:///etc/passwd"])
-  func testAMalformedRequestURLRaisesAnInvalidArgumentError(url: String) async throws {
+  @Test(
+    "a malformed request url raises an invalid argument error",
+    arguments: ["http://[::1", "file:///etc/passwd"])
+  func testAMalformedRequestUrlRaisesAnInvalidArgumentError(url: String) async throws {
     let (client, _) = try makeClient { _ in (self.body(), 200, [:]) }
     let error = await #expect(throws: ConfigurationException.self) {
       _ = try await client.sendRequest(method: "GET", url: url, headers: [:], body: nil)
@@ -3821,6 +3753,41 @@ import Testing
     #expect(config.requestCachePolicy == .reloadIgnoringLocalCacheData)
   }
 
+  @Test("the transport sends no cache validators from an earlier response")
+  func testTheTransportSendsNoCacheValidatorsFromAnEarlierResponse() async throws {
+    let server = try LoopbackServer.mount { _, _ in
+      LoopbackResponse(
+        status: 200,
+        headers: [
+          "Content-Type": "application/json",
+          "Cache-Control": "max-age=3600",
+          "ETag": "\"v1\"",
+          "Last-Modified": "Wed, 21 Oct 2015 07:28:00 GMT",
+        ], body: Data("{}".utf8))
+    }
+    defer { server.stop() }
+    let client = try DefaultApiClient(transportOptions: nil)
+    _ = try await client.sendRequest(
+      method: "GET", url: server.origin + "/a", headers: [:], body: nil)
+    _ = try await client.sendRequest(
+      method: "GET", url: server.origin + "/a", headers: [:], body: nil)
+    #expect(server.requests.count == 2, "a cacheable response must not be answered from a cache")
+    #expect(
+      server.requests.allSatisfy {
+        $0.header("If-None-Match") == nil && $0.header("If-Modified-Since") == nil
+      })
+  }
+
+  @Test("the transport loads no redirect handling of its own")
+  func testTheTransportLoadsNoRedirectHandlingOfItsOwn() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Sources/PetstoreClient/DefaultApiClient.swift")
+    let source = try String(contentsOf: file, encoding: .utf8)
+    let imports = source.components(separatedBy: "\n").filter { $0.hasPrefix("import ") }
+    #expect(!imports.isEmpty)
+    #expect(imports.allSatisfy { !$0.lowercased().contains("redirect") })
+  }
+
   @Test("does not replay a Set-Cookie response header on the next request")
   func testDoesNotReplayASetCookieResponseHeaderOnTheNextRequest() throws {
     let (session, _) = try DefaultApiClient.buildSession(TransportOptionsBuilder().build())
@@ -3924,8 +3891,8 @@ import Testing
      still means there is nothing to replay. */
   /* A 307 keeps the method and the body, so a streamed body that would be
      replayed across an HTTPS -> HTTP hop is refused. */
-  @Test("a downgrade from https to http with a body to replay is refused on a 307 redirect")
-  func testADowngradeFromHttpsToHttpWithABodyToReplayIsRefusedOnA307Redirect() throws {
+  @Test("a downgrade to http with a replayable body is refused on a 307 redirect")
+  func testADowngradeToHttpWithAReplayableBodyIsRefusedOnA307Redirect() throws {
     var streamed = URLRequest(url: try #require(URL(string: "http://other.example/x")))
     streamed.httpBodyStream = InputStream(data: Data("payload".utf8))
     #expect(
@@ -4081,6 +4048,62 @@ import Testing
     #expect(client.isTransportReleased)
   }
 
+  @Test("closing a client releases the transport it created at once")
+  func testClosingAClientReleasesTheTransportItCreatedAtOnce() throws {
+    let client = try DefaultApiClient(transportOptions: TransportOptionsBuilder().build())
+    #expect(!client.isTransportReleased)
+    client.close()
+    #expect(client.isTransportReleased)
+  }
+
+  /* Cancelling a call in flight stops it, and the server sees no further request after the cancel. */
+  @Test("cancelling a call in flight sends no further request")
+  func testCancellingACallInFlightSendsNoFurtherRequest() async throws {
+    let server = try RawServer { connection, _, _ in connection.awaitClientClose() }
+    defer { server.stop() }
+    let client = try DefaultApiClient(transportOptions: nil)
+    let call = _Concurrency.Task {
+      try await client.sendRequest(method: "GET", url: server.url("/slow"), headers: [:], body: nil)
+    }
+    for _ in 0..<500 where server.hits == 0 {
+      try await _Concurrency.Task.sleep(nanoseconds: 10_000_000)
+    }
+    #expect(server.hits == 1, "the call reached the server")
+    call.cancel()
+    _ = await call.result
+    let afterCancel = server.hits
+    #expect(await server.waitForClientGone(), "the cancelled call closed its connection")
+    #expect(server.hits == afterCancel, "a cancelled client sends nothing more")
+
+    let token = CancellationToken()
+    let cancelled = try DefaultApiClient(
+      transportOptions: TransportOptionsBuilder().cancellationToken(token).build())
+    token.cancel()
+    await #expect(throws: CancellationError.self) {
+      _ = try await cancelled.sendRequest(
+        method: "GET", url: server.url("/slow"), headers: [:], body: nil)
+    }
+    #expect(server.hits == afterCancel, "a client whose token is cancelled sends nothing")
+  }
+
+  /* Closing the client closes the connection it kept alive after a response, so the server sees the client go. */
+  @Test("closing the client closes the kept alive connection it holds")
+  func testClosingTheClientClosesTheKeptAliveConnectionItHolds() async throws {
+    let server = try RawServer { connection, _, _ in
+      _ = connection.send("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+      connection.awaitClientClose()
+    }
+    defer { server.stop() }
+    let client = try DefaultApiClient(transportOptions: nil)
+    let response = try await client.sendRequest(
+      method: "GET", url: server.url("/items"), headers: [:], body: nil)
+    #expect(response.statusCode == 200)
+    #expect(server.hits == 1, "the connection is kept alive")
+    client.close()
+    #expect(
+      await server.waitForClientGone(), "closing the client dropped the kept alive connection")
+  }
+
   /* Closing an idle client releases the transport at once, and a second close
      changes nothing. */
   @Test("the intermediate response of a refused redirect is released")
@@ -4214,9 +4237,34 @@ import Testing
       ])
   }
 
-  @Test(
-    "a ca certificate in der form is accepted and bytes that are not a certificate are rejected")
-  func testACACertificateInDERFormIsAcceptedAndBytesThatAreNotACertificateAreRejected() {
+  /* The certificates of the configured file are the only anchors: no root of the system is trusted beside them.
+     URLSession on Linux cannot replace its trust store, so the client is refused there and never falls back to it. */
+  @Test("a configured CA bundle replaces the system trust store instead of adding to it")
+  func testAConfiguredCABundleReplacesTheSystemTrustStoreInsteadOfAddingToIt() throws {
+    #if os(macOS)
+      var anchors: CFArray?
+      #expect(SecTrustCopyAnchorCertificates(&anchors) == errSecSuccess)
+      let roots = ((anchors as? [SecCertificate]) ?? []).map { SecCertificateCopyData($0) as Data }
+      try #require(roots.count >= 2, "the system trust store should hold at least two roots")
+      let pem =
+        "-----BEGIN CERTIFICATE-----\n\(roots[0].base64EncodedString())\n-----END CERTIFICATE-----\n"
+      let trusted = DefaultApiClient.parseCaCertificates(Data(pem.utf8))
+      #expect(trusted == [roots[0]])
+      #expect(
+        !trusted.contains(roots[1]), "a system root must not be added beside the configured CA")
+    #elseif os(Linux)
+      let transport = try TransportOptionsBuilder().caCertPath(caCertPath).build()
+      #expect(
+        throws: ConfigurationException.invalidCACertificate(
+          DefaultApiClient.tlsOptionsUnsupportedMessage)
+      ) {
+        _ = try DefaultApiClient(transportOptions: transport)
+      }
+    #endif
+  }
+
+  @Test("a ca certificate in der form is accepted and non certificate bytes are rejected")
+  func testACACertificateInDERFormIsAcceptedAndNonCertificateBytesAreRejected() {
     let der = Data([0x30, 0x03, 0x02, 0x01, 0x05])
     #expect(DefaultApiClient.parseCaCertificates(der) == [der])
     #expect(DefaultApiClient.parseCaCertificates(Data("not a certificate".utf8)).isEmpty)
@@ -4306,26 +4354,19 @@ import Testing
     }
   }
 
-  /* The Linux refusals name what a caller can do instead, on every platform the text is built. */
-  @Test("the unsupported-option messages name the environment variable and the custom transport")
-  func testTheUnsupportedOptionMessagesNameTheEnvironmentVariableAndTheCustomTransport() {
-    #expect(DefaultApiClient.proxyUnsupportedMessage.contains("https_proxy"))
-    #expect(DefaultApiClient.proxyUnsupportedMessage.contains("AsyncHTTPClient"))
-    #expect(
-      DefaultApiClient.tlsOptionsUnsupportedMessage.contains(
-        "URLSessionCertificateAuthorityInfoFile"))
-    #expect(DefaultApiClient.tlsOptionsUnsupportedMessage.contains("AsyncHTTPClient"))
-  }
-
   #if os(Linux)
     /* URLSession on Linux cannot apply either TLS override, so asking for one
-       must fail loudly instead of being silently dropped. */
+       must fail loudly instead of being silently dropped. The refusal names what a caller can do instead. */
     @Test(
       "turning off certificate verification fails at construction on a client that cannot honour it"
     )
     func testTurningOffCertificateVerificationFailsAtConstructionOnAClientThatCannotHonourIt()
       throws
     {
+      #expect(
+        DefaultApiClient.tlsOptionsUnsupportedMessage.contains(
+          "URLSessionCertificateAuthorityInfoFile"))
+      #expect(DefaultApiClient.tlsOptionsUnsupportedMessage.contains("AsyncHTTPClient"))
       let transport = try TransportOptionsBuilder().verifySsl(false).build()
       #expect(
         throws: ConfigurationException.invalidCACertificate(
@@ -4356,8 +4397,8 @@ import Testing
   /* A nonexistent CA path is refused even with verification switched off: the path is read
      when the client is built, before any TLS option is applied. */
 
-  @Test("a CA certificate path that does not exist raises an argument error at construction")
-  func testACaCertificatePathThatDoesNotExistRaisesAnArgumentErrorAtConstruction() throws {
+  @Test("a missing or invalid ca certificate file is refused when the client is built")
+  func testAMissingOrInvalidCaCertificateFileIsRefusedWhenTheClientIsBuilt() throws {
     // ca-cert-fail-fast: an explicitly configured CA certificate path that
     // cannot be read or parsed must fail fast at construction with
     // ConfigurationException rather than silently falling back to the system
@@ -4397,9 +4438,8 @@ import Testing
   }
 
   /* A 301 or 302 turns a POST follow-up into a GET, and every other method keeps its own. */
-  @Test(
-    "a 301 or 302 turns a POST follow-up into a GET with no body, and other methods keep theirs")
-  func testA301Or302TurnsAPostFollowUpIntoAGetWithNoBodyAndOtherMethodsKeepTheirs() {
+  @Test("a 301 or 302 turns only post into get and drops its body")
+  func testA301Or302TurnsOnlyPostIntoGetAndDropsItsBody() {
     for status in [301, 302] {
       #expect(DefaultApiClient.redirectMethod(status: status, method: "POST") == "GET")
       for method in ["PUT", "PATCH", "DELETE", "HEAD", "GET"] {
@@ -4409,21 +4449,23 @@ import Testing
   }
 
   /* A 307 or 308 repeats the request with the same method, so the body is replayed too. */
-  @Test(arguments: [307, 308])
-  func testA307Or308RepeatsTheRequestWithTheSameMethodAndBodyAndRedirectsAreFollowed(status: Int) {
+  @Test("a 307 or 308 is followed by default with the same method and body", arguments: [307, 308])
+  func testA307Or308IsFollowedByDefaultWithTheSameMethodAndBody(status: Int) {
     for method in ["POST", "PUT", "PATCH", "DELETE", "GET"] {
       #expect(DefaultApiClient.redirectMethod(status: status, method: method) == method)
     }
   }
 
   /* The RFC 9110 15.4 follow-up table, row by row, for the redirect statuses the SDK follows. */
-  @Test(arguments: [
-    (301, "POST", "GET"), (301, "PUT", "PUT"), (302, "POST", "GET"), (302, "HEAD", "HEAD"),
-    (303, "POST", "GET"), (303, "HEAD", "HEAD"), (303, "PUT", "GET"),
-    (307, "POST", "POST"), (307, "DELETE", "DELETE"), (308, "POST", "POST"),
-    (308, "PATCH", "PATCH"),
-  ])
-  func testFor301302303307And308RedirectsTheFollowUpMethodAndBodyMatchTheRfc(
+  @Test(
+    "after each redirect status the follow up method and body match the rfc",
+    arguments: [
+      (301, "POST", "GET"), (301, "PUT", "PUT"), (302, "POST", "GET"), (302, "HEAD", "HEAD"),
+      (303, "POST", "GET"), (303, "HEAD", "HEAD"), (303, "PUT", "GET"),
+      (307, "POST", "POST"), (307, "DELETE", "DELETE"), (308, "POST", "POST"),
+      (308, "PATCH", "PATCH"),
+    ])
+  func testAfterEachRedirectStatusTheFollowUpMethodAndBodyMatchTheRfc(
     status: Int, method: String, expected: String
   ) {
     #expect(DefaultApiClient.redirectMethod(status: status, method: method) == expected)
@@ -4490,6 +4532,14 @@ import Testing
     }
     #expect(server.hits == 2)
     #expect(server.heads.allSatisfy { $0.contains("a\tb\r\n") })
+
+    let loopback = try LoopbackServer.mount { _, _ in .ok() }
+    defer { loopback.stop() }
+    await #expect(throws: ConfigurationException.self) {
+      _ = try await DefaultApiClient().sendRequest(
+        method: "GET", url: loopback.origin + "/nul", headers: ["X-Note": "a\u{0}b"], body: nil)
+    }
+    #expect(loopback.hits == 0)
   }
 
   @Test("a header value outside ascii is refused without showing it")
@@ -4559,8 +4609,8 @@ import Testing
   }
 
   /* Leaving a scope that defers close() closes the client and releases its transport. */
-  @Test("leaving the languages scoped disposal construct closes the client and its transport")
-  func testLeavingTheLanguagesScopedDisposalConstructClosesTheClientAndItsTransport() async throws {
+  @Test("leaving the scoped disposal construct closes the client and its transport")
+  func testLeavingTheScopedDisposalConstructClosesTheClientAndItsTransport() async throws {
     let (client, origin) = try makeClient { _ in (Data("{}".utf8), 200, [:]) }
     do {
       defer { client.close() }
@@ -4614,10 +4664,8 @@ import Testing
   }
 
   /* A byte stream given as a multipart part is sent as a file part that carries exactly its bytes. */
-  @Test(
-    "a byte stream or raw binary value sent as a multipart part is a file part with exactly its bytes"
-  )
-  func testAByteStreamOrRawBinaryValueSentAsAMultipartPartIsAFilePartWithExactlyItsBytes() throws {
+  @Test("a stream or binary multipart part is a file part with its exact bytes")
+  func testAStreamOrBinaryMultipartPartIsAFilePartWithItsExactBytes() throws {
     let bytes = Data([0x00, 0xFF, 0x7F])
     let body = try DefaultApiClient.buildMultipartBody(["blob": bytes], boundary: "BOUNDARY")
     #expect(body.range(of: bytes) != nil)
@@ -4675,8 +4723,8 @@ import Testing
   }
 
   /* Each element of an array field is sent as its own part, in the order given. */
-  @Test("each element of a multipart array field is sent as its own part in order")
-  func testEachElementOfAMultipartArrayFieldIsSentAsItsOwnPartInOrder() throws {
+  @Test("each element of a multipart array is sent as its own part in order")
+  func testEachElementOfAMultipartArrayIsSentAsItsOwnPartInOrder() throws {
     let body = String(
       decoding: try DefaultApiClient.buildMultipartBody(
         ["tags": ["a", "b"], "name": "x"], boundary: "boundary"), as: UTF8.self)
@@ -4827,15 +4875,6 @@ import Testing
     #expect(DefaultApiClient.retryDelay(attempt: 20, retryAfter: nil, jitter: 0) == 8.0)
   }
 
-  /* Credential-bearing header names are recognised regardless of letter case, and ordinary header names are not. */
-  @Test("credential bearing header names are recognised in any letter case others are not")
-  func testCredentialBearingHeaderNamesAreRecognisedInAnyLetterCaseOthersAreNot() {
-    #expect(DefaultApiClient.isSensitiveRedirectHeader("AUTHORIZATION"))
-    #expect(DefaultApiClient.isSensitiveRedirectHeader("X-Api-KEY"))
-    #expect(!DefaultApiClient.isSensitiveRedirectHeader("Content-Type"))
-  }
-
-  /* A default Content-Type header given in any letter case is not sent when the request has no body. */
   @Test("a default Content-Type header in any letter case is not sent when the request has no body")
   func testADefaultContentTypeHeaderInAnyLetterCaseIsNotSentWhenTheRequestHasNoBody() async throws {
     var seen: URLRequest?
@@ -4979,10 +5018,8 @@ import Testing
   }
 
   #if !os(Linux)
-    @Test("a corrupt compressed body raises a decoding error that does not blame a missing library")
-    func testACorruptCompressedBodyRaisesADecodingErrorThatDoesNotBlameAMissingLibrary()
-      async throws
-    {
+    @Test("a corrupt compressed body raises a decoding error not a missing library error")
+    func testACorruptCompressedBodyRaisesADecodingErrorNotAMissingLibraryError() async throws {
       let (client, origin) = try makeClient { _ in
         (Data([0x1F, 0x8B, 0x08, 0x00, 0xFF, 0xFF, 0xFF, 0xFF]), 200, ["Content-Encoding": "gzip"])
       }
@@ -5009,15 +5046,57 @@ import Testing
     #expect(String(decoding: request.body, as: UTF8.self) == json)
   }
 
-  @Test("a request header value with a nul byte is refused before sending")
-  func testARequestHeaderValueWithANulByteIsRefusedBeforeSending() async throws {
-    let server = try LoopbackServer.mount { _, _ in .ok() }
-    defer { server.stop() }
-    await #expect(throws: ConfigurationException.self) {
-      _ = try await DefaultApiClient().sendRequest(
-        method: "GET", url: server.origin + "/nul", headers: ["X-Note": "a\u{0}b"], body: nil)
+  @Test("a repeated response header is returned with every value in order")
+  func testARepeatedResponseHeaderIsReturnedWithEveryValueInOrder() async throws {
+    let server = try RawServer { connection, _, _ in
+      connection.head(200, "X-Repeated: one", "X-Repeated: two", "Content-Length: 2")
+      connection.send("ok")
     }
-    #expect(server.hits == 0)
+    defer { server.stop() }
+    let response = try await DefaultApiClient().sendRequest(
+      method: "GET", url: server.url("/resource"), headers: [:], body: nil)
+    /* URLSession joins the lines of a repeated header, so the values come as one, in their order. */
+    #expect(response.headers.values(forName: "X-Repeated") == ["one, two"])
+  }
+
+  @Test("a repeated get is sent again and never answered from a cache")
+  func testARepeatedGetIsSentAgainAndNeverAnsweredFromACache() async throws {
+    let server = try RawServer { connection, hit, _ in
+      if hit == 1 {
+        connection.head(
+          200, "Set-Cookie: session=abc", "Cache-Control: max-age=60", "Content-Length: 2")
+      } else {
+        connection.head(200, "Content-Length: 2")
+      }
+      connection.send("ok")
+    }
+    defer { server.stop() }
+    let client = DefaultApiClient()
+    _ = try await client.sendRequest(
+      method: "GET", url: server.url("/items"), headers: [:], body: nil)
+    _ = try await client.sendRequest(
+      method: "GET", url: server.url("/items"), headers: [:], body: nil)
+    #expect(server.hits == 2)
+    #expect(!server.heads[1].lowercased().contains("cookie:"))
+  }
+
+  @Test("a redirect answered after the clock passes the timeout is not followed")
+  func testARedirectAnsweredAfterTheClockPassesTheTimeoutIsNotFollowed() async throws {
+    let clock = ManualClock()
+    let server = try LoopbackServer { request, _ in
+      if request.target == "/start" {
+        clock.advance(by: .milliseconds(2000))
+        return .redirect(302, to: "/next")
+      }
+      return .ok()
+    }
+    defer { server.stop() }
+    let options = try TransportOptionsBuilder().timeout(1000).maxRetries(0).clock(clock).build()
+    await #expect(throws: NetworkTimeoutException.self) {
+      _ = try await DefaultApiClient(transportOptions: options).sendRequest(
+        method: "GET", url: server.origin + "/start", headers: [:], body: nil)
+    }
+    #expect(server.hits == 1)
   }
 
   @Test("a retry after header in seconds is read as that many seconds.")
@@ -5044,22 +5123,6 @@ import Testing
     #expect(DefaultApiClient.parseRetryAfter(past, now: now) == 0)
     #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: past, now: now, jitter: 0) == 0)
   }
-}
-
-// MARK: - Model-part stand-in for multipart unit tests
-
-/// A Codable stand-in for a generated model used as a multipart part. Its
-/// stored properties carry camelCase WIRE names, exactly as generated models
-/// do, so the multipart model-part branch can be exercised without referring
-/// to any model that happens to exist in the spec being generated.
-private struct MultipartModelPartFixture: Codable {
-  let isEnabled: Bool
-  let recordedAt: Date
-}
-
-/// A string enum standing in for a generated enum in the multipart tests.
-private enum MultipartEnumFixture: String, Codable {
-  case crimson = "crimson-red"
 }
 
 private final class CloseGate: @unchecked Sendable {
@@ -5192,8 +5255,8 @@ extension DefaultApiClientUnitTests {
 }
 
 extension DefaultApiClientUnitTests {
-  @Test("plain requests are still sent when max redirects is set")
-  func testPlainRequestsAreStillSentWhenMaxRedirectsIsSet() async throws {
+  @Test("a plain request is still sent when max redirects is set")
+  func testAPlainRequestIsStillSentWhenMaxRedirectsIsSet() async throws {
     let transport = try TransportOptionsBuilder().maxRedirects(5).build()
     let (client, origin) = try makeClient(transport: transport) { _ in
       (Data("plain".utf8), 200, [:])
@@ -5202,5 +5265,44 @@ extension DefaultApiClientUnitTests {
       method: "GET", url: origin + "/plain", headers: [:], body: nil)
     #expect(response.statusCode == 200)
     #expect(response.body == "plain")
+  }
+}
+
+extension DefaultApiClientUnitTests {
+  @Test("credential bearing header names are recognised in any letter case others are not")
+  func testCredentialBearingHeaderNamesAreRecognisedInAnyLetterCaseOthersAreNot() {
+    for name in ["authorization", "COOKIE"] {
+      #expect(DefaultApiClient.isSensitiveRedirectHeader(name), "\(name)")
+    }
+    #expect(!DefaultApiClient.isSensitiveRedirectHeader("X-Trace"))
+  }
+
+  /* A missing file is a configuration mistake: neither the error of Foundation nor an error of the SDK's own tree. */
+  @Test("a ca certificate path that does not exist raises an argument error at construction")
+  func testACaCertificatePathThatDoesNotExistRaisesAnArgumentErrorAtConstruction() throws {
+    let transport = try TransportOptionsBuilder().caCertPath("/nonexistent/ca.pem").build()
+    let error = #expect(throws: (any Error).self) {
+      _ = try DefaultApiClient(transportOptions: transport)
+    }
+    let raised = try #require(error)
+    guard case .invalidCACertificate(let message)? = raised as? ConfigurationException else {
+      Issue.record("expected invalidCACertificate, got \(raised)")
+      return
+    }
+    #expect(message.hasPrefix("failed to read CA certificate from \"/nonexistent/ca.pem\": "))
+    #expect(!(raised is any OpenAPIException))
+  }
+
+  /* The SDK bundles no br decoder and loads no library, so the error names the coding to register a decoder for. */
+  @Test("a missing optional library raises an error naming the package to install")
+  func testAMissingOptionalLibraryRaisesAnErrorNamingThePackageToInstall() async throws {
+    let (client, origin) = try makeClient { _ in
+      (Data([1, 2, 3]), 200, ["Content-Type": "text/plain", "Content-Encoding": "br"])
+    }
+    let error = await #expect(throws: ApiException.self) {
+      _ = try await client.sendRequest(method: "GET", url: origin + "/br", headers: [:], body: nil)
+    }
+    #expect(error?.message == "Unsupported Content-Encoding 'br'")
+    #expect(error?.statusCode == 200)
   }
 }

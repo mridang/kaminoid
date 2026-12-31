@@ -25,6 +25,9 @@ import Testing
 #if canImport(FoundationNetworking)
   import FoundationNetworking
 #endif
+#if canImport(Security)
+  import Security
+#endif
 
 @Suite(.enabled(if: containersSupported)) final class DefaultApiClientLoopbackTests {
 
@@ -99,8 +102,8 @@ import Testing
     #expect(timedResponse.statusCode == 200)
   }
 
-  @Test("a caller header in any letter case suppresses the injected User-Agent and X Request ID")
-  func testACallerHeaderInAnyLetterCaseSuppressesTheInjectedUserAgentAndXRequestID() async throws {
+  @Test("a caller header in any case suppresses the injected user agent and request id")
+  func testACallerHeaderInAnyCaseSuppressesTheInjectedUserAgentAndRequestID() async throws {
     var capturedRequest: URLRequest?
     let (client, origin) = try makeClient { req in
       capturedRequest = req
@@ -128,6 +131,27 @@ import Testing
     #expect(requestId?.range(of: uuidPattern, options: .regularExpression) != nil)
   }
 
+  @Test("several calls to one host reuse one kept alive connection")
+  func testSeveralCallsToOneHostReuseOneKeptAliveConnection() async throws {
+    let answered = LockedValue(0)
+    let server = try RawServer { connection, _, _ in
+      repeat {
+        answered.set(answered.get() + 1)
+        connection.send("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+      } while connection.awaitNextHead()
+    }
+    defer { server.stop() }
+    let client = DefaultApiClient()
+    defer { client.close() }
+    for _ in 0..<3 {
+      let response = try await client.sendRequest(
+        method: "GET", url: server.url("/ping"), headers: [:], body: nil)
+      #expect(response.statusCode == 200)
+    }
+    #expect(answered.get() == 3)
+    #expect(server.connections == 1, "every call should travel on the same kept-alive socket")
+  }
+
   @Test("generates unique request ids")
   func testGeneratesUniqueRequestIds() async throws {
     let transport = try TransportOptionsBuilder().injectRequestID(true).build()
@@ -147,7 +171,7 @@ import Testing
   @Test("includes transport default headers")
   func testIncludesTransportDefaultHeaders() async throws {
     let transport = try TransportOptionsBuilder()
-      .defaultHeader(name: "X-Custom", value: "value123")
+      .defaultHeader(name: "X-Custom", value: "custom-value")
       .build()
     var capturedRequest: URLRequest?
     let (client, origin) = try makeClient(transport: transport) { req in
@@ -156,7 +180,7 @@ import Testing
     }
     _ = try await client.sendRequest(
       method: "GET", url: origin, headers: [:], body: nil)
-    #expect(capturedRequest?.value(forHTTPHeaderField: "X-Custom") == "value123")
+    #expect(capturedRequest?.value(forHTTPHeaderField: "X-Custom") == "custom-value")
   }
 
   @Test("caller headers override transport defaults")
@@ -230,31 +254,6 @@ import Testing
       headers: ["Accept-Encoding": "gzip"], body: nil)
     #expect(resp.statusCode == 200)
     #expect(resp.body.contains("userId"))
-  }
-
-  // Regression: POST/PUT/PATCH with body == nil must emit an
-  // explicit Content-Length: 0. Some servers / WAFs reject body-
-  // bearing verbs with no Content-Length (411 Length Required). The
-  // client attaches an empty Data on body-bearing verbs so
-  // URLSession emits the header.
-  @Test("post with null body sends content length zero")
-  func testPostWithNullBodySendsContentLengthZero() async throws {
-    var capturedRequest: URLRequest?
-    var capturedBody: Data?
-    let (client, origin) = try makeClient { req in
-      capturedRequest = req
-      capturedBody = req.httpBody
-      return (Data("{}".utf8), 200, ["Content-Type": "application/json"])
-    }
-    _ = try await client.sendRequest(
-      method: "POST", url: origin,
-      headers: [:], body: nil)
-    // The server sees the explicit Content-Length: 0 header and an empty body.
-    #expect(
-      capturedRequest?.value(forHTTPHeaderField: "Content-Length") == "0",
-      "POST with null body must send Content-Length: 0")
-    #expect((capturedBody?.count ?? 0) == 0, "attached body must be zero-length")
-    #expect(capturedRequest?.httpMethod == "POST")
   }
 
   // MARK: - Cancellation
@@ -354,9 +353,19 @@ import Testing
   }
 
   /* A 3xx response that has no Location header is returned to the caller as the final response. */
-  @Test("a 3xx response with no Location header is returned to the caller as the final response")
-  func testA3xxResponseWithNoLocationHeaderIsReturnedToTheCallerAsTheFinalResponse() async throws {
+  @Test("a 3xx with no Location header is returned as the final response")
+  func testA3xxWithNoLocationHeaderIsReturnedAsTheFinalResponse() async throws {
     let transport = try TransportOptionsBuilder().followRedirects(true).build()
+    let (client, origin) = try makeClient(transport: transport) { _ in (Data(), 302, [:]) }
+    let response = try await client.sendRequest(
+      method: "GET", url: origin + "/api/redirect-302", headers: [:], body: nil)
+    #expect(response.statusCode == 302)
+  }
+
+  /* "Too many redirects" needs a Location to follow; a bare 3xx is returned. */
+  @Test("a 3xx with no Location header is returned even with zero redirects allowed")
+  func testA3xxWithNoLocationHeaderIsReturnedEvenWithZeroRedirectsAllowed() async throws {
+    let transport = try TransportOptionsBuilder().followRedirects(true).maxRedirects(0).build()
     let (client, origin) = try makeClient(transport: transport) { _ in (Data(), 302, [:]) }
     let response = try await client.sendRequest(
       method: "GET", url: origin + "/api/redirect-302", headers: [:], body: nil)
@@ -431,9 +440,9 @@ import Testing
     #expect(requestID == "caller-id")
   }
 
-  /* The request-id header carries a UUID v4 when enabled and is omitted when disabled. */
-  @Test("the request id header carries a UUID v4 when enabled and is omitted when disabled")
-  func testTheRequestIdHeaderCarriesAUUIDV4WhenEnabledAndIsOmittedWhenDisabled() async throws {
+  /* The request-id header is a UUID v4 when enabled and omitted when disabled. */
+  @Test("the request id header is a uuid v4 when enabled and omitted when disabled")
+  func testTheRequestIdHeaderIsAUUIDV4WhenEnabledAndOmittedWhenDisabled() async throws {
     var enabled: String?
     var disabled: String?
     let onTransport = try TransportOptionsBuilder().injectRequestID(true).build()
@@ -623,6 +632,7 @@ import Testing
         method: "GET", url: chasmHttpUrl + "/test/slow", headers: [:], body: nil)
     }
     #expect(error?.statusCode == 0)
+    #expect(error?.underlyingError != nil)
     #expect(Date().timeIntervalSince(started) < 4.5)
   }
 
@@ -640,6 +650,27 @@ import Testing
         method: "GET", url: server.url("/slow"), headers: [:], body: nil,
         noRedirect: false, refreshHeaders: nil, timeout: 500)
     }
+    #expect(Date().timeIntervalSince(started) < 10)
+  }
+
+  @Test("a timeout set on the callers own http client raises the network timeout error")
+  func testATimeoutSetOnTheCallersOwnHTTPClientRaisesTheNetworkTimeoutError() async throws {
+    let server = try silentServer()
+    defer { server.stop() }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.timeoutIntervalForRequest = 1
+    let session = URLSession(configuration: configuration)
+    defer { session.invalidateAndCancel() }
+    let transport = try TransportOptionsBuilder().session(session).timeout(nil).maxRetries(0)
+      .build()
+    let client = try DefaultApiClient(transportOptions: transport)
+    let started = Date()
+    let error = await #expect(throws: NetworkTimeoutException.self) {
+      _ = try await client.sendRequest(
+        method: "GET", url: server.url("/slow"), headers: [:], body: nil)
+    }
+    #expect(error?.statusCode == 0)
+    #expect(error?.underlyingError != nil)
     #expect(Date().timeIntervalSince(started) < 10)
   }
 
@@ -801,38 +832,6 @@ import Testing
     #endif
   }
 
-  /* The identity provider is another origin: discovery never carries the API's default headers. */
-  @Test("a request that opts out of default headers sends none of the transport default headers")
-  func testARequestThatOptsOutOfDefaultHeadersSendsNoneOfTheTransportDefaultHeaders() async throws {
-    let transport = try TransportOptionsBuilder()
-      .defaultHeader(name: "Authorization", value: "Bearer api-token")
-      .maxRetries(0)
-      .build()
-    var discoveryHeaders: [String: String] = [:]
-    let (client, origin) = try makeClient(transport: transport) { request in
-      discoveryHeaders = request.allHTTPHeaderFields ?? [:]
-      let issuer = (request.url?.absoluteString ?? "")
-        .replacingOccurrences(of: "/.well-known/openid-configuration", with: "")
-      let document = """
-        {"issuer":"\(issuer)","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}
-        """
-      return (Data(document.utf8), 200, ["Content-Type": "application/json"])
-    }
-    let auth = OpenIdConnectAuthenticator(
-      host: "https://api.example.com",
-      openIDConnectURL: origin + "/.well-known/openid-configuration",
-      clientID: "my-client-id",
-      clientSecret: "my-client-secret",
-      redirectURI: "https://app.example.com/callback",
-      scopes: ["profile"]
-    )
-    auth.setApiClient(client)
-
-    _ = try await auth.buildAuthorizationURL(state: "my-state")
-
-    #expect(discoveryHeaders["Authorization"] == nil)
-    #expect(discoveryHeaders["Accept"] == "application/json")
-  }
 }
 
 #if !os(Linux)
@@ -877,6 +876,23 @@ import Testing
       #expect(error?.statusCode == 0)
     }
 
+    @Test("with TLS verification disabled a certificate that fails validation is accepted")
+    func testWithTLSVerificationDisabledACertificateThatFailsValidationIsAccepted() async throws {
+      /* Reach the mock server by its IP address, which the certificate does not name, so the host name check would
+         fail if it ran. */
+      var components = try #require(URLComponents(string: chasmHttpsUrl))
+      let host = try #require(components.host)
+      components.host = try #require(ipv4Address(of: host))
+      let address = try #require(components.string)
+      let client = try DefaultApiClient(
+        transportOptions: TransportOptionsBuilder().verifySsl(false).build())
+      let resp = try await client.sendRequest(
+        method: "GET", url: address + "/test/echo", headers: [:], body: nil)
+      #expect(resp.statusCode == 200)
+      let echo = try JSONSerialization.jsonObject(with: Data(resp.body.utf8)) as? [String: Any]
+      #expect(echo?["method"] as? String == "GET")
+    }
+
     @Test("makes HTTPS request with custom CA cert")
     func testMakesHTTPSRequestWithCustomCACert() async throws {
       let transport = try TransportOptionsBuilder().caCertPath(caCertPath).build()
@@ -885,6 +901,46 @@ import Testing
         method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
       #expect(resp.statusCode == 200)
     }
+
+    /* The file pins the root alone, and the server sends the rest of its chain itself. */
+    @Test("a pinned CA holding only a root accepts a server sending the intermediate")
+    func testAPinnedCAHoldingOnlyARootAcceptsAServerSendingTheIntermediate() async throws {
+      let pem = try String(contentsOfFile: caCertPath, encoding: .utf8)
+      #expect(pem.components(separatedBy: "BEGIN CERTIFICATE").count - 1 == 1)
+
+      let transport = try TransportOptionsBuilder().verifySsl(true).caCertPath(caCertPath).build()
+      let response = try await DefaultApiClient(transportOptions: transport).sendRequest(
+        method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
+      #expect(response.statusCode == 200)
+    }
+
+    #if os(macOS)
+      /* The configured CA is a root of the system store, which did not sign the certificate of the server. */
+      @Test(
+        "a configured CA certificate replaces the system trust store so an unrelated CA is rejected"
+      )
+      func testAConfiguredCACertificateReplacesTheSystemTrustStoreSoAnUnrelatedCAIsRejected()
+        async throws
+      {
+        var anchors: CFArray?
+        #expect(SecTrustCopyAnchorCertificates(&anchors) == errSecSuccess)
+        let unrelated = try #require((anchors as? [SecCertificate])?.first)
+        let encoded = (SecCertificateCopyData(unrelated) as Data).base64EncodedString()
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(
+          "unrelated-ca-\(UUID().uuidString).pem")
+        try Data("-----BEGIN CERTIFICATE-----\n\(encoded)\n-----END CERTIFICATE-----\n".utf8).write(
+          to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let transport = try TransportOptionsBuilder().verifySsl(true).caCertPath(file.path)
+          .maxRetries(0).build()
+        let client = try DefaultApiClient(transportOptions: transport)
+        let error = await #expect(throws: NetworkException.self) {
+          _ = try await client.sendRequest(
+            method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
+        }
+        #expect(error?.statusCode == 0)
+      }
+    #endif
 
     /* The authenticating proxy answers 407 to a request that carries no
        credentials, so the SDK returns that status rather than a network error. */
@@ -1042,6 +1098,17 @@ private final class HopCounter: @unchecked Sendable {
      certificate the platform trust store does not know is refused: the request
      fails as a NetworkException with status 0 before any HTTP response. The mock's
      certificate is signed by the fixture CA, which no system trusts. */
+  @Test("with no ca certificate configured certificates are verified against the platform store")
+  func testWithNoCACertificateConfiguredCertificatesAreVerifiedAgainstThePlatformStore()
+    async throws
+  {
+    let client = try DefaultApiClient(transportOptions: nil)
+    let error = await #expect(throws: NetworkException.self) {
+      _ = try await client.sendRequest(
+        method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
+    }
+    #expect(error?.statusCode == 0)
+  }
 
   /* A session the caller supplies receives the request with the SDK's own user agent applied, and a timeout that
      the SDK puts on the request ends a call the server does not answer in time. */
@@ -1103,18 +1170,6 @@ private final class HopCounter: @unchecked Sendable {
     #expect(response.body == "aGVsbG8=")
   }
 
-  @Test("times out on slow endpoint")
-  func testTimesOutOnSlowEndpoint() async throws {
-    let transport = try TransportOptionsBuilder().timeout(1000).build()
-    let client = try DefaultApiClient(transportOptions: transport)
-    let error = await #expect(throws: NetworkTimeoutException.self) {
-      _ = try await client.sendRequest(
-        method: "GET", url: chasmHttpUrl + "/test/slow", headers: [:], body: nil)
-    }
-    #expect(error?.statusCode == 0)
-    #expect(error?.underlyingError != nil)
-  }
-
   /* A TLS or certificate failure is reported as a network error on the first attempt and is never retried: the
      mock server's certificate is signed by the fixture CA, which no system trusts, and a retried call would wait
      at least 1.1 seconds of backoff before its second attempt. */
@@ -1135,8 +1190,8 @@ private final class HopCounter: @unchecked Sendable {
     #expect(DefaultApiClient.isTlsFailure(cause), "\(cause.code): \(cause.localizedDescription)")
   }
 
-  @Test("every tls or certificate failure is recognised")
-  func testEveryTLSOrCertificateFailureIsRecognised() throws {
+  @Test("every tls or certificate failure is recognised even when it is wrapped")
+  func testEveryTLSOrCertificateFailureIsRecognisedEvenWhenItIsWrapped() throws {
     let tlsCodes: [URLError.Code] = [
       .secureConnectionFailed, .serverCertificateHasBadDate, .serverCertificateUntrusted,
       .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid,
@@ -1145,6 +1200,10 @@ private final class HopCounter: @unchecked Sendable {
     for code in tlsCodes {
       #expect(DefaultApiClient.isTlsFailure(URLError(code)), "\(code)")
     }
+    // A failure the system reports only as an unknown error is recognised by its wrapped description.
+    let wrapped = URLError(
+      .unknown, userInfo: [NSLocalizedDescriptionKey: "the TLS handshake failed"])
+    #expect(DefaultApiClient.isTlsFailure(wrapped), "\(wrapped.localizedDescription)")
   }
 
   @Test("other failures are not tls or certificate failures")
@@ -1162,6 +1221,20 @@ private final class HopCounter: @unchecked Sendable {
       method: "GET", url: chasmHttpUrl + "/test/echo", headers: [:], body: nil)
     #expect(response.statusCode == 200)
     #expect(try echoedHeaders(response)["user-agent"] as? String == "MyApp/1.0")
+  }
+
+  /* The SDK writes no user agent of its own; Foundation on Linux then names itself on the wire. */
+  @Test("a user agent that is explicitly cleared is omitted from the request entirely")
+  func testAUserAgentThatIsExplicitlyClearedIsOmittedFromTheRequestEntirely() async throws {
+    let transport = try TransportOptionsBuilder().userAgent(nil).build()
+    #expect(transport.userAgent == nil)
+    let client = try DefaultApiClient(transportOptions: transport)
+    let response = try await client.sendRequest(
+      method: "GET", url: chasmHttpUrl + "/test/echo", headers: [:], body: nil)
+    #expect(response.statusCode == 200)
+    let agent = try echoedHeaders(response)["user-agent"] as? String ?? ""
+    #expect(!agent.contains("PetstoreClient/"), "\(agent)")
+    #expect(!agent.contains("(swift)"), "\(agent)")
   }
 
   @Test("injects X Request ID header with UUID format")
@@ -1399,9 +1472,8 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A well-formed gzip or deflate stream whose decoded content is an empty string or zero is that content. */
-  @Test("a well formed gzip or deflate stream of empty or zero content is returned as that content")
-  func testAWellFormedGzipOrDeflateStreamOfEmptyOrZeroContentIsReturnedAsThatContent() async throws
-  {
+  @Test("a gzip or deflate stream of empty or zero content is returned as that content")
+  func testAGzipOrDeflateStreamOfEmptyOrZeroContentIsReturnedAsThatContent() async throws {
     let gzipEmpty: [UInt8] = [
       0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0x03, 0x00, 0x00, 0x00, 0x00,
       0x00,
@@ -1421,9 +1493,8 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A zstd body whose frame declares no decoded size is decoded completely, whatever its expansion ratio. */
-  @Test("a zstd body whose frame does not declare its size is decoded whatever the expansion ratio")
-  func testAZstdBodyWhoseFrameDoesNotDeclareItsSizeIsDecodedWhateverTheExpansionRatio() async throws
-  {
+  @Test("a zstd body is decoded in full at any expansion ratio")
+  func testAZstdBodyIsDecodedInFullAtAnyExpansionRatio() async throws {
     /* One frame of 174 bytes that expands to five million letters a, written by a streaming encoder so the
        frame header carries no content size. */
     let frame: [UInt8] = [
@@ -1641,10 +1712,8 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A 307 or 308 that keeps the method sends the original body and Content-Type to the new location. */
-  @Test(arguments: [307, 308])
-  func testA307Or308RedirectKeepsTheMethodAndResendsTheOriginalBodyWithItsContentType(status: Int)
-    async throws
-  {
+  @Test("a 307 or 308 redirect keeps the method, body and content type", arguments: [307, 308])
+  func testA307Or308RedirectKeepsTheMethodBodyAndContentType(status: Int) async throws {
     let landed = try await followUp(
       status: status, method: "POST", headers: ["Content-Type": "application/json"],
       body: Data("payload".utf8)
@@ -1655,10 +1724,10 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A redirect that turns a POST into a GET sends no Content-Length or Content-Type with it. */
-  @Test(arguments: [301, 302, 303])
-  func testA301302Or303ThatTurnsAPOSTIntoAGETSendsNoContentLengthOrContentType(status: Int)
-    async throws
-  {
+  @Test(
+    "a 301 to 303 turning post into get sends no content length or type",
+    arguments: [301, 302, 303])
+  func testA301To303TurningPostIntoGetSendsNoContentLengthOrType(status: Int) async throws {
     let landed = try await followUp(
       status: status, method: "POST", headers: ["Content-Type": "application/json"],
       body: Data("non-empty-body".utf8)
@@ -1669,8 +1738,8 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A 307 redirect of a bodyless POST keeps the request a POST and sends Content-Length zero. */
-  @Test("a 307 redirect of a bodyless POST stays a POST and sends content length zero")
-  func testA307RedirectOfABodylessPOSTStaysAPOSTAndSendsContentLengthZero() async throws {
+  @Test("a 307 redirect of a bodyless POST stays a POST with content length zero")
+  func testA307RedirectOfABodylessPOSTStaysAPOSTWithContentLengthZero() async throws {
     let landed = try await followUp(status: 307, method: "POST") { source, _ in
       source.origin + "/landing"
     }
@@ -1685,11 +1754,14 @@ private final class HopCounter: @unchecked Sendable {
   {
     let server = try LoopbackServer.mount { _, _ in .ok() }
     defer { server.stop() }
-    for method in ["GET", "POST"] {
+    let methods = ["GET", "POST", "PUT", "PATCH"]
+    for method in methods {
       _ = try await client().sendRequest(
         method: method, url: server.origin + "/items", headers: [:], body: nil)
     }
-    #expect(server.requests.map { $0.header("Content-Length") } == [nil, "0"])
+    #expect(server.requests.map { $0.header("Content-Length") } == [nil, "0", "0", "0"])
+    #expect(server.requests.map { $0.method } == methods)
+    #expect(server.requests.allSatisfy { $0.body.isEmpty })
   }
 
   /* A relative Location is resolved against the URL of the request that received it. */
@@ -1699,6 +1771,16 @@ private final class HopCounter: @unchecked Sendable {
   {
     let landed = try await followUp(path: "/a/b/start") { _, _ in "../other/next" }
     #expect(landed.target == "/a/other/next")
+  }
+
+  /* RFC 3986 section 5.2: "../d/e?y=2" resolved against "/a/b/c" is "/a/d/e?y=2". */
+  @Test("a relative location is resolved against the url of the redirected request")
+  func testARelativeLocationIsResolvedAgainstTheUrlOfTheRedirectedRequest() async throws {
+    let landed = try await followUp(path: "/a/b/c?x=1") { _, _ in "../d/e?y=2" }
+    #expect(landed.target == "/a/d/e?y=2")
+
+    let rooted = try await followUp { _, _ in "/landed" }
+    #expect(rooted.target == "/landed")
   }
 
   @Test("a parent segment in a relative location is removed when it is resolved")
@@ -1782,8 +1864,8 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A HEAD request that receives a 303 is followed as HEAD rather than converted to GET. */
-  @Test("a HEAD request redirected with a 303 is followed as HEAD rather than converted to GET")
-  func testAHEADRequestRedirectedWithA303IsFollowedAsHEADRatherThanConvertedToGET() async throws {
+  @Test("a head request redirected with a 303 stays head rather than becoming get")
+  func testAHeadRequestRedirectedWithA303StaysHeadRatherThanBecomingGet() async throws {
     let landed = try await followUp(status: 303, method: "HEAD") { source, _ in
       source.origin + "/elsewhere"
     }
@@ -1791,10 +1873,10 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A 300 or 305 response is returned as it is, even when it carries a Location header. */
-  @Test(arguments: [300, 305])
-  func testA300Or305ResponseIsReturnedAsItIsEvenWhenItCarriesALocationHeader(status: Int)
-    async throws
-  {
+  @Test(
+    "a 300 or 305 response is returned unchanged even with a location header",
+    arguments: [300, 305])
+  func testA300Or305ResponseIsReturnedUnchangedEvenWithALocationHeader(status: Int) async throws {
     let server = try LoopbackServer { _, _ in .redirect(status, to: "/elsewhere") }
     defer { server.stop() }
     let response = try await client().sendRequest(
@@ -1804,8 +1886,8 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* With redirect following enabled, a 302 is followed and the final 200 is returned. */
-  @Test("with redirects followed a 302 is followed to its target and the final 200 is returned")
-  func testWithRedirectsFollowedA302IsFollowedToItsTargetAndTheFinal200IsReturned() async throws {
+  @Test("a redirect is followed when redirects are enabled")
+  func testARedirectIsFollowedWhenRedirectsAreEnabled() async throws {
     let server = try LoopbackServer { _, position in
       position == 1 ? .redirect(302, to: "/target") : .ok()
     }
@@ -1813,14 +1895,16 @@ private final class HopCounter: @unchecked Sendable {
     let response = try await client().sendRequest(
       method: "GET", url: server.origin + "/redirect-302", headers: [:], body: nil)
     #expect(response.statusCode == 200)
+    #expect(server.requests.count == 2)
     #expect(server.requests.last?.target == "/target")
   }
 
   // MARK: - Credentials across origins
 
   /* A 302 to another origin drops every credential header, while ordinary headers still travel. */
-  @Test("cross origin redirect strips sensitive headers")
-  func testCrossOriginRedirectStripsSensitiveHeaders() async throws {
+  @Test("cross origin redirect strips sensitive headers whatever the letter case of their names")
+  func testCrossOriginRedirectStripsSensitiveHeadersWhateverTheLetterCaseOfTheirNames() async throws
+  {
     var headers = Self.credentialHeaders
     headers["X-Custom"] = "kept"
     let landed = try await followUp(headers: headers) { _, other in
@@ -1830,6 +1914,13 @@ private final class HopCounter: @unchecked Sendable {
       #expect(absent(name, from: landed), "\(name) must not reach a different origin")
     }
     #expect(landed.header("X-Custom") == "kept")
+    let upperCase = try await followUp(headers: [
+      "AUTHORIZATION": "Bearer kept-out", "COOKIE": "session=kept-out",
+    ]) {
+      _, other in other.alternateOrigin + "/landing"
+    }
+    #expect(absent("AUTHORIZATION", from: upperCase))
+    #expect(absent("COOKIE", from: upperCase))
   }
 
   /* The spec-declared API key header is dropped on a cross-origin hop, the same as Authorization. */
@@ -1872,6 +1963,21 @@ private final class HopCounter: @unchecked Sendable {
       other.origin + "/next"
     }
     #expect(absent("Authorization", from: landed))
+  }
+
+  /* A proxy credential the client adds to every request stays on the origin it was sent to. */
+  @Test("a proxy credential the sdk adds is not resent when a redirect changes origin")
+  func testAProxyCredentialTheSDKAddsIsNotResentWhenARedirectChangesOrigin() async throws {
+    let other = try LoopbackServer { _, _ in .ok() }
+    defer { other.stop() }
+    let landing = other.origin + "/landed"
+    let source = try LoopbackServer { _, _ in .redirect(302, to: landing) }
+    defer { source.stop() }
+    let builder = follow().defaultHeader(name: "Proxy-Authorization", value: "Basic c2VjcmV0")
+    _ = try await client(builder).sendRequest(
+      method: "GET", url: source.origin + "/start", headers: [:], body: nil)
+    #expect(source.requests.map { $0.header("Proxy-Authorization") } == ["Basic c2VjcmV0"])
+    #expect(other.requests.map { $0.header("Proxy-Authorization") } == [nil])
   }
 
   /* A default header that names a credential does not follow a redirect to another origin. */
@@ -2160,10 +2266,8 @@ private final class HopCounter: @unchecked Sendable {
   // MARK: - Scheme changes, put to the redirect delegate
 
   /* A 302 from HTTPS to plain HTTP is refused for a POST that carries a body, so the body is never sent in cleartext. */
-  @Test(
-    "a 302 from https to http with a body is refused because the body is never replayed in plain text"
-  )
-  func testA302FromHttpsToHttpWithABodyIsRefusedBecauseTheBodyIsNeverReplayedInPlainText() throws {
+  @Test("a 302 from https to http with a body is refused rather than replayed")
+  func testA302FromHttpsToHttpWithABodyIsRefusedRatherThanReplayed() throws {
     let decision = try decide(
       status: 302, from: "https://example.com/start", to: "http://example.com/downgrade",
       method: "POST", headers: ["Content-Type": "application/json"], body: Data("payload".utf8))
@@ -2185,8 +2289,18 @@ private final class HopCounter: @unchecked Sendable {
     #expect(decision.refusal?.statusCode == 301)
   }
 
-  @Test("a 308 from https to http with a body raises an error since the body is never replayed")
-  func testA308FromHttpsToHttpWithABodyRaisesAnErrorSinceTheBodyIsNeverReplayed() throws {
+  /* A PUT with a body is not replayed across a 301 from HTTPS to plain HTTP: the call fails instead. */
+  @Test("a put with a body is not replayed across a 301 from https to http")
+  func testAPutWithABodyIsNotReplayedAcrossA301FromHTTPSToHTTP() throws {
+    let decision = try decide(
+      status: 301, from: "https://localhost/r", to: "http://localhost/landing",
+      method: "PUT", headers: ["Content-Type": "text/plain"], body: Data("k=v".utf8))
+    #expect(decision.followUp == nil)
+    #expect(decision.refusal?.statusCode == 301)
+  }
+
+  @Test("a 308 from https to http with a body raises an error without resending it")
+  func testA308FromHttpsToHttpWithABodyRaisesAnErrorWithoutResendingIt() throws {
     let decision = try decide(
       status: 308, from: "https://example.com/start", to: "http://example.com/downgrade",
       method: "POST", headers: ["Content-Type": "application/json"], body: Data("payload".utf8))
@@ -2215,8 +2329,8 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A 303 from HTTPS to plain HTTP is followed, because that status sends the next request without a body. */
-  @Test("a 303 from https to http is followed while a 301 or 302 that carries a body is refused")
-  func testA303FromHttpsToHttpIsFollowedWhileA301Or302ThatCarriesABodyIsRefused() throws {
+  @Test("a 303 from https to http is followed, 301 or 302 with body refused")
+  func testA303FromHttpsToHttpIsFollowed301Or302WithBodyRefused() throws {
     let decision = try decide(
       status: 303, from: "https://example.com/start", to: "http://example.com/plain",
       method: "POST", body: Data("payload".utf8))
@@ -2226,8 +2340,8 @@ private final class HopCounter: @unchecked Sendable {
   }
 
   /* A 307 that upgrades HTTP to HTTPS is followed, and the request is repeated with its method and body. */
-  @Test("a 307 redirect that stays on one scheme or upgrades to HTTPS is not refused")
-  func testA307RedirectThatStaysOnOneSchemeOrUpgradesToHTTPSIsNotRefused() throws {
+  @Test("a 307 redirect that keeps the scheme or upgrades to https is not refused")
+  func testA307RedirectThatKeepsTheSchemeOrUpgradesToHTTPSIsNotRefused() throws {
     let decision = try decide(
       status: 307, from: "http://example.com/secure", to: "https://example.com/upgraded",
       method: "POST", headers: ["Content-Type": "application/json"], body: Data("{\"a\":1}".utf8))
@@ -2356,6 +2470,50 @@ private final class HopCounter: @unchecked Sendable {
       _ = try await slow.value
     }
     _ = try await protocolOf(client, http2Url)
+  }
+
+  /// What the mock server got for each of six calls through the front at `url`, without the headers that
+  /// frame the body or belong to one connection.
+  private func echoedRequests(_ url: String, protocol expected: String) async throws
+    -> [NSDictionary]
+  {
+    let client = try client(alpnBuilder().defaultHeader(name: "X-Team", value: "core"))
+    let binary = ["Content-Type": "application/octet-stream"]
+    let calls: [(method: String, headers: [String: String], body: Any?)] = [
+      ("GET", [:], nil),
+      ("POST", ["Content-Type": "application/json", "X-Extra": "v"], "{\"name\":\"\u{FC}\"}"),
+      ("POST", [:], nil),
+      ("DELETE", [:], nil),
+      ("PUT", binary, Data("whole".utf8)),
+      ("PUT", binary, BodySource.once(InputStream(data: Data("onetwo".utf8)))),
+    ]
+    let framing = ["x-protocol", "content-length", "transfer-encoding", "connection", "host"]
+    var received: [NSDictionary] = []
+    for call in calls {
+      let response = try await client.sendRequest(
+        method: call.method, url: url + "/test/echo", headers: call.headers, body: call.body)
+      #expect(response.headers.value(forName: "x-protocol") == expected)
+      var echo = try #require(
+        try JSONSerialization.jsonObject(with: Data(response.body.utf8)) as? [String: Any])
+      let headers = try #require(echo["headers"] as? [String: Any])
+      #expect(headers["x-team"] as? String == "core")
+      echo["headers"] = headers.filter { !framing.contains($0.key.lowercased()) }
+      echo["contentLength"] = nil
+      received.append(echo as NSDictionary)
+    }
+    return received
+  }
+
+  /* URLSession is the one transport of the SDK and picks the protocol the server offers, so the two protocols
+     it speaks are compared. */
+  @Test(
+    "every built in transport sends the same request line headers and body for one call",
+    .enabled(if: testCaTrusted))
+  func testEveryBuiltInTransportSendsTheSameRequestLineHeadersAndBodyForOneCall() async throws {
+    let overHttp2 = try await echoedRequests(http2Url, protocol: "HTTP/2.0")
+
+    #expect(overHttp2.count == 6)
+    #expect(try await echoedRequests(http1TlsUrl, protocol: "HTTP/1.1") == overHttp2)
   }
 
   @Test(

@@ -39,8 +39,18 @@ public class SecretStringTest
         Assert.NotEqual(new SecretString("a"), new SecretString("b"));
     }
 
-    [Fact(DisplayName = "a copy keeps the value")]
-    public void ACopyKeepsTheValue()
+    [Fact(DisplayName = "two secrets with the same value are equal")]
+    public void TwoSecretsWithTheSameValueAreEqual()
+    {
+        var first = new SecretString("same value");
+        var second = new SecretString("same value");
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.NotEqual(first, new SecretString("another value"));
+    }
+
+    [Fact(DisplayName = "a copy of a secret keeps its value")]
+    public void ACopyOfASecretKeepsItsValue()
     {
         var secret = new SecretString("hunter2");
         SecretString copy = secret;
@@ -58,8 +68,8 @@ public class SecretStringTest
         Assert.DoesNotContain("hunter2", json, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a null value is refused")]
-    public void ANullValueIsRefused()
+    [Fact(DisplayName = "a secret string refuses a null value")]
+    public void ASecretStringRefusesANullValue()
     {
         Assert.Throws<ArgumentNullException>(() => new SecretString(null!));
     }

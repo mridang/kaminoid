@@ -14,21 +14,6 @@ use {{packageName}}::api::*;
 use {{packageName}}::api::options::*;
 use {{packageName}}::models::*;
 
-// -- Error dispatch via chasm --
-
-#[tokio::test]
-async fn a_403_response_maps_to_the_forbidden_error() {
-    let base_url = format!("{}/test/status/403", testcontainers_helper::chasm_http_url());
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(None);
-    let api = PetApi::new(Arc::new(client), config, None);
-
-    let err = api.get_pet_by_id(1, None, None).await.expect_err("a 403 fails the call");
-    assert!(err.downcast_ref::<ForbiddenException>().is_some(), "got: {}", err);
-}
-
-
-
 // -- Error body parsing --
 
 
@@ -554,6 +539,16 @@ async fn serializes_json_body_for_post() {
 // `src/api/base_api.rs`'s `#[cfg(test)] mod tests`) because `serialize_body` is
 // crate-private.
 
+/// A Rust string cannot hold a lone surrogate, so the text that names one is refused before a form
+/// body can hold it: in a value, in a key and in an item of a list.
+#[test]
+fn a_form_urlencoded_body_rejects_a_lone_surrogate_character() {
+    for body in [r#"{"name":"a\ud800b"}"#, r#"{"k\udc00":"v"}"#, r#"{"names":["ok","a\ud800"]}"#] {
+        assert!(JsonValue::from_json_str(body).is_err(), "{body}");
+    }
+    assert!(JsonValue::from_json_str(r#"{"name":"a\ud83d\ude00b"}"#).is_ok(), "a pair is accepted");
+}
+
 // -- form-urlencoded wire-format parity through the generated operation --
 //
 // Drives the real `set_pet_preferences` operation (POST /pet/{petId}/preferences,
@@ -829,6 +824,20 @@ async fn authentication_cookies_are_sent_in_the_cookie_header() {
 }
 
 #[tokio::test]
+async fn a_per_call_cookie_header_is_joined_with_the_cookies_of_the_authenticator() {
+    let client = Arc::new(CapturingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    let api = PetApi::new(client.clone(), config, Some(Arc::new(CookieAuthenticator)));
+    let pet = Pet::new("TestPet".to_string(), HashSet::new());
+    let _ = api
+        .add_pet(pet, Some(&AddPetOptions::new().header("Cookie", "theme=dark")))
+        .await;
+    let headers = client.captured_headers.lock().unwrap();
+    let cookie = headers.get("Cookie").cloned().unwrap_or_default();
+    assert!(cookie.contains("session=abc123") && cookie.contains("theme=dark"), "{}", cookie);
+}
+
+#[tokio::test]
 async fn an_empty_cookie_header_counts_as_absent_before_the_credential_cookies() {
     let client = Arc::new(CapturingApiClient::new());
     let config = ConfigurationBuilder::new()
@@ -890,6 +899,23 @@ async fn an_auth_cookie_with_a_forbidden_character_raises_an_argument_error_and_
         );
         assert!(err.to_string().contains("RFC 6265"), "{bad:?}: {err}");
     }
+
+    let client = Arc::new(QueryCapturingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    let api = PetApi::new(client.clone(), config, Some(Arc::new(InvalidCookieAuthenticator)));
+    let pet = Pet::new("TestPet".to_string(), HashSet::new());
+    let err = api
+        .add_pet(pet, Some(&AddPetOptions::new()))
+        .await
+        .expect_err("an invalid auth cookie must fail the call");
+    assert!(err.downcast_ref::<ApiException>().is_none(), "{}", err);
+    assert!(
+        err.to_string().ends_with(
+            "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
+        ),
+        "got: {}",
+        err
+    );
 }
 
 #[tokio::test]
@@ -1914,32 +1940,6 @@ fn make_api_error(code: u16) -> {{packageName}}::ApiException {
 
 
 
-#[test]
-fn a_429_response_becomes_a_too_many_requests_error_that_is_a_client_error() {
-    let kind: {{packageName}}::ApiErrorKind = make_api_error(429).into();
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::TooManyRequests(_)));
-    let err = TooManyRequestsException::try_from(
-        ClientException::try_from(make_api_error(429)).expect("a 429 is a client error"),
-    )
-    .expect("the status matches");
-    let source = std::error::Error::source(&err).expect("the error chains to its parent");
-    assert!(source.is::<ClientException>(), "got: {}", source);
-}
-
-
-
-
-
-#[test]
-fn a_network_error_reports_status_zero() {
-    let fields = {{packageName}}::ApiErrorFields::from(make_api_error(0));
-    let kind = {{packageName}}::ApiErrorKind::Network(fields.clone());
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::Network(_)));
-    assert_eq!(kind.status_code(), 0);
-    let kind = {{packageName}}::ApiErrorKind::NetworkTimeout(fields);
-    assert!(matches!(kind, {{packageName}}::ApiErrorKind::NetworkTimeout(_)));
-    assert_eq!(kind.status_code(), 0);
-}
 
 // -- ApiException::typed_error_body (typed error-body accessor) --
 
@@ -1964,7 +1964,7 @@ fn a_problem_json_error_body_deserializes_into_the_requested_type() {
 }
 
 #[test]
-fn the_typed_error_body_is_null_for_an_empty_body() {
+fn the_typed_error_body_is_null_when_there_is_no_response_body() {
     let err = {{packageName}}::ApiException::new(
         500,
         "boom".to_string(),
@@ -1988,23 +1988,6 @@ fn the_typed_error_body_is_the_raw_body_deserialized_into_the_requested_type() {
         .expect("there is a body");
     assert_eq!(Some(42), typed.id);
     assert_eq!(Some("Dogs"), typed.name.as_deref());
-}
-
-#[test]
-fn a_typed_error_body_that_is_not_json_is_an_error() {
-    // The field is only a deserialization target and is never read directly;
-    // underscore-prefixing exempts it from dead_code without a suppression,
-    // while `serde(rename)` preserves the on-the-wire field name `id`.
-    #[derive(serde::Deserialize, Debug)]
-    struct Strict { #[serde(rename = "id")] _id: i64 }
-    let err = {{packageName}}::ApiException::new(
-        400,
-        "bad".to_string(),
-        None,
-        Some("not json at all".to_string()),
-    );
-    let parsed: Result<Option<Strict>, _> = err.typed_error_body();
-    assert!(parsed.is_err(), "typed_error_body must return Err for unparseable bodies");
 }
 
 // immutability regression: ApiResult and ApiHttpResponse expose their state only
@@ -2200,21 +2183,6 @@ async fn the_client_authenticator_is_suppressed_on_an_operation_with_empty_secur
         "security: [] op must NOT carry an api-key query param, got URL: {}",
         url
     );
-}
-
-#[tokio::test]
-async fn an_operation_with_empty_security_sends_no_credential_even_when_the_client_has_one() {
-    let client = Arc::new(CapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let client_auth: Arc<dyn {{packageName}}::auth::Authenticator> =
-        Arc::new(EverywhereAuthenticator);
-    let api = StoreApi::new(client.clone(), config, Some(client_auth));
-
-    let _ = api.get_inventory(None).await;
-
-    let headers = client.captured_headers.lock().unwrap();
-    assert!(!headers.contains_key("Authorization"), "got: {:?}", headers.get("Authorization"));
-    assert!(!headers.contains_key("X-API-Key"), "got: {:?}", headers.get("X-API-Key"));
 }
 
 #[tokio::test]
@@ -2420,7 +2388,7 @@ impl {{packageName}}::auth::Authenticator for RenewedElsewhereAuthenticator {
 }
 
 #[tokio::test]
-async fn a_401_replays_with_the_token_another_call_has_renewed_and_drops_only_the_refused_one() {
+async fn a_401_replays_with_a_token_another_call_renewed_and_drops_the_refused_one() {
     let client = Arc::new(StatusSequenceApiClient {
         statuses: Mutex::new(vec![401, 200]),
         authorizations: Mutex::new(Vec::new()),
@@ -2465,9 +2433,10 @@ async fn reports_a_second_401_as_unauthorized_after_exactly_one_replay() {
 #[tokio::test]
 async fn an_unauthorized_response_is_returned_after_one_request_when_no_authenticator_can_refresh() {
     let host = "http://localhost";
-    let authenticators: Vec<Arc<dyn {{packageName}}::auth::Authenticator>> = vec![
-        Arc::new({{packageName}}::auth::BearerAuthenticator::new(host, "fixed").expect("valid token")),
-        Arc::new({{packageName}}::auth::ApiKeyHeaderAuthenticator::new(host, Some("fixed")).expect("valid key")),
+    let authenticators: Vec<Option<Arc<dyn {{packageName}}::auth::Authenticator>>> = vec![
+        None,
+        Some(Arc::new({{packageName}}::auth::BearerAuthenticator::new(host, "fixed").expect("valid token"))),
+        Some(Arc::new({{packageName}}::auth::ApiKeyHeaderAuthenticator::new(host, Some("fixed")).expect("valid key"))),
     ];
     for auth in authenticators {
         let client = Arc::new(StatusSequenceApiClient {
@@ -2475,7 +2444,7 @@ async fn an_unauthorized_response_is_returned_after_one_request_when_no_authenti
             authorizations: Mutex::new(Vec::new()),
         });
         let config = ConfigurationBuilder::new().base_url(host).build();
-        let api = PetApi::new(client.clone(), config, Some(auth));
+        let api = PetApi::new(client.clone(), config, auth);
 
         let err = api
             .delete_pet(1, Some(&DeletePetOptions::new()))
@@ -2488,7 +2457,7 @@ async fn an_unauthorized_response_is_returned_after_one_request_when_no_authenti
 }
 
 #[tokio::test]
-async fn a_per_call_authorization_header_replaces_the_authenticators_and_a_401_to_it_renews_nothing() {
+async fn a_per_call_authorization_header_replaces_authenticators_and_a_401_renews_nothing() {
     let client = Arc::new(StatusSequenceApiClient {
         statuses: Mutex::new(vec![401, 401]),
         authorizations: Mutex::new(Vec::new()),
@@ -2911,7 +2880,7 @@ async fn stops_after_max_retries_and_returns_the_last_response() {
 }
 
 #[tokio::test]
-async fn a_status_outside_the_retryable_set_such_as_400_403_404_or_501_is_sent_once_and_not_replayed() {
+async fn a_status_outside_the_retryable_set_is_sent_once_and_not_replayed() {
     for status in [400, 404, 422, 501] {
         let client = ScriptedApiClient::new(
             vec![Scripted::Status(status, Some("0")), Scripted::Status(200, None)],
@@ -3156,6 +3125,20 @@ async fn a_multipart_body_with_a_single_use_file_part_is_not_replayed() {
 }
 
 #[tokio::test]
+async fn a_multipart_body_of_replayable_parts_is_replayed_after_a_401_response() {
+    let client = ScriptedApiClient::new(vec![Scripted::Status(401, None), Scripted::Status(200, None)], 2, None);
+    let auth = Arc::new(RenewableAuthenticator::new());
+
+    retrying_api_with(&client, auth.clone())
+        .upload_pet_document(1, Some(&UploadPetDocumentOptions::new({{packageName}}::BodySource::from_bytes(vec![1u8, 2, 3]))))
+        .await
+        .expect("the replay succeeds");
+
+    assert_eq!(1, auth.generation.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(2, client.calls());
+}
+
+#[tokio::test]
 async fn a_multipart_body_whose_file_parts_are_replayable_is_retried() {
     let client = ScriptedApiClient::new(
         vec![Scripted::Status(503, Some("0")), Scripted::Status(200, None)],
@@ -3265,23 +3248,6 @@ async fn an_operation_with_empty_security_sends_no_scheme_credential() {
     let headers = client.captured_headers.lock().unwrap();
     assert!(!headers.contains_key("Authorization"), "got: {:?}", headers.get("Authorization"));
     assert!(!headers.contains_key("Cookie"), "got: {:?}", headers.get("Cookie"));
-}
-
-#[tokio::test]
-async fn an_operation_that_declares_no_security_never_sends_the_clients_default_credential() {
-    let client = Arc::new(CapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let client_auth: Arc<dyn {{packageName}}::auth::Authenticator> = Arc::new(EverywhereAuthenticator);
-    let api = StoreApi::new(client.clone(), config, Some(client_auth));
-
-    let _ = api.get_inventory(None).await;
-
-    let headers = client.captured_headers.lock().unwrap();
-    assert!(
-        !headers.contains_key("Authorization"),
-        "got: {:?}",
-        headers.get("Authorization")
-    );
 }
 
 // an operation sends its query parameters in the order the specification declares them.
@@ -3752,26 +3718,6 @@ fn hooked_pet_api(
 }
 
 #[tokio::test]
-async fn the_outcome_duration_is_the_time_the_client_clock_moved_during_the_call() {
-    let (client, clock) = ScriptedApiClient::recording(
-        vec![Scripted::Status(503, Some("2")), Scripted::Status(200, None)],
-        1,
-    );
-    let (hook, log) = RecordingHook::new();
-    let config = ConfigurationBuilder::new().base_url("http://localhost").call_hook(hook).build();
-
-    PetApi::new(client.clone(), config, None)
-        .delete_pet(1, None)
-        .await
-        .expect("the retry succeeds");
-
-    assert_eq!(vec![std::time::Duration::from_secs(2)], clock.sleeps());
-    let finishes = log.finishes.lock().unwrap();
-    assert_eq!(1, finishes.len());
-    assert_eq!(chrono::TimeDelta::seconds(2), finishes[0].duration);
-}
-
-#[tokio::test]
 async fn the_call_info_carries_the_clock_the_client_was_built_with() {
     let (client, clock) = ScriptedApiClient::recording(vec![Scripted::Status(200, None)], 0);
     let (hook, log) = RecordingHook::new();
@@ -3812,27 +3758,6 @@ async fn the_call_information_and_the_outcome_given_to_a_call_hook_cannot_be_cha
     assert_eq!(200, finishes[0].status);
     assert_eq!("none", finishes[0].kind);
     assert!(finishes[0].text.is_empty());
-}
-
-#[tokio::test]
-async fn call_info_cuts_the_query_string_and_reads_the_lower_case_host_without_port() {
-    let client = HookClient::new(vec![HookStep::Status(200, "[]")], 0);
-    let (hook, log) = RecordingHook::new();
-    let config = ConfigurationBuilder::new()
-        .base_url("https://Pets.Example.com:8443")
-        .call_hook(hook)
-        .build();
-    let opts = FindPetsByStatusOptions::new()
-        .born_after(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap());
-
-    let _ = PetApi::new(client.clone(), config, None)
-        .find_pets_by_status(Some(&opts))
-        .await;
-
-    let starts = log.starts.lock().unwrap();
-    assert_eq!(1, starts.len());
-    assert!(!starts[0].url.contains('?'), "the call info URL carries no query string: {}", starts[0].url);
-    assert_eq!("pets.example.com", starts[0].server_address);
 }
 
 #[tokio::test]
@@ -3886,7 +3811,7 @@ async fn a_call_that_is_retried_by_the_transport_calls_start_once_and_finish_onc
 }
 
 #[tokio::test]
-async fn the_plain_and_the_with_http_info_variant_of_an_operation_call_the_hook_once_each() {
+async fn a_plain_call_and_its_with_http_info_variant_each_call_the_hook_once() {
     let client = HookClient::new(vec![HookStep::Status(200, "{}"), HookStep::Status(200, "{}")], 0);
     let (hook, log) = RecordingHook::new();
     let api = hooked_pet_api(&client, hook, None);
@@ -4074,7 +3999,13 @@ async fn the_observer_is_told_of_each_retry_before_its_wait_with_the_attempt_the
         assert_eq!(waits[1], retries[1].delay.to_std().expect("a positive wait"));
         assert_eq!(clock.origin + waits[0], retries[1].told_at, "told before the second wait");
     }
-    assert_eq!(1, log.finishes.lock().unwrap().len());
+    assert_eq!(std::time::Duration::from_secs(2), waits[0]);
+    {
+        let finishes = log.finishes.lock().unwrap();
+        assert_eq!(1, finishes.len());
+        let waited = waits[0] + waits[1];
+        assert_eq!(waited, finishes[0].duration.to_std().expect("a positive duration"), "the time the clock moved");
+    }
 
     /* A streamed call is retried by the same loop until its headers arrive. */
     let server = RawServer::serve(|conn| {
@@ -4250,7 +4181,7 @@ fn sent_header(server: &RawServer, name: &str) -> Vec<Option<String>> {
 }
 
 #[tokio::test]
-async fn a_call_whose_method_is_not_get_head_options_or_trace_gets_one_generated_idempotency_key_that_every_retry_redirect_and_401_replay_repeats() {
+async fn an_unsafe_call_repeats_one_generated_idempotency_key_on_every_retry_redirect_and_replay() {
     let is_uuid_v4 = |key: &str| {
         let parsed = uuid::Uuid::parse_str(key).unwrap_or_else(|_| panic!("not a uuid: {key}"));
         parsed.get_version_num() == 4 && parsed.hyphenated().to_string() == key
@@ -4379,26 +4310,6 @@ async fn every_request_error_including_network_and_timeout_failures_carries_meth
     assert_eq!(Some("/pet/1"), timeout.network_error().api_error().request_path());
 }
 
-#[tokio::test]
-async fn an_auth_cookie_with_a_character_rfc_6265_forbids_raises_an_argument_error_not_an_api_error() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(client.clone(), config, Some(Arc::new(InvalidCookieAuthenticator)));
-    let pet = Pet::new("TestPet".to_string(), HashSet::new());
-    let err = api
-        .add_pet(pet, Some(&AddPetOptions::new()))
-        .await
-        .expect_err("an invalid auth cookie must fail the call");
-    assert!(err.downcast_ref::<{{packageName}}::ApiException>().is_none(), "{}", err);
-    assert!(
-        err.to_string().ends_with(
-            "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
-        ),
-        "got: {}",
-        err
-    );
-}
-
 struct LegalCookieAuthenticator;
 
 impl {{packageName}}::auth::Authenticator for LegalCookieAuthenticator {
@@ -4525,6 +4436,29 @@ async fn a_retry_after_given_as_an_http_date_is_counted_on_the_injected_clock() 
         "the date is 12 s after the clock's start and 5 s of waiting have passed"
     );
     assert_eq!(3, client.calls());
+}
+
+#[tokio::test]
+async fn a_retry_after_date_already_in_the_past_means_no_wait() {
+    let (client, clock) = ScriptedApiClient::recording(
+        vec![Scripted::Status(503, Some("Thu, 01 Jan 1970 00:00:00 GMT")), Scripted::Status(200, None)],
+        2,
+    );
+
+    retrying_api(&client).delete_pet(1, None).await.expect("the retry succeeds");
+
+    assert!(clock.sleeps().iter().all(std::time::Duration::is_zero), "{:?}", clock.sleeps());
+    assert_eq!(2, client.calls());
+}
+
+#[tokio::test]
+async fn a_retry_after_header_in_seconds_is_read_as_that_many_seconds() {
+    let (client, clock) =
+        ScriptedApiClient::recording(vec![Scripted::Status(429, Some("1")), Scripted::Status(200, None)], 2);
+
+    retrying_api(&client).delete_pet(1, None).await.expect("the retry succeeds");
+
+    assert_eq!(vec![std::time::Duration::from_secs(1)], clock.sleeps());
 }
 
 #[tokio::test]
@@ -4750,6 +4684,168 @@ async fn a_first_attempt_that_uses_up_the_whole_timeout_is_not_retried() {
 }
 
 #[tokio::test]
+async fn a_retry_that_never_answers_ends_in_a_timeout_once_the_injected_clock_passes_it() {
+    let clock = Arc::new(SleepRecordingClock::new());
+    let server_clock = clock.clone();
+    let server = RawServer::serve(move |conn| {
+        if conn.hit == 1 {
+            /* With the 500 ms wait before the retry, 200 ms of the 5 s timeout are left for it. */
+            drop(server_clock.sleep(std::time::Duration::from_millis(4300)));
+            let _ = conn.head(503, &["Content-Length: 0"]);
+        } else {
+            conn.await_release();
+        }
+    });
+    let options = TransportOptionsBuilder::new()
+        .clock(clock.clone())
+        .timeout(Some(5000))
+        .jitter(false)
+        .build()
+        .expect("valid transport options");
+    let config = ConfigurationBuilder::new().base_url(&server.url("")).build();
+    let api = PetApi::new(Arc::new(DefaultApiClient::new(Some(options))), config, None);
+
+    let err = api.delete_pet(1, None).await.expect_err("the retry is never answered");
+
+    assert!(err.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {err}");
+    assert_eq!(2, server.hits());
+}
+
+/// Gives a token for the first attempt and fails with `failure` for every later one.
+struct FailingAfterFirstAuthenticator {
+    failure: fn() -> Box<dyn std::error::Error + Send + Sync>,
+    issued: std::sync::atomic::AtomicUsize,
+}
+
+impl {{packageName}}::auth::Authenticator for FailingAfterFirstAuthenticator {
+    fn host(&self) -> &str {
+        "http://localhost"
+    }
+
+    fn auth_headers<'a>(
+        &'a self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>> {
+        Box::pin(async move { self.try_auth_headers().await.unwrap_or_default() })
+    }
+
+    fn try_auth_headers<'a>(
+        &'a self,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>> + Send + 'a>,
+    > {
+        Box::pin(async move {
+            if self.issued.fetch_add(1, std::sync::atomic::Ordering::SeqCst) > 0 {
+                return Err((self.failure)());
+            }
+            Ok(HashMap::from([("Authorization".to_string(), "Bearer t1".to_string())]))
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_retry_whose_authenticator_fails_reports_the_failure_that_asked_for_it() {
+    let failures: [(fn() -> Box<dyn std::error::Error + Send + Sync>, bool); 2] = [
+        (|| Box::new({{packageName}}::errors::OAuth2TokenException::new("no token".to_string())), true),
+        (|| Box::new(std::io::Error::other("the disk is full")), false),
+    ];
+    for (failure, is_unavailable) in failures {
+        let client = ScriptedApiClient::new(vec![Scripted::Status(503, Some("0"))], 1, None);
+        let auth = Arc::new(FailingAfterFirstAuthenticator { failure, issued: std::sync::atomic::AtomicUsize::new(0) });
+
+        let err = retrying_api_with(&client, auth).delete_pet(1, None).await.expect_err("the call fails");
+
+        assert_eq!(is_unavailable, err.downcast_ref::<ServiceUnavailableException>().is_some(), "got: {err}");
+        assert_eq!(!is_unavailable, err.downcast_ref::<std::io::Error>().is_some(), "got: {err}");
+        assert_eq!(1, client.calls());
+    }
+}
+
+/// An API key authenticator for the query whose provider counts how often it is asked.
+fn counted_query_key() -> (Arc<{{packageName}}::auth::ApiKeyAuthenticator>, Arc<std::sync::atomic::AtomicUsize>) {
+    let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = reads.clone();
+    let auth = {{packageName}}::auth::ApiKeyAuthenticator::with_key_provider(
+        "http://localhost",
+        "api_key",
+        Arc::new(move || Ok(format!("key-{}", counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1))),
+        {{packageName}}::auth::ApiKeyLocation::Query,
+    );
+    (Arc::new(auth), reads)
+}
+
+#[tokio::test]
+async fn a_query_key_from_a_provider_function_is_asked_again_on_every_attempt() {
+    let (auth, reads) = counted_query_key();
+    let client = ScriptedApiClient::new(
+        vec![Scripted::Status(503, Some("0")), Scripted::Status(200, None), Scripted::Status(200, None)],
+        2,
+        None,
+    );
+    let api = retrying_api_with(&client, auth);
+
+    api.delete_pet(1, None).await.expect("the retry succeeds");
+    assert_eq!(2, client.calls());
+    assert_eq!(2, reads.load(std::sync::atomic::Ordering::SeqCst));
+
+    api.delete_pet(1, None).await.expect("the next call succeeds");
+    assert_eq!(3, reads.load(std::sync::atomic::Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn a_query_key_from_a_provider_function_is_obtained_once_per_call() {
+    let (auth, reads) = counted_query_key();
+    let client = Arc::new(CapturingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+
+    PetApi::new(client.clone(), config, Some(auth)).delete_pet(1, None).await.expect("the call succeeds");
+
+    assert_eq!(1, reads.load(std::sync::atomic::Ordering::SeqCst));
+    let url = client.captured_url.lock().unwrap().clone();
+    assert!(url.contains("api_key=key-1"), "{url}");
+}
+
+tokio::task_local! {
+    /// A value of the caller's own task.
+    static CALLER_CONTEXT: &'static str;
+}
+
+/// Reads the value of the task that asks for the headers.
+struct ContextAuthenticator {
+    seen: Mutex<Option<&'static str>>,
+}
+
+impl {{packageName}}::auth::Authenticator for ContextAuthenticator {
+    fn host(&self) -> &str {
+        "http://localhost"
+    }
+
+    fn auth_headers<'a>(
+        &'a self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>> {
+        Box::pin(async move {
+            *self.seen.lock().unwrap() = CALLER_CONTEXT.try_with(|value| *value).ok();
+            HashMap::from([("Authorization".to_string(), "Bearer from-context".to_string())])
+        })
+    }
+}
+
+/// The authenticator runs in the future of the call, so it sees the task-local values of the caller
+/// and stops when the caller drops the call.
+#[tokio::test]
+async fn an_authenticator_that_makes_a_request_receives_the_callers_cancellation_and_context_values() {
+    let client = Arc::new(CapturingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    let auth = Arc::new(ContextAuthenticator { seen: Mutex::new(None) });
+    let api = PetApi::new(client.clone(), config, Some(auth.clone()));
+
+    CALLER_CONTEXT.scope("marker", api.delete_pet(1, None)).await.expect("the call succeeds");
+
+    assert_eq!(Some("marker"), *auth.seen.lock().unwrap());
+    let headers = client.captured_headers.lock().unwrap();
+    assert_eq!(Some("Bearer from-context"), headers.get("Authorization").map(String::as_str));
+}
+
+#[tokio::test]
 async fn a_401_is_replayed_once_even_with_retries_off_when_an_authenticator_can_refresh() {
     let client = ScriptedApiClient::new(vec![Scripted::Status(401, None), Scripted::Status(200, None)], 0, None);
     retrying_api_with(&client, Arc::new(RenewableAuthenticator::new()))
@@ -4801,15 +4897,6 @@ async fn an_unmarked_query_value_percent_encodes_reserved_characters_such_as_sla
     let _ = api.find_pets_by_status(Some(&opts)).await;
     let url = client.captured_url.lock().unwrap();
     assert!(url.contains("status=a%2Fb%3Ac"), "expected slash and colon to be percent-encoded, got: {}", url);
-}
-
-#[tokio::test]
-async fn a_null_query_value_stays_null_when_serialized() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(client.clone(), config, None);
-    let _ = api.find_pets_by_status(Some(&FindPetsByStatusOptions::new())).await;
-    assert_eq!("http://localhost/pet/findByStatus", *client.captured_url.lock().unwrap());
 }
 
 #[tokio::test]
@@ -4867,6 +4954,67 @@ async fn a_response_status_raises_the_exception_class_declared_for_that_status()
         assert_eq!(status, error.status_code());
         assert!(!error.response_body().unwrap_or_default().is_empty());
     }
+
+    // A 429 is a too many requests error, and a client error that its typed error chains to.
+    let kind: {{packageName}}::ApiErrorKind = make_api_error(429).into();
+    assert!(matches!(kind, {{packageName}}::ApiErrorKind::TooManyRequests(_)));
+    let too_many = TooManyRequestsException::try_from(
+        ClientException::try_from(make_api_error(429)).expect("a 429 is a client error"),
+    )
+    .expect("the status matches");
+    let source = std::error::Error::source(&too_many).expect("the error chains to its parent");
+    assert!(source.is::<ClientException>(), "got: {}", source);
+
+    // The same 403 raised by a real HTTP server (the chasm fixture), not a fake client.
+    let base_url = format!("{}/test/status/403", testcontainers_helper::chasm_http_url());
+    let config = ConfigurationBuilder::new().base_url(&base_url).build();
+    let client = DefaultApiClient::new(None);
+    let api = PetApi::new(Arc::new(client), config, None);
+
+    let err = api.get_pet_by_id(1, None, None).await.expect_err("a 403 fails the call");
+    assert!(err.downcast_ref::<ForbiddenException>().is_some(), "got: {}", err);
+
+    // Every status class maps to its own exception, with the headers, body and JSON body kept.
+    let headers = {{packageName}}::ResponseHeaders::from(HashMap::from([("x-request-id".to_string(), "abc".to_string())]));
+    let body = r#"{"code":7}"#;
+    macro_rules! assert_class {
+        ($status:expr, $class:ty) => {
+            let err = ApiException::from_response($status, &headers, body, None, None);
+            let raised = err
+                .downcast_ref::<$class>()
+                .unwrap_or_else(|| panic!("status {} must raise {}, got: {}", $status, stringify!($class), err));
+            let _: &dyn {{rootErrorClassName}} = raised;
+            let api_error = raised.api_error();
+            assert_eq!(api_error.status_code(), $status);
+            let request_id = api_error.response_headers().and_then(|received| received.get("x-request-id"));
+            assert_eq!(request_id.as_deref(), Some("abc"));
+            assert_eq!(api_error.response_body(), Some(body));
+            let decoded: Option<serde_json::Value> = api_error.typed_error_body().expect("the body is JSON");
+            assert_eq!(decoded, Some(serde_json::json!({"code": 7})));
+        };
+    }
+    assert_class!(400, BadRequestException);
+    assert_class!(401, UnauthorizedException);
+    assert_class!(403, ForbiddenException);
+    assert_class!(404, NotFoundException);
+    assert_class!(409, ConflictException);
+    assert_class!(422, UnprocessableEntityException);
+    assert_class!(429, TooManyRequestsException);
+    assert_class!(402, PaymentRequiredException);
+    assert_class!(405, MethodNotAllowedException);
+    assert_class!(408, RequestTimeoutException);
+    assert_class!(410, GoneException);
+    assert_class!(413, PayloadTooLargeException);
+    assert_class!(415, UnsupportedMediaTypeException);
+    assert_class!(423, LockedException);
+    assert_class!(501, NotImplementedException);
+    assert_class!(502, BadGatewayException);
+    assert_class!(503, ServiceUnavailableException);
+    assert_class!(504, GatewayTimeoutException);
+    assert_class!(418, ClientException);
+    assert_class!(500, InternalServerErrorException);
+    assert_class!(599, ServerException);
+    assert_class!(302, ApiException);
 }
 
 /// Answers every request with one fixed status and an empty body.
@@ -5239,7 +5387,7 @@ async fn a_stream_call_sends_the_same_user_agent_request_id_trace_context_and_au
 }
 
 #[tokio::test]
-async fn a_401_on_a_streaming_call_refreshes_the_oauth2_token_and_replays_once_before_the_stream_returns() {
+async fn a_streaming_401_refreshes_the_oauth2_token_and_replays_once_before_the_stream_returns() {
     let client = ScriptedStreamingClient::new("application/octet-stream", b"ok".to_vec(), vec![401, 200]);
     let auth = Arc::new(RenewableAuthenticator::new());
 
@@ -5419,12 +5567,36 @@ async fn a_streaming_media_type_gets_a_stream_method_and_a_json_lines_only_opera
 
 #[tokio::test]
 async fn the_streaming_response_method_asks_the_server_for_json() {
-    let client = EventsClient::new(vec!["{\"id\":7}\n"]);
+    let server = RawServer::serve(|conn| {
+        let body = r#"{"id":7,"name":"rex","photoUrls":[]}"#;
+        let length = format!("Content-Length: {}", body.len());
+        let _ = conn.head(200, &["Content-Type: application/json", &length]);
+        let _ = conn.write(body.as_bytes());
+    });
+    let mut stream = raw_server_api(&server, 0)
+        .get_pet_by_id_with_streaming_response(7, None, None)
+        .await
+        .expect("the headers have arrived");
+    stream.read_all().await.expect("the body");
+
+    let heads = server.heads();
+    let accept = heads[0]
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .find(|(name, _)| name.eq_ignore_ascii_case("accept"))
+        .map(|(_, value)| value.trim().to_string())
+        .unwrap_or_default();
+    assert!(accept.split(',').any(|media| media.trim() == "application/json"), "got: {accept}");
+}
+
+#[tokio::test]
+async fn a_json_lines_stream_asks_the_server_for_the_json_lines_media_type() {
+    let client = EventsClient::new(vec!["{\"id\":1}\n"]);
     let mut orders: JsonLinesStream<Order> = notices_api(&client, local_config(), None)
         .export_orders_stream(None, None)
         .await
         .expect("the stream opens");
-    assert_eq!(Some(7), orders.next().await.expect("an order").expect("decoded").id);
+    assert_eq!(Some(1), orders.next().await.expect("an order").expect("decoded").id);
     assert_eq!(Some("application/x-ndjson".to_string()), client.header(0, "Accept"));
 }
 
@@ -5618,7 +5790,7 @@ async fn a_replayable_upload_is_rewound_and_retried_after_a_503_and_a_single_use
 }
 
 #[tokio::test]
-async fn a_307_or_308_with_a_single_use_upload_is_refused_and_the_body_is_never_buffered() {
+async fn a_307_or_308_with_a_single_use_upload_is_refused_without_buffering_it() {
     for status in [307u16, 308] {
         let received = Arc::new(std::sync::Mutex::new(Vec::new()));
         let server = {
@@ -5824,7 +5996,7 @@ async fn the_sdk_leaves_a_caller_supplied_file_or_upload_stream_open_after_sendi
 }
 
 #[tokio::test]
-async fn a_caller_stream_used_as_a_multipart_part_is_read_into_the_body_and_never_closed_by_the_sdk() {
+async fn a_caller_stream_sent_as_a_multipart_part_is_never_closed_by_the_sdk() {
     let file = caller_file("caller-part", b"part-bytes");
 
     let (outcome, bodies) = upload_part(BodySource::once(reading(file.clone()))).await;
@@ -5911,16 +6083,30 @@ async fn a_body_that_breaks_one_validation_keyword_is_refused_before_it_is_sent(
 }
 
 #[tokio::test]
-async fn a_trailing_line_feed_is_refused_by_an_anchored_pattern_before_the_request_is_sent() {
+async fn a_trailing_line_feed_breaks_an_anchored_pattern() {
     let client = Arc::new(CapturingApiClient::new());
     let result = constraint_api(&client, true).submit_allowance(Allowance::new().with_label("abc\n".to_string()), None).await;
     assert_constraint_refused(&client, result, "Invalid request body: label must match the pattern ^[a-z]+$");
 }
 
 #[tokio::test]
+async fn a_number_that_is_not_finite_breaks_every_numeric_constraint_keyword() {
+    for (value, message) in [
+        (f64::NAN, "Invalid request body: ratio must be greater than 0"),
+        (f64::NEG_INFINITY, "Invalid request body: ratio must be greater than 0"),
+        (f64::INFINITY, "Invalid request body: ratio must be less than 1"),
+    ] {
+        let client = Arc::new(CapturingApiClient::new());
+        let result = constraint_api(&client, true).submit_allowance(Allowance::new().with_ratio(value), None).await;
+        assert_constraint_refused(&client, result, message);
+    }
+}
+
+#[tokio::test]
 async fn a_nan_is_refused_by_a_numeric_bound_before_the_request_is_sent() {
     let client = Arc::new(CapturingApiClient::new());
-    let result = constraint_api(&client, true).submit_allowance(Allowance::new().with_ratio(f64::NAN), None).await;
+    let allowance = Allowance::new().with_label("abc".to_string()).with_count(5).with_ratio(f64::NAN);
+    let result = constraint_api(&client, true).submit_allowance(allowance, None).await;
     assert_constraint_refused(&client, result, "Invalid request body: ratio must be greater than 0");
 }
 
@@ -5969,7 +6155,7 @@ async fn an_integer_bound_above_2_to_the_power_53_is_compared_exactly() {
 }
 
 #[tokio::test]
-async fn a_body_within_every_constraint_is_sent_and_null_or_absent_values_are_not_checked() {
+async fn a_body_within_every_constraint_is_sent() {
     let valid = Allowance::new()
         .with_label("abc".to_string())
         .with_count(5)
@@ -5990,6 +6176,36 @@ async fn a_body_within_every_constraint_is_sent_and_null_or_absent_values_are_no
 }
 
 #[tokio::test]
+async fn a_body_within_every_constraint_is_sent_and_null_or_absent_values_are_not_checked() {
+    let valid = Allowance::new()
+        .with_label("abc".to_string())
+        .with_count(5)
+        .with_ratio(0.5)
+        .with_step(10)
+        .with_codes(vec!["a".to_string()])
+        .with_limits(HashMap::from([("a".to_string(), 1)]))
+        .with_tier(AllowanceTier::new().with_level(0).with_name("abc".to_string()))
+        .with_parts(vec![AllowanceTier::new().with_level(1)]);
+    let absent = || [Allowance::new(), Allowance::new().with_tier(AllowanceTier::new())];
+
+    let client = Arc::new(CapturingApiClient::new());
+    let api = constraint_api(&client, true);
+    api.submit_allowance(valid, None).await.expect("a valid body is sent");
+    assert_eq!(1, *client.calls.lock().unwrap());
+    for allowance in absent() {
+        api.submit_allowance(allowance, None).await.expect("an absent value is not checked");
+    }
+    assert_eq!(3, *client.calls.lock().unwrap());
+
+    let absent_client = Arc::new(CapturingApiClient::new());
+    let absent_api = constraint_api(&absent_client, true);
+    for allowance in absent() {
+        absent_api.submit_allowance(allowance, None).await.expect("an absent value is not checked");
+    }
+    assert_eq!(2, *absent_client.calls.lock().unwrap());
+}
+
+#[tokio::test]
 async fn the_first_item_of_a_list_is_counted_as_index_zero() {
     let client = Arc::new(CapturingApiClient::new());
     let allowance = Allowance::new().with_parts(vec![AllowanceTier::new().with_level(-1)]);
@@ -5998,7 +6214,7 @@ async fn the_first_item_of_a_list_is_counted_as_index_zero() {
 }
 
 #[tokio::test]
-async fn a_length_counts_code_points_so_three_astral_characters_are_within_a_maximum_of_five() {
+async fn a_string_length_counts_code_points_so_astral_characters_are_within_the_maximum() {
     let client = Arc::new(CapturingApiClient::new());
     constraint_api(&client, true)
         .submit_allowance(
@@ -6047,7 +6263,7 @@ async fn a_gzip_encoded_stream_is_decoded_incrementally_so_the_first_item_arrive
 }
 
 #[tokio::test]
-async fn a_corrupt_compressed_stream_raises_an_api_error_with_the_real_status_and_is_not_retried() {
+async fn a_corrupt_compressed_stream_raises_an_api_error_with_its_status_and_no_retry() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(200, &["Content-Type: application/x-ndjson", "Content-Encoding: gzip", "Content-Length: 8"]);
         let _ = conn.write(b"notgzip!");
@@ -6389,7 +6605,7 @@ async fn a_copy_of_a_single_use_body_shares_its_one_send() {
 }
 
 #[tokio::test]
-async fn a_single_use_body_refuses_a_second_send_with_an_error() {
+async fn a_single_use_request_body_refuses_a_second_send_with_an_invalid_state_error() {
     let source = BodySource::once(futures_util::stream::iter(vec![Ok::<_, std::io::Error>(bytes::Bytes::from_static(b"abc"))]));
     assert!(source.open().await.is_ok(), "the first send opens the body");
     match source.open().await {
@@ -6398,8 +6614,9 @@ async fn a_single_use_body_refuses_a_second_send_with_an_error() {
     }
 }
 
+#[tokio::test]
 async fn an_unnamed_file_part_takes_its_filename_and_media_type_from_its_body_source() {
-    use {{packageName}}::api_client::{MultipartValue, RequestBody};
+    use {{packageName}}::api_client::{MultipartValue, NestedBody, RequestBody};
     let source = BodySource::from_bytes(b"data".to_vec());
     for (file, head) in [
         (source.clone(), "form-data\r\nContent-Type: application/octet-stream\r\n"),
@@ -6410,14 +6627,77 @@ async fn an_unnamed_file_part_takes_its_filename_and_media_type_from_its_body_so
         ),
         (source.with_content_type("image/x-scan"), "form-data\r\nContent-Type: image/x-scan\r\n"),
     ] {
-        let server = statuses(&[]);
-        let parts = RequestBody::OrderedMultipart(vec![MultipartValue::File(file)]);
-        DefaultApiClient::new(None)
-            .send_request("POST", &server.server.url("/parts"), &HashMap::new(), Some(&parts))
-            .await
-            .expect("the server answers");
-        assert!(server.text(0).contains(head), "expected {head:?} in {:?}", server.text(0));
+        /* On its own, and as an item of a nested positional body. */
+        let nested = MultipartValue::Encoded {
+            value: Box::new(MultipartValue::Nested {
+                body: NestedBody::Ordered { items: vec![MultipartValue::File(file.clone())], prefix: &[], item: None },
+            }),
+            content_type: Some("multipart/mixed".to_string()),
+            headers: Vec::new(),
+        };
+        for part in [MultipartValue::File(file), nested] {
+            let server = statuses(&[]);
+            let parts = RequestBody::OrderedMultipart(vec![part]);
+            DefaultApiClient::new(None)
+                .send_request("POST", &server.server.url("/parts"), &HashMap::new(), Some(&parts))
+                .await
+                .expect("the server answers");
+            let expected = format!("Content-Disposition: {head}");
+            assert!(server.text(0).contains(&expected), "expected {expected:?} in {:?}", server.text(0));
+        }
     }
+}
+
+#[tokio::test]
+async fn the_media_type_of_a_body_source_wins_over_the_media_type_its_part_declares() {
+    use {{packageName}}::api_client::{MultipartValue, NestedBody, RequestBody};
+    fn declared(value: MultipartValue, media_type: &str) -> MultipartValue {
+        MultipartValue::Encoded {
+            value: Box::new(value),
+            content_type: Some(media_type.to_string()),
+            headers: Vec::new(),
+        }
+    }
+
+    let source = BodySource::from_bytes(b"data".to_vec());
+    let nested = MultipartValue::Nested {
+        body: NestedBody::Ordered {
+            items: vec![MultipartValue::File(source.clone().with_filename("nested.pdf"))],
+            prefix: &[],
+            item: None,
+        },
+    };
+    let parts = RequestBody::OrderedMultipart(vec![
+        MultipartValue::File(source.clone()),
+        MultipartValue::File(source.clone().with_filename("b.pdf")),
+        declared(MultipartValue::File(source.clone().with_filename("a.pdf")), "text/csv"),
+        declared(MultipartValue::File(source.with_content_type("image/x-scan")), "text/csv"),
+        declared(nested, "multipart/mixed"),
+    ]);
+    let server = statuses(&[]);
+    DefaultApiClient::new(None)
+        .send_request("POST", &server.server.url("/things"), &HashMap::new(), Some(&parts))
+        .await
+        .expect("the server answers");
+
+    let body = server.text(0);
+    let heads: Vec<(&str, &str)> = body
+        .split("Content-Disposition: ")
+        .skip(1)
+        .filter_map(|part| part.split_once("\r\nContent-Type: "))
+        .map(|(disposition, rest)| (disposition, rest.split([';', '\r']).next().unwrap_or_default()))
+        .collect();
+    assert_eq!(
+        vec![
+            ("form-data", "application/octet-stream"),
+            ("form-data; filename=\"b.pdf\"", "application/pdf"),
+            ("form-data; filename=\"a.pdf\"", "text/csv"),
+            ("form-data", "image/x-scan"),
+            ("form-data", "multipart/mixed"),
+            ("form-data; filename=\"nested.pdf\"", "application/pdf"),
+        ],
+        heads
+    );
 }
 
 #[tokio::test]
@@ -6655,7 +6935,7 @@ async fn a_serialised_body_is_sent_gzipped_only_with_the_option_and_only_when_th
 }
 
 #[tokio::test]
-async fn a_415_on_a_compressed_body_is_answered_by_one_send_of_the_plain_body() {
+async fn a_415_on_a_compressed_body_is_answered_by_one_plain_send() {
     let name = "{{{requestControls.exampleAttemptHeader}}}";
     let refused = "{{{requestControls.plainBodyStatus}}}".parse::<u16>().expect("a status");
     for stream in [false, true] {
@@ -6924,6 +7204,25 @@ mod challenge_callback {
     }
 
     #[tokio::test]
+    async fn a_header_of_refused_credentials_that_the_new_credentials_lack_is_not_sent_again() {
+        let server = refusing_all_but("new", 401, &[STEP_UP]);
+        let key = ApiKeyAuthenticator::new(&server.url(""), "X-Api-Key", "k", ApiKeyLocation::Header)
+            .expect("a valid key");
+        let host = server.url("");
+        key.set_challenge_callback(Some(Arc::new(move |_challenge, _call, _auth_server| {
+            let answer = given(bearer(&host, "new"));
+            Box::pin(async move { Ok(answer) })
+        })));
+
+        assert_eq!(200, status_of(&client_of(key)).await);
+        assert_eq!(
+            vec!["k".to_string(), String::new()],
+            server.each("/items/7", |received| received.headers.get("x-api-key").cloned().unwrap_or_default())
+        );
+        assert_eq!(vec![String::new(), "Bearer new".to_string()], server.sent("/items/7"));
+    }
+
+    #[tokio::test]
     async fn a_callback_that_gives_nothing_leaves_the_error_and_sends_nothing_more() {
         let server = refusing_all_but("new", 401, &[STEP_UP]);
         let (authenticator, runs) = answering(&server.url(""), None);
@@ -7044,6 +7343,28 @@ mod challenge_callback {
     }
 
     #[tokio::test]
+    async fn a_challenge_callback_that_uses_the_client_it_answers_for_gets_the_api_error() {
+        let server = refusing_all_but("new", 401, &[STEP_UP]);
+        let own_client = Arc::new(std::sync::OnceLock::<{{clientClassName}}>::new());
+        let inner_refusal = Arc::new(Mutex::new(None::<Error>));
+        let (inner, seen, host) = (own_client.clone(), inner_refusal.clone(), server.url(""));
+        let authenticator = bearer(&host, "old");
+        authenticator.set_challenge_callback(Some(Arc::new(move |_challenge, _call, _auth_server| {
+            let (inner, seen) = (inner.clone(), seen.clone());
+            Box::pin(async move {
+                let refused = refusal_of(inner.get().expect("the client")).await;
+                *seen.lock().unwrap() = Some(refused);
+                Ok(None)
+            })
+        })));
+        let refused = refusal_of(own_client.get_or_init(|| client_of(authenticator))).await;
+        assert!(matches!(refused, Error::Unauthorized(_)), "got: {refused}");
+        let inner = inner_refusal.lock().unwrap().take().expect("the callback ran");
+        assert!(matches!(inner, Error::Unauthorized(_)), "got: {inner}");
+        assert_eq!(vec!["Bearer old", "Bearer old"], server.sent("/items/7"), "the inner call is sent once and never replayed");
+    }
+
+    #[tokio::test]
     async fn a_403_challenge_is_answered_and_a_refusal_without_a_challenge_is_not() {
         let server = refusing_all_but("new", 403, &[MORE_SCOPE]);
         let (authenticator, runs) = answering(&server.url(""), Some("new"));
@@ -7153,7 +7474,7 @@ mod challenge_callback {
     }
 
     #[tokio::test]
-    async fn credentials_of_the_callback_that_a_401_refuses_later_are_dropped_for_the_authenticators_own() {
+    async fn after_a_401_the_refused_callback_credentials_are_dropped_for_the_authenticators_own() {
         let accepted = Arc::new(Mutex::new("new"));
         let current = accepted.clone();
         let server = ChallengingServer::start(move |received| {
@@ -7177,7 +7498,7 @@ mod challenge_callback {
     }
 
     #[tokio::test]
-    async fn a_client_constructor_takes_the_credential_of_each_scheme() {
+    async fn api_groups_hold_the_default_and_scheme_credentials_they_were_built_with() {
         let server = ChallengingServer::start(|_received| (200, "[]".to_string(), Vec::new()));
         let host = server.url("");
         let key = ApiKeyAuthenticator::new(&host, "X-API-Key", "k", ApiKeyLocation::Header).expect("a valid key");
@@ -7188,6 +7509,10 @@ mod challenge_callback {
         // The constructor takes the authenticator as it is: its own token goes out, not a callback's.
         assert_eq!(vec!["Bearer old"], server.sent("/store/audit"));
         assert_eq!(vec!["k"], server.each("/store/audit", |received| received.headers["x-api-key"].clone()));
+        let default = {{packageName}}::auth::BearerAuthenticator::new(&host, "default-token").expect("a valid token");
+        let client = {{clientClassName}}::new(Box::new(default), None);
+        client.store.get_audit_trail_with_streaming_response(None).await.map(|_| ()).expect("the default is accepted");
+        assert_eq!(vec!["Bearer old", "Bearer default-token"], server.sent("/store/audit"));
     }
 
     #[tokio::test]
@@ -7201,6 +7526,31 @@ mod challenge_callback {
         client.store.get_audit_trail_with_streaming_response(None).await.map(|_| ()).expect("the new token is accepted");
         assert_eq!(vec!["Bearer old", "Bearer new"], server.sent("/store/audit"));
         assert_eq!(vec!["k", "k"], server.each("/store/audit", |received| received.headers["x-api-key"].clone()));
+    }
+
+    #[tokio::test]
+    async fn a_401_on_several_schemes_renews_the_cached_token_and_replays_the_request() {
+        let issued = Arc::new(AtomicUsize::new(0));
+        let counted = issued.clone();
+        let server = ChallengingServer::start(move |received| {
+            if received.path == "/token" {
+                let number = counted.fetch_add(1, Ordering::SeqCst) + 1;
+                return (200, format!(r#"{{"access_token":"t{number}","expires_in":3600}}"#), Vec::new());
+            }
+            accepting(received, "t2", 401, &[])
+        });
+        let host = server.url("");
+        let key = ApiKeyAuthenticator::new(&host, "X-API-Key", "k", ApiKeyLocation::Header).expect("a valid key");
+        let renewing =
+            OAuth2ClientCredentialsAuthenticator::new(&host, "id", "secret", &server.url("/token"), Vec::new());
+        let credentials = Credentials::new().with_api_key_header(key).with_pet_store_bearer(renewing);
+        let client = {{clientClassName}}::with_credentials(&host, credentials, None);
+
+        client.store.get_audit_trail_with_streaming_response(None).await.map(|_| ()).expect("the renewed token is accepted");
+
+        assert_eq!(vec!["Bearer t1", "Bearer t2"], server.sent("/store/audit"));
+        assert_eq!(vec!["k", "k"], server.each("/store/audit", |received| received.headers["x-api-key"].clone()));
+        assert_eq!(2, issued.load(Ordering::SeqCst), "the refused token is dropped once");
     }
 
     #[tokio::test]
@@ -7399,6 +7749,36 @@ mod challenge_callback {
         let kinds: Vec<&str> = sent.iter().map(|sent| if sent.starts_with("Digest") { "Digest" } else { sent }).collect();
         assert_eq!(vec!["", "Digest", "Digest", "Bearer new"], kinds);
     }
+
+    #[tokio::test]
+    async fn a_digest_authenticator_given_by_the_callback_answers_the_nonce_it_remembers_on_the_replay() {
+        let server = ChallengingServer::start(|received| {
+            let digest = received.headers.get("authorization").is_some_and(|sent| sent.starts_with("Digest"));
+            if digest {
+                (200, "{}".to_string(), Vec::new())
+            } else {
+                (401, "{}".to_string(), vec![STEP_UP])
+            }
+        });
+        let host = server.url("");
+        let answer = {{packageName}}::auth::DigestAuthenticator::new(&host, "ada", "secret").expect("valid credentials");
+        assert!(answer.accept_challenge(r#"Digest realm="items", nonce="remembered", qop="auth""#));
+        let answer: Arc<dyn Authenticator> = Arc::new(answer);
+        let authenticator = bearer(&host, "old");
+        authenticator.set_challenge_callback(Some(Arc::new(move |_challenge, _call, _auth_server| {
+            let answer = answer.clone();
+            Box::pin(async move { Ok(Some(answer)) })
+        })));
+
+        assert_eq!(200, status_of(&client_of(authenticator)).await);
+
+        let sent = server.sent("/items/7");
+        assert_eq!(2, sent.len(), "{sent:?}");
+        assert_eq!("Bearer old", sent[0]);
+        assert!(sent[1].starts_with("Digest"), "{}", sent[1]);
+        assert!(sent[1].contains(r#"nonce="remembered""#), "{}", sent[1]);
+        assert!(sent[1].contains(", nc=00000001, "), "{}", sent[1]);
+    }
 {{/decided.clientWhen.hasDigestAuth}}
 
     #[tokio::test]
@@ -7437,6 +7817,39 @@ mod challenge_callback {
         let sent = server.sent(&format!("/adoptions/{}", uuid::Uuid::nil()));
         assert_eq!(vec!["Bearer issued", "Bearer restored", "Bearer restored"], sent);
         assert_eq!(1, server.forms("/token").len());
+    }
+
+    #[tokio::test]
+    async fn a_scoped_view_of_an_authenticator_shares_the_challenge_callback() {
+        let server = ChallengingServer::start(|received| match received.path.as_str() {
+            "/token" => (200, r#"{"access_token":"issued"}"#.to_string(), Vec::new()),
+            _ => accepting(received, "restored", 401, &[STEP_UP]),
+        });
+        let host = server.url("");
+        let scopes = vec!["items:read".to_string()];
+        let authenticator =
+            Arc::new(OAuth2ClientCredentialsAuthenticator::new(&host, "id", "secret", &server.url("/token"), scopes));
+        let runs = Arc::new(AtomicUsize::new(0));
+        let (counted, own) = (runs.clone(), Arc::downgrade(&authenticator));
+        authenticator.set_challenge_callback(Some(Arc::new(move |_challenge, _call, _auth_server| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            let own = own.upgrade().expect("the test holds the authenticator");
+            Box::pin(async move {
+                own.restore_token({{packageName}}::auth::oauth::OAuth2Token {
+                    access_token: {{secretTypeName}}::new("restored"),
+                    refresh_token: None,
+                    expires_at: None,
+                    scopes: vec!["items:write".to_string()],
+                })
+                .await;
+                Ok(given(own))
+            })
+        })));
+        let scoped = authenticator.with_scopes(&["items:write"]).expect("a scoped view");
+
+        assert_eq!(200, status_of(&client_of(scoped)).await);
+        assert_eq!(1, runs.load(Ordering::SeqCst));
+        assert_eq!(vec!["Bearer issued", "Bearer restored"], server.sent("/items/7"));
     }
 
     #[tokio::test]
@@ -7501,7 +7914,7 @@ mod challenge_callback {
     }
 
     #[tokio::test]
-    async fn a_call_cancelled_while_it_waits_for_the_callback_stops_alone_and_the_next_call_runs_the_callback() {
+    async fn a_call_cancelled_while_it_waits_for_the_challenge_callback_stops_alone() {
         let server = ChallengingServer::start(|received| match received.path.as_str() {
             "/health" => (200, "{}".to_string(), Vec::new()),
             _ => accepting(received, "new", 401, &[STEP_UP]),
@@ -7540,7 +7953,7 @@ mod challenge_callback {
     }
 
     #[tokio::test]
-    async fn a_renewal_cancelled_after_a_401_ends_with_the_cancellation_and_not_the_unauthorized_error() {
+    async fn a_call_cancelled_during_the_token_renewal_after_a_401_ends_with_the_cancellation() {
         let token = tokio_util::sync::CancellationToken::new();
         let trigger = token.clone();
         let server = ChallengingServer::start(move |received| match received.path.as_str() {
@@ -7587,7 +8000,31 @@ mod challenge_callback {
     }
 
     #[tokio::test]
-    async fn a_timeout_inside_the_callback_is_its_error_and_the_calls_that_wait_for_it_share_it() {
+    async fn a_failed_run_of_the_challenge_callback_is_shared_by_the_calls_that_wait_for_it() {
+        let (server, refused) = counting_refusals();
+        let runs = Arc::new(AtomicUsize::new(0));
+        let authenticator = bearer(&server.url(""), "old");
+        let counted = runs.clone();
+        authenticator.set_challenge_callback(Some(Arc::new(move |_challenge, _call, _auth_server| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            let refused = refused.clone();
+            Box::pin(async move {
+                let _all = refused.acquire_many(2).await?;
+                /* The second refused call reaches the running callback before it fails. */
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                Err("the challenge run failed".into())
+            })
+        })));
+        let client = client_of(authenticator);
+        let errors = futures_util::future::join_all((0..2).map(|_| refusal_of(&client))).await;
+        for error in &errors {
+            assert!(error.to_string().contains("the challenge run failed"), "got: {error}");
+        }
+        assert_eq!((1, 2), (runs.load(Ordering::SeqCst), server.hits()));
+    }
+
+    #[tokio::test]
+    async fn a_timeout_inside_the_challenge_callback_is_its_error_and_the_calls_that_wait_for_it_share_it() {
         let (server, refused) = counting_refusals();
         let runs = Arc::new(AtomicUsize::new(0));
         let authenticator = bearer(&server.url(""), "old");
@@ -7612,7 +8049,7 @@ mod challenge_callback {
     }
 
     #[tokio::test]
-    async fn a_run_cancelled_inside_the_callback_is_no_outcome_for_the_call_that_waits_for_it() {
+    async fn a_cancelled_run_of_the_challenge_callback_is_no_outcome_for_the_calls_that_wait_for_it() {
         let (server, refused) = counting_refusals();
         let runs = Arc::new(AtomicUsize::new(0));
         let authenticator = bearer(&server.url(""), "old");
@@ -7804,7 +8241,7 @@ impl CallHook for ProbeHook {
 }
 
 #[tokio::test]
-async fn a_401_is_replayed_only_for_an_authenticator_that_can_drop_its_access_token() {
+async fn a_401_is_replayed_only_for_an_authenticator_that_can_drop_its_token() {
     let refusing = Arc::new(StatusSequenceClient::new(vec![401, 200]));
     let api = PetApi::new(
         refusing.clone(),
@@ -7826,7 +8263,7 @@ async fn a_401_is_replayed_only_for_an_authenticator_that_can_drop_its_access_to
 
 
 #[tokio::test]
-async fn the_chain_returns_no_observer_when_no_hook_returns_one() {
+async fn a_call_hook_chain_returns_no_observer_when_no_hook_returns_one() {
     let probe = Arc::new(ProbeHook {
         inner: {{packageName}}::call_hook::chain(vec![
             Arc::new(SilentHook) as Arc<dyn CallHook>,
@@ -7891,40 +8328,6 @@ async fn an_encoded_plus_and_an_encoded_space_in_a_query_stay_distinct() {
 }
 
 
-
-#[tokio::test]
-async fn query_parameters_keep_their_declared_order() {
-    let client = Arc::new(QueryCapturingApiClient::new());
-    let api = PetApi::new(
-        client.clone(),
-        ConfigurationBuilder::new().base_url("http://localhost").build(),
-        None,
-    );
-    let born_after = chrono::NaiveDate::from_ymd_opt(2024, 1, 2).expect("valid date");
-    let opts = {{packageName}}::api::options::FindPetsByStatusOptions::new()
-        .status("available".to_string())
-        .born_after(born_after);
-
-    let _ = api.find_pets_by_status(Some(&opts)).await;
-
-    let url = client.captured_url.lock().unwrap();
-    let status_at = url.find("status=").expect("no status pair");
-    let born_at = url.find("bornAfter=").expect("no bornAfter pair");
-    assert!(status_at < born_at, "got: {}", url);
-}
-
-
-#[test]
-fn a_bearer_authenticator_refuses_an_empty_or_whitespace_only_token_when_it_is_built() {
-    for token in ["", " ", "\t \n"] {
-        let refused = {{packageName}}::auth::BearerAuthenticator::new("http://localhost", token);
-        assert!(
-            matches!(refused, Err({{packageName}}::ConfigurationException::InvalidArgument(_))),
-            "token {token:?}"
-        );
-    }
-}
-
 #[tokio::test]
 async fn a_call_that_names_no_spec_operation_falls_back_to_the_operation_name_and_request_path() {
     let path = format!("{}/test/status/200", testcontainers_helper::chasm_http_url());
@@ -7970,7 +8373,7 @@ impl CallObserver for RetryCounter {
 }
 
 #[tokio::test]
-async fn an_error_status_over_http2_raises_the_same_api_error_with_its_status_code_as_over_http11_does() {
+async fn an_http_2_error_status_raises_the_same_api_error_as_http_1_1() {
     let base_url = format!("{}/alpn/missing", testcontainers_helper::http2_url());
     let config = ConfigurationBuilder::new().base_url(&base_url).build();
     let api = PetApi::new(alpn_client(0), config, None);

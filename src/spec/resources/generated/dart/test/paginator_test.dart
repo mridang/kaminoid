@@ -612,7 +612,7 @@ void main() {
     );
 
     test(
-      'a 503 on the second page is retried under the retry rules and iteration continues',
+      'a 503 on the second page is retried and iteration continues',
       () async {
         final server = await _PagedServer.start(
           (request, number) => number == 2

@@ -24,6 +24,7 @@ public interface IPetApi
     /// The <c>AddPet</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: apiKeyHeader or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> AddPetAsync(
         Pet pet,
@@ -35,6 +36,7 @@ public interface IPetApi
     /// The <c>AddPet</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: apiKeyHeader or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> AddPetWithHttpInfoAsync(
         Pet pet,
@@ -46,6 +48,7 @@ public interface IPetApi
     /// The request of the <c>AddPet</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: apiKeyHeader or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AddPetAsRequestAsync(
         Pet pet,
@@ -57,6 +60,7 @@ public interface IPetApi
     /// The <c>AddPet</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: apiKeyHeader or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> AddPetWithStreamingResponseAsync(
         Pet pet,
@@ -68,6 +72,7 @@ public interface IPetApi
     /// The <c>AddPetLabel</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task AddPetLabelAsync(
         long petId,
@@ -80,6 +85,7 @@ public interface IPetApi
     /// The <c>AddPetLabel</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> AddPetLabelWithHttpInfoAsync(
         long petId,
@@ -92,6 +98,7 @@ public interface IPetApi
     /// The request of the <c>AddPetLabel</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AddPetLabelAsRequestAsync(
         long petId,
@@ -104,6 +111,7 @@ public interface IPetApi
     /// The <c>AddPetLabelForm</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task AddPetLabelFormAsync(
         long petId,
@@ -115,6 +123,7 @@ public interface IPetApi
     /// The <c>AddPetLabelForm</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> AddPetLabelFormWithHttpInfoAsync(
         long petId,
@@ -126,6 +135,7 @@ public interface IPetApi
     /// The request of the <c>AddPetLabelForm</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AddPetLabelFormAsRequestAsync(
         long petId,
@@ -137,6 +147,7 @@ public interface IPetApi
     /// The <c>AddPetPhotos</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/photos]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<List<Photo>> AddPetPhotosAsync(
         long petId,
@@ -148,6 +159,7 @@ public interface IPetApi
     /// The <c>AddPetPhotos</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/photos]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<List<Photo>>> AddPetPhotosWithHttpInfoAsync(
         long petId,
@@ -159,6 +171,7 @@ public interface IPetApi
     /// The request of the <c>AddPetPhotos</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/photos]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AddPetPhotosAsRequestAsync(
         long petId,
@@ -170,6 +183,7 @@ public interface IPetApi
     /// The <c>AddPetPhotos</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/photos]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> AddPetPhotosWithStreamingResponseAsync(
         long petId,
@@ -181,6 +195,7 @@ public interface IPetApi
     /// The <c>AddPetTreatment</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petstore_auth (write:pets)</para>
+    /// <para><![CDATA[POST /pet/{petId}/treatment]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetTreatment> AddPetTreatmentAsync(
         long petId,
@@ -193,6 +208,7 @@ public interface IPetApi
     /// The <c>AddPetTreatment</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petstore_auth (write:pets)</para>
+    /// <para><![CDATA[POST /pet/{petId}/treatment]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetTreatment>> AddPetTreatmentWithHttpInfoAsync(
         long petId,
@@ -205,6 +221,7 @@ public interface IPetApi
     /// The request of the <c>AddPetTreatment</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petstore_auth (write:pets)</para>
+    /// <para><![CDATA[POST /pet/{petId}/treatment]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AddPetTreatmentAsRequestAsync(
         long petId,
@@ -217,6 +234,7 @@ public interface IPetApi
     /// The <c>AddPetTreatment</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petstore_auth (write:pets)</para>
+    /// <para><![CDATA[POST /pet/{petId}/treatment]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> AddPetTreatmentWithStreamingResponseAsync(
         long petId,
@@ -229,6 +247,7 @@ public interface IPetApi
     /// The <c>AppendPetNote</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/notes/append]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task AppendPetNoteAsync(
         long petId,
@@ -240,6 +259,7 @@ public interface IPetApi
     /// The <c>AppendPetNote</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/notes/append]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> AppendPetNoteWithHttpInfoAsync(
         long petId,
@@ -251,6 +271,7 @@ public interface IPetApi
     /// The request of the <c>AppendPetNote</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/notes/append]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AppendPetNoteAsRequestAsync(
         long petId,
@@ -262,6 +283,7 @@ public interface IPetApi
     /// The <c>AttachPetFiles</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/attachments]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResponse> AttachPetFilesAsync(
         long petId,
@@ -273,6 +295,7 @@ public interface IPetApi
     /// The <c>AttachPetFiles</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/attachments]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ApiResponse>> AttachPetFilesWithHttpInfoAsync(
         long petId,
@@ -284,6 +307,7 @@ public interface IPetApi
     /// The request of the <c>AttachPetFiles</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/attachments]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AttachPetFilesAsRequestAsync(
         long petId,
@@ -295,6 +319,7 @@ public interface IPetApi
     /// The <c>AttachPetFiles</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/attachments]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> AttachPetFilesWithStreamingResponseAsync(
         long petId,
@@ -306,6 +331,7 @@ public interface IPetApi
     /// The <c>AttachPetImage</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/images]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResponse> AttachPetImageAsync(
         long petId,
@@ -317,6 +343,7 @@ public interface IPetApi
     /// The <c>AttachPetImage</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/images]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ApiResponse>> AttachPetImageWithHttpInfoAsync(
         long petId,
@@ -328,6 +355,7 @@ public interface IPetApi
     /// The request of the <c>AttachPetImage</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/images]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AttachPetImageAsRequestAsync(
         long petId,
@@ -339,6 +367,7 @@ public interface IPetApi
     /// The <c>AttachPetImage</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/images]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> AttachPetImageWithStreamingResponseAsync(
         long petId,
@@ -350,6 +379,7 @@ public interface IPetApi
     /// The <c>CreateAdoption</c> operation.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Adoption> CreateAdoptionAsync(
         Adoption adoption,
@@ -361,6 +391,7 @@ public interface IPetApi
     /// The <c>CreateAdoption</c> operation with its status code, headers and body.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Adoption>> CreateAdoptionWithHttpInfoAsync(
         Adoption adoption,
@@ -372,6 +403,7 @@ public interface IPetApi
     /// The request of the <c>CreateAdoption</c> operation, built and not sent.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> CreateAdoptionAsRequestAsync(
         Adoption adoption,
@@ -383,6 +415,7 @@ public interface IPetApi
     /// The <c>CreateAdoption</c> operation with its response body unread and undecoded.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> CreateAdoptionWithStreamingResponseAsync(
         Adoption adoption,
@@ -394,6 +427,7 @@ public interface IPetApi
     /// The <c>DeletePet</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: adminBasic or machineAuth (pets:write)</para>
+    /// <para><![CDATA[DELETE /pet/{petId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task DeletePetAsync(
         long petId,
@@ -405,6 +439,7 @@ public interface IPetApi
     /// The <c>DeletePet</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: adminBasic or machineAuth (pets:write)</para>
+    /// <para><![CDATA[DELETE /pet/{petId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> DeletePetWithHttpInfoAsync(
         long petId,
@@ -416,6 +451,7 @@ public interface IPetApi
     /// The request of the <c>DeletePet</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: adminBasic or machineAuth (pets:write)</para>
+    /// <para><![CDATA[DELETE /pet/{petId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> DeletePetAsRequestAsync(
         long petId,
@@ -427,6 +463,7 @@ public interface IPetApi
     /// The <c>DownloadPetDocument</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/documents/{documentId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> DownloadPetDocumentAsync(
         long petId,
@@ -439,6 +476,7 @@ public interface IPetApi
     /// The <c>DownloadPetDocument</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/documents/{documentId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ByteStream>> DownloadPetDocumentWithHttpInfoAsync(
         long petId,
@@ -451,6 +489,7 @@ public interface IPetApi
     /// The request of the <c>DownloadPetDocument</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/documents/{documentId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> DownloadPetDocumentAsRequestAsync(
         long petId,
@@ -463,6 +502,7 @@ public interface IPetApi
     /// The <c>FindPetsBornOn</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/born-on/{bornOn}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<List<Pet>> FindPetsBornOnAsync(
         DateOnly bornOn,
@@ -474,6 +514,7 @@ public interface IPetApi
     /// The <c>FindPetsBornOn</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/born-on/{bornOn}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<List<Pet>>> FindPetsBornOnWithHttpInfoAsync(
         DateOnly bornOn,
@@ -485,6 +526,7 @@ public interface IPetApi
     /// The request of the <c>FindPetsBornOn</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/born-on/{bornOn}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> FindPetsBornOnAsRequestAsync(
         DateOnly bornOn,
@@ -496,6 +538,7 @@ public interface IPetApi
     /// The <c>FindPetsBornOn</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/born-on/{bornOn}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> FindPetsBornOnWithStreamingResponseAsync(
         DateOnly bornOn,
@@ -509,6 +552,7 @@ public interface IPetApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     [Obsolete(
         "This operation is deprecated. Listing by status moved to the paged catalog. Use ListPetCatalogAsync instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
@@ -524,6 +568,7 @@ public interface IPetApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     [Obsolete(
         "This operation is deprecated. Listing by status moved to the paged catalog. Use ListPetCatalogAsync instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
@@ -539,6 +584,7 @@ public interface IPetApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     [Obsolete(
         "This operation is deprecated. Listing by status moved to the paged catalog. Use ListPetCatalogAsync instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
@@ -554,6 +600,7 @@ public interface IPetApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     [Obsolete(
         "This operation is deprecated. Listing by status moved to the paged catalog. Use ListPetCatalogAsync instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
@@ -567,6 +614,7 @@ public interface IPetApi
     /// The <c>GetExternalPetInfo</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/external]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> GetExternalPetInfoAsync(
         long petId,
@@ -579,6 +627,7 @@ public interface IPetApi
     /// The <c>GetExternalPetInfo</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/external]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> GetExternalPetInfoWithHttpInfoAsync(
         long petId,
@@ -591,6 +640,7 @@ public interface IPetApi
     /// The request of the <c>GetExternalPetInfo</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/external]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetExternalPetInfoAsRequestAsync(
         long petId,
@@ -603,6 +653,7 @@ public interface IPetApi
     /// The <c>GetExternalPetInfo</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/external]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetExternalPetInfoWithStreamingResponseAsync(
         long petId,
@@ -615,6 +666,7 @@ public interface IPetApi
     /// The <c>GetMultiServerPetInfo</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/multi]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> GetMultiServerPetInfoAsync(
         long petId,
@@ -627,6 +679,7 @@ public interface IPetApi
     /// The <c>GetMultiServerPetInfo</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/multi]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> GetMultiServerPetInfoWithHttpInfoAsync(
         long petId,
@@ -639,6 +692,7 @@ public interface IPetApi
     /// The request of the <c>GetMultiServerPetInfo</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/multi]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetMultiServerPetInfoAsRequestAsync(
         long petId,
@@ -651,6 +705,7 @@ public interface IPetApi
     /// The <c>GetMultiServerPetInfo</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/multi]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetMultiServerPetInfoWithStreamingResponseAsync(
         long petId,
@@ -663,6 +718,7 @@ public interface IPetApi
     /// The <c>GetPetAvatar</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetAvatarAsync(
         long petId,
@@ -674,6 +730,7 @@ public interface IPetApi
     /// The <c>GetPetAvatar</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ByteStream>> GetPetAvatarWithHttpInfoAsync(
         long petId,
@@ -685,6 +742,7 @@ public interface IPetApi
     /// The request of the <c>GetPetAvatar</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetAvatarAsRequestAsync(
         long petId,
@@ -696,6 +754,7 @@ public interface IPetApi
     /// The <c>GetPetAvatarThumbnail</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<byte[]> GetPetAvatarThumbnailAsync(
         long petId,
@@ -707,6 +766,7 @@ public interface IPetApi
     /// The <c>GetPetAvatarThumbnail</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<byte[]>> GetPetAvatarThumbnailWithHttpInfoAsync(
         long petId,
@@ -718,6 +778,7 @@ public interface IPetApi
     /// The request of the <c>GetPetAvatarThumbnail</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetAvatarThumbnailAsRequestAsync(
         long petId,
@@ -729,6 +790,7 @@ public interface IPetApi
     /// The <c>GetPetAvatarThumbnail</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetAvatarThumbnailWithStreamingResponseAsync(
         long petId,
@@ -741,6 +803,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     [Obsolete("This operation is deprecated.")]
     global::System.Threading.Tasks.Task<Pet> GetPetByIdAsync(
@@ -755,6 +818,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     [Obsolete("This operation is deprecated.")]
     global::System.Threading.Tasks.Task<ApiResult<Pet>> GetPetByIdWithHttpInfoAsync(
@@ -769,6 +833,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     [Obsolete("This operation is deprecated.")]
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetByIdAsRequestAsync(
@@ -783,6 +848,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     [Obsolete("This operation is deprecated.")]
     global::System.Threading.Tasks.Task<ByteStream> GetPetByIdWithStreamingResponseAsync(
@@ -796,6 +862,7 @@ public interface IPetApi
     /// The <c>GetPetByName</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byName/{name}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> GetPetByNameAsync(
         string name,
@@ -807,6 +874,7 @@ public interface IPetApi
     /// The <c>GetPetByName</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byName/{name}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> GetPetByNameWithHttpInfoAsync(
         string name,
@@ -818,6 +886,7 @@ public interface IPetApi
     /// The request of the <c>GetPetByName</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byName/{name}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetByNameAsRequestAsync(
         string name,
@@ -829,6 +898,7 @@ public interface IPetApi
     /// The <c>GetPetByName</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byName/{name}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetByNameWithStreamingResponseAsync(
         string name,
@@ -840,6 +910,7 @@ public interface IPetApi
     /// The <c>GetPetByNote</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byNote]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> GetPetByNoteAsync(
         GetPetByNoteOptions options,
@@ -850,6 +921,7 @@ public interface IPetApi
     /// The <c>GetPetByNote</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byNote]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> GetPetByNoteWithHttpInfoAsync(
         GetPetByNoteOptions options,
@@ -860,6 +932,7 @@ public interface IPetApi
     /// The request of the <c>GetPetByNote</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byNote]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetByNoteAsRequestAsync(
         GetPetByNoteOptions options,
@@ -870,6 +943,7 @@ public interface IPetApi
     /// The <c>GetPetByNote</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byNote]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetByNoteWithStreamingResponseAsync(
         GetPetByNoteOptions options,
@@ -881,6 +955,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-fern-availability="beta"</para>
+    /// <para><![CDATA[GET /pet/{petId}/passport]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetPassport> GetPetPassportAsync(
         long petId,
@@ -893,6 +968,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-fern-availability="beta"</para>
+    /// <para><![CDATA[GET /pet/{petId}/passport]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetPassport>> GetPetPassportWithHttpInfoAsync(
         long petId,
@@ -905,6 +981,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-fern-availability="beta"</para>
+    /// <para><![CDATA[GET /pet/{petId}/passport]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetPassportAsRequestAsync(
         long petId,
@@ -917,6 +994,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-fern-availability="beta"</para>
+    /// <para><![CDATA[GET /pet/{petId}/passport]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetPassportWithStreamingResponseAsync(
         long petId,
@@ -928,6 +1006,7 @@ public interface IPetApi
     /// The <c>GetPetPhoto</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetPhotoAsync(
         long petId,
@@ -940,6 +1019,7 @@ public interface IPetApi
     /// The <c>GetPetPhoto</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ByteStream>> GetPetPhotoWithHttpInfoAsync(
         long petId,
@@ -952,6 +1032,7 @@ public interface IPetApi
     /// The request of the <c>GetPetPhoto</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetPhotoAsRequestAsync(
         long petId,
@@ -964,6 +1045,7 @@ public interface IPetApi
     /// The <c>GetPetPhotoJpeg</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetPhotoJpegAsync(
         long petId,
@@ -976,6 +1058,7 @@ public interface IPetApi
     /// The <c>GetPetPhotoJpeg</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ByteStream>> GetPetPhotoJpegWithHttpInfoAsync(
         long petId,
@@ -988,6 +1071,7 @@ public interface IPetApi
     /// The request of the <c>GetPetPhotoJpeg</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetPhotoJpegAsRequestAsync(
         long petId,
@@ -1000,6 +1084,7 @@ public interface IPetApi
     /// The <c>GetPetPhotoPng</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetPhotoPngAsync(
         long petId,
@@ -1012,6 +1097,7 @@ public interface IPetApi
     /// The <c>GetPetPhotoPng</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ByteStream>> GetPetPhotoPngWithHttpInfoAsync(
         long petId,
@@ -1024,6 +1110,7 @@ public interface IPetApi
     /// The request of the <c>GetPetPhotoPng</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetPhotoPngAsRequestAsync(
         long petId,
@@ -1036,6 +1123,7 @@ public interface IPetApi
     /// The <c>GetPetSummary</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<string> GetPetSummaryAsync(
         long petId,
@@ -1048,6 +1136,7 @@ public interface IPetApi
     /// The <c>GetPetSummary</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<string>> GetPetSummaryWithHttpInfoAsync(
         long petId,
@@ -1060,6 +1149,7 @@ public interface IPetApi
     /// The request of the <c>GetPetSummary</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetSummaryAsRequestAsync(
         long petId,
@@ -1072,6 +1162,7 @@ public interface IPetApi
     /// The <c>GetPetSummary</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetSummaryWithStreamingResponseAsync(
         long petId,
@@ -1084,6 +1175,7 @@ public interface IPetApi
     /// The <c>GetPetTag</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/tag/{tagName}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> GetPetTagAsync(
         long petId,
@@ -1096,6 +1188,7 @@ public interface IPetApi
     /// The <c>GetPetTag</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/tag/{tagName}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> GetPetTagWithHttpInfoAsync(
         long petId,
@@ -1108,6 +1201,7 @@ public interface IPetApi
     /// The request of the <c>GetPetTag</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/tag/{tagName}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetPetTagAsRequestAsync(
         long petId,
@@ -1120,6 +1214,7 @@ public interface IPetApi
     /// The <c>GetPetTag</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/tag/{tagName}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetPetTagWithStreamingResponseAsync(
         long petId,
@@ -1132,6 +1227,7 @@ public interface IPetApi
     /// The <c>GetStagingPetInfo</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/staging]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> GetStagingPetInfoAsync(
         long petId,
@@ -1144,6 +1240,7 @@ public interface IPetApi
     /// The <c>GetStagingPetInfo</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/staging]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> GetStagingPetInfoWithHttpInfoAsync(
         long petId,
@@ -1156,6 +1253,7 @@ public interface IPetApi
     /// The request of the <c>GetStagingPetInfo</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/staging]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetStagingPetInfoAsRequestAsync(
         long petId,
@@ -1168,6 +1266,7 @@ public interface IPetApi
     /// The <c>GetStagingPetInfo</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/staging]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetStagingPetInfoWithStreamingResponseAsync(
         long petId,
@@ -1180,6 +1279,7 @@ public interface IPetApi
     /// The <c>ListPetArchive</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/archive]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetArchivePage> ListPetArchiveAsync(
         ListPetArchiveOptions? options = null,
@@ -1190,6 +1290,7 @@ public interface IPetApi
     /// The <c>ListPetArchive</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/archive]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetArchivePage>> ListPetArchiveWithHttpInfoAsync(
         ListPetArchiveOptions? options = null,
@@ -1200,6 +1301,7 @@ public interface IPetApi
     /// The request of the <c>ListPetArchive</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/archive]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetArchiveAsRequestAsync(
         ListPetArchiveOptions? options = null,
@@ -1210,6 +1312,7 @@ public interface IPetApi
     /// The <c>ListPetArchive</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/archive]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetArchiveWithStreamingResponseAsync(
         ListPetArchiveOptions? options = null,
@@ -1220,6 +1323,7 @@ public interface IPetApi
     /// The <c>ListPetCatalog</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetCatalogPage> ListPetCatalogAsync(
         ListPetCatalogOptions? options = null,
@@ -1230,6 +1334,7 @@ public interface IPetApi
     /// The <c>ListPetCatalog</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetCatalogPage>> ListPetCatalogWithHttpInfoAsync(
         ListPetCatalogOptions? options = null,
@@ -1240,6 +1345,7 @@ public interface IPetApi
     /// The request of the <c>ListPetCatalog</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetCatalogAsRequestAsync(
         ListPetCatalogOptions? options = null,
@@ -1250,6 +1356,7 @@ public interface IPetApi
     /// The <c>ListPetCatalog</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetCatalogWithStreamingResponseAsync(
         ListPetCatalogOptions? options = null,
@@ -1260,6 +1367,7 @@ public interface IPetApi
     /// The <c>ListPetCatalog</c> operation as a lazy paginator over its items.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     Paginator<Pet, string?> ListPetCatalogPagesAsync(
         ListPetCatalogOptions? options = null,
@@ -1270,6 +1378,7 @@ public interface IPetApi
     /// The <c>ListPetEvents</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetEventPage> ListPetEventsAsync(
         ListPetEventsOptions? options = null,
@@ -1280,6 +1389,7 @@ public interface IPetApi
     /// The <c>ListPetEvents</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetEventPage>> ListPetEventsWithHttpInfoAsync(
         ListPetEventsOptions? options = null,
@@ -1290,6 +1400,7 @@ public interface IPetApi
     /// The request of the <c>ListPetEvents</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetEventsAsRequestAsync(
         ListPetEventsOptions? options = null,
@@ -1300,6 +1411,7 @@ public interface IPetApi
     /// The <c>ListPetEvents</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetEventsWithStreamingResponseAsync(
         ListPetEventsOptions? options = null,
@@ -1310,6 +1422,7 @@ public interface IPetApi
     /// The <c>ListPetEvents</c> operation as a lazy paginator over its items.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     Paginator<string, string?> ListPetEventsPagesAsync(
         ListPetEventsOptions? options = null,
@@ -1320,6 +1433,7 @@ public interface IPetApi
     /// The <c>ListPetFeed</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<List<Pet>> ListPetFeedAsync(
         ListPetFeedOptions? options = null,
@@ -1330,6 +1444,7 @@ public interface IPetApi
     /// The <c>ListPetFeed</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<List<Pet>>> ListPetFeedWithHttpInfoAsync(
         ListPetFeedOptions? options = null,
@@ -1340,6 +1455,7 @@ public interface IPetApi
     /// The request of the <c>ListPetFeed</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetFeedAsRequestAsync(
         ListPetFeedOptions? options = null,
@@ -1350,6 +1466,7 @@ public interface IPetApi
     /// The <c>ListPetFeed</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetFeedWithStreamingResponseAsync(
         ListPetFeedOptions? options = null,
@@ -1360,6 +1477,7 @@ public interface IPetApi
     /// The <c>ListPetFeed</c> operation as a lazy paginator over its items.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     Paginator<Pet, string?> ListPetFeedPagesAsync(
         ListPetFeedOptions? options = null,
@@ -1370,6 +1488,7 @@ public interface IPetApi
     /// The <c>ListPetMatches</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/matches]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetMatchPage> ListPetMatchesAsync(
         ListPetMatchesOptions? options = null,
@@ -1380,6 +1499,7 @@ public interface IPetApi
     /// The <c>ListPetMatches</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/matches]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetMatchPage>> ListPetMatchesWithHttpInfoAsync(
         ListPetMatchesOptions? options = null,
@@ -1390,6 +1510,7 @@ public interface IPetApi
     /// The request of the <c>ListPetMatches</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/matches]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetMatchesAsRequestAsync(
         ListPetMatchesOptions? options = null,
@@ -1400,6 +1521,7 @@ public interface IPetApi
     /// The <c>ListPetMatches</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/matches]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetMatchesWithStreamingResponseAsync(
         ListPetMatchesOptions? options = null,
@@ -1410,6 +1532,7 @@ public interface IPetApi
     /// The <c>ListPetNextUrl</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetNextUrlPage> ListPetNextUrlAsync(
         ListPetNextUrlOptions? options = null,
@@ -1420,6 +1543,7 @@ public interface IPetApi
     /// The <c>ListPetNextUrl</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetNextUrlPage>> ListPetNextUrlWithHttpInfoAsync(
         ListPetNextUrlOptions? options = null,
@@ -1430,6 +1554,7 @@ public interface IPetApi
     /// The request of the <c>ListPetNextUrl</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetNextUrlAsRequestAsync(
         ListPetNextUrlOptions? options = null,
@@ -1440,6 +1565,7 @@ public interface IPetApi
     /// The <c>ListPetNextUrl</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetNextUrlWithStreamingResponseAsync(
         ListPetNextUrlOptions? options = null,
@@ -1450,6 +1576,7 @@ public interface IPetApi
     /// The <c>ListPetNextUrl</c> operation as a lazy paginator over its items.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     Paginator<Pet, string?> ListPetNextUrlPagesAsync(
         ListPetNextUrlOptions? options = null,
@@ -1461,6 +1588,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetNotePage> ListPetNotesAsync(
         ListPetNotesOptions? options = null,
@@ -1472,6 +1600,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetNotePage>> ListPetNotesWithHttpInfoAsync(
         ListPetNotesOptions? options = null,
@@ -1483,6 +1612,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetNotesAsRequestAsync(
         ListPetNotesOptions? options = null,
@@ -1494,6 +1624,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetNotesWithStreamingResponseAsync(
         ListPetNotesOptions? options = null,
@@ -1505,6 +1636,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     Paginator<string, string?> ListPetNotesPagesAsync(
         ListPetNotesOptions? options = null,
@@ -1515,6 +1647,7 @@ public interface IPetApi
     /// The <c>ListPetOffsets</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetOffsetPage> ListPetOffsetsAsync(
         ListPetOffsetsOptions? options = null,
@@ -1525,6 +1658,7 @@ public interface IPetApi
     /// The <c>ListPetOffsets</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetOffsetPage>> ListPetOffsetsWithHttpInfoAsync(
         ListPetOffsetsOptions? options = null,
@@ -1535,6 +1669,7 @@ public interface IPetApi
     /// The request of the <c>ListPetOffsets</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetOffsetsAsRequestAsync(
         ListPetOffsetsOptions? options = null,
@@ -1545,6 +1680,7 @@ public interface IPetApi
     /// The <c>ListPetOffsets</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetOffsetsWithStreamingResponseAsync(
         ListPetOffsetsOptions? options = null,
@@ -1555,6 +1691,7 @@ public interface IPetApi
     /// The <c>ListPetOffsets</c> operation as a lazy paginator over its items.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     Paginator<Pet, int?> ListPetOffsetsPagesAsync(
         ListPetOffsetsOptions? options = null,
@@ -1565,6 +1702,7 @@ public interface IPetApi
     /// The <c>ListPetPageNumbers</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetPageNumberPage> ListPetPageNumbersAsync(
         ListPetPageNumbersOptions? options = null,
@@ -1575,6 +1713,7 @@ public interface IPetApi
     /// The <c>ListPetPageNumbers</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<
         ApiResult<PetPageNumberPage>
@@ -1587,6 +1726,7 @@ public interface IPetApi
     /// The request of the <c>ListPetPageNumbers</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetPageNumbersAsRequestAsync(
         ListPetPageNumbersOptions? options = null,
@@ -1597,6 +1737,7 @@ public interface IPetApi
     /// The <c>ListPetPageNumbers</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetPageNumbersWithStreamingResponseAsync(
         ListPetPageNumbersOptions? options = null,
@@ -1607,6 +1748,7 @@ public interface IPetApi
     /// The <c>ListPetPageNumbers</c> operation as a lazy paginator over its items.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     Paginator<Pet, int?> ListPetPageNumbersPagesAsync(
         ListPetPageNumbersOptions? options = null,
@@ -1617,6 +1759,7 @@ public interface IPetApi
     /// The <c>ListPetsAfter</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetAfterPage> ListPetsAfterAsync(
         ListPetsAfterOptions? options = null,
@@ -1627,6 +1770,7 @@ public interface IPetApi
     /// The <c>ListPetsAfter</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetAfterPage>> ListPetsAfterWithHttpInfoAsync(
         ListPetsAfterOptions? options = null,
@@ -1637,6 +1781,7 @@ public interface IPetApi
     /// The request of the <c>ListPetsAfter</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ListPetsAfterAsRequestAsync(
         ListPetsAfterOptions? options = null,
@@ -1647,6 +1792,7 @@ public interface IPetApi
     /// The <c>ListPetsAfter</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ListPetsAfterWithStreamingResponseAsync(
         ListPetsAfterOptions? options = null,
@@ -1657,6 +1803,7 @@ public interface IPetApi
     /// The <c>ListPetsAfter</c> operation as a lazy paginator over its items.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     Paginator<Pet, string?> ListPetsAfterPagesAsync(
         ListPetsAfterOptions? options = null,
@@ -1666,6 +1813,7 @@ public interface IPetApi
     /// <summary>
     /// The <c>PostNote</c> operation.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task PostNoteAsync(
         PostNoteRequest postNoteRequest,
@@ -1676,6 +1824,7 @@ public interface IPetApi
     /// <summary>
     /// The <c>PostNote</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> PostNoteWithHttpInfoAsync(
         PostNoteRequest postNoteRequest,
@@ -1686,6 +1835,7 @@ public interface IPetApi
     /// <summary>
     /// The request of the <c>PostNote</c> operation, built and not sent.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> PostNoteAsRequestAsync(
         PostNoteRequest postNoteRequest,
@@ -1696,6 +1846,7 @@ public interface IPetApi
     /// <summary>
     /// The <c>PostNoteXml</c> operation.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task PostNoteXmlAsync(
         PostNoteRequest postNoteRequest,
@@ -1706,6 +1857,7 @@ public interface IPetApi
     /// <summary>
     /// The <c>PostNoteXml</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> PostNoteXmlWithHttpInfoAsync(
         PostNoteRequest postNoteRequest,
@@ -1716,6 +1868,7 @@ public interface IPetApi
     /// <summary>
     /// The request of the <c>PostNoteXml</c> operation, built and not sent.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> PostNoteXmlAsRequestAsync(
         PostNoteRequest postNoteRequest,
@@ -1727,6 +1880,7 @@ public interface IPetApi
     /// The <c>ReadPetAsMachine</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: machineAuth (pets:read)</para>
+    /// <para><![CDATA[GET /pet/{petId}/machine-read]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> ReadPetAsMachineAsync(
         long petId,
@@ -1738,6 +1892,7 @@ public interface IPetApi
     /// The <c>ReadPetAsMachine</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: machineAuth (pets:read)</para>
+    /// <para><![CDATA[GET /pet/{petId}/machine-read]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> ReadPetAsMachineWithHttpInfoAsync(
         long petId,
@@ -1749,6 +1904,7 @@ public interface IPetApi
     /// The request of the <c>ReadPetAsMachine</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: machineAuth (pets:read)</para>
+    /// <para><![CDATA[GET /pet/{petId}/machine-read]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ReadPetAsMachineAsRequestAsync(
         long petId,
@@ -1760,6 +1916,7 @@ public interface IPetApi
     /// The <c>ReadPetAsMachine</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: machineAuth (pets:read)</para>
+    /// <para><![CDATA[GET /pet/{petId}/machine-read]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ReadPetAsMachineWithStreamingResponseAsync(
         long petId,
@@ -1771,6 +1928,7 @@ public interface IPetApi
     /// The <c>RecordPetCatalogEntry</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/catalog-entries]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task RecordPetCatalogEntryAsync(
         long petId,
@@ -1783,6 +1941,7 @@ public interface IPetApi
     /// The <c>RecordPetCatalogEntry</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/catalog-entries]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> RecordPetCatalogEntryWithHttpInfoAsync(
         long petId,
@@ -1795,6 +1954,7 @@ public interface IPetApi
     /// The request of the <c>RecordPetCatalogEntry</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/catalog-entries]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> RecordPetCatalogEntryAsRequestAsync(
         long petId,
@@ -1807,6 +1967,7 @@ public interface IPetApi
     /// The <c>RegisterPetWebhook</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/webhooks]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task RegisterPetWebhookAsync(
         long petId,
@@ -1818,6 +1979,7 @@ public interface IPetApi
     /// The <c>RegisterPetWebhook</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/webhooks]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> RegisterPetWebhookWithHttpInfoAsync(
         long petId,
@@ -1829,6 +1991,7 @@ public interface IPetApi
     /// The request of the <c>RegisterPetWebhook</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/webhooks]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> RegisterPetWebhookAsRequestAsync(
         long petId,
@@ -1840,6 +2003,7 @@ public interface IPetApi
     /// The <c>SchedulePetReminder</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/reminder]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task SchedulePetReminderAsync(
         long petId,
@@ -1852,6 +2016,7 @@ public interface IPetApi
     /// The <c>SchedulePetReminder</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/reminder]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> SchedulePetReminderWithHttpInfoAsync(
         long petId,
@@ -1864,6 +2029,7 @@ public interface IPetApi
     /// The request of the <c>SchedulePetReminder</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/reminder]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> SchedulePetReminderAsRequestAsync(
         long petId,
@@ -1877,6 +2043,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<PetNotePage> SearchPetsByOwnerAsync(
         SearchPetsByOwnerOptions options,
@@ -1888,6 +2055,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<PetNotePage>> SearchPetsByOwnerWithHttpInfoAsync(
         SearchPetsByOwnerOptions options,
@@ -1899,6 +2067,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> SearchPetsByOwnerAsRequestAsync(
         SearchPetsByOwnerOptions options,
@@ -1910,6 +2079,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> SearchPetsByOwnerWithStreamingResponseAsync(
         SearchPetsByOwnerOptions options,
@@ -1921,6 +2091,7 @@ public interface IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     Paginator<string, string?> SearchPetsByOwnerPagesAsync(
         SearchPetsByOwnerOptions options,
@@ -1931,6 +2102,7 @@ public interface IPetApi
     /// The <c>SetPetAvatar</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task SetPetAvatarAsync(
         long petId,
@@ -1943,6 +2115,7 @@ public interface IPetApi
     /// The <c>SetPetAvatar</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> SetPetAvatarWithHttpInfoAsync(
         long petId,
@@ -1955,6 +2128,7 @@ public interface IPetApi
     /// The request of the <c>SetPetAvatar</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> SetPetAvatarAsRequestAsync(
         long petId,
@@ -1967,6 +2141,7 @@ public interface IPetApi
     /// The <c>SetPetAvatarJpeg</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task SetPetAvatarJpegAsync(
         long petId,
@@ -1979,6 +2154,7 @@ public interface IPetApi
     /// The <c>SetPetAvatarJpeg</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> SetPetAvatarJpegWithHttpInfoAsync(
         long petId,
@@ -1991,6 +2167,7 @@ public interface IPetApi
     /// The request of the <c>SetPetAvatarJpeg</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> SetPetAvatarJpegAsRequestAsync(
         long petId,
@@ -2003,6 +2180,7 @@ public interface IPetApi
     /// The <c>SetPetAvatarPng</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task SetPetAvatarPngAsync(
         long petId,
@@ -2015,6 +2193,7 @@ public interface IPetApi
     /// The <c>SetPetAvatarPng</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> SetPetAvatarPngWithHttpInfoAsync(
         long petId,
@@ -2027,6 +2206,7 @@ public interface IPetApi
     /// The request of the <c>SetPetAvatarPng</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> SetPetAvatarPngAsRequestAsync(
         long petId,
@@ -2039,6 +2219,7 @@ public interface IPetApi
     /// The <c>SetPetAvatarThumbnail</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task SetPetAvatarThumbnailAsync(
         long petId,
@@ -2051,6 +2232,7 @@ public interface IPetApi
     /// The <c>SetPetAvatarThumbnail</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> SetPetAvatarThumbnailWithHttpInfoAsync(
         long petId,
@@ -2063,6 +2245,7 @@ public interface IPetApi
     /// The request of the <c>SetPetAvatarThumbnail</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> SetPetAvatarThumbnailAsRequestAsync(
         long petId,
@@ -2075,6 +2258,7 @@ public interface IPetApi
     /// The <c>SetPetPreferences</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/preferences]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResponse> SetPetPreferencesAsync(
         long petId,
@@ -2086,6 +2270,7 @@ public interface IPetApi
     /// The <c>SetPetPreferences</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/preferences]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ApiResponse>> SetPetPreferencesWithHttpInfoAsync(
         long petId,
@@ -2097,6 +2282,7 @@ public interface IPetApi
     /// The request of the <c>SetPetPreferences</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/preferences]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> SetPetPreferencesAsRequestAsync(
         long petId,
@@ -2108,6 +2294,7 @@ public interface IPetApi
     /// The <c>SetPetPreferences</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/preferences]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> SetPetPreferencesWithStreamingResponseAsync(
         long petId,
@@ -2119,6 +2306,7 @@ public interface IPetApi
     /// The <c>UpdatePet</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Pet> UpdatePetAsync(
         long petId,
@@ -2131,6 +2319,7 @@ public interface IPetApi
     /// The <c>UpdatePet</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Pet>> UpdatePetWithHttpInfoAsync(
         long petId,
@@ -2143,6 +2332,7 @@ public interface IPetApi
     /// The request of the <c>UpdatePet</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> UpdatePetAsRequestAsync(
         long petId,
@@ -2155,6 +2345,7 @@ public interface IPetApi
     /// The <c>UpdatePet</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> UpdatePetWithStreamingResponseAsync(
         long petId,
@@ -2167,6 +2358,7 @@ public interface IPetApi
     /// The <c>UpdatePetProfile</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PATCH /pet/{petId}/profile]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task UpdatePetProfileAsync(
         long petId,
@@ -2179,6 +2371,7 @@ public interface IPetApi
     /// The <c>UpdatePetProfile</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PATCH /pet/{petId}/profile]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> UpdatePetProfileWithHttpInfoAsync(
         long petId,
@@ -2191,6 +2384,7 @@ public interface IPetApi
     /// The request of the <c>UpdatePetProfile</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PATCH /pet/{petId}/profile]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> UpdatePetProfileAsRequestAsync(
         long petId,
@@ -2203,6 +2397,7 @@ public interface IPetApi
     /// The <c>UploadPetCertificate</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/certificate]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResponse> UploadPetCertificateAsync(
         long petId,
@@ -2214,6 +2409,7 @@ public interface IPetApi
     /// The <c>UploadPetCertificate</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/certificate]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<
         ApiResult<ApiResponse>
@@ -2227,6 +2423,7 @@ public interface IPetApi
     /// The request of the <c>UploadPetCertificate</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/certificate]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> UploadPetCertificateAsRequestAsync(
         long petId,
@@ -2238,6 +2435,7 @@ public interface IPetApi
     /// The <c>UploadPetCertificate</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/certificate]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> UploadPetCertificateWithStreamingResponseAsync(
         long petId,
@@ -2249,6 +2447,7 @@ public interface IPetApi
     /// The <c>UploadPetDocument</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResponse> UploadPetDocumentAsync(
         long petId,
@@ -2260,6 +2459,7 @@ public interface IPetApi
     /// The <c>UploadPetDocument</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ApiResponse>> UploadPetDocumentWithHttpInfoAsync(
         long petId,
@@ -2271,6 +2471,7 @@ public interface IPetApi
     /// The request of the <c>UploadPetDocument</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> UploadPetDocumentAsRequestAsync(
         long petId,
@@ -2282,6 +2483,7 @@ public interface IPetApi
     /// The <c>UploadPetDocument</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> UploadPetDocumentWithStreamingResponseAsync(
         long petId,
@@ -2293,6 +2495,7 @@ public interface IPetApi
     /// The <c>UploadPetDocumentOctet</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResponse> UploadPetDocumentOctetAsync(
         long petId,
@@ -2305,6 +2508,7 @@ public interface IPetApi
     /// The <c>UploadPetDocumentOctet</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<
         ApiResult<ApiResponse>
@@ -2319,6 +2523,7 @@ public interface IPetApi
     /// The request of the <c>UploadPetDocumentOctet</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> UploadPetDocumentOctetAsRequestAsync(
         long petId,
@@ -2331,6 +2536,7 @@ public interface IPetApi
     /// The <c>UploadPetDocumentOctet</c> operation with its response body unread and undecoded.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> UploadPetDocumentOctetWithStreamingResponseAsync(
         long petId,
@@ -2343,6 +2549,7 @@ public interface IPetApi
     /// The <c>UploadPetScan</c> operation.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/scan]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> UploadPetScanAsync(
         long petId,
@@ -2356,6 +2563,7 @@ public interface IPetApi
     /// The <c>UploadPetScan</c> operation with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/scan]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<ByteStream>> UploadPetScanWithHttpInfoAsync(
         long petId,
@@ -2369,6 +2577,7 @@ public interface IPetApi
     /// The request of the <c>UploadPetScan</c> operation, built and not sent.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/scan]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> UploadPetScanAsRequestAsync(
         long petId,

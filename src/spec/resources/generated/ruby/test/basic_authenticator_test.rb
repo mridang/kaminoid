@@ -15,7 +15,7 @@ require 'petstore_client'
 describe Petstore::Client::Auth::BasicAuthenticator do
   parallelize_me!
 
-  it 'a credential given as a secret is sent as its plain value and never printed' do
+  it 'a credential given as a secret is sent plain and never printed' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', Petstore::Client::SecretString.new('s3cret'))
     _(auth.auth_headers['Authorization']).must_equal 'Basic YWxpY2U6czNjcmV0'
     _(auth.inspect).wont_include 's3cret'
@@ -67,12 +67,6 @@ describe Petstore::Client::Auth::BasicAuthenticator do
   it 'non-ASCII credentials are encoded with the UTF-8 character set' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'ünïcødé', 'pässwörd')
     _(auth.auth_headers['Authorization']).must_equal 'Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA=='
-  end
-
-  it 'ISO 8859 1 basic credentials are transcoded to UTF-8 before they are encoded' do
-    latin1 = 'café'.encode(Encoding::ISO_8859_1)
-    auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', latin1, 'pässwörd')
-    _(auth.auth_headers['Authorization']).must_equal 'Basic Y2Fmw6k6cMOkc3N3w7ZyZA=='
   end
 
   it 'a basic password may contain a colon' do
@@ -150,7 +144,7 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(error.message).must_equal "Missing Basic auth password: pass it or set the environment variable #{prefix}_PASSWORD"
   end
 
-  it 'an empty variable counts as unset' do
+  it 'an empty environment variable for the basic scheme counts as unset and fails naming it' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     error = _(lambda do
       Petstore::Client::Auth::BasicAuthenticator.new(
@@ -173,6 +167,20 @@ describe Petstore::Client::Auth::BasicAuthenticator, 'refusal names the offendin
     _(error.message).must_include 'username'
   end
 
+  it 'a generic authenticator without credentials ignores the environment variables of the security schemes and fails' do
+    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
+    # A generic authenticator reads its own variables only, never those of a security scheme.
+    scheme_variables = {
+      "#{prefix}_ADMIN_BASIC_USERNAME" => 'alice',
+      "#{prefix}_ADMIN_BASIC_PASSWORD" => 'env-secret',
+      "#{prefix}_PET_STORE_BEARER_TOKEN" => 'from-environment'
+    }
+    basic = _(-> { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', env: scheme_variables) }).must_raise ArgumentError
+    _(basic.message).must_equal "Missing Basic auth username: pass it or set the environment variable #{prefix}_USERNAME"
+    bearer = _(-> { Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', env: scheme_variables) }).must_raise ArgumentError
+    _(bearer.message).must_equal "Missing Bearer token: pass it or set the environment variable #{prefix}_TOKEN"
+  end
+
   it 'each credential field takes its passed value or else its own environment variable' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     env = { "#{prefix}_USERNAME" => 'env-user', "#{prefix}_PASSWORD" => 'env-pass' }
@@ -182,6 +190,16 @@ describe Petstore::Client::Auth::BasicAuthenticator, 'refusal names the offendin
 
     _(from_password_env.auth_headers['Authorization']).must_equal "Basic #{['alice:env-pass'].pack('m0')}"
     _(from_username_env.auth_headers['Authorization']).must_equal "Basic #{['env-user:secret'].pack('m0')}"
+  end
+end
+
+describe 'language specifics' do
+  # Limit: Ruby strings carry their own encoding tag (String#encoding), so the SDK can see that a
+  # credential is ISO-8859-1 and transcode it. Other languages receive a byte or text value with no encoding tag.
+  it 'iso 8859 1 basic credentials are transcoded to utf 8 before they are encoded' do
+    latin1 = 'café'.encode(Encoding::ISO_8859_1)
+    auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', latin1, 'pässwörd')
+    _(auth.auth_headers['Authorization']).must_equal 'Basic Y2Fmw6k6cMOkc3N3w7ZyZA=='
   end
 end
 

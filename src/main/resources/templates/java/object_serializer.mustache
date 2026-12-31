@@ -1438,7 +1438,7 @@ public final class ObjectSerializer {
 
     /**
      * Build a Jackson module that rejects a non-finite {@link Double}/{@link Float}
-     * (NaN, +Infinity, -Infinity) on serialize.
+     * (NaN, +Infinity, -Infinity) and an integer outside the signed 64-bit range on serialize.
      *
      * <p>RFC 8259 §6 has no NaN/Infinity token, so a spec-conformant server
      * rejects them. Jackson's default {@code QUOTE_NON_NUMERIC_NUMBERS} would
@@ -1473,6 +1473,17 @@ public final class ObjectSerializer {
                                     + "' is not permitted by RFC 8259");
                 }
                 gen.writeNumber(value.floatValue());
+            }
+        });
+        /* An integer is 64 bits in every SDK, so one that no SDK can read back is refused. */
+        module.addSerializer(java.math.BigInteger.class, new JsonSerializer<java.math.BigInteger>() {
+            @Override
+            public void serialize(java.math.BigInteger value, JsonGenerator gen, SerializerProvider provider)
+                    throws IOException {
+                if (value.bitLength() > 63) {
+                    throw new SerializationException("An integer is outside the signed 64-bit range");
+                }
+                gen.writeNumber(value);
             }
         });
         /* The decode side: a literal such as 1e400 parses to infinity, which is no

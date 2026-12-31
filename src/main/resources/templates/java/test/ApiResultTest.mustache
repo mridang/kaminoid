@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -111,6 +112,21 @@ class ApiResultTest {
         source.put("x-evil", java.util.List.of("1"));
 
         assertNull(result.headers().firstValue("x-evil").orElse(null));
+    }
+
+    @Test
+    @DisplayName("the header collection matches names without regard to letter case")
+    void theHeaderCollectionMatchesNamesWithoutRegardToLetterCase() {
+        ApiHttpResponse.ResponseHeaders headers =
+                ApiHttpResponse.ResponseHeaders.of(Map.of("Set-Cookie", List.of("a=1", "b=2")));
+        assertEquals(java.util.Optional.of("a=1"), headers.firstValue("SET-COOKIE"),
+                "the first value is returned whatever the case of the name");
+        assertEquals(List.of("a=1", "b=2"), headers.allValues("set-cookie"));
+        ApiHttpResponse.ResponseHeaders traced =
+                ApiHttpResponse.ResponseHeaders.of(Map.of("X-Trace", List.of("abc")));
+        for (String name : List.of("X-Trace", "x-trace", "X-TRACE")) {
+            assertEquals(java.util.Optional.of("abc"), traced.firstValue(name), name);
+        }
     }
 
 

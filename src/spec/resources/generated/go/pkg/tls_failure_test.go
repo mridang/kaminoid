@@ -22,7 +22,7 @@ import (
 	"testing"
 )
 
-func TestTlsFailure_EveryTLSAndCertificateFailureIsRecognisedEvenWhenWrapped(t *testing.T) {
+func TestTlsFailure_EveryTlsOrCertificateFailureIsRecognisedEvenWhenItIsWrapped(t *testing.T) {
 	t.Parallel()
 	failures := map[string]error{
 		"certificate verification": &tls.CertificateVerificationError{Err: errors.New("bad")},

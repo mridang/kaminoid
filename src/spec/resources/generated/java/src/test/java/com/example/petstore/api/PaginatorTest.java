@@ -398,6 +398,14 @@ class PaginatorTest {
   }
 
   @Test
+  @DisplayName("the first rel parameter of a link counts even when it is empty")
+  void theFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {
+    assertNull(
+        LinkHeader.next("<https://example.com/a>; rel=\"\"; rel=\"next\""),
+        "the first rel parameter decides, even when it is empty");
+  }
+
+  @Test
   @DisplayName("a Link next URL on another origin is refused and no credentials are sent to it")
   void linkNextUrlOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt() {
     try (PagedServer elsewhere =
@@ -590,8 +598,8 @@ class PaginatorTest {
   }
 
   @Test
-  @DisplayName("a 503 on the second page is retried under the retry rules and iteration continues")
-  void a503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues() {
+  @DisplayName("a 503 on the second page is retried and iteration continues")
+  void a503OnTheSecondPageIsRetriedAndIterationContinues() {
     try (PagedServer server =
         new PagedServer(
             (request, number) ->

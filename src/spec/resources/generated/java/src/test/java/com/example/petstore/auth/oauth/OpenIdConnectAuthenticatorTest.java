@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,18 +25,23 @@ import com.example.petstore.ApiHttpResponse;
 import com.example.petstore.DefaultApiClient;
 import com.example.petstore.TransportOptions;
 import com.example.petstore.errors.ApiException;
+import com.example.petstore.errors.ForbiddenException;
 import com.example.petstore.errors.InternalServerErrorException;
 import com.example.petstore.errors.NetworkException;
 import com.example.petstore.errors.NotFoundException;
 import com.example.petstore.errors.OAuth2TokenException;
 import com.example.petstore.errors.OpenAPIException;
 import com.example.petstore.errors.SerializationException;
+import com.example.petstore.errors.ServiceUnavailableException;
+import com.example.petstore.errors.TooManyRequestsException;
+import com.example.petstore.errors.UnauthorizedException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -210,12 +216,8 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @DisplayName(
-      "a discovery request answered with a service unavailable status is sent again under the"
-          + " transport retry settings")
-  void
-      aDiscoveryRequestAnsweredWithAServiceUnavailableStatusIsSentAgainUnderTheTransportRetrySettings()
-          throws Exception {
+  @DisplayName("a discovery request answered with a 503 is retried and the authorization url built")
+  void aDiscoveryRequestAnsweredWith503IsRetriedAndTheAuthorizationUrlBuilt() throws Exception {
     java.util.concurrent.atomic.AtomicInteger sent =
         new java.util.concurrent.atomic.AtomicInteger();
     com.sun.net.httpserver.HttpServer server =
@@ -306,35 +308,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @DisplayName("get auth headers returns bearer after exchange")
-  void getAuthHeadersReturnsBearerAfterExchange() {
-    var calls =
-        new Object() {
-          int count = 0;
-        };
-    ApiClient client =
-        (method, url, headers, body) -> {
-          calls.count++;
-          if (calls.count == 1) {
-            return new ApiHttpResponse(
-                200, DISCOVERY_RESPONSE, ApiHttpResponse.ResponseHeaders.empty());
-          }
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-    OpenIdConnectAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    auth.exchangeCode("oidc-code");
-    Map<String, String> headers = auth.getAuthHeaders();
-
-    assertEquals("Bearer oidc-tok", headers.get("Authorization"));
-  }
-
-  @Test
   @DisplayName("the auth headers carry the bearer token after a code exchange")
   void theAuthHeadersCarryTheBearerTokenAfterACodeExchange() {
     var calls =
@@ -417,6 +390,32 @@ class OpenIdConnectAuthenticatorTest {
     NotFoundException ex =
         assertThrowsExactly(NotFoundException.class, () -> auth.buildAuthorizationUrl(null));
     assertEquals(404, ex.getStatusCode());
+  }
+
+  @Test
+  @DisplayName("a discovery response with a failing status raises the matching error class")
+  void aDiscoveryResponseWithAFailingStatusRaisesTheMatchingErrorClass() {
+    Map<Integer, Class<?>> expected =
+        Map.of(
+            401, UnauthorizedException.class,
+            403, ForbiddenException.class,
+            404, NotFoundException.class,
+            429, TooManyRequestsException.class,
+            503, ServiceUnavailableException.class);
+    for (Map.Entry<Integer, Class<?>> entry : expected.entrySet()) {
+      ApiClient client =
+          (method, url, headers, body) ->
+              new ApiHttpResponse(
+                  entry.getKey(),
+                  "{\"error\":\"failing\"}",
+                  ApiHttpResponse.ResponseHeaders.empty());
+      OpenIdConnectAuthenticator auth = createAuthenticator();
+      auth.setApiClient(client);
+
+      ApiException ex = assertThrows(ApiException.class, () -> auth.buildAuthorizationUrl(null));
+      assertSame(entry.getValue(), ex.getClass(), String.valueOf(entry.getKey()));
+      assertEquals(entry.getKey().intValue(), ex.getStatusCode());
+    }
   }
 
   @Test
@@ -1237,10 +1236,8 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @DisplayName(
-      "a discovery document that is not a JSON object raises a serialization error without the"
-          + " body")
-  void discoveryDocumentThatIsNotAJsonObjectRaisesASerializationErrorWithoutTheBody() {
+  @DisplayName("a non-object json discovery document raises a serialization error without the body")
+  void aNonObjectJsonDiscoveryDocumentRaisesASerializationErrorWithoutTheBody() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(200, "[\"leaked-body\"]", ApiHttpResponse.ResponseHeaders.empty());
@@ -1257,9 +1254,8 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @DisplayName(
-      "a discovery document that does not parse raises the serialization error with no parser"
-          + " detail")
-  void discoveryDocumentThatDoesNotParseRaisesTheSerializationErrorWithNoParserDetail() {
+      "a discovery document that does not parse raises a serialization error without parser detail")
+  void aDiscoveryDocumentThatDoesNotParseRaisesASerializationErrorWithoutParserDetail() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(200, "{leaked-body", ApiHttpResponse.ResponseHeaders.empty());
@@ -1514,47 +1510,52 @@ class OpenIdConnectAuthenticatorTest {
     assertThrowsExactly(IllegalStateException.class, auth::getAuthHeaders);
   }
 
-  @Test
-  @Timeout(60)
-  @DisplayName("a caller waiting for discovery parks instead of blocking its thread")
-  void callerWaitingForDiscoveryParksInsteadOfBlockingItsThread() throws InterruptedException {
-    CountDownLatch entered = new CountDownLatch(1);
-    CountDownLatch release = new CountDownLatch(1);
-    ApiClient client =
-        (method, url, headers, body) -> {
-          entered.countDown();
-          try {
-            release.await();
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-          }
-          return new ApiHttpResponse(
-              200, DISCOVERY_RESPONSE, ApiHttpResponse.ResponseHeaders.empty());
-        };
-    OpenIdConnectAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
+  @Nested
+  // Language feature: JDK virtual threads. On JDK 21 to 23 a thread waiting on a synchronized
+  // monitor (BLOCKED) pins its carrier thread, and one waiting on a ReentrantLock (WAITING) parks.
+  class LanguageSpecifics {
+    @Test
+    @Timeout(60)
+    @DisplayName("a caller waiting for discovery parks instead of blocking its thread")
+    void callerWaitingForDiscoveryParksInsteadOfBlockingItsThread() throws InterruptedException {
+      CountDownLatch entered = new CountDownLatch(1);
+      CountDownLatch release = new CountDownLatch(1);
+      ApiClient client =
+          (method, url, headers, body) -> {
+            entered.countDown();
+            try {
+              release.await();
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+            return new ApiHttpResponse(
+                200, DISCOVERY_RESPONSE, ApiHttpResponse.ResponseHeaders.empty());
+          };
+      OpenIdConnectAuthenticator auth = createAuthenticator();
+      auth.setApiClient(client);
 
-    Thread firstCaller = new Thread(() -> auth.buildAuthorizationUrl(null));
-    Thread waiter = new Thread(() -> auth.buildAuthorizationUrl(null));
-    firstCaller.start();
-    try {
-      assertTrue(
-          entered.await(10, TimeUnit.SECONDS), "discovery must reach the discovery endpoint");
-      waiter.start();
-      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-      while ((waiter.getState() == Thread.State.NEW || waiter.getState() == Thread.State.RUNNABLE)
-          && System.nanoTime() < deadline) {
-        Thread.sleep(1);
+      Thread firstCaller = new Thread(() -> auth.buildAuthorizationUrl(null));
+      Thread waiter = new Thread(() -> auth.buildAuthorizationUrl(null));
+      firstCaller.start();
+      try {
+        assertTrue(
+            entered.await(10, TimeUnit.SECONDS), "discovery must reach the discovery endpoint");
+        waiter.start();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while ((waiter.getState() == Thread.State.NEW || waiter.getState() == Thread.State.RUNNABLE)
+            && System.nanoTime() < deadline) {
+          Thread.sleep(1);
+        }
+        assertEquals(
+            Thread.State.WAITING,
+            waiter.getState(),
+            "a caller waiting for discovery must park, not block its thread on a monitor");
+      } finally {
+        release.countDown();
       }
-      assertEquals(
-          Thread.State.WAITING,
-          waiter.getState(),
-          "a caller waiting for discovery must park, not block its thread on a monitor");
-    } finally {
-      release.countDown();
+      firstCaller.join();
+      waiter.join();
     }
-    firstCaller.join();
-    waiter.join();
   }
 
   @Test

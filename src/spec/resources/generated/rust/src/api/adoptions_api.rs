@@ -156,6 +156,12 @@ impl AdoptionsApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.base.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.base = self.base.with_call_hook(hook);
@@ -177,6 +183,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     pub async fn create_adoption(
         &self,
         adoption: Adoption,
@@ -206,6 +214,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     pub async fn create_adoption_with_http_info(
         &self,
         adoption: Adoption,
@@ -225,6 +235,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     pub async fn create_adoption_as_request(
         &self,
         adoption: Adoption,
@@ -240,6 +252,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     pub async fn create_adoption_with_streaming_response(
         &self,
         adoption: Adoption,
@@ -330,6 +344,8 @@ impl AdoptionsApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -366,6 +382,8 @@ impl AdoptionsApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -389,6 +407,8 @@ impl AdoptionsApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -408,6 +428,8 @@ impl AdoptionsApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -603,6 +625,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions
     /// - Security: adoptionClientAuth (adoptions:read)
+    ///
+    /// `GET /adoptions/{adoptionId}`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -636,6 +660,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions
     /// - Security: adoptionClientAuth (adoptions:read)
+    ///
+    /// `GET /adoptions/{adoptionId}`
     pub async fn get_adoption_with_http_info(
         &self,
         adoption_id: uuid::Uuid,
@@ -655,6 +681,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions
     /// - Security: adoptionClientAuth (adoptions:read)
+    ///
+    /// `GET /adoptions/{adoptionId}`
     pub async fn get_adoption_as_request(
         &self,
         adoption_id: uuid::Uuid,
@@ -670,6 +698,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions
     /// - Security: adoptionClientAuth (adoptions:read)
+    ///
+    /// `GET /adoptions/{adoptionId}`
     pub async fn get_adoption_with_streaming_response(
         &self,
         adoption_id: uuid::Uuid,
@@ -831,6 +861,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /adoptions/{adoptionId}/contract`
     /// # Errors
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
@@ -852,6 +884,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /adoptions/{adoptionId}/contract`
     pub async fn upload_adoption_contract_with_http_info(
         &self,
         adoption_id: uuid::Uuid,
@@ -872,6 +906,8 @@ impl AdoptionsApi {
     ///
     /// - Tags: adoptions
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /adoptions/{adoptionId}/contract`
     pub async fn upload_adoption_contract_as_request(
         &self,
         adoption_id: uuid::Uuid,
@@ -994,6 +1030,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     fn create_adoption(
         &self,
         adoption: Adoption,
@@ -1003,6 +1041,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     fn create_adoption_with_http_info(
         &self,
         adoption: Adoption,
@@ -1012,6 +1052,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     fn create_adoption_as_request(
         &self,
         adoption: Adoption,
@@ -1021,6 +1063,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions, pet
     /// - Security: adoptionAuth (adoptions:write)
+    ///
+    /// `POST /adoptions`
     fn create_adoption_with_streaming_response(
         &self,
         adoption: Adoption,
@@ -1032,6 +1076,8 @@ pub trait AdoptionsApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -1045,6 +1091,8 @@ pub trait AdoptionsApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -1058,6 +1106,8 @@ pub trait AdoptionsApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -1071,6 +1121,8 @@ pub trait AdoptionsApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+    ///
+    /// `GET /pet/findByStatus`
     #[deprecated(
         note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
     )]
@@ -1082,6 +1134,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions
     /// - Security: adoptionClientAuth (adoptions:read)
+    ///
+    /// `GET /adoptions/{adoptionId}`
     fn get_adoption(
         &self,
         adoption_id: uuid::Uuid,
@@ -1091,6 +1145,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions
     /// - Security: adoptionClientAuth (adoptions:read)
+    ///
+    /// `GET /adoptions/{adoptionId}`
     fn get_adoption_with_http_info(
         &self,
         adoption_id: uuid::Uuid,
@@ -1100,6 +1156,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions
     /// - Security: adoptionClientAuth (adoptions:read)
+    ///
+    /// `GET /adoptions/{adoptionId}`
     fn get_adoption_as_request(
         &self,
         adoption_id: uuid::Uuid,
@@ -1109,6 +1167,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions
     /// - Security: adoptionClientAuth (adoptions:read)
+    ///
+    /// `GET /adoptions/{adoptionId}`
     fn get_adoption_with_streaming_response(
         &self,
         adoption_id: uuid::Uuid,
@@ -1118,6 +1178,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /adoptions/{adoptionId}/contract`
     fn upload_adoption_contract(
         &self,
         adoption_id: uuid::Uuid,
@@ -1128,6 +1190,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /adoptions/{adoptionId}/contract`
     fn upload_adoption_contract_with_http_info(
         &self,
         adoption_id: uuid::Uuid,
@@ -1138,6 +1202,8 @@ pub trait AdoptionsApiTrait {
     ///
     /// - Tags: adoptions
     /// - Security: petStoreBasic or petStoreBearer
+    ///
+    /// `PUT /adoptions/{adoptionId}/contract`
     fn upload_adoption_contract_as_request(
         &self,
         adoption_id: uuid::Uuid,

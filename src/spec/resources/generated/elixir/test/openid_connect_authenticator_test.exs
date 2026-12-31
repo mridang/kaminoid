@@ -66,34 +66,6 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     end
   end
 
-  # Answers the first discovery request with a 503 that asks for no wait and the second with a valid
-  # document, and counts the requests it had.
-  defmodule RetryingApiClient do
-    defstruct [:agent, :transport_options]
-
-    def send_request(%__MODULE__{agent: agent}, :get, _url, _headers, nil, _opts) do
-      count = Agent.get_and_update(agent, fn count -> {count + 1, count + 1} end)
-
-      if count == 1 do
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 503,
-          headers: %{"retry-after" => "0"},
-          body: ""
-        }
-      else
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body:
-            Jason.encode!(%{
-              "issuer" => "https://auth.example.com",
-              "authorization_endpoint" => "https://auth.example.com/authorize",
-              "token_endpoint" => "https://auth.example.com/token"
-            })
-        }
-      end
-    end
-  end
-
   # Answers discovery at once, and holds the code exchange until the test lets it end.
   defmodule HeldExchangeApiClient do
     defstruct [:gets, :test]
@@ -299,39 +271,6 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert String.contains?(last_body, "code=oidc-code")
     end
 
-    test "get auth headers returns bearer after exchange" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "issuer" => "https://auth.example.com",
-                "authorization_endpoint" => "https://auth.example.com/authorize",
-                "token_endpoint" => "https://auth.example.com/token"
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-          }
-        ])
-
-      auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
-
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
-      headers = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)
-
-      assert headers["Authorization"] == "Bearer oidc-tok"
-    end
-
     # set_api_client returns a copy for the client to hold; the caller's own
     # struct must still reach the injected ApiClient, and an exchange done on it
     # must ready the client's copy.
@@ -458,6 +397,34 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         end
 
       assert err.status_code == 500
+    end
+
+    test "a discovery response with a failing status raises the matching error class" do
+      for {status, expected} <- [
+            {401, PetstoreClient.Errors.UnauthorizedException},
+            {403, PetstoreClient.Errors.ForbiddenException},
+            {404, PetstoreClient.Errors.NotFoundException},
+            {429, PetstoreClient.Errors.TooManyRequestsException},
+            {503, PetstoreClient.Errors.ServiceUnavailableException}
+          ] do
+        fake_client =
+          FakeApiClient.new([
+            %PetstoreClient.ApiHttpResponse{status_code: status, body: ~s({"error":"failing"})}
+          ])
+
+        auth =
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+            create_authenticator(),
+            fake_client
+          )
+
+        err =
+          assert_raise expected, fn ->
+            PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
+          end
+
+        assert err.status_code == status
+      end
     end
 
     # oauth-oidc-missing-endpoint-guard: a discovery document missing the
@@ -702,23 +669,6 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert expiry <= System.monotonic_time(:millisecond) + 31_536_000 * 1000
     end
 
-    test "a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built" do
-      {:ok, agent} = Agent.start_link(fn -> 0 end)
-      transport = PetstoreClient.TransportOptions.new(max_retries: 2)
-      client = %RetryingApiClient{agent: agent, transport_options: transport}
-
-      auth =
-        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
-          create_authenticator(),
-          client
-        )
-
-      url = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
-
-      assert url =~ "https://auth.example.com/authorize"
-      assert Agent.get(agent, & &1) == 2
-    end
-
     test "a discovery response with status 404 raises the not found error" do
       fake_client =
         FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 404, body: "missing"}])
@@ -737,7 +687,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert err.status_code == 404
     end
 
-    test "a discovery document that is not a JSON object raises a serialization error without the body" do
+    test "a non-object JSON discovery document raises a serialization error without the body" do
       fake_client =
         FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "[1, 2]"}])
 
@@ -757,7 +707,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       refute err.message =~ "[1, 2]"
     end
 
-    test "a discovery document that does not parse raises the serialization error with no parser detail" do
+    test "a discovery document that does not parse raises a serialization error without parser detail" do
       fake_client =
         FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "<html>"}])
 

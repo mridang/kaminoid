@@ -155,7 +155,7 @@ describe TelemetryCallHook do
     _(span.kind).must_equal :client
   end
 
-  it 'a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset' do
+  it 'a 2xx response sets method url server and status attributes with span status unset' do
     telemetry = RecipeTelemetry.new
 
     api_for(ok_client, telemetry.hook).call('/items/7')
@@ -172,7 +172,7 @@ describe TelemetryCallHook do
     _(span.status.code).must_equal OpenTelemetry::Trace::Status::UNSET
   end
 
-  it 'a 4xx or 5xx response sets the error type to the status code and marks the span as an error' do
+  it 'a 4xx or 5xx status becomes the error type and marks the span failed' do
     [404, 503].each_case do |status|
       telemetry = RecipeTelemetry.new
 
@@ -295,6 +295,29 @@ describe TelemetryCallHook do
     _(point.attributes).must_equal telemetry.spans.first.attributes
   end
 
+  it 'the duration histogram records the outcome duration in seconds' do
+    clock = FakeClock.new(1000.0)
+    telemetry = RecipeTelemetry.new
+    client = RecipeClient.new(clock: clock) do
+      clock.advance(1.5)
+      {{moduleName}}::ApiHttpResponse.new(status_code: 200, body: '{}', headers: { 'content-type' => 'application/json' })
+    end
+
+    api_for(client, telemetry.hook).call('/items/7')
+
+    duration = telemetry.metric('http.client.request.duration')
+    _(duration.data_points.first.sum).must_be_close_to 1.5, 1e-9
+  end
+
+  it 'metric instruments carry a name and a unit but no description' do
+    telemetry = RecipeTelemetry.new
+
+    _ { api_for(status_client(503), telemetry.hook).call('/items/7') }.must_raise {{moduleName}}::Errors::ApiException
+
+    instruments = [telemetry.metric('http.client.request.count'), telemetry.metric('http.client.request.duration')]
+    _(instruments.map { |instrument| instrument.description.to_s }).must_equal ['', '']
+  end
+
   it 'a call hook is told the duration measured on the injected clock' do
     clock = FakeClock.new(1000.0)
     telemetry = RecipeTelemetry.new
@@ -334,7 +357,7 @@ describe TelemetryCallHook do
     _(other.metrics).must_be_empty
   end
 
-  it 'a propagator handed to the adapter writes the trace headers instead of the global one' do
+  it 'a propagator handed to the adapter writes trace headers instead of the global one' do
     telemetry = RecipeTelemetry.new(propagator: RecipeMarkerPropagator.new)
     client = ok_client
 

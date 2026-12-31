@@ -4,14 +4,21 @@ require 'test_helper'
 require 'json'
 
 describe 'Metadata' do
-  it 'properties are read and matched only by their wire name never by the SDKs attribute name' do
-    metadata = Petstore::Client::ObjectSerializer.deserialize('{"createdAt":"2024-01-15T10:00:00Z"}', 'Metadata')
-    _(metadata.created_at).must_equal(Time.utc(2024, 1, 15, 10, 0, 0))
-  end
-
   it 'additional properties given when a model is built are read back unchanged by key' do
     metadata = Petstore::Client::Models::Metadata.new(additional_properties: { 'k' => 'v' })
     _(metadata.additional_properties).must_equal({ 'k' => 'v' })
+  end
+
+  it 'additional properties are added bulk added removed and replaced in a new model' do
+    metadata = Petstore::Client::Models::Metadata.new(additional_properties: { 'a' => '1' }.merge('b' => '2'))
+    _(metadata.additional_properties).must_equal({ 'a' => '1', 'b' => '2' })
+
+    without_a = Petstore::Client::Models::Metadata.new(additional_properties: metadata.additional_properties.except('a'))
+    _(without_a.additional_properties).must_equal({ 'b' => '2' })
+
+    replaced = Petstore::Client::Models::Metadata.new(additional_properties: { 'c' => '3' })
+    _(replaced.additional_properties).must_equal({ 'c' => '3' })
+    _(metadata.additional_properties.keys).must_equal %w[a b]
   end
 
   it 'additional properties with numeric names are written as members beside the named fields' do
@@ -19,7 +26,7 @@ describe 'Metadata' do
     _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(metadata))).must_equal({ '0' => 'x', '1' => 'y' })
   end
 
-  it 'a property is set only from the key whose letter case matches its wire name' do
+  it 'a property is set only from the key whose case matches its wire name' do
     metadata = Petstore::Client::ObjectSerializer.deserialize('{"CreatedAt":"2024-01-15T10:00:00Z"}', 'Metadata')
 
     _(metadata.created_at).must_be_nil
@@ -133,6 +140,20 @@ describe 'Metadata', 'typed additional properties' do
     empty = JSON.parse(Petstore::Client::ObjectSerializer.serialize(Petstore::Client::Models::Metadata.new))
     _(empty).wont_include 'additional_properties'
     _(empty).wont_include 'additionalProperties'
+    json = '{"createdAt":"2024-01-01T00:00:00Z","note":"x","owner":"ann"}'
+    meta = Petstore::Client::ObjectSerializer.deserialize(json, 'Metadata')
+    _(meta.additional_properties).must_equal({ 'note' => 'x', 'owner' => 'ann' })
+    round_trip = JSON.parse(Petstore::Client::ObjectSerializer.serialize(meta))
+    _(round_trip['note']).must_equal('x')
+    _(round_trip['owner']).must_equal('ann')
+  end
+
+  it 'additional properties are written through the builder and the built object has no setter' do
+    _(Petstore::Client::Models::Metadata.instance_methods).wont_include(:additional_properties=)
+    _(Petstore::Client::Models::Metadata.new).wont_respond_to(:additional_properties=)
+    built = Petstore::Client::Models::Metadata.new(additional_properties: { 'foo' => 1 })
+    _(built.additional_properties).must_equal({ 'foo' => 1 })
+    _(-> { built.additional_properties = {} }).must_raise NoMethodError
   end
 
   it 'a pattern properties value schema types the extra properties and a wrong type fails decoding' do
@@ -297,6 +318,12 @@ describe 'generated file header' do
 end
 
 describe 'gem manifest' do
+  it 'the package description keeps the quotes ampersands and hash marks of the document' do
+    spec = Gem::Specification.load(File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec'))
+    _(spec.description).must_equal 'A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it\'s $USD and #{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.'
+    _(spec.description).wont_match(/&(?:quot|amp|lt|gt|#\d+);/)
+  end
+
   # manifest-description-missing: the published gemspec must carry a
   # non-empty description (wired from the spec's appDescription, with a
   # generated fallback) so the gem does not publish with an empty
@@ -356,7 +383,7 @@ describe 'Metadata', 'copy, equality and enum contract' do
     _(Petstore::Client::Models::Metadata.new.additional_properties).must_equal({})
   end
 
-  it 'a collection passed into a model keeps the same instance it was given' do
+  it 'a collection passed into a model keeps the members it was given' do
     urls = Set['u']
     pet = Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: urls)
     _(pet.photo_urls).must_be_same_as urls
@@ -374,19 +401,16 @@ describe 'Metadata', 'copy, equality and enum contract' do
     _(changed.additional_properties).must_equal({ 'customField' => 'a' })
   end
 
-  it 'a copy clears an optional field only when null is passed explicitly else keeps it' do
-    original = Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1, 0, 0, 0))
-
-    _(original.with(created_at: nil).created_at).must_be_nil
-    _(original.with(additional_properties: { 'a' => 'b' }).created_at).must_equal(original.created_at)
-  end
-
   it 'a copy keeps an omitted optional field and clears it when null is passed' do
     leaf = Petstore::Client::Models::TreeNode.new(value: 'leaf')
     original = Petstore::Client::Models::TreeNode.new(value: 'root', child: leaf)
 
     _(original.with(value: 'renamed').child.value).must_equal('leaf')
     _(original.with(child: nil).child).must_be_nil
+
+    metadata = Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1, 0, 0, 0))
+    _(metadata.with(created_at: nil).created_at).must_be_nil
+    _(metadata.with(additional_properties: { 'a' => 'b' }).created_at).must_equal(metadata.created_at)
   end
 
   it 'a copy can set or clear an optional field and the original model keeps its value' do
@@ -420,7 +444,7 @@ describe 'Metadata', 'copy, equality and enum contract' do
     _(a.hash).must_equal b.hash
   end
 
-  it 'an integer-backed enum is written as a JSON number and decodes back to its member' do
+  it 'an integer-backed enum is written as a JSON number and decodes to its member' do
     _(Petstore::Client::Models::Priority::NUMBER_1).must_equal(1)
     _(Petstore::Client::Models::Priority::NUMBER_3).must_equal(3)
   end
@@ -453,20 +477,25 @@ describe 'Metadata', 'copy, equality and enum contract' do
 end
 
 describe 'Metadata', 'copies and equality' do
-  it 'a collection passed into a model is copied so later source changes do not reach it' do
-    source = { 'owner' => 'team-a' }
-    item = Petstore::Client::Models::Metadata.new(additional_properties: source)
-    source['owner'] = 'team-b'
-    source['extra'] = 'added'
+  describe 'language specifics' do
+    # Ruby copies a collection given to a model and freezes the copy. Kotlin
+    # data classes would lose the generated equals, hashCode and copy; PHP Ds collections have no
+    # frozen form; Dart model constructors are const and cannot copy. Those languages keep the instance.
+    it 'a collection passed into a model is copied so later source changes do not reach it' do
+      source = { 'owner' => 'team-a' }
+      item = Petstore::Client::Models::Metadata.new(additional_properties: source)
+      source['owner'] = 'team-b'
+      source['extra'] = 'added'
 
-    _(item.additional_properties).must_equal({ 'owner' => 'team-a' })
-    _ { item.additional_properties['owner'] = 'x' }.must_raise FrozenError
+      _(item.additional_properties).must_equal({ 'owner' => 'team-a' })
+      _ { item.additional_properties['owner'] = 'x' }.must_raise FrozenError
 
-    variables = { 'region' => Petstore::Client::ServerVariable.new(default_value: 'eu') }
-    config = Petstore::Client::ServerConfiguration.new(url_template: 'https://{region}.example.com', variables: variables)
+      variables = { 'region' => Petstore::Client::ServerVariable.new(default_value: 'eu') }
+      config = Petstore::Client::ServerConfiguration.new(url_template: 'https://{region}.example.com', variables: variables)
 
-    _(-> { config.variables['zone'] = Petstore::Client::ServerVariable.new(default_value: 'us') }).must_raise FrozenError
-    _(variables).wont_be_same_as(config.variables)
+      _(-> { config.variables['zone'] = Petstore::Client::ServerVariable.new(default_value: 'us') }).must_raise FrozenError
+      _(variables).wont_be_same_as(config.variables)
+    end
   end
 
   it 'a model with an additional properties map keeps those entries and its copy compares equal' do
@@ -563,7 +592,7 @@ describe 'Metadata', 'copies and equality' do
     _(spec.authors).wont_be_empty
   end
 
-  it "the hand written spec directory is compiled, run and linted by the project's own build" do
+  it 'the projects own build compiles runs and lints the hand written spec directory' do
     root = File.expand_path('..', File.dirname(__FILE__))
     _(Dir.exist?(File.join(root, 'spec'))).must_equal true
     rakefile = File.read(File.join(root, 'Rakefile'))

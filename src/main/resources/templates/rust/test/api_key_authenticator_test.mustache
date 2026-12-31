@@ -124,15 +124,6 @@ fn every_api_key_wrapper_validates_eagerly_and_redacts_the_key() {
     assert!(debug.contains("***"), "{}", debug);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn generated_scheme_wrappers_emit_their_key_at_their_declared_location_only() {
-    let query = ApiKeyQueryAuthenticator::new("https://api.example.com", Some("k1")).unwrap();
-
-    assert_eq!(query.query_params().get("api_key"), Some(&"k1".to_string()));
-    assert!(query.auth_headers().await.is_empty());
-    assert!(query.cookie_params().is_empty());
-}
-
 /// Each generated scheme wrapper emits its key under the name and at the
 /// location its security scheme declares, and nowhere else.
 #[tokio::test(flavor = "multi_thread")]
@@ -388,6 +379,16 @@ fn an_api_key_authenticator_rejects_an_empty_or_blank_key_at_construction() {
     }
 }
 
+/// A key made only of control or whitespace characters is reported as empty at every location.
+#[test]
+fn a_credential_made_only_of_control_or_whitespace_characters_is_reported_as_empty() {
+    for location in [ApiKeyLocation::Header, ApiKeyLocation::Query, ApiKeyLocation::Cookie] {
+        for key in ["", "   ", " \t\n\x0b\x0c\r"] {
+            assert!(refusal_reason(key, location).contains("must not be empty"), "{:?}", key);
+        }
+    }
+}
+
 /// NUL and other control characters are refused, and a non-ASCII key is refused in a header.
 #[test]
 fn a_header_value_with_a_control_or_non_ascii_character_is_rejected_with_an_error() {
@@ -411,8 +412,29 @@ async fn an_api_key_configured_for_one_location_is_never_sent_at_another_locatio
 }
 
 
+/// An authenticator has no `PartialEq`, so two of them can never compare equal, whatever their
+/// credentials. A type that has it takes the inherent method, any other type the method of the trait.
+#[test]
+fn two_authenticators_with_equal_credentials_are_never_equal() {
+    struct Comparison<T>(std::marker::PhantomData<T>);
+    impl<T: PartialEq> Comparison<T> {
+        fn is_offered(&self) -> bool {
+            true
+        }
+    }
+    trait WithoutComparison {
+        fn is_offered(&self) -> bool {
+            false
+        }
+    }
+    impl<T> WithoutComparison for Comparison<T> {}
+
+    assert!(Comparison(std::marker::PhantomData::<String>).is_offered(), "the check sees a comparable type");
+    assert!(!Comparison(std::marker::PhantomData::<ApiKeyAuthenticator>).is_offered());
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_credential_given_as_a_secret_is_sent_as_its_plain_value_and_never_printed() {
+async fn a_credential_given_as_a_secret_is_sent_plain_and_never_printed() {
     use {{packageName}}::SecretString;
 
     let auth = ApiKeyAuthenticator::new(

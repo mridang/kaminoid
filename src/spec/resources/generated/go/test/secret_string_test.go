@@ -14,6 +14,7 @@ package petstore_test
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -56,7 +57,31 @@ func TestSecretString_OnlyTheAccessorRevealsTheValue(t *testing.T) {
 	}
 }
 
-func TestSecretString_ACopyKeepsTheValue(t *testing.T) {
+func TestSecretString_ASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues(t *testing.T) {
+	t.Parallel()
+	value := secret.NewSecretString("hunter2")
+	if got := value.Expose(); got != "hunter2" {
+		t.Errorf("expected the value, got %q", got)
+	}
+	if !reflect.DeepEqual(value, secret.NewSecretString("hunter2")) {
+		t.Error("expected two secrets with the same value to be equal")
+	}
+	if reflect.DeepEqual(value, secret.NewSecretString("hunter3")) {
+		t.Error("expected secrets with different values not to be equal")
+	}
+}
+
+func TestSecretString_TwoSecretsWithTheSameValueAreEqual(t *testing.T) {
+	t.Parallel()
+	if !reflect.DeepEqual(secret.NewSecretString("a"), secret.NewSecretString("a")) {
+		t.Error("expected two secrets with the same value to be equal")
+	}
+	if reflect.DeepEqual(secret.NewSecretString("a"), secret.NewSecretString("b")) {
+		t.Error("expected two secrets with different values not to be equal")
+	}
+}
+
+func TestSecretString_ACopyOfASecretKeepsItsValue(t *testing.T) {
 	t.Parallel()
 	original := secret.NewSecretString("hunter2")
 	copied := original

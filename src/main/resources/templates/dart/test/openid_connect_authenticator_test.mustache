@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:{{packageName}}/{{packageName}}.dart';
@@ -372,7 +371,7 @@ void main() {
     });
 
 
-    test('get auth headers returns bearer after exchange', () async {
+    test('the auth headers carry the bearer token after a code exchange', () async {
       final client = _FakeApiClient();
       client.enqueue(
           '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
@@ -392,22 +391,6 @@ void main() {
         throwsA(isA<StateError>().having((e) => e.message, 'message',
             'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.')),
       );
-    });
-
-    test('the auth headers carry the bearer token after a code exchange', () async {
-      final client = _FakeApiClient();
-      client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}');
-      client.enqueue('{"access_token":"oidc-tok","expires_in":3600}');
-
-      final auth = _createAuthenticator();
-      auth.setApiClient(client);
-
-      await auth.exchangeCode('oidc-code');
-      final headers = await auth.authHeadersAsync();
-
-      expect(headers['Authorization'], equals('Bearer oidc-tok'));
     });
 
     // Cross-cutting `oauth-oidc-missing-endpoint-guard`: a discovery
@@ -504,18 +487,16 @@ void main() {
         throwsA(isA<SerializationException>().having((e) => e.message, 'message',
             "OIDC discovery document 'authorization_endpoint' must be an https URL")),
       );
-    });
 
-    test('discovery rejects a clear text endpoint unless it is loopback', () async {
-      final client = _FakeApiClient();
-      client.enqueue(
+      final loopbackClient = _FakeApiClient();
+      loopbackClient.enqueue(
           '{"issuer":"https://auth.example.com","authorization_endpoint":"http://127.0.0.1:9000/authorize",'
           '"token_endpoint":"http://localhost:9000/token"}');
 
-      final auth = _createAuthenticator();
-      auth.setApiClient(client);
+      final loopbackAuth = _createAuthenticator();
+      loopbackAuth.setApiClient(loopbackClient);
 
-      final url = await auth.buildAuthorizationUrl('s');
+      final url = await loopbackAuth.buildAuthorizationUrl('s');
 
       expect(url, startsWith('http://127.0.0.1:9000/authorize?'));
     });
@@ -603,7 +584,7 @@ void main() {
       expect(client.getCount, equals(2));
     });
 
-    test('a discovery document that is not a JSON object raises a serialization error without the body', () async {
+    test('a non-object JSON discovery document raises a serialization error without the body', () async {
       final client = _FakeApiClient();
       client.enqueue('["leaked-body"]');
       final auth = _createAuthenticator();
@@ -646,7 +627,7 @@ void main() {
       );
     });
 
-    test('a discovery document that does not parse raises the serialization error with no parser detail', () async {
+    test('a discovery document that does not parse raises a serialization error without parser detail', () async {
       final auth = _createAuthenticator()
         ..setApiClient(_FakeApiClient()..enqueue('<html>not json</html>'));
 
@@ -658,7 +639,7 @@ void main() {
       );
     });
 
-    test('a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built', () async {
+    test('a discovery request answered with a 503 is retried and the authorization URL built', () async {
       final client = _RetryingClient()
         ..enqueue('', statusCode: 503)
         ..enqueue('', statusCode: 429, headers: {'retry-after': '3'})
@@ -678,21 +659,19 @@ void main() {
         throwsA(isA<ServiceUnavailableException>()),
       );
       expect(failing.getCount, equals(3));
-    });
 
-    test('a discovery request answered with a service unavailable status is sent again under the transport retry settings', () async {
-      final client = _RetryingClient()
+      final twice = _RetryingClient()
         ..enqueue('', statusCode: 503)
         ..enqueue('', statusCode: 503)
         ..enqueue(_issuerDiscovery)
         ..enqueue('', statusCode: 503);
-      final auth = _createAuthenticator()..setApiClient(client);
+      final auth = _createAuthenticator()..setApiClient(twice);
 
       expect(await auth.buildAuthorizationUrl(), startsWith('https://auth.example.com/authorize?'));
-      expect(client.getCount, equals(3));
+      expect(twice.getCount, equals(3));
 
       await expectLater(auth.exchangeCode('code'), throwsA(isA<OAuth2ServerException>()));
-      expect(client.urls, hasLength(4), reason: 'a token request is sent once');
+      expect(twice.urls, hasLength(4), reason: 'a token request is sent once');
     });
 
     test('a call without an injected api client raises an error', () {
@@ -761,6 +740,29 @@ void main() {
             .having((e) => e.runtimeType, 'runtimeType', NotFoundException)
             .having((e) => e.statusCode, 'statusCode', 404)),
       );
+    });
+
+    test('a discovery response with a failing status raises the matching error class', () async {
+      final expected = <int, Matcher>{
+        401: isA<UnauthorizedException>(),
+        403: isA<ForbiddenException>(),
+        404: isA<NotFoundException>(),
+        429: isA<TooManyRequestsException>(),
+        503: isA<ServiceUnavailableException>(),
+      };
+      for (final status in expected.keys) {
+        final client = _FakeApiClient()..enqueue('{"error":"failing"}', statusCode: status);
+        final auth = _createAuthenticator()..setApiClient(client);
+
+        await expectLater(
+          auth.buildAuthorizationUrl(),
+          throwsA(allOf(
+            expected[status]!,
+            isA<ApiException>().having((e) => e.statusCode, 'statusCode', status),
+          )),
+          reason: '$status',
+        );
+      }
     });
 
     test('concurrent callers on a cold authenticator share one discovery request', () async {

@@ -6,10 +6,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.verify_ssl == true
   end
 
-  test "an operation refuses an option it cannot apply rather than ignoring it" do
-    assert_raise KeyError, fn -> PetstoreClient.TransportOptions.new(no_such_option: 1) end
-  end
-
   test "a proxy URL carrying credentials is accepted" do
     credentials = "user:" <> "pass"
     proxy = "http://" <> credentials <> "@proxy.example.com:8080"
@@ -162,10 +158,12 @@ defmodule PetstoreClient.TransportOptionsTest do
                  fn -> PetstoreClient.TransportOptions.new(max_redirects: -1) end
   end
 
-  test "constructing transport options directly with a non http proxy scheme is rejected" do
-    assert_raise ArgumentError, ~r/must use http or https scheme/, fn ->
-      PetstoreClient.TransportOptions.new(proxy: "socks5://proxy.example.com:1080")
-    end
+  test "the first invalid transport option is the one reported" do
+    assert_raise ArgumentError,
+                 "Invalid maxRetries: must be a non-negative integer (got -1)",
+                 fn ->
+                   PetstoreClient.TransportOptions.new(timeout: -1, max_retries: -1)
+                 end
   end
 
   test "the first invalid call option is the one reported" do
@@ -219,6 +217,10 @@ defmodule PetstoreClient.TransportOptionsTest do
                  fn ->
                    PetstoreClient.TransportOptions.new(proxy: "ftp://proxy.example.com:21")
                  end
+
+    assert_raise ArgumentError, ~r/must use http or https scheme/, fn ->
+      PetstoreClient.TransportOptions.new(proxy: "socks5://proxy.example.com:1080")
+    end
   end
 
   test "rejects a non positive timeout with the canonical message" do
@@ -277,6 +279,22 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
+  test "a proxy url error drops the query string and the fragment" do
+    error =
+      assert_raise ArgumentError, fn ->
+        PetstoreClient.TransportOptions.new(
+          proxy: "socks5://svc:s3cret@proxy.example.com:1080/relay?token=abcdef#part"
+        )
+      end
+
+    assert error.message ==
+             "Invalid proxy URL (must use http or https scheme): socks5://***@proxy.example.com:1080/relay"
+
+    refute error.message =~ "token=abcdef"
+    refute error.message =~ "#part"
+    refute error.message =~ "s3cret"
+  end
+
   test "an upper case proxy scheme is accepted" do
     for url <- ["http://proxy.example.com:3128", "https://proxy.example.com:3129"] do
       assert PetstoreClient.TransportOptions.new(proxy: url).proxy == url
@@ -286,6 +304,16 @@ defmodule PetstoreClient.TransportOptionsTest do
   test "a proxy URL with an IPv6 literal host is accepted and kept verbatim" do
     assert PetstoreClient.TransportOptions.new(proxy: "http://[::1]:3128").proxy ==
              "http://[::1]:3128"
+  end
+
+  test "clearing the proxy removes an earlier proxy and an empty proxy string is refused" do
+    earlier = [proxy: "http://proxy:3128"]
+    assert PetstoreClient.TransportOptions.new(earlier).proxy == "http://proxy:3128"
+    assert PetstoreClient.TransportOptions.new(Keyword.put(earlier, :proxy, nil)).proxy == nil
+
+    assert_raise ArgumentError, ~r/must use http or https scheme/, fn ->
+      PetstoreClient.TransportOptions.new(proxy: "")
+    end
   end
 
   test "null proxy url is accepted" do
@@ -511,7 +539,7 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.req_options == [redirect: false]
   end
 
-  test "extra transport options must be a keyword list and anything else is refused" do
+  test "extra options for the underlying http library that are not a set of named options are refused" do
     assert_raise ArgumentError, ~r/req_options/, fn ->
       PetstoreClient.TransportOptions.new(req_options: %{adapter: :none})
     end
@@ -543,7 +571,7 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert redacted["User-Agent"] == "TestAgent/1.0"
   end
 
-  test "credential bearing header names are recognised in any letter case and ordinary names are not" do
+  test "credential header names match in any letter case and ordinary names do not" do
     redacted = fn name ->
       PetstoreClient.TransportOptions.redact_headers(%{name => "value"})[name]
     end
@@ -609,6 +637,15 @@ defmodule PetstoreClient.TransportOptionsTest do
       )
 
     assert opts.max_redirects == 3
+  end
+
+  test "supplying both a caller http client and a caller transport is refused at construction" do
+    assert_raise ArgumentError, ~r/owns its proxy and TLS settings/, fn ->
+      PetstoreClient.TransportOptions.new(
+        req_options: [finch: MyFinch],
+        proxy: "http://127.0.0.1:3128"
+      )
+    end
   end
 
   test "a custom HTTP connection with TLS verification disabled is refused when options are built" do
@@ -679,10 +716,14 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  test "a compress requests setting that is not a boolean is refused with a message naming it" do
-    assert_raise ArgumentError,
-                 "Invalid compressRequests: must be a boolean (got nil)",
-                 fn -> PetstoreClient.TransportOptions.new(compress_requests: nil) end
+  # Dynamic typing: only php, python, ruby, node and elixir can be handed a value
+  # that is not a boolean; the seven statically typed languages refuse it at compile time.
+  describe "language specifics" do
+    test "a compress requests setting that is not a boolean is refused with a message naming it" do
+      assert_raise ArgumentError,
+                   "Invalid compressRequests: must be a boolean (got nil)",
+                   fn -> PetstoreClient.TransportOptions.new(compress_requests: nil) end
+    end
   end
 
   test "a zero timeout is refused when the configuration is built with an argument error" do
@@ -691,7 +732,7 @@ defmodule PetstoreClient.TransportOptionsTest do
                  fn -> PetstoreClient.TransportOptions.new(timeout: 0) end
   end
 
-  test "the sensitive header names are stored in lower case so a name in any case is masked" do
+  test "the sensitive header names are stored in lower case" do
     headers = %{"AUTHORIZATION" => "a", "x-api-KEY" => "b", "Accept" => "c"}
 
     assert PetstoreClient.TransportOptions.redact_headers(headers) == %{

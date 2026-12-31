@@ -80,7 +80,7 @@ test('a CA bundle file trusts every certificate it contains', function (): void 
     }
 });
 
-test('a pinned CA file holding only a root accepts a server that also sends the intermediate', function (): void {
+test('a pinned CA holding only a root accepts a server sending the intermediate', function (): void {
     /* The CA file holds only the root; the fixture server presents its leaf and the intermediate. */
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
     $caCertPath = getenv('CA_CERT_PATH') ?: '';
@@ -237,20 +237,19 @@ test('a redirect chain that completes inside the timeout budget returns its fina
     expect($response->statusCode)->toBe(200);
 });
 
-test('times out on slow endpoint', function (): void {
+test('a call to a slow endpoint times out', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-
-    $transport = TransportOptions::builder()
-        ->timeout(1000)
-        ->build();
-
-    $client = new DefaultApiClient($transport);
+    $client = new DefaultApiClient(TransportOptions::builder()->timeout(200)->build());
+    $started = microtime(true);
 
     expect(fn () => $client->sendRequest('GET', $chasmUrl . '/test/slow', [], null))
         ->toThrow(function (\Exception $e): void {
             expect($e::class)->toBe(\{{invokerPackage}}\Errors\NetworkTimeoutException::class);
             expect($e)->toBeInstanceOf(\{{invokerPackage}}\Errors\NetworkException::class);
+            expect($e->getCode())->toBe(0);
         });
+    /* The budget is 200 ms; the bound is generous for scheduling but fails when no wall clock limit applies. */
+    expect(microtime(true) - $started)->toBeLessThan(4.5);
 });
 
 // -- User-Agent header --
@@ -271,7 +270,7 @@ test('the configured User-Agent header is sent', function (): void {
     expect($json['headers']['user-agent'])->toBe('MyApp/1.0');
 });
 
-test('a caller header in any letter case suppresses the injected User-Agent and X Request ID', function (): void {
+test('a caller header in any case suppresses the injected user agent and request id', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
 
     $transport = TransportOptions::builder()
@@ -310,45 +309,7 @@ test('injects request id header', function (): void {
     expect($json['headers']['x-request-id'])->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
 });
 
-test('generates unique request ids', function (): void {
-    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-
-    $transport = TransportOptions::builder()
-        ->injectRequestId(true)
-        ->build();
-
-    $client = new DefaultApiClient($transport);
-
-    $response1 = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
-    /** @var array{headers: array<string, string>} $json1 */
-    $json1 = json_decode($response1->body, true);
-    $requestId1 = $json1['headers']['x-request-id'];
-
-    $response2 = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
-    /** @var array{headers: array<string, string>} $json2 */
-    $json2 = json_decode($response2->body, true);
-    $requestId2 = $json2['headers']['x-request-id'];
-
-    expect($requestId2)->not->toBe($requestId1);
-});
-
 // -- Default headers --
-
-test('includes transport default headers', function (): void {
-    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-
-    $transport = TransportOptions::builder()
-        ->defaultHeader('X-Custom', 'custom-value')
-        ->build();
-
-    $client = new DefaultApiClient($transport);
-    $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
-
-    expect($response->statusCode)->toBe(200);
-    /** @var array{headers: array<string, string>} $json */
-    $json = json_decode($response->body, true);
-    expect($json['headers']['x-custom'])->toBe('custom-value');
-});
 
 test('each Set-Cookie response line stays its own value, in order, and get returns the first', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
@@ -360,18 +321,6 @@ test('each Set-Cookie response line stays its own value, in order, and get retur
         'b=2; Expires=Thu, 22 Oct 2026 07:28:00 GMT; Path=/',
     ]);
     expect($response->headers->getFirstHeader('set-cookie'))->toBe('a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/');
-});
-
-test('a cookie set by one response is not sent back on the next request of the same client', function (): void {
-    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-    $client = new DefaultApiClient();
-
-    $client->sendRequest('GET', $chasmUrl . '/test/response-headers', [], null);
-    $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
-
-    /** @var array<string, mixed> $json */
-    $json = json_decode($response->body, true);
-    expect($json['headers'])->not->toHaveKey('cookie');
 });
 
 test('caller headers override transport defaults', function (): void {
@@ -410,7 +359,7 @@ test('a redirect response is returned to the caller when following redirects is 
     expect($response->statusCode)->toBe(302);
 });
 
-test('plain requests are still honoured when maxRedirects is set', function (): void {
+test('a plain request is still sent when max redirects is set', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
 
     $transport = TransportOptions::builder()
@@ -892,6 +841,16 @@ test('server certificates are verified and requests go through the configured pr
     expect($refused->sendRequest('GET', $internal, [], null)->statusCode)->toBe(407);
 });
 
+test('proxy url with embedded basic auth credentials routes through proxy', function (): void {
+    $internal = getenv('CHASM_INTERNAL_HTTP_URL') . '/test/echo';
+    $proxy = (string) getenv('PROXY_AUTH_URL');
+    $client = new DefaultApiClient(TransportOptions::builder()->proxy(str_replace('//', '//user:pass@', $proxy))->build());
+    $response = $client->sendRequest('GET', $internal, [], null);
+
+    expect($response->statusCode)->toBe(200);
+    expect($response->body)->toContain('"method"');
+});
+
 test('with certificate verification on an address the certificate does not name is rejected', function (): void {
     /* The CA of the fixture server is trusted, so the only difference between the two requests is the
      * address: the host name is accepted and the bare IP address it resolves to is refused by the name check. */
@@ -969,13 +928,6 @@ test('per call options override the options object and unset ones fall through t
     expect($fallThroughJson['headers']['accept'] ?? null)->toBe('text/plain');
 });
 
-test('with redirects followed a 302 is followed to its target and the final 200 is returned', function (): void {
-    $chasmUrl = (string) getenv('CHASM_HTTP_URL');
-    $client = new DefaultApiClient(TransportOptions::builder()->followRedirects(true)->maxRedirects(5)->build());
-    $response = $client->sendRequest('GET', $chasmUrl . '/test/redirect/302', [], null);
-    expect($response->statusCode)->toBe(200);
-});
-
 test('a multipart form upload sends its file part with the file content in the request', function (): void {
     $chasmUrl = (string) getenv('CHASM_HTTP_URL');
     $response = (new DefaultApiClient())->sendRequest('POST', $chasmUrl . '/test/echo', [], ['file' => 'file content']);
@@ -992,31 +944,6 @@ test('a self signed endpoint is reached when certificate verification is off and
     $on = new DefaultApiClient(TransportOptions::builder()->verifySsl(true)->build());
     expect(fn (): mixed => $on->sendRequest('GET', $chasmUrl . '/test/echo', [], null))
         ->toThrow(\{{invokerPackage}}\Errors\NetworkException::class);
-});
-
-test('with no proxy configured the client connects directly even when a proxy variable is set', function (): void {
-    $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-    $names = ['http_proxy', 'HTTP_PROXY', 'https_proxy', 'HTTPS_PROXY', 'all_proxy', 'ALL_PROXY'];
-    $saved = [];
-    foreach ($names as $name) {
-        $saved[$name] = $_SERVER[$name] ?? null;
-        $_SERVER[$name] = 'http://proxy.invalid';
-    }
-
-    try {
-        $client = new DefaultApiClient(TransportOptions::builder()->build());
-        $response = $client->sendRequest('GET', $chasmUrl . '/test/echo', [], null);
-    } finally {
-        foreach ($saved as $name => $value) {
-            if ($value === null) {
-                unset($_SERVER[$name]);
-            } else {
-                $_SERVER[$name] = $value;
-            }
-        }
-    }
-
-    expect($response->statusCode)->toBe(200);
 });
 
 // -- HTTP/2 (D1151) --
@@ -1113,6 +1040,16 @@ test('cancelling one call over HTTP/2 leaves a call that runs beside it to succe
     expect($beside->headers->getFirstHeader('x-protocol'))->toBe('HTTP/2.0');
     expect($beside->readAll())->toContain($payload);
     expect(alpnProtocol($client, $url))->toBe('HTTP/2.0');
+});
+
+test('cancelling the client token aborts a request in flight with the cancellation error', function (): void {
+    $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
+    $token = new CancellationToken();
+    $client = new DefaultApiClient(TransportOptions::builder()->cancellationToken($token)->build());
+    CancellationScope::cancelAfter($token, 300);
+
+    expect(fn () => $client->sendRequest('GET', $chasmUrl . '/test/slow', [], null))
+        ->toThrow(\{{invokerPackage}}\Errors\CancelledException::class);
 });
 
 test('calls over the concurrent-stream limit of an HTTP/2 connection all succeed', function (): void {

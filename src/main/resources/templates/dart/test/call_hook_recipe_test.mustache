@@ -25,7 +25,7 @@ void main() {
       expect(span.kind, equals(otel.SpanKind.client));
     });
 
-    test('a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset', () async {
+    test('a 2xx response sets method url server and status attributes with span status unset', () async {
       final setup = _Setup();
 
       await setup.call();
@@ -39,7 +39,7 @@ void main() {
       expect(span.status.code, equals(otel.StatusCode.unset));
     });
 
-    test('a 4xx or 5xx response sets the error type to the status code and marks the span as an error', () async {
+    test('a 4xx or 5xx status becomes the error type and marks the span failed', () async {
       final setup = _Setup(status: 404);
 
       await expectLater(setup.call(), throwsA(isA<NotFoundException>()));
@@ -69,6 +69,27 @@ void main() {
         setup.exporter.spans.map((s) => s.attributes.get('error.type')),
         equals(errors.values),
       );
+    });
+
+    /* The opentelemetry package has no working metrics API, so the recipe hands the count and the
+       duration to functions, and the caller names the instruments. */
+    test('metric instruments carry a name and a unit but no description', () async {
+      final setup = _Setup(status: 503, maxRetries: 0);
+
+      await expectLater(setup.call(), throwsA(isA<ServiceUnavailableException>()));
+
+      expect(setup.exporter.spans.single.status.description, isEmpty);
+      expect(setup.counts, hasLength(1));
+      expect(setup.durations, hasLength(1));
+      const attributes = {
+        'http.request.method',
+        'url.template',
+        'server.address',
+        'http.response.status_code',
+        'error.type',
+      };
+      expect(setup.counts.single.map((a) => a.key).toSet(), equals(attributes));
+      expect(setup.durations.single.$2.map((a) => a.key).toSet(), equals(attributes));
     });
 
     test('a call with no response sets no status code on the span', () {
@@ -177,6 +198,14 @@ void main() {
           reason: 'the 100 ms the hook spent in start is not part of the duration');
     });
 
+    test('the duration histogram records the outcome duration in seconds', () async {
+      final setup = _Setup(clock: FakeClock(), answerAfter: const Duration(milliseconds: 1500));
+
+      await setup.call();
+
+      expect(setup.durations.single.$1, equals(1.5));
+    });
+
     test('the instrumentation scope is named after the published package and carries the SDK version', () async {
       final setup = _Setup();
 
@@ -198,12 +227,39 @@ void main() {
       expect(setup.exporter.spans, hasLength(1));
     });
 
-    test('a propagator handed to the adapter writes the trace headers instead of the global one', () {
+    test('a propagator handed to the adapter writes trace headers instead of the global one', () {
       final setup = _Setup();
       final hook = OpenTelemetryCallHook(
         tracerProvider: setup.provider,
         propagator: _MarkerPropagator(),
       );
+      final headers = <String, String>{};
+
+      hook
+          .start(
+            CallInfo.of(
+              operationId: 'listItems',
+              method: 'GET',
+              urlTemplate: '/items/{id}',
+              target: 'https://api.example.com/items/7',
+              clock: const SystemClock(),
+            ),
+            headers,
+          )!
+          .finish(CallOutcome(statusCode: 200, headers: null, error: null));
+
+      expect(
+          headers,
+          equals({
+            'x-marker': setup.exporter.spans.single.spanContext.spanId.toString(),
+          }));
+    });
+
+    test('the adapter writes trace headers through the globally installed propagator', () {
+      /* The package takes one global propagator for the life of the test run, so only this test registers one. */
+      otel.registerGlobalTextMapPropagator(_MarkerPropagator());
+      final setup = _Setup();
+      final hook = OpenTelemetryCallHook(tracerProvider: setup.provider);
       final headers = <String, String>{};
 
       hook

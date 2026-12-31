@@ -126,6 +126,20 @@ impl Conn {
         self.shared.gone.store(true, Ordering::SeqCst);
     }
 
+    /// Waits for the head of the next request on this connection; false when the client closed it.
+    pub fn next_request(&mut self) -> bool {
+        let _ = self.stream.set_read_timeout(None);
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") {
+            match std::io::Read::read(&mut self.stream, &mut byte) {
+                Ok(1) => head.push(byte[0]),
+                _ => return false,
+            }
+        }
+        true
+    }
+
     /// Ends the connection at once, without finishing the body.
     pub fn drop_connection(&mut self) {
         let _ = self.stream.shutdown(std::net::Shutdown::Both);

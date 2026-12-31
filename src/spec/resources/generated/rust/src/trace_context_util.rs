@@ -329,5 +329,32 @@ mod tests {
             assert_eq!(Some("caller"), headers.get("x-marker").map(String::as_str));
             assert_eq!(Some("1"), headers.get("X-Keep").map(String::as_str));
         }
+
+        #[test]
+        fn replacing_the_trace_propagator_while_other_calls_inject_trace_context_is_race_free() {
+            let _serial = PROPAGATOR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            std::thread::scope(|scope| {
+                for _ in 0..4 {
+                    scope.spawn(|| {
+                        for _ in 0..200 {
+                            opentelemetry::global::set_text_map_propagator(MarkerPropagator {
+                                fields: vec!["x-marker".to_string()],
+                            });
+                            opentelemetry::global::set_text_map_propagator(
+                                TraceContextPropagator::new(),
+                            );
+                        }
+                    });
+                    scope.spawn(|| {
+                        for _ in 0..200 {
+                            let mut headers =
+                                HashMap::from([("X-Keep".to_string(), "1".to_string())]);
+                            inject_trace_context(&mut headers);
+                            assert_eq!(Some("1"), headers.get("X-Keep").map(String::as_str));
+                        }
+                    });
+                }
+            });
+        }
     }
 }

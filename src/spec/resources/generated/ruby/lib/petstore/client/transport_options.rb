@@ -217,10 +217,10 @@ module Petstore::Client
       begin
         uri = URI.parse(val)
       rescue URI::InvalidURIError
-        raise ArgumentError, mask_userinfo("Invalid proxy URL: #{val}")
+        raise ArgumentError, "Invalid proxy URL: #{proxy_in_message(val)}"
       end
-      raise ArgumentError, mask_userinfo("Invalid proxy URL (must use http or https scheme): #{val}") unless uri.scheme && %w[http https].include?(uri.scheme.downcase)
-      raise ArgumentError, mask_userinfo("Invalid proxy URL (missing host): #{val}") unless uri.host && !uri.host.empty?
+      raise ArgumentError, "Invalid proxy URL (must use http or https scheme): #{proxy_in_message(val)}" unless uri.scheme && %w[http https].include?(uri.scheme.downcase)
+      raise ArgumentError, "Invalid proxy URL (missing host): #{proxy_in_message(val)}" unless uri.host && !uri.host.empty?
     end
 
     # Validate a timeout: +nil+ (no timeout) or a positive number of
@@ -383,6 +383,15 @@ module Petstore::Client
     # @return [String]
     def self.mask_userinfo(text)
       text.gsub(%r{([A-Za-z][A-Za-z0-9+.-]*://)[^/?#\s"']*@}, '\\1***@')
+    end
+
+    # The proxy URL as an error message shows it: the userinfo is masked, and the
+    # query string and the fragment, which may hold a token, are left out.
+    # @api private
+    # @param proxy [String] the proxy URL as the caller gave it
+    # @return [String]
+    def self.proxy_in_message(proxy)
+      mask_userinfo(proxy).sub(/[?#].*\z/m, '')
     end
 
     # Fail fast when a caller-supplied connection is combined with the SDK's own

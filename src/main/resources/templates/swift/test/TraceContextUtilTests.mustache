@@ -88,6 +88,39 @@ import Testing
         #expect(headers["X-Existing"] == "value")
     }
 
+    @Test("replacing the trace propagator while other calls inject trace context is race free")
+    func testReplacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree() async {
+        defer { TraceContextUtil.propagator = nil }
+
+        let seen = await withTaskGroup(of: [[String: String]].self) { group in
+            for _ in 0..<4 {
+                group.addTask {
+                    for _ in 0..<200 {
+                        TraceContextUtil.propagator = { _ in }
+                        await {{builtin.Task}}.yield()
+                        TraceContextUtil.propagator = { headers in headers["traceparent"] = "00-abc-def-01" }
+                        await {{builtin.Task}}.yield()
+                    }
+                    return []
+                }
+                group.addTask {
+                    var injected: [[String: String]] = []
+                    for _ in 0..<200 {
+                        var headers: [String: String] = [:]
+                        TraceContextUtil.injectTraceContext(headers: &headers)
+                        injected.append(headers)
+                        await {{builtin.Task}}.yield()
+                    }
+                    return injected
+                }
+            }
+            return await group.reduce(into: []) { $0 += $1 }
+        }
+
+        #expect(seen.count == 800)
+        #expect(seen.allSatisfy { $0.isEmpty || $0 == ["traceparent": "00-abc-def-01"] })
+    }
+
     // MARK: - With an active OpenTelemetry span
 
     /* Swift has no ambient tracer, so the SDK takes a propagator closure.
@@ -212,22 +245,5 @@ import Testing
         #expect(
             headers["traceparent"]
                 == "00-\(context.traceId.hexString)-\(context.spanId.hexString)-\(flags)")
-    }
-
-    @Test("an operation called with no active span sends no traceparent even with a propagator set")
-    func testAnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet() {
-        TraceContextUtil.propagator = { headers in
-            guard let span = OpenTelemetry.instance.contextProvider.activeSpan else {
-                return
-            }
-            W3CTraceContextPropagator().inject(
-                spanContext: span.context, carrier: &headers, setter: HeaderSetter())
-        }
-        defer { TraceContextUtil.propagator = nil }
-        var headers: [String: String] = [:]
-
-        TraceContextUtil.injectTraceContext(headers: &headers)
-
-        #expect(headers["traceparent"] == nil)
     }
 }

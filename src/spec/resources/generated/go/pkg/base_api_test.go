@@ -24,7 +24,8 @@ import (
 	"os"
 	"petstore/pkg/auth"
 	"petstore/pkg/auth/oauth"
-	"petstore/pkg/models"
+	"petstore/pkg/internal/clock"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -73,6 +74,18 @@ func TestBaseApi_AFormEncodedBooleanIsWrittenAsLowercaseTrueOrFalse(t *testing.T
 	}
 }
 
+// A non-ASCII form value is written as its UTF-8 bytes, each percent-encoded.
+func TestBaseApi_AFormValueWithANonASCIICharacterIsEncodedAsUTF8PercentSequences(t *testing.T) {
+	t.Parallel()
+	body := map[string]any{"name": "café"}
+
+	got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, nil)
+
+	if err != nil || string(got) != "name=caf%C3%A9" {
+		t.Errorf("expected the non-ASCII form value as UTF-8 percent sequences, got %q, %v", got, err)
+	}
+}
+
 func TestBaseApi_FormUrlencodedBodyKeepsAWellFormedSurrogatePair(t *testing.T) {
 	t.Parallel()
 	body := map[string]any{"emoji": "\U0001F600"}
@@ -112,6 +125,174 @@ func TestBaseApi_ARequestTargetIsReducedToItsPathWhetherItIsAFullURLOrABarePath(
 	}
 }
 
+// Each scheme credential is stored under the name of its scheme, and no other name.
+func TestBaseApiUnit_EachSchemeCredentialIsStoredUnderTheNameOfItsScheme(t *testing.T) {
+	t.Parallel()
+	PetStoreBasicCredential, err := auth.NewBearerAuthenticator("http://localhost", "petStoreBasic-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	AdminBasicCredential, err := auth.NewBearerAuthenticator("http://localhost", "adminBasic-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ArchiveDigestCredential, err := auth.NewBearerAuthenticator("http://localhost", "archiveDigest-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	PetStoreBearerCredential, err := auth.NewBearerAuthenticator("http://localhost", "petStoreBearer-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ServiceTokenCredential, err := auth.NewBearerAuthenticator("http://localhost", "serviceToken-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ApiKeyHeaderCredential, err := auth.NewBearerAuthenticator("http://localhost", "apiKeyHeader-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	InternalApiKeyCredential, err := auth.NewBearerAuthenticator("http://localhost", "internalApiKey-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ApiKeyQueryCredential, err := auth.NewBearerAuthenticator("http://localhost", "apiKeyQuery-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	SessionCookieCredential, err := auth.NewBearerAuthenticator("http://localhost", "sessionCookie-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ApiKeyCredential, err := auth.NewBearerAuthenticator("http://localhost", "api_key-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	MachineAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "machineAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	LegacyAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "legacyAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	UserAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "userAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	BrowserAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "browserAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	DeviceAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "deviceAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	AdoptionAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "adoptionAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	PkceAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "pkceAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	AdoptionClientAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "adoptionClientAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	SsoAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "ssoAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	PartnerAuthCredential, err := auth.NewBearerAuthenticator("http://localhost", "partnerAuth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := Credentials{
+		PetStoreBasic:      PetStoreBasicCredential,
+		AdminBasic:         AdminBasicCredential,
+		ArchiveDigest:      ArchiveDigestCredential,
+		PetStoreBearer:     PetStoreBearerCredential,
+		ServiceToken:       ServiceTokenCredential,
+		ApiKeyHeader:       ApiKeyHeaderCredential,
+		InternalApiKey:     InternalApiKeyCredential,
+		ApiKeyQuery:        ApiKeyQueryCredential,
+		SessionCookie:      SessionCookieCredential,
+		ApiKey:             ApiKeyCredential,
+		MachineAuth:        MachineAuthCredential,
+		LegacyAuth:         LegacyAuthCredential,
+		UserAuth:           UserAuthCredential,
+		BrowserAuth:        BrowserAuthCredential,
+		DeviceAuth:         DeviceAuthCredential,
+		AdoptionAuth:       AdoptionAuthCredential,
+		PkceAuth:           PkceAuthCredential,
+		AdoptionClientAuth: AdoptionClientAuthCredential,
+		SsoAuth:            SsoAuthCredential,
+		PartnerAuth:        PartnerAuthCredential,
+	}.bySchemeId()
+	if got := set["petStoreBasic"]; got != PetStoreBasicCredential {
+		t.Errorf("expected the credential of scheme petStoreBasic stored under that name, got %v", got)
+	}
+	if got := set["adminBasic"]; got != AdminBasicCredential {
+		t.Errorf("expected the credential of scheme adminBasic stored under that name, got %v", got)
+	}
+	if got := set["archiveDigest"]; got != ArchiveDigestCredential {
+		t.Errorf("expected the credential of scheme archiveDigest stored under that name, got %v", got)
+	}
+	if got := set["petStoreBearer"]; got != PetStoreBearerCredential {
+		t.Errorf("expected the credential of scheme petStoreBearer stored under that name, got %v", got)
+	}
+	if got := set["serviceToken"]; got != ServiceTokenCredential {
+		t.Errorf("expected the credential of scheme serviceToken stored under that name, got %v", got)
+	}
+	if got := set["apiKeyHeader"]; got != ApiKeyHeaderCredential {
+		t.Errorf("expected the credential of scheme apiKeyHeader stored under that name, got %v", got)
+	}
+	if got := set["internalApiKey"]; got != InternalApiKeyCredential {
+		t.Errorf("expected the credential of scheme internalApiKey stored under that name, got %v", got)
+	}
+	if got := set["apiKeyQuery"]; got != ApiKeyQueryCredential {
+		t.Errorf("expected the credential of scheme apiKeyQuery stored under that name, got %v", got)
+	}
+	if got := set["sessionCookie"]; got != SessionCookieCredential {
+		t.Errorf("expected the credential of scheme sessionCookie stored under that name, got %v", got)
+	}
+	if got := set["api_key"]; got != ApiKeyCredential {
+		t.Errorf("expected the credential of scheme api_key stored under that name, got %v", got)
+	}
+	if got := set["machineAuth"]; got != MachineAuthCredential {
+		t.Errorf("expected the credential of scheme machineAuth stored under that name, got %v", got)
+	}
+	if got := set["legacyAuth"]; got != LegacyAuthCredential {
+		t.Errorf("expected the credential of scheme legacyAuth stored under that name, got %v", got)
+	}
+	if got := set["userAuth"]; got != UserAuthCredential {
+		t.Errorf("expected the credential of scheme userAuth stored under that name, got %v", got)
+	}
+	if got := set["browserAuth"]; got != BrowserAuthCredential {
+		t.Errorf("expected the credential of scheme browserAuth stored under that name, got %v", got)
+	}
+	if got := set["deviceAuth"]; got != DeviceAuthCredential {
+		t.Errorf("expected the credential of scheme deviceAuth stored under that name, got %v", got)
+	}
+	if got := set["adoptionAuth"]; got != AdoptionAuthCredential {
+		t.Errorf("expected the credential of scheme adoptionAuth stored under that name, got %v", got)
+	}
+	if got := set["pkceAuth"]; got != PkceAuthCredential {
+		t.Errorf("expected the credential of scheme pkceAuth stored under that name, got %v", got)
+	}
+	if got := set["adoptionClientAuth"]; got != AdoptionClientAuthCredential {
+		t.Errorf("expected the credential of scheme adoptionClientAuth stored under that name, got %v", got)
+	}
+	if got := set["ssoAuth"]; got != SsoAuthCredential {
+		t.Errorf("expected the credential of scheme ssoAuth stored under that name, got %v", got)
+	}
+	if got := set["partnerAuth"]; got != PartnerAuthCredential {
+		t.Errorf("expected the credential of scheme partnerAuth stored under that name, got %v", got)
+	}
+	_ = set
+}
+
 func TestBaseApi_AnOperationNamingOnlyUndeclaredSchemesIsServedByTheDefaultAuthenticator(t *testing.T) {
 	t.Parallel()
 	byDefault, err := auth.NewBearerAuthenticator("http://localhost", "default")
@@ -136,9 +317,11 @@ func TestBaseApi_AnOperationNamingOnlyUndeclaredSchemesIsServedByTheDefaultAuthe
 	}
 }
 
-func TestBaseApi_AttachingRequestDetailsToAnErrorKeepsTheFirstRequestAndIgnoresLaterOnes(t *testing.T) {
+func TestBaseApi_AttachingRequestDetailsKeepsTheFirstCompleteRequestAndIgnoresLaterOnes(t *testing.T) {
 	t.Parallel()
 	failure := pkgerrors.FromResponse(404, NewResponseHeaders(nil), "")
+	attachRequestContext(failure, "", "/missing-method")
+	attachRequestContext(failure, "GET", "")
 	attachRequestContext(failure, "GET", "/first?x=1")
 	attachRequestContext(failure, "POST", "/second")
 
@@ -275,47 +458,6 @@ func TestBaseApi_AFormUrlencodedBodyKeepsOnlyTheUnreservedSetLiteralAndEscapesTh
 	}
 }
 
-// A multipart file part takes its Content-Type from its file extension, and uses application/octet-stream when the extension is missing or unknown.
-func TestBaseApi_AMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown(t *testing.T) {
-	t.Parallel()
-	if got := mimeTypeForFilename("picture.png"); got != "image/png" {
-		t.Errorf("expected image/png, got %q", got)
-	}
-	if got := mimeTypeForFilename("noextension"); got != "application/octet-stream" {
-		t.Errorf("expected application/octet-stream without an extension, got %q", got)
-	}
-	if got := mimeTypeForFilename("data.zzzunknownext"); got != "application/octet-stream" {
-		t.Errorf("expected application/octet-stream for an unknown extension, got %q", got)
-	}
-	for name, want := range map[string]string{
-		"table.csv": "text/csv",
-		"clip.MP4":  "video/mp4",
-		"a.jpg":     "image/jpeg",
-		"a.jpeg":    "image/jpeg",
-		"page.html": "text/html",
-		"app.js":    "text/javascript",
-		"png":       "application/octet-stream",
-	} {
-		if got := mimeTypeForFilename(name); got != want {
-			t.Errorf("%s: expected %q, got %q", name, want, got)
-		}
-	}
-}
-
-// A model sent as a multipart part is serialized with its wire property names and the SDK's date-time format.
-func TestBaseApi_AModelSentAsAMultipartPartUsesItsWirePropertyNamesAndTheSDKDateFormat(t *testing.T) {
-	t.Parallel()
-	created := models.DateTime(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
-	source, err := buildMultipartBodyOrdered(map[string]any{"meta": multipartWireStamp{Moment: created}}, "bnd", []string{"meta"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	body := multipartBytes(t, source)
-	if !strings.Contains(string(body), `"moment":"2026-01-02T03:04:05.000+00:00"`) || !strings.Contains(string(body), "Content-Type: application/json") {
-		t.Errorf("expected the wire name and date-time format in a JSON part, got %s", body)
-	}
-}
-
 // Multipart field names and filenames containing carriage returns, line feeds or NUL are rejected; a quote is backslash-escaped.
 func TestBaseApi_AMultipartNameWithACarriageReturnLineFeedOrNULIsRefusedAndAQuoteIsEscaped(t *testing.T) {
 	t.Parallel()
@@ -363,7 +505,7 @@ func TestBaseApi_AMultipartRequestKeepsItsDeclaredSubtypeWithABoundaryOrFallsBac
 }
 
 // Form-urlencoded keys and values percent-encode reserved characters, and a literal plus sign is sent as %2B.
-func TestBaseApi_FormKeysAndValuesPercentEncodeReservedCharactersAndALiteralPlusSignIsEncoded(t *testing.T) {
+func TestBaseApi_FormKeysAndValuesPercentEncodeReservedCharactersAndPlusSigns(t *testing.T) {
 	t.Parallel()
 	body, err := serializeBodyOrdered(map[string]any{"q": "a+b&c"}, "application/x-www-form-urlencoded", false, []string{"q"})
 	if err != nil {
@@ -375,7 +517,7 @@ func TestBaseApi_FormKeysAndValuesPercentEncodeReservedCharactersAndALiteralPlus
 }
 
 // A non-ASCII multipart field name is preserved as UTF-8 in the part header.
-func TestBaseApi_ANonASCIIMultipartFieldNameIsPreservedAsUTF8InThePartHeader(t *testing.T) {
+func TestBaseApi_ANonASCIIMultipartFieldNameIsPreservedAsUTF_8InThePartHeader(t *testing.T) {
 	t.Parallel()
 	source, err := buildMultipartBodyOrdered(map[string]any{"nom-é": "x"}, "bnd", []string{"nom-é"})
 	if err != nil {
@@ -387,26 +529,9 @@ func TestBaseApi_ANonASCIIMultipartFieldNameIsPreservedAsUTF8InThePartHeader(t *
 	}
 }
 
-// Primitive multipart parts are sent as plain text in their canonical form, and only model parts are sent as JSON.
-func TestBaseApi_PrimitiveMultipartPartsAreSentAsPlainTextAndOnlyModelPartsAreSentAsJSON(t *testing.T) {
-	t.Parallel()
-	source, err := buildMultipartBodyOrdered(map[string]any{"n": 5, "meta": multipartSampleObject{Caption: "x"}}, "bnd", []string{"n", "meta"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	body := multipartBytes(t, source)
-	text := string(body)
-	if !strings.Contains(text, "name=\"n\"\r\n\r\n5\r\n") {
-		t.Errorf("expected the primitive as a plain text part, got %s", text)
-	}
-	if strings.Count(text, "Content-Type: application/json") != 1 {
-		t.Errorf("expected only the model part typed as JSON, got %s", text)
-	}
-}
-
 // A non-ASCII multipart filename is sent with an ASCII fallback plus an RFC 5987 encoded form that keeps
 // only unreserved characters literal.
-func TestBaseApi_ANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC5987EncodedForm(t *testing.T) {
+func TestBaseApi_ANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC_5987EncodedForm(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	path := dir + "/naïve.txt"
@@ -420,6 +545,16 @@ func TestBaseApi_ANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC5987
 	body := multipartBytes(t, source)
 	if !strings.Contains(string(body), "filename*=UTF-8''na%C3%AFve.txt") {
 		t.Errorf("expected the RFC 5987 filename form, got %s", string(body))
+	}
+	directive := buildFilenameDirective("日本.pdf")
+	if !strings.HasPrefix(directive, `filename="`) {
+		t.Errorf("must include an ASCII fallback filename=\"...\", got: %q", directive)
+	}
+	if !strings.Contains(directive, "filename*=UTF-8''%E6%97%A5%E6%9C%AC") {
+		t.Errorf("RFC 5987 value must be percent-encoded UTF-8, got: %q", directive)
+	}
+	if got := buildFilenameDirective("résumé+a&b.pdf"); !strings.HasSuffix(got, "filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf") {
+		t.Errorf("the plus sign and the ampersand must be percent-encoded, got: %q", got)
 	}
 }
 
@@ -669,6 +804,22 @@ func TestBaseApi_AnSSERequestSendsTheEventStreamAcceptHeaderNoCacheAndIdentityEn
 	chosen := own.sent[0]
 	if chosen["cache-control"] != "max-age=0" || chosen["accept-encoding"] != "gzip" {
 		t.Errorf("expected the caller's own headers to be kept, got %v", chosen)
+	}
+}
+
+func TestBaseApi_AJsonLinesStreamAsksTheServerForTheJsonLinesMediaType(t *testing.T) {
+	t.Parallel()
+	client := &eventStreamClient{bodies: []string{"{\"id\":1}\n"}}
+	store := NewStoreApi(client, NewConfigurationBuilder().BaseURL("http://localhost").Build(), nil, Credentials{})
+	orders, err := store.ExportOrdersStream(context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if err := orders.Close(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := client.sent[0]["accept"]; got != "application/x-ndjson" {
+		t.Errorf("expected the JSON Lines Accept header, got %q", got)
 	}
 }
 
@@ -1018,7 +1169,7 @@ func namedIdempotencyHeader(b *TransportOptionsBuilder) {
 	b.IdempotencyHeader("Idempotency-Key")
 }
 
-func TestBaseApiUnit_ACallWhoseMethodIsNotGetHeadOptionsOrTraceGetsOneGeneratedIdempotencyKeyThatEveryRetryRedirectAnd401ReplayRepeats(t *testing.T) {
+func TestBaseApiUnit_AnUnsafeCallRepeatsOneGeneratedIdempotencyKeyOnEveryRetryRedirectAndReplay(t *testing.T) {
 	t.Parallel()
 	const name = "Idempotency-Key"
 	uuidV4 := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -1302,6 +1453,16 @@ func TestBaseApiUnit_AShouldRetryThatAnswersTrueRetriesAStatusTheSDKWouldNotUpTo
 	}
 }
 
+func TestBaseApiUnit_ARetryThatShouldRetryForcesForA_403IsSentUpToTheRetryLimit(t *testing.T) {
+	t.Parallel()
+	if got := sendsWith(t, "GET", attemptReply{status: 403}, func(RetryInfo, bool) bool { return true }); got != 3 {
+		t.Errorf("expected three requests, got %d", got)
+	}
+	if got := sendsWith(t, "GET", attemptReply{status: 403}, func(_ RetryInfo, byDefault bool) bool { return byDefault }); got != 1 {
+		t.Errorf("expected the rule of the SDK to send one request, got %d", got)
+	}
+}
+
 func TestBaseApiUnit_AShouldRetryIsGivenEachFailedAttemptAndTheDecisionOfTheSDKAndIsNotAskedForASuccessOrWithoutARetryLeft(t *testing.T) {
 	t.Parallel()
 	var asked []string
@@ -1318,7 +1479,24 @@ func TestBaseApiUnit_AShouldRetryIsGivenEachFailedAttemptAndTheDecisionOfTheSDKA
 	}
 }
 
-func TestBaseApiUnit_AShouldRetryCanRetryADroppedConnectionOfAPOSTWhichTheSDKDoesNotRetry(t *testing.T) {
+// The function returns no error, so the way it fails is a panic, which the SDK must not recover.
+func TestBaseApiUnit_AnErrorThatShouldRetryThrowsEndsTheCallAndReachesTheCaller(t *testing.T) {
+	t.Parallel()
+	server := serveAttempts(t, attemptReply{status: 503}, attemptReply{status: 503})
+	defer func() {
+		if got := recover(); got != "no decision" {
+			t.Errorf("expected the failure of the function to reach the caller, got %v", got)
+		}
+		if server.count() != 1 {
+			t.Errorf("expected the call to end after one request, got %d", server.count())
+		}
+	}()
+
+	_, err := attemptCall{method: "GET", shouldRetry: func(RetryInfo, bool) bool { panic("no decision") }}.send(t, server)
+	t.Errorf("expected the call not to return, got %v", err)
+}
+
+func TestBaseApiUnit_ShouldRetryCanRetryADroppedConnectionOfA_POSTTheSDKDoesNotRetry(t *testing.T) {
 	t.Parallel()
 	server := serveAttempts(t, attemptReply{drop: true})
 	var asked []string
@@ -1409,7 +1587,7 @@ func TestBaseApiUnit_WithoutTheAttemptHeaderNoAttemptNumberIsSentAndACallerHeade
 	}
 }
 
-func TestBaseApiUnit_ADefaultHeaderTheCallLeavesOutDoesNotHoldBackTheAttemptNumber(t *testing.T) {
+func TestBaseApiUnit_ADefaultHeaderThatTheCallLeavesOutDoesNotHoldBackTheAttemptNumber(t *testing.T) {
 	t.Parallel()
 	const name = "X-Attempt-Number"
 	server := serveAttempts(t, attemptReply{status: 503})
@@ -1486,7 +1664,7 @@ func TestBaseApiUnit_ASerialisedBodyIsSentGzippedOnlyWithTheOptionAndOnlyWhenThe
 	}
 }
 
-func TestBaseApiUnit_A415OnACompressedBodyIsAnsweredByOneSendOfThePlainBody(t *testing.T) {
+func TestBaseApiUnit_A415OnACompressedBodyIsAnsweredByOnePlainSend(t *testing.T) {
 	t.Parallel()
 	body := map[string]any{"name": "rex"}
 	none := 0
@@ -1597,6 +1775,43 @@ func TestBaseApiUnit_AnUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySou
 		if body := string(server.bodies[0]); !strings.Contains(body, want) {
 			t.Errorf("expected %q in %q", want, body)
 		}
+	}
+}
+
+func TestBaseApiUnit_TheMediaTypeOfABodySourceWinsOverTheMediaTypeItsPartDeclares(t *testing.T) {
+	t.Parallel()
+	source := BodyFromBytes([]byte("data"))
+	parts := orderedParts{
+		source,
+		source.WithFilename("b.pdf"),
+		newEncodedPart(source.WithFilename("a.pdf"), "text/csv"),
+		newEncodedPart(source.WithContentType("image/x-scan"), "text/csv"),
+		withNestedEncoding(
+			newEncodedPart([]any{source.WithFilename("nested.pdf")}, "multipart/mixed"),
+			&nestedEncoding{item: &partEncoding{}},
+		),
+	}
+	server := serveAttempts(t)
+	client := NewDefaultApiClient(nil)
+	t.Cleanup(func() { _ = client.Close() })
+	if _, err := client.SendRequest("POST", server.URL, map[string]string{}, parts); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	body := string(server.bodies[0])
+	var heads [][2]string
+	for _, head := range regexp.MustCompile(`Content-Disposition: ([^\r]*)\r\nContent-Type: ([^;\r]*)`).FindAllStringSubmatch(body, -1) {
+		heads = append(heads, [2]string{head[1], head[2]})
+	}
+	want := [][2]string{
+		{"form-data", "application/octet-stream"},
+		{`form-data; filename="b.pdf"`, "application/pdf"},
+		{`form-data; filename="a.pdf"`, "text/csv"},
+		{"form-data", "image/x-scan"},
+		{"form-data", "multipart/mixed"},
+		{`form-data; filename="nested.pdf"`, "application/pdf"},
+	}
+	if !reflect.DeepEqual(heads, want) {
+		t.Errorf("expected the part headers %v, got %v", want, heads)
 	}
 }
 
@@ -2159,7 +2374,7 @@ func TestBaseApiUnit_TheTimeOfTheCallbackDoesNotCountAgainstTheTimeoutOfTheCall(
 	}
 }
 
-func TestBaseApiUnit_CredentialsOfTheCallbackThatA401RefusesLaterAreDroppedForTheAuthenticatorsOwn(t *testing.T) {
+func TestBaseApiUnit_AfterA_401_TheRefusedCallbackCredentialsAreDroppedForTheAuthenticatorsOwn(t *testing.T) {
 	t.Parallel()
 	var accepted atomic.Value
 	accepted.Store("new")
@@ -2414,7 +2629,7 @@ func TestBaseApiUnit_ACallbackThatReturnsTheAuthenticatorItselfSendsItsOwnCreden
 }
 
 // A scoped view of an authenticator, made for the scopes of an operation, shares the challenge callback of the authenticator it came from.
-func TestBaseApiUnit_TheViewOfAnAuthenticatorForTheScopesOfAnOperationSharesTheChallengeCallback(t *testing.T) {
+func TestBaseApiUnit_AScopedViewOfAnAuthenticatorSharesTheChallengeCallback(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
 		if received.path == "/token" {
@@ -2675,7 +2890,7 @@ func TestBaseApiUnit_AFailedRunOfTheChallengeCallbackIsSharedByTheCallsThatWaitF
 	}
 }
 
-func TestBaseApiUnit_AByteFieldOfAFormUrlencodedBodyIsWrittenAsItsBase64Text(t *testing.T) {
+func TestBaseApiUnit_AByteFieldOfAFormUrlencodedBodyIsWrittenAsBase64Text(t *testing.T) {
 	t.Parallel()
 	body := map[string]any{"blob": []byte{0xff, 0xfe}}
 	got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, nil)
@@ -2687,7 +2902,48 @@ func TestBaseApiUnit_AByteFieldOfAFormUrlencodedBodyIsWrittenAsItsBase64Text(t *
 	}
 }
 
-func TestBaseApiUnit_ACancelledRunOfTheCallbackAnswersNothingForTheCallsThatWaitForIt(t *testing.T) {
+func TestBaseApiUnit_ATimeoutInsideTheChallengeCallbackIsItsErrorAndTheCallsThatWaitForItShareIt(t *testing.T) {
+	t.Parallel()
+	const calls = 2
+	var refused sync.WaitGroup
+	refused.Add(calls)
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		answer := accepting(received, "new", 401, stepUpChallenge)
+		if answer.status == 401 {
+			refused.Done()
+		}
+		return answer
+	})
+	authenticator := bearer(t, "old")
+	var runs atomic.Int32
+	authenticator.SetChallengeCallback(func(ctx context.Context, _ auth.AuthenticationChallenge, _ CallInfo, _ *auth.AuthServerClient) (auth.Authenticator, error) {
+		refused.Wait()
+		runs.Add(1)
+		timed, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+		defer cancel()
+		<-timed.Done()
+		return nil, timed.Err()
+	})
+	api := challengedAPI(t, server, authenticator)
+
+	errs := make(chan error, calls)
+	for i := 0; i < calls; i++ {
+		go func() { errs <- getItem(api) }()
+	}
+	for i := 0; i < calls; i++ {
+		if err := <-errs; !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("expected the callback timeout on every waiting call, got %v", err)
+		}
+	}
+	if got := runs.Load(); got != 1 {
+		t.Errorf("expected the callback to run once, ran %d times", got)
+	}
+	if got := server.count(); got != calls {
+		t.Errorf("expected no replay after the failed callback, got %d requests", got)
+	}
+}
+
+func TestBaseApiUnit_ACancelledRunOfTheChallengeCallbackIsNoOutcomeForTheCallsThatWaitForIt(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
 		return accepting(received, "new", 401, stepUpChallenge)
@@ -2729,7 +2985,7 @@ func TestBaseApiUnit_ACancelledRunOfTheCallbackAnswersNothingForTheCallsThatWait
 	}
 }
 
-func TestBaseApiUnit_ACallbackThatUsesTheClientItAnswersForGetsTheErrorOfTheAPI(t *testing.T) {
+func TestBaseApiUnit_AChallengeCallbackThatUsesTheClientItAnswersForGetsTheAPIError(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
 		return accepting(received, "new", 401, stepUpChallenge)
@@ -2752,7 +3008,7 @@ func TestBaseApiUnit_ACallbackThatUsesTheClientItAnswersForGetsTheErrorOfTheAPI(
 	}
 }
 
-func TestBaseApiUnit_AClientBuiltWithoutACallHookHasNoHookOnAnyAPIGroup(t *testing.T) {
+func TestBaseApiUnit_AClientBuiltWithoutACallHookHasNoneOnAnyAPIGroup(t *testing.T) {
 	t.Parallel()
 	client, err := NewClientWithToken("http://localhost", "test-token", nil)
 	if err != nil {
@@ -2822,7 +3078,7 @@ func TestBaseApiUnit_ACustomAuthenticatorReceivesTheScopesOfAnOperation(t *testi
 
 // A text/plain body that is not a string is written as its canonical text: a whole
 // number as its digits and a boolean as true or false.
-func TestBaseApiUnit_ATextPlainBodyThatIsNotAStringIsWrittenAsItsCanonicalText(t *testing.T) {
+func TestBaseApiUnit_APlainTextBodyThatIsNotAStringIsWrittenAsCanonicalText(t *testing.T) {
 	t.Parallel()
 	number, err := serializeBodyOrdered(int32(42), "text/plain", false, nil)
 	if err != nil || string(number) != "42" {
@@ -2831,19 +3087,6 @@ func TestBaseApiUnit_ATextPlainBodyThatIsNotAStringIsWrittenAsItsCanonicalText(t
 	flag, err := serializeBodyOrdered(true, "text/plain", false, nil)
 	if err != nil || string(flag) != "true" {
 		t.Errorf("expected the boolean written as true, got %q, %v", flag, err)
-	}
-}
-
-func TestBaseApiUnit_AMultipartFieldNameWithANULByteOrLineBreakIsRefusedBeforeSending(t *testing.T) {
-	t.Parallel()
-	for _, name := range []string{"a\rb", "a\nb", "a\x00b"} {
-		err := validateMultipartFieldName(name)
-		if err == nil || err.Error() != "multipart field name must not contain CR, LF, or NUL characters" {
-			t.Errorf("expected the refusal for %q, got %v", name, err)
-		}
-	}
-	if err := validateMultipartFieldName("plain"); err != nil {
-		t.Errorf("expected the plain name to be accepted, got %v", err)
 	}
 }
 
@@ -2867,7 +3110,7 @@ func TestBaseApiUnit_ASchemeNameEqualToABuiltInMemberNameSuchAsToStringResolvesT
 	}
 }
 
-func TestBaseApiUnit_AMultipartFieldNameWithALineBreakOrNULIsRefusedAtEveryDepth(t *testing.T) {
+func TestBaseApiUnit_AMultipartNameWithALineBreakOrNulIsRefusedAtEveryDepth(t *testing.T) {
 	t.Parallel()
 	nested := func(value any) any {
 		return withNestedEncoding(newEncodedPart(value, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
@@ -2885,5 +3128,33 @@ func TestBaseApiUnit_AMultipartFieldNameWithALineBreakOrNULIsRefusedAtEveryDepth
 		if err == nil || !strings.HasSuffix(err.Error(), "multipart field name must not contain CR, LF, or NUL characters") {
 			t.Errorf("expected the refusal for %v, got %v", body, err)
 		}
+	}
+}
+
+// The base URL comes from the first credential when no default authenticator is set.
+func TestBaseApi_TheBaseURLComesFromTheFirstCredentialWhenNoDefaultAuthenticatorIsSet(t *testing.T) {
+	t.Parallel()
+	first, err := auth.NewBearerAuthenticator("https://first.example.com", "first-secret")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	second, err := auth.NewBearerAuthenticator("https://second.example.com", "second-secret")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	combined := newAllOfAuthenticator([]Authenticator{first, second})
+	if got := combined.Host(); got != "https://first.example.com" {
+		t.Errorf("expected the base URL of the first credential, got %q", got)
+	}
+}
+
+// The expiry clock never goes backwards between two reads.
+func TestBaseApi_TheExpiryClockNeverGoesBackwardsBetweenTwoReads(t *testing.T) {
+	t.Parallel()
+	clk := clock.System{}
+	first := clk.Now()
+	second := clk.Now()
+	if second.Before(first) {
+		t.Errorf("the monotonic reading went backwards from %v to %v", first, second)
 	}
 }

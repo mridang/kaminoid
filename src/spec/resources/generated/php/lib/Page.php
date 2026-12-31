@@ -27,7 +27,7 @@ namespace PetstoreClient;
  * @category Class
  * @package  PetstoreClient
  */
-final class Page
+final class Page implements \Stringable
 {
     /**
      * @param list<T>      $items      the items of this page, in order
@@ -41,5 +41,22 @@ final class Page
         public readonly mixed $nextCursor,
         public readonly ApiResult $result,
     ) {
+    }
+
+    /**
+     * The number of items and the status, never an item, the cursor or the body, which can hold
+     * personal data.
+     */
+    public function __toString(): string
+    {
+        return sprintf('Page(items=%d, statusCode=%d)', count($this->items), $this->result->statusCode);
+    }
+
+    /**
+     * @return array<string, int> what a dump of the page shows: the same summary as its text form
+     */
+    public function __debugInfo(): array
+    {
+        return ['items' => count($this->items), 'statusCode' => $this->result->statusCode];
     }
 }

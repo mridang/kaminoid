@@ -19,6 +19,13 @@ test('an API result exposes the deserialized model as its data', function (): vo
     expect($result->headers->getFirstHeader('Location'))->toBe('/resources/7');
 });
 
+test('a result built without headers has an empty header collection', function (): void {
+    $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders());
+
+    expect($result->headers)->toEqual(new ResponseHeaders([]));
+    expect($result->headers->lines())->toBe([]);
+});
+
 test('the headers of an API result are a read only copy taken when the result is built', function (): void {
     $source = ['X-Request-Id' => 'abc'];
     $result = new ApiResult(statusCode: 200, data: null, rawBody: '', headers: new ResponseHeaders($source));
@@ -77,14 +84,14 @@ test('building a result leaves the caller\'s own header map unchanged', function
     expect($result->headers->lines())->toBe(['content-type' => ['application/json']]);
 });
 
-test('the response headers give the first value of a header in any letter case', function (): void {
+test('the response headers give the first value of a header whatever the letter case of its name', function (): void {
     $headers = new ResponseHeaders(['X-Trace' => ['first', 'second']]);
 
     expect($headers->getFirstHeader('x-trace'))->toBe('first');
     expect($headers->getFirstHeader('X-TRACE'))->toBe('first');
 });
 
-test('the response headers list their names lower cased in the order they arrived', function (): void {
+test('the response headers list their names in lower case', function (): void {
     $headers = new ResponseHeaders(['X-Request-Id' => 'abc', 'Content-Type' => 'application/json']);
 
     expect(array_keys($headers->lines()))->toBe(['x-request-id', 'content-type']);

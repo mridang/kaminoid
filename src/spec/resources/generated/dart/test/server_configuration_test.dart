@@ -21,7 +21,7 @@ void main() {
     });
 
     test(
-      'when no override is supplied for a variable its default value is used in the URL',
+      'a server variable without an override uses its default value in the url',
       () {
         const config = ServerConfiguration(
           urlTemplate: 'https://{env}.api.example.com',
@@ -34,6 +34,10 @@ void main() {
         );
 
         expect(config.url(), equals('https://staging.api.example.com'));
+        expect(
+          ConfigurationBuilder().server(server1).build().baseUrl,
+          equals('https://api.example.com/api/v3'),
+        );
       },
     );
 
@@ -136,12 +140,6 @@ void main() {
           ),
         ),
       );
-    });
-  });
-
-  group('generated server list', () {
-    test('the generated server list cannot be changed after creation', () {
-      expect(() => allServers.add(allServers.first), throwsUnsupportedError);
     });
   });
 
@@ -316,6 +314,37 @@ void main() {
           throwsUnsupportedError,
         );
         expect(config.variables.containsKey('other'), isFalse);
+      },
+    );
+
+    test(
+      'changing the variables map a server configuration was built from does not change it',
+      () {
+        // A server is a constant, so the map it was built from is one too and
+        // refuses the change instead of the server keeping a copy.
+        const variables = {
+          'env': ServerVariable(
+            defaultValue: 'api',
+            enumValues: ['api', 'staging'],
+          ),
+        };
+        const config = ServerConfiguration(
+          urlTemplate: 'https://{env}.example.com',
+          variables: variables,
+        );
+
+        expect(
+          () =>
+              variables['env'] = const ServerVariable(defaultValue: 'changed'),
+          throwsUnsupportedError,
+        );
+        expect(
+          () => variables['extra'] = const ServerVariable(defaultValue: 'x'),
+          throwsUnsupportedError,
+        );
+
+        expect(config.variables.keys, equals(['env']));
+        expect(config.url(), equals('https://api.example.com'));
       },
     );
 

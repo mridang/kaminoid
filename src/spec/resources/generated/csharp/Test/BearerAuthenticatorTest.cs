@@ -56,8 +56,10 @@ public class BearerAuthenticatorTest
         Assert.Equal("Bearer xyz", headers["Authorization"]);
     }
 
-    [Fact(DisplayName = "rejects crlf and non ascii characters that rfc 7230 forbids")]
-    public void RejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids()
+    [Fact(
+        DisplayName = "a bearer token with crlf or non ascii characters is rejected as rfc 7230 forbids them"
+    )]
+    public void ABearerTokenWithCrlfOrNonAsciiCharactersIsRejectedAsRfc7230ForbidsThem()
     {
         foreach (
             var token in new[]
@@ -291,17 +293,6 @@ public class BearerAuthenticatorTest
         Assert.DoesNotContain("secret-value", ex.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a synchronous token provider also serves the synchronous header getter")]
-    public void ASynchronousTokenProviderAlsoServesTheSynchronousHeaderGetter()
-    {
-        var auth = new BearerAuthenticator(
-            "https://api.example.com",
-            _ => global::System.Threading.Tasks.Task.FromResult("sync")
-        );
-
-        Assert.Equal("Bearer sync", auth.GetAuthHeaders()["Authorization"]);
-    }
-
     [Fact(DisplayName = "a provider result is validated like a fixed token")]
     public async global::System.Threading.Tasks.Task AProviderResultIsValidatedLikeAFixedToken()
     {
@@ -312,6 +303,15 @@ public class BearerAuthenticatorTest
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken)
+        );
+
+        var blankAuth = new BearerAuthenticator(
+            "https://api.example.com",
+            _ => global::System.Threading.Tasks.Task.FromResult("   ")
+        );
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() =>
+            blankAuth.GetAuthHeadersAsync(TestContext.Current.CancellationToken)
         );
     }
 
@@ -357,23 +357,8 @@ public class BearerAuthenticatorTest
         Assert.Equal("Bearer xyz", headers["Authorization"]);
     }
 
-    [Fact(
-        DisplayName = "a whitespace only token from a token provider is rejected when the request is made"
-    )]
-    public async global::System.Threading.Tasks.Task AWhitespaceOnlyTokenFromATokenProviderIsRejectedWhenTheRequestIsMade()
-    {
-        var auth = new BearerAuthenticator(
-            "https://api.example.com",
-            _ => global::System.Threading.Tasks.Task.FromResult("   ")
-        );
-
-        await Assert.ThrowsAnyAsync<ArgumentException>(() =>
-            auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken)
-        );
-    }
-
-    [Fact(DisplayName = "a client built without a token reads it from the environment")]
-    public void AClientBuiltWithoutATokenReadsItFromTheEnvironment()
+    [Fact(DisplayName = "a bearer authenticator refuses a null token provider")]
+    public void ABearerAuthenticatorRefusesANullTokenProvider()
     {
         Assert.Throws<ArgumentNullException>(() =>
             new BearerAuthenticator(
@@ -408,6 +393,11 @@ public class BearerAuthenticatorTest
         var headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("Bearer live", headers["Authorization"]);
+        var synchronous = new BearerAuthenticator(
+            "https://api.example.com",
+            _ => global::System.Threading.Tasks.Task.FromResult("sync")
+        );
+        Assert.Equal("Bearer sync", synchronous.GetAuthHeaders()["Authorization"]);
     }
 
     [Fact(

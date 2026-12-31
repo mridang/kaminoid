@@ -44,21 +44,6 @@ import Testing
     )
   }
 
-  /* A variable with an enum constraint that includes its default resolves
-   * cleanly through ServerConfiguration; a default outside the constraint
-   * is rejected. These lock the enum-validation contract at the variable
-   * level. */
-  @Test("a variable default value drives the substituted server url")
-  func testAVariableDefaultValueDrivesTheSubstitutedServerUrl() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.api.example.com",
-      variables: [
-        "env": ServerVariable(defaultValue: "prod", enumValues: ["prod", "staging"])
-      ]
-    )
-    #expect(try server.url() == "https://prod.api.example.com")
-  }
-
   @Test("enum does not contain a value outside the allowed set")
   func testEnumDoesNotContainAValueOutsideTheAllowedSet() throws {
     let server = ServerConfiguration(

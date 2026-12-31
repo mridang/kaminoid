@@ -137,6 +137,19 @@ describe("chain", () => {
     expect(typeof hook.start).toBe("function");
   });
 
+  test("a call hook chain refuses a null hook list", () => {
+    /* The hooks are a rest parameter, so a null list can only arrive as a spread: the spread itself refuses it. */
+    expect(() => chain(...(null as unknown as CallHook[]))).toThrow(TypeError);
+  });
+
+  test("a call hook chain returns no observer when no hook returns one", () => {
+    const log: string[] = [];
+    const hook = chain({ start: () => void log.push("start a") });
+
+    expect(hook.start(info, {})).toBeUndefined();
+    expect(log).toEqual(["start a"]);
+  });
+
   test("a chain of no hooks does nothing", () => {
     const headers: Record<string, string> = { Accept: "application/json" };
     const observer = chain().start(info, headers);

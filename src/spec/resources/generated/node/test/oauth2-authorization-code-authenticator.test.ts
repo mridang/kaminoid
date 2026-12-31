@@ -220,13 +220,13 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
       expect(s256(verifier!)).toBe(second);
     });
 
-    test("the PKCES 256 challenge matches the RFC 7636 appendix b value", () => {
+    test("the pkce s256 challenge matches the rfc 7636 appendix b value", () => {
       expect(pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe(
         "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
       );
     });
 
-    test("a PKCE code verifier is sent only with the first code exchange and never with a refresh", async () => {
+    test("a pkce code verifier is sent only on first code exchange, never on refresh", async () => {
       mockClient.queued = [
         {
           status: 200,
@@ -369,16 +369,11 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
   test("exchanging an empty authorization code is refused", async () => {
     await expect(authenticator.exchangeCode("")).rejects.toThrow(TypeError);
     await expect(authenticator.exchangeCode("   ")).rejects.toThrow(TypeError);
-    expect(mockClient.lastMethod).toBe("");
-  });
-
-  test("an empty authorization code is refused with the canonical message", async () => {
     // oauth-exchangecode-no-empty-code-guard: an empty code can only fail
-    // at the token endpoint, so reject it up front.
+    // at the token endpoint, so reject it up front with the canonical message.
     await expect(authenticator.exchangeCode("")).rejects.toThrow(
       new TypeError("Authorization code must not be empty"),
     );
-    // No token request should have been issued for the invalid code.
     expect(mockClient.lastMethod).toBe("");
   });
 
@@ -714,6 +709,34 @@ describe("OAuth2AuthorizationCodeAuthenticator configured urls", () => {
 });
 
 describe("OAuth2AuthorizationCodeAuthenticator saved tokens", () => {
+  test("shared authenticator state is safe under concurrent use", async () => {
+    const auth = new OAuth2AuthorizationCodeAuthenticator(
+      "https://api.example.com",
+      "my-client-id",
+      "my-client-secret",
+      "https://auth.example.com/authorize",
+      "https://auth.example.com/token",
+      "https://myapp.example.com/callback",
+      ["read"],
+    );
+    const client = new MockApiClient();
+    client.responseBody =
+      '{"access_token":"t","refresh_token":"ref2","expires_in":3600}';
+    auth.setApiClient(client);
+    auth.restoreToken({
+      accessToken: new SecretString(""),
+      refreshToken: new SecretString("ref1"),
+    });
+
+    const headers = await Promise.all(
+      Array.from({ length: 50 }, () => auth.getAuthHeadersAsync()),
+    );
+
+    expect(headers.map((header) => header["Authorization"])).toEqual(
+      Array(50).fill("Bearer t"),
+    );
+  });
+
   test("a restored token authenticates without an exchange and a revoked one needs a new exchange", async () => {
     const auth = new OAuth2AuthorizationCodeAuthenticator(
       "https://api.example.com",

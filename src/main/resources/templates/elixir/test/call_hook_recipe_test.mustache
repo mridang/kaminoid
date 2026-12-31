@@ -217,7 +217,7 @@ defmodule {{moduleName}}.CallHookRecipeTest do
     assert span.kind == :client
   end
 
-  test "a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset" do
+  test "a 2xx response sets method url server and status attributes with span status unset" do
     assert {:ok, _} = call(ok_client(), template("t002"), [], [], [{"a", "1"}])
 
     span = next_span()
@@ -232,7 +232,7 @@ defmodule {{moduleName}}.CallHookRecipeTest do
     assert span.status in [:undefined, nil]
   end
 
-  test "a 4xx or 5xx response sets the error type to the status code and marks the span as an error" do
+  test "a 4xx or 5xx status becomes the error type and marks the span failed" do
     for status <- [404, 500] do
       assert {:error, _} = call(ok_client(status), template("t003"), [max_retries: 0])
 
@@ -393,15 +393,6 @@ defmodule {{moduleName}}.CallHookRecipeTest do
     assert metrics_named(:"http.client.request.count", template("t011b")) == []
   end
 
-  test "the trace headers are written by the propagator the application configured" do
-    client = ok_client()
-
-    assert {:ok, _} = call(client, template("t006p"), [], propagator: MarkerPropagator)
-
-    [{_url, headers}] = AnsweringApiClient.requests(client)
-    assert headers["x-marker"] == hex_span_id(next_span().span_id)
-  end
-
   test "the duration histogram records the outcome duration in seconds" do
     assert {:ok, _} = call(ok_client(), template("t_clock_s"))
 
@@ -411,7 +402,7 @@ defmodule {{moduleName}}.CallHookRecipeTest do
     assert point.unit == :s
   end
 
-  test "a propagator handed to the adapter writes the trace headers instead of the global one" do
+  test "a propagator handed to the adapter writes trace headers instead of the global one" do
     client = ok_client()
 
     assert {:ok, _} = call(client, template("t015"), [], propagator: MarkerPropagator)

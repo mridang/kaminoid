@@ -23,6 +23,18 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
       end
     end
 
+    test "a credential given as a secret is sent plain and never printed" do
+      auth =
+        BasicAuthenticator.new(
+          "https://api.example.com",
+          "alice",
+          PetstoreClient.SecretString.new("s3cret")
+        )
+
+      assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic YWxpY2U6czNjcmV0"
+      refute inspect(auth) =~ "s3cret"
+    end
+
     test "the Basic and Bearer scheme authenticators send the same header as their base authenticators" do
       basic = BasicAuthenticator.new("https://api.example.com", "alice", "s3cret")
 
@@ -255,6 +267,37 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
       refute inspect(auth) =~ "super-secret-key"
       assert inspect(auth) =~ ~s(key_param_name: "X-Api-Key")
       assert inspect(auth) =~ "location: :header"
+    end
+
+    test "a generic authenticator without credentials ignores the environment variables of the security schemes and fails" do
+      # A generic authenticator reads its own variables only, never those of a security scheme.
+      scheme_variables = %{
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME" => "alice",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD" => "env-secret",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" => "from-environment"
+      }
+
+      own = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
+      ]
+
+      saved =
+        Map.new(own ++ Map.keys(scheme_variables), fn name -> {name, System.get_env(name)} end)
+
+      on_exit(fn -> System.put_env(saved) end)
+
+      Enum.each(own, &System.delete_env/1)
+      System.put_env(scheme_variables)
+
+      assert_raise ArgumentError,
+                   "Missing the credential 'username': pass it, or set the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME",
+                   fn -> BasicAuthenticator.new("https://api.example.com", nil, nil) end
+
+      assert_raise ArgumentError,
+                   "Missing the credential 'token': pass it, or set the environment variable SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN",
+                   fn -> BearerAuthenticator.new("https://api.example.com", nil) end
     end
 
     test "each credential field takes its passed value or else its own environment variable" do

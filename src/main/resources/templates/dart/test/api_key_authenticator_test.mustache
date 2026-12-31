@@ -31,7 +31,7 @@ void main() {
       expect(explicit.queryParams(), equals({'api_key': 'explicit'}));
     });
 
-    test('an explicit API key wins over the environment variable and a key provider can supply the key', () {
+    test('an explicit API key wins over the environment and a provider supplies the key', () {
       final environment = {ApiKeyAuthenticator.defaultEnvironmentVariable: 'from-environment'};
       ApiKeyAuthenticator build({String? apiKey, String Function()? apiKeyProvider}) => ApiKeyAuthenticator(
             host: 'https://api.example.com',
@@ -76,6 +76,18 @@ void main() {
       expect(auth.authHeaders(), equals({'X-Api-Key': 'abc123'}));
       expect(auth.queryParams(), isEmpty);
       expect(auth.cookieParams(), isEmpty);
+    });
+
+    test('a credential given as a secret is sent plain and never printed', () {
+      final auth = ApiKeyAuthenticator(
+        host: 'https://api.example.com',
+        keyParamName: 'X-API-Key',
+        apiKeySecret: const {{secretTypeName}}('abc123'),
+        location: ApiKeyLocation.header,
+      );
+
+      expect(auth.authHeaders()['X-API-Key'], equals('abc123'));
+      expect(auth.toString(), isNot(contains('abc123')));
     });
 
     test('supplying both an API key and an API key provider is refused', () {
@@ -393,6 +405,11 @@ void main() {
 
         expect(placed, equals(1));
       }
+
+      final query = builders['ApiKeyQueryAuthenticator']!('k1');
+      expect(query.queryParams(), equals({'api_key': 'k1'}));
+      expect(query.authHeaders(), isEmpty);
+      expect(query.cookieParams(), isEmpty);
     });
 
     test('an API key sender puts its key in the fixed header name and value exactly on the wire', () {
@@ -413,14 +430,6 @@ void main() {
 
     test('an empty query API key is refused at construction', () {
       expect(() => builders['ApiKeyQueryAuthenticator']!(''), throwsArgumentError);
-    });
-
-    test('generated scheme wrappers emit their key at their declared location only', () {
-      final auth = builders['ApiKeyQueryAuthenticator']!('k1');
-
-      expect(auth.queryParams(), equals({'api_key': 'k1'}));
-      expect(auth.authHeaders(), isEmpty);
-      expect(auth.cookieParams(), isEmpty);
     });
 
     test('the session cookie authenticator sends the SESSION ID cookie with exact name and value', () {

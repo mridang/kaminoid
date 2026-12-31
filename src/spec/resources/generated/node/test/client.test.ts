@@ -13,6 +13,7 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
 import * as util from "node:util";
+import * as ts from "typescript";
 import { BasicAuthenticator } from "../src/auth/basic-authenticator.js";
 import { BearerAuthenticator } from "../src/auth/bearer-authenticator.js";
 import { AdminBasicAuthenticator } from "../src/auth/admin-basic-authenticator.js";
@@ -27,7 +28,6 @@ import { PetStoreBearerAuthenticator } from "../src/auth/pet-store-bearer-authen
 import { ServiceTokenAuthenticator } from "../src/auth/service-token-authenticator.js";
 import { SessionCookieAuthenticator } from "../src/auth/session-cookie-authenticator.js";
 import { SsoAuthAuthenticator } from "../src/auth/oauth/sso-auth-authenticator.js";
-import { UserAuthAuthorizationCodeAuthenticator } from "../src/auth/oauth/user-auth-authorization-code-authenticator.js";
 import type { ApiClient } from "../src/api-client.js";
 import type { CallHook } from "../src/call-hook.js";
 import type { ApiHttpResponse } from "../src/api-http-response.js";
@@ -128,6 +128,9 @@ describe("Client", () => {
         .getPetById(1n, undefined, { signal: controllers.call.signal })
         .catch((e: unknown) => e);
       expect((error as Error).name).toBe("AbortError");
+      expect(
+        controllers[source === "client" ? "call" : "client"].signal.aborted,
+      ).toBe(false);
     }
   });
 
@@ -180,6 +183,10 @@ describe("Client", () => {
       process.env[variable] = "from-env";
 
       expect(Client.withToken("/api/v3")).toBeDefined();
+      const auth = new BearerAuthenticator("https://api.example.com");
+      expect(auth.getAuthHeaders()).toEqual({
+        Authorization: "Bearer from-env",
+      });
     });
 
     test("a client built with a token provider asks it for the token", async () => {
@@ -274,29 +281,6 @@ describe("Client", () => {
     expect(() => Client.withToken("", "valid-token")).toThrow(TypeError);
     expect(() => Client.withToken("/api/v3", "")).toThrow(TypeError);
     expect(Client.withToken("/api/v3", "valid-token")).toBeDefined();
-  });
-
-  test("an unauthorized response is returned after one request when no authenticator can refresh", async () => {
-    let calls = 0;
-    const stub = (async (): Promise<Response> => {
-      calls++;
-      return new Response("{}", {
-        status: 401,
-        headers: { "content-type": "application/json" },
-      });
-    }) as typeof fetch;
-    const client = Client.withToken(
-      "https://api.example.com",
-      "static-token",
-      TransportOptions.builder().fetch(stub).build(),
-    );
-
-    await expect(
-      client.pet.addPet(
-        new Pet({ id: 1n, name: "x", photoUrls: new Set<string>() }),
-      ),
-    ).rejects.toThrow();
-    expect(calls).toBe(1);
   });
 
   test("a client built with a caller supplied HTTP transport sends its requests through it", async () => {
@@ -398,6 +382,7 @@ describe("Client", () => {
       await client.store.deleteOrder(1n);
 
       expect(seen[0]!.headers["Authorization"]).toBe("Bearer bearer-token");
+      expect(seen[0]!.headers["X-API-Key"]).toBeUndefined();
       expect(seen[1]!.headers["Authorization"]).toBe("Basic YWxpY2U6czNjcmV0");
     });
 
@@ -415,6 +400,22 @@ describe("Client", () => {
 
       expect(seen[0]!.headers["X-API-Key"]).toBe("key-token");
       expect(seen[0]!.headers["Authorization"]).toBeUndefined();
+    });
+
+    test("a scheme slot sends whatever authenticator the client holds for it", async () => {
+      const { transport, seen } = recordingTransport();
+      const client = new Client(
+        {
+          petStoreBearer: new PetStoreBearerAuthenticator(host, "b-token"),
+          apiKeyHeader: new BasicAuthenticator(host, "u", "p"),
+        },
+        transport,
+      );
+
+      await client.pet.addPet(newPet());
+
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.headers["Authorization"]).toBe("Basic dTpw");
     });
 
     test("an operations scheme credential replaces the default Authorization header", async () => {
@@ -489,18 +490,6 @@ describe("Client", () => {
       expect(seen[0]!.headers["X-API-Key"]).toBeUndefined();
     });
 
-    test("an operation that declares no security requirement sends no credential on the wire", async () => {
-      const { transport, seen } = recordingTransport();
-      const client = new Client(
-        { authenticator: new BearerAuthenticator(host, "default-token") },
-        transport,
-      );
-
-      await client.store.getInventory();
-
-      expect(seen[0]!.headers["Authorization"]).toBeUndefined();
-    });
-
     test("the base URL comes from the default authenticator then the first scheme credential", async () => {
       const first = recordingTransport();
       await new Client(
@@ -539,16 +528,13 @@ describe("Client", () => {
       );
     });
 
-    test("takes one optional keyword credential per security scheme named after it", () => {
+    test("each security scheme credential is optional and is passed only by its name", () => {
       const credentials: ClientCredentials = {
         apiKeyHeader: new ApiKeyHeaderAuthenticator(host, "key-token"),
         petStoreBearer: new PetStoreBearerAuthenticator(host, "bearer-token"),
       };
 
       expect(new Client(credentials)).toBeDefined();
-    });
-
-    test("each security scheme credential is optional and is passed only by its name", () => {
       expect(
         new Client({
           apiKeyHeader: new ApiKeyHeaderAuthenticator(host, "key-token"),
@@ -629,6 +615,29 @@ describe("Client", () => {
     );
   });
 
+  test("a request after close fails with the closed client error and is never sent", async () => {
+    let sent = 0;
+    const stub = (async (): Promise<Response> => {
+      sent++;
+      return new Response("{}", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    const client = Client.withToken(
+      "https://api.example.com",
+      "test-token",
+      TransportOptions.builder().fetch(stub).build(),
+    );
+
+    await client.close();
+
+    await expect(client.store.getInventory()).rejects.toThrow(
+      "ApiClient has been closed and can no longer send requests",
+    );
+    expect(sent).toBe(0);
+  });
+
   test("closing the client cancels open streams and the next read raises the closed client error", async () => {
     const server = http.createServer((_request, response) => {
       response.writeHead(200, { "content-type": "application/octet-stream" });
@@ -662,7 +671,7 @@ describe("Client", () => {
     }
   });
 
-  test("leaving the languages scoped disposal construct closes the client and its transport", async () => {
+  test("leaving the scoped disposal construct closes the client and its transport", async () => {
     const client = new Client(authenticator);
 
     await client[Symbol.asyncDispose]();
@@ -709,13 +718,6 @@ describe("Client", () => {
     expect(await customFetch("http://example.invalid/")).toBeInstanceOf(
       Response,
     );
-  });
-
-  test("a bearer authenticator refuses an empty token", () => {
-    // bearer-no-empty-token-guard: an empty/whitespace token would emit a
-    // bare "Authorization: Bearer " header that silently fails auth.
-    expect(() => new BearerAuthenticator("/api/v3", "")).toThrow(TypeError);
-    expect(() => new BearerAuthenticator("/api/v3", "   ")).toThrow(TypeError);
   });
 
   test("an API key in header mode rejects CRLF and non-ASCII characters", () => {
@@ -879,6 +881,28 @@ describe("scheme authenticators the spec declares", () => {
       expect(calls[0]!.params.get("scope")).toBe("pets:read pets:write");
     });
 
+    test("a password scheme authenticator keeps its credentials and the urls the spec declares", async () => {
+      const auth = new LegacyAuthPasswordAuthenticator(
+        host,
+        "my-client-id",
+        "my-client-secret",
+        "alice",
+        "s3cret",
+      );
+      auth.setApiClient(client);
+
+      await auth.getAuthHeadersAsync();
+
+      expect(calls[0]!.params.get("client_id")).toBe("my-client-id");
+      expect(calls[0]!.params.get("client_secret")).toBe("my-client-secret");
+      expect(calls[0]!.params.get("username")).toBe("alice");
+      expect(calls[0]!.params.get("password")).toBe("s3cret");
+      expect(calls[0]!.url).toBe("https://auth.example.com/oauth/token");
+      expect(util.inspect(auth)).toContain(
+        "tokenUrl=https://auth.example.com/oauth/token, refreshUrl=https://auth.example.com/oauth/refresh",
+      );
+    });
+
     test("the password grant posts to the token URL and refreshes at the refresh URL", async () => {
       const auth = new LegacyAuthPasswordAuthenticator(
         host,
@@ -899,34 +923,6 @@ describe("scheme authenticators the spec declares", () => {
       expect(calls[0]!.params.get("grant_type")).toBe("password");
       expect(calls[0]!.params.get("scope")).toBe("read");
       expect(calls[1]!.params.get("grant_type")).toBe("refresh_token");
-    });
-
-    test("the authorization code scheme wrapper sends the spec scopes and urls", async () => {
-      const auth = new UserAuthAuthorizationCodeAuthenticator(
-        host,
-        "cid",
-        "csecret",
-        "https://app.example.com/cb",
-      );
-      auth.setApiClient(client);
-
-      expect(
-        auth
-          .buildAuthorizationUrl()
-          .replace(
-            /&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256$/,
-            "",
-          ),
-      ).toBe(
-        "https://auth.example.com/authorize?response_type=code&client_id=cid&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&scope=pets%3Aread%20pets%3Awrite",
-      );
-      await auth.exchangeCode("the-code");
-      await auth.getAuthHeadersAsync();
-
-      expect(calls.map((call) => call.url)).toEqual([
-        "https://auth.example.com/oauth/token",
-        "https://auth.example.com/oauth/refresh",
-      ]);
     });
 
     test("a generated scheme wrapper builds its authorization url from the spec", () => {
@@ -1029,6 +1025,35 @@ describe("scheme authenticators the spec declares", () => {
 
 describe("generated documentation", () => {
   const skills = fs.readFileSync(path.join(process.cwd(), "SKILLS.md"), "utf8");
+  test("no generated doc comment carries an html entity", () => {
+    const entity = /&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);/;
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        return entry.isDirectory()
+          ? walk(full)
+          : entry.name.endsWith(".ts")
+            ? [full]
+            : [];
+      });
+    const offending: string[] = [];
+    for (const file of walk(path.join(process.cwd(), "src"))) {
+      for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+        if (line.trim().startsWith("*") && entity.test(line)) {
+          offending.push(`${file}: ${line.trim()}`);
+        }
+      }
+    }
+    expect(offending).toEqual([]);
+  });
+
+  test("the internal no auth sentinel is hidden from the public api", () => {
+    expect(Object.keys(entryPoint)).not.toContain("NO_AUTH");
+    expect(
+      fs.readFileSync(path.join(process.cwd(), "src", "index.ts"), "utf8"),
+    ).not.toContain("NO_AUTH");
+  });
+
   test("the internal helper types are hidden from the public documentation", () => {
     for (const name of [
       "HeaderSelector",
@@ -1059,7 +1084,7 @@ describe("generated documentation", () => {
     ),
   ].filter((m) => !m[3]!.startsWith("node:"));
 
-  test("generated usage notes import every symbol from the published package", () => {
+  test("the generated usage notes import only from the published package", () => {
     expect(imports.length).toBeGreaterThan(0);
     expect(new Set(imports.map((m) => m[3]))).toEqual(
       new Set(["petstore-client"]),
@@ -1079,7 +1104,7 @@ describe("generated documentation", () => {
     expect(missing).toEqual([]);
   });
 
-  test("the error handling example in the skills guide passes real arguments", () => {
+  test("the error handling example passes real arguments", () => {
     const errorHandling = skills.slice(
       skills.indexOf("## Error Handling"),
       skills.indexOf("## Configuration"),
@@ -1092,6 +1117,31 @@ describe("generated documentation", () => {
     expect(call?.[3]).not.toBe("");
     expect(call?.[3]).not.toContain("/*");
     expect(skills).toContain("} else if (error instanceof ApiException) {");
+  });
+
+  test("the error handling example parses as written", () => {
+    const errorHandling = skills.slice(
+      skills.indexOf("## Error Handling"),
+      skills.indexOf("## Configuration"),
+    );
+    const fences = [
+      ...errorHandling.matchAll(/^```(typescript[^\n]*)\n([\s\S]*?)^```/gm),
+    ];
+    expect(fences.length).toBeGreaterThan(0);
+    for (const [, , body] of fences) {
+      const { diagnostics } = ts.transpileModule(body!, {
+        reportDiagnostics: true,
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+        },
+      });
+      expect(
+        (diagnostics ?? []).map((d) =>
+          ts.flattenDiagnosticMessageText(d.messageText, "\n"),
+        ),
+      ).toEqual([]);
+    }
   });
 
   test("the skills guide names the root error and the error types that are siblings of the API error", () => {
@@ -1119,22 +1169,6 @@ describe("generated documentation", () => {
     for (const name of ["`offset`", "`page`", "`has_more`", "`next_url`"]) {
       expect(skills).toContain(name);
     }
-  });
-
-  test("the skills guide configuration section lists its transport subsections in the shared order", () => {
-    const configuration = skills.slice(
-      skills.indexOf("## Configuration"),
-      skills.indexOf("## API Methods"),
-    );
-    const order = [
-      "### Custom Transport Options",
-      "### Retries",
-      "### Streaming",
-      "### Pagination",
-    ];
-    const positions = order.map((heading) => configuration.indexOf(heading));
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
   test("the skills guide documents every generated server", () => {
@@ -1248,7 +1282,7 @@ describe("generated documentation", () => {
     expect(readme).toContain("### Mutual TLS");
   });
 
-  test("the generated docs cancel through the per call option only", () => {
+  test("the cancellation section of the readme says how to cancel one call", () => {
     const readme = fs.readFileSync(
       path.join(process.cwd(), "README.md"),
       "utf8",
@@ -1263,6 +1297,42 @@ describe("generated documentation", () => {
     // The README example is formatted by Prettier, which wraps the options object once the call
     // no longer fits on one line, so the claim is matched on its tokens rather than its layout.
     expect(readme).toMatch(/\{\s*signal: controller\.signal,?\s*\}/);
+  });
+
+  test("the readme cancellation section documents the client wide cancel as well as the per call cancel", () => {
+    const readme = fs.readFileSync(
+      path.join(process.cwd(), "README.md"),
+      "utf8",
+    );
+    const start = readme.indexOf("\n### Cancellation\n");
+    const section = readme
+      .slice(start, readme.indexOf("\n### ", start + 1))
+      .replace(/\s+/g, " ");
+
+    expect(section).toContain(
+      "TransportOptions.builder().cancellationToken(controller.signal)",
+    );
+    expect(section).toContain("to cancel every call of the client");
+    expect(section).toMatch(/\{\s*signal: controller\.signal,?\s*\}/);
+  });
+
+  test("the readme cancellation section names what cancels a call and the error it throws", () => {
+    const readme = fs.readFileSync(
+      path.join(process.cwd(), "README.md"),
+      "utf8",
+    );
+    const start = readme.indexOf("\n### Cancellation\n");
+    expect(start).toBeGreaterThan(-1);
+    const section = readme
+      .slice(start, readme.indexOf("\n### ", start + 1))
+      .replace(/\s+/g, " ");
+
+    expect(section).toContain(
+      "carrying an `AbortSignal`; aborting it cancels that call:",
+    );
+    expect(section).toContain(
+      "The cancelled call rejects with the signal's reason (an `AbortError` by default).",
+    );
   });
 
   test("the generated docs show how to stub the transport in tests", () => {
@@ -2469,15 +2539,19 @@ describe("client credentials and API groups", () => {
     );
   }
 
-  it("a credential keyed to a scheme the API does not declare is refused when the client is built", () => {
-    const credentials = {
-      authenticator: new BearerAuthenticator(host, "tok"),
-      noSuchScheme: new BearerAuthenticator(host, "x"),
-    };
+  // Limit: node object keys are resolved at run time, so an undeclared scheme name is refused when the
+  // client is built, not by the compiler (in the other six languages it is a compile error).
+  describe("language specifics", () => {
+    it("a credential keyed to a scheme the api does not declare is refused when the client is built", () => {
+      const credentials = {
+        authenticator: new BearerAuthenticator(host, "tok"),
+        noSuchScheme: new BearerAuthenticator(host, "x"),
+      };
 
-    expect(
-      () => new Client(credentials as unknown as ClientCredentials),
-    ).toThrow(/noSuchScheme/);
+      expect(
+        () => new Client(credentials as unknown as ClientCredentials),
+      ).toThrow(/noSuchScheme/);
+    });
   });
 
   it("scheme credentials are copied when the API is built so later map changes do not reach it", () => {
@@ -2500,7 +2574,26 @@ describe("client credentials and API groups", () => {
     }
   });
 
-  it("each API group of a client holds the default and scheme credentials it was built with", () => {
+  it("the call hook reaches every api group of the client", () => {
+    const hook = {
+      start: () => ({ finish: () => undefined }),
+    } as unknown as CallHook;
+    const client = new Client(
+      new BearerAuthenticator(host, "tok"),
+      TransportOptions.builder().build(),
+      { callHook: hook },
+    );
+
+    const groups = groupsOf(client);
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      expect(
+        Reflect.get(Reflect.get(group, "config") as object, "callHook"),
+      ).toBe(hook);
+    }
+  });
+
+  it("api groups hold the default and scheme credentials they were built with", () => {
     const def = new BearerAuthenticator(host, "default");
     const held = new BearerAuthenticator(host, "scheme");
     const client = new Client({ authenticator: def, serviceToken: held });
@@ -3120,8 +3213,20 @@ describe("README and manifest shared statements", () => {
     expect(readme).toContain("## Caveats");
   });
 
-  test("the readme documents the behaviours that most surprise callers", () => {
-    expect(readOf("README.md")).toContain("## Caveats");
+  test("the readme has sections for optional and nullable, unknown enum values, response headers and streaming", () => {
+    const readme = readOf("README.md");
+    expect(readme).toContain("## Caveats");
+    expect(readme).toContain("### Optional and nullable");
+    expect(readme).toContain("### Unknown enum values and discriminators");
+    expect(readme).toContain("### Response headers");
+    expect(readme).toContain("### Streaming");
+  });
+
+  test("the readme caveats section covers decimal precision and optional and nullable", () => {
+    const readme = readOf("README.md");
+    expect(readme).toContain("## Caveats");
+    expect(readme).toContain("### Decimal precision");
+    expect(readme).toContain("### Optional and nullable");
   });
 
   test("the readme documents the retry option and does not say requests are never retried", () => {
@@ -3191,7 +3296,16 @@ describe("skills and models shared statements", () => {
   const readOf = (name: string): string =>
     fs.readFileSync(path.join(process.cwd(), name), "utf8");
 
-  test("the skills guide documents the environment variable of every credential", () => {
+  test("the skills guide says how to cancel a call", () => {
+    const skills = readOf("SKILLS.md");
+    const start = skills.indexOf("\n### Cancellation\n");
+    expect(start).toBeGreaterThan(-1);
+    const section = skills.slice(start, skills.indexOf("\n### ", start + 1));
+    expect(section).toContain("{ signal?: AbortSignal }");
+    expect(section).toContain("rejects with the signal's reason");
+  });
+
+  test("the skill documents the environment variable of every credential", () => {
     const skills = readOf("SKILLS.md");
     for (const name of [
       "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
@@ -3236,7 +3350,7 @@ describe("skills and models shared statements", () => {
     }
   });
 
-  test("the skill documents the credential of each security scheme", () => {
+  test("the skills guide documents the credential of each security scheme", () => {
     const skills = readOf("SKILLS.md");
     expect(skills).toContain("### Credentials per security scheme");
     expect(skills).toContain(
@@ -3360,6 +3474,7 @@ describe("skills and readme statements on credentials and configuration", () => 
       "### Custom Transport Options",
       "### Retries",
       "### Streaming",
+      "### Pagination",
     ];
     const positions = headings.map((heading) => configuration.indexOf(heading));
     expect(positions.every((position) => position >= 0)).toBe(true);

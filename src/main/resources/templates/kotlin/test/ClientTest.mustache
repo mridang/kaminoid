@@ -12,11 +12,13 @@ import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -75,8 +77,8 @@ class ClientTest {
 
 
     @Test
-    @DisplayName("a bearer authenticator refuses an empty token")
-    fun aBearerAuthenticatorRefusesAnEmptyToken() {
+    @DisplayName("a bearer authenticator refuses an empty or whitespace only token")
+    fun aBearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken() {
         // An empty or whitespace-only token would emit a credential-less
         // "Authorization: Bearer " header (fail-open); reject it up front.
         assertThrows(IllegalArgumentException::class.java) {
@@ -103,8 +105,8 @@ class ClientTest {
     }
 
     @Test
-    @DisplayName("a CA certificate path that does not exist raises an illegal argument error at build time")
-    fun acaCertificatePathThatDoesNotExistRaisesAnIllegalArgumentErrorAtBuildTime() {
+    @DisplayName("a ca certificate path that does not exist raises an argument error at construction")
+    fun aCaCertificatePathThatDoesNotExistRaisesAnArgumentErrorAtConstruction() {
         // A custom CA cert path that does not exist is a configuration mistake,
         // not an API failure. Construction must fail fast with
         // IllegalArgumentException rather than a raw FileNotFoundException.
@@ -171,8 +173,8 @@ class ClientTest {
     }
 
     @Test
-    @DisplayName("after close a new request fails with a closed client error and never reaches the network")
-    fun afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork() {
+    @DisplayName("a request after close fails with the closed client error and is never sent")
+    fun aRequestAfterCloseFailsWithTheClosedClientErrorAndIsNeverSent() {
         var reached = 0
         val engine = FakeEngine { _ ->
             reached += 1
@@ -383,32 +385,6 @@ class ClientTest {
         }
     }
 
-    @Test
-    @DisplayName("the package manifest declares a valid package name")
-    fun thePackageManifestDeclaresAValidPackageName() {
-        val build = java.io.File("build.gradle.kts").readText()
-        assertTrue(build.contains("\"Automatic-Module-Name\" to \"{{invokerPackage}}\""))
-    }
-
-    @Test
-    @DisplayName("the artifact ships shrinker rules for every member the serializer reads by name")
-    fun theArtifactShipsShrinkerRulesForEveryMemberTheSerializerReadsByName() {
-        val rules =
-            {{clientClassName}}::class.java
-                .getResource("/META-INF/proguard/{{invokerPackage}}.pro")!!
-                .readText()
-        assertTrue(rules.contains("-keepclassmembers class {{modelPackage}}.** {"), rules)
-        assertTrue(rules.contains("-keepattributes Signature"), rules)
-        listOf(
-            "getActualInstance",
-            "getMatchedInstances",
-            "getAdditionalProperties",
-            "ADDITIONAL_PROPERTIES_NULLABLE",
-            "getValue",
-            "component*",
-        ).forEach { member -> assertTrue(rules.contains(" *** $member"), "no rule for $member") }
-    }
-
 
     @Test
     @DisplayName("a client with no host or an empty token is refused at construction")
@@ -422,8 +398,8 @@ class ClientTest {
     }
 
     @Test
-    @DisplayName("leaving the languages scoped disposal construct closes the client and its transport")
-    fun leavingTheLanguagesScopedDisposalConstructClosesTheClientAndItsTransport() {
+    @DisplayName("leaving the scoped disposal construct closes the client and its transport")
+    fun leavingTheScopedDisposalConstructClosesTheClientAndItsTransport() {
         val client = {{clientClassName}}.withToken("https://api.example.com", "tok")
         client.use { }
         val ex = assertThrowsExactly(IllegalStateException::class.java) {
@@ -941,6 +917,54 @@ class ClientTest {
     }
 
     @Test
+    @DisplayName("a cancel signal set on the client or on a call cancels the same in flight request")
+    fun aCancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() {
+        for (onTheClient in listOf(true, false)) {
+            val sent = mutableListOf<Sent>()
+            val token = Job()
+            val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val client =
+                requestClient(sent, transport = TransportOptions.builder().cancellationToken(token), handler = {
+                    started.complete(Unit)
+                    kotlinx.coroutines.awaitCancellation()
+                })
+            val failure =
+                runBlocking {
+                    kotlinx.coroutines.supervisorScope {
+                        val call = async(kotlinx.coroutines.Dispatchers.Default) { client.request("GET", "/v1/things") }
+                        started.await()
+                        if (onTheClient) token.cancel() else call.cancel()
+                        runCatching { call.await() }.exceptionOrNull()
+                    }
+                }
+            assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure, "on the client: $onTheClient")
+            assertEquals(1, sent.size)
+        }
+    }
+
+    // The coroutine Job is the cancellation handle of Kotlin, so the SDK declares no token type and takes the Job itself.
+    @Test
+    @DisplayName("the public cancellation token exposes only cancel and a cancelled flag")
+    fun thePublicCancellationTokenExposesOnlyCancelAndACancelledFlag() {
+        assertEquals(Job::class.java, TransportOptions::class.java.getMethod("getCancellationToken").returnType)
+        assertThrows(ClassNotFoundException::class.java) { Class.forName("{{invokerPackage}}.CancellationToken") }
+
+        val sent = mutableListOf<Sent>()
+        val token = Job()
+        val client = requestClient(sent, transport = TransportOptions.builder().cancellationToken(token))
+        runBlocking { client.request("GET", "/v1/things") }
+        assertFalse(token.isCancelled, "a call that ends must leave the token as it was")
+
+        token.cancel()
+
+        assertTrue(token.isCancelled)
+        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            runBlocking { client.request("GET", "/v1/things") }
+        }
+        assertEquals(1, sent.size, "a cancelled token must refuse the call before it is sent")
+    }
+
+    @Test
     @DisplayName("the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand")
     fun theRequestMethodSendsAnAbsoluteUrlAsItIsAndAPathWithAQueryKeepsItAndAppendsTheQueryItWasGivenWithAnAmpersand() {
         val sent = mutableListOf<Sent>()
@@ -1054,5 +1078,39 @@ class ClientTest {
                 declared.isNotEmpty() && file.nameWithoutExtension !in declared
             }
         assertEquals(emptyList<java.io.File>(), problems)
+    }
+
+    // A repeated named argument is a compile error in Kotlin, so what is left to check is that no setter could give an option a second value.
+    @Test
+    @DisplayName("when the same per call option is given more than once the last one given takes effect")
+    fun whenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect() {
+        val setters =
+            {{apiPackage}}.options.CreateAccountOptions::class.java.methods.filter { it.name.startsWith("set") }
+        assertEquals(emptyList<String>(), setters.map { it.name })
+    }
+
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
+
+        // Limit: Android R8 and ProGuard shrinking of a JVM jar applies only to the Kotlin SDK, which has an Android target (D981).
+        @Test
+        @DisplayName("the artifact ships shrinker rules for every member the serializer reads by name")
+        fun theArtifactShipsShrinkerRulesForEveryMemberTheSerializerReadsByName() {
+            val rules =
+                {{clientClassName}}::class.java
+                    .getResource("/META-INF/proguard/{{invokerPackage}}.pro")!!
+                    .readText()
+            assertTrue(rules.contains("-keepclassmembers class {{modelPackage}}.** {"), rules)
+            assertTrue(rules.contains("-keepattributes Signature"), rules)
+            listOf(
+                "getActualInstance",
+                "getMatchedInstances",
+                "getAdditionalProperties",
+                "ADDITIONAL_PROPERTIES_NULLABLE",
+                "getValue",
+                "component*",
+            ).forEach { member -> assertTrue(rules.contains(" *** $member"), "no rule for $member") }
+        }
     }
 }

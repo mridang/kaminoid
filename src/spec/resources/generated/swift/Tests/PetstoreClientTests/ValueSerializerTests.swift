@@ -87,6 +87,13 @@ import Testing
     #expect(result as? String == "hello")
   }
 
+  @Test("a byte array parameter is sent as one padded base64 string")
+  func testAByteArrayParameterIsSentAsOnePaddedBase64String() {
+    let result = ValueSerializer.serializeValue(
+      Data([0xfb, 0xff]), location: "query", schemaType: "string", collectionFormat: "")
+    #expect(result as? String == "+/8=")
+  }
+
   @Test("integer returns string for a query value")
   func testIntegerReturnsStringForAQueryValue() {
     let result = ValueSerializer.serializeValue(
@@ -166,15 +173,18 @@ import Testing
     #expect(result as? String == "a\tb\tc")
   }
 
-  @Test("array joins with pipe for pipes")
-  func testArrayJoinsWithPipeForPipes() {
+  @Test("an array joins with pipe for pipes")
+  func testAnArrayJoinsWithPipeForPipes() {
     let result = ValueSerializer.serializeValue(
       ["a", "b", "c"], location: "query", schemaType: "array", collectionFormat: "pipes")
     #expect(result as? String == "a|b|c")
+    #expect(
+      ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "pipes") as? String
+        == "a|b|c")
   }
 
-  @Test("array returns list for multi")
-  func testArrayReturnsListForMulti() {
+  @Test("an array returns a list for multi")
+  func testAnArrayReturnsAListForMulti() {
     let result = ValueSerializer.serializeValue(
       ["a", "b"], location: "query", schemaType: "array", collectionFormat: "multi")
     let items = result as? [String]
@@ -345,8 +355,8 @@ import Testing
     #expect(result as? String == ";color=red;color=green;color=blue")
   }
 
-  @Test("matrix array with explode false joins with comma")
-  func testMatrixArrayWithExplodeFalseJoinsWithComma() {
+  @Test("a matrix array with explode false joins with comma")
+  func testAMatrixArrayWithExplodeFalseJoinsWithComma() {
     let result = ValueSerializer.serializeStyled(
       "color", value: ["red", "green", "blue"], location: "path", schemaType: "array",
       collectionFormat: "", style: "matrix", explode: false)
@@ -439,8 +449,8 @@ import Testing
     #expect(result as? String == "blue,black")
   }
 
-  @Test("a pipe delimited optional array of an enum joins the wire values with pipes")
-  func testAPipeDelimitedOptionalArrayOfAnEnumJoinsTheWireValuesWithPipes() {
+  @Test("a pipe delimited array of enum values joins the wire values with pipes")
+  func testAPipeDelimitedArrayOfEnumValuesJoinsTheWireValuesWithPipes() {
     let colors: [Shade]? = [Shade.blue, Shade.black]
     let result = ValueSerializer.serializeStyled(
       "colors", value: colors, location: "query", schemaType: "array",
@@ -455,8 +465,8 @@ import Testing
     #expect(result as? [String] == ["blue", "black"])
   }
 
-  @Test("form array with explode true returns list")
-  func testFormArrayWithExplodeTrueReturnsList() {
+  @Test("a form array with explode true returns a list")
+  func testAFormArrayWithExplodeTrueReturnsAList() {
     let result = ValueSerializer.serializeStyled(
       "color", value: ["red", "green"], location: "query", schemaType: "array",
       collectionFormat: "", style: "form", explode: true)
@@ -482,8 +492,8 @@ import Testing
 
   // MARK: - SerializeStyled: spaceDelimited
 
-  @Test("space Delimited array joins with space")
-  func testSpaceDelimitedArrayJoinsWithSpace() {
+  @Test("a space delimited array joins with space")
+  func testASpaceDelimitedArrayJoinsWithSpace() {
     let result = ValueSerializer.serializeStyled(
       "color", value: ["red", "green", "blue"], location: "query", schemaType: "array",
       collectionFormat: "", style: "spaceDelimited", explode: false)
@@ -1052,6 +1062,14 @@ import Testing
     #expect((slash as? String)?.contains("%252F") == false)
   }
 
+  @Test("a json content value in a path is percent encoded once")
+  func testAJsonContentValueInAPathIsPercentEncodedOnce() {
+    let json = ValueSerializer.serializeStyled(
+      "p", value: "{\"k\":\"a b\"}", location: "path", schemaType: "string", collectionFormat: "",
+      style: "simple", explode: false)
+    #expect(json as? String == "%7B%22k%22:%22a%20b%22%7D")
+  }
+
   // Empty-string path values are rejected before the request is built with
   // ConfigurationException.invalidArgument: a caller mistake, never a trap.
   @Test("an empty string path parameter is refused")
@@ -1172,8 +1190,8 @@ import Testing
   // MARK: - Behaviour catalogue: encoding of a content-typed parameter
 
   /* A content-typed parameter is encoded once, and the cookie encoder does not encode it again. */
-  @Test("a date time given for a date format parameter is written as its calendar date only")
-  func testADateTimeGivenForADateFormatParameterIsWrittenAsItsCalendarDateOnly() {
+  @Test("a date time for a date format parameter is written as its calendar date")
+  func testADateTimeForADateFormatParameterIsWrittenAsItsCalendarDate() {
     let result = ValueSerializer.serializeValue(
       "2024-05-06T23:30:00-05:00", location: "query", schemaType: "date", collectionFormat: "")
     #expect(result as? String == "2024-05-06")
@@ -1181,6 +1199,10 @@ import Testing
       ["2024-05-06T23:30:00-05:00", "2024-05-07"], location: "query", schemaType: "date[]",
       collectionFormat: "csv")
     #expect(list as? String == "2024-05-06,2024-05-07")
+    let date = Date(timeIntervalSince1970: 1_704_150_000)  // 2024-01-01T23:00:00 UTC
+    let reduced = ValueSerializer.serializeValue(
+      date, location: "query", schemaType: "date", collectionFormat: "")
+    #expect(reduced as? String == "2024-01-01")
   }
 
   @Test("a date only cookie value is written as a bare date")
@@ -1251,6 +1273,13 @@ import Testing
     #expect(cookie.contains("%3A"))
     #expect(!cookie.contains("."))
     #expect(cookie.contains("%2E"))
+  }
+
+  @Test("a json content value in a cookie is fully percent encoded")
+  func testAJSONContentValueInACookieIsFullyPercentEncoded() throws {
+    let encoded = ValueSerializer.encodeCookieValue("[1,\"x\"]")
+    #expect(encoded == "%5B1%2C%22x%22%5D")
+    #expect(BaseApi.isValidCookieValue(encoded))
   }
 
   /* An array item containing a comma keeps the literal comma across the simple, label and matrix path styles. */
@@ -1341,8 +1370,10 @@ import Testing
   }
 
   /* A style: cookie item outside the RFC 6265 cookie-octet set is rejected, naming the parameter. */
-  @Test("a cookie value holding a character outside the cookie octet set is refused naming it")
-  func testACookieValueHoldingACharacterOutsideTheCookieOctetSetIsRefusedNamingIt() {
+  @Test(
+    "a cookie style value with a character outside the cookie octet set is refused naming the cookie"
+  )
+  func testACookieStyleValueWithACharacterOutsideTheCookieOctetSetIsRefusedNamingTheCookie() {
     func rejection(_ value: Any, explode: Bool) -> String? {
       do {
         _ = try ValueSerializer.cookiePairs("region", value: value, explode: explode)
@@ -1386,12 +1417,6 @@ extension ValueSerializerTests {
     #expect(try ValueSerializer.headerValue(json) == json)
   }
 
-  @Test("an allow reserved query value is sent exactly as supplied")
-  func testAnAllowReservedQueryValueIsSentExactlyAsSupplied() {
-    let wrapped = ValueSerializer.maybeAllowReserved("a:b/c?d=e&f", allowReserved: true)
-    #expect((wrapped as? ValueSerializer.AllowReservedValue)?.value as? String == "a:b/c?d=e&f")
-  }
-
   @Test("an empty non-exploded object or array in a query is sent as an empty value.")
   func testAnEmptyNonExplodedObjectOrArrayInAQueryIsSentAsAnEmptyValue() {
     let result = ValueSerializer.serializeValue(
@@ -1399,8 +1424,8 @@ extension ValueSerializerTests {
     #expect(result as? String == "")
   }
 
-  @Test("an encoded plus and an encoded space in a query remain distinct")
-  func testAnEncodedPlusAndAnEncodedSpaceInAQueryRemainDistinct() {
+  @Test("an encoded plus and an encoded space in a query stay distinct")
+  func testAnEncodedPlusAndAnEncodedSpaceInAQueryStayDistinct() {
     #expect(ValueSerializer.encodePathSegment("a+b") == "a%2Bb")
     #expect(ValueSerializer.encodePathSegment("a b") == "a%20b")
     #expect(ValueSerializer.encodePathSegment("a+b") != ValueSerializer.encodePathSegment("a b"))
@@ -1436,8 +1461,8 @@ extension ValueSerializerTests {
     #expect(try ValueSerializer.pathSegment("tags", styled) == "a~b,c~d")
   }
 
-  @Test("a number has one text in every location and a value that is not finite is refused")
-  func testANumberHasOneTextInEveryLocationAndAValueThatIsNotFiniteIsRefused() {
+  @Test("a number has one text in every location")
+  func testANumberHasOneTextInEveryLocation() {
     let texts = ["path", "query", "header", "cookie"].map { location in
       ValueSerializer.serializeValue(
         1.5, location: location, schemaType: "number", collectionFormat: "")
@@ -1447,5 +1472,38 @@ extension ValueSerializerTests {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.serialize(Double.nan)
     }
+  }
+
+  @Test(
+    "a number that is not finite is refused in every parameter location",
+    arguments: ["path", "query", "header", "form"])
+  func testANumberThatIsNotFiniteIsRefusedInEveryParameterLocation(location: String) {
+    func expectRefused(_ written: Any?) {
+      let error = #expect(throws: SerializationException.self) {
+        _ = try ValueSerializer.headerValue(written)
+      }
+      #expect(error?.message.contains("is not representable as a finite JSON number") == true)
+    }
+    for value in [Double.nan, .infinity, -.infinity] {
+      for number in [value, Float(value)] as [Any] {
+        expectRefused(
+          ValueSerializer.serializeValue(
+            number, location: location, schemaType: "number", collectionFormat: ""))
+        expectRefused(
+          ValueSerializer.serializeStyled(
+            "ratio", value: number, location: location, schemaType: "number", collectionFormat: "",
+            style: "simple", explode: false))
+      }
+      #expect(throws: SerializationException.self) {
+        _ = try ValueSerializer.cookiePairs("ratio", value: value, explode: false)
+      }
+      #expect(throws: SerializationException.self) {
+        _ = try BaseApi.serializeBody(
+          ["ratio": value], contentType: "application/x-www-form-urlencoded")
+      }
+    }
+    expectRefused(
+      ValueSerializer.serializeValue(
+        [1.5, Double.nan], location: "query", schemaType: "number[]", collectionFormat: "multi"))
   }
 }

@@ -1,5 +1,6 @@
 {{>api_info}}
 
+using {{packageName}};
 using {{packageName}}.Auth;
 using Xunit;
 
@@ -13,6 +14,14 @@ public class BasicAuthenticatorTest
         var auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
         var headers = auth.GetAuthHeaders();
         Assert.Equal("Basic YWxpY2U6czNjcmV0", headers["Authorization"]);
+    }
+
+    [Fact(DisplayName = "a credential given as a secret is sent plain and never printed")]
+    public void ACredentialGivenAsASecretIsSentPlainAndNeverPrinted()
+    {
+        var auth = new BasicAuthenticator("https://api.example.com", "alice", {{secretTypeName}}.FromString("s3cret"));
+        Assert.Equal("Basic YWxpY2U6czNjcmV0", auth.GetAuthHeaders()["Authorization"]);
+        Assert.DoesNotContain("s3cret", auth.ToString(), StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "missing or empty credentials fail at construction")]

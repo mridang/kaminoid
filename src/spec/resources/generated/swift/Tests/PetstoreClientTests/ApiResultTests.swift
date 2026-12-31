@@ -28,6 +28,26 @@ import Testing
     #expect(result.headers.isEmpty)
   }
 
+  @Test("a result built without headers has an empty header collection")
+  func testAResultBuiltWithoutHeadersHasAnEmptyHeaderCollection() {
+    let result = ApiResult(statusCode: 200, data: "", rawBody: "", headers: [:])
+    #expect(result.headers == [:])
+    #expect(result.headers.isEmpty)
+  }
+
+  /* The fields of a result are constants: the generated source declares every one of them with let. */
+  @Test("an api result cannot be changed after it is built")
+  func testAnApiResultCannotBeChangedAfterItIsBuilt() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Sources/PetstoreClient/ApiResult.swift")
+    let source = try String(contentsOf: file, encoding: .utf8)
+    #expect(!source.contains("public var "))
+    #expect(source.contains("public let statusCode: Int"))
+    #expect(source.contains("public let data: T?"))
+    #expect(source.contains("public let rawBody: String"))
+    #expect(source.contains("public let headers: ResponseHeaders"))
+  }
+
   @Test("an API result exposes the response headers it was built with")
   func testAnApiResultExposesTheResponseHeadersItWasBuiltWith() {
     let result = ApiResult(statusCode: 200, data: 1, rawBody: "1", headers: ["X-Trace": "abc"])
@@ -109,14 +129,14 @@ extension ApiResultTests {
     #expect(headers.value(forName: "SET-THING") == "first")
   }
 
-  @Test("the response headers list their names in lower case in the order they arrived")
-  func testTheResponseHeadersListTheirNamesInLowerCaseInTheOrderTheyArrived() {
+  @Test("the response headers list their names in lower case")
+  func testTheResponseHeadersListTheirNamesInLowerCase() {
     let headers = ResponseHeaders(lines: ["X-Trace": ["1"], "Content-Type": ["text/plain"]])
     #expect(Set(headers.names) == ["x-trace", "content-type"])
   }
 
-  @Test("the response headers say whether they are empty and give a copy without the named header")
-  func testTheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeader() {
+  @Test("the response headers say whether they are empty and give a copy without the named headers")
+  func testTheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders() {
     #expect(ResponseHeaders(lines: [:]).isEmpty)
     let headers: ResponseHeaders = ["X-A": "1", "X-B": "2"]
     #expect(!headers.isEmpty)

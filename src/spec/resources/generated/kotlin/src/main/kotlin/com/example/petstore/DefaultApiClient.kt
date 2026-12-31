@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlin.time.TimeMark
@@ -1255,6 +1256,7 @@ class DefaultApiClient internal constructor(
         private val released =
             java.util.concurrent.atomic
                 .AtomicBoolean(false)
+        private val reads = kotlinx.coroutines.sync.Mutex()
 
         @Volatile private var closed = false
 
@@ -1289,7 +1291,10 @@ class DefaultApiClient internal constructor(
                 1,
             )
 
-        override suspend fun read(buffer: ByteArray): Int {
+        /** Two reads at once take turns, because the channel and the decoder serve one reader. */
+        override suspend fun read(buffer: ByteArray): Int = reads.withLock { readNext(buffer) }
+
+        private suspend fun readNext(buffer: ByteArray): Int {
             if (buffer.isEmpty()) {
                 return 0
             }

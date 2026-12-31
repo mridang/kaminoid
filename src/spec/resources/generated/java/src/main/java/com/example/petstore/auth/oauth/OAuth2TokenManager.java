@@ -88,7 +88,12 @@ public class OAuth2TokenManager {
 
   /* One manager per scope set an operation asks for, sharing this one's client, token
    * parameters and listener. */
-  private final java.util.Map<String, OAuth2TokenManager> scoped = new java.util.HashMap<>();
+  private final java.util.Map<String, OAuth2TokenManager> scoped =
+      new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** Tokens a request was refused with, kept until the next holder of the lock drops them. */
+  private final java.util.Set<String> refusedTokens =
+      java.util.concurrent.ConcurrentHashMap.newKeySet();
 
   /**
    * The id_token of the last token response: null when it carried none, an empty string when its
@@ -393,6 +398,7 @@ public class OAuth2TokenManager {
     lock.lock();
     try {
       requireRunning();
+      dropRefusedToken();
       if (accessToken != null && (tokenExpiry == null || clock.instant().isBefore(tokenExpiry))) {
         return accessToken;
       }
@@ -575,20 +581,33 @@ public class OAuth2TokenManager {
 
   /**
    * Drop the cached access token only when it is still the refused one. A newer token that another
-   * call has obtained meanwhile is kept.
+   * call has obtained meanwhile is kept. This never waits for a token request in flight: the next
+   * call for a token then drops the refused one.
    *
    * @param refusedToken the access token a request was refused with
    */
   public void invalidateRefusedToken(String refusedToken) {
-    lock.lock();
-    try {
-      scoped.values().forEach(manager -> manager.invalidateRefusedToken(refusedToken));
-      if (refusedToken.equals(this.accessToken)) {
-        this.accessToken = null;
-        this.tokenExpiry = null;
+    scoped.values().forEach(manager -> manager.invalidateRefusedToken(refusedToken));
+    refusedTokens.add(refusedToken);
+    if (lock.tryLock()) {
+      try {
+        dropRefusedToken();
+      } finally {
+        lock.unlock();
       }
-    } finally {
-      lock.unlock();
+    }
+  }
+
+  /**
+   * Forgets the cached access token when a request was refused with it; the caller holds the lock.
+   */
+  private void dropRefusedToken() {
+    for (String refused : refusedTokens) {
+      if (refused.equals(accessToken)) {
+        accessToken = null;
+        tokenExpiry = null;
+      }
+      refusedTokens.remove(refused);
     }
   }
 

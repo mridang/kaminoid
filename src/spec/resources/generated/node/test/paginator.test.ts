@@ -529,7 +529,7 @@ describe("Paginator", () => {
     expect(server.seen).toHaveLength(2);
   });
 
-  test("a 503 on the second page is retried under the retry rules and iteration continues", async () => {
+  test("a 503 on the second page is retried and iteration continues", async () => {
     const server = await start((request, number) =>
       number === 2
         ? replyStatus(503)

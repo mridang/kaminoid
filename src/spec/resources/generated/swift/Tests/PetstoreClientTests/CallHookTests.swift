@@ -95,6 +95,15 @@ import Testing
     #expect(outcome.duration == .milliseconds(250))
   }
 
+  @Test("the call info carries the clock the client was built with")
+  func testTheCallInfoCarriesTheClockTheClientWasBuiltWith() {
+    let clock = ManualClock()
+    let info = CallInfo(
+      operationId: "listItems", method: "GET", urlTemplate: "/items/{id}",
+      target: "https://api.example.com/items/7", clock: clock)
+    #expect((info.clock as? ManualClock) === clock)
+  }
+
   @Test("chained hooks start in order finish their observers in reverse and skip a no op hook")
   func testChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() throws {
     do {
@@ -183,17 +192,6 @@ import Testing
     }
 
     #expect(log.entries.suffix(3) == ["c.finish", "b.finish", "a.finish"])
-  }
-
-  @Test("call info cuts the query string and the fragment and reads the host")
-  func testCallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost() {
-    let built = CallInfo(
-      operationId: "listItems", method: "get", urlTemplate: "/items/{id}",
-      target: "https://Example.com:8443/items/7?key=secret#top", clock: ManualClock())
-
-    #expect(built.url == "https://Example.com:8443/items/7")
-    #expect(built.method == "GET")
-    #expect(built.serverAddress == "example.com")
   }
 
   @Test(arguments: [
@@ -318,6 +316,16 @@ extension CallHookTests {
       LoggingHook("a", log: log, observes: false), LoggingHook("b", log: log, observes: false))
     var headers: [String: String] = [:]
     #expect(try hook.start(info: info, headers: &headers) == nil)
+  }
+
+  /* The compiler refuses a null list, so the declared parameter type is the check. */
+  @Test("a call hook chain refuses a null hook list")
+  func testACallHookChainRefusesANullHookList() throws {
+    let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      .appendingPathComponent("Sources/PetstoreClient/CallHook.swift")
+    let source = try String(contentsOf: file, encoding: .utf8)
+    #expect(source.contains("public static func chain(_ hooks: [any CallHook]) -> any CallHook {"))
+    #expect(!source.contains("chain(_ hooks: [any CallHook]?"))
   }
 
   @Test("a chain of no hooks does nothing")

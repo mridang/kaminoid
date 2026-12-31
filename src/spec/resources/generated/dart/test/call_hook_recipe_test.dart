@@ -155,7 +155,7 @@ void main() {
     );
 
     test(
-      'a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset',
+      'a 2xx response sets method url server and status attributes with span status unset',
       () async {
         final setup = _Setup();
 
@@ -175,7 +175,7 @@ void main() {
     );
 
     test(
-      'a 4xx or 5xx response sets the error type to the status code and marks the span as an error',
+      'a 4xx or 5xx status becomes the error type and marks the span failed',
       () async {
         final setup = _Setup(status: 404);
 
@@ -351,6 +351,20 @@ void main() {
     );
 
     test(
+      'the duration histogram records the outcome duration in seconds',
+      () async {
+        final setup = _Setup(
+          clock: FakeClock(),
+          answerAfter: const Duration(milliseconds: 1500),
+        );
+
+        await setup.call();
+
+        expect(setup.durations.single.$1, equals(1.5));
+      },
+    );
+
+    test(
       'the instrumentation scope is named after the published package and carries the SDK version',
       () async {
         final setup = _Setup();
@@ -378,7 +392,7 @@ void main() {
     );
 
     test(
-      'a propagator handed to the adapter writes the trace headers instead of the global one',
+      'a propagator handed to the adapter writes trace headers instead of the global one',
       () {
         final setup = _Setup();
         final hook = OpenTelemetryCallHook(
@@ -406,6 +420,34 @@ void main() {
             'x-marker': setup.exporter.spans.single.spanContext.spanId
                 .toString(),
           }),
+        );
+      },
+    );
+
+    test(
+      'the adapter writes trace headers through the globally installed propagator',
+      () {
+        final setup = _Setup();
+        final hook = OpenTelemetryCallHook(tracerProvider: setup.provider);
+        final headers = <String, String>{};
+
+        hook
+            .start(
+              CallInfo.of(
+                operationId: 'listItems',
+                method: 'GET',
+                urlTemplate: '/items/{id}',
+                target: 'https://api.example.com/items/7',
+                clock: const SystemClock(),
+              ),
+              headers,
+            )!
+            .finish(CallOutcome(statusCode: 200, headers: null, error: null));
+
+        final span = setup.exporter.spans.single.spanContext;
+        expect(
+          headers['traceparent'],
+          startsWith('00-${span.traceId}-${span.spanId}-'),
         );
       },
     );

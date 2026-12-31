@@ -372,6 +372,7 @@ public final class ElixirModelBlocks {
             put(row, "wireLiteral", field.wireLiteral());
             row.put("runtimeType", String.valueOf(field.runtimeType()));
             row.put("comma", last ? "" : ",");
+            row.put("nullable", field.nullable());
             row.put("structComma", !last || view().openProperties() ? "," : "");
             row.put("exDeprecations", OptionalBlock.of(field.deprecated()
                     ? "**Deprecated field** `" + field.name() + "` — this property is deprecated." : null));

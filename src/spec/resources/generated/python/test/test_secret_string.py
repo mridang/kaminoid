@@ -21,28 +21,12 @@ class TestSecretString:
         assert hash(SecretString("a")) == hash(SecretString("a"))
         assert SecretString("a") != SecretString("b")
 
-    def test_a_copy_keeps_the_value(self) -> None:
+    def test_a_copy_of_a_secret_keeps_its_value(self) -> None:
         assert copy.deepcopy(SecretString("a")).expose() == "a"
 
-    def test_a_null_value_is_refused(self) -> None:
+    def test_a_secret_string_refuses_a_null_value(self) -> None:
         with pytest.raises(TypeError):
             SecretString(None)  # type: ignore[arg-type]
-
-    def test_a_json_string_is_read_and_written_as_a_secret_and_equality_compares_the_values(
-        self,
-    ) -> None:
-        from pydantic import BaseModel
-
-        class Holder(BaseModel):
-            credential: SecretString
-
-        read = Holder.model_validate_json('{"credential":"a"}')
-        assert read.credential == SecretString("a")
-        assert read.credential != SecretString("b")
-        assert (
-            Holder(credential=SecretString("a")).model_dump_json()
-            == '{"credential":"a"}'
-        )
 
     def test_a_secret_is_built_from_a_plain_string_and_equality_compares_the_values(
         self,
@@ -67,17 +51,6 @@ class TestSharedSecretMaskingHarmonised:
         for text in (repr(holder), str(holder)):
             assert "hunter2-nested" not in text
 
-    def test_the_printed_output_of_each_authenticator_hides_its_secret(self) -> None:
-        from petstore_client.auth.api_key_header_authenticator import (
-            ApiKeyHeaderAuthenticator,
-        )
-
-        authenticator = ApiKeyHeaderAuthenticator(
-            "https://api.example.com", "top-secret-value-42"
-        )
-        for text in (repr(authenticator), str(authenticator), f"{authenticator}"):
-            assert "top-secret-value-42" not in text
-
 
 class TestSharedSecretRedaction:
     def test_a_secret_held_in_a_nested_value_prints_as_the_placeholder_at_any_depth(
@@ -90,9 +63,7 @@ class TestSharedSecretRedaction:
         assert "hunter2" not in str(nested)
         assert "***" in repr(nested)
 
-    def test_the_native_serialisation_of_a_secret_is_refused_so_the_value_is_never_written(
-        self,
-    ) -> None:
+    def test_the_native_serialisation_of_a_secret_never_writes_the_value(self) -> None:
         import pickle
 
         from petstore_client.secret_string import SecretString

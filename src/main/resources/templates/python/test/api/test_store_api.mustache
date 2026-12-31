@@ -16,10 +16,12 @@ from {{packageName}}.api.options.get_memo_response_headers import GetMemoRespons
 from {{packageName}}.api.options.get_memo404_response_headers import GetMemo404ResponseHeaders
 from {{packageName}}.api.options.get_memo_server_response_headers import GetMemoServerResponseHeaders
 from {{packageName}}.api.options.search_store_options import SearchStoreOptions
+from {{packageName}}.api.base_api import _ApiCall
 from {{packageName}}.api.store_api import StoreApi
 from {{packageName}}.configuration import Configuration
 from {{packageName}}.default_api_client import DefaultApiClient
 from {{packageName}}.transport_options import TransportOptions
+from {{packageName}}.value_serializer import AllowReservedValue
 from {{packageName}}.errors import {{rootErrorClassName}}
 from {{packageName}}.errors import SerializationException
 from {{packageName}}.errors.bad_gateway_exception import BadGatewayException
@@ -99,7 +101,7 @@ class TestStoreApi:
         assert client.body is None
         assert 'Content-Type' not in client.headers
 
-    async def test_place_order_with_an_order_still_sends_the_order_as_a_json_body(self) -> None:
+    async def test_a_call_with_an_order_sends_the_order_as_a_json_body(self) -> None:
         client = _RecordingApiClient()
         api = StoreApi(api_client=client, config=Configuration.builder().base_url('http://localhost').build())
         await api.place_order_with_http_info(Order(id=1, petId=12345, quantity=1))
@@ -150,26 +152,25 @@ class TestStoreApi:
 
 
     async def test_a_missing_required_options_object_or_body_names_the_first_required_field(self) -> None:
-        api = StoreApi(config=Configuration.builder().base_url('http://localhost').build())
-        missing: Any = None
-        with pytest.raises(
-            ValueError,
-            match="Missing the required parameter 'account' when calling StoreApi.create_account",
-        ):
-            await api.create_account(missing)
-
-    async def test_a_null_required_argument_is_refused_by_name_before_the_request_is_sent(self) -> None:
         client = _RecordingApiClient()
         api = StoreApi(api_client=client, config=Configuration(base_url='http://localhost'))
         missing: Any = None
-
         with pytest.raises(
             ValueError,
-            match="Missing the required parameter 'account' when calling StoreApi.create_account",
+            match="^Missing the required parameter 'account' when calling StoreApi.create_account$",
         ):
             await api.create_account(missing)
-
         assert client.calls == 0
+
+        from {{packageName}}.api.pet_api import PetApi
+
+        pets = PetApi(api_client=client, config=Configuration(base_url='http://localhost'))
+        with pytest.raises(
+            ValueError, match="^Missing the required parameter 'petId' when calling PetApi.add_pet_photos$"
+        ):
+            await pets.add_pet_photos(missing, missing)
+        assert client.calls == 0
+
 
 
 class _RecordingApiClient:
@@ -272,7 +273,7 @@ class TestStoreApiRetries:
 
         assert server.hits == 1
 
-    async def test_a_request_sent_without_options_is_sent_once_whatever_the_retry_setting(
+    async def test_a_request_sent_without_options_is_sent_once_when_the_operation_turns_retries_off(
         self, mount: Any
     ) -> None:
         server = _Unavailable(mount)
@@ -362,7 +363,7 @@ class TestStoreApiErrorHandling:
             await api.delete_order(1)
         assert type(exc_info.value) is error_class
 
-    async def test_a_malformed_2xx_body_fails_with_a_serialization_error_instead_of_returning_the_raw_string(self, mount: Any) -> None:
+    async def test_a_malformed_2xx_body_fails_with_a_serialization_error_instead_of_a_raw_string(self, mount: Any) -> None:
         api = _create_mock_server(mount, 200, 'application/json', '{"id":1,"name":')
         with pytest.raises(SerializationException):
             await api.get_order_by_id(1)
@@ -381,7 +382,13 @@ class TestStoreApiErrorHandling:
             exc_info.value.message or ''
         )
 
-    async def test_a_bare_json_null_response_gives_no_data_through_the_variant_that_also_returns_headers(self, mount: Any) -> None:
+    async def test_a_map_operation_that_receives_a_bare_json_null_body_raises_an_api_error(self, mount: Any) -> None:
+        from {{packageName}}.errors import ApiException
+        api = _create_mock_server(mount, 200, 'application/json', 'null')
+        with pytest.raises(ApiException):
+            await api.get_inventory()
+
+    async def test_a_bare_json_null_response_gives_no_data_in_the_variant_with_headers(self, mount: Any) -> None:
         api = _create_mock_server(mount, 200, 'application/json', 'null')
         result = await api.get_order_by_id_with_http_info(1)
         assert result.data is None
@@ -657,6 +664,18 @@ class TestStoreApiContentParameters:
 
         assert list(parse_qs(urlsplit(seen['path']).query).keys()) == ['labels', 'at']
 
+        await api._invoke_api(_ApiCall(
+            'GET', '/x', {'a': '1', 'r': AllowReservedValue('p/q'), 'z': '3 4'}, {}, None,
+            ['application/json'], 'application/json', None))
+
+        assert seen['path'] == '/x?a=1&r=p/q&z=3%204'
+
+    def test_when_the_same_per_call_option_is_given_more_than_once_the_last_one_given_takes_effect(self) -> None:
+        first: Dict[str, Any] = {'timeout': 1000}
+        options = GetInventoryOptions(**{**first, 'timeout': 2500})
+
+        assert options.timeout == 2500
+
     async def test_a_query_array_with_unique_items_is_sent_as_one_key_value_pair_per_item(self, mount: Any) -> None:
         api, seen = _recording_server(mount, '[]')
 
@@ -772,10 +791,15 @@ class TestGetMemoResponseHeaders:
         assert headers.x_labels == ['a', 'b']
         assert headers.x_archived is None
 
-    def test_a_repeated_declared_list_header_reads_every_line_into_the_list(self) -> None:
+    def test_a_repeated_response_header_is_returned_with_every_value_in_order(self) -> None:
         headers = GetMemoResponseHeaders.from_headers(ResponseHeaders([('X-Labels', 'a'), ('X-Labels', 'b')]))
 
         assert headers.x_labels == ['a', 'b']
+
+    def test_a_declared_list_header_reads_every_line_of_a_repeated_header(self) -> None:
+        headers = GetMemoResponseHeaders.from_headers(ResponseHeaders([('X-LABELS', 'a, b'), ('X-LABELS', 'c')]))
+
+        assert headers.x_labels == ['a', 'b', 'c']
 
     def test_a_response_header_that_does_not_parse_as_its_declared_type_raises_a_serialization_error(self) -> None:
         with pytest.raises(SerializationException) as excinfo:
@@ -821,19 +845,10 @@ class TestGetMemoResponseHeaders:
         assert absent.x_trace_id is None
 
 
-class TestStoreApiBuiltRequests:
-    async def test_the_built_request_of_an_event_stream_has_the_headers_that_every_event_stream_sends(self) -> None:
-        api = StoreApi(config=Configuration(base_url='http://localhost'))
-        stream = await api.follow_orders_stream_as_request()
-        assert stream.headers['Accept'] == 'text/event-stream'
-        assert (stream.headers['Cache-Control'], stream.headers['Accept-Encoding']) == ('no-cache', 'identity')
-        plain = await api.follow_orders_as_request()
-        assert 'Cache-Control' not in plain.headers
-
 
 class TestBodylessOperationDocs:
 
-    def test_operations_without_a_request_body_do_not_mention_a_request_content_type_selector(self) -> None:
+    def test_operations_without_a_request_body_do_not_mention_a_request_content_type_selector_in_their_docs(self) -> None:
         import inspect
 
         from {{packageName}}.api.store_api import StoreApi

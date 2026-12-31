@@ -143,6 +143,8 @@ class NoticesApi(BaseApi):
 
         Response 200 example: Example
         # >>> {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}
+
+        POST /notices/acknowledgement
         """
         result = await self.acknowledge_notice_with_http_info(
             options=options,
@@ -265,6 +267,8 @@ class NoticesApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :param request_content_type: overrides the request Content-Type header. Must be one of the declared request content types (``image/*``); defaults to the first declared type when omitted.
         :raises ApiException: if fails to make API call
+
+        PUT /notices/attachment
         """
         result = await self.attach_notice_image_with_http_info(
             body=body,

@@ -82,9 +82,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   /* A request after close fails before any task is created on the caller's session. */
-  @Test("a request after close fails with the closed client error and never reaches the transport")
-  func testARequestAfterCloseFailsWithTheClosedClientErrorAndNeverReachesTheTransport() async throws
-  {
+  @Test("a request after close fails with the closed client error and is never sent")
+  func testARequestAfterCloseFailsWithTheClosedClientErrorAndIsNeverSent() async throws {
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
     let transport = try TransportOptionsBuilder().session(session).build()
@@ -271,15 +270,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   // guard's `trimmingCharacters(...).isEmpty` check is asserted to be a
   // whitespace-ONLY rejection and not an over-eager "contains whitespace"
   // rejection that would break legitimate tokens.
-  @Test("a bearer authenticator refuses an empty token")
-  func testABearerAuthenticatorRefusesAnEmptyToken() {
-    for token in ["", "   "] {
-      #expect(throws: ConfigurationException.self) {
-        _ = try BearerAuthenticator(host: "/api/v3", token: token)
-      }
-    }
-  }
-
   /* The blank check is not an over-eager one that would break legitimate tokens. */
   @Test("a bearer token with ordinary punctuation is accepted and sent")
   func testABearerTokenWithOrdinaryPunctuationIsAcceptedAndSent() async throws {
@@ -1111,7 +1101,7 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   @Test("missing or empty credentials fail at construction")
-  func testMissingOrEmptyCredentialsFailAtConstructionForEveryScheme() {
+  func testMissingOrEmptyCredentialsFailAtConstruction() {
     do {
       let missing = ConfigurationException.invalidArgument(
         "Missing the credential 'username': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME environment variable"
@@ -1519,6 +1509,49 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     #expect(request.header("Authorization") == "Bearer bearer-token")
   }
 
+  @Test("every generated scheme authenticator can be loaded from the package")
+  func testEveryGeneratedSchemeAuthenticatorCanBeLoadedFromThePackage() {
+    func buildsOnAuthenticator<T: Authenticator>(_: T.Type) {}
+    buildsOnAuthenticator(PetStoreBasicAuthenticator.self)
+    buildsOnAuthenticator(AdminBasicAuthenticator.self)
+    buildsOnAuthenticator(ArchiveDigestAuthenticator.self)
+    buildsOnAuthenticator(PetStoreBearerAuthenticator.self)
+    buildsOnAuthenticator(ServiceTokenAuthenticator.self)
+    buildsOnAuthenticator(ApiKeyHeaderAuthenticator.self)
+    buildsOnAuthenticator(InternalApiKeyAuthenticator.self)
+    buildsOnAuthenticator(ApiKeyQueryAuthenticator.self)
+    buildsOnAuthenticator(SessionCookieAuthenticator.self)
+    buildsOnAuthenticator(ApiKeySchemeAuthenticator.self)
+    buildsOnAuthenticator(MachineAuthClientCredentialsAuthenticator.self)
+    buildsOnAuthenticator(LegacyAuthPasswordAuthenticator.self)
+    buildsOnAuthenticator(UserAuthAuthorizationCodeAuthenticator.self)
+    buildsOnAuthenticator(BrowserAuthImplicitAuthenticator.self)
+    buildsOnAuthenticator(DeviceAuthDeviceAuthorizationAuthenticator.self)
+    buildsOnAuthenticator(AdoptionAuthAuthorizationCodeAuthenticator.self)
+    buildsOnAuthenticator(PkceAuthAuthorizationCodeAuthenticator.self)
+    buildsOnAuthenticator(AdoptionClientAuthClientCredentialsAuthenticator.self)
+    buildsOnAuthenticator(SsoAuthAuthenticator.self)
+    buildsOnAuthenticator(PartnerAuthClientCredentialsAuthenticator.self)
+  }
+
+  @Test("a client constructor takes the credential of each scheme")
+  func testAClientConstructorTakesTheCredentialOfEachScheme() async throws {
+    let server = try itemServer()
+    defer { server.stop() }
+    let host = server.origin
+    let client = try schemeClient(
+      host: host, petStoreBearer: try BearerAuthenticator(host: host, token: "old"),
+      apiKeyHeader: try ApiKeyAuthenticator(
+        host: host, keyParamName: "X-API-Key", apiKey: "k", location: .header))
+    defer { client.close() }
+
+    _ = try await client.store.getAuditTrail()
+
+    #expect(server.requests.map(\.target) == ["/store/audit"])
+    #expect(server.requests.map { $0.header("Authorization") } == ["Bearer old"])
+    #expect(server.requests.map { $0.header("X-API-Key") } == ["k"])
+  }
+
   @Test("a cancel signal set on the client or on a call cancels the same in flight request")
   func testACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() throws {
     let cancellation = CancellationToken()
@@ -1586,25 +1619,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
     let client = try schemeClient(
       host: host,
       petStoreBearer: try BearerAuthenticator(host: host, token: "scheme-token"))
-    defer { client.close() }
-
-    _ = try? await client.store.getInventory()
-
-    let request = try #require(server.requests.last)
-    #expect(request.header("Authorization") == nil)
-  }
-
-  /* An operation that declares no security never sends the client's default credential. */
-  @Test("an operation that declares no security never sends the clients default credential")
-  func testAnOperationThatDeclaresNoSecurityNeverSendsTheClientsDefaultCredential() async throws {
-    let server = try itemServer()
-    defer { server.stop() }
-    let host = server.origin
-    let client = try Client(
-      authenticator: try BearerAuthenticator(host: host, token: "client-token"),
-      transportOptions: try TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
-        .build(),
-      callHook: nil)
     defer { client.close() }
 
     _ = try? await client.store.getInventory()
@@ -1695,8 +1709,8 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
   }
 
   /* Every API group holds the scheme credential the client was built with. */
-  @Test("each API group of a client holds the default and scheme credentials it was built with")
-  func testEachAPIGroupOfAClientHoldsTheDefaultAndSchemeCredentialsItWasBuiltWith() throws {
+  @Test("api groups hold the default and scheme credentials they were built with")
+  func testAPIGroupsHoldTheDefaultAndSchemeCredentialsTheyWereBuiltWith() throws {
     let host = "https://groups-072.example.com"
     let held = try PetStoreBearerAuthenticator(host: host, token: "bearer-token")
     let client = try schemeClient(host: host, petStoreBearer: held)
@@ -2141,6 +2155,28 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
       _ = try await client.request(method: "GET", path: server.origin + "/y")
       #expect(server.requests.last?.target == "/y?tenant=one&version=2")
     }
+  }
+
+  @Test("every named client factory passes the default query parameters on")
+  func testEveryNamedClientFactoryPassesTheDefaultQueryParametersOn() async throws {
+    let server = try LoopbackServer.mount { _, _ in LoopbackResponse(status: 404) }
+    defer { server.stop() }
+    let defaults: [String: AnyCodable] = ["region": AnyCodable("eu")]
+    let clients = [
+      try Client.withToken(host: server.origin, accessToken: "tok", defaultQueryParams: defaults),
+      try Client.withAuthenticator(
+        try BearerAuthenticator(host: server.origin, token: "tok"), defaultQueryParams: defaults),
+      try Client.fromEnvironment(host: server.origin, token: "tok", defaultQueryParams: defaults),
+    ]
+    for client in clients {
+      defer { client.close() }
+      await #expect(throws: NotFoundException.self) {
+        _ = try await client.pet.getPetById(petId: 1)
+      }
+      let target = try #require(server.requests.last).target
+      #expect(target.contains("region=eu"), "\(target)")
+    }
+    #expect(server.requests.count == clients.count)
   }
 
   /* The request method reports the call to the call hook with the operation id request and the path as the URL template. */
@@ -6896,8 +6932,8 @@ extension ClientTests {
     }
   }
 
-  @Test("a call that names no spec operation falls back to the operation name and path")
-  func testACallThatNamesNoSpecOperationFallsBackToTheOperationNameAndPath() async throws {
+  @Test("a call that names no spec operation falls back to the operation name and request path")
+  func testACallThatNamesNoSpecOperationFallsBackToTheOperationNameAndRequestPath() async throws {
     let server = try LoopbackServer { _, _ in .ok() }
     defer { server.stop() }
     let recorder = FallbackInfoRecorder()

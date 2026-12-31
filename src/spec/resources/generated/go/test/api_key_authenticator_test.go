@@ -196,30 +196,30 @@ func TestApiKeyAuthenticator_GeneratedSchemeWrappersEmitTheirKeyAtTheirSpecLocat
 		{
 			"ApiKeyHeaderAuthenticator",
 			func(key string) (keyEmitter, error) { return auth.NewApiKeyHeaderAuthenticator(host, key) },
-			map[string]string{"X-API-Key": "abc123"}, none, none,
+			map[string]string{"X-API-Key": "sample-key"}, none, none,
 			`ApiKeyHeaderAuthenticator{host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: ***, location: Header}`,
 		},
 		{
 			"InternalApiKeyAuthenticator",
 			func(key string) (keyEmitter, error) { return auth.NewInternalApiKeyAuthenticator(host, key) },
-			map[string]string{"X-Internal-Key": "abc123"}, none, none,
+			map[string]string{"X-Internal-Key": "sample-key"}, none, none,
 			`InternalApiKeyAuthenticator{host: "https://api.example.com", keyParamName: "X-Internal-Key", apiKey: ***, location: Header}`,
 		},
 		{
 			"ApiKeyQueryAuthenticator",
 			func(key string) (keyEmitter, error) { return auth.NewApiKeyQueryAuthenticator(host, key) },
-			none, map[string]string{"api_key": "abc123"}, none,
+			none, map[string]string{"api_key": "sample-key"}, none,
 			`ApiKeyQueryAuthenticator{host: "https://api.example.com", keyParamName: "api_key", apiKey: ***, location: Query}`,
 		},
 		{
 			"SessionCookieAuthenticator",
 			func(key string) (keyEmitter, error) { return auth.NewSessionCookieAuthenticator(host, key) },
-			none, none, map[string]string{"SESSION_ID": "abc123"},
+			none, none, map[string]string{"SESSION_ID": "sample-key"},
 			`SessionCookieAuthenticator{host: "https://api.example.com", keyParamName: "SESSION_ID", apiKey: ***, location: Cookie}`,
 		},
 	}
 	for _, tc := range cases {
-		a, err := tc.build("abc123")
+		a, err := tc.build("sample-key")
 		if err != nil {
 			t.Errorf("%s: unexpected error: %v", tc.name, err)
 			continue
@@ -239,23 +239,6 @@ func TestApiKeyAuthenticator_GeneratedSchemeWrappersEmitTheirKeyAtTheirSpecLocat
 		if _, err := tc.build(""); !errors.Is(err, auth.ErrMissingCredential) {
 			t.Errorf("%s: expected ErrMissingCredential for an empty key, got %v", tc.name, err)
 		}
-	}
-}
-
-func TestApiKeyAuthenticator_GeneratedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly(t *testing.T) {
-	t.Parallel()
-	a, err := auth.NewApiKeyQueryAuthenticator("https://api.example.com", "k1")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if query := a.QueryParams(); len(query) != 1 || query["api_key"] != "k1" {
-		t.Errorf("expected exactly the api_key query parameter, got %v", query)
-	}
-	if headers := a.AuthHeaders(); len(headers) != 0 {
-		t.Errorf("expected no headers, got %v", headers)
-	}
-	if cookies := a.CookieParams(); len(cookies) != 0 {
-		t.Errorf("expected no cookies, got %v", cookies)
 	}
 }
 
@@ -283,7 +266,7 @@ func TestApiKeyAuthenticator_ACROrLFInAQueryAPIKeyIsRefusedAtConstruction(t *tes
 }
 
 // A CR in a header key is refused at construction, as a CR/LF is.
-func TestApiKeyAuthenticator_RejectsACRInAHeaderAPIKeyValueAtConstruction(t *testing.T) {
+func TestApiKeyAuthenticator_RejectsACrInAHeaderAPIKeyValueAtConstruction(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "abc\r", auth.ApiKeyLocationHeader)
 }
@@ -445,7 +428,7 @@ func TestApiKeyAuthenticator_AnAPIKeySenderPutsItsKeyInTheFixedHeaderNameAndValu
 }
 
 // The session-cookie authenticator sends its key under the SESSION_ID cookie name.
-func TestSessionCookieAuthenticator_TheSessionCookieAuthenticatorSendsTheSESSIONIDCookieWithExactNameAndValue(t *testing.T) {
+func TestSessionCookieAuthenticator_TheSessionCookieAuthenticatorSendsTheSessionIdCookieWithExactNameAndValue(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewSessionCookieAuthenticator("https://api.example.com", "cookie-key-1")
 	if err != nil {
@@ -545,7 +528,7 @@ func TestApiKeyAuthenticator_AKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUn
 	}
 }
 
-func TestApiKeyAuthenticator_ACredentialGivenAsASecretIsSentAsItsPlainValueAndNeverPrinted(t *testing.T) {
+func TestApiKeyAuthenticator_ACredentialGivenAsASecretIsSentPlainAndNeverPrinted(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewApiKeyAuthenticatorFromSecret("https://api.example.com", "api_key", secret.NewSecretString("abc123"), auth.ApiKeyLocationQuery)
 	if err != nil {

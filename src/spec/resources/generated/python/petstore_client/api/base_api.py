@@ -623,7 +623,7 @@ class BaseApi:
         self._config = config or Configuration.default_configuration()
         self._api_client = api_client or DefaultApiClient()
         self._authenticator = authenticator
-        self._scheme_authenticators: Mapping[str, Authenticator] = (
+        self._scheme_authenticators: Mapping[str, Authenticator] = dict(
             scheme_authenticators or {}
         )
         self._object_serializer = ObjectSerializer()

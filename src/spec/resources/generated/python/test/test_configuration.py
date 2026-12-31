@@ -1,9 +1,9 @@
 from typing import Any
 
 import pytest
-from typing import Optional
+from typing import Optional, get_type_hints
 
-from petstore_client.call_hook import CallInfo, CallObserver
+from petstore_client.call_hook import CallHook, CallInfo, CallObserver
 from petstore_client.configuration import Configuration, ConfigurationBuilder
 from petstore_client.server_configuration import ServerConfiguration, ServerVariable
 
@@ -105,6 +105,15 @@ class TestConfigurationBuilder:
 
         assert config.base_url == "https://api.example.com"
         assert config.default_headers["Authorization"] == "Bearer token"
+
+    def test_the_configuration_builder_refuses_a_call_hook_that_cannot_start_a_call(
+        self,
+    ) -> None:
+        # The type checker refuses such a value, so the test reads the type that the builder accepts.
+        assert (
+            get_type_hints(ConfigurationBuilder.call_hook)["hook"] == Optional[CallHook]
+        )
+        assert not isinstance(object(), CallHook)
 
     def test_two_objects_built_from_one_builder_are_separate_instances(self) -> None:
         builder = Configuration.builder().base_url("https://example.com")

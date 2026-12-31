@@ -23,6 +23,7 @@ public interface IHealthApi
     /// <summary>
     /// The <c>PingHealth</c> operation.
     /// <para>Tags: health</para>
+    /// <para><![CDATA[GET /health/ping]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<string> PingHealthAsync(
         PingHealthOptions? options = null,
@@ -32,6 +33,7 @@ public interface IHealthApi
     /// <summary>
     /// The <c>PingHealth</c> operation with its status code, headers and body.
     /// <para>Tags: health</para>
+    /// <para><![CDATA[GET /health/ping]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<string>> PingHealthWithHttpInfoAsync(
         PingHealthOptions? options = null,
@@ -41,6 +43,7 @@ public interface IHealthApi
     /// <summary>
     /// The request of the <c>PingHealth</c> operation, built and not sent.
     /// <para>Tags: health</para>
+    /// <para><![CDATA[GET /health/ping]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> PingHealthAsRequestAsync(
         PingHealthOptions? options = null,
@@ -50,6 +53,7 @@ public interface IHealthApi
     /// <summary>
     /// The <c>PingHealth</c> operation with its response body unread and undecoded.
     /// <para>Tags: health</para>
+    /// <para><![CDATA[GET /health/ping]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> PingHealthWithStreamingResponseAsync(
         PingHealthOptions? options = null,
@@ -59,6 +63,7 @@ public interface IHealthApi
     /// <summary>
     /// The <c>ProbeHealth</c> operation.
     /// <para>Tags: health</para>
+    /// <para><![CDATA[GET /health/probe/{probe}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<string> ProbeHealthAsync(
         ProbeHealthProbeParameter probe,
@@ -69,6 +74,7 @@ public interface IHealthApi
     /// <summary>
     /// The <c>ProbeHealth</c> operation with its status code, headers and body.
     /// <para>Tags: health</para>
+    /// <para><![CDATA[GET /health/probe/{probe}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<string>> ProbeHealthWithHttpInfoAsync(
         ProbeHealthProbeParameter probe,
@@ -79,6 +85,7 @@ public interface IHealthApi
     /// <summary>
     /// The request of the <c>ProbeHealth</c> operation, built and not sent.
     /// <para>Tags: health</para>
+    /// <para><![CDATA[GET /health/probe/{probe}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> ProbeHealthAsRequestAsync(
         ProbeHealthProbeParameter probe,
@@ -89,6 +96,7 @@ public interface IHealthApi
     /// <summary>
     /// The <c>ProbeHealth</c> operation with its response body unread and undecoded.
     /// <para>Tags: health</para>
+    /// <para><![CDATA[GET /health/probe/{probe}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> ProbeHealthWithStreamingResponseAsync(
         ProbeHealthProbeParameter probe,

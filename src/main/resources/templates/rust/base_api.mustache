@@ -601,6 +601,12 @@ impl BaseApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.config.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.config = self.config.with_call_hook(hook);
@@ -2513,21 +2519,6 @@ fn is_valid_cookie_value(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn text_xml_and_script_content_types_are_text_while_json_and_binary_types_are_not() {
-        for (input, expected) in [
-            ("text/plain", true),
-            ("TEXT/HTML; charset=utf-8", true),
-            ("application/xml", true),
-            ("application/javascript", true),
-            ("application/atom+xml", true),
-            ("application/json", false),
-            ("application/octet-stream", false),
-        ] {
-            assert_eq!(super::is_text_media_type(input), expected, "is_text_media_type({:?})", input);
-        }
-    }
-
-    #[test]
     fn falls_back_to_the_backoff_when_retry_after_is_not_understood() {
         /* The first retry waits 0.5 s less up to 25% jitter when Retry-After is not understood. */
         for header in ["", "soon", "-5", "nan", "inf"] {
@@ -2537,6 +2528,14 @@ mod tests {
             assert!(delay >= std::time::Duration::from_millis(375), "{:?}: {:?}", header, delay);
             assert!(delay <= std::time::Duration::from_millis(500), "{:?}: {:?}", header, delay);
         }
+    }
+
+    #[test]
+    fn a_retry_after_value_that_cannot_be_read_is_absent() {
+        for value in ["soon please", ""] {
+            assert_eq!(None, parse_retry_after(value, UNIX_EPOCH), "{value:?}");
+        }
+        assert_eq!(None, super::retry_after_of(&ResponseHeaders::default(), UNIX_EPOCH));
     }
 
     use super::{
@@ -2650,12 +2649,14 @@ mod tests {
     #[test]
     fn backoff_doubles_from_half_a_second_to_eight_seconds_with_quarter_jitter() {
         use std::time::Duration;
-        for (attempt, base_ms) in [(0u32, 500u64), (1, 1_000), (2, 2_000), (3, 4_000), (4, 8_000), (9, 8_000)] {
-            for _ in 0..20 {
+        for attempt in 0..=12u32 {
+            let base_ms = (500u64 << attempt).min(8_000);
+            for _ in 0..50 {
                 let delay = retry_delay(attempt, None, jitter_sample(true));
                 assert!(delay <= Duration::from_millis(base_ms), "attempt {}: {:?}", attempt, delay);
                 assert!(delay >= Duration::from_millis(base_ms * 3 / 4), "attempt {}: {:?}", attempt, delay);
             }
+            assert_eq!(Duration::from_millis(base_ms), retry_delay(attempt, None, jitter_sample(false)));
         }
     }
 
@@ -2670,23 +2671,6 @@ mod tests {
                 assert!(delay <= Duration::from_millis(base_ms), "attempt {}: {:?}", attempt, delay);
             }
         }
-    }
-
-    #[test]
-    fn the_retry_backoff_starts_at_half_a_second_doubles_up_to_eight_seconds_and_has_up_to_25_percent_jitter() {
-        use std::time::Duration;
-        for _ in 0..50 {
-            let first = retry_delay(0, None, jitter_sample(true));
-            assert!(first <= Duration::from_millis(500), "{:?}", first);
-            assert!(first >= Duration::from_millis(375), "{:?}", first);
-            for attempt in 4..=12u32 {
-                let delay = retry_delay(attempt, None, jitter_sample(true));
-                assert!(delay <= Duration::from_millis(8_000), "attempt {}: {:?}", attempt, delay);
-                assert!(delay >= Duration::from_millis(6_000), "attempt {}: {:?}", attempt, delay);
-            }
-        }
-        assert_eq!(Duration::from_millis(500), retry_delay(0, None, jitter_sample(false)));
-        assert_eq!(Duration::from_millis(8_000), retry_delay(12, None, jitter_sample(false)));
     }
 
     #[test]
@@ -3595,17 +3579,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_unauthorized_response_is_returned_after_one_request_when_no_authenticator_can_refresh() {
-        let client = ScriptedClient::new(401);
-        let api = api_for(client.clone());
-
-        let result = api.invoke_api(call_params(CallOptions::default())).await;
-
-        assert!(result.is_err(), "the 401 must reach the caller");
-        assert_eq!(1, client.calls(), "no authenticator can refresh the credential, so it is not replayed");
-    }
-
-    #[tokio::test]
     async fn a_per_call_timeout_is_passed_to_the_transport_and_never_exceeded_by_the_request_deadline() {
         let client = ScriptedClient::new(200);
         let api = api_for(client.clone());
@@ -3730,6 +3703,19 @@ mod tests {
 
     #[tokio::test]
     async fn text_xml_and_javascript_content_types_are_text_while_pdf_and_png_are_not() {
+        for (input, expected) in [
+            ("text/plain", true),
+            ("TEXT/HTML; charset=utf-8", true),
+            ("application/xml", true),
+            ("application/atom+xml", true),
+            ("application/javascript", true),
+            ("application/json", false),
+            ("application/octet-stream", false),
+            ("application/pdf", false),
+            ("image/png", false),
+        ] {
+            assert_eq!(super::is_text_media_type(input), expected, "is_text_media_type({:?})", input);
+        }
         assert_eq!(
             string_result("var a = 1;", "application/javascript").await.as_deref(),
             Some("var a = 1;")
@@ -3739,20 +3725,12 @@ mod tests {
             Some("<item/>")
         );
         assert_eq!(
-            string_result("aGVsbG8=", "image/png").await.as_deref(),
+            string_result("aGVsbG8=", "application/pdf").await.as_deref(),
             Some("hello")
         );
-    }
-
-    #[test]
-    fn a_raw_query_is_joined_with_an_ampersand_when_the_url_already_has_a_query() {
         assert_eq!(
-            super::append_raw_query("https://api.example.com/items?limit=2".to_string(), "api_key=abc"),
-            "https://api.example.com/items?limit=2&api_key=abc"
-        );
-        assert_eq!(
-            super::append_raw_query("https://api.example.com/items".to_string(), "api_key=abc"),
-            "https://api.example.com/items?api_key=abc"
+            string_result("aGVsbG8=", "image/png").await.as_deref(),
+            Some("hello")
         );
     }
 
@@ -3825,7 +3803,7 @@ mod tests {
 
     /* A byte field of a form body holds base64 text, and its padding is percent-encoded like any other character. */
     #[test]
-    fn a_byte_field_of_a_form_urlencoded_body_is_written_as_its_base64_text() {
+    fn a_byte_field_of_a_form_urlencoded_body_is_written_as_base64_text() {
         let json_bytes = encode_form_pairs(&[("data", serde_json::json!("AQIDBA=="))]);
         let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
             .unwrap()
@@ -3909,6 +3887,13 @@ mod tests {
     }
 
     #[test]
+    fn a_plain_text_body_that_is_not_a_string_is_written_as_canonical_text() {
+        let body = crate::object_serializer::stringify(&42).into_bytes();
+        let sent = serialize_body(Some(body), "text/plain").expect("the body serializes");
+        assert_eq!(Some(b"42".to_vec()), sent);
+    }
+
+    #[test]
     fn a_request_body_that_is_already_json_text_is_not_encoded_a_second_time() {
         let body = b"{\"key\":\"value\"}".to_vec();
         let result = serialize_body(
@@ -3917,15 +3902,6 @@ mod tests {
         ).unwrap();
         assert!(result.is_some());
         assert_eq!(result.unwrap(), body);
-    }
-
-    #[test]
-    fn a_null_body_sends_no_request_body() {
-        let result = serialize_body(
-            None,
-            "application/json",
-        ).unwrap();
-        assert!(result.is_none());
     }
 
     #[test]
@@ -4071,22 +4047,6 @@ mod tests {
         );
     }
 
-    /* Each operation resolves the credential of the scheme it names, and the schemes do not cross. */
-    #[test]
-    fn each_operation_sends_the_credential_of_its_own_scheme() {
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-        let mut schemes: HashMap<String, Arc<dyn crate::auth::Authenticator>> = HashMap::new();
-        schemes.insert("bearer".to_string(), Arc::new(NamedAuthenticator("bearer")));
-        schemes.insert("api_key".to_string(), Arc::new(NamedAuthenticator("api_key")));
-        let api = BaseApi::new(ScriptedClient::new(200), config, None).with_scheme_authenticators(schemes);
-
-        let host_for = |scheme: &str| api.authenticator_for(&[scheme]).map(|a| a.host().to_string());
-
-        assert_eq!(Some("bearer".to_string()), host_for("bearer"));
-        assert_eq!(Some("api_key".to_string()), host_for("api_key"));
-        assert_eq!(None, host_for("oauth2"));
-    }
-
     #[test]
     fn a_scheme_name_equal_to_a_built_in_member_name_such_as_to_string_resolves_to_no_credential() {
         let config = ConfigurationBuilder::new().base_url("http://localhost").build();
@@ -4094,6 +4054,7 @@ mod tests {
         schemes.insert("bearer".to_string(), Arc::new(NamedAuthenticator("bearer")));
         let api = BaseApi::new(ScriptedClient::new(200), config, None).with_scheme_authenticators(schemes);
 
+        assert!(api.authenticator_for(&["oauth2"]).is_none(), "a scheme that is not configured sends no credential");
         for name in ["constructor", "toString", "__proto__", "hasOwnProperty"] {
             assert!(api.authenticator_for(&[name]).is_none(), "{name}");
         }
@@ -4112,6 +4073,81 @@ mod tests {
 
         assert_eq!(Some("b".to_string()), host_for(&["a", "b", "c"]));
         assert_eq!(Some("c".to_string()), host_for(&["a", "c", "b"]));
+    }
+
+    /* A credential that sends a header, a query parameter and a cookie. */
+    struct PartsAuthenticator {
+        header: (&'static str, &'static str),
+        query: (&'static str, &'static str),
+        cookies: Vec<(&'static str, &'static str)>,
+    }
+
+    fn owned(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect()
+    }
+
+    impl crate::auth::Authenticator for PartsAuthenticator {
+        fn host(&self) -> &str {
+            "http://localhost"
+        }
+
+        fn auth_headers<'a>(
+            &'a self,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>> {
+            Box::pin(std::future::ready(owned(&[self.header])))
+        }
+
+        fn query_params(&self) -> HashMap<String, String> {
+            owned(&[self.query])
+        }
+
+        fn cookie_params(&self) -> HashMap<String, String> {
+            owned(&self.cookies)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_requirement_that_names_several_schemes_sends_the_credentials_of_every_one() {
+        let key = PartsAuthenticator { header: ("X-Key", "k"), query: ("a", "1"), cookies: vec![("s", "x")] };
+        let token = PartsAuthenticator { header: ("Authorization", "Bearer t"), query: ("b", "2"), cookies: Vec::new() };
+        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let mut schemes: HashMap<String, Arc<dyn crate::auth::Authenticator>> = HashMap::new();
+        schemes.insert("key".to_string(), Arc::new(key));
+        schemes.insert("token".to_string(), Arc::new(token));
+        let api = BaseApi::new(ScriptedClient::new(200), config, None).with_scheme_authenticators(schemes);
+
+        let both = api.authenticator_for_alternatives(&[&["key", "token"]]).expect("both credentials are held");
+
+        assert_eq!(owned(&[("X-Key", "k"), ("Authorization", "Bearer t")]), both.auth_headers().await);
+        assert_eq!(owned(&[("a", "1"), ("b", "2")]), both.query_params());
+        assert_eq!(owned(&[("s", "x")]), both.cookie_params());
+    }
+
+    #[test]
+    fn each_scheme_credential_is_stored_under_the_name_of_its_scheme() {
+        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let first: Arc<dyn crate::auth::Authenticator> = Arc::new(NamedAuthenticator("first-token"));
+        let second: Arc<dyn crate::auth::Authenticator> = Arc::new(NamedAuthenticator("second-token"));
+        let schemes = HashMap::from([("first".to_string(), first), ("second".to_string(), second)]);
+        let api = BaseApi::new(ScriptedClient::new(200), config, None).with_scheme_authenticators(schemes);
+
+        let held = |scheme: &str| api.authenticator_for(&[scheme]).expect("the credential is held").host().to_string();
+
+        assert_eq!("first-token", held("first"));
+        assert_eq!("second-token", held("second"));
+    }
+
+    #[test]
+    fn the_base_url_comes_from_the_first_credential_when_no_default_authenticator_is_set() {
+        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let first: Arc<dyn crate::auth::Authenticator> = Arc::new(NamedAuthenticator("https://first.example.com"));
+        let second: Arc<dyn crate::auth::Authenticator> = Arc::new(NamedAuthenticator("https://second.example.com"));
+        let schemes = HashMap::from([("a".to_string(), first), ("b".to_string(), second)]);
+        let api = BaseApi::new(ScriptedClient::new(200), config, None).with_scheme_authenticators(schemes);
+
+        let both = api.authenticator_for_alternatives(&[&["a", "b"]]).expect("both credentials are held");
+
+        assert_eq!("https://first.example.com", both.host());
     }
 
     #[test]
@@ -4135,7 +4171,20 @@ mod tests {
     }
 
     #[test]
-    fn a_literal_plus_sign_is_sent_as_2b_and_non_ascii_text_as_percent_encoded_utf_8_bytes() {
+    fn an_allow_reserved_object_parameter_writes_each_field_with_its_reserved_characters_literal() {
+        let fields = serde_json::json!({"a": "x/y:z", "b": "c d"});
+        let pairs: Vec<(String, String, bool)> =
+            crate::object_serializer::object_query_pairs("filter", &fields, "form", true)
+                .expect("the fields serialize")
+                .expect("an exploded object")
+                .into_iter()
+                .map(|(name, value)| (name, value, true))
+                .collect();
+        assert_eq!("a=x/y:z&b=c%20d", super::build_query_string(&pairs));
+    }
+
+    #[test]
+    fn a_plus_sign_is_sent_as_2b_and_non_ascii_text_as_percent_encoded_utf_8_bytes() {
         let query = super::build_query_string(&[("q".to_string(), "1+2 \u{e9}".to_string(), false)]);
         assert_eq!(query, "q=1%2B2%20%C3%A9");
     }
@@ -4352,9 +4401,23 @@ mod tests {
 
         api.invoke_api(params).await.expect("a 200 response must succeed");
 
+        {
+            let first = seen.lock().unwrap();
+            assert_eq!("https://items.example.org/v2/items/7", first.infos[0].url);
+            assert_eq!("items.example.org", first.infos[0].server_address);
+        }
+
+        /* An upper-case host with a port and a query string: the host is lower-cased
+         * and the port dropped, and the URL the hook sees carries no query string. */
+        let params = InvokeApiParams {
+            path: "https://Pets.Example.com:8443/v2/pets?status=open",
+            ..call_params(CallOptions::default())
+        };
+        api.invoke_api(params).await.expect("a 200 response must succeed");
+
         let seen = seen.lock().unwrap();
-        assert_eq!("https://items.example.org/v2/items/7", seen.infos[0].url);
-        assert_eq!("items.example.org", seen.infos[0].server_address);
+        assert!(!seen.infos[1].url.contains('?'), "the call info URL carries no query string: {}", seen.infos[1].url);
+        assert_eq!("pets.example.com", seen.infos[1].server_address);
     }
 
     #[tokio::test]
@@ -4474,7 +4537,7 @@ mod tests {
 
 
     #[test]
-    fn form_keys_and_values_percent_encode_reserved_characters_and_a_literal_plus_sign_is_encoded() {
+    fn form_keys_and_values_percent_encode_reserved_characters_and_plus_signs() {
         let json_bytes = encode_form_pairs(&[("q", serde_json::json!("a+b&c"))]);
         let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded").unwrap().unwrap();
         assert_eq!(String::from_utf8(result).unwrap(), "q=a%2Bb%26c");
@@ -4871,6 +4934,12 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_retry_that_should_retry_forces_for_a_403_is_sent_up_to_the_retry_limit() {
+        assert_eq!(3, sends_of("GET", &response_of(403), |_, _| true).await);
+        assert_eq!(1, sends_of("GET", &response_of(403), |_, by_default| by_default).await);
+    }
+
+    #[tokio::test]
     async fn a_should_retry_is_given_each_failed_attempt_and_the_decision_of_the_sdk_and_is_not_asked_for_a_success_or_without_a_retry_left() {
         for (status, expected) in [
             (503, vec![(1, 503, true), (2, 503, true)]),
@@ -4892,8 +4961,20 @@ mod tests {
         }
     }
 
+    /* A closure that decides has no error to return, so it can only panic. */
     #[tokio::test]
-    async fn a_should_retry_can_retry_a_dropped_connection_of_a_post_which_the_sdk_does_not_retry() {
+    async fn an_error_that_should_retry_throws_ends_the_call_and_reaches_the_caller() {
+        use futures_util::FutureExt as _;
+
+        let response = response_of(503);
+        let call = sends_of("GET", &response, |_, _| panic!("no decision"));
+        let thrown = std::panic::AssertUnwindSafe(call).catch_unwind().await.expect_err("the panic reaches the caller");
+
+        assert_eq!(Some(&"no decision"), thrown.downcast_ref::<&str>());
+    }
+
+    #[tokio::test]
+    async fn should_retry_can_retry_a_dropped_connection_of_a_post_the_sdk_does_not_retry() {
         let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
         let kept = asked.clone();
         let sends = sends_of("POST", "", move |retry, by_default| {

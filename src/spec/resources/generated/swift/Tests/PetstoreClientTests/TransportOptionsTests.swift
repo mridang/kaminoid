@@ -156,17 +156,20 @@ import Testing
     }
   }
 
+  @Test("the first invalid transport option is the one reported")
+  func testTheFirstInvalidTransportOptionIsTheOneReported() throws {
+    // build() checks the retry count before the redirect count, so the retry error is the one reported.
+    #expect(throws: ConfigurationException.invalidMaxRetries(-1)) {
+      try TransportOptionsBuilder().maxRedirects(-1).maxRetries(-1).build()
+    }
+  }
+
   @Test("a proxy URL with a scheme other than http or https is rejected")
   func testAProxyURLWithASchemeOtherThanHttpOrHttpsIsRejected() throws {
     let error = #expect(throws: ConfigurationException.self) {
       try TransportOptionsBuilder().proxy("ftp://proxy.example.com:3128").build()
     }
     #expect(error?.errorDescription?.contains("must use http or https scheme") == true)
-  }
-
-  /* Transport options are only built through the builder, which rejects a proxy that is not http or https. */
-  @Test("constructing transport options directly with a non http proxy scheme is rejected")
-  func testConstructingTransportOptionsDirectlyWithANonHttpProxySchemeIsRejected() {
     #expect(throws: ConfigurationException.self) {
       try TransportOptionsBuilder().proxy("socks5://proxy.example.com:1080").build()
     }
@@ -335,16 +338,16 @@ import Testing
   }
 
   /* A URL written into the message keeps its scheme, host, port and path, and drops its query string, userinfo and fragment. */
-  @Test("proxy error keeps only scheme host port and path")
-  func testProxyErrorKeepsOnlySchemeHostPortAndPath() throws {
+  @Test("a proxy url error drops the query string and the fragment")
+  func testAProxyURLErrorDropsTheQueryStringAndTheFragment() throws {
     let error = #expect(throws: ConfigurationException.self) {
       try TransportOptionsBuilder().proxy(
-        "socks5://svc:s3cret@proxy.example.com:1080/relay?token=abc123#part"
+        "socks5://svc:s3cret@proxy.example.com:1080/relay?token=plain-token#part"
       ).build()
     }
     let description = error?.errorDescription ?? ""
     #expect(description.hasSuffix("socks5://***@proxy.example.com:1080/relay"))
-    #expect(description.range(of: "token=abc123") == nil)
+    #expect(description.range(of: "token=plain-token") == nil)
     #expect(description.range(of: "#part") == nil)
     #expect(description.range(of: "s3cret") == nil)
   }
@@ -573,6 +576,8 @@ import Testing
         .proxy("http://proxy.example.com:8080")
         .build()
       #expect(opts.proxy != nil)
+      #expect(DefaultApiClient.proxyUnsupportedMessage.contains("https_proxy"))
+      #expect(DefaultApiClient.proxyUnsupportedMessage.contains("AsyncHTTPClient"))
       #expect(throws: ConfigurationException.invalidProxy(DefaultApiClient.proxyUnsupportedMessage))
       {
         _ = try DefaultApiClient(transportOptions: opts)
@@ -694,6 +699,13 @@ import Testing
 }
 
 extension TransportOptionsTests {
+  @Test("when the same per call option is given more than once the last one given takes effect")
+  func testWhenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect() throws {
+    /* The per-call options take each label once, so the builder is where an option can be given twice. */
+    let options = try TransportOptionsBuilder().timeout(1000).timeout(2000).build()
+    #expect(options.timeout == 2000)
+  }
+
   @Test("the cancellation handle is unset when none is supplied")
   func testTheCancellationHandleIsUnsetWhenNoneIsSupplied() throws {
     let options = try TransportOptionsBuilder().build()

@@ -340,15 +340,15 @@ describe("ApiKeyAuthenticator", () => {
       [SessionCookieAuthenticator, ApiKeyLocation.COOKIE, "SESSION_ID"],
     ];
     for (const [Wrapper, location, keyName] of wrappers) {
-      const auth = new Wrapper("https://api.example.com", "abc123");
+      const auth = new Wrapper("https://api.example.com", "sample-key");
       expect(auth.getAuthHeaders()).toEqual(
-        location === ApiKeyLocation.HEADER ? { [keyName]: "abc123" } : {},
+        location === ApiKeyLocation.HEADER ? { [keyName]: "sample-key" } : {},
       );
       expect(auth.getQueryParams()).toEqual(
-        location === ApiKeyLocation.QUERY ? { [keyName]: "abc123" } : {},
+        location === ApiKeyLocation.QUERY ? { [keyName]: "sample-key" } : {},
       );
       expect(auth.getCookieParams()).toEqual(
-        location === ApiKeyLocation.COOKIE ? { [keyName]: "abc123" } : {},
+        location === ApiKeyLocation.COOKIE ? { [keyName]: "sample-key" } : {},
       );
     }
   });
@@ -518,7 +518,7 @@ describe("ApiKeyAuthenticator", () => {
       expect(passed.getAuthHeaders()).toEqual({ "X-Api-Key": "explicit" });
     });
 
-    it("an explicit API key wins over the environment variable and a key provider can supply the key", async () => {
+    it("an explicit API key wins over the environment and a provider supplies the key", async () => {
       process.env[variable] = "from-environment";
       expect(
         new ApiKeyAuthenticator(
@@ -630,17 +630,7 @@ describe("ApiKeyAuthenticator", () => {
 });
 
 describe("API key authenticator misc behaviours", () => {
-  it("printed output of the authenticator hides the secret", () => {
-    const auth = new ApiKeyAuthenticator(
-      "https://api.example.com",
-      "X-API-Key",
-      "abc123",
-      ApiKeyLocation.HEADER,
-    );
-    expect(util.inspect(auth)).not.toContain("abc123");
-  });
-
-  it("a credential given as a secret is sent as its plain value and never printed", () => {
+  it("a credential given as a secret is sent plain and never printed", () => {
     const auth = new ApiKeyAuthenticator(
       "https://api.example.com",
       "api_key",

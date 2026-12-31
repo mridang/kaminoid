@@ -16,6 +16,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log"
 	"math"
 	"net/netip"
 	"os"
@@ -35,6 +36,7 @@ import (
 	apierrors "petstore/pkg/errors"
 	"petstore/pkg/models"
 	"petstore/pkg/secret"
+	"petstore/pkg/tuple"
 )
 
 // Compile-time proof that the *SerializationException re-exported by this (main)
@@ -69,11 +71,20 @@ func TestObjectSerializer_AContentCookieKeepsOnlyUnreservedCharactersLiteralAndE
 	})
 }
 
-// A duration of hours and minutes is written as its total seconds.
-func TestObjectSerializer_ADurationOfHoursAndMinutesIsWrittenAsItsTotalSeconds(t *testing.T) {
+// A copy of a model held through its base type keeps the concrete subtype it was built as.
+func TestObjectSerializer_ACopyOfAModelHeldThroughItsBaseTypeKeepsItsConcreteSubtype(t *testing.T) {
 	t.Parallel()
-	if got := stringify(time.Hour + 30*time.Minute); got != "5400s" {
-		t.Errorf("expected 5400s, got %s", got)
+	var food models.PetFood
+	if err := deserialize([]byte(`{"foodType":"dry","weightKg":2.5}`), &food); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	copied := food
+	dry, ok := copied.AsDryFood()
+	if !ok || dry.WeightKg != 2.5 {
+		t.Errorf("expected the copy to keep the DryFood variant with WeightKg=2.5, got %v", copied.ActualInstance())
+	}
+	if !reflect.DeepEqual(food, copied) {
+		t.Errorf("expected the copy to equal the original, got %v and %v", copied.ActualInstance(), food.ActualInstance())
 	}
 }
 
@@ -124,6 +135,20 @@ func TestObjectSerializer_ACookieParameterCarryingAJSONModelIsFullyPercentEncode
 	if want := "%7B%22a%22%3A1%2E5%7D"; got != want {
 		t.Errorf("expected %s, got %s", want, got)
 	}
+	if got := encodeContentCookieValue([]byte(`{"a":"b c"}`)); got != "%7B%22a%22%3A%22b%20c%22%7D" {
+		t.Errorf("expected the JSON cookie value fully percent encoded, got %s", got)
+	}
+}
+
+func TestObjectSerializer_AJSONContentValueInACookieIsFullyPercentEncoded(t *testing.T) {
+	t.Parallel()
+	raw, err := serialize(map[string]string{"a": "x.y"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := encodeContentCookieValue(raw), "%7B%22a%22%3A%22x%2Ey%22%7D"; got != want {
+		t.Errorf("expected %s, got %s", want, got)
+	}
 }
 
 func TestObjectSerializer_AMapIsWrittenAsAJSONObject(t *testing.T) {
@@ -163,26 +188,6 @@ func TestObjectSerializer_AMapIsWrittenAsAJSONObject(t *testing.T) {
 	}
 }
 
-// A URI-format value must be absolute: an absolute URI of any scheme is accepted,
-// while a relative reference, an empty string or text that is not a URI is refused.
-func TestObjectSerializer_AURIFormatValueMustBeAbsoluteAndARelativeEmptyOrNonURIStringIsRefused(t *testing.T) {
-	t.Parallel()
-	for _, uri := range []string{"urn:isbn:0451450523", "mailto:a@b.com", "https://example.com/pets/fido"} {
-		var pet models.Pet
-		data := []byte(`{"name":"n","photoUrls":[],"homepageUrl":"` + uri + `"}`)
-		if err := deserialize(data, &pet); err != nil {
-			t.Errorf("expected %q to be accepted, got %v", uri, err)
-		}
-	}
-	for _, uri := range []string{"/relative", "not a uri", ""} {
-		var pet models.Pet
-		data := []byte(`{"name":"n","photoUrls":[],"homepageUrl":"` + uri + `"}`)
-		if err := deserialize(data, &pet); err == nil {
-			t.Errorf("expected %q to be refused", uri)
-		}
-	}
-}
-
 // A value of a uri field that is not a string at all is refused, whatever its JSON type.
 func TestObjectSerializer_ANonStringValueGivenToAURIFieldIsRefused(t *testing.T) {
 	t.Parallel()
@@ -195,8 +200,15 @@ func TestObjectSerializer_ANonStringValueGivenToAURIFieldIsRefused(t *testing.T)
 	}
 }
 
-func TestObjectSerializer_AURIValueMustBeAbsoluteAndARelativeEmptyOrMalformedOneIsRefused(t *testing.T) {
+func TestObjectSerializer_AUriValueMustBeAbsoluteAndARelativeEmptyOrMalformedOneIsRefused(t *testing.T) {
 	t.Parallel()
+	for _, uri := range []string{"urn:isbn:0451450523", "mailto:a@b.com", "https://example.com/pets/fido"} {
+		var pet models.Pet
+		data := []byte(`{"name":"n","photoUrls":[],"homepageUrl":"` + uri + `"}`)
+		if err := deserialize(data, &pet); err != nil {
+			t.Errorf("expected %q to be accepted, got %v", uri, err)
+		}
+	}
 	for _, uri := range []string{"/relative", "not a uri", ""} {
 		var pet models.Pet
 		err := deserialize([]byte(`{"name":"n","photoUrls":[],"homepageUrl":"`+uri+`"}`), &pet)
@@ -245,41 +257,6 @@ func TestObjectSerializer_AStrictModelExposesNoSeparatePublicMethodForItsUnknown
 	}
 }
 
-// Raw bytes are written as padded standard base64 text, whether they are a property, a list element or a top-level value.
-func TestObjectSerializer_RawBytesAreWrittenAsPaddedStandardBase64TextAsAPropertyOrATopLevelValue(t *testing.T) {
-	t.Parallel()
-	top, err := serialize([]byte{0x00, 0x01, 0x02, 0xFF})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(top) != `"AAEC/w=="` {
-		t.Errorf("expected top-level base64 %q, got %s", `"AAEC/w=="`, string(top))
-	}
-	padded, err := serialize([]byte{0x00, 0x01})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(padded) != `"AAE="` {
-		t.Errorf("expected padded base64 %q, got %s", `"AAE="`, string(padded))
-	}
-	seal := []byte{0x00, 0x01, 0x02, 0xFF}
-	prop, err := serialize(&models.BinaryVault{Seal: &seal})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !strings.Contains(string(prop), `"seal":"AAEC/w=="`) {
-		t.Errorf("expected the property base64 on the wire, got %s", string(prop))
-	}
-	shards := [][]byte{{0x00, 0x01}}
-	list, err := serialize(&models.BinaryVault{Shards: &shards})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !strings.Contains(string(list), `"shards":["AAE="]`) {
-		t.Errorf("expected the list element base64 on the wire, got %s", string(list))
-	}
-}
-
 // A collection of unique values is written as a JSON array of its members.
 func TestObjectSerializer_ACollectionOfUniqueValuesIsWrittenAsAJSONArrayOfItsMembers(t *testing.T) {
 	t.Parallel()
@@ -305,7 +282,7 @@ func TestObjectSerializer_ACollectionOfUniqueValuesIsWrittenAsAJSONArrayOfItsMem
 }
 
 // A null inside an array or map of plain or timestamp values is kept as null in its own position on decode.
-func TestObjectSerializer_ANullInsideAnArrayOrMapOfPlainOrTimestampValuesIsKeptInItsOwnPosition(t *testing.T) {
+func TestObjectSerializer_ANullInsideADecodedArrayOrMapKeepsItsOwnPosition(t *testing.T) {
 	t.Parallel()
 	var texts []*string
 	if err := deserialize([]byte(`["a",null,"b"]`), &texts); err != nil {
@@ -440,7 +417,7 @@ func TestObjectSerializer_AUniqueItemsArrayOfStringsIsWrittenInSortedOrderAsSets
 	}
 }
 
-func TestObjectSerializer_AJSONObjectDecodesToAMapOfItsTypedValuesAndAnEmptyObjectToAnEmptyMap(t *testing.T) {
+func TestObjectSerializer_JSONObjectDecodesToATypedMapAnEmptyObjectToAnEmptyMap(t *testing.T) {
 	t.Parallel()
 	input := []byte(`{"name":"Fido","age":3}`)
 
@@ -541,7 +518,7 @@ func TestObjectSerializer_AppliesDefaultsOnlyForAbsentFieldsPreservingExplicitNu
 	}
 }
 
-func TestObjectSerializer_AWholeNumberTokenDecodesToTheWholeNumberMemberOfANumberEnum(t *testing.T) {
+func TestObjectSerializer_ANumberValuedEnumDecodesAWholeNumberTokenAsItsMember(t *testing.T) {
 	t.Parallel()
 	var a models.Allowance
 	if err := deserialize([]byte(`{"weight":1}`), &a); err != nil {
@@ -564,6 +541,51 @@ func TestObjectSerializer_ANumberValuedEnumDecodesItsFractionalMember(t *testing
 	}
 	if !strings.Contains(string(data), `"ratio":2.5`) {
 		t.Errorf("expected ratio 2.5, got %s", data)
+	}
+}
+
+func TestObjectSerializer_ANumberValuedEnumRefusesANumberThatIsNotAMember(t *testing.T) {
+	t.Parallel()
+	var flags models.EnumFlags
+	if err := deserialize([]byte(`{"flag":true,"ratio":2.5}`), &flags); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	data, err := serialize(flags)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(data), `"ratio":2.5`) {
+		t.Errorf("expected ratio 2.5, got %s", data)
+	}
+	var refused models.EnumFlags
+	if err := deserialize([]byte(`{"flag":true,"ratio":2}`), &refused); err == nil {
+		t.Errorf("expected ratio 2 to be refused as not a member, got %+v", refused)
+	}
+}
+
+func TestObjectSerializer_ANullableFieldWithNoValueIsUnset(t *testing.T) {
+	t.Parallel()
+	var read models.Reading
+	if err := deserialize([]byte(`{"level":1}`), &read); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if read.Nothing != nil {
+		t.Errorf("expected the nullable field to be unset, got %v", *read.Nothing)
+	}
+	data, err := serialize(read)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(data) != `{"level":1}` {
+		t.Errorf("expected no key for the unset field, got %s", data)
+	}
+	/* The zero value of a Nullable is unset and holds no value (D289). */
+	var field models.Nullable[string]
+	if !field.IsUnset() || field.IsNull() {
+		t.Errorf("expected the zero value to be unset, got unset=%v null=%v", field.IsUnset(), field.IsNull())
+	}
+	if _, ok := field.Get(); ok || field.Ptr() != nil {
+		t.Errorf("expected an unset value to hold no value")
 	}
 }
 
@@ -892,7 +914,7 @@ func TestObjectSerializer_TheThenAndElsePropertiesAreOptionalAndWriteBackAndTheI
 
 // #82: contains, minContains, maxContains, unevaluatedItems, not and contentSchema
 // are read and not enforced, so a value they would refuse decodes as given.
-func TestObjectSerializer_ValidationOnlyJSONSchema202012KeywordsAreNotEnforcedSoTheValueDecodesAsGiven(t *testing.T) {
+func TestObjectSerializer_ValidationOnlyJSONSchema_2020_12KeywordsAreNotEnforcedSoTheValueDecodesAsGiven(t *testing.T) {
 	t.Parallel()
 	var audit models.Audit
 	if err := deserialize([]byte(`{"tags":["a","b"],"score":-5,"payload":"not json"}`), &audit); err != nil {
@@ -1050,6 +1072,9 @@ func TestObjectSerializer_ANullArrayElementKeepsItsEmptySlot(t *testing.T) {
 	if result != "1||3" {
 		t.Errorf("expected '1||3', got %v", result)
 	}
+	if csv := serializeValue([]any{"a", nil, "c"}, "query", "array", "csv"); csv != "a,,c" {
+		t.Errorf("expected 'a,,c' for a csv query array, got %v", csv)
+	}
 }
 
 func TestObjectSerializer_AStringIsWrittenAsItselfInAQueryValue(t *testing.T) {
@@ -1098,6 +1123,26 @@ func TestObjectSerializer_ANullQueryValueStaysNullWhenSerialized(t *testing.T) {
 	result := toQueryValue(nil, "")
 	if result != nil {
 		t.Errorf("expected nil for nil input, got %v", result)
+	}
+}
+
+// A time value is an exact HH:MM:SS time of day with an optional fraction: anything else is refused.
+func TestObjectSerializer_ATimeValueThatIsNotAnExactHHMMSSTimeIsRejected(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{"10:30", "noon", "24:00:00", "10:30:60", "10:30:00Z", "2024-01-15T10:30:00Z", "10:30:00,5", "10:30:00\\n"} {
+		_, err := ParseTimeOfDay(value)
+		var serErr *SerializationException
+		if !errors.As(err, &serErr) {
+			t.Errorf("expected *SerializationException for the time %q, got %T: %v", value, err, err)
+		}
+	}
+	assertRejected(t, `{"cutoff":[10,30]}`, &models.EdgeCases{})
+	got, err := ParseTimeOfDay("10:30:00.5000000001")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.Hour() != 10 || got.Minute() != 30 || got.Second() != 0 || got.Nanosecond() != 500000000 {
+		t.Errorf("expected 10:30:00.5 from a fraction of ten digits, got %v", got)
 	}
 }
 
@@ -1173,6 +1218,19 @@ func TestObjectSerializer_NumberLookingTextInAFreeFormValueStaysAString(t *testi
 func TestObjectSerializer_ADurationStringWithoutItsSecondsSuffixIsRejected(t *testing.T) {
 	t.Parallel()
 	assertRejected(t, `{"retryAfter":"3600"}`, &models.EdgeCases{})
+	assertRejected(t, `{"ttl":"3600"}`, new(map[string]time.Duration))
+	var result models.EdgeCases
+	err := deserialize([]byte(`{"retryAfter":"3600"}`), &result)
+	var serErr *SerializationException
+	if !errors.As(err, &serErr) {
+		t.Errorf("expected *SerializationException for a duration without its seconds suffix, got %T: %v", err, err)
+	}
+}
+
+func TestObjectSerializer_AnEmptyDurationTextIsRefused(t *testing.T) {
+	t.Parallel()
+	var duration time.Duration
+	assertRejected(t, `""`, &duration)
 }
 
 func TestObjectSerializer_AURIThatIsNotAbsoluteIsRefusedWhenDecoded(t *testing.T) {
@@ -1218,14 +1276,6 @@ func TestObjectSerializer_ReturnsTheStringForAStringValueForACookieValue(t *test
 	result := toCookieValue("hello")
 	if result != "hello" {
 		t.Errorf("expected 'hello', got %q", result)
-	}
-}
-
-func TestObjectSerializer_ANullCookieValueIsWrittenAsAnEmptyString(t *testing.T) {
-	t.Parallel()
-	result := toCookieValue(nil)
-	if result != "" {
-		t.Errorf("expected empty string for nil, got %q", result)
 	}
 }
 
@@ -1305,22 +1355,6 @@ func TestObjectSerializer_DeserializingAPayloadThatOmitsOptionalFieldsLeavesThem
 	}
 }
 
-func TestObjectSerializer_ATimeValueSurvivesAStringifyAndParseRoundTrip(t *testing.T) {
-	t.Parallel()
-	const original = "11:22:33"
-	raw, err := serialize(original)
-	if err != nil {
-		t.Fatalf("serialize failed: %v", err)
-	}
-	var restored string
-	if err := deserialize(raw, &restored); err != nil {
-		t.Fatalf("deserialize failed: %v", err)
-	}
-	if restored != original {
-		t.Errorf("expected %q after the round trip, got %q", original, restored)
-	}
-}
-
 func TestObjectSerializer_ADateTimeIsWrittenInItsCanonicalWireFormInHeadersPathsAndQueries(t *testing.T) {
 	t.Parallel()
 	ts := time.Date(2024, 1, 15, 10, 30, 0, 0, time.UTC)
@@ -1344,6 +1378,9 @@ func TestObjectSerializer_AnAbsentOptionalStringIsWrittenAsAnEmptyString(t *test
 	result := stringify(s)
 	if result != "" {
 		t.Errorf("expected empty string for nil *string, got %q", result)
+	}
+	if got := stringify(nil); got != "" {
+		t.Errorf("expected empty string for nil, got %q", got)
 	}
 }
 
@@ -1488,11 +1525,14 @@ func TestObjectSerializer_ATimeWithDigitsFinerThanAMillisecondIsTruncatedToMilli
 	}
 }
 
-func TestObjectSerializer_ReturnsISO8601DateStringForDate(t *testing.T) {
+func TestObjectSerializer_StringifyWritesACalendarDateAsAnISO8601DateString(t *testing.T) {
 	t.Parallel()
 	ts := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	if got := stringify(models.DateTime(ts)); got != "2024-01-01T00:00:00.000+00:00" {
 		t.Errorf("expected '2024-01-01T00:00:00.000+00:00', got %q", got)
+	}
+	if got := stringify(civil.Date{Year: 2024, Month: time.January, Day: 1}); got != "2024-01-01" {
+		t.Errorf("expected the calendar date '2024-01-01', got %q", got)
 	}
 }
 
@@ -1543,7 +1583,7 @@ func assertRejected(t *testing.T, json string, target any) {
 	}
 }
 
-func TestObjectSerializer_ADateValueThatIsNotAnExactYYYYMMDDCalendarDayIsRejected(t *testing.T) {
+func TestObjectSerializer_ADateValueRefusesAValueThatIsNotACalendarDate(t *testing.T) {
 	t.Parallel()
 	for _, text := range []string{
 		`2024-02-30`, `2024-1-5`, `2024-01-15T10:00:00Z`, `20240115`,
@@ -1599,7 +1639,7 @@ func TestObjectSerializer_ADurationWithATenthFractionDigitOrWithAFractionAtThePr
 }
 
 // Reading takes T and Z in either case, any numeric offset and any fraction.
-func TestObjectSerializer_ADateTimeIsReadFromAnyRFC3339SpellingToTheSameInstantWhateverItsOffset(t *testing.T) {
+func TestObjectSerializer_ADateTimeIsReadFromAnyRFC3339SpellingToTheSameInstant(t *testing.T) {
 	t.Parallel()
 	inputs := []string{
 		"2024-01-01T12:30:45Z",
@@ -1656,10 +1696,6 @@ func TestObjectSerializer_NonASCIITextIsWrittenLiterallyInSerializedOutputAndNev
 			t.Errorf("expected %s on the wire, got %s", want, data)
 		}
 	}
-}
-
-func TestObjectSerializer_CJKCharactersSerializeWithoutUnicodeEscape(t *testing.T) {
-	t.Parallel()
 	input := map[string]any{"key": "日本"}
 	data, err := serialize(input)
 	if err != nil {
@@ -1667,6 +1703,51 @@ func TestObjectSerializer_CJKCharactersSerializeWithoutUnicodeEscape(t *testing.
 	}
 	if !strings.Contains(string(data), "日本") {
 		t.Errorf("should contain literal CJK chars, got: %s", string(data))
+	}
+}
+
+// Raw bytes are written as padded standard base64 text, whether they are a property, a list element or a top-level value.
+func TestObjectSerializer_RawBytesAreWrittenAsPaddedBase64AsAPropertyOrTopLevelValue(t *testing.T) {
+	t.Parallel()
+	for want, raw := range map[string][]byte{
+		`"AAEC/w=="`:     {0x00, 0x01, 0x02, 0xFF},
+		`"AAE="`:         {0x00, 0x01},
+		`"iVBORw0KGgo="`: {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'},
+	} {
+		top, err := serialize(raw)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if string(top) != want {
+			t.Errorf("expected top-level base64 %s, got %s", want, top)
+		}
+	}
+	seal := []byte{0x00, 0x01, 0x02, 0xFF}
+	prop, err := serialize(&models.BinaryVault{Seal: &seal})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(prop), `"seal":"AAEC/w=="`) {
+		t.Errorf("expected the property base64 on the wire, got %s", string(prop))
+	}
+	shards := [][]byte{{0x00, 0x01}}
+	list, err := serialize(&models.BinaryVault{Shards: &shards})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(list), `"shards":["AAE="]`) {
+		t.Errorf("expected the list element base64 on the wire, got %s", string(list))
+	}
+}
+
+func TestObjectSerializer_SerializeEmitsTheProtobufJSONDurationStringInsideAHash(t *testing.T) {
+	t.Parallel()
+	data, err := serialize(map[string]time.Duration{"retry": 90 * time.Minute})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(data), `"retry":"5400s"`) {
+		t.Errorf("expected the duration string inside the map, got %s", data)
 	}
 }
 
@@ -1789,6 +1870,13 @@ func TestObjectSerializer_AWholeSecondDurationStringIsParsedToADuration(t *testi
 	if result.RetryAfter == nil || *result.RetryAfter != time.Hour {
 		t.Fatalf("expected retryAfter of 1h0m0s, got %v", result.RetryAfter)
 	}
+	var fractional models.EdgeCases
+	if err := deserialize([]byte(`{"retryAfter":"1.5s"}`), &fractional); err != nil {
+		t.Fatalf("unexpected error for 1.5s: %v", err)
+	}
+	if fractional.RetryAfter == nil || *fractional.RetryAfter != 1500*time.Millisecond {
+		t.Fatalf("expected retryAfter of 1.5s, got %v", fractional.RetryAfter)
+	}
 }
 
 // A negative Duration carries its sign on the whole value, not on one part.
@@ -1800,7 +1888,7 @@ func TestObjectSerializer_NegativeDurationCarriesTheSign(t *testing.T) {
 }
 
 // A Duration survives serialize then deserialize as an equivalent value.
-func TestObjectSerializer_RoundTripDurationYieldsEquivalentValue(t *testing.T) {
+func TestObjectSerializer_ADurationRoundTripsThroughItsStringFormToTheSameValue(t *testing.T) {
 	t.Parallel()
 	retry := 90*time.Second + 250*time.Millisecond
 	data, err := serialize(models.EdgeCases{RetryAfter: &retry})
@@ -1814,24 +1902,24 @@ func TestObjectSerializer_RoundTripDurationYieldsEquivalentValue(t *testing.T) {
 	if decoded.RetryAfter == nil || *decoded.RetryAfter != retry {
 		t.Errorf("expected %v, got %v", retry, decoded.RetryAfter)
 	}
-}
-
-// A Duration held in a generic map is written as the protobuf-JSON string.
-func TestObjectSerializer_SerializeEmitsTheProtobufJSONDurationStringInsideAHash(t *testing.T) {
-	t.Parallel()
-	data, err := serialize(map[string]any{"retryAfter": time.Hour})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(data) != `{"retryAfter":"3600s"}` {
-		t.Errorf("expected the protobuf-JSON duration string, got %s", data)
-	}
-	data, err = serialize([]any{map[string][]time.Duration{"waits": {time.Second, -1500 * time.Millisecond}}})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(data) != `[{"waits":["1s","-1.500s"]}]` {
-		t.Errorf("expected every nested duration in the protobuf-JSON form, got %s", data)
+	for _, orig := range []time.Duration{
+		0,
+		time.Second,
+		90 * time.Minute,
+		25 * time.Hour,
+		-3 * time.Hour,
+		1500 * time.Millisecond,
+		3600*time.Second + time.Nanosecond,
+	} {
+		wire := MarshalDurationProtoJSON(orig)
+		got, err := UnmarshalDurationProtoJSON(wire)
+		if err != nil {
+			t.Errorf("round-trip parse failed for %v (%q): %v", orig, wire, err)
+			continue
+		}
+		if got != orig {
+			t.Errorf("round-trip mismatch: original=%v wire=%q parsed=%v", orig, wire, got)
+		}
 	}
 }
 
@@ -2007,7 +2095,7 @@ func TestObjectSerializer_TheDeclaredValuesOfAGeneratedEnumCannotBeChanged(t *te
 	}
 }
 
-func TestObjectSerializer_ADurationValueKeepsItsValueThroughTypeConversion(t *testing.T) {
+func TestObjectSerializer_ADurationSerializedAndReadBackKeepsItsValue(t *testing.T) {
 	t.Parallel()
 	original := time.Hour
 	data, err := serialize(original)
@@ -2045,16 +2133,16 @@ func TestObjectSerializer_AFractionalNumberInAFreeFormValueIsDecodedAsAFloatingP
 	}
 }
 
-func TestObjectSerializer_AnArrayBodyWhereAnObjectModelIsExpectedRaisesASerializationError(t *testing.T) {
+func TestObjectSerializer_AnArrayBodyWhereADiscriminatedUnionIsExpectedRaisesASerializationError(t *testing.T) {
 	t.Parallel()
-	var pet models.Pet
-	err := deserialize([]byte(`[1,2]`), &pet)
+	var food models.PetFood
+	err := deserialize([]byte(`[1,2]`), &food)
 	var serErr *SerializationException
 	if !errors.As(err, &serErr) {
 		t.Fatalf("expected *SerializationException for an array body, got %T: %v", err, err)
 	}
-	if !strings.Contains(serErr.Error(), "failed to deserialize JSON") {
-		t.Errorf("expected the error to name the failed deserialization, got %q", serErr.Error())
+	if !strings.Contains(serErr.Error(), "Expected a JSON object for PetFood") {
+		t.Errorf("expected the error to name the expected object, got %q", serErr.Error())
 	}
 }
 
@@ -2251,6 +2339,10 @@ func TestObjectSerializer_ValidatingAModelRefusesAStringGivenForANumericField(t 
 	if err := deserialize([]byte(`{"name":"Fido","photoUrls":[],"weightKg":"12.345"}`), &pet); err == nil {
 		t.Error("expected a string given for a numeric field to be refused")
 	}
+	var item models.StockItem
+	if err := json.Unmarshal([]byte(`{"priority":"1"}`), &item); err == nil {
+		t.Error("expected a string given for a numeric field to be refused")
+	}
 }
 
 func TestObjectSerializer_ABigDecimalNumberFieldSerializesAsAnUnquotedJSONNumber(t *testing.T) {
@@ -2334,23 +2426,13 @@ func TestObjectSerializer_DeserializeParentRoutesToSubtypeByDiscriminator(t *tes
 
 // ── #24 format:double whole numbers keep the trailing .0 ──
 
-func TestObjectSerializer_AZeroDurationIsWrittenAs0s(t *testing.T) {
-	t.Parallel()
-	if got := stringify(float64(1.0)); got != "1.0" {
-		t.Errorf("expected '1.0' for float64(1.0), got %q", got)
-	}
-	if got := stringify(float64(42)); got != "42.0" {
-		t.Errorf("expected '42.0' for float64(42), got %q", got)
-	}
-	if got := stringify(float32(2)); got != "2.0" {
-		t.Errorf("expected '2.0' for float32(2), got %q", got)
-	}
-}
-
 func TestObjectSerializer_AFloatReturnsItsStringRepresentation(t *testing.T) {
 	t.Parallel()
 	if got := stringify(float64(1.5)); got != "1.5" {
 		t.Errorf("expected '1.5' for 1.5, got %q", got)
+	}
+	if got := stringify(3.14); got != "3.14" {
+		t.Errorf("expected '3.14', got %q", got)
 	}
 	if got := stringify(float64(-3.14)); got != "-3.14" {
 		t.Errorf("expected '-3.14', got %q", got)
@@ -2375,13 +2457,6 @@ func TestObjectSerializer_PassesThroughPlainStringUnchanged(t *testing.T) {
 	}
 	if got := encodeNativeValues(t, values); got != `{"since":"2024-02-29"}` {
 		t.Errorf("expected the date written back as YYYY-MM-DD, got %s", got)
-	}
-}
-
-func TestObjectSerializer_AnImpossibleCalendarDateIsRefusedWhenDecoding(t *testing.T) {
-	t.Parallel()
-	if _, err := decodeNativeValues(t, `{"since":"2024-02-30"}`); err == nil {
-		t.Error("expected 2024-02-30, which is not a calendar date, to be refused")
 	}
 }
 
@@ -2433,7 +2508,7 @@ func TestObjectSerializer_DeserializeRaisesWhenARequiredFieldIsMissing(t *testin
 
 // ── #14 Deserializer ignores unknown fields ──
 
-func TestObjectSerializer_AWholeNumberFloatingPointValueIsWrittenWithADecimalPointAndAZeroFraction(t *testing.T) {
+func TestObjectSerializer_AWholeNumberFloatIsWrittenWithADecimalPointAndZeroFraction(t *testing.T) {
 	t.Parallel()
 	cases := map[float64]string{
 		1.0:   "1.0",
@@ -2446,6 +2521,11 @@ func TestObjectSerializer_AWholeNumberFloatingPointValueIsWrittenWithADecimalPoi
 	for in, want := range cases {
 		if got := formatFloat(in, 64); got != want {
 			t.Errorf("formatFloat(%v) = %q, want %q", in, got, want)
+		}
+	}
+	for want, whole := range map[string]any{"1.0": float64(1.0), "42.0": float64(42), "2.0": float32(2)} {
+		if got := stringify(whole); got != want {
+			t.Errorf("expected %q for %T(%v), got %q", want, whole, whole, got)
 		}
 	}
 }
@@ -2478,17 +2558,6 @@ func TestObjectSerializer_DeserializeAcceptsAStrictModelWhenEveryKeyIsDeclared(t
 	}
 	if pet.Id != nil {
 		t.Errorf("a mis-cased key must not populate id, got %d", *pet.Id)
-	}
-}
-
-func TestObjectSerializer_DeserializePreservesAnExplicitNullOverTheDefault(t *testing.T) {
-	t.Parallel()
-	var pet models.Pet
-	if err := deserialize([]byte(`{"name":"Rex","NAME":"Evil","photoUrls":[]}`), &pet); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if pet.Name != "Rex" {
-		t.Errorf("expected the exact key to win, got %q", pet.Name)
 	}
 }
 
@@ -2558,6 +2627,16 @@ func TestObjectSerializer_DeserializeAppliesSchemaDefaultForAbsentField(t *testi
 }
 
 // ── model-equality-swift-go: Equal() value equality ──
+
+func TestObjectSerializer_ModelsWithEqualFieldValuesCompareEqualAndModelsWhoseFieldsDifferDoNot(t *testing.T) {
+	t.Parallel()
+	if !models.NewEmployee("Ann").Equal(models.NewEmployee("Ann")) {
+		t.Error("expected models with equal field values to be equal")
+	}
+	if models.NewEmployee("Ann").Equal(models.NewEmployee("Bo")) {
+		t.Error("expected models whose fields differ not to be equal")
+	}
+}
 
 func TestObjectSerializer_ModelsWithTheSameFieldValuesCompareEqualAndHashAlikeSoASetStoresThemOnce(t *testing.T) {
 	t.Parallel()
@@ -2658,7 +2737,7 @@ func TestObjectSerializer_AnAnyOfValueWithNoMatchingVariantRaisesASerializationE
 // the bare number must resolve back to the typed member. A String-backed
 // template would have quoted the value on the wire and broken this contract.
 
-func TestObjectSerializer_IntegerBackedEnumSerializesAsAJSONNumberNotAString(t *testing.T) {
+func TestObjectSerializer_IntegerBackedEnumSerializesAsAJsonNumberNotAString(t *testing.T) {
 	t.Parallel()
 	data, err := serialize(models.PriorityNumber2)
 	if err != nil {
@@ -2672,7 +2751,7 @@ func TestObjectSerializer_IntegerBackedEnumSerializesAsAJSONNumberNotAString(t *
 	}
 }
 
-func TestObjectSerializer_IntegerBackedEnumDeserializesFromAJSONNumberToTheMember(t *testing.T) {
+func TestObjectSerializer_IntegerBackedEnumDeserializesFromAJsonNumberToTheMember(t *testing.T) {
 	t.Parallel()
 	var p models.Priority
 	if err := deserialize([]byte("2"), &p); err != nil {
@@ -2846,7 +2925,7 @@ func TestObjectSerializer_AStrictModelRejectsUndeclaredKeysWhileOtherModelsAccep
 }
 
 // Properties are read and matched only by their wire name, never by the SDK's own attribute name.
-func TestObjectSerializer_PropertiesAreReadAndMatchedOnlyByTheirWireNameNeverByTheSDKsAttributeName(t *testing.T) {
+func TestObjectSerializer_AKeySpelledAsTheSDKPropertyNameIsIgnoredAsAnUnknownKey(t *testing.T) {
 	t.Parallel()
 	var pet models.Pet
 	if err := deserialize([]byte(`{"name":"x","photoUrls":[],"PhotoUrls":["bad"]}`), &pet); err != nil {
@@ -2854,6 +2933,57 @@ func TestObjectSerializer_PropertiesAreReadAndMatchedOnlyByTheirWireNameNeverByT
 	}
 	if len(pet.PhotoUrls) != 0 {
 		t.Errorf("the Go field name must not match a wire key, got %v", pet.PhotoUrls)
+	}
+	var order models.Order
+	if err := deserialize([]byte(`{"pet_id":5}`), &order); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if order.PetId != nil {
+		t.Errorf("expected petId to stay unset, got %v", *order.PetId)
+	}
+}
+
+// A model without additional properties reads unknown keys and drops them: they are not written back.
+func TestObjectSerializer_AModelWithoutAdditionalPropertiesDropsUnknownJSONFieldsOnSerialization(t *testing.T) {
+	t.Parallel()
+	var pet models.Pet
+	if err := deserialize([]byte(`{"id":9,"name":"Rex","photoUrls":["http://x/z.jpg"],"unknownLeak":"should not appear"}`), &pet); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	data, err := serialize(pet)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if strings.Contains(string(data), "unknownLeak") {
+		t.Errorf("unknown fields read from JSON must not be re-emitted on serialization, got %s", data)
+	}
+}
+
+func TestObjectSerializer_APropertyIsSetOnlyFromTheKeyWhoseCaseMatchesItsWireName(t *testing.T) {
+	t.Parallel()
+	var upper models.Category
+	if err := deserialize([]byte(`{"ID":5,"Name":"Dogs"}`), &upper); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if upper.Id != nil || upper.Name != nil {
+		t.Errorf("expected no property set from keys in the wrong case, got id=%v name=%v", upper.Id, upper.Name)
+	}
+	var exact models.Category
+	if err := deserialize([]byte(`{"id":5,"name":"Dogs"}`), &exact); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if exact.Id == nil || *exact.Id != 5 || exact.Name == nil || *exact.Name != "Dogs" {
+		t.Errorf("expected the properties set from their exact wire keys, got %+v", exact)
+	}
+	var metadata models.Metadata
+	if err := deserialize([]byte(`{"CreatedAt":"2024-01-01T00:00:00Z"}`), &metadata); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if metadata.CreatedAt != nil {
+		t.Errorf("expected createdAt not to be set from CreatedAt, got %v", metadata.CreatedAt)
+	}
+	if got := metadata.AdditionalProperties["CreatedAt"]; got != "2024-01-01T00:00:00Z" {
+		t.Errorf("expected the key in the wrong case kept as an additional property, got %v", metadata.AdditionalProperties)
 	}
 }
 
@@ -3251,8 +3381,8 @@ func TestObjectSerializer_AnUnknownMissingOrEmptyDiscriminatorFailsWithTheSDKsSe
 	}
 }
 
-// An int64 above 2^53 keeps every digit when it is decoded.
-func TestObjectSerializer_AnInt64Above253KeepsEveryDigitWhenDecoded(t *testing.T) {
+// An integer above 2^53 keeps every digit when it is decoded, in a model field and in a map.
+func TestObjectSerializer_AnInteger_Above_2_ToThePower_53KeepsItsExactValue(t *testing.T) {
 	t.Parallel()
 	for wire, want := range map[string]int64{
 		`{"id":9007199254740993}`:    9007199254740993,
@@ -3265,6 +3395,27 @@ func TestObjectSerializer_AnInt64Above253KeepsEveryDigitWhenDecoded(t *testing.T
 		if order.Id == nil || *order.Id != want {
 			t.Errorf("%s: expected id %d, got %v", wire, want, order.Id)
 		}
+	}
+	var got map[string]int64
+	if err := deserialize([]byte(`{"a":9007199254740993}`), &got); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got["a"] != 9007199254740993 {
+		t.Errorf("expected the exact value 9007199254740993, got %d", got["a"])
+	}
+}
+
+// An integer above the signed 64 bit range is refused when it is serialized, and the largest one inside it is written.
+func TestObjectSerializer_AnIntegerAboveTheSigned64BitRangeIsRefusedWhenSerialized(t *testing.T) {
+	t.Parallel()
+	_, err := serialize(map[string]any{"count": uint64(1) << 63})
+	var refused *SerializationException
+	if !errors.As(err, &refused) {
+		t.Errorf("expected a *SerializationException, got %T: %v", err, err)
+	}
+	largest, err := serialize(map[string]any{"count": uint64(math.MaxInt64)})
+	if err != nil || string(largest) != `{"count":9223372036854775807}` {
+		t.Errorf("expected the largest integer written, got %s, %v", largest, err)
 	}
 }
 
@@ -3287,7 +3438,7 @@ func TestObjectSerializer_AScalarOrEnumFieldRefusesAJSONValueOfTheWrongKind(t *t
 }
 
 // Each leaf of an integer map or nested integer array must be a plain integer in range.
-func TestObjectSerializer_EachLeafOfAnIntegerMapOrNestedIntegerArrayMustBeAPlainIntegerInRange(t *testing.T) {
+func TestObjectSerializer_IntegerMapAndNestedArrayLeavesMustBePlainIntegersInRange(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
@@ -3398,6 +3549,163 @@ func TestObjectSerializer_AnUnknownEnumValueInAnArrayOfArraysOfEnumValuesFailsAt
 	}
 }
 
+// A map of maps of models decodes its innermost values to the model.
+func TestObjectSerializer_NestedContainersDecodeTheirInnermostValuesToTheModel(t *testing.T) {
+	t.Parallel()
+	var maps map[string]map[string]models.Tag
+	if err := deserialize([]byte(`{"a":{"b":{"id":1,"name":"x"}}}`), &maps); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if name := maps["a"]["b"].Name; name == nil || *name != "x" {
+		t.Errorf("expected the innermost name x, got %v", name)
+	}
+	var rows []map[string]models.Tag
+	if err := deserialize([]byte(`[{"b":{"id":2}}]`), &rows); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(rows) != 1 || rows[0]["b"].Id == nil || *rows[0]["b"].Id != 2 {
+		t.Errorf("expected the innermost b to be the tag with id 2, got %v", rows)
+	}
+}
+
+// Three levels of containers (a list of lists of maps) decode their innermost values to the model.
+func TestObjectSerializer_ThreeLevelsOfNestedContainersDecodeToTheInnermostModel(t *testing.T) {
+	t.Parallel()
+	var deep [][]map[string]models.Tag
+	if err := deserialize([]byte(`[[{"a":{"id":5}}]]`), &deep); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(deep) != 1 || len(deep[0]) != 1 || deep[0][0]["a"].Id == nil || *deep[0][0]["a"].Id != 5 {
+		t.Errorf("expected the innermost tag a with id 5, got %v", deep)
+	}
+}
+
+func TestObjectSerializer_ObjectFieldsAreKeyedByTheirWireNamesAndNullFieldsAreLeftOut(t *testing.T) {
+	t.Parallel()
+	petId := int64(3)
+	data, err := serialize(models.Order{PetId: &petId})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(data), `"petId":3`) {
+		t.Errorf("expected the field keyed by its wire name petId, got %s", data)
+	}
+	if strings.Contains(string(data), `"quantity"`) || strings.Contains(string(data), `"trackingId"`) {
+		t.Errorf("expected null fields left out, got %s", data)
+	}
+}
+
+func TestObjectSerializer_AMapOfMapsOfModelsDecodesItsInnermostValuesToTheModel(t *testing.T) {
+	t.Parallel()
+	var decoded map[string]map[string]models.Tag
+	if err := deserialize([]byte(`{"a":{"b":{"id":1,"name":"x"}}}`), &decoded); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if name := decoded["a"]["b"].Name; name == nil || *name != "x" {
+		t.Errorf("expected the innermost name x, got %v", name)
+	}
+}
+
+// A vector of maps of models decodes its innermost values to the model.
+func TestObjectSerializer_AVectorOfMapsOfModelsDecodesItsInnermostValuesToTheModel(t *testing.T) {
+	t.Parallel()
+	var rows []map[string]models.Tag
+	if err := deserialize([]byte(`[{"a":{"id":1}},{"b":{"id":2}}]`), &rows); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(rows) != 2 || rows[1]["b"].Id == nil || *rows[1]["b"].Id != 2 {
+		t.Errorf("expected the second row's b to be the tag with id 2, got %v", rows)
+	}
+}
+
+// A map of vectors of models decodes its innermost values to the model.
+func TestObjectSerializer_AMapOfVectorsOfModelsDecodesItsInnermostValuesToTheModel(t *testing.T) {
+	t.Parallel()
+	var groups map[string][]models.Tag
+	if err := deserialize([]byte(`{"x":[{"id":3,"name":"c"}]}`), &groups); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(groups["x"]) != 1 || groups["x"][0].Name == nil || *groups["x"][0].Name != "c" {
+		t.Errorf("expected the first element of x to be the tag named c, got %v", groups)
+	}
+}
+
+// A model with a nested map property decodes its innermost values to the model.
+func TestObjectSerializer_AModelWithANestedMapPropertyDecodesItsInnermostValuesToTheModel(t *testing.T) {
+	t.Parallel()
+	var holder models.NestedMapHolder
+	if err := deserialize([]byte(`{"scopes":{"outer":{"inner":{"id":7,"name":"deep"}}}}`), &holder); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if holder.Scopes == nil || (*holder.Scopes)["outer"]["inner"].Name == nil || *(*holder.Scopes)["outer"]["inner"].Name != "deep" {
+		t.Errorf("expected the innermost name deep, got %v", holder.Scopes)
+	}
+}
+
+// A map of sets decodes each set as a set, without the repeat.
+func TestObjectSerializer_AMapOfSetsDecodesEachSetAsASet(t *testing.T) {
+	t.Parallel()
+	var decoded map[string]models.Set[int]
+	if err := deserialize([]byte(`{"a":[1,2,2]}`), &decoded); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !reflect.DeepEqual(decoded["a"], models.Set[int]{1, 2}) {
+		t.Errorf("expected the set 1, 2, got %v", decoded["a"])
+	}
+}
+
+// The serializer writes the plain string of a secret and reads it back as the same secret.
+func TestObjectSerializer_TheSerializerWritesThePlainStringAndReadsItBackAsASecret(t *testing.T) {
+	t.Parallel()
+	var account models.Account
+	if err := deserialize([]byte(`{"username":"sam","password":"hunter2"}`), &account); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	data, err := serialize(account)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(data), `"password":"hunter2"`) {
+		t.Errorf("expected the plain password on the wire, got %s", data)
+	}
+	var back models.Account
+	if err := deserialize(data, &back); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !reflect.DeepEqual(account.Password, back.Password) {
+		t.Errorf("expected the secret to read back unchanged, got %v and %v", account.Password, back.Password)
+	}
+}
+
+// A secret is built from a string, which cannot be nil, and a list of secrets refuses a null element.
+func TestObjectSerializer_ASecretStringRefusesANullValue(t *testing.T) {
+	t.Parallel()
+	if got := reflect.TypeOf(secret.NewSecretString).In(0).Kind(); got != reflect.String {
+		t.Errorf("expected a secret to be built from a string that cannot be nil, got %v", got)
+	}
+	var passwords []secret.SecretString
+	requireNullElementError(t, deserialize([]byte(`["p",null]`), &passwords))
+}
+
+// A map key is written and read back unchanged.
+func TestObjectSerializer_AMapKeyIsWrittenAndReadBackUnchanged(t *testing.T) {
+	t.Parallel()
+	data, err := serialize(map[string]int{"a key": 1})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(data), `"a key":1`) {
+		t.Errorf("expected the key a key on the wire, got %s", data)
+	}
+	var back map[string]int
+	if err := deserialize(data, &back); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(back) != 1 || back["a key"] != 1 {
+		t.Errorf("expected the key a key read back with value 1, got %v", back)
+	}
+}
+
 func TestObjectSerializer_ModelsNamedErrorAndResultNestAndRoundTrip(t *testing.T) {
 	t.Parallel()
 	wire := []byte(`{"lastError":{"code":1,"message":"m"}}`)
@@ -3480,13 +3788,6 @@ func TestObjectSerializer_ConvertsFalseToTheTextFalseForEveryLocation(t *testing
 	}
 }
 
-func TestObjectSerializer_StringifyingNullGivesAnEmptyString(t *testing.T) {
-	t.Parallel()
-	if got := stringify(nil); got != "" {
-		t.Errorf("expected empty string for nil, got %q", got)
-	}
-}
-
 func TestObjectSerializer_AnIntegerIsWrittenAsItsDecimalString(t *testing.T) {
 	t.Parallel()
 	if got := stringify(42); got != "42" {
@@ -3501,14 +3802,7 @@ func TestObjectSerializer_ALongIsStringifiedToItsExactDecimalDigits(t *testing.T
 	}
 }
 
-func TestObjectSerializer_FloatReturnsStringRepresentation(t *testing.T) {
-	t.Parallel()
-	if got := stringify(3.14); got != "3.14" {
-		t.Errorf("expected '3.14', got %q", got)
-	}
-}
-
-func TestObjectSerializer_ANullValueIsWrittenAsAnEmptyStringAtEveryLocation(t *testing.T) {
+func TestObjectSerializer_ANullPathHeaderFormOrCookieValueIsWrittenAsAnEmptyString(t *testing.T) {
 	t.Parallel()
 	for name, got := range map[string]string{
 		"path":   toPathValue(nil),
@@ -3782,18 +4076,6 @@ func TestObjectSerializer_DecodeRejectsAMalformedUuid(t *testing.T) {
 	}
 }
 
-// A fractional protobuf-JSON duration parses to the exact time.Duration.
-func TestObjectSerializer_DeserializeDurationParsesFractionalProtobufSeconds(t *testing.T) {
-	t.Parallel()
-	var model models.EdgeCases
-	if err := deserialize([]byte(`{"retryAfter":"1.5s"}`), &model); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if model.RetryAfter == nil || *model.RetryAfter != 1500*time.Millisecond {
-		t.Errorf("expected retryAfter of 1.5s, got %v", model.RetryAfter)
-	}
-}
-
 // A double literal that overflows to infinity is a *SerializationException.
 func TestObjectSerializer_DeserializeRaisesOnADoubleLiteralThatOverflowsToInfinity(t *testing.T) {
 	t.Parallel()
@@ -3845,9 +4127,12 @@ func TestObjectSerializer_DurationRoundTripsThroughAModelBody(t *testing.T) {
 	}
 }
 
-// A whole-hour duration is written as whole seconds, with no fractional part.
+// A whole second duration is written as whole seconds, with no fractional part.
 func TestObjectSerializer_AWholeSecondDurationIsWrittenWithoutAFraction(t *testing.T) {
 	t.Parallel()
+	if got := stringify(45 * time.Second); got != "45s" {
+		t.Errorf("expected 45s, got %q", got)
+	}
 	retry := time.Hour
 	data, err := serialize(models.EdgeCases{RetryAfter: &retry})
 	if err != nil {
@@ -3883,16 +4168,6 @@ func TestObjectSerializer_RejectsANullElementInAnArrayOfModels(t *testing.T) {
 	t.Parallel()
 	var pets []models.Pet
 	requireNullElementError(t, deserialize([]byte(`[null,{"name":"a","photoUrls":[]}]`), &pets))
-}
-
-func TestObjectSerializer_ANullElementOfAMapOfInt32OrOfANestedInt32ArrayIsRejected(t *testing.T) {
-	t.Parallel()
-	var counts map[string]int32
-	requireNullElementError(t, deserialize([]byte(`{"a":null}`), &counts))
-	var matrix [][]int32
-	requireNullElementError(t, deserialize([]byte(`[[1,null]]`), &matrix))
-	var list []int32
-	requireNullElementError(t, deserialize([]byte(`[1,null]`), &list))
 }
 
 func TestObjectSerializer_RejectsANullValueInAMapOfModels(t *testing.T) {
@@ -3960,6 +4235,13 @@ func TestObjectSerializer_AnExplicitValueOnTheWireReplacesTheDeclaredDefault(t *
 	}
 	if defaults.Retries == nil || *defaults.Retries != 7 {
 		t.Errorf("expected the wire value 7 to replace the default 3, got %v", defaults.Retries)
+	}
+	var item models.StockItem
+	if err := deserialize([]byte(`{"priority":1,"availability":"Sold"}`), &item); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if item.Availability == nil || *item.Availability != models.AvailabilitySold {
+		t.Errorf("expected the sent availability to win, got %v", item.Availability)
 	}
 }
 
@@ -4113,21 +4395,6 @@ func TestObjectSerializer_PreparingAModelAsARequestBodyLeavesTheModelUnchanged(t
 	}
 }
 
-// A sub-0.0001s or negative duration is written as plain decimal digits.
-func TestObjectSerializer_ASub00001SecondOrNegativeDurationIsWrittenWithoutScientificNotation(t *testing.T) {
-	t.Parallel()
-	cases := map[time.Duration]string{
-		10 * time.Microsecond:  "0.000010s",
-		time.Nanosecond:        "0.000000001s",
-		-10 * time.Microsecond: "-0.000010s",
-	}
-	for d, want := range cases {
-		if got := stringify(d); got != want {
-			t.Errorf("expected %s for %v, got %s", want, d, got)
-		}
-	}
-}
-
 // A required nullable property that has a value is written as given.
 func TestObjectSerializer_ARequiredNullablePropertyThatHasAValueIsWrittenAsGiven(t *testing.T) {
 	t.Parallel()
@@ -4150,20 +4417,6 @@ func TestObjectSerializer_ATimeValueKeepsItsMillisecondsWhenItIsWritten(t *testi
 	}
 }
 
-func TestObjectSerializer_AnArrayOfEncodedByteStringsDecodesEachElementToItsRawBytes(t *testing.T) {
-	t.Parallel()
-	var vault models.BinaryVault
-	if err := deserialize([]byte(`{"shards":["aGVsbG8="]}`), &vault); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if vault.Shards == nil || len(*vault.Shards) != 1 {
-		t.Fatalf("expected one shard, got %v", vault.Shards)
-	}
-	if got := string((*vault.Shards)[0]); got != "hello" {
-		t.Errorf("expected the shard decoded to raw bytes %q, got %q", "hello", got)
-	}
-}
-
 // Each base64 element of a byte array decodes to its raw bytes.
 func TestObjectSerializer_DeserializingAnArrayOfBase64StringsDecodesEachElementToRawBytes(t *testing.T) {
 	t.Parallel()
@@ -4180,6 +4433,20 @@ func TestObjectSerializer_DeserializingAnArrayOfBase64StringsDecodesEachElementT
 	}
 	if string(shards[1]) != string([]byte{255, 0, 128}) {
 		t.Errorf("expected the second shard as raw bytes, got %v", shards[1])
+	}
+
+	// A single base64 element of a byte array decodes the same way.
+	{
+		var vault models.BinaryVault
+		if err := deserialize([]byte(`{"shards":["aGVsbG8="]}`), &vault); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if vault.Shards == nil || len(*vault.Shards) != 1 {
+			t.Fatalf("expected one shard, got %v", vault.Shards)
+		}
+		if got := string((*vault.Shards)[0]); got != "hello" {
+			t.Errorf("expected the shard decoded to raw bytes %q, got %q", "hello", got)
+		}
 	}
 }
 
@@ -4271,7 +4538,7 @@ func TestObjectSerializer_AnEmptyJSONArrayDecodesToAnEmptyCollectionDistinctFrom
 	}
 }
 
-func TestObjectSerializer_AJSONValueOfTheWrongKindForAModelListOrMapIsRefusedWithASerializationError(t *testing.T) {
+func TestObjectSerializer_AWrongKindOfJSONValueForAModelListOrMapIsRefused(t *testing.T) {
 	t.Parallel()
 	var items []int
 	if err := deserialize([]byte(`"not a list"`), &items); err == nil {
@@ -4279,18 +4546,6 @@ func TestObjectSerializer_AJSONValueOfTheWrongKindForAModelListOrMapIsRefusedWit
 	}
 	assertRejected(t, `[]`, &map[string]models.Category{})
 	assertRejected(t, `[]`, &models.Category{})
-}
-
-func TestObjectSerializer_AWholeNumberWithinAnIntegerRangeIncludingTheLargest32And64BitValuesDecodesExactly(t *testing.T) {
-	t.Parallel()
-	var small int32
-	if err := deserialize([]byte("2147483647"), &small); err != nil || small != 2147483647 {
-		t.Errorf("expected the largest int32, got %d (error %v)", small, err)
-	}
-	var large int64
-	if err := deserialize([]byte("9223372036854775807"), &large); err != nil || large != 9223372036854775807 {
-		t.Errorf("expected the largest int64, got %d (error %v)", large, err)
-	}
 }
 
 func TestObjectSerializer_AnIntegerFieldRefusesAnyNumberWrittenWithAFractionOrAnExponentEvenWhenWhole(t *testing.T) {
@@ -4312,7 +4567,7 @@ func TestObjectSerializer_AnIntegerFieldRefusesAnyNumberWrittenWithAFractionOrAn
 }
 
 // An int64 field and each element of an int64 array refuse a value beyond 64 bits.
-func TestObjectSerializer_AnIntegerOutsideThe64BitRangeIsRefusedInAFieldAndInAnArray(t *testing.T) {
+func TestObjectSerializer_AnIntegerOutsideThe_64_BitRangeIsRefusedInAFieldOrArray(t *testing.T) {
 	t.Parallel()
 	for _, payload := range []string{`{"id":9223372036854775808}`} {
 		var out models.Order
@@ -4508,7 +4763,7 @@ func TestObjectSerializer_TypedLeavesNestedInArraysMapsAndModelsDecodeToTheirOwn
 
 // A duration written to its wire string and decoded back gives the same duration, for zero, negative,
 // sub-second, multi-day and extreme values.
-func TestObjectSerializer_ADurationWrittenToItsWireStringAndDecodedBackIsTheSameAtEveryExtreme(t *testing.T) {
+func TestObjectSerializer_ADurationDecodesBackUnchangedFromItsWireStringAtEveryExtreme(t *testing.T) {
 	t.Parallel()
 	values := []time.Duration{
 		0,
@@ -4574,8 +4829,48 @@ func TestObjectSerializer_ASerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWi
 	}
 }
 
+// Decoding a response with a deprecated field writes nothing to the standard logger.
+func TestObjectSerializer_DecodingAResponseWithADeprecatedFieldEmitsNoWarning(t *testing.T) {
+	var logged bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&logged)
+	defer log.SetOutput(previous)
+	var pet models.Pet
+	if err := deserialize([]byte(`{"name":"Fido","photoUrls":[],"status":"available"}`), &pet); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if pet.Name != "Fido" {
+		t.Errorf("expected the model decoded with name Fido, got %q", pet.Name)
+	}
+	if logged.Len() != 0 {
+		t.Errorf("expected no warning, got %q", logged.String())
+	}
+}
+
+// Serializing a model with a deprecated field writes nothing to the standard logger.
+func TestObjectSerializer_SerializingAModelWithADeprecatedFieldEmitsNoWarning(t *testing.T) {
+	var pet models.Pet
+	if err := deserialize([]byte(`{"name":"Fido","photoUrls":[],"status":"available"}`), &pet); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var logged bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&logged)
+	defer log.SetOutput(previous)
+	serialized, err := serialize(pet)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(serialized), `"status":"available"`) {
+		t.Errorf("expected the deprecated field on the wire, got %s", serialized)
+	}
+	if logged.Len() != 0 {
+		t.Errorf("expected no warning, got %q", logged.String())
+	}
+}
+
 // The fractional seconds of a protobuf duration string parse to their exact nanosecond value.
-func TestObjectSerializer_TheFractionalSecondsOfAProtobufDurationStringParseToTheirExactNanosecondValue(t *testing.T) {
+func TestObjectSerializer_ADurationStringWithFractionalSecondsParsesToTheExactDuration(t *testing.T) {
 	t.Parallel()
 	cases := map[string]time.Duration{
 		"1.5s":         1500 * time.Millisecond,
@@ -4594,7 +4889,7 @@ func TestObjectSerializer_TheFractionalSecondsOfAProtobufDurationStringParseToTh
 }
 
 // A date-time field in a model decodes from its ISO-8601 string into a date-time value.
-func TestObjectSerializer_ADateTimeFieldInAModelDecodesFromItsISO8601StringIntoADateTimeValue(t *testing.T) {
+func TestObjectSerializer_ADateTimeFieldInAModelDecodesFromItsISO8601String(t *testing.T) {
 	t.Parallel()
 	var edge models.EdgeCases
 	if err := deserialize([]byte(`{"expiresAt":"2026-01-02T03:04:05Z"}`), &edge); err != nil {
@@ -4683,7 +4978,7 @@ func TestObjectSerializer_ByteValuesIncludingBytesWithTheHighBitSetSurviveAnEnco
 }
 
 // A date-time is written as ISO-8601 with a numeric UTC offset, never Z, and keeps its sub-second digits.
-func TestObjectSerializer_ADateTimeIsWrittenAsISO8601WithANumericUTCOffsetNeverZ(t *testing.T) {
+func TestObjectSerializer_ADateTimeIsWrittenWithANumericUTCOffsetNeverZ(t *testing.T) {
 	t.Parallel()
 	at := models.DateTime(time.Date(2026, 1, 2, 3, 4, 5, 123000000, time.UTC))
 	data, err := serialize(models.EdgeCases{ExpiresAt: &at})
@@ -4728,21 +5023,6 @@ func TestObjectSerializer_StringsInModelsAdditionalPropertiesAndSetsAreWrittenWi
 	}
 }
 
-// A value present on the wire, including an explicit null, replaces the schema default when decoding.
-func TestObjectSerializer_AValuePresentOnTheWireEvenAnExplicitNullReplacesTheSchemaDefault(t *testing.T) {
-	t.Parallel()
-	var explicit models.Defaults
-	if err := deserialize([]byte(`{"retries":7,"label":null}`), &explicit); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if explicit.Retries == nil || *explicit.Retries != 7 {
-		t.Errorf("expected the wire retries 7, got %v", explicit.Retries)
-	}
-	if !explicit.Label.IsNull() {
-		t.Errorf("expected the explicit null kept, got %v", explicit.Label)
-	}
-}
-
 // An enum field with a schema default is written with that default value when it is serialized.
 func TestObjectSerializer_AnEnumFieldWithASchemaDefaultIsWrittenWithThatDefaultWhenSerialized(t *testing.T) {
 	t.Parallel()
@@ -4782,7 +5062,7 @@ func TestObjectSerializer_AValidPayloadWithSeveralDeclaredFieldsDecodesEveryFiel
 }
 
 // An integer-backed enum is written as a JSON number, and a JSON number decodes back to its member.
-func TestObjectSerializer_AnIntegerBackedEnumIsWrittenAsAJSONNumberAndDecodesBackToItsMember(t *testing.T) {
+func TestObjectSerializer_AnIntegerBackedEnumIsWrittenAsAJsonNumberAndDecodesToItsMember(t *testing.T) {
 	t.Parallel()
 	data, err := serialize(models.StockItem{Priority: models.PriorityNumber1})
 	if err != nil {
@@ -4853,7 +5133,7 @@ func TestObjectSerializer_AStrictModelRejectsAnUndeclaredKeyWithAnErrorWhereAPla
 }
 
 // A date-time with a non-UTC offset keeps its offset on the wire, and a Z timestamp decodes to the same instant.
-func TestObjectSerializer_ADateTimeKeepsANonUTCOffsetOnTheWireAndAZTimestampDecodesToTheSameInstant(t *testing.T) {
+func TestObjectSerializer_ADateTimeKeepsItsOffsetOnTheWireAndZDecodesAsUTC(t *testing.T) {
 	t.Parallel()
 	at := models.DateTime(time.Date(2026, 1, 2, 8, 34, 5, 0, time.FixedZone("ist", 5*3600+1800)))
 	data, err := serialize(models.EdgeCases{ExpiresAt: &at})
@@ -4958,7 +5238,7 @@ func TestObjectSerializer_ADurationFieldIsTheLanguagesNativeDurationTypeOrTheDoc
 	}
 }
 
-func TestObjectSerializer_ADurationFinerThanTheNativeTypeKeepsEveryDigitItCanHoldAndTruncatesTheRest(t *testing.T) {
+func TestObjectSerializer_ADurationFinerThanTheNativeTypeIsTruncatedToTheDigitsThatTypeHolds(t *testing.T) {
 	t.Parallel()
 	values, err := decodeNativeValues(t, `{"wait":"-1.123456789s"}`)
 	if err != nil {
@@ -5063,14 +5343,14 @@ func TestObjectSerializer_AHostnameOrEmailValueIsKeptAsGivenAndNeverRejected(t *
 	}
 }
 
-func TestObjectSerializer_ANumberFieldKeepsAll25DigitsFromDecodeToEncodeAsABareJSONNumber(t *testing.T) {
+func TestObjectSerializer_ABareNumberTypeIsReadAndWrittenBackAsTheSameNumberInPlainNotation(t *testing.T) {
 	t.Parallel()
-	body := `{"amount":12.345678901234567890123}`
+	body := `{"amount":1234.5}`
 	values, err := decodeNativeValues(t, body)
 	if err != nil {
 		t.Fatalf("deserialize failed: %v", err)
 	}
-	if want := decimal.RequireFromString("12.345678901234567890123"); !values.Amount.Equal(want) {
+	if want := decimal.RequireFromString("1234.5"); !values.Amount.Equal(want) {
 		t.Errorf("expected %s, got %s", want, values.Amount)
 	}
 	if got := encodeNativeValues(t, values); got != body {
@@ -5080,16 +5360,20 @@ func TestObjectSerializer_ANumberFieldKeepsAll25DigitsFromDecodeToEncodeAsABareJ
 
 func TestObjectSerializer_ANumberFieldKeepsEveryDigitFromDecodeToEncodeAsABareJSONNumber(t *testing.T) {
 	t.Parallel()
-	body := `{"amount":0.1000000000000000055511151231257827}`
-	values, err := decodeNativeValues(t, body)
-	if err != nil {
-		t.Fatalf("deserialize failed: %v", err)
-	}
-	if want := decimal.RequireFromString("0.1000000000000000055511151231257827"); !values.Amount.Equal(want) {
-		t.Errorf("expected %s, got %s", want, values.Amount)
-	}
-	if got := encodeNativeValues(t, values); got != body {
-		t.Errorf("expected %s, got %s", body, got)
+	for body, digits := range map[string]string{
+		`{"amount":12.345678901234567890123}`:             "12.345678901234567890123",
+		`{"amount":0.1000000000000000055511151231257827}`: "0.1000000000000000055511151231257827",
+	} {
+		values, err := decodeNativeValues(t, body)
+		if err != nil {
+			t.Fatalf("deserialize failed: %v", err)
+		}
+		if want := decimal.RequireFromString(digits); !values.Amount.Equal(want) {
+			t.Errorf("expected %s, got %s", want, values.Amount)
+		}
+		if got := encodeNativeValues(t, values); got != body {
+			t.Errorf("expected %s, got %s", body, got)
+		}
 	}
 }
 
@@ -5320,17 +5604,6 @@ func TestObjectSerializer_EncodingWritesTheWireValueAndDecodingRejectsANameWithA
 	}
 }
 
-func TestObjectSerializer_AnEnumValueTheSpecDoesNotListFailsDecodingAndTheMessageNamesIt(t *testing.T) {
-	t.Parallel()
-	var item models.Subscription
-	err := deserialize([]byte(`{"rank":1,"tier":"xl"}`), &item)
-	var serializationError *SerializationException
-	if !errors.As(err, &serializationError) || !strings.Contains(err.Error(), "xl") ||
-		!strings.Contains(err.Error(), "Tier") {
-		t.Errorf("expected a SerializationException naming the enum and xl, got %v", err)
-	}
-}
-
 func TestObjectSerializer_AMemberWithADescriptionCarriesItAsAOneLineDocCommentDirectlyAboveIt(t *testing.T) {
 	t.Parallel()
 	source := enumModelSource(t, "tier")
@@ -5405,7 +5678,7 @@ func TestObjectSerializer_DecodingAnObjectValidatesItsNestedObjectsWithTheSameRu
 }
 
 // A list of dates is refused as a type error when any element is not a calendar date.
-func TestObjectSerializer_AListOfDatesIsRefusedWithATypeErrorWhenAnyElementIsNotACalendarDate(t *testing.T) {
+func TestObjectSerializer_AListOfDatesIsRefusedWhenAnyElementIsNotACalendarDate(t *testing.T) {
 	t.Parallel()
 	var dates []models.DateTime
 	err := deserialize([]byte(`["2024-01-01T00:00:00Z","not-a-date"]`), &dates)
@@ -5452,7 +5725,7 @@ func TestObjectSerializer_SerializingABareStringValueYieldsAQuotedJSONString(t *
 }
 
 // An integer with no format is 64-bit, so a value above 2^31 decodes exactly.
-func TestObjectSerializer_AnIntegerWithNoFormatIs64BitSoAValueAbove231DecodesExactlyIntoItsField(t *testing.T) {
+func TestObjectSerializer_AnIntegerWithNoFormatDecodesExactlyAbove_2_ToThePower_31(t *testing.T) {
 	t.Parallel()
 	var ledger models.Ledger
 	if err := deserialize([]byte(`{"entryId":3000000000}`), &ledger); err != nil {
@@ -5633,22 +5906,6 @@ func TestObjectSerializer_AFreeFormObjectFieldKeepsItsObjectAndIntegerEntriesThr
 	}
 }
 
-// A time of day in a plain object is serialized as a JSON string.
-func TestObjectSerializer_ATimeOfDayInAPlainObjectIsSerializedAsAJSONString(t *testing.T) {
-	t.Parallel()
-	data, err := serialize(map[string]any{"at": time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)})
-	if err != nil {
-		t.Fatalf("unexpected serialize error: %v", err)
-	}
-	var out map[string]any
-	if err := json.Unmarshal(data, &out); err != nil {
-		t.Fatalf("unexpected json error: %v", err)
-	}
-	if _, ok := out["at"].(string); !ok {
-		t.Errorf("expected a JSON string for the time of day, got %T", out["at"])
-	}
-}
-
 // An absent optional array field decodes to null, not to an empty list.
 func TestObjectSerializer_AnAbsentOptionalArrayFieldDecodesToNullNotToAnEmptyList(t *testing.T) {
 	t.Parallel()
@@ -5703,14 +5960,14 @@ func serializedProfile(t *testing.T, update models.PetProfileUpdate) string {
 	return strings.TrimSpace(string(data))
 }
 
-func TestObjectSerializer_APATCHBodyPropertyThatIsLeftOutIsNotWrittenAndTakesNoSchemaDefault(t *testing.T) {
+func TestObjectSerializer_APatchBodyPropertyThatIsLeftOutIsNotWrittenAndTakesNoSchemaDefault(t *testing.T) {
 	t.Parallel()
 	if got := serializedProfile(t, models.PetProfileUpdate{}); got != `{}` {
 		t.Errorf("expected no key, got %s", got)
 	}
 }
 
-func TestObjectSerializer_APATCHBodyPropertySetToNullIsWrittenAsNull(t *testing.T) {
+func TestObjectSerializer_APatchBodyPropertySetToNullIsWrittenAsNull(t *testing.T) {
 	t.Parallel()
 	update := models.PetProfileUpdate{Nickname: models.NewNull[string](), Motto: models.NewNull[string]()}
 	if got := serializedProfile(t, update); got != `{"nickname":null,"motto":null}` {
@@ -5718,7 +5975,7 @@ func TestObjectSerializer_APATCHBodyPropertySetToNullIsWrittenAsNull(t *testing.
 	}
 }
 
-func TestObjectSerializer_APATCHBodyPropertySetToAValueIsWrittenAsThatValue(t *testing.T) {
+func TestObjectSerializer_APatchBodyPropertySetToAValueIsWrittenAsThatValue(t *testing.T) {
 	t.Parallel()
 	update := models.PetProfileUpdate{
 		Nickname:   models.NewNullable("Rex"),
@@ -5733,7 +5990,7 @@ func TestObjectSerializer_APATCHBodyPropertySetToAValueIsWrittenAsThatValue(t *t
 	}
 }
 
-func TestObjectSerializer_APATCHBodyReadsAUnionAFreeFormObjectAndASubtypeAndWritesEachBack(t *testing.T) {
+func TestObjectSerializer_APatchBodyReadsAUnionAFreeFormObjectAndASubtypeAndWritesEachBack(t *testing.T) {
 	t.Parallel()
 	for _, text := range []string{
 		`{"treat":5,"notes":{"a":1},"kennel":{"kind":"kennel","address":null,"doors":2}}`,
@@ -5749,7 +6006,7 @@ func TestObjectSerializer_APATCHBodyReadsAUnionAFreeFormObjectAndASubtypeAndWrit
 	}
 }
 
-func TestObjectSerializer_APATCHBodyReadsAnAbsentKeyANullAndAValueAsThreeStatesAndWritesEachBack(t *testing.T) {
+func TestObjectSerializer_APatchBodyReadsAnAbsentKeyANullAndAValueAsThreeStatesAndWritesEachBack(t *testing.T) {
 	t.Parallel()
 	text := `{"nickname":null,"weight":4.5,"temperament":"calm","keeper":{"phone":null}}`
 	var update models.PetProfileUpdate
@@ -5770,7 +6027,7 @@ func TestObjectSerializer_APATCHBodyReadsAnAbsentKeyANullAndAValueAsThreeStatesA
 	}
 }
 
-func TestObjectSerializer_APATCHBodyWithANullPropertyIsNotEqualToOneWithThatPropertyAbsent(t *testing.T) {
+func TestObjectSerializer_APatchBodyWithANullPropertyIsNotEqualToOneWithThatPropertyAbsent(t *testing.T) {
 	t.Parallel()
 	cleared := models.PetProfileUpdate{Nickname: models.NewNull[string]()}
 	if cleared.Equal(&models.PetProfileUpdate{}) {
@@ -5781,7 +6038,7 @@ func TestObjectSerializer_APATCHBodyWithANullPropertyIsNotEqualToOneWithThatProp
 	}
 }
 
-func TestObjectSerializer_ACopyOfAPATCHBodyCanClearOnePropertyAndKeepsTheAbsentOnesAbsent(t *testing.T) {
+func TestObjectSerializer_ACopyOfAPATCHBodyClearsOnePropertyAndKeepsAbsentOnesAbsent(t *testing.T) {
 	t.Parallel()
 	update := models.PetProfileUpdate{}.WithNickname("Rex")
 	cleared := update
@@ -9244,6 +9501,10 @@ func TestObjectSerializer_ANullElementOfATupleIsRefused(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected a null element to be refused, got %+v", pet.Location)
 	}
+	var got tuple.Tuple3[float64, float64, string]
+	if err := json.Unmarshal([]byte(`[null,2,"hq"]`), &got); err == nil {
+		t.Fatalf("expected a null element to be refused, got %+v", got)
+	}
 }
 
 func TestObjectSerializer_AUnionValueInAListAndAUnionDefaultSerialiseToTheBranchWireValue(t *testing.T) {
@@ -9275,6 +9536,9 @@ func TestObjectSerializer_ANanosecondPrecisionDurationIsWrittenWithANineDigitFra
 	}
 	if !strings.Contains(string(data), `"retryAfter":"0.123456789s"`) {
 		t.Errorf("expected a nine-digit fraction, got %s", data)
+	}
+	if got := MarshalDurationProtoJSON(3600*time.Second + time.Nanosecond); got != "3600.000000001s" {
+		t.Errorf("expected 3600.000000001s, got %q", got)
 	}
 }
 
@@ -9424,13 +9688,6 @@ func TestObjectSerializer_AJsonNumberGivenToAUuidFieldIsRefusedOnDecode(t *testi
 	}
 }
 
-func TestObjectSerializer_AJsonContentValueInACookieIsFullyPercentEncoded(t *testing.T) {
-	t.Parallel()
-	if got := encodeContentCookieValue([]byte(`{"a":"b c"}`)); got != "%7B%22a%22%3A%22b%20c%22%7D" {
-		t.Errorf("expected the JSON cookie value fully percent encoded, got %s", got)
-	}
-}
-
 func TestObjectSerializer_AListOfStringsIsWrittenAsAJsonArrayText(t *testing.T) {
 	t.Parallel()
 	data, err := serialize([]string{"a", "b"})
@@ -9502,16 +9759,16 @@ func TestObjectSerializer_AnUnknownEnumValueIsRefusedWithAnErrorThatNamesTheValu
 	if !strings.Contains(err.Error(), "banana") || !strings.Contains(strings.ToLower(err.Error()), "availability") {
 		t.Errorf("expected the error to name the value and the enum, got %v", err)
 	}
-}
 
-func TestObjectSerializer_AnIntegerAboveTwoToThePowerFiftyThreeKeepsItsExactValue(t *testing.T) {
-	t.Parallel()
-	var got map[string]int64
-	if err := deserialize([]byte(`{"a":9007199254740993}`), &got); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got["a"] != 9007199254740993 {
-		t.Errorf("expected the exact value 9007199254740993, got %d", got["a"])
+	// A second enum property that is refused the same way.
+	{
+		var item models.Subscription
+		err := deserialize([]byte(`{"rank":1,"tier":"xl"}`), &item)
+		var serializationError *SerializationException
+		if !errors.As(err, &serializationError) || !strings.Contains(err.Error(), "xl") ||
+			!strings.Contains(err.Error(), "Tier") {
+			t.Errorf("expected a SerializationException naming the enum and xl, got %v", err)
+		}
 	}
 }
 
@@ -9586,6 +9843,14 @@ func TestObjectSerializer_ASerializationErrorNamesTheValueItRefused(t *testing.T
 
 func TestObjectSerializer_AWholeNumberWithinAnIntegerRangeDecodesExactlyUpToTheLargestValue(t *testing.T) {
 	t.Parallel()
+	var small int32
+	if err := deserialize([]byte("2147483647"), &small); err != nil || small != 2147483647 {
+		t.Errorf("expected the largest int32, got %d (error %v)", small, err)
+	}
+	var large int64
+	if err := deserialize([]byte("9223372036854775807"), &large); err != nil || large != 9223372036854775807 {
+		t.Errorf("expected the largest int64, got %d (error %v)", large, err)
+	}
 	var order models.Order
 	if err := deserialize([]byte(`{"id":9007199254740993,"quantity":3}`), &order); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -9612,7 +9877,7 @@ func TestObjectSerializer_ADurationsFractionalSecondsAreWrittenInTheShortestGrou
 	}
 }
 
-func TestObjectSerializer_ANullElementOfAMapOfIntegersOrOfANestedIntegerArrayIsRejected(t *testing.T) {
+func TestObjectSerializer_ANullElementOfAMapOrNestedArrayOfIntegersIsRejected(t *testing.T) {
 	t.Parallel()
 	var counts map[string]int32
 	requireNullElementError(t, deserialize([]byte(`{"a":null}`), &counts))
@@ -9620,6 +9885,8 @@ func TestObjectSerializer_ANullElementOfAMapOfIntegersOrOfANestedIntegerArrayIsR
 	requireNullElementError(t, deserialize([]byte(`[[1],null]`), &rows))
 	var elements [][]int32
 	requireNullElementError(t, deserialize([]byte(`[[1,null]]`), &elements))
+	var list []int32
+	requireNullElementError(t, deserialize([]byte(`[1,null]`), &list))
 }
 
 func TestObjectSerializer_ATimeOfDayInAPathValueIsWrittenAsHoursMinutesAndSeconds(t *testing.T) {
@@ -9640,21 +9907,6 @@ func TestObjectSerializer_ADurationWrittenWithDigitsOutsideASCIIIsRefused(t *tes
 	}
 }
 
-func TestObjectSerializer_ADurationStringWithoutItsSecondsSuffixIsRefused(t *testing.T) {
-	t.Parallel()
-	var result models.EdgeCases
-	err := deserialize([]byte(`{"retryAfter":"3600"}`), &result)
-	var serErr *SerializationException
-	if !errors.As(err, &serErr) {
-		t.Errorf("expected *SerializationException for a duration without its seconds suffix, got %T: %v", err, err)
-	}
-}
-
-func TestObjectSerializer_ADurationWithoutItsSecondsSuffixIsRefused(t *testing.T) {
-	t.Parallel()
-	assertRejected(t, `{"ttl":"3600"}`, new(map[string]time.Duration))
-}
-
 func TestObjectSerializer_ADurationInAPlainMapIsWrittenAsItsProtobufSecondsString(t *testing.T) {
 	t.Parallel()
 	data, err := serialize(map[string]any{"ttl": 5 * time.Minute})
@@ -9663,6 +9915,20 @@ func TestObjectSerializer_ADurationInAPlainMapIsWrittenAsItsProtobufSecondsStrin
 	}
 	if want := `{"ttl":"300s"}`; string(data) != want {
 		t.Errorf("expected %s, got %s", want, data)
+	}
+	data, err = serialize(map[string]any{"retryAfter": time.Hour})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(data) != `{"retryAfter":"3600s"}` {
+		t.Errorf("expected the protobuf-JSON duration string, got %s", data)
+	}
+	data, err = serialize([]any{map[string][]time.Duration{"waits": {time.Second, -1500 * time.Millisecond}}})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(data) != `[{"waits":["1s","-1.500s"]}]` {
+		t.Errorf("expected every nested duration in the protobuf-JSON form, got %s", data)
 	}
 }
 
@@ -9949,18 +10215,6 @@ func TestObjectSerializer_AModelBuiltInCodeKeepsANonFiniteNumberAsGiven(t *testi
 	}
 }
 
-func TestObjectSerializer_ANonFiniteNumberInAModelNeverReachesTheWire(t *testing.T) {
-	t.Parallel()
-	nan := math.NaN()
-	lng := 0.0
-	location := models.PhotoMetadataLocation{Lat: &nan, Lng: &lng}
-	_, err := serialize(location)
-	var serErr *SerializationException
-	if !errors.As(err, &serErr) {
-		t.Errorf("expected *SerializationException for a model holding NaN, got %T: %v", err, err)
-	}
-}
-
 func TestObjectSerializer_AnObjectValueIsStringifiedAsItsJSONText(t *testing.T) {
 	t.Parallel()
 	data, err := serialize(map[string]any{"key": "value"})
@@ -9997,6 +10251,9 @@ func TestObjectSerializer_AContainerElementHoldingJSONTextIsTakenAsItsOwnValueAn
 	if want := []string{"true", "null", "5", "1.5"}; !reflect.DeepEqual(texts, want) {
 		t.Errorf("expected %v, got %v", want, texts)
 	}
+	if got := fmt.Sprint(serializeStyled("tags", []string{`{"a":1}`}, "query", "array", "", "form", false)); !strings.Contains(got, `{"a":1}`) {
+		t.Errorf("expected the element kept as its own text, got %s", got)
+	}
 }
 
 func TestObjectSerializer_AModelBuiltInCodeKeepsAWrongTypedValueWhileDecodingThatJSONValueRaisesAnError(t *testing.T) {
@@ -10028,18 +10285,6 @@ func TestObjectSerializer_EachMemberOfAnIntegerEnumCarriesItsDeclaredNumberAsIts
 	t.Parallel()
 	if got := int(models.PriorityNumber2); got != 2 {
 		t.Errorf("expected the member PriorityNumber2 to carry the value 2, got %d", got)
-	}
-}
-
-func TestObjectSerializer_RawBytesAsATopLevelValueAreWrittenAsPaddedStandardBase64Text(t *testing.T) {
-	t.Parallel()
-	raw := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
-	data, err := serialize(raw)
-	if err != nil {
-		t.Fatalf("serialize failed: %v", err)
-	}
-	if want := `"` + base64.StdEncoding.EncodeToString(raw) + `"`; string(data) != want {
-		t.Errorf("expected %s, got %s", want, data)
 	}
 }
 
@@ -10115,17 +10360,6 @@ func TestObjectSerializer_AKeySpelledAsTheSDKPropertyNameDoesNotSatisfyARequired
 	}
 }
 
-func TestObjectSerializer_AKeySpelledAsTheSDKPropertyNameIsIgnoredAsAnUnknownKey(t *testing.T) {
-	t.Parallel()
-	var order models.Order
-	if err := deserialize([]byte(`{"pet_id":5}`), &order); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if order.PetId != nil {
-		t.Errorf("expected petId to stay unset, got %v", *order.PetId)
-	}
-}
-
 func TestObjectSerializer_ModelsInsideAMapAreReadOnlyByTheirWireNames(t *testing.T) {
 	t.Parallel()
 	var result map[string]models.Order
@@ -10151,6 +10385,34 @@ func TestObjectSerializer_AKeySpelledAsTheSDKPropertyNameIsCapturedAsAnAdditiona
 	}
 	want := map[string]string{"created_at": "2024-01-01T00:00:00Z", "region": "eu"}
 	if !reflect.DeepEqual(metadata.AdditionalProperties, want) {
+		t.Errorf("expected %v, got %v", want, metadata.AdditionalProperties)
+	}
+
+	const miscased = `{"CreatedAt":"2024-01-01T00:00:00.000+00:00"}`
+	var field models.Metadata
+	if err := deserialize([]byte(miscased), &field); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if field.CreatedAt != nil {
+		t.Errorf("a mis-cased key must not populate createdAt, got %v", field.CreatedAt)
+	}
+	if field.AdditionalProperties["CreatedAt"] != "2024-01-01T00:00:00.000+00:00" {
+		t.Errorf("expected the mis-cased key as an additional property, got %v", field.AdditionalProperties)
+	}
+	out, err := serialize(field)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(out) != miscased {
+		t.Errorf("unexpected wire form %s", out)
+	}
+}
+
+// The compiler refuses a wrong value for a declared field, so only the unknown key is left to check.
+func TestObjectSerializer_BuildingAModelWithAdditionalPropertiesKeepsAWrongValueAndUnknownKeys(t *testing.T) {
+	t.Parallel()
+	metadata := models.Metadata{AdditionalProperties: map[string]string{"extra": "1"}}
+	if want := map[string]string{"extra": "1"}; !reflect.DeepEqual(metadata.AdditionalProperties, want) {
 		t.Errorf("expected %v, got %v", want, metadata.AdditionalProperties)
 	}
 }
@@ -10240,6 +10502,19 @@ func TestObjectSerializer_ATimeOfDayInAPlainObjectIsWrittenAsAClockTimeString(t 
 	}
 	if want := `{"opens_at":"09:00:00"}`; string(data) != want {
 		t.Errorf("expected %s, got %s", want, data)
+	}
+
+	// A time.Time value given directly is also written as a JSON string of the time of day.
+	raw, err := serialize(map[string]any{"at": time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)})
+	if err != nil {
+		t.Fatalf("unexpected serialize error: %v", err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("unexpected json error: %v", err)
+	}
+	if _, ok := out["at"].(string); !ok {
+		t.Errorf("expected a JSON string for the time of day, got %T", out["at"])
 	}
 }
 

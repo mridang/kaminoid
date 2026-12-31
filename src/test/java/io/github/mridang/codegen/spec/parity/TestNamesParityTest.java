@@ -23,7 +23,9 @@ import org.junit.jupiter.api.TestFactory;
  * of times, in every language. Everything is read from the goldens; there is no list to maintain.
  * What only one language can test goes in its specifics group, see {@link TestNameIndex}.
  *
- * <p>{@code -DparityReport=<file>} also writes the whole comparison to a file to work from.
+ * <p>{@code -DparityReport=<file>} also writes the whole comparison to a file to work from, and
+ * {@code -DparityDump=<file>} writes every test as one tab separated row: language, shared or
+ * specific, comparable words, name and location.
  */
 class TestNamesParityTest {
 
@@ -45,6 +47,23 @@ class TestNamesParityTest {
       SUITES.put(language, TestNameIndex.scan(language, GENERATED.resolve(language)));
     }
     parity = new TestNameParity(SUITES);
+    String dump = System.getProperty("parityDump");
+    if (dump != null) {
+      List<String> rows = new ArrayList<>();
+      SUITES.forEach(
+          (language, tests) ->
+              tests.forEach(
+                  test ->
+                      rows.add(
+                          String.join(
+                              "\t",
+                              language,
+                              test.specific() ? "specific" : "shared",
+                              TestNameIndex.words(language, test.name()),
+                              test.name(),
+                              test.location()))));
+      Files.write(Path.of(dump), rows);
+    }
     String report = System.getProperty("parityReport");
     if (report != null) {
       Files.writeString(Path.of(report), parity.report());

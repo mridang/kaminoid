@@ -40,6 +40,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -57,6 +59,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -72,8 +76,9 @@ public interface AdoptionsApiInterface {
    * Create an adoption request
    *
    * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write) Requires the OAuth scopes `adoptions:write` of
-   * `adoptionAuth`.
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
    *
    * @param adoption (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -89,6 +94,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * @param adoption (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -103,6 +110,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -122,6 +131,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param adoption (required)
@@ -137,6 +148,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -155,6 +168,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
@@ -175,6 +190,8 @@ public interface AdoptionsApiInterface {
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>GET /pet/findByStatus
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -198,6 +215,8 @@ public interface AdoptionsApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -219,6 +238,8 @@ public interface AdoptionsApiInterface {
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>GET /pet/findByStatus
    *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -243,6 +264,8 @@ public interface AdoptionsApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code List<Pet>}
@@ -266,6 +289,8 @@ public interface AdoptionsApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
    * the call hook is not called.
@@ -288,6 +313,8 @@ public interface AdoptionsApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -307,6 +334,8 @@ public interface AdoptionsApiInterface {
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>GET /pet/findByStatus
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -329,6 +358,8 @@ public interface AdoptionsApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -344,6 +375,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>GET /adoptions/{adoptionId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -363,6 +396,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
    *
+   * <p>GET /adoptions/{adoptionId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -379,7 +414,9 @@ public interface AdoptionsApiInterface {
    * Fetch the decision on an adoption
    *
    * <p>Tags: adoptions <br>
-   * Security: adoptionClientAuth (adoptions:read) Requires the OAuth scopes `adoptions:read` of
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>GET /adoptions/{adoptionId} Requires the OAuth scopes `adoptions:read` of
    * `adoptionClientAuth`.
    *
    * @param adoptionId (required)
@@ -397,6 +434,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
    *
+   * <p>GET /adoptions/{adoptionId}
+   *
    * @param adoptionId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -412,6 +451,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>GET /adoptions/{adoptionId}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -431,6 +472,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
    *
+   * <p>GET /adoptions/{adoptionId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param adoptionId (required)
@@ -446,6 +489,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>GET /adoptions/{adoptionId}
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -465,6 +510,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
    *
+   * <p>GET /adoptions/{adoptionId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param adoptionId (required)
@@ -480,6 +527,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /adoptions/{adoptionId}/contract
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -498,6 +547,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /adoptions/{adoptionId}/contract
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -518,6 +569,8 @@ public interface AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /adoptions/{adoptionId}/contract
+   *
    * @param adoptionId (required)
    * @param body (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -533,6 +586,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /adoptions/{adoptionId}/contract
    *
    * @param adoptionId (required)
    * @param body (required)
@@ -550,6 +605,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /adoptions/{adoptionId}/contract
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -570,6 +627,8 @@ public interface AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /adoptions/{adoptionId}/contract
    *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *

@@ -92,7 +92,9 @@ class _ScriptedApiClient(DefaultApiClient):
 
 
 class TestOAuth2TokenManager:
-    def test_a_call_that_waited_for_a_failed_exchange_is_not_failed_by_it(self) -> None:
+    def test_a_call_that_waited_for_a_failed_exchange_is_served_the_kept_session(
+        self,
+    ) -> None:
         arrived = threading.Event()
         release = threading.Event()
         errors: list[BaseException] = []
@@ -138,6 +140,66 @@ class TestOAuth2TokenManager:
 
         assert len(errors) == 1
         assert results == ["kept"]
+
+    def test_a_call_that_waited_for_a_failed_exchange_with_no_session_fetches_its_own_token(
+        self,
+    ) -> None:
+        arrived = threading.Event()
+        release = threading.Event()
+        requests: list[str] = []
+        errors: list[BaseException] = []
+        results: list[str] = []
+
+        def answer(
+            _method: str,
+            _url: str,
+            _headers: Dict[str, str],
+            body: Any,
+            **_kwargs: object,
+        ) -> ApiHttpResponse:
+            if "authorization_code" in str(body):
+                requests.append("exchange")
+                arrived.set()
+                assert release.wait(10)
+                return ApiHttpResponse(
+                    status_code=400,
+                    body='{"error":"invalid_grant"}',
+                    headers=ResponseHeaders({"content-type": "application/json"}),
+                )
+            requests.append("fetch")
+            return ApiHttpResponse(
+                status_code=200,
+                body='{"access_token":"fetched","expires_in":3600}',
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+
+        manager = OAuth2TokenManager()
+        manager.set_api_client(_ScriptedApiClient(answer))
+        url = "https://auth.example.com/token"
+
+        def fail_exchange() -> None:
+            try:
+                manager.exchange(url, {"grant_type": "authorization_code"})
+            except BaseException as error:
+                errors.append(error)
+
+        failing = threading.Thread(target=fail_exchange)
+        failing.start()
+        assert arrived.wait(10)
+        waiter = threading.Thread(
+            target=lambda: results.append(
+                manager.get_access_token(url, {"grant_type": "client_credentials"})
+            )
+        )
+        waiter.start()
+        time.sleep(0.05)
+        release.set()
+        failing.join(10)
+        waiter.join(10)
+
+        assert len(errors) == 1
+        assert results == ["fetched"]
+        assert requests == ["exchange", "fetch"]
 
     def test_a_token_server_error_shows_the_words_of_the_server_as_its_message(
         self,
@@ -229,7 +291,7 @@ class TestOAuth2TokenManager:
 
         assert len(api_client.requests) == 1
 
-    def test_an_expires_in_value_is_honoured_only_as_a_decimal_number_otherwise_the_token_is_stale(
+    def test_expires_in_is_honoured_only_as_a_decimal_otherwise_the_token_is_stale(
         self,
     ) -> None:
         manager = OAuth2TokenManager()
@@ -277,6 +339,27 @@ class TestOAuth2TokenManager:
             manager.get_access_token("https://auth.example.com/token", params)
             == "second"
         )
+
+    def test_an_oversized_lifetime_is_clamped_rather_than_overflowing(self) -> None:
+        manager = OAuth2TokenManager()
+        api_client = _ScriptedApiClient(
+            ApiHttpResponse(
+                status_code=200,
+                body=json.dumps(
+                    {"access_token": "a1", "expires_in": 99999999999999999}
+                ),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+        )
+        manager.set_api_client(api_client)
+        params = {"grant_type": "client_credentials"}
+
+        for _ in range(2):
+            assert (
+                manager.get_access_token("https://auth.example.com/token", params)
+                == "a1"
+            )
+        assert len(api_client.requests) == 1
 
     def test_extracts_access_token_from_response(self) -> None:
         manager = OAuth2TokenManager()
@@ -642,6 +725,13 @@ class TestOAuth2TokenManager:
         assert (first, second) == ("zero1", "zero2")
         assert len(client.requests) == 2
 
+    def test_the_expiry_clock_never_goes_backwards_between_two_reads(self) -> None:
+        from petstore_client.clock import SystemClock
+
+        first = SystemClock().now()
+        second = SystemClock().now()
+        assert second >= first, f"second read {second} is before first read {first}"
+
     def test_an_injected_clock_decides_when_a_cached_token_expires(
         self, fake_clock: Any
     ) -> None:
@@ -785,6 +875,8 @@ class TestOAuth2TokenManager:
         assert first == "neg1"
         assert second == "neg2"
         assert len(api_client.requests) == 2
+        for lifetime in (-5, -5.5, "-30"):
+            assert OAuth2TokenManager._parse_expires_in(lifetime) == 0
 
     def test_a_failed_token_request_raises_an_error(self) -> None:
         manager = OAuth2TokenManager()
@@ -895,7 +987,7 @@ class TestOAuth2TokenManager:
             )
         assert str(exc_info.value) == message
 
-    def test_a_2xx_token_response_that_is_not_a_json_object_is_refused_and_its_body_is_not_echoed(
+    def test_a_2xx_token_response_not_holding_a_json_object_is_refused_without_echoing_it(
         self,
     ) -> None:
         # A form-encoded 2xx answer carries the token itself; the error must
@@ -964,6 +1056,24 @@ class TestOAuth2TokenManager:
             "https://auth.example.com/token", {"grant_type": "client_credentials"}
         )
         assert token == "tok"
+
+    def test_a_bearer_token_type_is_accepted_in_any_letter_case(self) -> None:
+        for token_type in ["BEARER", "Bearer", "bEaReR"]:
+            manager = OAuth2TokenManager()
+            api_client = _ScriptedApiClient()
+            api_client.replies = [
+                ApiHttpResponse(
+                    status_code=200,
+                    body=json.dumps({"access_token": "at", "token_type": token_type}),
+                    headers=ResponseHeaders({"content-type": "application/json"}),
+                )
+            ]
+            manager.set_api_client(api_client)
+
+            token = manager.get_access_token(
+                "https://auth.example.com/token", {"grant_type": "client_credentials"}
+            )
+            assert token == "at", token_type
 
     def test_token_endpoint_error_response_parsed_to_typed_error(self) -> None:
         # RFC 6749 §5.2: a 4xx response with a JSON error object must surface
@@ -1429,7 +1539,7 @@ class TestTokenRequestDetails:
             "grant_type=client_credentials&scope=a+b-c.d_e~f%2Fg%3Ah%40i%26j%3Dk%2A%21%27%28%29"
         )
 
-    def test_a_token_request_writes_non_ascii_form_values_as_utf_8_percent_encoded_bytes(
+    def test_a_token_request_body_encodes_non_ascii_form_values_in_the_utf_8_character_set(
         self,
     ) -> None:
         manager = OAuth2TokenManager()
@@ -1837,7 +1947,7 @@ class TestSavedTokens:
             "grant_type=refresh_token&refresh_token=saved-refresh"
         ]
 
-    def test_an_error_of_the_token_listener_fails_the_call_and_keeps_the_token_and_the_original_grant_is_not_run_again(
+    def test_a_token_listener_error_fails_the_call_and_the_obtained_token_is_kept(
         self,
     ) -> None:
         manager, api_client = _manager_replying(
@@ -1861,6 +1971,12 @@ class TestSavedTokens:
             == "tok2"
         )
         assert len(api_client.requests) == 1
+
+    def test_a_call_that_joined_a_token_request_gets_its_token_when_the_listener_fails(
+        self,
+    ) -> None:
+        def fail(token: OAuth2Token) -> None:
+            raise OSError("the disk is full")
 
         # A call that joined the request uses the token: the error belongs to the call that sent it.
         def slow(*_args: Any, **_kwargs: Any) -> ApiHttpResponse:
@@ -2246,23 +2362,6 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             auth.poll_for_token(_authorization(5), cancellation)
         assert len(client.requests) == 1
 
-    def test_a_negative_or_malformed_lifetime_of_a_device_response_is_read_as_zero(
-        self, fake_clock: Any
-    ) -> None:
-        answer = '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":%s,"interval":%s}'
-        for raw in ("-1", "-0.5", '"-1"'):
-            auth = _device_authenticator(
-                _replies((200, answer % (raw, raw)), clock=fake_clock)
-            )
-            authorization = auth.request_device_authorization()
-            assert (authorization.expires_in, authorization.interval) == (0, 5)
-
-        auth = _device_authenticator(
-            _replies((200, answer % (600, -1)), _GRANTED, clock=fake_clock)
-        )
-        auth.poll_for_token(auth.request_device_authorization())
-        assert fake_clock.sleeps == [5]
-
     def test_a_negative_or_malformed_device_interval_is_five_seconds_and_such_a_lifetime_is_zero(
         self, fake_clock: Any
     ) -> None:
@@ -2273,6 +2372,12 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             )
             authorization = auth.request_device_authorization()
             assert (authorization.interval, authorization.expires_in) == (5, 0), raw
+
+        auth = _device_authenticator(
+            _replies((200, answer % (600, -1)), _GRANTED, clock=fake_clock)
+        )
+        auth.poll_for_token(auth.request_device_authorization())
+        assert fake_clock.sleeps == [5]
 
     def test_before_polling_completes_the_authenticator_refuses_and_afterwards_sends_the_token(
         self, fake_clock: Any
@@ -2355,13 +2460,6 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             "https://auth.example.com/oauth/token",
         ]
         assert parse_qs(client.requests[0].body)["scope"] == ["pets:read pets:write"]
-
-
-class TestSharedTokenLifetimeHarmonised:
-    def test_a_negative_token_lifetime_is_read_as_zero(self) -> None:
-        assert OAuth2TokenManager._parse_expires_in(-5) == 0
-        assert OAuth2TokenManager._parse_expires_in(-5.5) == 0
-        assert OAuth2TokenManager._parse_expires_in("-30") == 0
 
 
 class TestSharedTokenRequestOrdering:

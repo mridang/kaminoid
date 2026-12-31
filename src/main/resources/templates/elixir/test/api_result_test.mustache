@@ -56,6 +56,18 @@ defmodule {{moduleName}}.ApiResultTest do
     end
   end
 
+  test "an api result cannot be changed after it is built" do
+    built = fn -> %ApiResult{status_code: 200, data: "d", raw_body: "b", headers: {{moduleName}}.ResponseHeaders.new(%{})} end
+    result = built.()
+
+    for field <- result |> Map.from_struct() |> Map.keys() do
+      changed = Map.replace!(result, field, :changed)
+
+      assert Map.fetch!(changed, field) == :changed
+      assert result == built.()
+    end
+  end
+
   describe "headers" do
     test "the headers of an API result are a read only copy taken when the result is built" do
       source = %{"x-request-id" => "1"}

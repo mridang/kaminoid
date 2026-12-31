@@ -11,6 +11,8 @@ import { SecretString } from "../src/secret-string.js";
 import * as util from "node:util";
 import { BasicAuthenticator } from "../src/auth/basic-authenticator.js";
 import { BearerAuthenticator } from "../src/auth/bearer-authenticator.js";
+import { ApiKeyAuthenticator } from "../src/auth/api-key-authenticator.js";
+import { ApiKeyLocation } from "../src/auth/api-key-location.js";
 import { DigestAuthenticator } from "../src/auth/digest-authenticator.js";
 
 describe("BasicAuthenticator", () => {
@@ -174,7 +176,7 @@ describe("BasicAuthenticator", () => {
       });
     });
 
-    it("an empty variable counts as unset", () => {
+    it("an empty environment variable for the basic scheme counts as unset and fails naming it", () => {
       process.env[userVariable] = "";
       process.env[secretVariable] = "x";
       expect(
@@ -234,6 +236,46 @@ describe("BasicAuthenticator", () => {
           `Basic auth password is required: pass it explicitly or set ${secretVariable}`,
         ),
       );
+    });
+
+    it("a generic authenticator without credentials ignores the environment variables of the security schemes and fails", () => {
+      const tokenVariable = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN";
+      /* A generic authenticator reads its own variables only, never those of a security scheme. */
+      const schemeVariables: Record<string, string> = {
+        SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME: "alice",
+        SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD: "env-secret",
+        SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN:
+          "from-environment",
+      };
+      const touched = [tokenVariable, ...Object.keys(schemeVariables)];
+      const saved = touched.map((name) => process.env[name]);
+      try {
+        for (const name of [userVariable, secretVariable, tokenVariable]) {
+          delete process.env[name];
+        }
+        Object.assign(process.env, schemeVariables);
+        expect(
+          () =>
+            new BasicAuthenticator(
+              "https://api.example.com",
+              undefined,
+              undefined,
+            ),
+        ).toThrow(
+          new TypeError(
+            `Basic auth username is required: pass it explicitly or set ${userVariable}`,
+          ),
+        );
+        expect(
+          () => new BearerAuthenticator("https://api.example.com"),
+        ).toThrow(
+          new TypeError(
+            `Bearer token is required: pass it explicitly or set ${tokenVariable}`,
+          ),
+        );
+      } finally {
+        touched.forEach((name, index) => restore(name, saved[index]));
+      }
     });
 
     it("an environment credential that is set but empty counts as unset and an empty value is refused", () => {
@@ -385,7 +427,7 @@ describe("DigestAuthenticator", () => {
     expect(JSON.stringify(auth)).not.toContain(secret);
   });
 
-  it("a credential given as a secret is sent as its plain value and never printed", () => {
+  it("a credential given as a secret is sent plain and never printed", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
       "alice",
@@ -471,20 +513,26 @@ describe("BasicAuthenticator credential checks and printed output", () => {
     ).toThrow(TypeError);
   });
 
-  it("the printed output of each authenticator hides its secret.", () => {
+  it("printed output of the authenticator hides the secret", () => {
     const basic = new BasicAuthenticator(
       "https://api.example.com",
       "alice",
-      "basic-secret-297",
+      "basic-hidden-value",
     );
     const bearer = new BearerAuthenticator(
       "https://api.example.com",
-      "bearer-secret-297",
+      "bearer-hidden-value",
     );
-    for (const auth of [basic, bearer]) {
-      expect(util.inspect(auth, { depth: null })).not.toContain("secret-297");
-      expect(JSON.stringify(auth)).not.toContain("secret-297");
-      expect(`${String(auth)}`).not.toContain("secret-297");
+    const apiKey = new ApiKeyAuthenticator(
+      "https://api.example.com",
+      "X-API-Key",
+      "api-key-hidden-value",
+      ApiKeyLocation.HEADER,
+    );
+    for (const auth of [basic, bearer, apiKey]) {
+      expect(util.inspect(auth, { depth: null })).not.toContain("hidden-value");
+      expect(JSON.stringify(auth)).not.toContain("hidden-value");
+      expect(`${String(auth)}`).not.toContain("hidden-value");
     }
   });
 });

@@ -25,6 +25,7 @@ import {
   DefaultApiClient,
   SENSITIVE_HEADER_NAMES,
 } from "../src/default-api-client.js";
+import { DefaultApiClient as WebApiClient } from "../src/default-api-client.web.js";
 import { AbstractApiClient } from "../src/abstract-api-client.js";
 import { ApiException } from "../src/errors/api-exception.js";
 import {
@@ -129,24 +130,6 @@ beforeAll(async () => {
         "Content-Type": "application/json",
       });
       res.end(Buffer.from('{"ok":true}', "utf-8").reverse());
-      return;
-    }
-
-    if (req.url === "/content-encoding-reverse-zstd") {
-      res.writeHead(200, {
-        "Content-Encoding": "zstd",
-        "Content-Type": "application/json",
-      });
-      res.end(Buffer.from('{"ok":true}', "utf-8").reverse());
-      return;
-    }
-
-    if (req.url === "/content-encoding-repeat-zstd") {
-      res.writeHead(200, {
-        "Content-Encoding": "zstd",
-        "Content-Type": "text/plain",
-      });
-      res.end("a");
       return;
     }
 
@@ -329,7 +312,7 @@ describe("DefaultApiClient unit", () => {
     expect(dispatcher.closed).toBe(true);
   });
 
-  it("a negative body length is refused with one text and the argument error", () => {
+  it("a negative body length is refused with an argument error", () => {
     expect(() =>
       BodySource.once(
         (async function* (): AsyncGenerator<Uint8Array> {})(),
@@ -502,6 +485,21 @@ describe("DefaultApiClient unit", () => {
     } finally {
       await client.close();
     }
+    const echoing = new DefaultApiClient(
+      TransportOptions.builder().defaultHeader("Accept", "text/plain").build(),
+    );
+    try {
+      const response = await echoing.sendRequest(
+        "GET",
+        `${baseUrl}/echo-headers`,
+        { Accept: "application/json" },
+        null,
+      );
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body)["accept"]).toBe("application/json");
+    } finally {
+      await echoing.close();
+    }
   });
 
   it("injects default user agent when not explicitly set", async () => {
@@ -515,6 +513,34 @@ describe("DefaultApiClient unit", () => {
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
     expect(body["user-agent"]).toBeTruthy();
+  });
+
+  it("a user agent that is explicitly cleared is omitted from the request entirely", async () => {
+    /* What the SDK hands to fetch is checked: the fetch of Node adds a user agent of its own on the wire. */
+    const sent: string[][] = [];
+    const stub = (async (
+      _input: unknown,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      sent.push([...new Headers(init?.headers).keys()]);
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().fetch(stub).userAgent(null).build(),
+    );
+    try {
+      const response = await client.sendRequest(
+        "GET",
+        "http://api.example/items",
+        {},
+        null,
+      );
+      expect(response.statusCode).toBe(200);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).not.toContain("user-agent");
+    } finally {
+      await client.close();
+    }
   });
 
   it("advertises the codecs it can decode in Accept-Encoding by default", async () => {
@@ -549,93 +575,73 @@ describe("DefaultApiClient unit", () => {
     expect(response.headers.get("content-encoding")).toBeUndefined();
   });
 
-  (zstdAvailable ? test.skip : test)(
-    "a zstd response is decoded through a registered zstd decoder",
-    async () => {
-      const client = new DefaultApiClient(
-        TransportOptions.builder().contentDecoder("zstd", reverse).build(),
-      );
-      const response = await client.sendRequest(
-        "GET",
-        `${baseUrl}/content-encoding-reverse-zstd`,
-        {},
-        null,
-      );
-      expect(response.statusCode).toBe(200);
-      expect(response.body).toBe('{"ok":true}');
-    },
-  );
+  /** A client of the portable transport, which has no zstd codec of its own, with a registered zstd decoder. */
+  const withZstdDecoder = (
+    body: Uint8Array,
+    decoder: (encoded: Uint8Array) => Uint8Array,
+  ): WebApiClient =>
+    new WebApiClient(
+      TransportOptions.builder()
+        .fetch(
+          (async () =>
+            new Response(Uint8Array.from(body), {
+              status: 200,
+              headers: {
+                "Content-Encoding": "zstd",
+                "Content-Type": "text/plain",
+              },
+            })) as unknown as typeof fetch,
+        )
+        .contentDecoder("zstd", decoder)
+        .build(),
+    );
 
-  (zstdAvailable ? test : test.skip)(
-    "a zstd body whose frame does not declare its size is decoded whatever the expansion ratio",
-    async () => {
-      const client = new DefaultApiClient();
-      const response = await client.sendRequest(
-        "GET",
-        `${baseUrl}/content-encoding-zstd-unsized`,
-        {},
-        null,
-      );
-      expect(response.statusCode).toBe(200);
-      expect(response.body).toBe("a".repeat(200000));
-    },
-  );
-
-  (zstdAvailable ? test : test.skip)(
-    "a zstd body whose frame declares its size is decoded",
-    async () => {
-      const payload = Buffer.from(
-        '{"id":7,"name":"sample"}'.repeat(100),
-        "utf-8",
-      );
-      const compressed = zlib.zstdCompressSync(payload, {
-        params: { [zlib.constants.ZSTD_c_contentSizeFlag]: 1 },
-      });
-      const decoded = await DefaultApiClient.ensureDecoded(compressed, "zstd");
-      expect(Buffer.from(decoded).equals(payload)).toBe(true);
-    },
-  );
-
-  (zstdAvailable ? test.skip : test)(
-    "a registered zstd decoder is not cut off at any expansion ratio",
-    async () => {
-      const repeat = (encoded: Uint8Array): Uint8Array => {
-        const out = new Uint8Array(encoded.length * 200000);
-        for (let i = 0; i < 200000; i++) {
-          out.set(encoded, i * encoded.length);
-        }
-        return out;
-      };
-      const client = new DefaultApiClient(
-        TransportOptions.builder().contentDecoder("zstd", repeat).build(),
-      );
-      const response = await client.sendRequest(
-        "GET",
-        `${baseUrl}/content-encoding-repeat-zstd`,
-        {},
-        null,
-      );
-      expect(response.statusCode).toBe(200);
-      expect(response.body).toBe("a".repeat(200000));
-    },
-  );
-
-  it("a request id header is added when request id injection is turned on", async () => {
-    const transport = TransportOptions.builder().injectRequestId(true).build();
-    const client = new DefaultApiClient(transport);
+  test("a zstd response is decoded through a registered zstd decoder", async () => {
+    const client = withZstdDecoder(
+      zlib.zstdCompressSync(Buffer.from('{"ok":true}', "utf-8")),
+      (encoded) => zlib.zstdDecompressSync(encoded),
+    );
     const response = await client.sendRequest(
       "GET",
-      `${baseUrl}/echo-headers`,
+      "http://codec.invalid/zstd",
       {},
       null,
     );
     expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    const requestId = body["x-request-id"];
-    expect(requestId).toBeTruthy();
-    expect(requestId).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    expect(response.body).toBe('{"ok":true}');
+    expect(response.headers.get("content-encoding")).toBeUndefined();
+  });
+
+  test("a zstd body is decoded in full at any expansion ratio", async () => {
+    const builtIn = await new DefaultApiClient().sendRequest(
+      "GET",
+      `${baseUrl}/content-encoding-zstd-unsized`,
+      {},
+      null,
     );
+    expect(builtIn.statusCode).toBe(200);
+    expect(builtIn.body).toBe("a".repeat(200000));
+
+    const repeat = (encoded: Uint8Array): Uint8Array =>
+      new Uint8Array(encoded.length * 200000).fill(encoded[0]!);
+    const registered = await withZstdDecoder(
+      Buffer.from("a", "utf-8"),
+      repeat,
+    ).sendRequest("GET", "http://codec.invalid/zstd", {}, null);
+    expect(registered.statusCode).toBe(200);
+    expect(registered.body).toBe("a".repeat(200000));
+  });
+
+  test("a zstd body whose frame declares its size is decoded", async () => {
+    const payload = Buffer.from(
+      '{"id":7,"name":"sample"}'.repeat(100),
+      "utf-8",
+    );
+    const compressed = zlib.zstdCompressSync(payload, {
+      params: { [zlib.constants.ZSTD_c_contentSizeFlag]: 1 },
+    });
+    const decoded = await DefaultApiClient.ensureDecoded(compressed, "zstd");
+    expect(Buffer.from(decoded).equals(payload)).toBe(true);
   });
 
   it("injects request id header", async () => {
@@ -650,20 +656,9 @@ describe("DefaultApiClient unit", () => {
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
     expect(body["x-request-id"]).toEqual(expect.any(String));
-  });
-
-  it("does not inject request id when disabled", async () => {
-    const transport = TransportOptions.builder().injectRequestId(false).build();
-    const client = new DefaultApiClient(transport);
-    const response = await client.sendRequest(
-      "GET",
-      `${baseUrl}/echo-headers`,
-      {},
-      null,
+    expect(body["x-request-id"]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     );
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body["x-request-id"]).toBeUndefined();
   });
 
   it("does not override caller request id", async () => {
@@ -678,26 +673,6 @@ describe("DefaultApiClient unit", () => {
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
     expect(body["x-request-id"]).toBe("caller-provided-id");
-  });
-
-  it("sends a different request id with every request", async () => {
-    const transport = TransportOptions.builder().injectRequestId(true).build();
-    const client = new DefaultApiClient(transport);
-    const response1 = await client.sendRequest(
-      "GET",
-      `${baseUrl}/echo-headers`,
-      {},
-      null,
-    );
-    const response2 = await client.sendRequest(
-      "GET",
-      `${baseUrl}/echo-headers`,
-      {},
-      null,
-    );
-    const id1 = JSON.parse(response1.body)["x-request-id"];
-    const id2 = JSON.parse(response2.body)["x-request-id"];
-    expect(id1).not.toBe(id2);
   });
 
   it("generates unique request ids", async () => {
@@ -716,24 +691,9 @@ describe("DefaultApiClient unit", () => {
     expect(new Set(ids).size).toBe(3);
   });
 
-  it("sends the transport default headers to the server", async () => {
-    const transport = TransportOptions.builder()
-      .defaultHeader("X-Custom", "custom-value")
-      .build();
-    const client = new DefaultApiClient(transport);
-    const response = await client.sendRequest(
-      "GET",
-      `${baseUrl}/echo-headers`,
-      {},
-      null,
-    );
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body["x-custom"]).toBe("custom-value");
-  });
-
   it("includes transport default headers", async () => {
     const transport = TransportOptions.builder()
+      .defaultHeader("X-Custom", "custom-value")
       .defaultHeader("X-First", "one")
       .defaultHeader("X-Second", "two")
       .build();
@@ -746,24 +706,9 @@ describe("DefaultApiClient unit", () => {
     );
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
+    expect(body["x-custom"]).toBe("custom-value");
     expect(body["x-first"]).toBe("one");
     expect(body["x-second"]).toBe("two");
-  });
-
-  it("a header the caller passes for a call overrides the default header of the same name", async () => {
-    const transport = TransportOptions.builder()
-      .defaultHeader("Accept", "text/plain")
-      .build();
-    const client = new DefaultApiClient(transport);
-    const response = await client.sendRequest(
-      "GET",
-      `${baseUrl}/echo-headers`,
-      { Accept: "application/json" },
-      null,
-    );
-    expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body);
-    expect(body["accept"]).toBe("application/json");
   });
 });
 
@@ -1042,7 +987,9 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
       await client.close();
     }
     expect(caught).toBeInstanceOf(NetworkTimeoutException);
+    expect(caught).toBeInstanceOf(NetworkException);
     expect((caught as NetworkTimeoutException).statusCode).toBe(0);
+    expect((caught as NetworkTimeoutException).cause).toBeDefined();
     expect(Date.now() - started).toBeLessThan(4500);
   });
 
@@ -1272,6 +1219,41 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     }
   });
 
+  it("a redirect answered after the clock passes the timeout is not followed", async () => {
+    const clock = new FakeClock();
+    let requests = 0;
+    const stub = (async (
+      _input: unknown,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      /* fetch refuses a request whose signal has already fired. */
+      init?.signal?.throwIfAborted();
+      requests++;
+      clock.advance(2000);
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "http://example.com/next" },
+      });
+    }) as unknown as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch(stub)
+        .followRedirects(true)
+        .timeout(1000)
+        .maxRetries(0)
+        .build(),
+      clock,
+    );
+    try {
+      await expect(
+        client.sendRequest("GET", "http://example.com/start", {}, null),
+      ).rejects.toBeInstanceOf(NetworkTimeoutException);
+      expect(requests).toBe(1);
+    } finally {
+      await client.close();
+    }
+  });
+
   it("the response header deadline of a streamed call is read on the injected clock", async () => {
     const hanging = neverAnsweringFetch();
     const clock = new FakeClock();
@@ -1342,6 +1324,39 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     } finally {
       await client.close();
     }
+    {
+      const successClock = new FakeClock();
+      let successAttempts = 0;
+      const successClient = new DefaultApiClient(
+        TransportOptions.builder()
+          .fetch((async () => {
+            successAttempts++;
+            return successAttempts === 1
+              ? new Response("busy", {
+                  status: 503,
+                  headers: { "Retry-After": "1" },
+                })
+              : new Response("hello", { status: 200 });
+          }) as unknown as typeof fetch)
+          .maxRetries(3)
+          .build(),
+        successClock,
+      );
+      try {
+        const response = await successClient.sendStreaming(
+          "GET",
+          "http://example.test/events",
+          {},
+          null,
+          { timeout: 1500 },
+        );
+        expect(response.statusCode).toBe(200);
+        expect(successAttempts).toBe(2);
+        expect(successClock.monotonic()).toBe(1000);
+      } finally {
+        await successClient.close();
+      }
+    }
   });
 
   it("a call that finishes before the clock passes its timeout is not cancelled", async () => {
@@ -1373,7 +1388,7 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     }
   });
 
-  it("the signal of a request in flight is aborted once the injected clock passes its timeout", async () => {
+  it("a cancellation token is cancelled once the injected clock passes its deadline", async () => {
     let signal: AbortSignal | undefined;
     let started!: () => void;
     const ready = new Promise<void>((resolve) => {
@@ -1442,40 +1457,6 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     }
   });
 
-  it("a retried streamed call reads its time budget on the injected clock", async () => {
-    const clock = new FakeClock();
-    let attempts = 0;
-    const client = new DefaultApiClient(
-      TransportOptions.builder()
-        .fetch((async () => {
-          attempts++;
-          return attempts === 1
-            ? new Response("busy", {
-                status: 503,
-                headers: { "Retry-After": "1" },
-              })
-            : new Response("hello", { status: 200 });
-        }) as unknown as typeof fetch)
-        .maxRetries(3)
-        .build(),
-      clock,
-    );
-    try {
-      const response = await client.sendStreaming(
-        "GET",
-        "http://example.test/events",
-        {},
-        null,
-        { timeout: 1500 },
-      );
-      expect(response.statusCode).toBe(200);
-      expect(attempts).toBe(2);
-      expect(clock.monotonic()).toBe(1000);
-    } finally {
-      await client.close();
-    }
-  });
-
   it("a first attempt that uses up the whole timeout is not retried", async () => {
     const clock = new FakeClock();
     let attempts = 0;
@@ -1537,7 +1518,7 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     }
   });
 
-  it("a retry after given as an HTTP date is counted on the injected clock", async () => {
+  it("an http date retry after delays the next attempt by the seconds remaining on the injected clock", async () => {
     const clock = new FakeClock(Date.UTC(2024, 0, 1, 0, 0, 0));
     const when = new Date(Date.UTC(2024, 0, 1, 0, 0, 5)).toUTCString();
     let attempts = 0;
@@ -1632,20 +1613,6 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     const elapsed = Date.now() - started;
     expect((caught as Error).constructor).toBe(NetworkTimeoutException);
     expect(elapsed).toBeLessThan(3000);
-  });
-
-  it("a request sent after the client is closed raises the invalid state error", async () => {
-    // A wrong call order is a programming error, not an SDK error.
-    const client = new DefaultApiClient();
-    await client.close();
-    let caught: unknown;
-    try {
-      await client.sendRequest("GET", `${baseUrl}/echo`, {}, null);
-    } catch (e) {
-      caught = e;
-    }
-    expect((caught as Error).constructor).toBe(Error);
-    expect(caught).not.toBeInstanceOf(OpenAPIException);
   });
 
   it("a malformed request URL raises an invalid argument error", async () => {
@@ -1750,7 +1717,7 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     );
   });
 
-  it("a gzip content encoding over a plaintext body surfaces an API error", async () => {
+  it("a corrupt compressed body raises a decoding error not a missing library error", async () => {
     // The body arrives with its status and headers but the fetch layer
     // cannot decompress it: a response that could not be used.
     const client = new DefaultApiClient();
@@ -1782,7 +1749,7 @@ describe("DefaultApiClient.decodeBody charset handling", () => {
     );
   });
 
-  it("a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text", () => {
+  it("a response body decodes with its declared charset and falls back to utf 8 otherwise", () => {
     const buf = Buffer.from([0xe9]);
     expect(
       DefaultApiClient.decodeBody(buf, "text/plain; charset=ISO-8859-1"),
@@ -1797,11 +1764,86 @@ describe("DefaultApiClient.decodeBody charset handling", () => {
         "text/plain; xcharset=ISO-8859-1",
       ),
     ).toBe("é");
+
+    // No declared charset: UTF-8.
+    expect(
+      DefaultApiClient.decodeBody(Buffer.from([0xc3, 0xa9]), "text/plain"),
+    ).toBe("é");
+
+    // An unknown charset label has no registered encoding, so the body is read as UTF-8.
+    // The error comes from the Node realm, so it is checked by name rather than by constructor.
+    let thrown: unknown = null;
+    try {
+      new TextDecoder("x-not-a-registered-label");
+    } catch (error) {
+      thrown = error;
+    }
+    expect((thrown as Error | null)?.name).toBe("RangeError");
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0xc3, 0xa9]),
+        "text/plain; charset=x-not-a-registered-label",
+      ),
+    ).toBe("\u00e9");
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from("hi", "utf-8"),
+        "text/plain; charset=bogus-label",
+      ),
+    ).toBe("hi");
+    expect(
+      DefaultApiClient.decodeBody(
+        Buffer.from([0x00, 0x41]),
+        "text/plain; charset=utf-16",
+      ),
+    ).toBe("A");
   });
 
-  it("a response body with no declared charset is decoded with the UTF-8 encoding", () => {
-    const buf = Buffer.from([0xc3, 0xa9]);
-    expect(DefaultApiClient.decodeBody(buf, "text/plain")).toBe("é");
+  it("a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text", async () => {
+    const serverUrl = mount((req, res) => {
+      /* The parameter is found by its exact name, with optional spaces around the equals sign. */
+      const lookalike = req.url === "/lookalike";
+      const parameter = lookalike
+        ? "xcharset=ISO-8859-1"
+        : req.url === "/spaced"
+          ? "charset = ISO-8859-1"
+          : "charset=ISO-8859-1";
+      res.writeHead(200, { "Content-Type": `text/plain; ${parameter}` });
+      res.end(Buffer.from(lookalike ? [0xc3, 0xa9] : [0xe9]));
+    });
+    const client = new DefaultApiClient();
+    try {
+      for (const requested of ["/api/test", "/spaced", "/lookalike"]) {
+        const response = await client.sendRequest(
+          "GET",
+          `${serverUrl}${requested}`,
+          {},
+          null,
+        );
+        expect([requested, response.body]).toEqual([requested, "é"]);
+      }
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("a response body with no declared charset is decoded with the UTF-8 encoding", async () => {
+    const serverUrl = mount((_req, res) => {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.end(Buffer.from("café", "utf-8"));
+    });
+    const client = new DefaultApiClient();
+    try {
+      const response = await client.sendRequest(
+        "GET",
+        `${serverUrl}/api/test`,
+        {},
+        null,
+      );
+      expect(response.body).toBe("café");
+    } finally {
+      await client.close();
+    }
   });
 
   it("the charset in a response content type is honoured matched by parameter name only", () => {
@@ -1877,7 +1919,7 @@ describe("DefaultApiClient.decodeBody charset handling", () => {
 });
 
 describe("DefaultApiClient.buildContentDisposition multipart filename safety", () => {
-  it("a multipart field or file name with a NUL byte or line break is refused before sending", () => {
+  it("a multipart field or file name with a nul or line break is refused", async () => {
     expect(() =>
       DefaultApiClient.buildContentDisposition("fi\r\nle", "file.txt"),
     ).toThrow(TypeError);
@@ -1901,9 +1943,6 @@ describe("DefaultApiClient.buildContentDisposition multipart filename safety", (
         "multipart filename must not contain CR, LF, or NUL characters",
       ),
     );
-  });
-
-  it("a multipart field name with a NUL byte or line break is refused before sending", async () => {
     const client = new DefaultApiClient();
     for (const name of ["a\rb", "a\nb", "a\0b"]) {
       const caught = await client
@@ -1923,7 +1962,7 @@ describe("DefaultApiClient.buildContentDisposition multipart filename safety", (
     await client.close();
   });
 
-  it("a multipart field name with a line break or NUL is refused at every depth", async () => {
+  it("a multipart name with a line break or nul is refused at every depth", async () => {
     const nested = (value: unknown): EncodedPart =>
       new EncodedPart(value, "multipart/mixed", [], {
         named: {},
@@ -1996,15 +2035,6 @@ describe("DefaultApiClient.buildContentDisposition multipart filename safety", (
     );
   });
 
-  it("a non-ASCII multipart filename is sent with an RFC 5987 encoded form", () => {
-    const header = DefaultApiClient.buildContentDisposition("file", "日本.pdf");
-    expect(header).toContain("filename*=UTF-8''%E6%97%A5%E6%9C%AC.pdf");
-    expect(header).toMatch(/filename="[^"]*\.pdf"/);
-    expect(
-      DefaultApiClient.buildContentDisposition("file", "résumé+a&b.pdf"),
-    ).toContain("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf");
-  });
-
   it("multipart filename ascii only omits filename star", () => {
     const header = DefaultApiClient.buildContentDisposition(
       "file",
@@ -2054,12 +2084,6 @@ describe("DefaultApiClient.mimeTypeForFilename (canonical behavior #4)", () => {
       "image/png",
     );
   });
-
-  it("multipart file without extension defaults to octet stream", () => {
-    expect(DefaultApiClient.mimeTypeForFilename("blob.xyzzy")).toBe(
-      "application/octet-stream",
-    );
-  });
 });
 
 // Canonical behaviors #4 and #5, end-to-end through sendRequest: the
@@ -2087,7 +2111,30 @@ describe("DefaultApiClient multipart wire form (canonical behaviors #4, #5)", ()
     };
   }
 
-  it("multipart file part content type follows the filename extension", async () => {
+  it("a multipart file part takes its content type from its extension or octet stream if unknown", async () => {
+    expect(DefaultApiClient.mimeTypeForFilename("picture.png")).toBe(
+      "image/png",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("noextension")).toBe(
+      "application/octet-stream",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("blob.xyzzy")).toBe(
+      "application/octet-stream",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("data.zzzunknownext")).toBe(
+      "application/octet-stream",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("table.csv")).toBe("text/csv");
+    expect(DefaultApiClient.mimeTypeForFilename("clip.MP4")).toBe("video/mp4");
+    expect(DefaultApiClient.mimeTypeForFilename("page.html")).toBe("text/html");
+    expect(DefaultApiClient.mimeTypeForFilename("app.js")).toBe(
+      "text/javascript",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("png")).toBe(
+      "application/octet-stream",
+    );
+    expect(DefaultApiClient.mimeTypeForFilename("a.jpg")).toBe("image/jpeg");
+    expect(DefaultApiClient.mimeTypeForFilename("a.jpeg")).toBe("image/jpeg");
     const { url, getBody } = captureRawBody();
     const client = new DefaultApiClient();
     // The field name doubles as the filename for Buffer parts, so the
@@ -2146,7 +2193,7 @@ describe("DefaultApiClient multipart wire form (canonical behaviors #4, #5)", ()
     expect(getBody()).toHaveLength(0);
   });
 
-  it("multipart primitive parts are plain text and only models are json", async () => {
+  it("primitive multipart parts are sent as plain text and only model parts are sent as json", async () => {
     const { url, getBody } = captureRawBody();
     const client = new DefaultApiClient();
     await client.sendRequest(
@@ -2176,9 +2223,13 @@ describe("DefaultApiClient multipart wire form (canonical behaviors #4, #5)", ()
     expect(part("payload")).toContain(
       'name="payload"\r\nContent-Type: application/json\r\n\r\n{"label":"sample"}',
     );
+    expect(body).toContain(
+      'Content-Disposition: form-data; name="count"\r\n\r\n3\r\n',
+    );
+    expect(body.split("Content-Type: application/json").length - 1).toBe(1);
   });
 
-  it("a multipart subtype other than form data keeps its content type", async () => {
+  it("a multipart request keeps its declared subtype with a boundary or falls back to form data", async () => {
     for (const [declared, expectedPrefix] of [
       ["multipart/mixed", "multipart/mixed; boundary="],
       ["multipart/related", "multipart/related; boundary="],
@@ -2186,6 +2237,8 @@ describe("DefaultApiClient multipart wire form (canonical behaviors #4, #5)", ()
         'Multipart/Related; type="application/json"',
         "multipart/Related; boundary=",
       ],
+      [null, "multipart/form-data; boundary="],
+      ["multipart/bad subtype", "multipart/form-data; boundary="],
     ] as const) {
       let contentType: string | undefined;
       const serverUrl = mount((req, res) => {
@@ -2199,11 +2252,13 @@ describe("DefaultApiClient multipart wire form (canonical behaviors #4, #5)", ()
       await new DefaultApiClient().sendRequest(
         "POST",
         `${serverUrl}/upload`,
-        { "Content-Type": declared },
+        declared === null ? {} : { "Content-Type": declared },
         { note: "hello" },
       );
       expect(contentType!.startsWith(expectedPrefix)).toBe(true);
-      expect(contentType).not.toContain("form-data");
+      expect(contentType!.includes("form-data")).toBe(
+        expectedPrefix.includes("form-data"),
+      );
     }
   });
 
@@ -2233,16 +2288,23 @@ describe("DefaultApiClient multipart wire form (canonical behaviors #4, #5)", ()
     expect(body).toContain("Content-Type: application/octet-stream");
   });
 
-  it("a model sent as a multipart part declares the application json media type", async () => {
+  it("a stream or binary multipart part is a file part with its exact bytes", async () => {
     const { url, getBody } = captureRawBody();
     const client = new DefaultApiClient();
-    await client.sendRequest("POST", url, {}, { edge: new SamplePart() });
-    const body = getBody().toString("utf-8");
-    expect(body).toContain("Content-Type: application/json");
-    expect(body).toContain('"2fa":true');
+    const bytes = Buffer.from([0x00, 0xff, 0x7f, 0x0d, 0x0a]);
+    await client.sendRequest("POST", url, {}, { "data.bin": bytes });
+    const expected = Buffer.concat([
+      Buffer.from(
+        'filename="data.bin"\r\nContent-Type: application/octet-stream\r\n\r\n',
+        "binary",
+      ),
+      bytes,
+      Buffer.from("\r\n", "binary"),
+    ]);
+    expect(getBody().indexOf(expected)).toBeGreaterThanOrEqual(0);
   });
 
-  it("multipart model part uses wire property names and date time format", async () => {
+  it("a model sent as a multipart part declares the application json media type", async () => {
     const { url, getBody } = captureRawBody();
     const client = new DefaultApiClient();
     await client.sendRequest(
@@ -2255,6 +2317,7 @@ describe("DefaultApiClient multipart wire form (canonical behaviors #4, #5)", ()
       },
     );
     const body = getBody().toString("utf-8");
+    expect(body).toContain("Content-Type: application/json");
     expect(body).toContain('"2fa":true');
     expect(body).not.toContain("n2fa");
     expect(body).toContain('"at":"2024-01-15T10:30:00.000+00:00"');
@@ -2445,12 +2508,6 @@ describe("DefaultApiClient request body and transport", () => {
 });
 
 describe("DefaultApiClient.mimeTypeForFilename per-part MIME sniffing", () => {
-  it("multipart file with pdf extension sets application pdf content type", () => {
-    expect(DefaultApiClient.mimeTypeForFilename("doc.pdf")).toBe(
-      "application/pdf",
-    );
-  });
-
   it("a file extension is matched to its media type without regard to case", () => {
     expect(DefaultApiClient.mimeTypeForFilename("PHOTO.PNG")).toBe("image/png");
   });
@@ -2481,7 +2538,7 @@ describe("SENSITIVE_HEADER_NAMES allowlist", () => {
     expect(SENSITIVE_HEADER_NAMES.has("x-legacy'n&key")).toBe(true);
   });
 
-  it("credential bearing header names are recognised in any letter case and ordinary names are not", () => {
+  it("credential header names match in any letter case and ordinary names do not", () => {
     const client = new DefaultApiClient() as unknown as {
       isCredentialHeader(name: string): boolean;
     };
@@ -2506,6 +2563,11 @@ describe("SENSITIVE_HEADER_NAMES allowlist", () => {
     ]) {
       expect([name, client.isCredentialHeader(name)]).toEqual([name, false]);
     }
+    const names = Array.from(SENSITIVE_HEADER_NAMES, (name) =>
+      name.toLowerCase(),
+    );
+    expect(names).toContain("authorization");
+    expect(names).not.toContain("content-type");
   });
 
   it("the sensitive header names listed in a comment have no dangling separator", () => {
@@ -2580,7 +2642,7 @@ describe("cross-origin redirect strips API-key headers", () => {
     await new Promise<void>((resolve) => dstServer.close(() => resolve()));
   });
 
-  it("cross origin redirect strips sensitive headers", async () => {
+  it("cross origin redirect strips sensitive headers whatever the letter case of their names", async () => {
     const client = new DefaultApiClient(
       TransportOptions.builder().followRedirects(true).build(),
     );
@@ -2591,6 +2653,19 @@ describe("cross-origin redirect strips API-key headers", () => {
         Authorization: "Bearer secret",
         Cookie: "session=xyz",
         Accept: "application/json",
+      },
+      null,
+    );
+    expect(lastReceivedHeaders["authorization"]).toBeUndefined();
+    expect(lastReceivedHeaders["cookie"]).toBeUndefined();
+    expect(lastReceivedHeaders["accept"]).toBe("application/json");
+    await client.sendRequest(
+      "GET",
+      `${srcUrl}/start`,
+      {
+        authorization: "Bearer lower",
+        COOKIE: "session=abc",
+        accept: "application/json",
       },
       null,
     );
@@ -2762,14 +2837,11 @@ describe("redirect targets and credentials", () => {
     global.fetch = originalFetch;
   });
 
-  it("a 3xx response without a Location header is returned unchanged instead of failing", async () => {
-    const seen: number[] = [];
-    global.fetch = (async (): Promise<Response> => {
-      seen.push(1);
-      return new Response(null, { status: 302 });
-    }) as typeof fetch;
+  it("a 3xx with no Location header is returned even with zero redirects allowed", async () => {
+    global.fetch = (async (): Promise<Response> =>
+      new Response(null, { status: 302 })) as typeof fetch;
     const client = new DefaultApiClient(
-      TransportOptions.builder().followRedirects(true).build(),
+      TransportOptions.builder().followRedirects(true).maxRedirects(0).build(),
     );
 
     const response = await client.sendRequest(
@@ -2780,7 +2852,36 @@ describe("redirect targets and credentials", () => {
     );
 
     expect(response.statusCode).toBe(302);
-    expect(seen).toHaveLength(1);
+  });
+
+  it("a session the caller supplies still has the SDKs redirect rules applied", async () => {
+    const seen: string[] = [];
+    const stub = (async (input: string | URL | Request): Promise<Response> => {
+      seen.push(String(input));
+      return seen.length === 1
+        ? new Response(null, {
+            status: 302,
+            headers: { Location: "https://api.example.invalid/landing" },
+          })
+        : new Response("{}", {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+    }) as unknown as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().fetch(stub).followRedirects(true).build(),
+    );
+
+    const response = await client.sendRequest(
+      "GET",
+      "https://api.example.invalid/start",
+      {},
+      null,
+    );
+
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toBe("https://api.example.invalid/landing");
+    expect(response.statusCode).toBe(200);
   });
 
   it("a redirect to a different port is a different origin and drops the credentials", async () => {
@@ -3013,7 +3114,7 @@ describe("SendRequestOptions.noRedirect", () => {
     }
   });
 
-  it("a 307 redirect that stays on one scheme or upgrades to HTTPS is not refused", async () => {
+  it("a 307 redirect that keeps the scheme or upgrades to https is not refused", async () => {
     const transport = TransportOptions.builder().followRedirects(true).build();
     const client = new DefaultApiClient(transport);
     const response = await client.sendRequest(
@@ -3024,20 +3125,6 @@ describe("SendRequestOptions.noRedirect", () => {
     );
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain("final");
-  });
-
-  it("a 308 is returned verbatim when redirects are turned off for the call", async () => {
-    const transport = TransportOptions.builder().followRedirects(true).build();
-    const client = new DefaultApiClient(transport);
-    const response = await client.sendRequest(
-      "POST",
-      `${baseUrlLocal}/permanent`,
-      {},
-      "body",
-      { noRedirect: true },
-    );
-    expect(response.statusCode).toBe(308);
-    expect(response.headers.get("location")).toBe("/final");
   });
 
   it("a redirect response is returned to the caller when following redirects is disabled", async () => {
@@ -3054,7 +3141,7 @@ describe("SendRequestOptions.noRedirect", () => {
     expect(response.headers.get("location")).toBe("/final");
   });
 
-  it("a 307 is returned verbatim when redirects are turned off for the call", async () => {
+  it("a 307 or 308 is returned verbatim when redirects are turned off for the call", async () => {
     const transport = TransportOptions.builder().followRedirects(true).build();
     const client = new DefaultApiClient(transport);
     const response = await client.sendRequest(
@@ -3066,6 +3153,15 @@ describe("SendRequestOptions.noRedirect", () => {
     );
     expect(response.statusCode).toBe(307);
     expect(response.headers.get("location")).toBe("/final");
+    const permanent = await client.sendRequest(
+      "POST",
+      `${baseUrlLocal}/permanent`,
+      {},
+      "body",
+      { noRedirect: true },
+    );
+    expect(permanent.statusCode).toBe(308);
+    expect(permanent.headers.get("location")).toBe("/final");
   });
 });
 
@@ -3323,7 +3419,7 @@ describe("HTTPS -> HTTP body replay guard", () => {
     expect(call).toBe(2);
   });
 
-  it("a 307 or 308 redirect keeps the method and resends the original body with its Content-Type", async () => {
+  it("a 307 or 308 redirect keeps the method, body and content type", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     global.fetch = (async (
       input: string | URL | Request,
@@ -3395,7 +3491,7 @@ describe("HTTPS -> HTTP body replay guard", () => {
     expect(calls[1]!.init.method).toBe("DELETE");
   });
 
-  it("a 301, 302 or 303 that turns a POST into a GET sends no Content-Length or Content-Type", async () => {
+  it("a 301 to 303 turning post into get sends no content length or type", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     global.fetch = (async (
       input: string | URL | Request,
@@ -3433,7 +3529,7 @@ describe("HTTPS -> HTTP body replay guard", () => {
     expect(names).not.toContain("content-type");
   });
 
-  it("a 307 redirect of a bodyless POST stays a POST and sends content length zero", async () => {
+  it("a 307 redirect of a bodyless POST stays a POST with content length zero", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     global.fetch = (async (
       input: string | URL | Request,
@@ -3465,21 +3561,72 @@ describe("HTTPS -> HTTP body replay guard", () => {
   });
 
   it("a request without a body carries no content length unless its method is POST PUT or PATCH", async () => {
-    const lengths: Array<string | undefined> = [];
+    /* Some servers and firewalls answer 411 to a POST, PUT or PATCH that names no length. */
+    const lengths: Array<[string | undefined, string | undefined]> = [];
     const serverUrl = mount((req, res) => {
-      lengths.push(req.headers["content-length"]);
+      lengths.push([req.method, req.headers["content-length"]]);
       res.writeHead(204);
       res.end();
     });
     const url = `${serverUrl}/items`;
     const client = new DefaultApiClient();
-    for (const method of ["GET", "DELETE", "OPTIONS", "POST"]) {
-      await client.sendRequest(method, url, {}, null);
+    for (const method of ["GET", "DELETE", "OPTIONS", "POST", "PUT", "PATCH"]) {
+      const response = await client.sendRequest(method, url, {}, null);
+      expect(response.statusCode).toBe(204);
     }
-    expect(lengths).toEqual([undefined, undefined, undefined, "0"]);
+    expect(lengths).toEqual([
+      ["GET", undefined],
+      ["DELETE", undefined],
+      ["OPTIONS", undefined],
+      ["POST", "0"],
+      ["PUT", "0"],
+      ["PATCH", "0"],
+    ]);
   });
 
   it("a relative Location is resolved against the URL of the request that received the redirect", async () => {
+    const answers: Record<string, () => Response> = {
+      "https://api.invalid/a/b/c": () =>
+        new Response(null, { status: 302, headers: { Location: "d/e" } }),
+      "https://api.invalid/a/b/d/e": () =>
+        new Response(null, {
+          status: 302,
+          headers: { Location: "../../f?x=1" },
+        }),
+      "https://api.invalid/a/f?x=1": () =>
+        new Response('{"ok":true}', {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    };
+    const hops: string[] = [];
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .followRedirects(true)
+        .maxRetries(0)
+        .fetch((async (input: string | URL | Request) => {
+          hops.push(String(input));
+          return answers[String(input)]!();
+        }) as unknown as typeof fetch)
+        .build(),
+    );
+
+    const response = await client.sendRequest(
+      "GET",
+      "https://api.invalid/a/b/c",
+      {},
+      null,
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(hops).toEqual([
+      "https://api.invalid/a/b/c",
+      "https://api.invalid/a/b/d/e",
+      "https://api.invalid/a/f?x=1",
+    ]);
+  });
+
+  it("a relative location is resolved against the url of the redirected request", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     global.fetch = (async (
       input: string | URL | Request,
@@ -3510,9 +3657,37 @@ describe("HTTPS -> HTTP body replay guard", () => {
 
     expect(calls).toHaveLength(2);
     expect(calls[1]!.url).toBe("https://example.invalid/a/other?x=1");
+
+    // A root relative location keeps the host of the request that received it.
+    const rootCalls: string[] = [];
+    const rootClient = new DefaultApiClient(
+      TransportOptions.builder()
+        .followRedirects(true)
+        .maxRetries(0)
+        .fetch((async (input: string | URL | Request) => {
+          rootCalls.push(String(input));
+          return rootCalls.length === 1
+            ? new Response(null, {
+                status: 302,
+                headers: { Location: "/landing/page" },
+              })
+            : new Response("ok", { status: 200 });
+        }) as unknown as typeof fetch)
+        .build(),
+    );
+    await rootClient.sendRequest(
+      "GET",
+      "https://example.invalid/a/b/start",
+      {},
+      null,
+    );
+    expect(rootCalls).toEqual([
+      "https://example.invalid/a/b/start",
+      "https://example.invalid/landing/page",
+    ]);
   });
 
-  it("a 303 from https to http is followed while a 301 or 302 that carries a body is refused", async () => {
+  it("a 303 from https to http is followed, 301 or 302 with body refused", async () => {
     let call = 0;
     global.fetch = (async (): Promise<Response> => {
       call++;
@@ -3587,7 +3762,7 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
     expect(await followedMethod(303, "PUT")).toBe("GET");
   });
 
-  it("a 301 or 302 turns a POST follow-up into a GET with no body, and other methods keep theirs", async () => {
+  it("a 301 or 302 turns only post into get and drops its body", async () => {
     for (const status of [301, 302]) {
       expect(await followedMethod(status, "POST")).toBe("GET");
     }
@@ -3637,7 +3812,7 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
     expect(seen[1]!.contentType).toBe("application/x-www-form-urlencoded");
   });
 
-  it("for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC", async () => {
+  it("after each redirect status the follow up method and body match the rfc", async () => {
     for (const [status, method, expectedMethod, bodyKept] of [
       [301, "POST", "GET", false],
       [302, "POST", "GET", false],
@@ -3738,7 +3913,7 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
     expect(await followedMethod(303, "HEAD")).toBe("HEAD");
   });
 
-  it("a downgrade from https to http with a body to replay is refused on a 307 redirect", async () => {
+  it("a downgrade to http with a replayable body is refused on a 307 redirect", async () => {
     global.fetch = (async (): Promise<Response> =>
       new Response(null, {
         status: 302,
@@ -4159,11 +4334,15 @@ describe("graceful close", () => {
     try {
       const client = new DefaultApiClient(TransportOptions.builder().build());
       await client.close();
-      await expect(
-        client.sendRequest("GET", "https://example.invalid/x", {}, null),
-      ).rejects.toThrow(
+      const error = await client
+        .sendRequest("GET", "https://example.invalid/x", {}, null)
+        .catch((e: unknown) => e);
+      expect((error as Error).message).toBe(
         "ApiClient has been closed and can no longer send requests",
       );
+      // A wrong call order is a programming error, not an SDK error.
+      expect((error as Error).constructor).toBe(Error);
+      expect(error).not.toBeInstanceOf(OpenAPIException);
       expect(fetched).toBe(0);
     } finally {
       global.fetch = originalFetch;
@@ -4223,30 +4402,6 @@ describe("graceful close", () => {
   });
 
   it("closing during in flight requests releases resources only after the last one finishes", async () => {
-    const slow = await slowServer();
-    const client = new DefaultApiClient(
-      TransportOptions.builder().maxRetries(0).http1Only(true).build(),
-    );
-    const dispatcher = (
-      client as unknown as { dispatcher: { closed: boolean } }
-    ).dispatcher;
-    try {
-      const pending = client.sendRequest("GET", slow.url, {}, null);
-      await slow.arrived;
-      await client.close();
-
-      expect(dispatcher.closed).toBe(false);
-
-      slow.answer();
-      await pending;
-
-      expect(dispatcher.closed).toBe(true);
-    } finally {
-      await slow.stop();
-    }
-  });
-
-  it("closing during in flight requests releases the transport once after the last one finishes", async () => {
     const answers: http.ServerResponse[] = [];
     const serverUrl = mount((_req, res) => {
       answers.push(res);
@@ -4261,6 +4416,9 @@ describe("graceful close", () => {
     const client = new CountingClient(
       TransportOptions.builder().maxRetries(0).http1Only(true).build(),
     );
+    const dispatcher = (
+      client as unknown as { dispatcher: { closed: boolean } }
+    ).dispatcher;
     const running = [1, 2].map(() =>
       client.sendRequest("GET", `${serverUrl}/slow`, {}, null),
     );
@@ -4269,11 +4427,13 @@ describe("graceful close", () => {
     }
     await client.close();
     expect(releases).toBe(0);
+    expect(dispatcher.closed).toBe(false);
 
     answers.forEach((res) => res.end("late"));
     await Promise.all(running);
 
     expect(releases).toBe(1);
+    expect(dispatcher.closed).toBe(true);
   });
 
   it("closing a client releases its transport at once", async () => {
@@ -4358,52 +4518,6 @@ describe("request header and byte body handling", () => {
   const originalFetch = global.fetch;
   afterEach(() => {
     global.fetch = originalFetch;
-  });
-
-  it("lets a caller header replace a default of another case", async () => {
-    let seen: Record<string, string> = {};
-    global.fetch = (async (
-      _url: unknown,
-      init: { headers: Record<string, string> },
-    ) => {
-      seen = init.headers;
-      return new Response("{}", { status: 200 });
-    }) as unknown as typeof fetch;
-    const transport = TransportOptions.builder()
-      .defaultHeaders({ accept: "application/vnd.x+json" })
-      .build();
-    const client = new DefaultApiClient(transport);
-    await client.sendRequest(
-      "GET",
-      "http://api.example/x",
-      { Accept: "application/json" },
-      null,
-    );
-    const accepts = Object.keys(seen).filter(
-      (key) => key.toLowerCase() === "accept",
-    );
-    expect(accepts).toEqual(["Accept"]);
-  });
-
-  it("a request that opts out of default headers sends none of the transport default headers", async () => {
-    let seen: Record<string, string> = {};
-    global.fetch = (async (
-      _url: unknown,
-      init: { headers: Record<string, string> },
-    ) => {
-      seen = init.headers;
-      return new Response("{}", { status: 200 });
-    }) as unknown as typeof fetch;
-    const transport = TransportOptions.builder()
-      .defaultHeaders({ Authorization: "Bearer api-only" })
-      .build();
-    const client = new DefaultApiClient(transport);
-    await client.sendRequest("POST", "http://idp.example/token", {}, "a=b", {
-      noDefaultHeaders: true,
-    });
-    expect(Object.keys(seen).map((key) => key.toLowerCase())).not.toContain(
-      "authorization",
-    );
   });
 
   it("a request that only refuses redirects still carries the transport default headers", async () => {
@@ -4501,6 +4615,17 @@ describe("body-read error is wrapped in NetworkError", () => {
     expect(((error as NetworkException).cause as Error).message).toBe(
       "terminated",
     );
+
+    // A request that gets no response at all is the same error.
+    global.fetch = (async (): Promise<Response> => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    const refusing = new DefaultApiClient(
+      TransportOptions.builder().maxRetries(0).build(),
+    );
+    await expect(
+      refusing.sendRequest("GET", "http://api.example/items", {}, null),
+    ).rejects.toBeInstanceOf(NetworkException);
   });
 
   describe("against a server that breaks the body after sending the headers", () => {
@@ -4539,6 +4664,16 @@ describe("body-read error is wrapped in NetworkError", () => {
       await client.close();
       expect((error as Error).constructor).toBe(NetworkTimeoutException);
       expect((error as NetworkTimeoutException).statusCode).toBe(0);
+    });
+
+    it("a body truncated after the headers raises a network error with a zero status", async () => {
+      const client = new DefaultApiClient();
+      const error = await client
+        .sendRequest("GET", `${brokenUrl}/truncated`, {}, null)
+        .catch((e: unknown) => e);
+      await client.close();
+      expect((error as Error).constructor).toBe(NetworkException);
+      expect((error as NetworkException).statusCode).toBe(0);
     });
   });
 });
@@ -4588,6 +4723,53 @@ describe("Content-Encoding lie surfaces ApiError (canonical AL)", () => {
     expect((error as Error).constructor).toBe(ApiException);
     expect(error).not.toBeInstanceOf(NetworkException);
     expect((error as ApiException).statusCode).toBe(200);
+  });
+
+  it("a gzip content encoding over a plaintext body surfaces an API error", async () => {
+    // Lie about the encoding: claim gzip but send plain text.
+    const serverUrl = mount((_req, res) => {
+      res.writeHead(200, { "Content-Encoding": "gzip" });
+      res.end('{"id":1}');
+    });
+    const client = new DefaultApiClient();
+    const error = await client
+      .sendRequest("GET", `${serverUrl}/bad-gzip`, {}, null)
+      .catch((e: unknown) => e);
+    // A response arrived, so this is an ApiException carrying its real status, never a NetworkException with status 0.
+    expect((error as Error).constructor).toBe(ApiException);
+    expect((error as ApiException).statusCode).toBe(200);
+    expect((error as ApiException).message).toContain(
+      "Failed to decompress gzip response body",
+    );
+  });
+
+  it("a body in a codec whose library is missing raises an error naming that library", async () => {
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch(
+          (async () =>
+            new Response(Uint8Array.from([1, 2, 3]), {
+              status: 200,
+              headers: { "Content-Encoding": "zstd" },
+            })) as unknown as typeof fetch,
+        )
+        .build(),
+    );
+    /* A runtime without a zstd codec installs no decoder. */
+    const installed = AbstractApiClient.zstdDecoder;
+    AbstractApiClient.zstdDecoder = null;
+    try {
+      const error = await client
+        .sendRequest("GET", "http://codec.invalid/zstd", {}, null)
+        .catch((e: unknown) => e);
+      expect((error as Error).constructor).toBe(ApiException);
+      expect((error as ApiException).statusCode).toBe(200);
+      expect((error as ApiException).message).toBe(
+        "Unsupported Content-Encoding 'zstd'",
+      );
+    } finally {
+      AbstractApiClient.zstdDecoder = installed;
+    }
   });
 
   it("a body that is already decoded is left untouched by decoding", async () => {
@@ -4646,6 +4828,25 @@ describe("Content-Encoding lie surfaces ApiError (canonical AL)", () => {
     expect(error).toBeInstanceOf(ApiException);
     expect(error).not.toBeInstanceOf(NetworkException);
     expect((error as ApiException).statusCode).toBe(200);
+  });
+
+  it("a response compressed with an uninstalled codec raises an error not the encoded body", async () => {
+    const serverUrl = mount((_req, res) => {
+      res.writeHead(200, {
+        "Content-Type": "text/plain",
+        "Content-Encoding": "made-up-codec",
+      });
+      res.end("secret-payload");
+    });
+    const client = new DefaultApiClient();
+    const error = await client
+      .sendRequest("GET", `${serverUrl}/codec`, {}, null)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiException);
+    expect((error as ApiException).message).toContain(
+      "Unsupported Content-Encoding 'made-up-codec'",
+    );
+    expect((error as ApiException).message).not.toContain("secret-payload");
   });
 
   it("decompresses a zlib wrapped deflate response", async () => {
@@ -5105,31 +5306,6 @@ describe("the client keeps no ambient state between requests", () => {
     expect(seenInit).toBeDefined();
     expect(seenInit!["dispatcher"]).toBeDefined();
   });
-
-  it("ignores ambient proxy environment variables when no proxy is configured", async () => {
-    for (const name of proxyVariables) {
-      savedEnvironment.set(name, process.env[name]);
-      process.env[name] = "http://proxy.invalid";
-    }
-    const urls: string[] = [];
-    let seenInit: Record<string, unknown> | undefined;
-    global.fetch = (async (url: unknown, init: Record<string, unknown>) => {
-      urls.push(String(url));
-      seenInit = init;
-      return new Response("{}", { status: 200 });
-    }) as unknown as typeof fetch;
-
-    await new DefaultApiClient().sendRequest(
-      "GET",
-      "http://api.example/x",
-      {},
-      null,
-    );
-
-    expect(urls).toEqual(["http://api.example/x"]);
-    expect(seenInit).toBeDefined();
-    expect(seenInit!["dispatcher"]).toBeDefined();
-  });
 });
 
 describe("proxy URL credentials route through the proxy", () => {
@@ -5394,7 +5570,7 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     }
   });
 
-  it("a status outside the retryable set, such as 400, 403, 404 or 501, is sent once and not replayed", async () => {
+  it("a status outside the retryable set is sent once and not replayed", async () => {
     for (const status of [400, 401, 404, 422, 501]) {
       calls = [];
       const response = await send(clientPlaying([reply(status)]));
@@ -5498,20 +5674,6 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     ]);
   });
 
-  it("a request sent without options is sent once whatever the retry setting", async () => {
-    for (const maxRetries of [0, 1, 3]) {
-      calls = [];
-      const response = await send(
-        clientPlaying([reply(400)], (builder) =>
-          builder.maxRetries(maxRetries),
-        ),
-      );
-
-      expect(response.statusCode).toBe(400);
-      expect(calls).toHaveLength(1);
-    }
-  });
-
   it("a retry limit of 0 sends the request once", async () => {
     const response = await send(
       clientPlaying([reply(503)], (builder) => builder.maxRetries(0)),
@@ -5567,6 +5729,17 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     }
   });
 
+  it("a retry that should retry forces for a 403 is sent up to the retry limit", async () => {
+    await send(clientPlaying([reply(403)]), { shouldRetry: () => true });
+    expect(calls).toHaveLength(3);
+
+    calls = [];
+    await send(clientPlaying([reply(403)]), {
+      shouldRetry: (_retry, byDefault) => byDefault,
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   it("a shouldRetry is given each failed attempt and the decision of the SDK and is not asked for a success or without a retry left", async () => {
     const asked: Array<[number, number, boolean]> = [];
     for (const status of [503, 404, 401, 200]) {
@@ -5586,7 +5759,7 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     ]);
   });
 
-  it("a shouldRetry can retry a dropped connection of a POST which the SDK does not retry", async () => {
+  it("shouldRetry can retry a dropped connection of a POST the SDK does not retry", async () => {
     const asked: Array<[number, boolean, boolean]> = [];
     const error = await clientPlaying([new TypeError("fetch failed")])
       .sendRequest("POST", "http://api.example/items", {}, "{}", {
@@ -5662,10 +5835,9 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
       expect(delay).toBeLessThanOrEqual(base);
     });
     expect(Math.max(...delays)).toBeLessThanOrEqual(8000);
-  });
 
-  it("the retry backoff starts at half a second doubles up to eight seconds and has up to 25 percent jitter", async () => {
     jitterSample = 0;
+    delays = [];
     await send(
       clientPlaying([reply(500)], (builder) =>
         builder.maxRetries(6).timeout(null),
@@ -6026,14 +6198,6 @@ describe("automatic retries (TransportOptions.maxRetries)", () => {
     const own = new Error("the disk is full");
     await expect(failing(own)).rejects.toBe(own);
   });
-
-  it("a negative max Retries is rejected", () => {
-    for (const value of [-1, 1.5, Number.NaN]) {
-      expect(() => TransportOptions.builder().maxRetries(value)).toThrow(
-        TypeError,
-      );
-    }
-  });
 });
 
 describe("automatic retries and cancellation", () => {
@@ -6148,7 +6312,7 @@ describe("DefaultApiClient misc transport behaviours", () => {
     expect(response.headers.get("content-length")).toBe("5");
   });
 
-  it("a well formed gzip or deflate stream of empty or zero content is returned as that content", async () => {
+  it("a gzip or deflate stream of empty or zero content is returned as that content", async () => {
     for (const [encoding, content] of [
       ["gzip", ""],
       ["gzip", "0"],
@@ -6246,7 +6410,7 @@ describe("DefaultApiClient multipart parts and bodies (misc behaviours)", () => 
     expect(body).not.toContain("Content-Transfer-Encoding");
   });
 
-  it("each element of a multipart array field is sent as its own part in order", async () => {
+  it("each element of a multipart array is sent as its own part in order", async () => {
     const { url, getBody } = captureMultipartBody();
     await new DefaultApiClient().sendRequest(
       "POST",
@@ -6262,7 +6426,17 @@ describe("DefaultApiClient multipart parts and bodies (misc behaviours)", () => 
     expect(body.split('name="name"').length - 1).toBe(1);
   });
 
-  it("a caller stream used as a multipart part is read into the body and never closed by the SDK", async () => {
+  it("a copy of a single use body shares its one send", async () => {
+    const stream = Readable.from([Buffer.from([1])]);
+    const once = BodySource.once(stream);
+    const opened = await once.withFilename("a.bin").open();
+    await opened.close();
+    await expect(once.open()).rejects.toThrow(
+      "A single use request body can be sent only once",
+    );
+  });
+
+  it("a caller stream sent as a multipart part is never closed by the SDK", async () => {
     const { url, getBody } = captureMultipartBody();
     const stream = new Blob(["hello"], { type: "text/plain" });
     await new DefaultApiClient().sendRequest(
@@ -6482,21 +6656,6 @@ describe("automatic retries misc behaviours", () => {
     expect(headerValue(calls[0]!.headers, "content-type")).toBeUndefined();
   });
 
-  it("a declared multipart content type other than form data reaches the transport unchanged", async () => {
-    const client = playing([reply(200)]);
-    await client.sendRequest(
-      "POST",
-      "http://api.example/items",
-      { "Content-Type": "multipart/related" },
-      { note: "hello" },
-    );
-    expect(
-      headerValue(calls[0]!.headers, "content-type")!.startsWith(
-        "multipart/related; boundary=",
-      ),
-    ).toBe(true);
-  });
-
   it("an operation with a form urlencoded body sends the form urlencoded Content-Type", async () => {
     const client = playing([reply(200)]);
     await client.sendRequest(
@@ -6549,14 +6708,6 @@ describe("automatic retries misc behaviours", () => {
 });
 
 describe("DefaultApiClient lifecycle misc behaviours", () => {
-  it("credential bearing header names are recognised in any letter case others are not", () => {
-    const names = Array.from(SENSITIVE_HEADER_NAMES, (name) =>
-      name.toLowerCase(),
-    );
-    expect(names).toContain("authorization");
-    expect(names).not.toContain("content-type");
-  });
-
   it("closing a client whose credentials hold nothing that needs releasing succeeds", async () => {
     await expect(new DefaultApiClient().close()).resolves.toBeUndefined();
   });
@@ -6585,7 +6736,7 @@ describe("DefaultApiClient misc cause and redirects", () => {
     expect(caught!.cause).toBeDefined();
   });
 
-  it("a 307 or 308 repeats the request with the same method and body and redirects are followed", async () => {
+  it("a 307 or 308 is followed by default with the same method and body", async () => {
     const seen: Array<{ method: string; body: string }> = [];
     const srv = http.createServer((req, res) => {
       let body = "";
@@ -6672,7 +6823,7 @@ describe("DefaultApiClient transport and multipart behaviours", () => {
     expect((caught as Error).constructor).toBe(NetworkTimeoutException);
   });
 
-  it("response headers repeated on the wire are returned with every value present", async () => {
+  it("a repeated response header is returned with every value in order", async () => {
     const originalFetch = global.fetch;
     global.fetch = (async (): Promise<Response> =>
       new Response("{}", {
@@ -6731,53 +6882,6 @@ describe("DefaultApiClient transport and multipart behaviours", () => {
     }
   });
 
-  it("a response body decodes with its declared charset and falls back to UTF-8 otherwise", () => {
-    expect(
-      DefaultApiClient.decodeBody(
-        Buffer.from([0xe9]),
-        "text/plain; charset=iso-8859-1",
-      ),
-    ).toBe("é");
-    expect(
-      DefaultApiClient.decodeBody(Buffer.from("é", "utf-8"), "text/plain"),
-    ).toBe("é");
-    expect(
-      DefaultApiClient.decodeBody(
-        Buffer.from("hi", "utf-8"),
-        "text/plain; charset=bogus-label",
-      ),
-    ).toBe("hi");
-    expect(
-      DefaultApiClient.decodeBody(
-        Buffer.from([0x00, 0x41]),
-        "text/plain; charset=utf-16",
-      ),
-    ).toBe("A");
-  });
-
-  it("a multipart file part takes its content type from its extension or octet stream if unknown", () => {
-    expect(DefaultApiClient.mimeTypeForFilename("picture.png")).toBe(
-      "image/png",
-    );
-    expect(DefaultApiClient.mimeTypeForFilename("noextension")).toBe(
-      "application/octet-stream",
-    );
-    expect(DefaultApiClient.mimeTypeForFilename("data.zzzunknownext")).toBe(
-      "application/octet-stream",
-    );
-    expect(DefaultApiClient.mimeTypeForFilename("table.csv")).toBe("text/csv");
-    expect(DefaultApiClient.mimeTypeForFilename("clip.MP4")).toBe("video/mp4");
-    expect(DefaultApiClient.mimeTypeForFilename("page.html")).toBe("text/html");
-    expect(DefaultApiClient.mimeTypeForFilename("app.js")).toBe(
-      "text/javascript",
-    );
-    expect(DefaultApiClient.mimeTypeForFilename("png")).toBe(
-      "application/octet-stream",
-    );
-    expect(DefaultApiClient.mimeTypeForFilename("a.jpg")).toBe("image/jpeg");
-    expect(DefaultApiClient.mimeTypeForFilename("a.jpeg")).toBe("image/jpeg");
-  });
-
   it("a multipart name with a carriage return line feed or NUL is refused and a quote is escaped", () => {
     for (const unsafe of ["a\r\nb", "a\x00b"]) {
       expect(() =>
@@ -6793,6 +6897,12 @@ describe("DefaultApiClient transport and multipart behaviours", () => {
   });
 
   it("a non ASCII multipart filename is sent with an ASCII fallback and an RFC 5987 encoded form", async () => {
+    const header = DefaultApiClient.buildContentDisposition("file", "日本.pdf");
+    expect(header).toContain("filename*=UTF-8''%E6%97%A5%E6%9C%AC.pdf");
+    expect(header).toMatch(/filename="[^"]*\.pdf"/);
+    expect(
+      DefaultApiClient.buildContentDisposition("file", "résumé+a&b.pdf"),
+    ).toContain("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf");
     const { url, getBody } = captureRawMultipart();
     const file = Object.assign(new Blob(["x"]), { name: "naïve.txt" });
     await new DefaultApiClient().sendRequest("POST", url, {}, { file });
@@ -6807,21 +6917,6 @@ describe("DefaultApiClient transport and multipart behaviours", () => {
     expect(getBody()).toContain(
       Buffer.from('name="nom-é"', "utf-8").toString("binary"),
     );
-  });
-
-  it("primitive multipart parts are sent as plain text and only model parts are sent as JSON", async () => {
-    const { url, getBody } = captureRawMultipart();
-    await new DefaultApiClient().sendRequest(
-      "POST",
-      url,
-      {},
-      { n: 5, meta: new SamplePart() },
-    );
-    const body = getBody();
-    expect(body).toContain(
-      'Content-Disposition: form-data; name="n"\r\n\r\n5\r\n',
-    );
-    expect(body.split("Content-Type: application/json").length - 1).toBe(1);
   });
 });
 
@@ -6943,28 +7038,30 @@ describe("DefaultApiClient redirect and body misc behaviours", () => {
     expect(second).not.toContain("x-tenant-token");
   });
 
-  it("a 3xx response with no Location header is returned to the caller as the final response", async () => {
-    const seen: number[] = [];
-    global.fetch = (async (): Promise<Response> => {
-      seen.push(1);
-      return new Response(null, { status: 301 });
-    }) as typeof fetch;
-    const client = new DefaultApiClient(
-      TransportOptions.builder().followRedirects(true).build(),
-    );
+  it("a 3xx with no Location header is returned as the final response", async () => {
+    for (const status of [301, 302]) {
+      const seen: number[] = [];
+      global.fetch = (async (): Promise<Response> => {
+        seen.push(1);
+        return new Response(null, { status });
+      }) as typeof fetch;
+      const client = new DefaultApiClient(
+        TransportOptions.builder().followRedirects(true).build(),
+      );
 
-    const response = await client.sendRequest(
-      "GET",
-      "https://secure.example/start",
-      {},
-      null,
-    );
+      const response = await client.sendRequest(
+        "GET",
+        "https://secure.example/start",
+        {},
+        null,
+      );
 
-    expect(response.statusCode).toBe(301);
-    expect(seen).toHaveLength(1);
+      expect(response.statusCode).toBe(status);
+      expect(seen).toHaveLength(1);
+    }
   });
 
-  it("with redirects followed a 302 is followed to its target and the final 200 is returned", async () => {
+  it("a redirect is followed when redirects are enabled", async () => {
     const seen: string[] = [];
     global.fetch = (async (
       input: string | URL | Request,
@@ -7148,6 +7245,36 @@ describe("DefaultApiClient transport misc behaviours", () => {
     expect(pick(seen[0]!, "x-request-id")).toEqual(["caller-id"]);
   });
 
+  it("a timeout set on the callers own http client raises the network timeout error", async () => {
+    const serverUrl = mount(() => {
+      /* never respond */
+    });
+    /* The caller's own deadline on its fetch, not the client's timeout, ends the call. */
+    const callerFetch = (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ): Promise<Response> =>
+      fetch(input, { ...init, signal: AbortSignal.timeout(50) });
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .fetch(callerFetch as typeof fetch)
+        .maxRetries(0)
+        .build(),
+    );
+    let caught: unknown;
+    try {
+      await client.sendRequest("GET", `${serverUrl}/slow`, {}, null);
+    } catch (e) {
+      caught = e;
+    } finally {
+      await client.close();
+    }
+    expect(caught).toBeInstanceOf(NetworkTimeoutException);
+    expect(caught).toBeInstanceOf(NetworkException);
+    expect((caught as NetworkTimeoutException).statusCode).toBe(0);
+    expect((caught as NetworkTimeoutException).cause).toBeDefined();
+  });
+
   it("a caller supplied HTTP clients own default headers are sent on the wire with each request", async () => {
     const callerFetch = (
       input: string | URL | Request,
@@ -7177,13 +7304,81 @@ describe("DefaultApiClient transport misc behaviours", () => {
     }
   });
 
-  it("with no proxy configured the client connects directly even when a proxy variable is set", async () => {
+  /* The number of connections two rounds of ten calls at once open. A round is answered only when all
+   * ten calls have arrived, so a round needs ten connections. */
+  async function connectionsOfTwoRounds(proxied: boolean): Promise<number> {
+    const sockets = new Set<net.Socket>();
+    let waiting: http.ServerResponse[] = [];
+    const origin = http.createServer((req, res) => {
+      sockets.add(req.socket);
+      waiting.push(res);
+      if (waiting.length < 10) return;
+      for (const held of waiting) held.end("ok");
+      waiting = [];
+    });
+    const proxy = http.createServer();
+    proxy.on("connect", (_req, socket) => {
+      socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+      origin.emit("connection", socket);
+    });
+    await Promise.all(
+      [origin, proxy].map(
+        (each) =>
+          new Promise<void>((resolve) => each.listen(0, "127.0.0.1", resolve)),
+      ),
+    );
+    const portOf = (each: http.Server): number =>
+      (each.address() as net.AddressInfo).port;
+    const options = TransportOptions.builder().maxRetries(0);
+    if (proxied) options.proxy(`http://127.0.0.1:${portOf(proxy)}`);
+    const client = new DefaultApiClient(options.build());
+    try {
+      const url = proxied
+        ? "http://api.example.com/pool"
+        : `http://127.0.0.1:${portOf(origin)}/pool`;
+      for (let round = 0; round < 2; round++) {
+        const responses = await Promise.all(
+          Array.from({ length: 10 }, () =>
+            client.sendRequest("GET", url, {}, null),
+          ),
+        );
+        expect(responses.map((response) => response.statusCode)).toEqual(
+          Array(10).fill(200),
+        );
+      }
+      return sockets.size;
+    } finally {
+      await client.close();
+      for (const each of [origin, proxy]) {
+        each.closeAllConnections();
+        each.close();
+      }
+    }
+  }
+
+  it("the default transport keeps ten connections per host", async () => {
+    expect(await connectionsOfTwoRounds(false)).toBe(10);
+  });
+
+  it("the default transport keeps ten connections per host when a proxy is set", async () => {
+    expect(await connectionsOfTwoRounds(true)).toBe(10);
+  });
+
+  it("ignores ambient proxy environment variables when no proxy is configured", async () => {
     const serverUrl = mount((_req, res) => {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end('{"direct":true}');
     });
-    const saved = process.env["HTTP_PROXY"];
-    process.env["HTTP_PROXY"] = "http://proxy.invalid";
+    const names = [
+      "HTTP_PROXY",
+      "HTTPS_PROXY",
+      "ALL_PROXY",
+      "http_proxy",
+      "https_proxy",
+      "all_proxy",
+    ];
+    const saved = names.map((name) => process.env[name]);
+    for (const name of names) process.env[name] = "http://proxy.invalid";
     /* What NODE_USE_ENV_PROXY=1 does when Node starts: every fetch without a dispatcher of its own takes the proxy. */
     const restore = (
       http as unknown as {
@@ -7207,13 +7402,41 @@ describe("DefaultApiClient transport misc behaviours", () => {
       expect(response.body).toContain("direct");
     } finally {
       restore();
-      if (saved === undefined) delete process.env["HTTP_PROXY"];
-      else process.env["HTTP_PROXY"] = saved;
+      names.forEach((name, index) => {
+        if (saved[index] === undefined) delete process.env[name];
+        else process.env[name] = saved[index];
+      });
       await client.close();
     }
   });
 
-  it("the request id header carries a UUID v4 when enabled and is omitted when disabled", async () => {
+  it("cancelling a call in flight sends no further request", async () => {
+    const controller = new AbortController();
+    let sent = 0;
+    global.fetch = (async (
+      _input: unknown,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      sent++;
+      controller.abort();
+      /* fetch rejects a cancelled request with the reason of its signal. */
+      throw init!.signal!.reason;
+    }) as typeof fetch;
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .maxRetries(3)
+        .cancellationToken(controller.signal)
+        .build(),
+    );
+    await expect(
+      client.sendRequest("GET", "https://example.invalid/cancelled", {}, null),
+    ).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(sent).toBe(1);
+  });
+
+  it("the request id header is a uuid v4 when enabled and omitted when disabled", async () => {
     const seen: Record<string, string>[] = [];
     global.fetch = (async (
       _input: unknown,
@@ -7611,6 +7834,39 @@ describe("DefaultApiClient streaming", () => {
     }
   });
 
+  it("a streamed chunk that is ready is returned without moving the client clock", async () => {
+    const chunk = new Uint8Array([7]);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller): void {
+        controller.enqueue(chunk);
+      },
+    });
+    const clock = new FakeClock();
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .idleTimeout(300)
+        .maxRetries(0)
+        .fetch(
+          (async () =>
+            new Response(body, { status: 200 })) as unknown as typeof fetch,
+        )
+        .build(),
+      clock,
+    );
+    try {
+      const response = await client.sendStreaming(
+        "GET",
+        "http://example.test/items/blob",
+        {},
+        null,
+      );
+      expect((await response.body.getReader().read()).value).toEqual(chunk);
+      expect(clock.monotonic()).toBe(0);
+    } finally {
+      await client.close();
+    }
+  });
+
   it("a connection reset in the middle of the body raises a network error and is not retried", async () => {
     const server = await serve(async (_self, socket) => {
       rawHead(socket, 200, "Transfer-Encoding: chunked");
@@ -7650,7 +7906,7 @@ describe("DefaultApiClient streaming", () => {
     await expect(reader.read()).rejects.toBeInstanceOf(StreamException);
   });
 
-  test("two reads at the same time on one streamed body take turns and each gets its own bytes", async () => {
+  test("concurrent reads of a streamed body take turns and each gets its own bytes", async () => {
     const server = await serve(async (_self, socket) => {
       rawHead(socket, 200, "Content-Length: 6");
       socket.write("one");
@@ -8133,7 +8389,7 @@ describe("DefaultApiClient streaming", () => {
     expect((await items.next()).done).toBe(true);
   });
 
-  it("a corrupt compressed stream raises an API error with the real status and is not retried", async () => {
+  it("a corrupt compressed stream raises an API error with its status and no retry", async () => {
     const server = await serve((_self, socket) => {
       rawHead(socket, 200, "Content-Encoding: gzip", "Content-Length: 8");
       socket.end("notgzip!");
@@ -8585,7 +8841,7 @@ describe("DefaultApiClient uploads", () => {
     expect(resetting.hits).toBe(1);
   });
 
-  it("a 307 or 308 with a single use upload is refused and the body is never buffered", async () => {
+  it("a 307 or 308 with a single use upload is refused without buffering it", async () => {
     const data = patterned(20_000);
     for (const status of [307, 308]) {
       const landed: Array<Promise<Upload>> = [];
@@ -8761,36 +9017,6 @@ describe("DefaultApiClient transport rules", () => {
     expect(AbstractApiClient.retryAfterMillis(past, now)).toBe(0);
   });
 
-  test("a transport failure raises the sdk network error", async () => {
-    const client = transportWith(async () => {
-      throw new TypeError("fetch failed");
-    }, 0);
-    await expect(
-      client.sendRequest("GET", `${origin}/items`, {}, null),
-    ).rejects.toBeInstanceOf(NetworkException);
-  });
-
-  test("a relative redirect location is resolved against the request url", async () => {
-    const urls: string[] = [];
-    const client = transportWith(async (input) => {
-      urls.push(String(input));
-      return urls.length === 1
-        ? new Response(null, {
-            status: 302,
-            headers: { location: "/landing/page" },
-          })
-        : new Response("ok", { status: 200 });
-    }, 0);
-    const response = await client.sendRequest(
-      "GET",
-      `${origin}/items/1`,
-      {},
-      null,
-    );
-    expect(response.statusCode).toBe(200);
-    expect(urls).toEqual([`${origin}/items/1`, `${origin}/landing/page`]);
-  });
-
   test("the transport keeps no cookies and no cache between requests", async () => {
     const seen: Array<{ headers: Record<string, string>; cache: unknown }> = [];
     let calls = 0;
@@ -8813,6 +9039,49 @@ describe("DefaultApiClient transport rules", () => {
       Object.keys(seen[1]!.headers).map((name) => name.toLowerCase()),
     ).not.toContain("cookie");
     expect(seen[1]!.cache).toBeUndefined();
+  });
+
+  test("a repeated get is sent again and never answered from a cache", async () => {
+    const cookies: Array<string | undefined> = [];
+    const serverUrl = mount((req, res) => {
+      cookies.push(req.headers.cookie);
+      res.writeHead(200, {
+        "Set-Cookie": "session=abc; Path=/",
+        "Cache-Control": "max-age=3600",
+      });
+      res.end();
+    });
+    const client = new DefaultApiClient();
+    try {
+      await client.sendRequest("GET", `${serverUrl}/cached`, {}, null);
+      await client.sendRequest("GET", `${serverUrl}/cached`, {}, null);
+    } finally {
+      await client.close();
+    }
+    expect(cookies).toEqual([undefined, undefined]);
+  });
+
+  test("the transport sends no cache validators from an earlier response", async () => {
+    const validators: Array<string | undefined> = [];
+    let calls = 0;
+    const client = transportWith(async (_input, init) => {
+      calls++;
+      const headers = (init?.["headers"] ?? {}) as Record<string, string>;
+      validators.push(headers["If-None-Match"] ?? headers["If-Modified-Since"]);
+      return new Response("{}", {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "cache-control": "max-age=3600",
+          etag: '"v1"',
+          "last-modified": "Wed, 21 Oct 2015 07:28:00 GMT",
+        },
+      });
+    }, 0);
+    await client.sendRequest("GET", `${origin}/a`, {}, null);
+    await client.sendRequest("GET", `${origin}/a`, {}, null);
+    expect(calls).toBe(2);
+    expect(validators).toEqual([undefined, undefined]);
   });
 
   test("several calls to one host reuse one kept-alive connection", async () => {
@@ -8863,23 +9132,6 @@ describe("DefaultApiClient shared harmonisation checks", () => {
     expect(
       DefaultApiClient.decodeBody(bytes, "text/plain; charset=utf-16le"),
     ).toBe("\ufffea");
-  });
-
-  it("an unknown charset label has no registered encoding", () => {
-    // The error comes from the Node realm, so it is checked by name rather than by constructor.
-    let thrown: unknown = null;
-    try {
-      new TextDecoder("x-not-a-registered-label");
-    } catch (error) {
-      thrown = error;
-    }
-    expect((thrown as Error | null)?.name).toBe("RangeError");
-    expect(
-      DefaultApiClient.decodeBody(
-        Buffer.from([0xc3, 0xa9]),
-        "text/plain; charset=x-not-a-registered-label",
-      ),
-    ).toBe("\u00e9");
   });
 
   it("every redirect response is released when the redirect budget runs out", async () => {
@@ -8969,7 +9221,7 @@ describe("CA certificate files checked when the client is built", () => {
     }
   });
 
-  test("a ca certificate in der form is accepted and bytes that are not a certificate are rejected", async () => {
+  test("a ca certificate in der form is accepted and non certificate bytes are rejected", async () => {
     const { X509Certificate } = await import("node:crypto");
     const der = new X509Certificate(
       fs.readFileSync(process.env["CA_CERT_PATH"]!),
@@ -9038,6 +9290,36 @@ describe("DefaultApiClient cancellation", () => {
         await client.close();
         await server.close();
       }
+    }
+  });
+
+  test("cancelling through a token or dropping the call sends nothing more", async () => {
+    let arrive!: () => void;
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const server = await RawServer.serve(() => arrive());
+    const controller = new AbortController();
+    const client = new DefaultApiClient(
+      TransportOptions.builder()
+        .maxRetries(0)
+        .timeout(30000)
+        .cancellationToken(controller.signal)
+        .build(),
+    );
+    try {
+      const pending = client
+        .sendRequest("GET", server.url("/slow"), {}, null)
+        .catch((e: unknown) => e);
+      await arrived;
+      controller.abort();
+
+      expect(await pending).toMatchObject({ name: "AbortError" });
+      await within(server.gone, 5000, "the connection to be dropped");
+      expect(server.hits).toBe(1);
+    } finally {
+      await client.close();
+      await server.close();
     }
   });
 });

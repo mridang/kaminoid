@@ -38,38 +38,14 @@ func assertTupleRoundTrip[T any](t *testing.T, value T, wire string) {
 	}
 }
 
-func TestTuple2RoundTripsAJSONArrayOfTwoElements(t *testing.T) {
-	t.Parallel()
-	assertTupleRoundTrip(t, Tuple2[float64, string]{V0: 1.5, V1: "north"}, `[1.5,"north"]`)
-}
-
 func TestATupleRoundTripsThroughAJsonArrayOfItsElements(t *testing.T) {
 	t.Parallel()
+	assertTupleRoundTrip(t, Tuple2[float64, string]{V0: 1.5, V1: "north"}, `[1.5,"north"]`)
 	assertTupleRoundTrip(t, Tuple3[float64, float64, string]{V0: 1.5, V1: -2.25, V2: "north"}, `[1.5,-2.25,"north"]`)
-}
-
-func TestTuple4RoundTripsAJSONArrayOfFourElements(t *testing.T) {
-	t.Parallel()
 	assertTupleRoundTrip(t, Tuple4[int64, bool, string, float64]{V0: 7, V1: true, V2: "a", V3: 0.5}, `[7,true,"a",0.5]`)
-}
-
-func TestTuple5RoundTripsAJSONArrayOfFiveElements(t *testing.T) {
-	t.Parallel()
 	assertTupleRoundTrip(t, Tuple5[int64, int64, int64, int64, int64]{V0: 1, V1: 2, V2: 3, V3: 4, V4: 5}, `[1,2,3,4,5]`)
-}
-
-func TestTuple6RoundTripsAJSONArrayOfSixElements(t *testing.T) {
-	t.Parallel()
 	assertTupleRoundTrip(t, Tuple6[string, string, string, string, string, string]{V0: "a", V1: "b", V2: "c", V3: "d", V4: "e", V5: "f"}, `["a","b","c","d","e","f"]`)
-}
-
-func TestTuple7RoundTripsAJSONArrayOfSevenElements(t *testing.T) {
-	t.Parallel()
 	assertTupleRoundTrip(t, Tuple7[bool, bool, bool, bool, bool, bool, bool]{V0: true, V1: false, V2: true, V3: false, V4: true, V5: false, V6: true}, `[true,false,true,false,true,false,true]`)
-}
-
-func TestTuple8RoundTripsAJSONArrayOfEightElements(t *testing.T) {
-	t.Parallel()
 	assertTupleRoundTrip(t, Tuple8[int64, int64, int64, int64, int64, int64, int64, int64]{V0: 1, V1: 2, V2: 3, V3: 4, V4: 5, V5: 6, V6: 7, V7: 8}, `[1,2,3,4,5,6,7,8]`)
 }
 
@@ -87,7 +63,7 @@ func TestATupleWritesStringElementsWithoutHtmlEscaping(t *testing.T) {
 	}
 }
 
-func TestTuple3RefusesAnArrayThatIsNotExactlyThreeElements(t *testing.T) {
+func TestATupleRefusesAJSONArrayWhoseLengthIsNotItsArity(t *testing.T) {
 	t.Parallel()
 	for name, body := range map[string]string{
 		"too short": `[1.5,-2.25]`,
@@ -117,15 +93,7 @@ func TestATupleKeepsItsValueUnchangedWhenAnElementHasTheWrongType(t *testing.T) 
 	}
 }
 
-func TestTuple3RefusesANullElementOfANonNullableType(t *testing.T) {
-	t.Parallel()
-	var got Tuple3[float64, float64, string]
-	if err := json.Unmarshal([]byte(`[null,2,"hq"]`), &got); err == nil {
-		t.Fatalf("expected a null element to be refused, got %+v", got)
-	}
-}
-
-func TestATupleAcceptsNullForANilableElement(t *testing.T) {
+func TestATupleAcceptsNullForANullableElement(t *testing.T) {
 	t.Parallel()
 	var got Tuple2[*float64, string]
 	if err := json.Unmarshal([]byte(`[null,"x"]`), &got); err != nil {

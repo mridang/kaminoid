@@ -188,7 +188,7 @@ test('server URL template variables are replaced with the supplied values when t
         ->toBe('https://us.api.example.com:9443/v2');
 });
 
-test('when no override is supplied for a variable its default value is used in the URL', function (): void {
+test('a server variable without an override uses its default value in the url', function (): void {
     $server = new ServerConfiguration(
         urlTemplate: 'https://{env}.example.com',
         variables: ['env' => new ServerVariable(defaultValue: 'api', enumValues: ['api', 'staging'])],
@@ -242,4 +242,13 @@ test('a server built with a fixed URL reports exactly that URL unchanged', funct
     $server = new ServerConfiguration(urlTemplate: 'https://api.example.com/v1/fixed');
 
     expect($server->getUrl())->toBe('https://api.example.com/v1/fixed');
+});
+
+test('a null set of server variable overrides is refused when the url is built', function (): void {
+    $server = new ServerConfiguration(
+        urlTemplate: 'https://{env}.example.com',
+        variables: ['env' => new ServerVariable(defaultValue: 'prod', enumValues: ['prod', 'staging'])],
+    );
+
+    expect(fn (): mixed => callUnchecked($server, 'getUrl', null))->toThrow(\TypeError::class);
 });

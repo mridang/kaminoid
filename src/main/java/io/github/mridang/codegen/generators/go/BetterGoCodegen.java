@@ -966,9 +966,11 @@ public class BetterGoCodegen extends AbstractBetterCodegen {
          * the second bearer and the second API-key scheme. */
         final long bearersBefore = schemeAuthTests.stream().filter(e -> Boolean.TRUE.equals(e.get("isBearer"))).count();
         final long apiKeysBefore = schemeAuthTests.stream().filter(e -> Boolean.TRUE.equals(e.get("isApiKey"))).count();
-        entry.put(
-                "failsCase",
-                nullIfEmpty(failsNamingCase(spec.baseClass(), isBearer && bearersBefore == 1, isApiKey && apiKeysBefore == 1)));
+        final String failsCase = failsNamingCase(spec.baseClass(), isBearer && bearersBefore == 1, isApiKey && apiKeysBefore == 1);
+        /* Each case is one named test, so only the first scheme of an OAuth2 flow names its test after it;
+         * the test that loops over every scheme covers the others. */
+        final boolean firstOfCase = schemeAuthTests.stream().noneMatch(e -> failsCase.equals(e.get("failsCase")));
+        entry.put("failsCase", nullIfEmpty(firstOfCase ? failsCase : ""));
         entry.put("failsNamingName", camelName(emptyVariableTestName(
                 Objects.toString(entry.get("failsCase"), ""))));
         schemeAuthTests.add(entry);

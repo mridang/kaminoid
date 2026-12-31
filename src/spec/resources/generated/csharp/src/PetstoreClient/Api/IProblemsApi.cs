@@ -23,6 +23,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetFallback</c> operation.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /fallbacks/{fallbackId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Result> GetFallbackAsync(
         string fallbackId,
@@ -33,6 +34,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetFallback</c> operation with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /fallbacks/{fallbackId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Result>> GetFallbackWithHttpInfoAsync(
         string fallbackId,
@@ -43,6 +45,7 @@ public interface IProblemsApi
     /// <summary>
     /// The request of the <c>GetFallback</c> operation, built and not sent.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /fallbacks/{fallbackId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetFallbackAsRequestAsync(
         string fallbackId,
@@ -53,6 +56,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetFallback</c> operation with its response body unread and undecoded.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /fallbacks/{fallbackId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetFallbackWithStreamingResponseAsync(
         string fallbackId,
@@ -63,6 +67,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetMember</c> operation.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /members/{memberId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Result> GetMemberAsync(
         string memberId,
@@ -73,6 +78,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetMember</c> operation with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /members/{memberId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Result>> GetMemberWithHttpInfoAsync(
         string memberId,
@@ -83,6 +89,7 @@ public interface IProblemsApi
     /// <summary>
     /// The request of the <c>GetMember</c> operation, built and not sent.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /members/{memberId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetMemberAsRequestAsync(
         string memberId,
@@ -93,6 +100,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetMember</c> operation with its response body unread and undecoded.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /members/{memberId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetMemberWithStreamingResponseAsync(
         string memberId,
@@ -103,6 +111,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetProject</c> operation.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /projects/{projectId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Result> GetProjectAsync(
         string projectId,
@@ -113,6 +122,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetProject</c> operation with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /projects/{projectId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Result>> GetProjectWithHttpInfoAsync(
         string projectId,
@@ -123,6 +133,7 @@ public interface IProblemsApi
     /// <summary>
     /// The request of the <c>GetProject</c> operation, built and not sent.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /projects/{projectId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetProjectAsRequestAsync(
         string projectId,
@@ -133,6 +144,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetProject</c> operation with its response body unread and undecoded.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /projects/{projectId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetProjectWithStreamingResponseAsync(
         string projectId,
@@ -143,6 +155,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetRange</c> operation.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /ranges/{rangeId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Result> GetRangeAsync(
         string rangeId,
@@ -153,6 +166,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetRange</c> operation with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /ranges/{rangeId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Result>> GetRangeWithHttpInfoAsync(
         string rangeId,
@@ -163,6 +177,7 @@ public interface IProblemsApi
     /// <summary>
     /// The request of the <c>GetRange</c> operation, built and not sent.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /ranges/{rangeId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetRangeAsRequestAsync(
         string rangeId,
@@ -173,6 +188,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetRange</c> operation with its response body unread and undecoded.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /ranges/{rangeId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetRangeWithStreamingResponseAsync(
         string rangeId,
@@ -183,6 +199,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetUpstream</c> operation.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /upstreams/{upstreamId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Result> GetUpstreamAsync(
         string upstreamId,
@@ -193,6 +210,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetUpstream</c> operation with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /upstreams/{upstreamId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Result>> GetUpstreamWithHttpInfoAsync(
         string upstreamId,
@@ -203,6 +221,7 @@ public interface IProblemsApi
     /// <summary>
     /// The request of the <c>GetUpstream</c> operation, built and not sent.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /upstreams/{upstreamId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetUpstreamAsRequestAsync(
         string upstreamId,
@@ -213,6 +232,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>GetUpstream</c> operation with its response body unread and undecoded.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /upstreams/{upstreamId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetUpstreamWithStreamingResponseAsync(
         string upstreamId,
@@ -223,6 +243,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>TakeLock</c> operation.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[PUT /locks/{lockId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<Result> TakeLockAsync(
         string lockId,
@@ -233,6 +254,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>TakeLock</c> operation with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[PUT /locks/{lockId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<Result>> TakeLockWithHttpInfoAsync(
         string lockId,
@@ -243,6 +265,7 @@ public interface IProblemsApi
     /// <summary>
     /// The request of the <c>TakeLock</c> operation, built and not sent.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[PUT /locks/{lockId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> TakeLockAsRequestAsync(
         string lockId,
@@ -253,6 +276,7 @@ public interface IProblemsApi
     /// <summary>
     /// The <c>TakeLock</c> operation with its response body unread and undecoded.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[PUT /locks/{lockId}]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> TakeLockWithStreamingResponseAsync(
         string lockId,

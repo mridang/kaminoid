@@ -218,7 +218,7 @@ func redactedProxy(proxy *url.URL) string {
 	if _, hasPassword := proxy.User.Password(); !hasPassword {
 		return redactProxyUserinfo(proxy.String())
 	}
-	// url.URL escapes "*" in userinfo, so mask through a placeholder.
+	/* url.URL escapes "*" in userinfo, so mask through a placeholder. */
 	masked := *proxy
 	masked.User = url.UserPassword(proxy.User.Username(), "REDACTED")
 	return strings.Replace(masked.String(), ":REDACTED@", ":{{secretPlaceholder}}@", 1)

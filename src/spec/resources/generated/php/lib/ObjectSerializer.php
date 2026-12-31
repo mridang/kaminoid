@@ -1521,6 +1521,10 @@ class ObjectSerializer
             $container = $containerMatch[1];
             $inner = self::qualifySchemaName(self::containerElementType($container, $containerMatch[2]));
             $data = $decoded ? $data : self::decodeJson($data);
+            if ($data === null) {
+                /* A JSON null body is no data, as for every other type. A null element never gets here. */
+                return null;
+            }
             if (!is_array($data)) {
                 throw new \InvalidArgumentException("Invalid container '$class'");
             }
@@ -1725,13 +1729,16 @@ class ObjectSerializer
              * wire form here, so we parse the protobuf-JSON shape and build
              * a round-tripping interval. Invalid strings surface as the
              * SerializationException used elsewhere for bad input. */
+            if (!$decoded && $data === '') {
+                return null;
+            }
             if (!$decoded && is_string($data)) {
                 $literal = json_decode($data, true, self::JSON_DECODE_DEPTH);
                 if (is_string($literal)) {
                     $data = $literal;
                 }
             }
-            if (is_string($data) && $data !== '') {
+            if (is_string($data)) {
                 return self::parseProtobufDuration($data);
             }
             return null;

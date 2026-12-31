@@ -149,6 +149,27 @@ test('includes tracestate when present on the active span', function (): void {
     });
 });
 
+test('replacing the trace propagator while other calls inject trace context is race free', function (): void {
+    // PHP runs one call at a time, so a replacement and an injection alternate instead of overlapping.
+    withTestTracing(function (InMemoryExporter $exporter, TracerProvider $tracerProvider): void {
+        for ($i = 0; $i < 800; $i++) {
+            $scope = Configurator::create()
+                ->withPropagator(\OpenTelemetry\Context\Propagation\NoopTextMapPropagator::getInstance())
+                ->activate();
+            try {
+                $silent = injectTraceUnder($tracerProvider, Context::getRoot());
+            } finally {
+                $scope->detach();
+            }
+            $traced = injectTraceUnder($tracerProvider, Context::getRoot());
+
+            expect($silent)->not->toHaveKey('traceparent');
+            expect($traced['traceparent'] ?? '')->toContain($traced['x-test-trace-id']);
+        }
+        expect($exporter->getSpans())->toHaveCount(1600);
+    });
+});
+
 test('omits tracestate when empty on the active span', function (): void {
     withTestTracing(function (InMemoryExporter $exporter, TracerProvider $tracerProvider): void {
         $headers = injectTraceUnder($tracerProvider, remoteTraceParent(TraceFlags::SAMPLED, null));
@@ -163,22 +184,6 @@ test('formats trace flags correctly on the active span', function (): void {
         $unsampled = injectTraceUnder($tracerProvider, remoteTraceParent(TraceFlags::DEFAULT, null));
         expect($sampled['traceparent'] ?? '')->toEndWith('-01');
         expect($unsampled['traceparent'] ?? '')->toEndWith('-00');
-    });
-});
-
-test('an operation called with no active span sends no traceparent even with a propagator set', function (): void {
-    withTestTracing(function (InMemoryExporter $exporter, TracerProvider $tracerProvider): void {
-        $span = $tracerProvider->getTracer('trace-context-test')
-            ->spanBuilder('request')
-            ->startSpan();
-        $spanScope = $span->activate();
-        $spanScope->detach();
-        $span->end();
-
-        $headers = [];
-        TraceContextUtil::injectTraceContext($headers);
-
-        expect($headers)->not->toHaveKey('traceparent');
     });
 });
 

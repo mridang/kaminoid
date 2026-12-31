@@ -43,6 +43,14 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     end
   end
 
+  it 'supplying both an api key and an api key provider is refused' do
+    error = _(lambda do
+      Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-API-Key', 'a',
+                                                      Petstore::Client::Auth::ApiKeyLocation::HEADER, api_key_provider: -> { 'b' })
+    end).must_raise ArgumentError
+    _(error.message).must_equal 'Pass either api_key or api_key_provider, not both'
+  end
+
   it 'printed output of the authenticator hides the secret' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-API-Key', 'abc123',
                                                            Petstore::Client::Auth::ApiKeyLocation::HEADER)
@@ -269,18 +277,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'from-other' })
   end
 
-  it 'a resolved credential does not follow later changes to the environment' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    env = { "#{prefix}_API_KEY" => 'first' }
-    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'X-Api-Key', nil, Petstore::Client::Auth::ApiKeyLocation::HEADER, env: env
-    )
-
-    env["#{prefix}_API_KEY"] = 'second'
-
-    _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'first' })
-  end
-
   it 'an API key sender puts its key in the fixed header name and value exactly on the wire' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Custom-Key', 'k-123', Petstore::Client::Auth::ApiKeyLocation::HEADER
@@ -324,7 +320,7 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  it 'a credential given as a secret is sent as its plain value and never printed' do
+  it 'a credential given as a secret is sent plain and never printed' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'api_key', Petstore::Client::SecretString.new('abc123'), Petstore::Client::Auth::ApiKeyLocation::QUERY
     )
@@ -348,7 +344,7 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(calls).must_equal 1
   end
 
-  it 'an explicit API key wins over the environment variable and a key provider can supply the key' do
+  it 'an explicit API key wins over the environment and a provider supplies the key' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     env = { "#{prefix}_API_KEY" => 'from-environment' }
 

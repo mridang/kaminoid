@@ -141,8 +141,8 @@ class EventStreamTest {
     }
 
     @Test
-    @DisplayName("a JSON Lines stream accepts CRLF line ends and a last line without a newline")
-    fun ajsonLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() {
+    @DisplayName("json lines stream accepts crlf line ends and a last line without a newline")
+    fun jsonLinesStreamAcceptsCrlfLineEndsAndALastLineWithoutANewline() {
         assertEquals(listOf("a", "b", "c"), lines("a\r\nb\r\nc"))
 
         val chunks = listOf("a\r", "\nb\r", "\n", "c").map { it.toByteArray(Charsets.UTF_8) }
@@ -151,8 +151,8 @@ class EventStreamTest {
     }
 
     @Test
-    @DisplayName("a JSON Lines line that does not decode raises a serialization error naming its line")
-    fun ajsonLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() {
+    @DisplayName("json lines line that does not decode raises a serialization error naming its line")
+    fun jsonLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() {
         val stream =
             JsonLinesStream(
                 bytes("1\n2\nnope\n4\n"),
@@ -174,8 +174,8 @@ class EventStreamTest {
     }
 
     @Test
-    @DisplayName("a null item of a json lines or json sequence stream raises the serialization error naming its line or record")
-    fun aNullItemOfAJsonLinesOrJsonSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord() {
+    @DisplayName("a null stream item raises a serialization error naming its line or record")
+    fun aNullStreamItemRaisesASerializationErrorNamingItsLineOrRecord() {
         val decodeNullable = { text: String -> if (text == "null") null else text }
         val lineStream = JsonLinesStream(bytes("{\"a\":1}\nnull\n{\"b\":2}\n"), decodeNullable, 1024, "GET", "/items")
         runBlocking {
@@ -213,8 +213,8 @@ class EventStreamTest {
     }
 
     @Test
-    @DisplayName("a JSON sequence record that does not decode names its record number and ends the stream")
-    fun aJsonSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() {
+    @DisplayName("json sequence record that does not decode names its number and ends the stream")
+    fun jsonSequenceRecordThatDoesNotDecodeNamesItsNumberAndEndsTheStream() {
         val stream =
             JsonLinesStream(
                 bytes("\u001e1\n\u001e2\n\u001enope\n\u001e4\n"),

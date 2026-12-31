@@ -158,19 +158,23 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     def send_request(%__MODULE__{test: test}, _method, _url, _headers, _body) do
       send(test, {:token_request, self()})
 
-      session =
-        receive do
-          {:answer, session} -> session
-        end
+      receive do
+        {:answer, session} ->
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "access_token" => session <> "-tok",
+                "refresh_token" => session <> "-ref"
+              })
+          }
 
-      %PetstoreClient.ApiHttpResponse{
-        status_code: 200,
-        body:
-          Jason.encode!(%{
-            "access_token" => session <> "-tok",
-            "refresh_token" => session <> "-ref"
-          })
-      }
+        :fail ->
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 400,
+            body: Jason.encode!(%{"error" => "invalid_grant"})
+          }
+      end
     end
   end
 
@@ -605,6 +609,91 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert OAuth2TokenManager.refresh_token(manager) == "new-ref"
     end
 
+    test "a call that waited for a failed exchange is served the kept session" do
+      alias PetstoreClient.Auth.OAuth.OAuth2TokenManager
+
+      {:ok, manager} = OAuth2TokenManager.start_link()
+      OAuth2TokenManager.set_api_client(manager, %HeldApiClient{test: self()})
+      url = "http://localhost:8080/oauth/token"
+
+      login =
+        Task.async(fn ->
+          OAuth2TokenManager.exchange(manager, url, %{
+            "grant_type" => "authorization_code",
+            "code" => "one"
+          })
+        end)
+
+      assert_receive {:token_request, first}
+      send(first, {:answer, "a1"})
+      assert Task.await(login) == "a1-tok"
+
+      failed =
+        Task.async(fn ->
+          try do
+            OAuth2TokenManager.exchange(manager, url, %{
+              "grant_type" => "authorization_code",
+              "code" => "bad"
+            })
+          rescue
+            error -> error
+          end
+        end)
+
+      assert_receive {:token_request, bad}
+
+      waited =
+        Task.async(fn ->
+          OAuth2TokenManager.get_access_token(manager, url, %{
+            "grant_type" => "authorization_code"
+          })
+        end)
+
+      refute_receive {:token_request, _}, 50
+      send(bad, :fail)
+
+      assert %PetstoreClient.Errors.OAuth2ServerException{} = Task.await(failed)
+      assert Task.await(waited) == "a1-tok"
+      refute_receive {:token_request, _}, 50
+    end
+
+    test "a call that waited for a failed exchange with no session fetches its own token" do
+      alias PetstoreClient.Auth.OAuth.OAuth2TokenManager
+
+      {:ok, manager} = OAuth2TokenManager.start_link()
+      OAuth2TokenManager.set_api_client(manager, %HeldApiClient{test: self()})
+      url = "http://localhost:8080/oauth/token"
+
+      login =
+        Task.async(fn ->
+          try do
+            OAuth2TokenManager.exchange(manager, url, %{
+              "grant_type" => "authorization_code",
+              "code" => "bad"
+            })
+          rescue
+            error -> error
+          end
+        end)
+
+      assert_receive {:token_request, bad}
+
+      waited =
+        Task.async(fn ->
+          OAuth2TokenManager.get_access_token(manager, url, %{
+            "grant_type" => "client_credentials"
+          })
+        end)
+
+      refute_receive {:token_request, _}, 50
+      send(bad, :fail)
+
+      assert %PetstoreClient.Errors.OAuth2ServerException{} = Task.await(login)
+      assert_receive {:token_request, fetch}
+      send(fetch, {:answer, "fetched"})
+      assert Task.await(waited) == "fetched-tok"
+    end
+
     test "two exchanges at the same time run one after the other" do
       alias PetstoreClient.Auth.OAuth.OAuth2TokenManager
 
@@ -831,7 +920,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert err.message == "Token response is not valid JSON"
     end
 
-    test "a 2xx token response that is not a JSON object is refused and its body is not echoed" do
+    test "a 2xx token response not holding a json object is refused without echoing it" do
       # A form-encoded 2xx answer carries the token itself; the parser's own message would quote it.
       token = "gho_" <> "SECRET123"
 
@@ -1053,46 +1142,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       # contains an empty refresh_token which must not clobber the cached value.
       PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)
       assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.refresh_token(manager) == "old_refresh"
-    end
-
-    test "an expires in value is honoured only as a decimal number otherwise the token is stale" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "e1", "expires_in" => "1e3"})
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "e2", "expires_in" => " 3600 "})
-          }
-        ])
-
-      {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
-
-      params = %{"grant_type" => "client_credentials"}
-      token_url = "https://auth.example.com/token"
-
-      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-               manager,
-               token_url,
-               params
-             ) == "e1"
-
-      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-               manager,
-               token_url,
-               params
-             ) == "e2"
-
-      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-               manager,
-               token_url,
-               params
-             ) == "e2"
-
-      assert FakeApiClient.call_count(fake_client) == 2
     end
 
     test "a rejected unreachable or malformed refresh falls back to the original grant" do
@@ -1349,7 +1398,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       :gen_tcp.close(listen)
     end
 
-    test "a call waiting on a request in flight leaves when its own cancellation fires" do
+    test "a call waiting for a token request leaves when its own cancellation fires" do
       {listen, token_url} = start_token_server([:hold])
       manager = token_manager_on_wire()
 
@@ -1928,6 +1977,36 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert FakeApiClient.call_count(fake_client) == 1
     end
 
+    test "a token whose lifetime is not a finite number is not cached so the next call fetches one" do
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: ~s({"access_token":"inf1","expires_in":"Infinity"})
+          },
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: ~s({"access_token":"inf2","expires_in":"Infinity"})
+          }
+        ])
+
+      {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
+      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
+
+      params = %{"grant_type" => "client_credentials"}
+      token_url = "https://auth.example.com/token"
+
+      first =
+        PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)
+
+      second =
+        PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(manager, token_url, params)
+
+      assert first == "inf1"
+      assert second == "inf2"
+      assert FakeApiClient.call_count(fake_client) == 2
+    end
+
     test "a token response with a negative lifetime is not cached" do
       # D1: a negative expires_in (e.g. -1) must mark the token as
       # immediately stale so the very next call refetches.
@@ -2469,7 +2548,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
              ]
     end
 
-    test "an error of the token listener fails the call and keeps the token and the original grant is not run again" do
+    test "a token listener error fails the call and the obtained token is kept" do
       restored = %OAuth2Token{
         access_token: SecretString.new(""),
         refresh_token: SecretString.new("saved-refresh")
@@ -2691,7 +2770,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
   end
 
   describe "a call that joined the token request of another call" do
-    test "an error of the token listener fails the call and keeps the token and the original grant is not run again" do
+    test "a call that joined a token request gets its token when the listener fails" do
       counting_client = CountingApiClient.new()
 
       {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
@@ -2820,7 +2899,22 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       assert second.interval == 5
     end
 
-    test "a negative or malformed lifetime of a device response is read as zero" do
+    test "a negative or malformed device interval is five seconds and such a lifetime is zero" do
+      for value <- [-1, -0.5, "-1", "3600.", ".5", "soon"] do
+        body = %{
+          "device_code" => "d",
+          "user_code" => "u",
+          "verification_uri" => "https://x",
+          "expires_in" => value,
+          "interval" => value
+        }
+
+        {auth, _pauses} = device_authenticator(FakeApiClient.new([json_response(200, body)]))
+        read = OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
+
+        assert {read.interval, read.expires_in} == {5, 0}
+      end
+
       cases = [
         {-1, 0, 5},
         {"-1", 0, 5},
@@ -2843,23 +2937,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
         read = OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
 
         assert {read.expires_in, read.interval} == {lifetime, interval}
-      end
-    end
-
-    test "a negative or malformed device interval is five seconds and such a lifetime is zero" do
-      for value <- [-1, -0.5, "-1", "3600.", ".5", "soon"] do
-        body = %{
-          "device_code" => "d",
-          "user_code" => "u",
-          "verification_uri" => "https://x",
-          "expires_in" => value,
-          "interval" => value
-        }
-
-        {auth, _pauses} = device_authenticator(FakeApiClient.new([json_response(200, body)]))
-        read = OAuth2DeviceAuthorizationAuthenticator.request_device_authorization(auth)
-
-        assert {read.interval, read.expires_in} == {5, 0}
       end
     end
 
@@ -3130,7 +3207,33 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     end
   end
 
-  test "an expires in value is honoured only as a decimal number otherwise the token is stale" do
+  test "an oversized lifetime is clamped rather than overflowing" do
+    fake_client =
+      FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "a1", "expires_in" => 99_999_999_999_999_999})
+        }
+      ])
+
+    {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
+    PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
+
+    params = %{"grant_type" => "client_credentials"}
+    token_url = "https://auth.example.com/token"
+
+    for _ <- 1..2 do
+      assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+               manager,
+               token_url,
+               params
+             ) == "a1"
+    end
+
+    assert FakeApiClient.call_count(fake_client) == 1
+  end
+
+  test "expires in is honoured only as a decimal otherwise the token is stale" do
     for text <- ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""] do
       assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.lifetime_seconds(text) == 0, text
     end
@@ -3138,5 +3241,43 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
     assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.lifetime_seconds("3600") == 3600
     assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.lifetime_seconds("3600.5") == 3600
     assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.lifetime_seconds(" 12 ") == 12
+
+    fake_client =
+      FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "e1", "expires_in" => "1e3"})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "e2", "expires_in" => " 3600 "})
+        }
+      ])
+
+    {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
+    PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, fake_client)
+
+    params = %{"grant_type" => "client_credentials"}
+    token_url = "https://auth.example.com/token"
+
+    assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+             manager,
+             token_url,
+             params
+           ) == "e1"
+
+    assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+             manager,
+             token_url,
+             params
+           ) == "e2"
+
+    assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+             manager,
+             token_url,
+             params
+           ) == "e2"
+
+    assert FakeApiClient.call_count(fake_client) == 2
   end
 end

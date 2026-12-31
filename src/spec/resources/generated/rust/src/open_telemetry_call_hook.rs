@@ -519,8 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn a_2xx_response_sets_the_method_url_template_server_address_and_status_code_on_the_span_and_leaves_the_span_status_unset(
-    ) {
+    fn a_2xx_response_sets_method_url_server_and_status_attributes_with_span_status_unset() {
         let h = harness();
         run(&h, 200, None);
 
@@ -535,8 +534,7 @@ mod tests {
     }
 
     #[test]
-    fn a_4xx_or_5xx_response_sets_the_error_type_to_the_status_code_and_marks_the_span_as_an_error()
-    {
+    fn a_4xx_or_5xx_status_becomes_the_error_type_and_marks_the_span_failed() {
         for status in [404u16, 503] {
             let h = harness();
             let failure = ApiException::new(status, "failed".to_string(), None, None);
@@ -703,7 +701,7 @@ mod tests {
     }
 
     #[test]
-    fn a_propagator_handed_to_the_adapter_writes_the_trace_headers_instead_of_the_global_one() {
+    fn a_propagator_handed_to_the_adapter_writes_trace_headers_instead_of_the_global_one() {
         let _serial = crate::trace_context_util::PROPAGATOR_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -767,6 +765,62 @@ mod tests {
         assert_eq!("{request}", counts[0].unit);
         assert_eq!("", counts[0].description);
         assert_eq!(attributes(&finished(&h)[0]), counts[0].attributes);
+    }
+
+    #[test]
+    fn metric_instruments_carry_a_name_and_a_unit_but_no_description() {
+        let h = harness();
+        let error = std::io::Error::other("status");
+        run(&h, 503, Some(&error));
+
+        assert_eq!(
+            opentelemetry::trace::Status::error(""),
+            finished(&h)[0].status,
+            "the status has no description"
+        );
+        let found = points(&h);
+        assert_eq!(
+            2,
+            found.len(),
+            "one count and one duration point are expected"
+        );
+        for point in &found {
+            assert!(!point.name.is_empty(), "every instrument has a name");
+            assert!(
+                !point.unit.is_empty(),
+                "every instrument has a unit: {}",
+                point.name
+            );
+            assert_eq!(
+                "", point.description,
+                "no instrument carries a description: {}",
+                point.name
+            );
+        }
+    }
+
+    #[test]
+    fn the_duration_histogram_records_the_outcome_duration_in_seconds() {
+        let h = harness();
+        let mut headers = HashMap::new();
+        let observer = h.hook.start(&info(), &mut headers).expect("an observer");
+        observer.finish(&CallOutcome {
+            status_code: 200,
+            headers: None,
+            error: None,
+            duration: chrono::TimeDelta::milliseconds(1500),
+            request_body_size: None,
+        });
+
+        let durations: Vec<_> = points(&h)
+            .into_iter()
+            .filter(|p| p.name == "http.client.request.duration")
+            .collect();
+        assert_eq!(1, durations.len());
+        assert_eq!(
+            1.5, durations[0].sum,
+            "the outcome duration is recorded in seconds"
+        );
     }
 
     #[test]

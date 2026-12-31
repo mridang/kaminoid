@@ -55,8 +55,8 @@ class ServerVariableTest {
     }
 
     @Test
-    @DisplayName("a variable default value drives the substituted server url")
-    fun aVariableDefaultValueDrivesTheSubstitutedServerURL() {
+    @DisplayName("a server variable without an override uses its default value in the url")
+    fun aServerVariableWithoutAnOverrideUsesItsDefaultValueInTheUrl() {
         val server =
             ServerConfiguration(
                 "https://example.com/{version}",
@@ -64,6 +64,13 @@ class ServerVariableTest {
                 mapOf("version" to ServerVariable("v3", null, listOf("v2", "v3"))),
             )
         assertEquals("https://example.com/v3", server.getUrl())
+        val byEnv =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
+            )
+        assertEquals("https://api.example.com", byEnv.getUrl())
     }
 
     @Test
@@ -71,5 +78,16 @@ class ServerVariableTest {
     fun enumDoesNotContainAValueOutsideTheAllowedSet() {
         val variable = ServerVariable("prod", null, listOf("prod", "staging"))
         assertFalse(variable.enumValues.contains("dev"))
+    }
+
+    @Test
+    @DisplayName("a server variable freezes its enum values so they cannot be mutated")
+    fun aServerVariableFreezesItsEnumValuesSoTheyCannotBeMutated() {
+        val variable = ServerVariable("prod", null, listOf("prod", "staging"))
+
+        // The type is a read-only List, so only a cast reaches a mutating call.
+        val values = variable.enumValues as MutableList<String>
+        assertThrows(UnsupportedOperationException::class.java) { values.add("dev") }
+        assertEquals(listOf("prod", "staging"), variable.enumValues)
     }
 }

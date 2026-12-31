@@ -80,19 +80,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
 
       assert auth.scopes |> Enum.map(&(&1 |> String.split(":") |> List.last())) |> Enum.sort() ==
                ["read", "write"]
-    end
-
-    test "the authorization code scheme wrapper sends the spec scopes and urls" do
-      auth =
-        PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator.new(
-          "https://api.example.com",
-          "my-client-id",
-          "my-client-secret",
-          "https://app.example.com/callback"
-        )
-
-      assert auth.scopes |> Enum.map(&(&1 |> String.split(":") |> List.last())) |> Enum.sort() ==
-               ["read", "write"]
 
       url =
         PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
@@ -797,7 +784,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       refute String.contains?(FakeApiClient.last_body(fake_client), "code_verifier")
     end
 
-    test "a PKCE code verifier is sent only with the first code exchange and never with a refresh" do
+    test "a pkce code verifier is sent only on first code exchange, never on refresh" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -932,7 +919,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       end
     end
 
-    test "auth headers before the code exchange fail naming the exchange call to make first" do
+    test "an oauth authenticator with no token refuses to produce headers" do
       auth = create_authenticator()
 
       assert_raise RuntimeError, "Must call exchange_code() before making API requests", fn ->
@@ -1081,7 +1068,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert shown =~ ~s(redirect_uri: "https://app.example.com/callback")
     end
 
-    test "the PKCES 256 challenge matches the RFC 7636 appendix b value" do
+    test "the PKCE S256 challenge matches the RFC 7636 appendix b value" do
       verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 
       assert Base.url_encode64(:crypto.hash(:sha256, verifier), padding: false) ==
@@ -1092,6 +1079,18 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       drawn = PetstoreClient.Auth.OAuth.OAuth2TokenManager.code_verifier(manager)
 
       assert challenge == Base.url_encode64(:crypto.hash(:sha256, drawn), padding: false)
+    end
+
+    # The published known answers of FIPS 180-4.
+    test "the sha256 digest matches the published known answers" do
+      for {input, hex} <- [
+            {"", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+            {"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+            {"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"}
+          ] do
+        assert Base.encode16(:crypto.hash(:sha256, input), case: :lower) == hex
+      end
     end
 
     test "the authorization URL encodes spaces between scopes as %20 and never as a plus sign" do
@@ -1125,6 +1124,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
 
       assert String.starts_with?(url, "https://auth.example.com/authorize?")
       refute url =~ "/authorize/?"
+    end
+
+    test "auth headers before the code exchange fail naming the exchange call to make first" do
+      auth = create_authenticator()
+
+      assert_raise RuntimeError, "Must call exchange_code() before making API requests", fn ->
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
+      end
     end
 
     test "exchanging a code discards any refresh token previously held" do
@@ -1259,6 +1266,30 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     assert_raise RuntimeError, "Must call exchange_code() before making API requests", fn ->
       PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
     end
+  end
+
+  test "shared authenticator state is safe under concurrent use" do
+    token = %PetstoreClient.Auth.OAuth.OAuth2Token{
+      access_token: PetstoreClient.SecretString.new("t"),
+      refresh_token: nil,
+      expires_at: DateTime.add(DateTime.utc_now(), 3600, :second)
+    }
+
+    auth =
+      create_authenticator()
+      |> PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.restore_token(token)
+
+    headers =
+      1..50
+      |> Task.async_stream(
+        fn _ ->
+          PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
+        end,
+        max_concurrency: 50
+      )
+      |> Enum.map(fn {:ok, headers} -> headers["Authorization"] end)
+
+    assert Enum.all?(headers, &(&1 == "Bearer t")), "every concurrent call sees the same token"
   end
 
   test "a transport failure during the code exchange reaches the caller as the same error" do

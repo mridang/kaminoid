@@ -137,6 +137,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read a fallback, declaring a default response
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /fallbacks/{fallbackId}]]></para>
     /// </summary>
     /// <param name="fallbackId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -191,6 +192,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read a fallback, declaring a default response, with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /fallbacks/{fallbackId}]]></para>
     /// </summary>
     /// <param name="fallbackId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -284,6 +286,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /fallbacks/{fallbackId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -312,6 +315,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// Performs the <c>GetFallback</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /fallbacks/{fallbackId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -340,6 +344,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read a member, declaring a 404 with a different schema
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /members/{memberId}]]></para>
     /// </summary>
     /// <param name="memberId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -394,6 +399,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read a member, declaring a 404 with a different schema, with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /members/{memberId}]]></para>
     /// </summary>
     /// <param name="memberId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -485,6 +491,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /members/{memberId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -509,6 +516,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// Performs the <c>GetMember</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /members/{memberId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -537,6 +545,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read a project, declaring a 404 with its own schema
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /projects/{projectId}]]></para>
     /// </summary>
     /// <param name="projectId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -591,6 +600,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read a project, declaring a 404 with its own schema, with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /projects/{projectId}]]></para>
     /// </summary>
     /// <param name="projectId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -684,6 +694,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /projects/{projectId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -708,6 +719,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// Performs the <c>GetProject</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /projects/{projectId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -736,6 +748,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read a range, declaring one schema for every 4XX status
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /ranges/{rangeId}]]></para>
     /// </summary>
     /// <param name="rangeId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -790,6 +803,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /ranges/{rangeId}]]></para>
     /// </summary>
     /// <param name="rangeId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -881,6 +895,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /ranges/{rangeId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -905,6 +920,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// Performs the <c>GetRange</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /ranges/{rangeId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -933,6 +949,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read an upstream, declaring one schema for every 5XX status
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /upstreams/{upstreamId}]]></para>
     /// </summary>
     /// <param name="upstreamId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -987,6 +1004,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /upstreams/{upstreamId}]]></para>
     /// </summary>
     /// <param name="upstreamId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1080,6 +1098,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /upstreams/{upstreamId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1108,6 +1127,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// Performs the <c>GetUpstream</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[GET /upstreams/{upstreamId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -1136,6 +1156,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Take a lock, declaring one schema under two statuses
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[PUT /locks/{lockId}]]></para>
     /// </summary>
     /// <param name="lockId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1191,6 +1212,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// <summary>
     /// Take a lock, declaring one schema under two statuses, with its status code, headers and body.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[PUT /locks/{lockId}]]></para>
     /// </summary>
     /// <param name="lockId"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1286,6 +1308,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[PUT /locks/{lockId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1310,6 +1333,7 @@ public class ProblemsApi : BaseApi, IProblemsApi
     /// Performs the <c>TakeLock</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: problems</para>
+    /// <para><![CDATA[PUT /locks/{lockId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>

@@ -12,8 +12,8 @@ import (
 	"{{packageName}}/internal/digestseam"
 {{/goClient.digest}}
 	"{{packageName}}/pkg/auth"
-	"{{packageName}}/pkg/secret"
 	apierrors "{{packageName}}/pkg/errors"
+	"{{packageName}}/pkg/secret"
 )
 
 // mustBasic builds a BasicAuthenticator from credentials the test knows are
@@ -66,6 +66,16 @@ func TestBasicAuthenticator_RejectsPasswordWithNulAtConstruction(t *testing.T) {
 func TestBasicAuthenticator_RejectsUsernameWithColonAtConstruction(t *testing.T) {
 	t.Parallel()
 	requireBasicRejected(t, "ali:ce", "s3cret", auth.ErrBasicAuthUsernameColon)
+}
+
+func TestBasicAuthenticator_MalformedBasicCredentialsAreRejectedWhenTheAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	requireBasicRejected(t, "ali:ce", "s3cret", auth.ErrBasicAuthUsernameColon)
+	requireBasicRejected(t, "alice", "line\nbreak", auth.ErrBasicAuthPasswordControlChar)
+	requireBasicRejected(t, "alice\x00", "s3cret", auth.ErrBasicAuthUsernameControlChar)
+	requireBasicRejected(t, "bad:user", "pw", auth.ErrBasicAuthUsernameColon)
+	requireBasicRejected(t, "user", "pass\x00word", auth.ErrBasicAuthPasswordControlChar)
+	requireBasicRejected(t, "user", "pass\r\nX: y", auth.ErrBasicAuthPasswordControlChar)
 }
 
 func TestBasicAuthenticator_TheStringFormOfTheBasicSchemeMasksThePassword(t *testing.T) {
@@ -176,19 +186,6 @@ func TestBasicAuthenticator_ABasicAuthenticatorMasksThePasswordInItsDebugOutput(
 	}
 }
 
-func TestBasicAuthenticator_ACredentialRefusedAtConstructionNamesWhetherTheUsernameOrPasswordIsWrong(t *testing.T) {
-	t.Parallel()
-	_, userErr := auth.NewBasicAuthenticator("https://api.example.com", "bad:user", "secret")
-	if userErr == nil || !strings.Contains(userErr.Error(), "username") || strings.Contains(userErr.Error(), "password") {
-		t.Errorf("expected a refusal naming the username only, got %v", userErr)
-	}
-	_, passErr := auth.NewBasicAuthenticator("https://api.example.com", "user", "pass\nword")
-	if passErr == nil || !strings.Contains(passErr.Error(), "password") || strings.Contains(passErr.Error(), "username") {
-		t.Errorf("expected a refusal naming the password only, got %v", passErr)
-	}
-}
-
-
 func TestBasicAuthenticator_ARefusedBasicCredentialNamesTheUsernameOrPasswordInItsError(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -209,6 +206,30 @@ func TestBasicAuthenticator_ARefusedBasicCredentialNamesTheUsernameOrPasswordInI
 		if err == nil || err.Error() != tc.want {
 			t.Errorf("%s: expected %q, got %v", tc.name, tc.want, err)
 		}
+	}
+}
+
+func TestBasicAuthenticator_ACredentialRefusedAtConstructionNamesWhetherTheUsernameOrPasswordIsWrong(t *testing.T) {
+	t.Parallel()
+	if _, err := auth.NewBasicAuthenticator("https://api.example.com", "bad:user", "s3cret"); err == nil || !strings.Contains(err.Error(), "username") {
+		t.Errorf("expected the error to name the username, got %v", err)
+	}
+	if _, err := auth.NewBasicAuthenticator("https://api.example.com", "alice", "bad\npass"); err == nil || !strings.Contains(err.Error(), "password") {
+		t.Errorf("expected the error to name the password, got %v", err)
+	}
+}
+
+func TestBasicAuthenticator_ACredentialGivenAsASecretIsSentPlainAndNeverPrinted(t *testing.T) {
+	t.Parallel()
+	a, err := auth.NewBasicAuthenticatorFromSecret("https://api.example.com", "alice", secret.NewSecretString("s3cret"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got, want := a.AuthHeaders()["Authorization"], "Basic YWxpY2U6czNjcmV0"; got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+	if strings.Contains(fmt.Sprintf("%v %+v %#v", a, a, a), "s3cret") {
+		t.Error("the authenticator printed the password")
 	}
 }
 
@@ -257,7 +278,7 @@ func digestAnswer(t *testing.T, challenge string) string {
 
 // The MD5 answer to the RFC 7616 example challenge has the published response
 // and the header fields in the fixed order.
-func TestBasicAuthenticator_TheMD5AnswerToTheRFC7616ExampleChallengeHasTheExpectedResponseAndFieldOrder(t *testing.T) {
+func TestBasicAuthenticator_TheMD5AnswerToTheRFC_7616ExampleChallengeHasTheExpectedResponseAndFieldOrder(t *testing.T) {
 	t.Parallel()
 	got := digestAnswer(t, `Digest realm="http-auth@example.org", qop="auth, auth-int", algorithm=MD5, nonce="`+digestNonce+`", opaque="`+digestOpaque+`"`)
 	want := `Digest username="Mufasa", realm="http-auth@example.org", nonce="` + digestNonce + `", uri="/dir/index.html", algorithm=MD5, response="8ca523f5e9506fed4657c9700eebdbec", qop=auth, nc=00000001, cnonce="` + digestCnonce + `", opaque="` + digestOpaque + `"`
@@ -268,7 +289,7 @@ func TestBasicAuthenticator_TheMD5AnswerToTheRFC7616ExampleChallengeHasTheExpect
 
 // The SHA-256 answer to the RFC 7616 example has the published response, and
 // the -sess variants hash the first value again with the nonce and the cnonce.
-func TestBasicAuthenticator_TheSHA256DigestAnswerToTheRFC7616ExampleChallengeHasTheExpectedResponse(t *testing.T) {
+func TestBasicAuthenticator_TheSHA_256DigestAnswerToTheRFC_7616ExampleChallengeHasTheExpectedResponse(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		algorithm string

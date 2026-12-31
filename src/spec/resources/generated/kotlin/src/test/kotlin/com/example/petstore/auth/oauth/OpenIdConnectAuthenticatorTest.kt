@@ -202,7 +202,7 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built")
+    @DisplayName("a discovery request answered with a 503 is retried and the authorization URL built")
     fun aDiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt() {
         var sent = 0
         val engine =
@@ -263,34 +263,14 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("get auth headers returns bearer after exchange")
-    fun getAuthHeadersReturnsBearerAfterExchange() {
-        val client = FakeApiClient()
-        // Discovery document
-        client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
-        )
-        // Token response
-        client.enqueue("""{"access_token":"oidc-tok","expires_in":3600}""")
-        // Refresh response (for getAuthHeaders)
-        client.enqueue("""{"access_token":"oidc-tok","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.exchangeCode("oidc-code") }
-        val headers = runBlocking { auth.getAuthHeaders() }
-
-        assertEquals("Bearer oidc-tok", headers["Authorization"])
-    }
-
-    @Test
     @DisplayName("the auth headers carry the bearer token after a code exchange")
     fun theAuthHeadersCarryTheBearerTokenAfterACodeExchange() {
         val client = FakeApiClient()
         client.enqueue(
             """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
+        client.enqueue("""{"access_token":"oidc-tok","expires_in":3600}""")
+        // Refresh response (for getAuthHeaders)
         client.enqueue("""{"access_token":"oidc-tok","expires_in":3600}""")
 
         val auth = createAuthenticator()
@@ -339,6 +319,33 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("a discovery response with a failing status raises the matching error class")
+    fun aDiscoveryResponseWithAFailingStatusRaisesTheMatchingErrorClass() {
+        val cases =
+            listOf(
+                401 to com.example.petstore.errors.UnauthorizedException::class.java,
+                403 to com.example.petstore.errors.ForbiddenException::class.java,
+                404 to com.example.petstore.errors.NotFoundException::class.java,
+                429 to com.example.petstore.errors.TooManyRequestsException::class.java,
+                503 to com.example.petstore.errors.ServiceUnavailableException::class.java,
+            )
+        for ((status, expected) in cases) {
+            val client = FakeApiClient()
+            client.enqueue("{\"error\":\"failing\"}", statusCode = status)
+
+            val auth = createAuthenticator()
+            auth.setApiClient(client)
+
+            val ex =
+                assertThrows(com.example.petstore.errors.ApiException::class.java) {
+                    runBlocking { auth.buildAuthorizationUrl() }
+                }
+            assertInstanceOf(expected, ex)
+            assertEquals(status, ex.statusCode)
+        }
+    }
+
+    @Test
     @DisplayName("discovery transport failure propagates network exception")
     fun discoveryTransportFailurePropagatesNetworkException() {
         // Discovery is an HTTP call like any other: a transport failure from
@@ -383,7 +390,7 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("a discovery document that is not a JSON object raises a serialization error without the body")
+    @DisplayName("a non-object JSON discovery document raises a serialization error without the body")
     fun aDiscoveryDocumentThatIsNotAJSONObjectRaisesASerializationErrorWithoutTheBody() {
         val client = FakeApiClient()
         client.enqueue("[\"access_token\",\"gho_SECRET123\"]")
@@ -441,7 +448,7 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("a body that is not well formed JSON is rejected with an error describing the document")
+    @DisplayName("a discovery document that does not parse raises a serialization error without parser detail")
     fun aBodyThatIsNotWellFormedJSONIsRejectedWithAnErrorDescribingTheDocument() {
         // The parser's own message quotes an excerpt of its input, so neither
         // the message nor the cause may be kept.

@@ -96,6 +96,12 @@ impl HealthApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.base.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.base = self.base.with_call_hook(hook);
@@ -115,6 +121,8 @@ impl HealthApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/ping`
     ///
     /// Response 200 example: Example
     /// ```json
@@ -145,6 +153,8 @@ impl HealthApi {
     /// Reports that the service is up, with a body that names no model, with its status code, headers and body.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/ping`
     pub async fn ping_health_with_http_info(
         &self,
         options: Option<&PingHealthOptions>,
@@ -162,6 +172,8 @@ impl HealthApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/ping`
     pub async fn ping_health_as_request(
         &self,
         options: Option<&PingHealthOptions>,
@@ -175,6 +187,8 @@ impl HealthApi {
     /// as a stream.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/ping`
     pub async fn ping_health_with_streaming_response(
         &self,
         options: Option<&PingHealthOptions>,
@@ -250,6 +264,8 @@ impl HealthApi {
     ///
     /// - Tags: health
     ///
+    /// `GET /health/probe/{probe}`
+    ///
     /// Response 200 example: Example
     /// ```json
     /// ok
@@ -280,6 +296,8 @@ impl HealthApi {
     /// Probes one component, whose path parameter is an inline union with no schema name, with its status code, headers and body.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/probe/{probe}`
     pub async fn probe_health_with_http_info(
         &self,
         probe: ProbeHealthProbeParameter,
@@ -298,6 +316,8 @@ impl HealthApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/probe/{probe}`
     pub async fn probe_health_as_request(
         &self,
         probe: ProbeHealthProbeParameter,
@@ -312,6 +332,8 @@ impl HealthApi {
     /// as a stream.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/probe/{probe}`
     pub async fn probe_health_with_streaming_response(
         &self,
         probe: ProbeHealthProbeParameter,
@@ -412,6 +434,8 @@ pub trait HealthApiTrait {
     /// The `ping_health` operation.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/ping`
     fn ping_health(
         &self,
         options: Option<&PingHealthOptions>,
@@ -419,6 +443,8 @@ pub trait HealthApiTrait {
     /// The `ping_health` operation with its status code, headers and body.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/ping`
     fn ping_health_with_http_info(
         &self,
         options: Option<&PingHealthOptions>,
@@ -426,6 +452,8 @@ pub trait HealthApiTrait {
     /// The request of the `ping_health` operation, built and not sent.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/ping`
     fn ping_health_as_request(
         &self,
         options: Option<&PingHealthOptions>,
@@ -433,6 +461,8 @@ pub trait HealthApiTrait {
     /// The `ping_health` operation with its body unread and undecoded.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/ping`
     fn ping_health_with_streaming_response(
         &self,
         options: Option<&PingHealthOptions>,
@@ -440,6 +470,8 @@ pub trait HealthApiTrait {
     /// The `probe_health` operation.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/probe/{probe}`
     fn probe_health(
         &self,
         probe: ProbeHealthProbeParameter,
@@ -448,6 +480,8 @@ pub trait HealthApiTrait {
     /// The `probe_health` operation with its status code, headers and body.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/probe/{probe}`
     fn probe_health_with_http_info(
         &self,
         probe: ProbeHealthProbeParameter,
@@ -456,6 +490,8 @@ pub trait HealthApiTrait {
     /// The request of the `probe_health` operation, built and not sent.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/probe/{probe}`
     fn probe_health_as_request(
         &self,
         probe: ProbeHealthProbeParameter,
@@ -464,6 +500,8 @@ pub trait HealthApiTrait {
     /// The `probe_health` operation with its body unread and undecoded.
     ///
     /// - Tags: health
+    ///
+    /// `GET /health/probe/{probe}`
     fn probe_health_with_streaming_response(
         &self,
         probe: ProbeHealthProbeParameter,

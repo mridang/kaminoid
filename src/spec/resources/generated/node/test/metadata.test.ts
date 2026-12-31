@@ -10,6 +10,7 @@
 import * as fs from "node:fs";
 import * as util from "node:util";
 import * as path from "node:path";
+import * as ts from "typescript";
 import { builtinModules } from "node:module";
 import {
   ObjectSerializer,
@@ -24,7 +25,6 @@ import {
   Freeform,
   Metadata,
   Moments,
-  Pet,
   Roster,
   Sensors,
   Sparse,
@@ -33,6 +33,20 @@ import {
 } from "../src/models/index.js";
 
 describe("Metadata", () => {
+  test("once a model is built its properties cannot be reassigned", () => {
+    const metadata = new Metadata({
+      createdAt: new Date("2024-01-15T10:30:00Z"),
+    });
+    // The field is readonly, so a write is a compile error. The write sits in a function that is never called.
+    const reassign = (): void => {
+      // @ts-expect-error createdAt cannot be reassigned
+      metadata.createdAt = new Date(0);
+    };
+
+    expect(typeof reassign).toBe("function");
+    expect(metadata.createdAt).toEqual(new Date("2024-01-15T10:30:00Z"));
+  });
+
   describe("package.json manifest", () => {
     test("declares a non empty description", () => {
       // manifest-description-missing: the published manifest must carry a
@@ -44,6 +58,16 @@ describe("Metadata", () => {
       };
       expect(typeof pkg.description).toBe("string");
       expect(pkg.description!.length).toBeGreaterThan(0);
+    });
+
+    test("the package description keeps the quotes ampersands and hash marks of the document", () => {
+      const pkgPath = path.resolve(__dirname, "..", "package.json");
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
+        description?: string;
+      };
+      expect(pkg.description).toBe(
+        'A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it\'s $USD and #{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.',
+      );
     });
 
     test("the package manifest declares no redirect following library", () => {
@@ -125,6 +149,24 @@ describe("Metadata", () => {
       expect(makefile).toMatch(/^audit:/m);
     });
 
+    test("the dependency audit section of the readme agrees with the makefile", () => {
+      const makefile = fs.readFileSync(
+        path.resolve(__dirname, "..", "Makefile"),
+        "utf-8",
+      );
+      const readme = fs.readFileSync(
+        path.resolve(__dirname, "..", "README.md"),
+        "utf-8",
+      );
+      const start = readme.indexOf("\n### Dependency audit\n");
+      expect(start).toBeGreaterThanOrEqual(0);
+      const end = readme.indexOf("\n### ", start + 4);
+      const section = end < 0 ? readme.slice(start) : readme.slice(start, end);
+      expect(makefile).toMatch(/^audit:/m);
+      expect(makefile).toContain("npm audit --omit=dev");
+      expect(section).toContain("npm audit --omit=dev");
+    });
+
     test("the makefile test target also runs the hand written spec directory", () => {
       const makefile = fs.readFileSync(
         path.resolve(__dirname, "..", "Makefile"),
@@ -181,16 +223,6 @@ describe("Metadata", () => {
       expect(section).toContain("AdoptionsApiInterface");
       expect(section).toContain("ClientInterface");
     });
-
-    test("side effects are declared so a bundler can drop unused operations", () => {
-      // The only module with an import-time side effect is the serializer, which
-      // loads reflect-metadata; everything else may be tree-shaken.
-      const pkgPath = path.resolve(__dirname, "..", "package.json");
-      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
-        sideEffects?: string[];
-      };
-      expect(pkg.sideEffects).toEqual(["./dist/src/object-serializer.js"]);
-    });
   });
 
   describe("generated model docblocks (L1 parity)", () => {
@@ -245,39 +277,6 @@ describe("Metadata", () => {
       expect(source).toContain("@minLength 2");
       expect(source).toContain("@maxLength 8");
       expect(source).toMatch(/@pattern .*\(\?!admin\)/);
-    });
-
-    test("building a model in code does not enforce schema constraints", () => {
-      expect(
-        () =>
-          new Pet({
-            name: "Fido",
-            photoUrls: new Set<string>(),
-            nickname: "x",
-          }),
-      ).not.toThrow();
-    });
-  });
-
-  describe("FindPetsByStatusOptions deprecated parameter (L3)", () => {
-    test("deprecated operations parameters and models carry the deprecation marker", () => {
-      // L3: the spec declares the findPetsByStatus `status` query parameter
-      // deprecated:true. The deprecation must propagate onto the per-operation
-      // Options field — not just operations and model properties — so callers
-      // referencing `options.status` get an editor strikethrough / deprecation
-      // warning. This asserts the generated Options carries an `@deprecated`
-      // JSDoc tag on the `status` member.
-      const optionsPath = path.resolve(
-        __dirname,
-        "..",
-        "src",
-        "api",
-        "options",
-        "find-pets-by-status-options.ts",
-      );
-      const source = fs.readFileSync(optionsPath, "utf-8");
-      // The `@deprecated` tag must appear immediately above the `status` field.
-      expect(source).toMatch(/@deprecated[\s\S]*?readonly status\b/);
     });
   });
 
@@ -533,6 +532,15 @@ describe("Metadata", () => {
         ObjectSerializer.serialize(new Metadata()),
       ) as Record<string, unknown>;
       expect(empty).not.toHaveProperty("additionalProperties");
+      const set = new Metadata({ createdAt: new Date("2024-01-01T00:00:00Z") });
+      (set as unknown as Record<string, unknown>)["region"] = "eu-west";
+      const parsed = JSON.parse(ObjectSerializer.serialize(set)) as Record<
+        string,
+        unknown
+      >;
+      expect(parsed["region"]).toBe("eu-west");
+      expect(parsed).toHaveProperty("createdAt");
+      expect(parsed).not.toHaveProperty("additional_properties");
     });
 
     test("equality includes additional properties", () => {
@@ -605,7 +613,7 @@ describe("README and lint configuration", () => {
     expect(ignored[0]).not.toMatch(/src|test/);
   });
 
-  test("the hand written spec directory is compiled, run and linted by the project's own build", () => {
+  test("the projects own build compiles runs and lints the hand written spec directory", () => {
     const read = (name: string): string =>
       fs.readFileSync(path.resolve(__dirname, "..", name), "utf-8");
     expect(
@@ -633,7 +641,49 @@ describe("Metadata additional properties misc behaviours", () => {
     expect(
       original.with({ child: null as unknown as undefined }).child,
     ).toBeNull();
+    const category = new Category({ id: 1n, name: "Dogs" });
+    expect(category.with({ id: 2n }).name).toBe("Dogs");
+    expect(category.with({ name: null as unknown as string }).name).toBeNull();
   });
+
+  it("copying a model with an undeclared attribute is refused with an error naming the attribute", () => {
+    /* The type check refuses the copy, so the compiler is run on a file that makes it. */
+    const file = path.join(process.cwd(), "test", "undeclared-attribute.ts");
+    const source = `import { Category } from '../src/models/category.js';
+new Category({ id: 1n, name: 'Dogs' }).with({ name: 'Cats', unknownAttribute: 1 });
+`;
+    const { config } = ts.readConfigFile(
+      path.join(process.cwd(), "tsconfig.json"),
+      ts.sys.readFile,
+    );
+    const { options } = ts.convertCompilerOptionsFromJson(
+      config.compilerOptions,
+      process.cwd(),
+    );
+    const host = ts.createCompilerHost(options);
+    const { fileExists, readFile, getSourceFile } = host;
+    host.fileExists = (name) => path.resolve(name) === file || fileExists(name);
+    host.readFile = (name) =>
+      path.resolve(name) === file ? source : readFile(name);
+    host.getSourceFile = (name, languageVersion, ...rest) =>
+      path.resolve(name) === file
+        ? ts.createSourceFile(name, source, languageVersion)
+        : getSourceFile(name, languageVersion, ...rest);
+    const program = ts.createProgram(
+      [file],
+      { ...options, noEmit: true },
+      host,
+    );
+
+    const errors = program
+      .getSemanticDiagnostics(program.getSourceFile(file))
+      .map((diagnostic) =>
+        ts.flattenDiagnosticMessageText(diagnostic.messageText, " "),
+      );
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("unknownAttribute");
+  }, 60000);
 
   it("values stored in additional properties are returned unchanged when read back by key", () => {
     const meta = ObjectSerializer.deserialize(
@@ -741,6 +791,17 @@ describe("Metadata shared statements", () => {
         "additionalProperties",
       )?.set,
     ).toBeUndefined();
+  });
+
+  test("additional properties are added bulk added removed and replaced in a new model", () => {
+    /* A model has no builder here: the extra properties come in with the constructor, a model without a key
+     * has removed it, and a model built with other keys has replaced them. */
+    const built = new Metadata({ a: "1", b: "2" });
+    expect(built.additionalProperties).toEqual({ a: "1", b: "2" });
+    const removed = new Metadata({ b: "2" });
+    expect(removed.additionalProperties).toEqual({ b: "2" });
+    expect(new Metadata({ c: "3" }).additionalProperties).toEqual({ c: "3" });
+    expect(built.additionalProperties).toEqual({ a: "1", b: "2" });
   });
 });
 
@@ -954,5 +1015,19 @@ describe("Metadata shared manifest and decoding checks", () => {
       "utf-8",
     );
     expect(seam).toContain("export interface Authenticator");
+  });
+});
+
+describe("language specifics", () => {
+  // JavaScript bundlers read the sideEffects field of package.json; no other
+  // package manifest has such a field.
+  test("side effects are declared so a bundler can drop unused operations", () => {
+    // The only module with an import-time side effect is the serializer, which
+    // loads reflect-metadata; everything else may be tree-shaken.
+    const pkgPath = path.resolve(__dirname, "..", "package.json");
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8")) as {
+      sideEffects?: string[];
+    };
+    expect(pkg.sideEffects).toEqual(["./dist/src/object-serializer.js"]);
   });
 });

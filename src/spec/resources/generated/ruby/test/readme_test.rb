@@ -121,35 +121,6 @@ describe 'README' do
     _(readme).must_include 'Every operation takes an optional Options object'
   end
 
-  it 'the readme documents the credential per security scheme' do
-    _(readme).must_include '### Credentials per security scheme'
-    _(readme).must_include '`pet_store_basic:`'
-    _(readme).must_include '`admin_basic:`'
-    _(readme).must_include '`archive_digest:`'
-    _(readme).must_include '`pet_store_bearer:`'
-    _(readme).must_include '`service_token:`'
-    _(readme).must_include '`api_key_header:`'
-    _(readme).must_include '`internal_api_key:`'
-    _(readme).must_include '`api_key_query:`'
-    _(readme).must_include '`session_cookie:`'
-    _(readme).must_include '`api_key:`'
-    _(readme).must_include '`machine_auth:`'
-    _(readme).must_include '`legacy_auth:`'
-    _(readme).must_include '`user_auth:`'
-    _(readme).must_include '`browser_auth:`'
-    _(readme).must_include '`device_auth:`'
-    _(readme).must_include '`adoption_auth:`'
-    _(readme).must_include '`pkce_auth:`'
-    _(readme).must_include '`adoption_client_auth:`'
-    _(readme).must_include '`sso_auth:`'
-    _(readme).must_include '`partner_auth:`'
-    _(readme).must_include 'there is no per-call override'
-    _(readme).must_include '### Closing the client'
-    _(readme).must_include 'A call already in flight finishes'
-    _(readme).must_include '### Cookie parameters'
-    _(readme).must_include 'RFC 6265 cookie-octet'
-  end
-
   it 'the README has a Testing your code section that names the interfaces and shows a fake' do
     start = readme.index("\n### Testing your code\n")
     _(start).wont_be_nil
@@ -244,6 +215,28 @@ describe 'README' do
     _(readme).must_include "\n### Cancellation\n"
   end
 
+  it 'the readme cancellation section documents the client wide cancel as well as the per call cancel' do
+    flat = readme.split("\n### Cancellation\n", 2).fetch(1).split("\n### ", 2).first.split.join(' ')
+    _(flat).must_include 'TransportOptions.builder.cancellation_token(token)'
+    _(flat).must_include 'cancels every call of the client'
+  end
+
+  it 'the readme cancellation section names what cancels a call and the error it throws' do
+    flat = readme.split("\n### Cancellation\n", 2).fetch(1).split("\n### ", 2).first.split.join(' ')
+    _(flat).must_include "Ruby's native mechanisms (`Timeout`, raising into or killing the thread) cancel a call."
+    _(flat).must_include '`Errors::CancelledException` ("The call was cancelled")'
+  end
+
+  it 'the cancellation section of the readme says how to cancel one call' do
+    section = readme.split("\n### Cancellation\n", 2).fetch(1).split("\n### ", 2).first.to_s
+    _(section.split.join(' ')).must_include "Ruby's native mechanisms (`Timeout`, raising into or killing the thread) cancel a call."
+  end
+
+  it 'the error handling example passes real arguments' do
+    _(readme).must_include 'rescue Petstore::Client::Errors::OAuth2ServerException => e'
+    _(readme).must_include 'code = e.code'
+  end
+
   it 'the README lint note names only the linters the config runs' do
     _(readme).must_include '`rubocop` is the formatter and the linter.'
     %w[standardrb reek brakeman].each { |tool| _(readme).wont_include tool }
@@ -282,9 +275,15 @@ describe 'README' do
     _(readme).must_include 'bundle add petstore_client'
   end
 
-  it 'the generated usage notes show error handling with real arguments' do
-    _(readme).must_include 'rescue Petstore::Client::Errors::OAuth2ServerException => e'
-    _(readme).must_include 'code = e.code'
+  it 'the readme says every operation takes an options object' do
+    _(readme).must_include 'Every operation takes an optional Options object'
+  end
+
+  it 'the dependency audit section of the readme agrees with the makefile' do
+    root = File.expand_path('..', File.dirname(__FILE__))
+    _(File.read(File.join(root, 'Makefile'))).must_match(/^audit:/)
+    _(readme).must_include "\n### Dependency audit\n"
+    _(readme).must_include 'make audit'
   end
 
   it 'the readme carries its sections in the shared order' do
@@ -323,6 +322,51 @@ describe 'README' do
     skills = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'SKILLS.md'))
     _(readme).must_include '### Credentials per security scheme'
     _(skills).must_include '### Credentials per security scheme'
+    _(readme).must_include '`pet_store_basic:`'
+    _(skills).must_include '`pet_store_basic:`'
+    _(readme).must_include '`admin_basic:`'
+    _(skills).must_include '`admin_basic:`'
+    _(readme).must_include '`archive_digest:`'
+    _(skills).must_include '`archive_digest:`'
+    _(readme).must_include '`pet_store_bearer:`'
+    _(skills).must_include '`pet_store_bearer:`'
+    _(readme).must_include '`service_token:`'
+    _(skills).must_include '`service_token:`'
+    _(readme).must_include '`api_key_header:`'
+    _(skills).must_include '`api_key_header:`'
+    _(readme).must_include '`internal_api_key:`'
+    _(skills).must_include '`internal_api_key:`'
+    _(readme).must_include '`api_key_query:`'
+    _(skills).must_include '`api_key_query:`'
+    _(readme).must_include '`session_cookie:`'
+    _(skills).must_include '`session_cookie:`'
+    _(readme).must_include '`api_key:`'
+    _(skills).must_include '`api_key:`'
+    _(readme).must_include '`machine_auth:`'
+    _(skills).must_include '`machine_auth:`'
+    _(readme).must_include '`legacy_auth:`'
+    _(skills).must_include '`legacy_auth:`'
+    _(readme).must_include '`user_auth:`'
+    _(skills).must_include '`user_auth:`'
+    _(readme).must_include '`browser_auth:`'
+    _(skills).must_include '`browser_auth:`'
+    _(readme).must_include '`device_auth:`'
+    _(skills).must_include '`device_auth:`'
+    _(readme).must_include '`adoption_auth:`'
+    _(skills).must_include '`adoption_auth:`'
+    _(readme).must_include '`pkce_auth:`'
+    _(skills).must_include '`pkce_auth:`'
+    _(readme).must_include '`adoption_client_auth:`'
+    _(skills).must_include '`adoption_client_auth:`'
+    _(readme).must_include '`sso_auth:`'
+    _(skills).must_include '`sso_auth:`'
+    _(readme).must_include '`partner_auth:`'
+    _(skills).must_include '`partner_auth:`'
+    _(readme).must_include 'there is no per-call override'
+    _(readme).must_include '### Closing the client'
+    _(readme).must_include 'A call already in flight finishes'
+    _(readme).must_include '### Cookie parameters'
+    _(readme).must_include 'RFC 6265 cookie-octet'
   end
 
   it 'the readme and the skills guide use the manifest package name' do
@@ -339,10 +383,24 @@ describe 'README' do
     _(skills).must_include 'closing it twice does nothing more'
   end
 
-  it 'the readme documents the behaviours that most surprise callers' do
+  it 'the readme has sections for optional and nullable, unknown enum values, response headers and streaming' do
     _(readme).must_include '### Automatic retries'
     _(readme).must_include '### Expired tokens'
     _(readme).must_include '### Cancellation'
+    _(readme).must_include '### Optional and nullable'
+    _(readme).must_include '### Unknown enum values'
+    _(readme).must_include '### Response headers'
+    _(readme).must_include '### Streaming'
+  end
+
+  it 'the readme caveats section covers decimal precision and optional and nullable' do
+    _(readme).must_include "\n## Caveats\n"
+    _(readme).must_include '### Decimal precision'
+    _(readme).must_include '### Optional and nullable'
+  end
+
+  it 'the readme names the authors' do
+    _(readme).must_include '- **Contact:** '
   end
 
   it 'the readme names the versioning policy the package follows' do

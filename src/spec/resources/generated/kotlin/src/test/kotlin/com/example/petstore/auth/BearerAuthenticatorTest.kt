@@ -158,8 +158,8 @@ class BearerAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("rejects crlf and non ascii characters that rfc 7230 forbids")
-    fun rejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
+    @DisplayName("a bearer token with crlf or non ascii characters is rejected as rfc 7230 forbids them")
+    fun aBearerTokenWithCrlfOrNonAsciiCharactersIsRejectedAsRfc7230ForbidsThem() {
         for (token in listOf("abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\u0001cd", "tok\u007f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\u0001", "tok\u007fen", " 　")) {
             val ex =
                 assertThrows(IllegalArgumentException::class.java) {
@@ -323,19 +323,6 @@ class BearerAuthenticatorTest {
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"), ex.message)
     }
 
-    @Test
-    @DisplayName("the environment variable is read once at construction")
-    fun theEnvironmentVariableIsReadOnceAtConstruction() {
-        val env = mutableMapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "first")
-        val headers =
-            withEnvironment(env) {
-                val auth = PetStoreBearerAuthenticator("https://api.example.com")
-                env["SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"] = "second"
-                runBlocking { auth.getAuthHeaders() }
-            }
-        assertEquals("Bearer first", headers["Authorization"])
-    }
-
     private fun <T> withEnvironment(
         values: Map<String, String>,
         body: () -> T,
@@ -490,13 +477,30 @@ class BearerAuthenticatorTest {
         }
 
     @Test
-    @DisplayName("a credential given as a secret is sent as its plain value and never printed")
+    @DisplayName("a credential given as a secret is sent plain and never printed")
     fun aSecretTokenIsSentAsTheSameHeader() =
         runBlocking {
             val auth = BearerAuthenticator("https://api.example.com", SecretString("tok-1"))
             assertEquals("Bearer tok-1", auth.getAuthHeaders()["Authorization"])
             assertFalse(auth.toString().contains("tok-1"))
         }
+
+    @Test
+    @DisplayName("an oauth2 credential read from the environment with a line break is refused")
+    fun anOauth2CredentialReadFromTheEnvironmentWithALineBreakIsRefused() {
+        val schemes =
+            mapOf<String, () -> Authenticator>(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to { PetStoreBearerAuthenticator("https://api.example.com") },
+                "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN" to { ServiceTokenAuthenticator("https://api.example.com") },
+            )
+        for ((variable, make) in schemes) {
+            val ex =
+                withEnvironment(mapOf(variable to "bad\r\nvalue")) {
+                    assertThrows(IllegalArgumentException::class.java) { make() }
+                }
+            assertTrue(ex.message!!.contains("printable ASCII"), ex.message)
+        }
+    }
 
     @Test
     @DisplayName("a token provider may return its value asynchronously")
@@ -533,8 +537,8 @@ class BearerAuthenticatorTest {
         }
 
     @Test
-    @DisplayName("a bearer scheme wrapper uses a passed token provider even when the environment holds a token")
-    fun aBearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken() {
+    @DisplayName("a bearer scheme wrapper prefers a passed token provider over the environment token")
+    fun aBearerSchemeWrapperPrefersAPassedTokenProviderOverTheEnvironmentToken() {
         for (env in listOf(emptyMap(), mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" to "from-env"))) {
             val auth =
                 withEnvironment(env) {

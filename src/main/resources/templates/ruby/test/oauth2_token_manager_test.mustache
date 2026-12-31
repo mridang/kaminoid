@@ -185,6 +185,20 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(error.message).must_equal 'The token manager has been stopped.'
   end
 
+  it 'an oversized lifetime is clamped rather than overflowing' do
+    client = FakeTokenClient.new([
+      { status: 200, body: '{"access_token":"tok_one","expires_in":99999999999999999}' }
+    ])
+    manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    params = { 'grant_type' => 'client_credentials' }
+
+    2.times do
+      _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'tok_one'
+    end
+    _(client.call_count).must_equal 1
+  end
+
   it 'a token whose lifetime is not a finite number is not cached so the next call fetches one' do
     client = FakeTokenClient.new([
       { status: 200, body: '{"access_token":"tok_one","expires_in":1e999}' },
@@ -340,6 +354,28 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(served).must_equal %w[tok1 tok1 tok2 tok2]
   end
 
+  it 'dropping a refused token never holds up other calls during a token request' do
+    client = PausedTokenClient.new
+    manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    url = 'https://auth.example.com/token'
+    grant = { 'grant_type' => 'client_credentials' }
+
+    first = Thread.new { manager.get_access_token(url, grant) }
+    client.entered.pop
+    client.answers << '{"access_token":"t1","expires_in":0}'
+    _(first.value).must_equal 't1'
+
+    running = Thread.new { manager.get_access_token(url, grant) }
+    client.entered.pop
+    manager.invalidate_refused_token('t1')
+
+    _(running.join(0.05)).must_be_nil
+    client.answers << '{"access_token":"late"}'
+    _(running.value).must_equal 'late'
+    _(client.entered.size).must_equal 0
+  end
+
   it 'an invalidate during a refresh keeps the new token with its expiry' do
     clock = FakeClock.new(1000.0)
     client = FakeTokenClient.new([
@@ -422,7 +458,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
   end
 
 
-  it 'a 2xx token response that is not a JSON object is refused and its body is not echoed' do
+  it 'a 2xx token response not holding a json object is refused without echoing it' do
     client = FakeTokenClient.new([{ status: 200, body: '["access_token"]' }])
     manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
@@ -476,7 +512,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(seen['content-type']).must_equal 'application/x-www-form-urlencoded'
   end
 
-  it 'a token request body encodes non ascii form values in the utf character set' do
+  it 'a token request body encodes non ascii form values in the utf 8 character set' do
     seen = nil
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.post('/token') do |env|
@@ -690,7 +726,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(client.call_count).must_equal 1
   end
 
-  it 'an expires in value is honoured only as a decimal number otherwise the token is stale' do
+  it 'expires in is honoured only as a decimal otherwise the token is stale' do
     ['0x1000', '1e4', '1_000_000', '3600d', '-5'].each do |raw|
       client = FakeTokenClient.new([
         { status: 200, body: { 'access_token' => 'first', 'expires_in' => raw } },
@@ -768,6 +804,9 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(first).must_equal 'neg1'
     _(second).must_equal 'neg2'
     _(client.call_count).must_equal 2
+    _(manager.send(:lifetime_seconds, -30)).must_equal 0
+    _(manager.send(:lifetime_seconds, '-5')).must_equal 0
+    _(manager.send(:lifetime_seconds, '12.')).must_equal 0
   end
 
   it 'a failed token request raises an error' do
@@ -1091,7 +1130,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(client.bodies).must_equal ['grant_type=refresh_token&refresh_token=saved-refresh']
   end
 
-  it 'an error of the token listener fails the call and keeps the token and the original grant is not run again' do
+  it 'a token listener error fails the call and the obtained token is kept' do
     client = FakeTokenClient.new([{ status: 200, body: { 'access_token' => 'tok2', 'expires_in' => 3600 } }])
     manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
@@ -1106,7 +1145,11 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(err).must_be_same_as failure
     _(manager.get_access_token('https://auth.example.com/token', grant)).must_equal 'tok2'
     _(client.call_count).must_equal 1
+  end
 
+  it 'a call that joined a token request gets its token when the listener fails' do
+    failure = {{moduleName}}::Errors::OAuth2TokenException.new('the disk is full')
+    grant = { 'grant_type' => 'client_credentials' }
     # A call that joined the request uses the token: the error belongs to the call that sent it.
     slow = SlowCountingTokenClient.new({ 'access_token' => 'tok1', 'expires_in' => 3600 })
     shared = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
@@ -1258,7 +1301,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(manager.refresh_token).must_equal 'ref'
   end
 
-  it 'a call that waited for a failed exchange is not failed by it' do
+  it 'a call that waited for a failed exchange is served the kept session' do
     client = PausedTokenClient.new
     manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
@@ -1278,6 +1321,52 @@ describe {{moduleName}}::Auth::OAuth::OAuth2TokenManager do
     _(login.value).must_be_kind_of {{moduleName}}::Errors::OAuth2TokenException
     _(waiter.value).must_equal 'kept'
     _(client.entered.size).must_equal 0
+  end
+
+  it 'a call that waited for a failed exchange with no session fetches its own token' do
+    client = PausedTokenClient.new
+    manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    url = 'https://auth.example.com/token'
+
+    login = Thread.new do
+      manager.exchange(url, { 'grant_type' => 'authorization_code', 'code' => 'bad' })
+    rescue StandardError => e
+      e
+    end
+    client.entered.pop
+    waiter = Thread.new { manager.get_access_token(url, { 'grant_type' => 'client_credentials' }) }
+    sleep(0.05)
+
+    client.answers << 'not json'
+    _(login.value).must_be_kind_of {{moduleName}}::Errors::OAuth2TokenException
+    _(client.entered.pop).must_include 'client_credentials'
+    client.answers << '{"access_token":"fetched"}'
+    _(waiter.value).must_equal 'fetched'
+  end
+
+  it 'a call waiting for a token request leaves when its own cancellation fires' do
+    client = PausedTokenClient.new
+    manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    url = 'https://auth.example.com/token'
+    grant = { 'grant_type' => 'client_credentials' }
+    cancelled = Class.new(StandardError)
+
+    running = Thread.new { manager.get_access_token(url, grant) }
+    client.entered.pop
+    waiting = Thread.new do
+      manager.get_access_token(url, grant)
+    rescue StandardError => e
+      e
+    end
+    sleep(0.05)
+    waiting.raise(cancelled.new('cancelled'))
+    _(waiting.value).must_be_instance_of cancelled
+    _(client.entered.size).must_equal 0
+
+    client.answers << '{"access_token":"late","expires_in":3600}'
+    _(running.value).must_equal 'late'
   end
 
   it 'a call waits as long as the token request in flight takes' do
@@ -1413,7 +1502,18 @@ describe {{moduleName}}::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator do
     _(first.pretty_inspect).wont_include 'dev_code'
   end
 
-  it 'a negative or malformed lifetime of a device response is read as zero' do
+  it 'a negative or malformed device interval is five seconds and such a lifetime is zero' do
+    [-1, -0.5, '-1', '3600.', '.5', 'soon'].each do |sent|
+      auth, = device_authenticator(FakeTokenClient.new([
+        { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } }
+      ]))
+
+      answer = auth.request_device_authorization
+
+      _(answer.interval).must_equal 5
+      _(answer.expires_in).must_equal 0
+    end
+
     body = { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v' }
     [-1, -0.5, '-3', '3.', '.5', 'soon'].each do |sent|
       auth, = device_authenticator(FakeTokenClient.new([
@@ -1433,20 +1533,7 @@ describe {{moduleName}}::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator do
     _(pauses).must_equal [2]
   end
 
-  it 'a negative or malformed device interval is five seconds and such a lifetime is zero' do
-    [-1, -0.5, '-1', '3600.', '.5', 'soon'].each do |sent|
-      auth, = device_authenticator(FakeTokenClient.new([
-        { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } }
-      ]))
-
-      answer = auth.request_device_authorization
-
-      _(answer.interval).must_equal 5
-      _(answer.expires_in).must_equal 0
-    end
-  end
-
-  it 'cancelling the token of a poll ends its wait with the cancelled error before another request' do
+  it 'cancelling a device poll ends the wait with the cancelled error' do
     token = {{moduleName}}::CancellationToken.new
     client = FakeTokenClient.new([
       { status: 400, body: { 'error' => 'authorization_pending' } },
@@ -1621,13 +1708,6 @@ describe {{moduleName}}::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator do
     _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'mixed'
   end
 
-
-  it 'a negative token lifetime is read as zero' do
-    manager = {{moduleName}}::Auth::OAuth::OAuth2TokenManager.new
-    _(manager.send(:lifetime_seconds, -30)).must_equal 0
-    _(manager.send(:lifetime_seconds, '-5')).must_equal 0
-    _(manager.send(:lifetime_seconds, '12.')).must_equal 0
-  end
 
 end
 {{/rubyDeviceBlocks}}

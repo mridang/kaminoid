@@ -104,6 +104,150 @@ async fn a_client_built_with_a_token_provider_asks_it_for_the_token() {
 }
 
 #[tokio::test]
+async fn a_scheme_slot_sends_whatever_authenticator_the_client_holds_for_it() {
+    use petstore::auth::{BasicAuthenticator, BearerAuthenticator};
+    let (server, _) = answering_server(
+        200,
+        "application/json",
+        r#"{"id":1,"name":"x","photoUrls":[]}"#,
+    );
+    let host = server.url("");
+    let credentials = petstore::Credentials::new()
+        .with_pet_store_bearer(BearerAuthenticator::new(&host, "b-token").expect("a valid token"))
+        .with_api_key_header(BasicAuthenticator::new(&host, "u", "p").expect("valid credentials"));
+    let client = Client::with_credentials(&host, credentials, None);
+
+    let pet = petstore::models::Pet::new("x".to_string(), std::collections::HashSet::new());
+    client
+        .pet
+        .add_pet(pet, None)
+        .await
+        .expect("the call succeeds");
+
+    let heads = server.heads();
+    assert_eq!(1, heads.len());
+    assert!(
+        heads[0]
+            .to_lowercase()
+            .contains("\r\nauthorization: basic dtpw\r\n"),
+        "{}",
+        heads[0]
+    );
+}
+
+#[tokio::test]
+async fn each_operation_sends_only_the_credential_of_the_scheme_it_names() {
+    let (server, _) = answering_server(
+        200,
+        "application/json",
+        r#"{"id":1,"name":"SchemeDog","photoUrls":[]}"#,
+    );
+    let host = server.url("");
+    let credentials = petstore::Credentials::new()
+        .with_pet_store_bearer(
+            BearerAuthenticator::new(&host, "scheme-token").expect("a valid token"),
+        )
+        .with_api_key_header(
+            petstore::auth::ApiKeyHeaderAuthenticator::new(&host, Some("key-1"))
+                .expect("a valid key"),
+        );
+    let client = Client::with_credentials(&host, credentials, None);
+
+    let urls = std::collections::HashSet::from(["http://example.com/p.jpg".to_string()]);
+    let pet = petstore::models::Pet::new("SchemeDog".to_string(), urls).with_id(1);
+    client
+        .pet
+        .add_pet(pet, None)
+        .await
+        .expect("the call succeeds");
+
+    let heads = server.heads();
+    assert_eq!(1, heads.len());
+    let head = heads[0].to_lowercase();
+    assert!(head.contains("\r\nx-api-key: key-1\r\n"), "{head}");
+    assert!(!head.contains("\r\nauthorization:"), "{head}");
+}
+
+/* get_audit_trail needs a bearer token and an API key together. */
+#[tokio::test]
+async fn a_client_constructor_takes_the_credential_of_each_scheme() {
+    let (server, _) = answering_server(500, "application/json", "{}");
+    let host = server.url("");
+    let credentials = petstore::Credentials::new()
+        .with_pet_store_bearer(
+            petstore::auth::PetStoreBearerAuthenticator::new(&host, Some("old"))
+                .expect("a valid token"),
+        )
+        .with_api_key_header(
+            petstore::auth::ApiKeyHeaderAuthenticator::new(&host, Some("k")).expect("a valid key"),
+        );
+    let transport = TransportOptionsBuilder::new()
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
+    let client = Client::with_credentials(&host, credentials, Some(transport));
+
+    let refused = client
+        .store
+        .get_audit_trail(None)
+        .await
+        .expect_err("the server answers 500");
+
+    assert!(
+        matches!(refused, petstore::Error::InternalServerErrorException(_)),
+        "got: {refused}"
+    );
+    let heads = server.heads();
+    assert_eq!(1, heads.len());
+    assert!(heads[0].starts_with("GET /store/audit "), "{}", heads[0]);
+    let head = heads[0].to_lowercase();
+    assert!(head.contains("\r\nauthorization: bearer old\r\n"), "{head}");
+    assert!(head.contains("\r\nx-api-key: k\r\n"), "{head}");
+}
+
+/// Whether the compiler takes a `T` where a client takes its token, or its token provider.
+struct TokenArgument<T>(std::marker::PhantomData<T>);
+
+trait RefusedToken {
+    const IS_TOKEN: bool = false;
+    const IS_PROVIDER: bool = false;
+}
+
+impl<T> RefusedToken for TokenArgument<T> {}
+
+impl TokenArgument<&'static str> {
+    const IS_TOKEN: bool = true;
+}
+
+impl TokenArgument<TokenProvider> {
+    const IS_PROVIDER: bool = true;
+}
+
+/// One constructor takes a token and another takes a provider, so no call can pass both.
+#[test]
+fn passing_both_a_token_and_a_token_provider_is_rejected_with_an_error() {
+    type Options = Option<petstore::TransportOptions>;
+    let _: fn(Option<&str>, Option<&str>, Options) -> Result<Client, ConfigurationException> =
+        Client::with_token;
+    let _: fn(Option<&str>, TokenProvider, Options) -> Result<Client, ConfigurationException> =
+        Client::with_token_provider;
+
+    assert_eq!(
+        [(true, false), (false, true)],
+        [
+            (
+                TokenArgument::<&'static str>::IS_TOKEN,
+                TokenArgument::<&'static str>::IS_PROVIDER
+            ),
+            (
+                TokenArgument::<TokenProvider>::IS_TOKEN,
+                TokenArgument::<TokenProvider>::IS_PROVIDER
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn a_token_provider_is_called_for_every_request_and_wins_over_the_environment_token() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(204, &[]);
@@ -173,6 +317,30 @@ fn the_api_key_authenticator_in_query_mode_accepts_non_ascii_characters() {
     assert_eq!(auth.query_params().get("api_key"), Some(&"kéy".to_string()));
 }
 
+/* The key of a query credential joins the path's own query with an ampersand, never a second question mark. */
+#[tokio::test]
+async fn the_api_key_is_joined_with_an_ampersand_when_the_path_has_a_query() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(200, &["Content-Length: 0"]);
+    });
+    let authenticator =
+        ApiKeyAuthenticator::new(&server.url(""), "api_key", "secret", ApiKeyLocation::Query)
+            .unwrap();
+    let client = Client::new(Box::new(authenticator), None);
+
+    client
+        .request("GET", "/items?page=2", None, None, None, None)
+        .await
+        .expect("the call succeeds");
+
+    let heads = server.heads();
+    let request_line = heads.first().expect("the request reached the server");
+    assert!(
+        request_line.starts_with("GET /items?page=2&api_key=secret "),
+        "unexpected request: {request_line}"
+    );
+}
+
 #[test]
 fn the_client_exposes_every_api_group() {
     let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
@@ -235,6 +403,35 @@ fn a_client_reports_itself_as_closed_only_after_close_has_been_called_on_it() {
     assert!(!client.is_closed());
     client.close();
     assert!(client.is_closed());
+}
+
+#[tokio::test]
+async fn closing_a_client_releases_its_transport_at_once() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(204, &[]);
+        conn.watch_for_close();
+    });
+    let authenticator =
+        BearerAuthenticator::new(&server.url(""), "test-token").expect("a valid token");
+    let client = Client::new(Box::new(authenticator), None);
+    client
+        .store
+        .delete_order(1, None)
+        .await
+        .expect("the first call");
+
+    client.close();
+
+    assert!(
+        server.await_gone(5).await,
+        "the connection the transport kept is closed"
+    );
+    client
+        .store
+        .delete_order(1, None)
+        .await
+        .expect_err("a closed client sends nothing");
+    assert_eq!(1, server.hits());
 }
 
 /* F824 / S9: closing the facade never shuts down a caller-supplied transport. */
@@ -435,17 +632,6 @@ async fn closing_a_client_never_closes_a_transport_the_caller_supplied() {
         .expect("the supplied client still sends")
         .status();
     assert_eq!(status.as_u16(), 200);
-}
-
-/* One optional credential per security scheme, each setter named after the scheme:
- * a client built with the credential of the first scheme is constructed. */
-#[test]
-fn takes_one_optional_keyword_credential_per_security_scheme_named_after_it() {
-    let host = "/api/v3";
-    let credentials = petstore::Credentials::new()
-        .with_pet_store_basic(BearerAuthenticator::new(host, "test-token").unwrap());
-    let client = Client::with_credentials(host, credentials, None);
-    let _ = &client;
 }
 
 #[test]
@@ -7343,8 +7529,7 @@ async fn a_raw_body_on_a_call_with_no_request_body_is_the_whole_json_body_with_t
 }
 
 #[tokio::test]
-async fn a_raw_body_on_a_call_whose_request_body_is_not_a_json_object_is_refused_before_any_request_with_the_canonical_message(
-) {
+async fn a_raw_body_for_a_non_json_object_request_body_is_refused_before_sending() {
     let (server, _) = answering_server(200, "application/json", "{}");
     let client = client_of(&server);
     let extra = vec![("a".to_string(), json("1"))];
@@ -7668,8 +7853,41 @@ async fn the_request_method_sends_the_default_query_parameters_and_lets_its_own_
     );
 }
 
+/// One client of `host` from every factory, with the name of the factory.
+fn client_of_every_factory(host: &str) -> Vec<(&'static str, Client)> {
+    let bearer = || BearerAuthenticator::new(host, "test-token").expect("an authenticator");
+    let http_client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("an http client");
+    let provider: TokenProvider = std::sync::Arc::new(|| Ok("test-token".to_string()));
+    vec![
+        ("new", Client::new(Box::new(bearer()), None)),
+        (
+            "with_authenticator",
+            Client::with_authenticator(Box::new(bearer()), None),
+        ),
+        (
+            "with_http_client",
+            Client::with_http_client(Box::new(bearer()), http_client, None).expect("a client"),
+        ),
+        (
+            "with_token",
+            Client::with_token(Some(host), Some("test-token"), None).expect("a client"),
+        ),
+        (
+            "with_token_provider",
+            Client::with_token_provider(Some(host), provider, None).expect("a client"),
+        ),
+        (
+            "with_credentials",
+            Client::with_credentials(host, petstore::Credentials::new(), None),
+        ),
+    ]
+}
+
 #[tokio::test]
-async fn a_client_built_by_with_authenticator_reports_its_requests_to_the_call_hook_it_was_given() {
+async fn every_client_factory_passes_the_call_hook_on_to_the_client_it_builds() {
     use petstore::{CallHook, CallInfo, CallObserver};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -7686,42 +7904,94 @@ async fn a_client_built_by_with_authenticator_reports_its_requests_to_the_call_h
         }
     }
     let (server, _) = answering_server(200, "application/json", "{}");
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    let authenticator =
-        BearerAuthenticator::new(&server.url(""), "test-token").expect("an authenticator");
-    let client = Client::with_authenticator(Box::new(authenticator), None)
-        .with_call_hook(Arc::new(Counting(seen.clone())));
+    for (factory, client) in client_of_every_factory(&server.url("")) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let client = client.with_call_hook(Arc::new(Counting(seen.clone())));
 
-    client
-        .request("GET", "/things", None, None, None, None)
-        .await
-        .expect("a result");
+        client
+            .request("GET", "/things", None, None, None, None)
+            .await
+            .expect("a result");
 
-    assert_eq!(vec!["/things".to_string()], *seen.lock().unwrap());
+        assert_eq!(
+            vec!["/things".to_string()],
+            *seen.lock().unwrap(),
+            "{factory}"
+        );
+    }
 }
 
 #[tokio::test]
-async fn a_client_built_by_with_http_client_sends_the_default_query_parameters_on_every_request() {
+async fn every_named_client_factory_passes_the_default_query_parameters_on() {
     let (server, _) = answering_server(200, "application/json", "{}");
-    let authenticator =
-        BearerAuthenticator::new(&server.url(""), "test-token").expect("an authenticator");
+    for (factory, client) in client_of_every_factory(&server.url("")) {
+        let client =
+            client.with_default_query_params(vec![("tenant".to_string(), json("\"one\""))]);
+
+        client
+            .request("GET", "/x", None, None, None, None)
+            .await
+            .expect("a result");
+
+        let heads = server.heads();
+        let head = heads.last().expect("a request");
+        assert!(
+            head.starts_with("GET /x?tenant=one HTTP/1.1"),
+            "{factory}: {head}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_injected_transport_is_shared_by_every_api_group_of_a_client() {
+    let (server, _) = answering_server(200, "application/json", "{}");
+    let marked = reqwest::header::HeaderMap::from_iter([(
+        reqwest::header::HeaderName::from_static("x-injected"),
+        reqwest::header::HeaderValue::from_static("yes"),
+    )]);
     let http_client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
+        .default_headers(marked)
         .build()
         .expect("an http client");
-    let client = Client::with_http_client(Box::new(authenticator), http_client, None)
-        .expect("a client")
-        .with_default_query_params(vec![("tenant".to_string(), json("\"one\""))]);
+    let bearer = BearerAuthenticator::new(&server.url(""), "test-token").expect("an authenticator");
+    let client = Client::with_http_client(Box::new(bearer), http_client, None).expect("a client");
 
-    client
-        .request("GET", "/x", None, None, None, None)
-        .await
-        .expect("a result");
+    let _ = client.pet.get_pet_by_id(1, None, None).await;
+    let _ = client.store.delete_order(1, None).await;
 
+    let heads = server.heads();
+    assert_eq!(2, heads.len(), "{heads:?}");
+    for head in heads {
+        assert!(
+            head.to_ascii_lowercase().contains("x-injected: yes"),
+            "{head}"
+        );
+    }
+}
+
+/// The end of the scope drops the client, which closes the connection its transport kept open.
+#[tokio::test]
+async fn leaving_the_scoped_disposal_construct_closes_the_client_and_its_transport() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.write(b"HTTP/1.1 204 No Content\r\n\r\n");
+        conn.watch_for_close();
+    });
+    {
+        let client = client_of(&server);
+        client
+            .store
+            .delete_order(1, None)
+            .await
+            .expect("the call succeeds");
+        assert!(
+            !server.await_gone(1).await,
+            "the connection is kept while the client lives"
+        );
+    }
     assert!(
-        server.heads()[0].starts_with("GET /x?tenant=one HTTP/1.1"),
-        "{}",
-        server.heads()[0]
+        server.await_gone(5).await,
+        "dropping the client closes its connection"
     );
 }
 
@@ -7900,6 +8170,10 @@ async fn the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_que
         )
         .await
         .expect("the relative call");
+    client
+        .request("GET", "/search", Some(query.as_slice()), None, None, None)
+        .await
+        .expect("the relative call without a query of its own");
 
     assert!(
         other.heads()[0].starts_with("GET /abs?x=1&b=2 HTTP/1.1"),
@@ -7911,7 +8185,12 @@ async fn the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_que
         "{}",
         base.heads()[0]
     );
-    assert_eq!(1, base.hits());
+    assert!(
+        base.heads()[1].starts_with("GET /search?b=2 HTTP/1.1"),
+        "{}",
+        base.heads()[1]
+    );
+    assert_eq!(2, base.hits());
 }
 
 #[tokio::test]

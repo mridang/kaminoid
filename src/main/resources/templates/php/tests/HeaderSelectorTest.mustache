@@ -26,7 +26,7 @@ test('JSON media types are recognised and other media types are not', function (
     expect($this->headerSelector->isJsonMime('application/hal+json'))->toBeTrue();
 });
 
-test('returns true for APPLICATION JSON in any case', function (): void {
+test('application json in any letter case is recognised as a json media type', function (): void {
     expect($this->headerSelector->isJsonMime('APPLICATION/JSON'))->toBeTrue();
 });
 

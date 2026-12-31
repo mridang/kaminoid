@@ -282,6 +282,13 @@ public class TransportOptionsTest
             ex.Message,
             StringComparison.Ordinal
         );
+
+        var zero = Assert.Throws<ArgumentException>(() => TransportOptions.Builder().Timeout(0));
+        Assert.StartsWith(
+            "Invalid timeout: must be a positive number of milliseconds (got 0)",
+            zero.Message,
+            StringComparison.Ordinal
+        );
     }
 
     [Theory(DisplayName = "a proxy URL error never carries the user info")]
@@ -298,6 +305,27 @@ public class TransportOptionsTest
         Assert.Contains("***@", ex.Message, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "a proxy url error drops the query string and the fragment")]
+    public void AProxyUrlErrorDropsTheQueryStringAndTheFragment()
+    {
+        var ex = Assert.Throws<ArgumentException>(() =>
+            TransportOptions
+                .Builder()
+                .Proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part")
+                .Build()
+        );
+
+        Assert.Contains(
+            "socks5://***@proxy.example.com:1080/relay",
+            ex.Message,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("/relay?", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("token=query-value", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("#part", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("s3cret", ex.Message, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "a proxy URL is rejected with the canonical message")]
     public void AProxyURLIsRejectedWithTheCanonicalMessage()
     {
@@ -305,17 +333,6 @@ public class TransportOptionsTest
             TransportOptions.Builder().Proxy("not a valid url").Build()
         );
         Assert.StartsWith("Invalid proxy URL", ex.Message, StringComparison.Ordinal);
-    }
-
-    [Fact(DisplayName = "a zero timeout is rejected with the canonical message")]
-    public void AZeroTimeoutIsRejectedWithTheCanonicalMessage()
-    {
-        var ex = Assert.Throws<ArgumentException>(() => TransportOptions.Builder().Timeout(0));
-        Assert.StartsWith(
-            "Invalid timeout: must be a positive number of milliseconds (got 0)",
-            ex.Message,
-            StringComparison.Ordinal
-        );
     }
 
     [Fact(DisplayName = "a negative max Redirects is rejected at configuration")]
@@ -352,6 +369,17 @@ public class TransportOptionsTest
         Assert.Throws<ArgumentException>(() =>
             TransportOptions.Builder().Proxy("socks5://proxy:1080").Build()
         );
+    }
+
+    [Fact(DisplayName = "the first invalid transport option is the one reported")]
+    public void TheFirstInvalidTransportOptionIsTheOneReported()
+    {
+        // The setter refuses the first bad value, so the second one is never reached.
+        var refused = Assert.Throws<ArgumentException>(() =>
+            TransportOptions.Builder().Timeout(0).MaxRetries(-1)
+        );
+        Assert.Contains("Invalid timeout", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("(got 0)", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "an invalid proxy URL is rejected at build not in the setter")]
@@ -542,19 +570,6 @@ public class TransportOptionsTest
         var opts = TransportOptions.Builder().HttpClient(client).Build();
         Assert.Same(client, opts.HttpClient);
         Assert.Null(opts.HttpMessageHandler);
-    }
-
-    [Fact(
-        DisplayName = "supplying both a caller HTTP client and a caller transport is refused at construction"
-    )]
-    public void SupplyingBothACallerHTTPClientAndACallerTransportIsRefusedAtConstruction()
-    {
-        using var client = new HttpClient();
-        using var handler = new HttpClientHandler();
-        var ex = Assert.Throws<ArgumentException>(() =>
-            TransportOptions.Builder().HttpClient(client).HttpMessageHandler(handler).Build()
-        );
-        Assert.Contains("not both", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a supplied HTTP client conflicts with sdk proxy and tls settings")]
@@ -890,5 +905,17 @@ public class TransportOptionsTest
             Assert.DoesNotContain("cancellation", text, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("Timeout", text, StringComparison.Ordinal);
         }
+    }
+
+    [Fact(DisplayName = "the expiry clock never goes backwards between two reads")]
+    public void TheExpiryClockNeverGoesBackwardsBetweenTwoReads()
+    {
+        System.TimeProvider clock = TransportOptions.Builder().Build().TimeProvider;
+        long first = clock.GetTimestamp();
+        long second = clock.GetTimestamp();
+        Assert.True(
+            second >= first,
+            $"the monotonic reading went backwards from {first} to {second}"
+        );
     }
 }

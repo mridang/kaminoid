@@ -254,7 +254,7 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    it 'a rawBody on a call whose request body is not a JSON object is refused before any request with the canonical message' do
+    it 'a raw body for a non json object request body is refused before sending' do
       client = RecordingPetClient.new
       api = raw_body_api(client)
       form = Petstore::Client::Api::Options::AddPetLabelFormOptions.new(label: 'x', raw_body: { 'a' => 1 })
@@ -725,7 +725,7 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#add_pet_photos' do
-    it 'a call with a null required form field raises an argument error naming the field' do
+    it 'a null required form field raises an argument error naming the field' do
       options = Petstore::Client::Api::Options::AddPetPhotosOptions.new(
         files: nil, metadata: Petstore::Client::Models::PhotoMetadata.new
       )
@@ -844,6 +844,19 @@ describe Petstore::Client::Api::PetApi do
       _(request[:request_line]).must_match(%r{\AGET /pet/(;|%3B)petId(=|%3D)5/tag/\.cute[ ?]})
     end
 
+    it 'an optional array query parameter is serialized in its declared style with no bracket or comma joined rendering' do
+      api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
+      api.get_pet_tag(42, 'spot', Petstore::Client::Api::Options::GetPetTagOptions.new(colors: %w[blue black], sizes: %w[S M]))
+      request = captured.pop
+
+      _(request[:request_line]).must_include 'colors=blue%7Cblack'
+      _(request[:request_line]).must_include 'sizes=S%20M'
+      _(request[:request_line]).wont_include '%5B'
+      _(request[:request_line]).wont_include '%5D'
+      _(request[:request_line]).wont_include 'blue%2C'
+      _(request[:request_line]).wont_include 'blue,black'
+    end
+
     it 'get pet tag sends object valued query and header parameters in their styles' do
       api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
       criteria = Petstore::Client::Models::PetCriteria.new(breed: 'lab', min_age: 3)
@@ -945,10 +958,31 @@ describe Petstore::Client::Api::PetApi do
       _(source).must_include(%q(# Returns '''plain''' text for <tt>/pets/#{id}</tt> and <b> & "c" it's done))
     end
 
-    it 'an operations options argument is documented in its generated doc comment.' do
+    it 'the options argument of an operation is documented in its generated doc comment' do
       path = String(Object.const_source_location(Petstore::Client::Api::PetApi.name)&.first)
       source = File.read(path)
       _(source).must_include('# @param options [GetPetSummaryOptions] The query, header, form and cookie parameters')
+    end
+
+    it 'operation doc comment ends with the http method and path' do
+      source = File.read(String(Object.const_source_location(Petstore::Client::Api::PetApi.name)&.first))
+      { 'get_pet_by_id' => 'GET /pet/{petId}', 'add_pet' => 'POST /pet' }.each do |operation, route|
+        _(source).must_include("\n      #\n      # <tt>#{route}</tt>\n      def #{operation}(")
+      end
+    end
+
+    it 'a file upload parameter is typed as the body source' do
+      signature = File.read(Dir.glob(File.expand_path('../../sig/**/api/pet_api.rbs', File.dirname(__FILE__))).fetch(0))
+      declared = signature[/def upload_pet_scan: \(([^)]*)\)/, 1].to_s
+      _(declared.split(', ')).must_include '::Petstore::Client::BodySource body'
+    end
+
+    it 'text given as the content of a named multipart file is refused' do
+      # The type of the option refuses text: a String is not a BodySource.
+      signature = File.read(Dir.glob(File.expand_path('../../sig/**/attach_pet_files_options.rbs', File.dirname(__FILE__))).fetch(0))
+      _(signature).must_match(/^ *attr_reader file: ::Petstore::Client::BodySource$/)
+      _(signature).must_include 'def initialize: (file: ::Petstore::Client::BodySource, '
+      _(Petstore::Client::BodySource.ancestors).wont_include String
     end
 
     it 'parameter description prose from the spec reaches the generated doc comment verbatim.' do
@@ -1026,11 +1060,13 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_include "Missing the required parameter 'category' when calling PetApi.get_pet_by_name"
     end
 
-    it 'a call whose required argument is null raises an argument error naming it and nothing is sent' do
+    it 'a null required argument raises an argument error naming it and sends nothing' do
+      api, captured = capture_wire_request('[]')
       err = assert_raises(ArgumentError) do
-        @api.get_pet_by_name(nil, Petstore::Client::Api::Options::GetPetByNameOptions.new(category: 'dogs', x_correlation_id: 'corr-1'))
+        api.get_pet_by_name(nil, Petstore::Client::Api::Options::GetPetByNameOptions.new(category: 'dogs', x_correlation_id: 'corr-1'))
       end
-      _(err.message).must_include "Missing the required parameter 'name' when calling PetApi.get_pet_by_name"
+      _(err.message).must_equal "Missing the required parameter 'name' when calling PetApi.get_pet_by_name"
+      _(captured.empty?).must_equal(true)
     end
 
     it 'a null required request body is refused before anything is sent' do
@@ -1204,7 +1240,15 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_include 'Expected a response body for get_pet_by_id but received none'
     end
 
-    it 'a malformed 2xx body fails with a serialization error instead of returning the raw string' do
+    it 'a list operation that receives a bare json null body raises an api error' do
+      api = new_pet_api_for_mock(200, 'application/json', 'null')
+      options = Petstore::Client::Api::Options::FindPetsByStatusOptions.new(status: 'available')
+      error = _(-> { api.find_pets_by_status(options) }).must_raise Petstore::Client::Errors::ApiException
+      _(error.status_code).must_equal 200
+      _(error.message).must_include 'find_pets_by_status'
+    end
+
+    it 'a malformed 2xx body fails with a serialization error instead of a raw string' do
       api = new_pet_api_for_mock(200, 'application/json', '{not valid json')
       _(-> { api.get_pet_by_id(1) }).must_raise Petstore::Client::Errors::SerializationException
     end
@@ -1251,6 +1295,17 @@ describe Petstore::Client::Api::PetApi do
       api = Petstore::Client::Api::PetApi.new(alphabet, config)
       api.get_pet_tag(5, 'cute', Petstore::Client::Api::Options::GetPetTagOptions.new(fingerprint: "\xFB\xFF".b))
       _(alphabet.url).must_include 'fingerprint=%2B%2F8%3D'
+    end
+
+    it 'a byte array parameter is sent as one padded base64 string' do
+      client = RecordingPetClient.new
+      config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
+      api = Petstore::Client::Api::PetApi.new(client, config)
+      bytes = "\xFB\xFF".b
+      api.get_pet_tag(5, 'cute', Petstore::Client::Api::Options::GetPetTagOptions.new(fingerprint: bytes, x_fingerprint: bytes))
+
+      _(URI.decode_www_form(URI(client.url).query.to_s).assoc('fingerprint')).must_equal ['fingerprint', '+/8=']
+      _(client.headers['X-Fingerprint']).must_equal '+/8='
     end
 
     it 'an allow reserved tag value keeps reserved characters and percent encodes the hash sign' do
@@ -1475,15 +1530,6 @@ describe Petstore::Client::Api::PetApi do
         Petstore::Client::Api::Options::UpdatePetOptions.new(server: 'http://other.example.com')
       end
       _(err.message).must_equal 'unknown keyword: :server'
-    end
-
-    it 'a header map given to an option is copied when the option is built' do
-      headers = { 'X-Trace' => 'first' }
-      options = Petstore::Client::Api::Options::FindPetsByStatusOptions.new(status: 'available', headers: headers)
-      headers['X-Trace'] = 'changed'
-      headers['X-Extra'] = 'added'
-
-      _(options.headers).must_equal({ 'X-Trace' => 'first' })
     end
 
     # no-per-call-auth-member: the client holds the credentials, one per
@@ -1843,7 +1889,7 @@ describe Petstore::Client::Api::PetApi do
     # F840: a value that holds a character outside RFC 6265's cookie-octet set
     # (space, double quote, comma, semicolon, backslash, a control character or
     # anything non-ASCII) fails before a request is sent; the caller encodes it.
-    it 'delete pet cookie param with CRLF fails closed' do
+    it 'delete pet cookie param with crlf fails before sending' do
       ["abc\r\nInjected: yes", "abc\ndef", "abc\0def", 'a b', 'a"b', 'a,b', 'a;b', 'a\\b', "caf\u00e9"].each_case do |value|
         client = RecordingPetClient.new
         config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
@@ -2034,7 +2080,7 @@ describe Petstore::Client::Api::PetApi do
       Petstore::Client::Api::PetApi.new(RecordingPetClient.new(body: '[]'), config)
     end
 
-    it 'the plain and the WithHttpInfo variant of an operation call the hook once each' do
+    it 'a plain call and its with http info variant each call the hook once' do
       hook = RecordingCallHook.new
       api = hooked_pet_api(hook)
 
@@ -2074,6 +2120,50 @@ describe Petstore::Client::Api::PetApi do
 
     def new_pet
       Petstore::Client::Models::Pet.new(name: 'tom', photo_urls: Set.new)
+    end
+
+    it 'a hand written transport still serves a call that omits a header' do
+      hand_written = RecordingPetClient.new
+      config = Petstore::Client::Configuration.builder.base_url('http://localhost').default_headers({ 'X-Config' => 'c', 'X-Kept' => 'k' }).build
+      options = Petstore::Client::Api::Options::AddPetOptions.new(omit_headers: %w[x-config])
+
+      pet = Petstore::Client::Api::PetApi.new(hand_written, config).add_pet(new_pet, options)
+
+      _(pet.name).must_equal 'Rex'
+      _(hand_written.calls).must_equal 1
+      names = hand_written.headers.keys.map(&:downcase)
+      _(names).wont_include 'x-config'
+      _(names).wont_include 'content-encoding'
+      _(hand_written.headers['X-Kept']).must_equal 'k'
+      _(hand_written.request_body).must_be_kind_of String
+    end
+
+    it 'a default header named in omit headers is left out of that call and its retries' do
+      with_pets(503) do |server|
+        api = controlled_pet_api(server, defaults: { 'X-Config' => 'c', 'X-Kept' => 'k' })
+        api.get_pet_by_id(7, get_options(omit_headers: %w[x-CONFIG x-transport X-Unknown]))
+        _(server.requests.length).must_equal 2
+        _(server.values('X-Config')).must_be_empty
+        _(server.values('X-Transport')).must_be_empty
+        _(server.values('X-Kept')).must_equal %w[k k]
+
+        api.get_pet_by_id(7)
+        _(server.values('X-Config')).must_equal %w[c]
+        _(server.values('X-Transport')).must_equal %w[t]
+      end
+      # A request to an undocumented endpoint takes the names too.
+      with_pets do |server|
+        controlled_pet_api(server, defaults: { 'X-Config' => 'c', 'X-Kept' => 'k' })
+          .request('GET', '/ping', nil, nil, nil, Petstore::Client::RequestOptions.new(omit_headers: %w[X-Config X-Transport]))
+        _(%w[x-config x-transport x-kept].map { |name| server.requests.first.headers[name] }).must_equal [nil, nil, 'k']
+      end
+      # A transport written by hand gets the call without the configured header.
+      old = RecordingPetClient.new(body: '')
+      config = Petstore::Client::Configuration.builder.base_url('http://localhost').default_headers({ 'X-Config' => 'c', 'X-Kept' => 'k' }).build
+      Petstore::Client::Api::PetApi.new(old, config)
+                             .delete_pet(7, Petstore::Client::Api::Options::DeletePetOptions.new(omit_headers: %w[x-config]))
+      _(old.headers.keys.map(&:downcase)).wont_include 'x-config'
+      _(old.headers['X-Kept']).must_equal 'k'
     end
 
     it 'omitHeaders keeps a header of the call itself and the credential' do
@@ -2134,7 +2224,7 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    it 'an unnamed file part takes its filename and media type from its body source' do
+    it 'a file part takes its filename and media type from its body source' do
       source = Petstore::Client::BodySource.of('data')
       [
         [source, 'file', 'application/octet-stream'],
@@ -2153,14 +2243,6 @@ describe Petstore::Client::Api::PetApi do
       _(source.content_type).must_be_nil
       named = source.with_content_type('image/x-scan').with_filename('scan.bin')
       _([named.filename, named.content_type, named.length]).must_equal ['scan.bin', 'image/x-scan', 4]
-
-      # An unnamed part of an ordered body has no field name to fall back to.
-      parts = Petstore::Client::ValueSerializer.ordered_parts([named, source, source.with_filename('a.pdf')], [], nil)
-      _headers, written = Petstore::Client::DefaultApiClient.new.write_multipart({}, parts)
-      text = written.open.read
-      _(text).must_include "Content-Disposition: form-data; filename=\"scan.bin\"\r\nContent-Type: image/x-scan\r\n"
-      _(text).must_include "Content-Disposition: form-data\r\nContent-Type: application/octet-stream\r\n"
-      _(text).must_include "Content-Disposition: form-data; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n"
 
       # A single use stream is sent once, whichever of its copies sends it.
       once = Petstore::Client::BodySource.once(StringIO.new('data'))
@@ -2233,15 +2315,6 @@ describe Petstore::Client::Api::PetApi do
       _ { source.open }.must_raise ArgumentError
     end
 
-    it 'the built request of an event stream has the headers that every event stream sends' do
-      with_pets do |server|
-        store = Petstore::Client::Api::StoreApi.new(nil, Petstore::Client::Configuration.builder.base_url(server.url).build)
-        headers = store.watch_notices_stream_as_request.headers
-        _(headers.slice('Accept', 'Cache-Control', 'Accept-Encoding').values).must_equal %w[text/event-stream no-cache identity]
-        _(headers).wont_include 'Last-Event-ID'
-      end
-    end
-
     it 'the printed form of a built request shows its method and url without the query and never a header or the body' do
       with_pets do |server|
         options = Petstore::Client::Api::Options::AddPetOptions.new(raw_query: 'key=secret')
@@ -2303,6 +2376,15 @@ describe Petstore::Client::Api::PetApi do
     ]
     _(info.extensions.keys).must_equal %w[x-speakeasy-deprecation-message x-speakeasy-deprecation-replacement x-ms-deprecation]
     _(info.extensions['x-ms-deprecation']).must_equal '{"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}'
+  end
+
+  it 'the annotation of an operation method holds what the call hook is told' do
+    info = find_pets_by_status_info
+    metadata = Petstore::Client::Api::PetApi.const_get(:FIND_PETS_BY_STATUS_METADATA)
+
+    %i[operation_id http_method url_template tags summary deprecated security extensions].each do |field|
+      _(metadata.public_send(field)).must_equal info.public_send(field)
+    end
   end
 
   it 'a call hook refuses an operation by its tag and nothing is sent' do

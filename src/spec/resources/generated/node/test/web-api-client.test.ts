@@ -46,7 +46,7 @@ afterAll(async () => {
 });
 
 describe("Web (portable) transport", () => {
-  it("sends post with json body", async () => {
+  it("the portable fetch transport delivers a posted json body to the server", async () => {
     const client = new WebApiClient();
     const response = await client.sendRequest(
       "POST",
@@ -63,7 +63,7 @@ describe("Web (portable) transport", () => {
     expect(parsed.body).toContain("key");
   });
 
-  it("a caller header in any letter case suppresses the injected User-Agent and X Request ID", async () => {
+  it("a caller header in any case suppresses the injected user agent and request id", async () => {
     const transport = TransportOptions.builder().userAgent("Edge/1.0").build();
     const client = new WebApiClient(transport);
     const response = await client.sendRequest(
@@ -88,7 +88,7 @@ describe("Web (portable) transport", () => {
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
-  it("plain requests are still sent when max redirects is set", async () => {
+  it("a plain request is still sent when max redirects is set", async () => {
     const transport = TransportOptions.builder().maxRedirects(3).build();
     const client = new WebApiClient(transport);
     const response = await client.sendRequest(

@@ -1071,7 +1071,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn attaching_request_details_to_an_error_keeps_the_first_request_and_ignores_later_ones() {
+    fn attaching_request_details_keeps_the_first_complete_request_and_ignores_later_ones() {
         let failure: Box<dyn std::error::Error + Send + Sync> =
             Box::new(ApiException::new(404, "not found".to_string(), None, None));
         let failure = attach_request(failure, "GET", "/first?x=1");
@@ -1082,6 +1082,12 @@ mod tests {
             .expect("expected an ApiException");
         assert_eq!(api_error.request_method(), Some("GET"));
         assert_eq!(api_error.request_path(), Some("/first"));
+
+        let incomplete = ApiException::new(404, "not found".to_string(), None, None)
+            .with_request("", "/ignored")
+            .with_request("PUT", "/kept");
+        assert_eq!(incomplete.request_method(), Some("PUT"));
+        assert_eq!(incomplete.request_path(), Some("/kept"));
 
         let other: Box<dyn std::error::Error + Send + Sync> =
             Box::new(std::io::Error::other("not an api error"));

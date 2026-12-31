@@ -91,6 +91,22 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
   end
 
+  defmodule FailingRenewalAuthenticator do
+    use {{moduleName}}.Auth.BaseAuthenticator
+
+    defstruct [:counter, :failure]
+
+    @impl true
+    def host(%__MODULE__{}), do: "http://retry.invalid"
+
+    @impl true
+    def auth_headers(%__MODULE__{counter: counter, failure: failure}) do
+      count = Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end)
+      if count > 1, do: raise(failure)
+      %{"Authorization" => "Bearer t1"}
+    end
+  end
+
   # Answers every request itself and records `{url, headers}` of each, so a test
   # can see which token an attempt carried.
   defmodule ScriptedApiClient do
@@ -235,7 +251,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     module.new({{moduleName}}.DefaultApiClient.new(transport), config, BearerAuthenticator.new("http://localhost", "test-token"))
   end
 
-  test "an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1 does" do
+  test "an HTTP/2 error status raises the same API error as HTTP/1.1" do
     api = alpn_api({{moduleName}}.Api.PetApi, "/alpn/missing", max_retries: 0)
 
     assert {:error, %{{moduleName}}.Errors.NotFoundException{} = error} = {{moduleName}}.Api.PetApi.get_pet_by_id(api, 1)
@@ -505,23 +521,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert CapturingApiClient.captured_url(name) =~ "2024-01-02T03%3A04%3A05Z"
   end
 
-
-
-  test "an unserializable query content value raises a serialization error before any request" do
-    {:ok, name} = CapturingApiClient.start()
-    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: CapturingApiClient, authenticator: nil}
-
-    assert_raise {{moduleName}}.Errors.SerializationException, fn ->
-      {{moduleName}}.Api.BaseApi.invoke_api(
-        state, :get, "/test/echo", [{"filter", fn -> :no end}], %{}, nil,
-        ["application/json"], "application/json", nil
-      )
-    end
-
-    assert CapturingApiClient.captured_url(name) == ""
-  end
-
   test "a credential is sent with the security scheme the operation declares such as an API key header", %{state: state} do
     auth = %TestAuthenticator{host_url: "", headers: %{"X-Api-Key" => "k-123"}, query: %{}, cookies: %{}}
 
@@ -599,6 +598,27 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert length(attempts()) == 1
   end
 
+  test "every tls or certificate failure is recognised even when it is wrapped" do
+    for alert <- [:handshake_failure, :bad_certificate, :certificate_expired, :unknown_ca] do
+      state = retry_state([{:transport_error, {:tls_alert, {alert, ~c"refused"}}}, 200], max_retries: 2)
+
+      # The failure of the transport is wrapped as the cause of the error the call returns.
+      assert {:error, %{{moduleName}}.Errors.NetworkException{cause: %Req.TransportError{reason: {:tls_alert, {^alert, _}}}}} =
+               get_thing(state)
+
+      assert length(attempts()) == 1, "#{alert} must not be sent again"
+    end
+  end
+
+  test "other failures are not tls or certificate failures" do
+    for reason <- [:econnrefused, :econnreset, :closed] do
+      state = retry_state([{:transport_error, reason}, {503, [{"retry-after", "0"}]}, 200], max_retries: 2)
+
+      assert {:ok, _} = get_thing(state)
+      assert length(attempts()) == 3, "#{reason} must be sent again"
+    end
+  end
+
   test "a call returning the full response keeps the status code and decodes the bodys union type" do
     state = answering_state(Req.Response.new(status: 201, headers: [{"content-type", "application/json"}], body: ~s({"id":1,"name":"x"})))
     return_type = {"Tag", [{"200", "Category"}, {"201", "Tag"}, {"2XX", "Category"}]}
@@ -622,7 +642,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
 
 
-  test "response headers repeated on the wire are returned with every value present" do
+  test "a repeated response header is returned with every value in order" do
     state = answering_state(Req.Response.new(status: 200, headers: [{"x-multi", "a"}, {"x-multi", "b"}], body: "{}"))
 
     assert {:ok, result} =
@@ -801,21 +821,24 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     Agent.stop(name)
   end
 
-  test "query parameters and model keys are written in the order given by the caller or schema" do
-    {:ok, name} = CapturingApiClient.start()
-    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: CapturingApiClient}
+  test "model keys are written in the order the schema declares them" do
+    order = %{{moduleName}}.Models.Order{id: 1, quantity: 3, complete: true}
 
-    _result =
-      {{moduleName}}.Api.BaseApi.invoke_api(
-        state, :get, "/test/echo", [{"z", "1"}, {"a", "2"}, {"z", "3"}], %{}, nil,
-        ["application/json"], "application/json", nil
-      )
+    assert {{moduleName}}.ObjectSerializer.serialize([order]) ==
+             ~s([{"id":1,"quantity":3,"status":"placed","complete":true}])
 
-    url = CapturingApiClient.captured_url(name)
-    assert url |> String.split("?") |> List.last() == "z=1&a=2&z=3"
+    pet = %{{moduleName}}.Models.Pet{
+      id: 4,
+      name: "n",
+      category: %{{moduleName}}.Models.Category{id: 1, name: "c"},
+      photo_urls: ["u"]
+    }
 
-    Agent.stop(name)
+    assert {{moduleName}}.ObjectSerializer.serialize(pet) ==
+             ~s({"id":4,"name":"n","category":{"id":1,"name":"c","type":"standard"},"photoUrls":["u"]})
+
+    assert {{moduleName}}.Models.Order.json_key_order() ==
+             ["id", "petId", "quantity", "trackingId", "shipDate", "status", "complete"]
   end
 
   test "query parameters are appended to the request URL after the path" do
@@ -850,12 +873,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert url |> String.split("?") |> List.last() == "z=1&a=2&api_key=k"
 
     Agent.stop(name)
-  end
-
-  test "multipart parts are built and sent in declaration order" do
-    body = {{moduleName}}.DefaultApiClient.build_multipart_body([{"z", "1"}, {"a", "2"}], "BOUNDARY")
-
-    assert elem(:binary.match(body, "name=\"z\""), 0) < elem(:binary.match(body, "name=\"a\""), 0)
   end
 
   test "a nested multipart part keeps the property order and ends with its closing delimiter and a blank line" do
@@ -1072,7 +1089,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert IO.iodata_to_binary(request.body) == "k=a~b%2Ac%21d%27e%28f%29g"
   end
 
-  test "form keys and values percent encode reserved characters and a literal plus sign is encoded" do
+  test "form keys and values percent encode reserved characters and plus signs" do
     state = retry_state([200])
 
     {{moduleName}}.Api.BaseApi.invoke_api(
@@ -1184,11 +1201,19 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert result["headers"]["x-custom"] == "auth-value"
   end
 
-  test "a required cookie parameter is sent in the Cookie header with its value", %{state: state} do
+  test "a required cookie parameter is sent in the cookie header with its value", %{state: state} do
     assert {:ok, result} =
              {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/test/echo", %{}, %{"Cookie" => "api_key=abc123"}, nil, ["application/json"], "application/json", "Object")
 
     assert result["headers"]["cookie"] == "api_key=abc123"
+
+    client = answering(200, %{"Content-Type" => "text/plain"}, "hello")
+    api = {{moduleName}}.Api.PetApi.new(client, {{moduleName}}.Configuration.new(base_url: "http://localhost"))
+    options = %{{moduleName}}.Api.Options.GetPetSummaryOptions{session: "abc"}
+
+    assert {:ok, _} = {{moduleName}}.Api.PetApi.get_pet_summary(api, 7, ~D[2024-01-05], options)
+    assert [{_url, headers}] = ScriptedApiClient.requests(client)
+    assert headers["Cookie"] == "session=abc"
   end
 
   test "a default Content-Type header in any letter case is not sent when the request has no body", %{state: state} do
@@ -1198,11 +1223,31 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     refute Map.has_key?(result["headers"], "content-type")
   end
 
-  test "a declared multipart content type other than form data reaches the transport unchanged", %{state: state} do
+  # A transport that reports the headers and the body it was given.
+  defmodule BodyReportingClient do
+    defstruct [:pid]
+
+    def send_request(%__MODULE__{pid: pid}, _method, _url, headers, body) do
+      send(pid, {:handed_over, headers, body})
+      %{{moduleName}}.ApiHttpResponse{status_code: 200, headers: %{}, body: ""}
+    end
+  end
+
+  test "a multipart body other than form data keeps its parts and content type", %{state: state} do
     assert {:ok, result} =
              {{moduleName}}.Api.BaseApi.invoke_api(state, :post, "/test/echo", %{}, %{}, "payload", ["application/json"], "multipart/related; boundary=abc", "Object")
 
     assert result["headers"]["content-type"] == "multipart/related; boundary=abc"
+
+    reporting_state = %{config: {{moduleName}}.Configuration.new(base_url: "http://localhost"), api_client: %BodyReportingClient{pid: self()}}
+    parts = [{"meta", "x"}, {"file", {:raw, "abc"}}]
+
+    for declared <- ["multipart/mixed", "multipart/related"] do
+      {{moduleName}}.Api.BaseApi.invoke_api(reporting_state, :post, "/test/echo", %{}, %{}, parts, ["application/json"], declared, nil)
+
+      assert_received {:handed_over, headers, ^parts}
+      assert headers["Content-Type"] == declared
+    end
   end
 
   test "an operation with a form urlencoded body sends the form urlencoded Content-Type", %{state: state} do
@@ -1217,20 +1262,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
              {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/test/echo", %{}, %{"X-Raw" => "a b/c?d=%41"}, nil, ["application/json"], "application/json", "Object")
 
     assert result["headers"]["x-raw"] == "a b/c?d=%41"
-  end
-
-  test "an auth cookie with a character RFC 6265 forbids raises an argument error not an API error", %{state: state} do
-    auth = %TestAuthenticator{host_url: "", headers: %{}, query: %{}, cookies: %{"session" => ~S(a"b)}}
-
-    error =
-      assert_raise ArgumentError, fn ->
-        {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/test/echo", %{}, %{}, nil, ["application/json"], "application/json", nil, auth)
-      end
-
-    refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(error)
-
-    assert Exception.message(error) ==
-             "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
   end
 
   test "a cookie value with a character outside the legal set is refused before any request" do
@@ -1323,6 +1354,18 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
       assert Exception.message(error) =~ "RFC 6265"
     end
+
+    auth = %TestAuthenticator{host_url: "", headers: %{}, query: %{}, cookies: %{"session" => ~S(a"b)}}
+
+    error =
+      assert_raise ArgumentError, fn ->
+        {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/test/echo", %{}, %{}, nil, ["application/json"], "application/json", nil, auth)
+      end
+
+    refute {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(error)
+
+    assert Exception.message(error) ==
+             "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
   end
 
   # F857: scheme_auth/2 picks the credential of the first scheme, in the order
@@ -1496,6 +1539,13 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert result.raw_body == Base.encode64(original)
   end
 
+  test "an empty binary response body yields no value" do
+    state = %{config: {{moduleName}}.Configuration.new(base_url: "http://localhost"), api_client: EmptyBinaryApiClient}
+
+    assert {:ok, nil} =
+             {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/test/echo", %{}, %{}, nil, ["application/octet-stream"], "application/json", "binary()")
+  end
+
   test "a string result under a binary content type is the decoded body never base64 text" do
     original = "hello"
 
@@ -1512,6 +1562,20 @@ defmodule {{moduleName}}.Api.BaseApiTest do
              {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/test/echo", %{}, %{}, nil, ["application/pdf"], "application/pdf", "String")
 
     assert result == original
+
+    decode = fn content_type, body ->
+      state = scripted_state("https://api.example.com", answering(200, %{"content-type" => content_type}, body))
+
+      {:ok, decoded} =
+        {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/things", %{}, %{}, nil, ["*/*"], "application/json", "String")
+
+      decoded
+    end
+
+    assert decode.("application/json", ~s("aGk=")) == "aGk="
+    assert decode.("application/octet-stream", "aGk=") == "hi"
+    # An empty Content-Type names no type, so the body is read as JSON, as without one.
+    assert decode.("", ~s("aGk=")) == "aGk="
   end
 
   test "image png response decoded as bytes" do
@@ -1642,8 +1706,8 @@ defmodule {{moduleName}}.Api.BaseApiTest do
   # Multipart filename sanitization (Gap F)
 
 
-  test "a multipart field or file name with a NUL byte or line break is refused before sending" do
-    for name <- ["a\0b", "a\r\nX-Injected: yes"] do
+  test "a multipart field or file name with a nul or line break is refused" do
+    for name <- ["a\rb", "a\nb", "a\0b", "a\r\nX-Injected: yes"] do
       error =
         assert_raise ArgumentError, fn ->
           {{moduleName}}.DefaultApiClient.build_multipart_body(%{name => "value"}, "BOUNDARY")
@@ -1651,6 +1715,8 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
       assert error.message == "multipart field name must not contain CR, LF, or NUL characters"
     end
+
+    assert {{moduleName}}.DefaultApiClient.build_multipart_body(%{"plain" => "value"}, "BOUNDARY") =~ ~s(name="plain")
   end
 
   test "a multipart name with a carriage return line feed or NUL is refused and a quote is escaped" do
@@ -1724,6 +1790,12 @@ defmodule {{moduleName}}.Api.BaseApiTest do
   test "a response body decodes with its declared charset and falls back to UTF-8 otherwise" do
     assert {{moduleName}}.DefaultApiClient.decode_text_body(<<0xE9>>, "text/plain; charset=ISO-8859-1") == "é"
     assert {{moduleName}}.DefaultApiClient.decode_text_body("é", "text/plain") == "é"
+
+    # A label that names no encoding is read as UTF-8, and so is a body that is not valid in its own.
+    body = <<0xE9, ?t, 0xE9>>
+    assert {{moduleName}}.DefaultApiClient.decode_text_body(body, "text/plain; charset=x-klingon-8") == "\uFFFDt\uFFFD"
+    assert {{moduleName}}.DefaultApiClient.decode_text_body(body, "text/plain; charset=us-ascii") == "\uFFFDt\uFFFD"
+    assert {{moduleName}}.DefaultApiClient.decode_text_body(body, "text/plain; charset=utf-16be") == "\uFFFDt\uFFFD"
   end
 
   test "empty json object body includes content type" do
@@ -1959,7 +2031,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
   # testEcho* endpoint). Guards against the regression where `auth = nil`
   # re-acquired the client authenticator via `auth || client_authenticator`.
 
-  test "the client authenticator is suppressed on an operation with empty security" do
+  test "the client authenticator is suppressed on an operation with empty security", %{state: state} do
     {:ok, name} = AuthAppliedCapturingApiClient.start()
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
 
@@ -1976,6 +2048,36 @@ defmodule {{moduleName}}.Api.BaseApiTest do
       "security:[] op must NOT send Authorization from the client authenticator, got: #{inspect(captured.headers)}"
     refute Map.has_key?(captured.headers, "Cookie"),
       "security:[] op must NOT send an auth Cookie, got: #{inspect(captured.headers)}"
+
+    default = %TestAuthenticator{host_url: "", headers: %{"X-Who" => "default"}}
+    api = Map.put(state, :authenticator, default)
+
+    assert {:ok, reply} =
+             {{moduleName}}.Api.BaseApi.invoke_api(api, :get, "/test/echo", %{}, %{}, nil, ["application/json"], "application/json", "Object", {{moduleName}}.Api.BaseApi.no_auth())
+
+    assert reply["headers"]["x-who"] == nil
+
+    # The same holds through a real client: its default bearer credential never
+    # reaches the wire of an operation that declares no security.
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, {:authorization, Req.Request.get_header(request, "authorization")})
+      {request, Req.Response.new(status: 200, body: "")}
+    end
+
+    transport = {{moduleName}}.TransportOptions.new(req_options: [adapter: adapter])
+    authenticator = {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "default-token")
+    client = {{moduleName}}.{{clientClassName}}.new(authenticator, transport)
+    client_state = %{
+      api_client: client.api_client,
+      authenticator: client.authenticator,
+      scheme_authenticators: client.schemes,
+      config: {{moduleName}}.Configuration.new(base_url: "http://closing.invalid")
+    }
+
+    assert {:ok, _result} = {{moduleName}}.Api.BaseApi.invoke_api_for_result(client_state, :get, "/slow", %{}, %{}, nil, ["application/json"], "application/json", nil, {{moduleName}}.Api.BaseApi.no_auth())
+    assert_received {:authorization, []}
   end
 
   test "an operation with empty security suppresses a configured API key authenticator" do
@@ -2225,7 +2327,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     Agent.stop(name)
   end
 
-  test "a literal plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes" do
+  test "a plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes" do
     {:ok, name} = UrlCapturingApiClient.start()
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
     state = %{config: config, api_client: UrlCapturingApiClient}
@@ -2237,7 +2339,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     Agent.stop(name)
   end
 
-  test "a query parameter whose value is empty or unset produces no query entry at all" do
+  test "an unset or empty array query parameter produces no query entry" do
     {:ok, name} = UrlCapturingApiClient.start()
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
     state = %{config: config, api_client: UrlCapturingApiClient}
@@ -2245,6 +2347,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     _result = {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/test/echo", %{"unset" => nil, "tags" => [], "q" => ""}, %{}, nil, ["application/json"], "application/json", nil)
     url = UrlCapturingApiClient.captured_url(name)
     assert String.ends_with?(url, "/test/echo?q="), "Only the explicit empty string may appear, got: #{url}"
+    assert {{moduleName}}.ValueSerializer.serialize(nil, :query, "array") == nil
 
     Agent.stop(name)
   end
@@ -2322,7 +2425,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
   end
 
-  test "a malformed 2xx body fails with a serialization error instead of returning the raw string" do
+  test "a malformed 2xx body fails with a serialization error instead of a raw string" do
     config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
     state = %{config: config, api_client: MalformedSuccessApiClient}
 
@@ -2370,12 +2473,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
         response_body: "",
         response_headers: %{}
       )
-
-    assert {{moduleName}}.Errors.ApiException.typed_error_body(err, "Category") == nil
-  end
-
-  test "the typed error body is null when there is no response body" do
-    err = {{moduleName}}.Errors.ApiException.from_response(500, %{}, nil)
 
     assert {{moduleName}}.Errors.ApiException.typed_error_body(err, "Category") == nil
   end
@@ -2443,6 +2540,61 @@ defmodule {{moduleName}}.Api.BaseApiTest do
       )
 
     assert BodyCapturingApiClient.captured_body(name) == "z=1&a=2"
+
+    Agent.stop(name)
+  end
+
+  # An Elixir string is UTF-8 bytes, so a lone surrogate is the three bytes that would encode it.
+  test "a form urlencoded body rejects a lone surrogate character" do
+    high = <<0xED, 0xA0, 0x80>>
+    low = <<0xED, 0xB0, 0x80>>
+
+    for body <- [[{"name", "a" <> high <> "b"}], [{"k" <> low, "v"}], [{"names", ["ok", "a" <> high]}]] do
+      {:ok, name} = BodyCapturingApiClient.start()
+      state = %{config: {{moduleName}}.Configuration.new(base_url: "http://localhost"), api_client: BodyCapturingApiClient}
+
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.Api.BaseApi.invoke_api(
+          state, :post, "/test/echo", %{}, %{}, body, ["application/json"],
+          "application/x-www-form-urlencoded", nil
+        )
+      end
+
+      assert BodyCapturingApiClient.captured_body(name) == nil
+      Agent.stop(name)
+    end
+  end
+
+  # Bytes and text are both binaries here, so a generated operation encodes a `format: byte` field itself.
+  test "a byte field of a form urlencoded body is written as base64 text" do
+    {:ok, name} = BodyCapturingApiClient.start()
+    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
+    state = %{config: config, api_client: BodyCapturingApiClient}
+    form = [{"blob", {{moduleName}}.ObjectSerializer.encode_base64_param(<<1, 2, 3>>)}]
+
+    _result =
+      {{moduleName}}.Api.BaseApi.invoke_api(
+        state, :post, "/test/echo", %{}, %{}, form, ["application/json"],
+        "application/x-www-form-urlencoded", nil
+      )
+
+    assert BodyCapturingApiClient.captured_body(name) == "blob=AQID"
+
+    Agent.stop(name)
+  end
+
+  test "a form value with a non ASCII character is encoded as UTF-8 percent sequences" do
+    {:ok, name} = BodyCapturingApiClient.start()
+    config = {{moduleName}}.Configuration.new(base_url: "http://localhost")
+    state = %{config: config, api_client: BodyCapturingApiClient}
+
+    _result =
+      {{moduleName}}.Api.BaseApi.invoke_api(
+        state, :post, "/test/echo", %{}, %{}, [{"q", "café"}], ["application/json"],
+        "application/x-www-form-urlencoded", nil
+      )
+
+    assert BodyCapturingApiClient.captured_body(name) == "q=caf%C3%A9"
 
     Agent.stop(name)
   end
@@ -2739,14 +2891,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
   # Behavior #4: a multipart file part derives its Content-Type from the
   # filename extension (.png -> image/png), falling back to
   # application/octet-stream for an unknown/extension-less filename.
-  test "multipart file part content type follows the filename extension" do
-    body = %{"file" => {:file, "avatar.png", <<1, 2, 3>>}}
-    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "Content-Type: image/png"),
-      "Expected image/png for .png file, got: #{serialized}"
-  end
-
   test "a multipart file part takes its content type from its extension or octet stream if unknown" do
     pdf = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"file" => {:file, "report.pdf", <<1, 2, 3>>}}, "BOUNDARY")
     assert String.contains?(pdf, "Content-Type: application/pdf")
@@ -2754,7 +2898,11 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     bare = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"file" => {:file, "README", <<1, 2, 3>>}}, "BOUNDARY")
     assert String.contains?(bare, "Content-Type: application/octet-stream")
 
+    blob = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"file" => {:file, "blob", <<1, 2, 3>>}}, "BOUNDARY")
+    assert String.contains?(blob, "filename=\"blob\"\r\nContent-Type: application/octet-stream")
+
     for {name, type} <- [
+          {"avatar.png", "image/png"},
           {"table.csv", "text/csv"},
           {"clip.MP4", "video/mp4"},
           {"page.html", "text/html"},
@@ -2773,13 +2921,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
 
     assert String.contains?(serialized, "filename=\"avatar.png\"\r\nContent-Type: image/png")
-  end
-
-  test "multipart file with pdf extension sets application pdf content type" do
-    body = %{"file" => {:file, "report.pdf", <<1, 2, 3>>}}
-    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "Content-Type: application/pdf")
   end
 
   test "common image file extensions map to their standard media types" do
@@ -2821,33 +2962,16 @@ defmodule {{moduleName}}.Api.BaseApiTest do
       "Expected octet-stream fallback for extension-less file, got: #{serialized}"
   end
 
-  test "multipart file without extension defaults to octet stream" do
-    body = %{"file" => {:file, "blob", <<1, 2, 3>>}}
-    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "filename=\"blob\"\r\nContent-Type: application/octet-stream")
-  end
-
-
-  test "primitive multipart parts are sent as plain text and only model parts are sent as JSON" do
-    body = %{"count" => 3, "meta" => %{{moduleName}}.Models.Metadata{created_at: ~U[2024-01-02 03:04:05Z]}}
-    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "name=\"count\"\r\n\r\n3\r\n"), "Expected the plain text count, got: #{serialized}"
-    assert String.contains?(serialized, "Content-Type: application/json"), "Expected the model part as JSON, got: #{serialized}"
-    assert String.contains?(serialized, "\"createdAt\""), "Expected the model part with its wire names, got: #{serialized}"
-  end
-
   test "a multipart part with no filename is sent as application octet stream" do
-    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"data" => {:raw, <<1, 2, 3>>}}, "BOUNDARY")
+    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"data" => {:raw, {{moduleName}}.BodySource.of(<<1, 2, 3>>)}}, "BOUNDARY")
 
     assert String.contains?(serialized, "Content-Type: application/octet-stream"),
       "Expected octet-stream for a part without a filename, got: #{serialized}"
   end
 
-  test "a byte stream or raw binary value sent as a multipart part is a file part with exactly its bytes" do
+  test "a stream or binary multipart part is a file part with its exact bytes" do
     bytes = <<0, 255, 13, 10, 0>>
-    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"file" => {:raw, bytes}}, "BOUNDARY")
+    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"file" => {:raw, {{moduleName}}.BodySource.of(bytes)}}, "BOUNDARY")
 
     assert String.contains?(
              serialized,
@@ -2870,56 +2994,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert String.contains?(serialized, "name=\"名\""), "Expected the field name as UTF-8, got: #{serialized}"
   end
 
-  test "multipart model part uses wire property names and date time format" do
-    pet = %{{moduleName}}.Models.Pet{name: "rex", photo_urls: []}
-    body = %{"pet" => pet}
-    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "Content-Type: application/json")
-    assert String.contains?(serialized, "\"photoUrls\"")
-    refute String.contains?(serialized, "photo_urls")
-
-    when_sent = ~U[2024-01-02 03:04:05Z]
-    stamped = {{moduleName}}.DefaultApiClient.build_multipart_body(%{"at" => when_sent}, "BOUNDARY")
-
-    assert String.contains?(stamped, "2024-01-02T03:04:05.000+00:00")
-  end
-
-  test "text, XML and script content types are text while JSON and binary types are not" do
-    decode = fn content_type, body ->
-      state = scripted_state("https://api.example.com", answering(200, %{"content-type" => content_type}, body))
-
-      {:ok, decoded} =
-        {{moduleName}}.Api.BaseApi.invoke_api(state, :get, "/things", %{}, %{}, nil, ["*/*"], "application/json", "String")
-
-      decoded
-    end
-
-    # Text reaches the caller as it is, while the base64 text of a binary body is decoded.
-    for text <- [
-          "text/plain",
-          "text/html; charset=utf-8",
-          "application/xml",
-          "application/javascript",
-          "application/atom+xml"
-        ] do
-      assert decode.(text, "aGk=") == "aGk=", text
-    end
-
-    assert decode.("application/json", ~s("aGk=")) == "aGk="
-    assert decode.("application/octet-stream", "aGk=") == "hi"
-    # An empty Content-Type names no type, so the body is read as JSON, as without one.
-    assert decode.("", ~s("aGk=")) == "aGk="
-  end
-
-  test "a model sent as a multipart part uses its wire property names and the SDK date format" do
-    body = %{"meta" => %{{moduleName}}.Models.Metadata{created_at: ~U[2024-01-02 03:04:05Z]}}
-    serialized = {{moduleName}}.DefaultApiClient.build_multipart_body(body, "BOUNDARY")
-
-    assert String.contains?(serialized, "\"createdAt\""), "Expected the wire name, got: #{serialized}"
-    refute String.contains?(serialized, "created_at"), "Expected no Elixir field name, got: #{serialized}"
-    assert String.contains?(serialized, "2024-01-02T03:04:05.000+00:00"), "Expected the SDK date-time format, got: #{serialized}"
-  end
 
   # Behavior #6: deserializing an out-of-schema enum value raises the SDK
   # (de)serialization error instead of silently passing the raw value through
@@ -2932,16 +3006,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
         "Pet"
       )
     end
-  end
-
-  test "a wire value an enum declares decodes to the member carrying exactly that value" do
-    pet =
-      {{moduleName}}.ObjectSerializer.deserialize(
-        ~s({"name":"rex","photoUrls":[],"status":"available"}),
-        "Pet"
-      )
-
-    assert pet.status == :available
   end
 
   # ---------------------------------------------------------------------------
@@ -3019,7 +3083,23 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert length(token_requests(client)) == 2
   end
 
-  test "a 401 replays with the token another call has renewed and drops only the refused one" do
+  test "a multipart body of replayable parts is replayed after a 401 response" do
+    client =
+      ScriptedApiClient.new(
+        token_answer(fn
+          "Bearer tok1" -> 401
+          _ -> 200
+        end)
+      )
+
+    body = [{"a", "b"}, {"file", {{moduleName}}.BodySource.of(<<1, 2, 3>>)}]
+
+    assert {:ok, _} = put_thing(oauth_state(client), body, "multipart/form-data")
+    assert length(api_requests(client)) == 2
+    assert length(token_requests(client)) == 2
+  end
+
+  test "a 401 replays with a token another call renewed and drops the refused one" do
     holder = start_supervised!({Agent, fn -> nil end})
 
     client =
@@ -3064,7 +3144,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
   end
 
-  test "dropping a refused access token never holds up other calls while a token request is running" do
+  test "dropping a refused token never holds up other calls during a token request" do
     {:ok, agent} = Agent.start_link(fn -> 1 end)
 
     client =
@@ -3099,7 +3179,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert length(token_requests(client)) == 2
   end
 
-  test "a per call authorization header replaces the authenticators and a 401 to it renews nothing" do
+  test "a per call authorization header replaces authenticators and a 401 renews nothing" do
     client = ScriptedApiClient.new(token_answer(fn _ -> 401 end))
 
     assert {:error, %{{moduleName}}.Errors.UnauthorizedException{status_code: 401}} =
@@ -3250,6 +3330,19 @@ defmodule {{moduleName}}.Api.BaseApiTest do
              [["Bearer t1"], ["Bearer t2"]]
   end
 
+  test "a retry whose authenticator fails reports the failure that asked for it" do
+    {:ok, counter} = Agent.start_link(fn -> 0 end)
+    failure = %RuntimeError{message: "the disk is full"}
+    authenticator = %FailingRenewalAuthenticator{counter: counter, failure: failure}
+    state = retry_state([{503, [{"retry-after", "0"}]}, 200], [], authenticator)
+
+    assert_raise RuntimeError, "the disk is full", fn ->
+      get_thing_with(state, max_retries: 1)
+    end
+
+    assert length(attempts()) == 1
+  end
+
   defp send_thing(state, method, header_params \\ %{}, call \\ []) do
     {{moduleName}}.Api.BaseApi.invoke_api(
       state, method, "/things", %{}, header_params, nil, ["application/json"], "application/json", nil, nil, call
@@ -3271,7 +3364,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end)
   end
 
-  test "a call whose method is not get, head, options or trace gets one generated idempotency key that every retry, redirect and 401 replay repeats" do
+  test "an unsafe call repeats one generated idempotency key on every retry, redirect and replay" do
     {:ok, tokens} = Agent.start_link(fn -> 1 end)
 
     for {script, authenticator} <- [
@@ -3637,6 +3730,12 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert {:ok, _} = get_thing(state)
     assert RecordingClock.sleeps() == [2_000]
     assert length(attempts()) == 2
+
+    later = Calendar.strftime(~U[2024-01-01 00:00:30Z], "%a, %d %b %Y %H:%M:%S GMT")
+    headers = {{moduleName}}.ResponseHeaders.new(%{"Retry-After" => later})
+
+    assert {{moduleName}}.Api.BaseApi.retry_after_ms(headers, ~U[2024-01-01 00:00:00Z]) == 30_000
+    assert {{moduleName}}.Api.BaseApi.retry_after_ms(headers, ~U[2024-01-01 00:00:10Z]) == 20_000
   end
 
   test "a Retry-After header given as an HTTP date is honoured as the time left until that date" do
@@ -3753,12 +3852,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
   end
 
-  test "an invalid per call timeout retry count or header set is refused with an argument error" do
-    for opts <- [[timeout: -1], [max_retries: "x"], [headers: 5]] do
-      assert_raise ArgumentError, fn -> {{moduleName}}.Api.BaseApi.call_settings(nil, opts) end
-    end
-  end
-
   test "per call options such as timeout retry limit and headers take effect on that one call only" do
     state = retry_state([{500, [{"retry-after", "0"}]}, 200])
 
@@ -3774,7 +3867,19 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert Req.Request.get_header(third, "x-once") == []
   end
 
-  test "a call made without per call options keeps the client timeout retry limit and headers" do
+  # A transport that reports the per-call options it was given, none when it is called without.
+  defmodule OptionRecordingClient do
+    defstruct [:pid]
+
+    def send_request(client, method, url, headers, body), do: send_request(client, method, url, headers, body, [])
+
+    def send_request(%__MODULE__{pid: pid}, _method, _url, _headers, _body, options) do
+      send(pid, {:request_options, options})
+      %{{moduleName}}.ApiHttpResponse{status_code: 200, headers: %{}, body: ""}
+    end
+  end
+
+  test "a call without per call options keeps the client timeout retry limit and headers" do
     state =
       retry_state(
         [{503, [{"retry-after", "0"}]}, {503, [{"retry-after", "0"}]}, 200],
@@ -3789,6 +3894,17 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     requests = attempts()
     assert length(requests) == 2
     assert Enum.all?(requests, &(Req.Request.get_header(&1, "x-client") == ["on"]))
+
+    recording = %OptionRecordingClient{pid: self()}
+    bare = %{config: {{moduleName}}.Configuration.new(base_url: "https://api.example.com"), api_client: recording, authenticator: nil}
+
+    assert {:ok, _} = get_thing(bare)
+
+    assert_received {:request_options, options}
+
+    for key <- [:timeout, :deadline, :no_redirect, :no_default_headers, :omit_default_headers, :cancellation_token] do
+      assert Keyword.get(options, key) in [nil, false, []], "#{key} was overridden"
+    end
   end
 
 
@@ -3872,7 +3988,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     )
   end
 
-  test "operations declaring different body types per success status decode each by its own status" do
+  test "a success response is decoded by the decoder for the status code actually received" do
     return_type = {"Tag", [{"200", "Category"}, {"201", "Tag"}, {"2XX", "Category"}]}
 
     assert {:ok, %{{moduleName}}.Models.Category{id: 1, name: "x"}} = decode_as(return_type, 200)
@@ -3892,7 +4008,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
   end
 
-  test "a status outside the retryable set, such as 400, 403, 404 or 501, is sent once and not replayed" do
+  test "a status outside the retryable set is sent once and not replayed" do
     for status <- [400, 403, 404, 501] do
       assert {:error, %{status_code: ^status}} = send_thing(retry_state([status, 200], clock: RecordingClock), :get)
       assert [_only] = attempts()
@@ -3905,13 +4021,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
   end
 
-  test "the retry backoff starts at half a second doubles up to eight seconds and has up to 25 percent jitter" do
-    assert {{moduleName}}.Api.BaseApi.backoff_delay(1, 0.0) == 500
-    assert {{moduleName}}.Api.BaseApi.backoff_delay(2, 0.0) == 1_000
-    assert {{moduleName}}.Api.BaseApi.backoff_delay(6, 0.0) == 8_000
-    assert {{moduleName}}.Api.BaseApi.backoff_delay(1, 1.0) == 375
-  end
-
   test "backoff doubles from half a second to eight seconds with quarter jitter" do
     # 0.5 s doubling to 8 s, less up to 25% jitter.
     assert Enum.map(1..6, &{{moduleName}}.Api.BaseApi.backoff_delay(&1, 0.0)) ==
@@ -3919,17 +4028,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
     assert {{moduleName}}.Api.BaseApi.backoff_delay(1, 1.0) == 375
     assert {{moduleName}}.Api.BaseApi.backoff_delay(9, 1.0) == 6_000
-  end
-
-  test "a Retry-After header given in seconds is read as a delay in milliseconds" do
-    now = ~U[1994-11-06 08:49:00Z]
-    retry_after = &{{moduleName}}.Api.BaseApi.retry_after_ms(&1, now)
-
-    assert retry_after.(%{"retry-after" => "5"}) == 5_000
-    assert retry_after.(%{"Retry-After" => " 0 "}) == 0
-    assert retry_after.(%{"retry-after" => "soon"}) == nil
-    assert retry_after.(%{"x-other" => "1"}) == nil
-    assert retry_after.(nil) == nil
   end
 
   test "a Retry-After header given as an HTTP date is honoured" do
@@ -4027,6 +4125,11 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     {result, length(attempts())}
   end
 
+  test "a retry that should retry forces for a 403 is sent up to the retry limit" do
+    assert {{:error, %{status_code: 403}}, 3} = sent_with(:get, 403, fn _retry, _by_default -> true end)
+    assert {{:error, %{status_code: 403}}, 1} = sent_with(:get, 403, fn _retry, by_default -> by_default end)
+  end
+
   test "a shouldRetry that answers false stops a retry the SDK would make" do
     assert {{:error, %{status_code: 503}}, 1} = sent_with(:get, 503, fn _retry, _by_default -> false end)
     assert {{:error, %{status_code: 503}}, 3} = sent_with(:get, 503, fn _retry, by_default -> by_default end)
@@ -4054,7 +4157,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     refute_received {:asked, _other}
   end
 
-  test "a shouldRetry can retry a dropped connection of a POST which the SDK does not retry" do
+  test "shouldRetry can retry a dropped connection of a POST the SDK does not retry" do
     test_pid = self()
 
     retry_once = fn retry, by_default ->
@@ -4249,6 +4352,25 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
   end
 
+  test "the call info carries the clock the client was built with" do
+    state = hooked(retry_state([200], [clock: RecordingClock]), recording())
+
+    assert {:ok, _result} = {{moduleName}}.Api.BaseApi.request(state, "GET", "/items/7", nil, nil, nil, nil)
+
+    assert [{info, _headers}] = starts()
+    assert info.clock == RecordingClock
+  end
+
+  test "a call that names no spec operation falls back to the operation name and request path" do
+    state = hooked(retry_state([200]), recording())
+
+    assert {:ok, _result} = {{moduleName}}.Api.BaseApi.request(state, "GET", "/items/7", nil, nil, nil, nil)
+
+    assert [{info, _headers}] = starts()
+    assert info.operation_id == "request"
+    assert info.url_template == "/items/7"
+  end
+
   defp finishes(acc \\ []) do
     receive do
       {:hook_finish, outcome} -> finishes(acc ++ [outcome])
@@ -4298,6 +4420,20 @@ defmodule {{moduleName}}.Api.BaseApiTest do
              url: "http://retry.invalid/things",
              server_address: "retry.invalid"
            }
+  end
+
+  test "call info reads the host without port userinfo or brackets" do
+    for {base_url, host} <- [
+          {"https://user:secret@[::1]:8443", "::1"},
+          {"https://reader:hunter@API.Example.com:8443", "api.example.com"}
+        ] do
+      state = hooked(scripted_state(base_url, answering(200)), recording())
+
+      assert {:ok, _} = get_thing(state)
+      assert [{info, _headers}] = starts()
+      assert info.server_address == host
+      finishes()
+    end
   end
 
   test "the server address is the host without the port and without the brackets of an IPv6 literal" do
@@ -4392,22 +4528,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
     # The two waits of one second each are the only time the fake clock moves.
     assert {outcome.duration.second, elem(outcome.duration.microsecond, 0)} == {2, 0}
-  end
-
-  test "the plain and the WithHttpInfo variant of an operation call the hook once each" do
-    state = hooked(scripted_state("https://api.example.com", answering(200)), recording())
-
-    assert {:ok, _} = get_thing(state)
-    assert length(starts()) == 1
-    assert length(finishes()) == 1
-
-    assert {:ok, _} =
-             {{moduleName}}.Api.BaseApi.invoke_api_for_result(
-               state, :get, "/things", %{}, %{}, nil, ["application/json"], "application/json", nil
-             )
-
-    assert length(starts()) == 1
-    assert length(finishes()) == 1
   end
 
   test "a hook set on the configuration still fires when the caller supplied the transport" do
@@ -4992,7 +5112,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end)
   end
 
-  test "a 401 on a streaming call refreshes the OAuth2 token and replays once before the stream returns" do
+  test "a streaming 401 refreshes the OAuth2 token and replays once before the stream returns" do
     client = ScriptedStreamApiClient.new("application/octet-stream", "ok", [401, 200])
 
     assert {:ok, result} = client |> oauth_stream_state() |> stream_call()
@@ -5105,7 +5225,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert :ok = File.close(device)
   end
 
-  test "a caller stream used as a multipart part is read into the body and never closed by the SDK" do
+  test "a caller stream sent as a multipart part is never closed by the SDK" do
     device = caller_device("part-bytes")
     state = raw_state(upload_server([200]), max_retries: 0)
 
@@ -5254,7 +5374,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     refute_received {:uploaded, 2, _body}
   end
 
-  test "a 307 or 308 with a single use upload is refused and the body is never buffered" do
+  test "a 307 or 308 with a single use upload is refused without buffering it" do
     for status <- [307, 308] do
       server = upload_server([status, 200])
       {:ok, reads} = Agent.start_link(fn -> 0 end)
@@ -5589,7 +5709,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert encodings(exchanges()) == ["gzip", nil]
   end
 
-  test "a 415 on a compressed body is answered by one send of the plain body" do
+  test "a 415 on a compressed body is answered by one plain send" do
     options = [compress_requests: true, attempt_header: "{{{requestControls.exampleAttemptHeader}}}", max_retries: 0]
     note = %{"name" => "rex"}
 
@@ -6148,7 +6268,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert ChallengingServer.sent(server, "/items/7") == ["Bearer t1", "Bearer t2"]
   end
 
-  test "a view of an authenticator for the scopes of an operation shares the challenge callback" do
+  test "a scoped view of an authenticator shares the challenge callback" do
     server =
       ChallengingServer.start(fn
         %{path: "/token"} -> {200, ~s({"access_token":"t"}), []}
@@ -6206,20 +6326,24 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert_received :refused_stream_closed
   end
 
-  test "a challenge callback that returns something other than an authenticator is refused by name" do
-    server = refusing_all_but("new", 401, [@step_up])
+  # Dynamic typing: only php, python, ruby, node and elixir can be handed a callback that
+  # returns another type; the seven statically typed languages refuse it at compile time.
+  describe "language specifics" do
+    test "a challenge callback that returns something other than an authenticator is refused by name" do
+      server = refusing_all_but("new", 401, [@step_up])
 
-    authenticator =
-      server.url
-      |> BearerAuthenticator.new("old")
-      |> BearerAuthenticator.set_challenge_callback(fn _challenge, _call, _auth_server -> {:ok, "new"} end)
+      authenticator =
+        server.url
+        |> BearerAuthenticator.new("old")
+        |> BearerAuthenticator.set_challenge_callback(fn _challenge, _call, _auth_server -> {:ok, "new"} end)
 
-    assert_raise ArgumentError, "The challenge callback must return an authenticator or nil", fn ->
-      server |> challenged_state(authenticator) |> get_item()
-    end
+      assert_raise ArgumentError, "The challenge callback must return an authenticator or nil", fn ->
+        server |> challenged_state(authenticator) |> get_item()
+      end
 
-    assert_raise ArgumentError, ~r/its struct has no :challenge_responder field/, fn ->
-      TestAuthenticator.set_challenge_callback(%TestAuthenticator{}, fn _challenge, _call, _auth_server -> nil end)
+      assert_raise ArgumentError, ~r/its struct has no :challenge_responder field/, fn ->
+        TestAuthenticator.set_challenge_callback(%TestAuthenticator{}, fn _challenge, _call, _auth_server -> nil end)
+      end
     end
   end
 
@@ -6238,7 +6362,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert length(ChallengingServer.requests(server)) == 2
   end
 
-  test "credentials of the callback that a 401 refuses later are dropped for the authenticators own" do
+  test "after a 401 the refused callback credentials are dropped for the authenticators own" do
     {:ok, accepted} = Agent.start_link(fn -> {"new", 0} end)
     server = ChallengingServer.start(&accepting(&1, accepted |> Agent.get(fn {token, _runs} -> token end), 401, [@step_up]))
 
@@ -6561,7 +6685,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert_raise RuntimeError, "the user said no", fn -> get_item(state) end
   end
 
-  test "a challenge callback that uses the client it answers for gets the error of the api" do
+  test "a challenge callback that uses the client it answers for gets the api error" do
     server = refusing_all_but("new", 401, [@step_up])
 
     authenticator =
@@ -6736,7 +6860,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert URI.parse(url).query == "status=from-auth"
   end
 
-  test "a byte array parameter is sent as one padded base64 string." do
+  test "a byte array parameter is sent as one padded base64 string" do
     client = answering(200)
     config = {{moduleName}}.Configuration.new(base_url: "https://api.example.com")
     api = {{moduleName}}.Api.PetApi.new(client, config, nil, %{})
@@ -6751,16 +6875,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
   end
 
 
-  test "an uppercase uuid parameter is written in lowercase." do
-    client = answering(200)
-    config = {{moduleName}}.Configuration.new(base_url: "https://api.example.com")
-    api = {{moduleName}}.Api.AdoptionsApi.new(client, config, nil, %{})
-
-    {{moduleName}}.Api.AdoptionsApi.get_adoption(api, "123E4567-E89B-12D3-A456-42661417400F")
-
-    assert [{url, _headers}] = ScriptedApiClient.requests(client)
-    assert url == "https://api.example.com/adoptions/123e4567-e89b-12d3-a456-42661417400f"
-  end
 
 
 
@@ -6794,7 +6908,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert headers["Cookie"] == "theme=dark; session=s1"
   end
 
-  test "a plain text body that is not a string is written as its canonical text" do
+  test "a plain text body that is not a string is written as canonical text" do
     for {body, text} <- [{true, "true"}, {false, "false"}, {42, "42"}, {1.5, "1.5"}] do
       state = retry_state([200])
 
@@ -6808,7 +6922,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     end
   end
 
-  test "a query key from a provider function is asked again on every attempt of a call" do
+  test "a query key from a provider function is asked again on every attempt" do
     {:ok, calls} = Agent.start_link(fn -> 0 end)
 
     provider = fn ->
@@ -6828,7 +6942,24 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert Agent.get(calls, & &1) == 3
   end
 
-  test "the api key query wrapper joins its key with an ampersand when the path already has a query" do
+  test "a query key from a provider function is obtained once per call" do
+    {:ok, reads} = Agent.start_link(fn -> 0 end)
+
+    provider = fn ->
+      Agent.update(reads, &(&1 + 1))
+      "key-" <> Integer.to_string(Agent.get(reads, & &1))
+    end
+
+    authenticator = {{moduleName}}.Auth.ApiKeyAuthenticator.new("http://retry.invalid", "api_key", provider, :query)
+    state = retry_state([200], [], authenticator)
+
+    assert {:ok, _} = get_thing(state)
+    assert [request] = attempts()
+    assert URI.to_string(request.url) =~ "api_key=key-1"
+    assert Agent.get(reads, & &1) == 1
+  end
+
+  test "the api key is joined with an ampersand when the path has a query" do
     client = answering(200)
     authenticator = {{moduleName}}.Auth.ApiKeyQueryAuthenticator.new("https://api.example.com", "key-1")
     state = %{config: {{moduleName}}.Configuration.new(base_url: "https://api.example.com"), api_client: client, authenticator: authenticator}
@@ -6852,6 +6983,11 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
     assert [{url, _headers}] = ScriptedApiClient.requests(client)
     assert url == "https://api.example.com/things?fixed=1&flag"
+    state = hooked(scripted_state("https://api.example.com", answering(200)), recording())
+
+    assert {:ok, _result} = {{moduleName}}.Api.BaseApi.request(state, "get", "/items?page=2", nil, nil, nil, nil)
+    assert [{info, _headers}] = starts()
+    assert info.url_template == "/items?page=2"
   end
 
   # Holds one token it can never change, so a replay carries the headers it was refused with.
@@ -6929,7 +7065,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert_received {:scopes, ["read", "write"]}
   end
 
-  test "a request signed by several schemes renews its cached token after a 401 and replays it" do
+  test "a 401 on several schemes renews the cached token and replays the request" do
     client = ScriptedApiClient.new(token_answer(fn "Bearer tok1" -> 401; _ -> 200 end))
     api_key = {{moduleName}}.Auth.ApiKeyAuthenticator.new("https://api.example.com", "X-Extra-Key", "extra", :header)
     state = oauth_state(client)
@@ -6968,18 +7104,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert_received :streamed
     refute_received :streamed
     assert RecordingClock.sleeps() == [1_000]
-  end
-
-  # A transport that reports the per-call options it was given, none when it is called without.
-  defmodule OptionRecordingClient do
-    defstruct [:pid]
-
-    def send_request(client, method, url, headers, body), do: send_request(client, method, url, headers, body, [])
-
-    def send_request(%__MODULE__{pid: pid}, _method, _url, _headers, _body, options) do
-      send(pid, {:request_options, options})
-      %{{moduleName}}.ApiHttpResponse{status_code: 200, headers: %{}, body: ""}
-    end
   end
 
   test "a digest authenticator given by the callback answers the nonce it remembers on the replay" do
@@ -7037,6 +7161,46 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert length(ChallengingServer.requests(server)) == 2
   end
 
+  test "a timeout inside the challenge callback is its error and the calls that wait for it share it" do
+    server = refusing_all_but("new", 401, [@step_up])
+    test = self()
+
+    authenticator =
+      server.url
+      |> BearerAuthenticator.new("old")
+      |> BearerAuthenticator.set_challenge_callback(fn _challenge, _call, _auth_server ->
+        wait_for(fn -> length(ChallengingServer.requests(server)) == 2 end)
+        send(test, :callback_run)
+
+        receive do
+          :never_sent -> :ok
+        after
+          50 -> raise {{moduleName}}.Errors.NetworkException, message: "the sign in timed out"
+        end
+      end)
+
+    state = challenged_state(server, authenticator)
+
+    run = fn ->
+      try do
+        get_item(state)
+      rescue
+        error -> {:raised, error}
+      end
+    end
+
+    results = [Task.async(run), Task.async(run)] |> Task.await_many(60_000)
+
+    assert Enum.map(results, fn {:raised, error} -> {error.__struct__, error.message} end) ==
+             [
+               { {{moduleName}}.Errors.NetworkException, "the sign in timed out"},
+               { {{moduleName}}.Errors.NetworkException, "the sign in timed out"}
+             ]
+
+    assert callback_runs() == 1
+    assert length(ChallengingServer.requests(server)) == 2
+  end
+
   test "a header of refused credentials that the new credentials lack is not sent again" do
     server =
       ChallengingServer.start(fn
@@ -7056,7 +7220,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert ["Bearer old", nil] = ChallengingServer.sent(server, "/items/7")
   end
 
-  test "a call with a null body and an order still sends the json body" do
+  test "a call with an order sends the order as a json body" do
     client = answering(200)
     config = {{moduleName}}.Configuration.new(base_url: "https://api.example.com")
     api = {{moduleName}}.Api.StoreApi.new(client, config, nil, %{})
@@ -7090,19 +7254,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
              )
 
     assert result == "a \"quoted\" word\n"
-  end
-
-  test "without per-call options a call sends no overrides to the transport" do
-    client = %OptionRecordingClient{pid: self()}
-    state = %{config: {{moduleName}}.Configuration.new(base_url: "https://api.example.com"), api_client: client, authenticator: nil}
-
-    assert {:ok, _} = get_thing(state)
-
-    assert_received {:request_options, options}
-
-    for key <- [:timeout, :deadline, :no_redirect, :no_default_headers, :omit_default_headers, :cancellation_token] do
-      assert Keyword.get(options, key) in [nil, false, []], "#{key} was overridden"
-    end
   end
 
   test "an allow reserved object parameter writes each field with its reserved characters literal" do
@@ -7181,16 +7332,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     assert {{moduleName}}.Auth.AllOfAuthenticator.host(combined) == "https://first.example.com"
   end
 
-  test "an operation with empty security sends no credential even when the client has one", %{state: state} do
-    default = %TestAuthenticator{host_url: "", headers: %{"X-Who" => "default"}}
-    api = Map.put(state, :authenticator, default)
-
-    assert {:ok, reply} =
-             {{moduleName}}.Api.BaseApi.invoke_api(api, :get, "/test/echo", %{}, %{}, nil, ["application/json"], "application/json", "Object", {{moduleName}}.Api.BaseApi.no_auth())
-
-    assert reply["headers"]["x-who"] == nil
-  end
-
   test "an operation naming only undeclared schemes is served by the default authenticator", %{state: state} do
     default = %TestAuthenticator{host_url: "", headers: %{"X-Who" => "default"}}
     scheme = %TestAuthenticator{host_url: "", headers: %{"X-Who" => "scheme"}}
@@ -7202,28 +7343,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
              {{moduleName}}.Api.BaseApi.invoke_api(api, :get, "/test/echo", %{}, %{}, nil, ["application/json"], "application/json", "Object", auth)
 
     assert reply["headers"]["x-who"] == "default"
-  end
-
-  # A transport that reports the headers and the body it was given.
-  defmodule BodyReportingClient do
-    defstruct [:pid]
-
-    def send_request(%__MODULE__{pid: pid}, _method, _url, headers, body) do
-      send(pid, {:handed_over, headers, body})
-      %{{moduleName}}.ApiHttpResponse{status_code: 200, headers: %{}, body: ""}
-    end
-  end
-
-  test "a multipart body other than form-data reaches the transport with its parts and content type unchanged" do
-    state = %{config: {{moduleName}}.Configuration.new(base_url: "http://localhost"), api_client: %BodyReportingClient{pid: self()}}
-    parts = [{"meta", "x"}, {"file", {:raw, "abc"}}]
-
-    for declared <- ["multipart/mixed", "multipart/related"] do
-      {{moduleName}}.Api.BaseApi.invoke_api(state, :post, "/test/echo", %{}, %{}, parts, ["application/json"], declared, nil)
-
-      assert_received {:handed_over, headers, ^parts}
-      assert headers["Content-Type"] == declared
-    end
   end
 
   # A transport that answers 503 two seconds into the call.

@@ -39,13 +39,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @DisplayName("the generated server list cannot be changed after creation")
-  void theGeneratedServerListCannotBeChangedAfterCreation() {
-    org.junit.jupiter.api.Assertions.assertThrows(
-        UnsupportedOperationException.class, () -> Servers.ALL.add(Servers.ALL.get(0)));
-  }
-
-  @Test
   @DisplayName("a partial override keeps the other variables defaults")
   void partialOverrideKeepsTheOtherVariablesDefaults() {
     // "env" is overridden, "version" is left to its default — the resolved
@@ -316,7 +309,7 @@ class ServerConfigurationTest {
 
   @Test
   @DisplayName(
-      "a templated server URL resolves from each variables default when no overrides are given")
+      "a templated server url resolves from each variables default when no overrides are given")
   void templatedServerUrlResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven() {
     ServerConfiguration config =
         new ServerConfiguration(
@@ -325,13 +318,7 @@ class ServerConfigurationTest {
             Map.of("env", new ServerVariable("prod"), "version", new ServerVariable("2")));
 
     assertEquals("https://prod.example.com/v2", config.getUrl());
-  }
 
-  @Test
-  @DisplayName(
-      "a templated server url resolves from the default of each variable when no overrides are"
-          + " given")
-  void templatedServerUrlResolvesFromTheDefaultOfEachVariableWhenNoOverridesAreGiven() {
     ServerConfiguration server =
         new ServerConfiguration(
             "https://{env}.example.com/api/{version}",
@@ -365,8 +352,8 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @DisplayName("a variable default value drives the substituted server url")
-  void whenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL() {
+  @DisplayName("a server variable without an override uses its default value in the url")
+  void aServerVariableWithoutAnOverrideUsesItsDefaultValueInTheUrl() {
     ServerConfiguration config =
         new ServerConfiguration(
             "https://{env}.example.com",

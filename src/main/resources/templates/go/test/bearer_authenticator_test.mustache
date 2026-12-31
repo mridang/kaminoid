@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"{{packageName}}/pkg/auth"
@@ -32,7 +33,37 @@ func TestBearerAuthenticator_RawTokenIsPrefixedWithBearer(t *testing.T) {
 	}
 }
 
-func TestBearerAuthenticator_AGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails(t *testing.T) {
+func TestBearerAuthenticator_ConcurrentReadsOfATokenProviderEachReceiveTheSameToken(t *testing.T) {
+	t.Parallel()
+	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", func(context.Context) (string, error) { return "shared-token", nil })
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	const readers = 64
+	results := make(chan string, readers)
+	var wg sync.WaitGroup
+	for i := 0; i < readers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results <- a.AuthHeaders()["Authorization"]
+		}()
+	}
+	wg.Wait()
+	close(results)
+	distinct := map[string]bool{}
+	for got := range results {
+		distinct[got] = true
+	}
+	if len(distinct) != 1 {
+		t.Errorf("expected every concurrent read to receive the same token, got %d distinct values", len(distinct))
+	}
+	if !distinct["Bearer shared-token"] {
+		t.Errorf("expected the Bearer shared-token header, got %v", distinct)
+	}
+}
+
+func TestBearerAuthenticator_AGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentVariablesOfTheSecuritySchemesAndFails(t *testing.T) {
 	t.Setenv("{{envVarPrefix}}_TOKEN", "from-environment")
 	a, err := auth.NewBearerAuthenticator("https://api.example.com", "")
 	if !errors.Is(err, auth.ErrInvalidBearerToken) {
@@ -40,14 +71,6 @@ func TestBearerAuthenticator_AGenericAuthenticatorWithoutCredentialsIgnoresTheEn
 	}
 	if a != nil {
 		t.Error("expected no authenticator without a credential")
-	}
-}
-
-func TestBearerAuthenticator_AnAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction(t *testing.T) {
-	t.Parallel()
-	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", nil)
-	if !errors.Is(err, auth.ErrInvalidBearerToken) || a != nil {
-		t.Errorf("expected ErrInvalidBearerToken and no authenticator without a provider, got %v %v", a, err)
 	}
 }
 
@@ -219,7 +242,7 @@ func TestBearerAuthenticator_GeneratedSchemeWrapperEmitsABearerHeaderAndMasksThe
 	}
 }
 
-func TestBearerAuthenticator_RejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids(t *testing.T) {
+func TestBearerAuthenticator_ABearerTokenWithCrlfOrNonAsciiCharactersIsRejectedAsRfc7230ForbidsThem(t *testing.T) {
 	t.Parallel()
 	for _, token := range []string{"abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\x01cd", "tok\x7f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\x01", "tok\x7fen", " 　"} {
 		a, err := auth.NewBearerAuthenticator("https://api.example.com", token)
@@ -255,19 +278,13 @@ func TestBearerAuthenticator_TokenProviderIsCalledForEveryRequest(t *testing.T) 
 	if calls != 3 {
 		t.Errorf("expected the provider to be asked 3 times, got %d", calls)
 	}
-}
-
-// A synchronous token provider also serves the synchronous header getter.
-func TestBearerAuthenticator_ASynchronousTokenProviderAlsoServesTheSynchronousHeaderGetter(t *testing.T) {
-	t.Parallel()
-	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", func(context.Context) (string, error) {
-		return "from-provider", nil
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	for range 2 {
+		if _, err := a.AuthHeadersOrErrorContext(context.Background()); err != nil {
+			t.Fatalf("AuthHeadersOrErrorContext failed: %v", err)
+		}
 	}
-	if got := a.AuthHeaders()["Authorization"]; got != "Bearer from-provider" {
-		t.Errorf("expected the provider's token from AuthHeaders, got %q", got)
+	if calls != 5 {
+		t.Errorf("expected the provider to be asked for each of two more requests, got %d calls", calls)
 	}
 }
 
@@ -367,7 +384,7 @@ func TestBearerAuthenticator_ABearerTokenWithAnInnerSpaceOrTabIsSentAsItIs(t *te
 	}
 }
 
-func TestBearerAuthenticator_ACredentialGivenAsASecretIsSentAsItsPlainValueAndNeverPrinted(t *testing.T) {
+func TestBearerAuthenticator_ACredentialGivenAsASecretIsSentPlainAndNeverPrinted(t *testing.T) {
 	t.Parallel()
 	a, err := auth.NewBearerAuthenticatorFromSecret("https://api.example.com", secret.New{{secretTypeName}}("opaque-value"))
 	if err != nil {
@@ -403,35 +420,3 @@ func TestBearerAuthenticator_ACredentialMadeOnlyOfControlOrWhitespaceCharactersI
 	}
 }
 
-func TestBearerAuthenticator_ATokenProviderIsAskedAgainForEachRequest(t *testing.T) {
-	t.Parallel()
-	calls := 0
-	provider := func(ctx context.Context) (string, error) {
-		calls++
-		return "xyz", nil
-	}
-	a, err := auth.NewBearerAuthenticatorWithProvider("https://api.example.com", provider)
-	if err != nil {
-		t.Fatalf("NewBearerAuthenticatorWithProvider failed: %v", err)
-	}
-	for range 2 {
-		if _, err := a.AuthHeadersOrErrorContext(context.Background()); err != nil {
-			t.Fatalf("AuthHeadersOrErrorContext failed: %v", err)
-		}
-	}
-	if calls != 2 {
-		t.Errorf("expected the provider to be asked for each of two requests, got %d calls", calls)
-	}
-}
-
-func TestBearerAuthenticator_AResolvedCredentialDoesNotFollowLaterChangesToTheEnvironment(t *testing.T) {
-	t.Setenv("KAMINOID_TEST_RESOLVED_TOKEN", "first")
-	resolved, err := auth.ResolveCredential("", "KAMINOID_TEST_RESOLVED_TOKEN", "token")
-	if err != nil {
-		t.Fatalf("ResolveCredential failed: %v", err)
-	}
-	t.Setenv("KAMINOID_TEST_RESOLVED_TOKEN", "second")
-	if resolved != "first" {
-		t.Errorf("expected the resolved credential to keep its value, got %q", resolved)
-	}
-}

@@ -581,7 +581,7 @@ class TestPetApi:
         assert "2ndPage=3" in captured["path"]
         assert "n2nd" not in captured["path"]
 
-    async def test_add_pet_given_the_dict_form_sends_the_body_of_the_model_and_returns_a_model(
+    async def test_a_model_given_as_a_plain_map_sends_the_same_body_as_the_model_and_returns_a_model(
         self,
     ) -> None:
         sent = _RecordingApiClient()
@@ -613,13 +613,6 @@ class TestPetApi:
 
         assert "secret-value" not in str(refused.value)
         assert client.calls == 0
-
-    async def test_an_options_object_takes_the_dict_form_of_a_model_parameter(
-        self,
-    ) -> None:
-        options = GetPetTagOptions(criteria={"breed": "lab", "min_age": 3})
-
-        assert options.criteria == PetCriteria(breed="lab", min_age=3)
 
     async def test_a_raw_query_given_per_call_is_appended_after_the_encoded_parameters_exactly_as_written(
         self,
@@ -777,7 +770,7 @@ class TestPetApi:
         await api.find_pets_by_status(FindPetsByStatusOptions(raw_body=None))
         assert client.body is None
 
-    async def test_a_raw_body_on_a_call_whose_request_body_is_not_a_json_object_is_refused_before_any_request_with_the_canonical_message(
+    async def test_a_raw_body_for_a_non_json_object_request_body_is_refused_before_sending(
         self,
     ) -> None:
         client = _RecordingApiClient()
@@ -896,6 +889,15 @@ class TestPetApi:
         captured = await _capture_get(mount, lambda api: api.get_pet_by_id(1))
         assert not any(name.lower() == "x-per-call" for name in captured["headers"])
 
+    def test_operation_doc_comment_ends_with_the_http_method_and_path(self) -> None:
+        import inspect
+
+        for operation, line in (
+            (PetApi.get_pet_by_id, "GET /pet/{petId}"),
+            (PetApi.add_pet, "POST /pet"),
+        ):
+            assert (inspect.getdoc(operation) or "").endswith("\n\n" + line)
+
     def test_an_operation_whose_options_have_required_fields_refuses_a_call_that_omits_the_options(
         self,
     ) -> None:
@@ -921,6 +923,13 @@ class TestPetApi:
         assert (
             get_type_hints(PetApi.get_pet_avatar_with_http_info)["return"]
             == ApiResult[ByteStream]
+        )
+
+    def test_a_file_upload_parameter_is_typed_as_the_body_source(self) -> None:
+        hints = get_type_hints(PetApi.upload_pet_scan)
+        assert any(
+            BodySource in (hint, *getattr(hint, "__args__", ()))
+            for hint in hints.values()
         )
 
     async def test_getting_a_pet_photo_returns_the_photo_bytes(self) -> None:
@@ -1047,7 +1056,7 @@ class TestPetApi:
             (b"\xfb\xff", "fingerprint=%2B%2F8%3D", "+/8="),
         ],
     )
-    async def test_a_byte_array_parameter_is_sent_as_one_padded_base64_string(
+    async def test_get_pet_tag_sends_byte_parameters_as_standard_padded_base64_text(
         self, raw: bytes, query: str, header: str, mount: Any
     ) -> None:
         captured = await _capture_get(
@@ -1082,20 +1091,6 @@ class TestPetApi:
         assert sent["cookie"] == "session=abc"
         assert sent["accept"] == "text/plain"
         assert captured["result"] == "done"
-
-    async def test_a_supplied_required_cookie_parameter_is_sent_in_the_cookie_header(
-        self, mount: Any
-    ) -> None:
-        captured = await _capture_get(
-            mount,
-            lambda api: api.get_pet_summary(
-                7, datetime.date(2024, 1, 5), GetPetSummaryOptions(session="abc")
-            ),
-            "text/plain",
-            b"done",
-        )
-        sent = {name.lower(): value for name, value in captured["headers"].items()}
-        assert sent["cookie"] == "session=abc"
 
     def test_parameter_description_prose_from_the_spec_reaches_the_generated_doc_comment_verbatim(
         self,
@@ -1155,6 +1150,24 @@ class TestPetApi:
         assert "criteriaDeep%5Bbreed%5D=lab&criteriaDeep%5Bmin_age%5D=3" in path
         sent = {name.lower(): value for name, value in captured["headers"].items()}
         assert sent["x-criteria"] == "breed,lab,min_age,3"
+
+    async def test_an_optional_array_query_parameter_is_serialized_in_its_declared_style_with_no_bracket_or_comma_joined_rendering(
+        self, mount: Any
+    ) -> None:
+        captured = await _capture_get(
+            mount,
+            lambda api: api.get_pet_tag(
+                5, "cute", GetPetTagOptions(colors=["blue", "black"], sizes=["S", "M"])
+            ),
+        )
+        # pipeDelimited colors -> blue|black, percent-encoded as blue%7Cblack
+        assert "colors=blue%7Cblack" in captured["path"]
+        # spaceDelimited sizes -> "S M", percent-encoded as S%20M
+        assert "sizes=S%20M" in captured["path"]
+        # The collection must not leak as a language-native debug rendering.
+        assert "%5B" not in captured["path"]
+        assert "%5D" not in captured["path"]
+        assert "blue%2C+black" not in captured["path"]
 
     async def test_an_empty_non_exploded_object_or_array_in_a_query_is_sent_as_an_empty_value(
         self, mount: Any
@@ -1369,7 +1382,7 @@ class TestPetApi:
             await api.delete_pet(1, DeletePetOptions(api_key="a b"))
         assert client.calls == 0
 
-    async def test_delete_pet_cookie_param_with_crlf_fails_closed(self) -> None:
+    async def test_delete_pet_cookie_param_with_crlf_fails_before_sending(self) -> None:
         client = _RecordingApiClient()
         api = PetApi(
             api_client=client,
@@ -1584,6 +1597,13 @@ class TestPetApi:
         )
         assert client.url == "https://staging.example.com/api/v2/pet/1/staging"
 
+    def test_a_server_variant_documents_itself_with_the_operation_server_description(
+        self,
+    ) -> None:
+        doc = GetStagingPetInfoServerStagingServer.__doc__
+        assert doc is not None
+        assert "Staging server" in doc
+
     async def test_a_per_operation_server_resolves_its_variables_into_the_request_url(
         self,
     ) -> None:
@@ -1693,13 +1713,26 @@ class TestPetApi:
 
         assert client.calls == 0
 
-    async def test_a_call_whose_required_argument_is_null_raises_an_argument_error_naming_it_and_nothing_is_sent(
+    async def test_a_null_required_argument_raises_an_argument_error_naming_it_and_sends_nothing(
         self,
     ) -> None:
         with pytest.raises(ValueError, match="pet"):
             await self.api.add_pet(None)  # type: ignore[arg-type]
 
-    async def test_a_call_with_a_null_required_form_field_raises_an_argument_error_naming_the_field(
+        from petstore_client.api.store_api import StoreApi
+
+        client = _RecordingApiClient()
+        store = StoreApi(
+            api_client=client, config=Configuration(base_url="http://localhost")
+        )
+        with pytest.raises(
+            ValueError,
+            match="Missing the required parameter 'account' when calling StoreApi.create_account",
+        ):
+            await store.create_account(cast(Any, None))
+        assert client.calls == 0
+
+    async def test_a_null_required_form_field_raises_an_argument_error_naming_the_field(
         self,
     ) -> None:
         options = AddPetPhotosOptions(files=cast(Any, None), metadata=PhotoMetadata())
@@ -1709,21 +1742,6 @@ class TestPetApi:
             match="Missing the required parameter 'files' when calling PetApi.add_pet_photos",
         ):
             await self.api.add_pet_photos(1, options)
-
-    async def test_a_missing_required_options_object_or_body_names_the_first_required_field(
-        self,
-    ) -> None:
-        client = _RecordingApiClient()
-        api = PetApi(
-            api_client=client, config=Configuration(base_url="http://localhost")
-        )
-
-        with pytest.raises(
-            ValueError,
-            match="^Missing the required parameter 'petId' when calling PetApi.add_pet_photos$",
-        ):
-            await api.add_pet_photos(cast(Any, None), cast(Any, None))
-        assert client.calls == 0
 
 
 def _create_mock_server(
@@ -1794,6 +1812,20 @@ class TestPetApiErrorHandling:
             await api.get_pet_by_id(1)
         assert "Expected a response body for get_pet_by_id but received none" in str(
             exc_info.value.message or ""
+        )
+
+    async def test_a_list_operation_that_receives_a_bare_json_null_body_raises_an_api_error(
+        self, mount: Any
+    ) -> None:
+        from petstore_client.errors import ApiException
+
+        api = _create_mock_server(mount, 200, "application/json", "null")
+        with pytest.raises(ApiException) as exc_info:
+            await api.find_pets_by_status(FindPetsByStatusOptions(status="available"))
+        assert exc_info.value.status_code == 200
+        assert (
+            "Expected a response body for find_pets_by_status but received none"
+            in str(exc_info.value.message or "")
         )
 
     async def test_get_pet_by_name_empty_required_string_query_param_raises(
@@ -2766,6 +2798,8 @@ class TestPetApiRequestControls:
             "e7",
         )
         assert events.headers["Cache-Control"] == "no-cache"
+        plain = await StoreApi().follow_orders_as_request()
+        assert "Cache-Control" not in plain.headers
         with pytest.raises(ValueError):
             await api.add_pet_as_request(cast(Pet, None))
 
@@ -2903,3 +2937,13 @@ class TestOperationMetadata:
 
         assert raised.value is refusal
         assert client.calls == 0
+
+
+class TestLanguageSpecifics:
+    # Python TypedDict: a typed dict form of a model is accepted in signatures beside the model class (D1125).
+    async def test_an_options_object_takes_the_dict_form_of_a_model_parameter(
+        self,
+    ) -> None:
+        options = GetPetTagOptions(criteria={"breed": "lab", "min_age": 3})
+
+        assert options.criteria == PetCriteria(breed="lab", min_age=3)

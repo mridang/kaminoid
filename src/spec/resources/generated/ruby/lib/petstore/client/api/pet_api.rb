@@ -200,6 +200,8 @@ module Petstore::Client
       # @return [Pet]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
+      #
+      # <tt>POST /pet</tt>
       def add_pet(pet, options = nil)
         result = add_pet_with_http_info(pet, options)
         # This operation declares a non-void return type. When the server
@@ -330,6 +332,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>POST /pet/{petId}/label</tt>
       def add_pet_label(pet_id, pet_label, options = nil)
         add_pet_label_with_http_info(pet_id, pet_label, options).data
       end
@@ -435,6 +439,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>POST /pet/{petId}/label</tt>
       def add_pet_label_form(pet_id, options)
         add_pet_label_form_with_http_info(pet_id, options).data
       end
@@ -540,6 +546,8 @@ module Petstore::Client
       # @return [Array<Photo>]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>POST /pet/{petId}/photos</tt>
       def add_pet_photos(pet_id, options)
         result = add_pet_photos_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -676,6 +684,8 @@ module Petstore::Client
       # @param options [AddPetTreatmentOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetTreatment]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /pet/{petId}/treatment</tt>
       def add_pet_treatment(pet_id, pet_treatment, options = nil)
         result = add_pet_treatment_with_http_info(pet_id, pet_treatment, options)
         # This operation declares a non-void return type. When the server
@@ -806,6 +816,8 @@ module Petstore::Client
       # @param options [AppendPetNoteOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /pet/{petId}/notes/append</tt>
       def append_pet_note(pet_id, options = nil)
         append_pet_note_with_http_info(pet_id, options).data
       end
@@ -897,6 +909,8 @@ module Petstore::Client
       # @param options [AttachPetFilesOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [ApiResponse]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /pet/{petId}/attachments</tt>
       def attach_pet_files(pet_id, options)
         result = attach_pet_files_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -1023,6 +1037,8 @@ module Petstore::Client
       # @param options [AttachPetImageOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [ApiResponse]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /pet/{petId}/images</tt>
       def attach_pet_image(pet_id, options)
         result = attach_pet_image_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -1149,6 +1165,8 @@ module Petstore::Client
       # @param options [CreateAdoptionOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Adoption]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /adoptions</tt>
       def create_adoption(adoption, options = nil)
         result = create_adoption_with_http_info(adoption, options)
         # This operation declares a non-void return type. When the server
@@ -1273,6 +1291,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
+      #
+      # <tt>DELETE /pet/{petId}</tt>
       def delete_pet(pet_id, options = nil)
         delete_pet_with_http_info(pet_id, options).data
       end
@@ -1380,6 +1400,8 @@ module Petstore::Client
       # @return [ByteStream]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/documents/{documentId}</tt>
       def download_pet_document(pet_id, document_id, options = nil)
         result = download_pet_document_with_http_info(pet_id, document_id, options)
         # This operation declares a non-void return type. When the server
@@ -1492,6 +1514,8 @@ module Petstore::Client
       # @param options [FindPetsBornOnOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Array<Pet>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/born-on/{bornOn}</tt>
       def find_pets_born_on(born_on, options = nil)
         result = find_pets_born_on_with_http_info(born_on, options)
         # This operation declares a non-void return type. When the server
@@ -1613,6 +1637,8 @@ module Petstore::Client
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
       # @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
       # @see https://example.com/docs/filtering Find out more about filtering
+      #
+      # <tt>GET /pet/findByStatus</tt>
       def find_pets_by_status(options = nil)
         result = find_pets_by_status_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -1764,6 +1790,8 @@ module Petstore::Client
       # @param server [Object, nil] The server to send the request to, or nil for the default.
       # @return [Pet]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/{petId}/external</tt>
       def get_external_pet_info(pet_id, options = nil, server: nil)
         result = get_external_pet_info_with_http_info(pet_id, options, server: server)
         # This operation declares a non-void return type. When the server
@@ -1888,6 +1916,8 @@ module Petstore::Client
       # @param server [Object, nil] The server to send the request to, or nil for the default.
       # @return [Pet]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/{petId}/multi</tt>
       def get_multi_server_pet_info(pet_id, options = nil, server: nil)
         result = get_multi_server_pet_info_with_http_info(pet_id, options, server: server)
         # This operation declares a non-void return type. When the server
@@ -2013,6 +2043,8 @@ module Petstore::Client
       # @return [ByteStream]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/avatar</tt>
       def get_pet_avatar(pet_id, options = nil)
         result = get_pet_avatar_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -2120,6 +2152,8 @@ module Petstore::Client
       # @return [String]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/avatar/thumbnail</tt>
       def get_pet_avatar_thumbnail(pet_id, options = nil)
         result = get_pet_avatar_thumbnail_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -2251,6 +2285,8 @@ module Petstore::Client
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
       # @deprecated This operation is deprecated.
+      #
+      # <tt>GET /pet/{petId}</tt>
       def get_pet_by_id(pet_id, options = nil, server: nil)
         result = get_pet_by_id_with_http_info(pet_id, options, server: server)
         # This operation declares a non-void return type. When the server
@@ -2394,6 +2430,8 @@ module Petstore::Client
       # @param options [GetPetByNameOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Pet]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/byName/{name}</tt>
       def get_pet_by_name(name, options)
         result = get_pet_by_name_with_http_info(name, options)
         # This operation declares a non-void return type. When the server
@@ -2544,6 +2582,8 @@ module Petstore::Client
       # @param options [GetPetByNoteOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Pet]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/byNote</tt>
       def get_pet_by_note(options)
         result = get_pet_by_note_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -2691,6 +2731,8 @@ module Petstore::Client
       # @return [PetPassport]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/passport</tt>
       def get_pet_passport(pet_id, options = nil)
         result = get_pet_passport_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -2819,6 +2861,8 @@ module Petstore::Client
       # @return [ByteStream]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/photos/{photoId}</tt>
       def get_pet_photo(pet_id, photo_id, options = nil)
         result = get_pet_photo_with_http_info(pet_id, photo_id, options)
         # This operation declares a non-void return type. When the server
@@ -2934,6 +2978,8 @@ module Petstore::Client
       # @return [ByteStream]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/photos/{photoId}</tt>
       def get_pet_photo_jpeg(pet_id, photo_id, options = nil)
         result = get_pet_photo_jpeg_with_http_info(pet_id, photo_id, options)
         # This operation declares a non-void return type. When the server
@@ -3049,6 +3095,8 @@ module Petstore::Client
       # @return [ByteStream]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/photos/{photoId}</tt>
       def get_pet_photo_png(pet_id, photo_id, options = nil)
         result = get_pet_photo_png_with_http_info(pet_id, photo_id, options)
         # This operation declares a non-void return type. When the server
@@ -3167,6 +3215,8 @@ module Petstore::Client
       # @return [String]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/summary/{asOf}</tt>
       def get_pet_summary(pet_id, as_of, options)
         result = get_pet_summary_with_http_info(pet_id, as_of, options)
         # This operation declares a non-void return type. When the server
@@ -3329,6 +3379,8 @@ module Petstore::Client
       # @param options [GetPetTagOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Pet]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/{petId}/tag/{tagName}</tt>
       def get_pet_tag(pet_id, tag_name, options = nil)
         result = get_pet_tag_with_http_info(pet_id, tag_name, options)
         # This operation declares a non-void return type. When the server
@@ -3519,6 +3571,8 @@ module Petstore::Client
       # @param server [Object, nil] The server to send the request to, or nil for the default.
       # @return [Pet]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/{petId}/staging</tt>
       def get_staging_pet_info(pet_id, options = nil, server: nil)
         result = get_staging_pet_info_with_http_info(pet_id, options, server: server)
         # This operation declares a non-void return type. When the server
@@ -3641,6 +3695,8 @@ module Petstore::Client
       # @param options [ListPetArchiveOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetArchivePage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/archive</tt>
       def list_pet_archive(options = nil)
         result = list_pet_archive_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -3757,6 +3813,8 @@ module Petstore::Client
       # @param options [ListPetCatalogOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetCatalogPage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/catalog</tt>
       def list_pet_catalog(options = nil)
         result = list_pet_catalog_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -3912,6 +3970,8 @@ module Petstore::Client
       # @param options [ListPetEventsOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetEventPage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/events</tt>
       def list_pet_events(options = nil)
         result = list_pet_events_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4051,6 +4111,8 @@ module Petstore::Client
       # @param options [ListPetFeedOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Array<Pet>]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/feed</tt>
       def list_pet_feed(options = nil)
         result = list_pet_feed_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4198,6 +4260,8 @@ module Petstore::Client
       # @param options [ListPetMatchesOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetMatchPage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/matches</tt>
       def list_pet_matches(options = nil)
         result = list_pet_matches_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4314,6 +4378,8 @@ module Petstore::Client
       # @param options [ListPetNextUrlOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetNextUrlPage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/next</tt>
       def list_pet_next_url(options = nil)
         result = list_pet_next_url_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4463,6 +4529,8 @@ module Petstore::Client
       # @param options [ListPetNotesOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetNotePage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/notes</tt>
       def list_pet_notes(options = nil)
         result = list_pet_notes_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4606,6 +4674,8 @@ module Petstore::Client
       # @param options [ListPetOffsetsOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetOffsetPage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/offsets</tt>
       def list_pet_offsets(options = nil)
         result = list_pet_offsets_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4753,6 +4823,8 @@ module Petstore::Client
       # @param options [ListPetPageNumbersOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetPageNumberPage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/pages</tt>
       def list_pet_page_numbers(options = nil)
         result = list_pet_page_numbers_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -4900,6 +4972,8 @@ module Petstore::Client
       # @param options [ListPetsAfterOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetAfterPage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/after</tt>
       def list_pets_after(options = nil)
         result = list_pets_after_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -5048,6 +5122,8 @@ module Petstore::Client
       # @param options [PostNoteOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /notes</tt>
       def post_note(post_note_request, options = nil)
         post_note_with_http_info(post_note_request, options).data
       end
@@ -5137,6 +5213,8 @@ module Petstore::Client
       # @param options [PostNoteXmlOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /notes</tt>
       def post_note_xml(post_note_request, options = nil)
         post_note_xml_with_http_info(post_note_request, options).data
       end
@@ -5230,6 +5308,8 @@ module Petstore::Client
       # @return [Pet]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /pet/{petId}/machine-read</tt>
       def read_pet_as_machine(pet_id, options = nil)
         result = read_pet_as_machine_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -5353,6 +5433,8 @@ module Petstore::Client
       # @param options [RecordPetCatalogEntryOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /pet/{petId}/catalog-entries</tt>
       def record_pet_catalog_entry(pet_id, pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields, options = nil)
         record_pet_catalog_entry_with_http_info(pet_id, pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields, options).data
       end
@@ -5452,6 +5534,8 @@ module Petstore::Client
       # @param options [RegisterPetWebhookOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /pet/{petId}/webhooks</tt>
       def register_pet_webhook(pet_id, options)
         register_pet_webhook_with_http_info(pet_id, options).data
       end
@@ -5579,6 +5663,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>POST /pet/{petId}/reminder</tt>
       def schedule_pet_reminder(pet_id, options, pet_label = nil)
         schedule_pet_reminder_with_http_info(pet_id, options, pet_label).data
       end
@@ -5703,6 +5789,8 @@ module Petstore::Client
       # @param options [SearchPetsByOwnerOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [PetNotePage]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /pet/search</tt>
       def search_pets_by_owner(options)
         result = search_pets_by_owner_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -5892,6 +5980,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>PUT /pet/{petId}/avatar</tt>
       def set_pet_avatar(pet_id, set_pet_avatar_request, options = nil)
         set_pet_avatar_with_http_info(pet_id, set_pet_avatar_request, options).data
       end
@@ -5998,6 +6088,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>PUT /pet/{petId}/avatar</tt>
       def set_pet_avatar_jpeg(pet_id, body, options = nil)
         set_pet_avatar_jpeg_with_http_info(pet_id, body, options).data
       end
@@ -6105,6 +6197,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>PUT /pet/{petId}/avatar</tt>
       def set_pet_avatar_png(pet_id, body, options = nil)
         set_pet_avatar_png_with_http_info(pet_id, body, options).data
       end
@@ -6212,6 +6306,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>PUT /pet/{petId}/avatar/thumbnail</tt>
       def set_pet_avatar_thumbnail(pet_id, set_pet_avatar_thumbnail_request, options = nil)
         set_pet_avatar_thumbnail_with_http_info(pet_id, set_pet_avatar_thumbnail_request, options).data
       end
@@ -6317,6 +6413,8 @@ module Petstore::Client
       # @return [ApiResponse]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>POST /pet/{petId}/preferences</tt>
       def set_pet_preferences(pet_id, options)
         result = set_pet_preferences_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -6475,6 +6573,8 @@ module Petstore::Client
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>PUT /pet/{petId}</tt>
       def update_pet(pet_id, pet, options = nil)
         result = update_pet_with_http_info(pet_id, pet, options)
         # This operation declares a non-void return type. When the server
@@ -6615,6 +6715,8 @@ module Petstore::Client
       # @param options [UpdatePetProfileOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>PATCH /pet/{petId}/profile</tt>
       def update_pet_profile(pet_id, pet_profile_update, options = nil)
         update_pet_profile_with_http_info(pet_id, pet_profile_update, options).data
       end
@@ -6716,6 +6818,8 @@ module Petstore::Client
       # @return [ApiResponse]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>POST /pet/{petId}/certificate</tt>
       def upload_pet_certificate(pet_id, options)
         result = upload_pet_certificate_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -6847,6 +6951,8 @@ module Petstore::Client
       # @return [ApiResponse]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>POST /pet/{petId}/documents</tt>
       def upload_pet_document(pet_id, options)
         result = upload_pet_document_with_http_info(pet_id, options)
         # This operation declares a non-void return type. When the server
@@ -6985,6 +7091,8 @@ module Petstore::Client
       # @return [ApiResponse]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>POST /pet/{petId}/documents</tt>
       def upload_pet_document_octet(pet_id, body, options = nil)
         result = upload_pet_document_octet_with_http_info(pet_id, body, options)
         # This operation declares a non-void return type. When the server
@@ -7125,6 +7233,8 @@ module Petstore::Client
       # @return [ByteStream]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>PUT /pet/{petId}/scan</tt>
       def upload_pet_scan(pet_id, body, options = nil, request_content_type: nil)
         result = upload_pet_scan_with_http_info(pet_id, body, options, request_content_type: request_content_type)
         # This operation declares a non-void return type. When the server

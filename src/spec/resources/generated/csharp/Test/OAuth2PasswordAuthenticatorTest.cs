@@ -513,9 +513,9 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "a password scheme authenticator keeps its credentials and the endpoint URLs declared"
+        DisplayName = "a password scheme authenticator keeps its credentials and the urls the spec declares"
     )]
-    public async global::System.Threading.Tasks.Task APasswordSchemeAuthenticatorKeepsItsCredentialsAndTheEndpointUrlsDeclared()
+    public async global::System.Threading.Tasks.Task APasswordSchemeAuthenticatorKeepsItsCredentialsAndTheUrlsTheSpecDeclares()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"expires_in\":3600}");

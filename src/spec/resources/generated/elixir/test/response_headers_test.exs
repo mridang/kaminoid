@@ -40,4 +40,11 @@ defmodule PetstoreClient.ResponseHeadersTest do
     assert ResponseHeaders.names(copy) == ["etag"]
     assert ResponseHeaders.names(headers) == ["content-encoding", "etag"]
   end
+
+  test "the response headers list their names in lower case" do
+    headers = ResponseHeaders.new(%{"Content-Type" => "text/plain", "X-TRACE" => "abc"})
+
+    assert ResponseHeaders.names(headers) == ["content-type", "x-trace"]
+    assert ResponseHeaders.get(headers, "x-trace") == "abc"
+  end
 end

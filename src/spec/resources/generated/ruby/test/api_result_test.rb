@@ -74,7 +74,7 @@ describe Petstore::Client::ApiResult do
     _(result.headers).must_be :frozen?
   end
 
-  it 'the response headers list their names lower cased in the order they arrived' do
+  it 'the response headers list their names in lower case' do
     headers = Petstore::Client::ResponseHeaders.new('X-Second' => 'b', 'Content-Type' => %w[a b])
 
     _(headers.names).must_equal %w[x-second content-type]
@@ -88,11 +88,6 @@ describe Petstore::Client::ApiResult do
     )
     _(headers).wont_be :frozen?
     _(result.headers).wont_be_same_as headers
-  end
-
-  it 'response header names are lower cased whatever case the server sent' do
-    headers = Petstore::Client::ResponseHeaders.new('X-Trace-ID' => 'abc', 'Content-Type' => 'text/plain')
-    _(headers.names).must_equal %w[x-trace-id content-type]
   end
 
   it 'the response headers give the first value of a header whatever the letter case of its name' do

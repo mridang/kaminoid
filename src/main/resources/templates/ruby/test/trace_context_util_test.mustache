@@ -155,4 +155,34 @@ describe {{moduleName}}::TraceContextUtil, 'caller-registered propagator' do
       OpenTelemetry.propagation = previous
     end
   end
+  it 'replacing the trace propagator while other calls inject trace context is race free' do
+    tracer, = sdk_tracer
+    previous = OpenTelemetry.propagation
+    silent = Object.new
+    def silent.inject(_carrier)
+      nil
+    end
+    begin
+      tracer.in_span('TestOperation') do
+        swappers = Array.new(2) do
+          Thread.new do
+            200.times do
+              OpenTelemetry.propagation = silent
+              OpenTelemetry.propagation = previous
+            end
+            :swapped
+          end
+        end
+        injectors = Array.new(2) do
+          Thread.new do
+            200.times { {{moduleName}}::TraceContextUtil.inject_trace_context({}) }
+            :injected
+          end
+        end
+        _((swappers + injectors).map(&:value)).must_equal(%i[swapped swapped injected injected])
+      end
+    ensure
+      OpenTelemetry.propagation = previous
+    end
+  end
 end

@@ -160,7 +160,7 @@ public class EventStreamTest
         Assert.Equal(["a", "b", "c"], await LinesAsync("a\n\n  \nb\nc\n"));
     }
 
-    [Fact(DisplayName = "a JSON Lines stream accepts CRLF line ends and a last line without a newline")]
+    [Fact(DisplayName = "json lines stream accepts crlf line ends and a last line without a newline")]
     public async {{builtin.Task}} AJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline()
     {
         Assert.Equal(["a", "b", "c"], await LinesAsync("a\r\nb\r\nc"));
@@ -179,7 +179,7 @@ public class EventStreamTest
         Assert.Equal(["a", "b", "c"], items);
     }
 
-    [Fact(DisplayName = "a JSON Lines line that does not decode raises a serialization error naming its line")]
+    [Fact(DisplayName = "json lines line that does not decode raises a serialization error naming its line")]
     public async {{builtin.Task}} AJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine()
     {
         using JsonLinesStream<int> stream = new(
@@ -207,8 +207,8 @@ public class EventStreamTest
         Assert.Contains("LinesRead=3", stream.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a null item of a json lines or json sequence stream raises the serialization error naming its line or record")]
-    public async {{builtin.Task}} ANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord()
+    [Fact(DisplayName = "a null stream item raises a serialization error naming its line or record")]
+    public async {{builtin.Task}} ANullStreamItemRaisesASerializationErrorNamingItsLineOrRecord()
     {
         using JsonLinesStream<string> lines = new(
             Bytes("{\"a\":1}\nnull\n{\"b\":2}\n"),
@@ -264,7 +264,7 @@ public class EventStreamTest
         Assert.Equal(["{\"a\":1}"], await RecordsAsync("\u001e\n\u001e{\"a\":1}\n\u001e  \n"));
     }
 
-    [Fact(DisplayName = "a JSON sequence record that does not decode names its record number and ends the stream")]
+    [Fact(DisplayName = "json sequence record that does not decode names its number and ends the stream")]
     public async {{builtin.Task}} AJSONSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream()
     {
         using JsonLinesStream<int> stream = new(

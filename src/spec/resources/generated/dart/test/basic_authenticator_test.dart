@@ -46,22 +46,19 @@ void main() {
     );
   });
   group('BasicAuthenticator', () {
-    test(
-      'a credential given as a secret is sent as its plain value and never printed',
-      () {
-        final auth = BasicAuthenticator(
-          host: 'https://api.example.com',
-          username: 'alice',
-          passwordSecret: const SecretString('s3cret'),
-        );
+    test('a credential given as a secret is sent plain and never printed', () {
+      final auth = BasicAuthenticator(
+        host: 'https://api.example.com',
+        username: 'alice',
+        passwordSecret: const SecretString('s3cret'),
+      );
 
-        expect(
-          auth.authHeaders()['Authorization'],
-          equals(basic('alice:s3cret')),
-        );
-        expect(auth.toString(), isNot(contains('s3cret')));
-      },
-    );
+      expect(
+        auth.authHeaders()['Authorization'],
+        equals(basic('alice:s3cret')),
+      );
+      expect(auth.toString(), isNot(contains('s3cret')));
+    });
 
     test('explicit credentials win over the environment', () {
       final auth = BasicAuthenticator(
@@ -95,18 +92,27 @@ void main() {
       },
     );
 
-    test('an empty variable counts as unset', () {
-      expect(
-        () => BasicAuthenticator(
-          host: 'https://api.example.com',
-          environment: {
-            BasicAuthenticator.defaultUsernameVariable: '',
-            BasicAuthenticator.defaultPasswordVariable: 'pw1',
-          },
-        ),
-        throwsArgumentError,
-      );
-    });
+    test(
+      'an empty environment variable for the basic scheme counts as unset and fails naming it',
+      () {
+        expect(
+          () => BasicAuthenticator(
+            host: 'https://api.example.com',
+            environment: {
+              BasicAuthenticator.defaultUsernameVariable: '',
+              BasicAuthenticator.defaultPasswordVariable: 'pw1',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '${e.message}',
+              'message',
+              contains(BasicAuthenticator.defaultUsernameVariable),
+            ),
+          ),
+        );
+      },
+    );
 
     test('missing or empty credentials fail at construction', () {
       for (final environment in <Map<String, String>>[
@@ -133,6 +139,45 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test(
+      'a generic authenticator without credentials ignores the environment variables of the security schemes and fails',
+      () {
+        // A generic authenticator reads its own variables only, never those of a security scheme.
+        const schemeVariables = <String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME': 'alice',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD': 'env-secret',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN':
+              'from-environment',
+        };
+        expect(
+          () => BasicAuthenticator(
+            host: 'https://api.example.com',
+            environment: schemeVariables,
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '${e.message}',
+              'message',
+              startsWith('Basic auth credentials are required: '),
+            ),
+          ),
+        );
+        expect(
+          () => BearerAuthenticator(
+            host: 'https://api.example.com',
+            environment: schemeVariables,
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '${e.message}',
+              'message',
+              startsWith('A bearer token is required: '),
+            ),
+          ),
+        );
+      },
+    );
 
     test('a token or credentials provider is asked again for each request', () {
       var calls = 0;
@@ -385,6 +430,22 @@ void main() {
           reason: name,
         );
       });
+      for (final printed in [
+        BearerAuthenticator(host: '/api/v3', token: 'hunter2').toString(),
+        BasicAuthenticator(
+          host: '/api/v3',
+          username: 'user',
+          password: 'hunter2',
+        ).toString(),
+        ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'api_key',
+          apiKey: 'hunter2',
+          location: ApiKeyLocation.header,
+        ).toString(),
+      ]) {
+        expect(printed, isNot(contains('hunter2')));
+      }
     });
 
     test(

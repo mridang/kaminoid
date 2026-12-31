@@ -54,6 +54,36 @@ describe("ApiException", () => {
       expect(err.responseBody).toBeNull();
     });
 
+    test("error fields cannot be changed after the error is built", () => {
+      const err = new ApiException(
+        404,
+        "not found",
+        new ResponseHeaders({ k: "v" }),
+        "body",
+        "parsed",
+      );
+      // The fields are readonly, so a write is a compile error. The writes sit in a function that is never called.
+      const reassign = (): void => {
+        // @ts-expect-error statusCode cannot be reassigned
+        err.statusCode = 500;
+        // @ts-expect-error responseBody cannot be reassigned
+        err.responseBody = "other";
+        // @ts-expect-error responseHeaders cannot be reassigned
+        err.responseHeaders = null;
+        // @ts-expect-error errorBody cannot be reassigned
+        err.errorBody = null;
+      };
+
+      expect(typeof reassign).toBe("function");
+      expect(err.statusCode).toBe(404);
+      expect(err.message).toBe("not found");
+      expect(err.responseBody).toBe("body");
+      expect(err.errorBody).toBe("parsed");
+      expect(err.cause ?? null).toBeNull();
+      expect(err.responseHeaders!.get("k")).toBe("v");
+      expect(err.responseHeaders!.get("k")).toBe("v");
+    });
+
     test("exposes status code message body headers error body", () => {
       const err = new ApiException(
         404,
@@ -76,13 +106,18 @@ describe("ApiException", () => {
       expect(absent.errorBody).toBeNull();
     });
 
-    test("an error with no headers and no body marks a transport failure with no response", () => {
+    test("an error built without a response has null headers and a null body", () => {
       // apierror-responsebody-headers-nullable-split: null is distinct from
       // an empty header map / empty body. The public surface must accept null
       // so a pre-response transport failure can be encoded.
       const err = new ApiException(0, "connection reset", null, null);
       expect(err.responseHeaders).toBeNull();
       expect(err.responseBody).toBeNull();
+    });
+
+    test("the message accessor is empty when an error has no message", () => {
+      const err = new ApiException(500, "", null, null);
+      expect(err.message).toBe("");
     });
 
     test("every request error including network and timeout failures carries method and path", () => {
@@ -497,6 +532,22 @@ describe("ApiException", () => {
       }
     });
 
+    test("each status error renders the same text as the generic api error", () => {
+      const headers = new ResponseHeaders({ "x-trace": "abc" });
+      for (const status of [400, 401, 403, 404, 409, 418, 422, 500, 503]) {
+        const boxed = ApiException.fromResponse(status, headers, "detail-body");
+        const expected = new ApiException(
+          status,
+          "detail-body",
+          headers,
+          "detail-body",
+          null,
+        );
+        expect(String(boxed)).toBe(String(expected));
+        expect(String(boxed)).toContain("Response body: detail-body");
+      }
+    });
+
     test("a network error reports status zero", () => {
       const cause = new Error("socket hang up");
       const err = new NetworkTimeoutException("timed out", { cause });
@@ -571,9 +622,15 @@ describe("ApiException", () => {
       expect(typed).toEqual(withoutBom.getTypedErrorBody(Category));
     });
 
-    test("get typed error body returns null when there is no response body", () => {
+    test("the typed error body is null when there is no response body", () => {
       const err = ApiException.fromResponse(500, new ResponseHeaders(), null);
       expect(err.getTypedErrorBody(Category)).toBeNull();
+      const badRequest = new BadRequestException(
+        "boom",
+        new ResponseHeaders(),
+        null,
+      );
+      expect(badRequest.getTypedErrorBody(Category)).toBeNull();
     });
 
     test("the typed error body is null for an empty response body", () => {
@@ -581,13 +638,21 @@ describe("ApiException", () => {
       expect(err.getTypedErrorBody(Category)).toBeNull();
     });
 
-    test("the typed error body of a malformed JSON body raises a serialization error", () => {
+    test("the typed error body of a malformed json body raises a serialization error", () => {
       const err = ApiException.fromResponse(
         500,
         new ResponseHeaders(),
         "{not json",
       );
       expect(() => err.getTypedErrorBody(Category)).toThrow(
+        SerializationException,
+      );
+      const plain = ApiException.fromResponse(
+        400,
+        new ResponseHeaders(),
+        "not json at all",
+      );
+      expect(() => plain.getTypedErrorBody(Category)).toThrow(
         SerializationException,
       );
     });
@@ -646,6 +711,37 @@ describe("ApiException", () => {
         const fromErrors = (errors as Record<string, unknown>)[name];
         expect(typeof fromErrors).toBe("function");
         expect((sdk as Record<string, unknown>)[name]).toBe(fromErrors);
+      }
+      for (const cls of [
+        OpenAPIException,
+        ClientException,
+        BadRequestException,
+        ConflictException,
+        ForbiddenException,
+        InternalServerErrorException,
+        NetworkException,
+        NetworkTimeoutException,
+        NotFoundException,
+        OAuth2ServerException,
+        OAuth2TokenException,
+        SerializationException,
+        ServerException,
+        UnauthorizedException,
+        TooManyRequestsException,
+        PaymentRequiredException,
+        MethodNotAllowedException,
+        RequestTimeoutException,
+        GoneException,
+        PayloadTooLargeException,
+        UnsupportedMediaTypeException,
+        LockedException,
+        NotImplementedException,
+        BadGatewayException,
+        ServiceUnavailableException,
+        GatewayTimeoutException,
+        UnprocessableEntityException,
+      ]) {
+        expect(Object.values(sdk)).toContain(cls);
       }
     });
 
@@ -745,6 +841,15 @@ describe("ApiException", () => {
       expect(new TooManyRequestsException("x").statusCode).toBe(429);
       expect(new InternalServerErrorException("x").statusCode).toBe(500);
     });
+
+    test("a status with no specific class raises the generic server or api error", () => {
+      expect(ApiException.fromResponse(520, null, null).constructor).toBe(
+        ServerException,
+      );
+      expect(ApiException.fromResponse(399, null, null).constructor).toBe(
+        ApiException,
+      );
+    });
   });
 
   describe("TooManyRequestsError.retryAfter", () => {
@@ -843,7 +948,7 @@ describe("ApiException", () => {
       }
     });
 
-    test("a status at or above 600 yields the base error and not a server error", () => {
+    test("a status at or above 600 yields the base error, not a server error", () => {
       /* The 5xx arm is bounded at < 600: a status outside 400-599 yields the
        * base ApiException, never ServerException. */
       const err = ApiException.fromResponse(
@@ -868,7 +973,7 @@ describe("ApiException", () => {
       expect(err.errorBody).toBeNull();
     });
 
-    test("an error built from a response exposes the decoded error body alongside the raw body", () => {
+    test("an error from a response exposes the decoded error body alongside the raw body", () => {
       for (const [, body, expected] of [
         ["a JSON string", '"plain text"', "plain text"],
         ["a JSON number", "42", 42],
@@ -1420,55 +1525,12 @@ describe("ApiException misc behaviours", () => {
 });
 
 describe("ApiException misc status mapping", () => {
-  test("headers from a received response are copied onto the error raised for that response", () => {
-    const err = ApiException.fromResponse(
-      500,
-      new ResponseHeaders({ "x-trace": "trace-281" }),
-      "{}",
-    );
-    expect(err.responseHeaders?.get("x-trace")).toBe("trace-281");
-  });
-
   test("a wrapper error renders the same text as the api error it wraps", () => {
     const wrapped = new ApiException(500, "boom", null, "[1", null);
     const wrapper = new ApiException(500, "boom", null, "[1", null, {
       cause: wrapped,
     });
     expect(wrapper.toString()).toBe(wrapped.toString());
-  });
-
-  test("the packages root module re exports every error type in the error tree", () => {
-    for (const cls of [
-      OpenAPIException,
-      ClientException,
-      BadRequestException,
-      ConflictException,
-      ForbiddenException,
-      InternalServerErrorException,
-      NetworkException,
-      NetworkTimeoutException,
-      NotFoundException,
-      OAuth2ServerException,
-      OAuth2TokenException,
-      SerializationException,
-      ServerException,
-      UnauthorizedException,
-      TooManyRequestsException,
-      PaymentRequiredException,
-      MethodNotAllowedException,
-      RequestTimeoutException,
-      GoneException,
-      PayloadTooLargeException,
-      UnsupportedMediaTypeException,
-      LockedException,
-      NotImplementedException,
-      BadGatewayException,
-      ServiceUnavailableException,
-      GatewayTimeoutException,
-      UnprocessableEntityException,
-    ]) {
-      expect(Object.values(sdk)).toContain(cls);
-    }
   });
 });
 
@@ -1506,17 +1568,6 @@ describe("ApiException shared statements", () => {
 });
 
 describe("ApiException error hierarchy and messages", () => {
-  test("a typed error body that is not json is an error", () => {
-    const err = ApiException.fromResponse(
-      400,
-      new ResponseHeaders(),
-      "not json at all",
-    );
-    expect(() => err.getTypedErrorBody(Category)).toThrow(
-      SerializationException,
-    );
-  });
-
   test("a typed error body with a field of the wrong type raises a serialization error.", () => {
     const err = ApiException.fromResponse(
       400,

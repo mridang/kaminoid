@@ -20,7 +20,7 @@ from petstore_client.secret_string import SecretString
 
 
 class TestBasicAuthenticator:
-    def test_a_credential_given_as_a_secret_is_sent_as_its_plain_value_and_never_printed(
+    def test_a_credential_given_as_a_secret_is_sent_plain_and_never_printed(
         self,
     ) -> None:
         auth = BasicAuthenticator(
@@ -55,6 +55,23 @@ class TestBasicAuthenticator:
             BasicAuthenticator(
                 host="https://api.example.com", username="ali:ce", password="s3cret"
             )
+
+    def test_malformed_basic_credentials_are_rejected_when_the_authenticator_is_built(
+        self,
+    ) -> None:
+        cases = [
+            ("ali:ce", "s3cret"),
+            ("alice", "line\nbreak"),
+            ("alice\x00", "s3cret"),
+            ("bad:user", "pw"),
+            ("user", "pass\x00word"),
+            ("user", "pass\r\nX: y"),
+        ]
+        for username, password in cases:
+            with pytest.raises(ValueError):
+                BasicAuthenticator(
+                    host="https://api.example.com", username=username, password=password
+                )
 
     def test_a_basic_password_may_contain_a_colon(self) -> None:
         auth = BasicAuthenticator(
@@ -216,7 +233,7 @@ class TestBasicSchemeWrappers:
 
 
 class TestBasicBehaviours:
-    def test_a_generic_authenticator_without_credentials_ignores_the_environment_and_fails(
+    def test_a_generic_authenticator_without_credentials_ignores_the_environment_variables_of_the_security_schemes_and_fails(
         self, environment: Any
     ) -> None:
         environment.set(
@@ -252,6 +269,18 @@ class TestBasicBehaviours:
         assert "s3cr3t" not in repr(auth)
 
     def test_a_credential_refused_at_construction_names_whether_the_username_or_password_is_wrong(
+        self,
+    ) -> None:
+        with pytest.raises(ValueError, match="username"):
+            BasicAuthenticator(
+                host="https://api.example.com", username="bad:user", password="s3cret"
+            )
+        with pytest.raises(ValueError, match="password"):
+            BasicAuthenticator(
+                host="https://api.example.com", username="alice", password="bad\npass"
+            )
+
+    def test_a_refused_basic_credential_names_the_username_or_password_in_its_error(
         self,
     ) -> None:
         with pytest.raises(ValueError, match="username"):

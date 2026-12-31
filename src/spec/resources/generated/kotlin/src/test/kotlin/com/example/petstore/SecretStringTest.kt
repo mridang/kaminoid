@@ -14,6 +14,15 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 class SecretStringTest {
+    // Launders a null through an erased type parameter, as one that crosses the Java boundary.
+    private fun <T> forceNull(): T = null as T
+
+    @Test
+    @DisplayName("a secret string refuses a null value")
+    fun aSecretStringRefusesANullValue() {
+        assertThrows(NullPointerException::class.java) { SecretString(forceNull()) }
+    }
+
     @Test
     @DisplayName("every default text form prints the placeholder and never the value")
     fun everyDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
@@ -55,12 +64,32 @@ class SecretStringTest {
     }
 
     @Test
-    @DisplayName("the native serialisation of a secret is refused so the value is never written")
-    fun theNativeSerialisationOfASecretIsRefusedSoTheValueIsNeverWritten() {
+    @DisplayName("the native serialisation of a secret never writes the value")
+    fun theNativeSerialisationOfASecretNeverWritesTheValue() {
         val bytes = java.io.ByteArrayOutputStream()
         assertThrows(java.io.NotSerializableException::class.java) {
             java.io.ObjectOutputStream(bytes).use { it.writeObject(SecretString("hunter2")) }
         }
         assertFalse(bytes.toString(Charsets.ISO_8859_1).contains("hunter2"))
+    }
+
+    @Test
+    @DisplayName("the serializer writes the plain string and reads it back as a secret")
+    fun theSerializerWritesThePlainStringAndReadsItBackAsASecret() {
+        val serializer = ObjectSerializer()
+        val account = serializer.deserialize<com.example.petstore.models.Account>("{\"username\":\"sam\",\"password\":\"hunter2\"}")!!
+        val json = serializer.serialize(account)
+        assertTrue(json.contains("\"password\":\"hunter2\""), json)
+        val back = serializer.deserialize<com.example.petstore.models.Account>(json)
+        assertNotNull(back)
+        assertEquals(account.password, back!!.password)
+    }
+
+    @Test
+    @DisplayName("a copy of a secret keeps its value")
+    fun aCopyOfASecretKeepsItsValue() {
+        val secret = SecretString("hunter2")
+        val copy = secret
+        assertEquals("hunter2", copy.expose())
     }
 }

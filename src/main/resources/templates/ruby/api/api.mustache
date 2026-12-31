@@ -118,6 +118,8 @@ module {{moduleName}}
 {{#vendorExtensions.rubyOp.links}}
       # @see {{{url}}} {{{explanation}}}
 {{/vendorExtensions.rubyOp.links}}
+      #
+      # <tt>{{httpMethod}} {{{path}}}</tt>
       def {{vendorExtensions.op.streamMethodName}}({{{vendorExtensions.rubyOp.streamDeclParams}}})
         call = {{{vendorExtensions.rubyOp.describeName}}}({{{vendorExtensions.rubyOp.callArgs}}})
         {{{vendorExtensions.rubyOp.streamInvoke}}}(
@@ -156,6 +158,8 @@ module {{moduleName}}
 {{#vendorExtensions.rubyOp.links}}
       # @see {{{url}}} {{{explanation}}}
 {{/vendorExtensions.rubyOp.links}}
+      #
+      # <tt>{{httpMethod}} {{{path}}}</tt>
       def {{operationId}}({{{vendorExtensions.rubyOp.callDeclParams}}})
 {{#vendorExtensions.rubyOp.returningBlocks}}
         result = {{vendorExtensions.op.httpInfoName}}({{{vendorExtensions.rubyOp.callArgs}}})

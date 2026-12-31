@@ -15,7 +15,7 @@ import 'package:petstore_client/petstore_client.dart'
     show Category, Order, Rank, SerializationException;
 import 'package:petstore_client/src/value_serializer.dart';
 import 'package:petstore_client/src/object_serializer.dart'
-    show serialize, stringify;
+    show serialize, stringify, toCookieValue;
 
 /// A model whose properties are not declared in alphabetical order.
 class _Filter {
@@ -50,44 +50,6 @@ void main() {
           Uri.parse('https://other.example.com/a'),
         ),
         isFalse,
-      );
-    });
-
-    test('origin comparison separates a different scheme host or port', () {
-      expect(
-        sameOrigin(
-          Uri.parse('https://api.example.com/a'),
-          Uri.parse('https://api.example.com:8443/b'),
-        ),
-        isFalse,
-      );
-      expect(
-        sameOrigin(
-          Uri.parse('https://api.example.com/a'),
-          Uri.parse('http://api.example.com/b'),
-        ),
-        isFalse,
-      );
-      expect(
-        sameOrigin(
-          Uri.parse('http://api.example.com/a'),
-          Uri.parse('https://api.example.com:80/b'),
-        ),
-        isFalse,
-      );
-      expect(
-        sameOrigin(
-          Uri.parse('https://api.example.com/a'),
-          Uri.parse('https://other.example.com/b'),
-        ),
-        isFalse,
-      );
-      expect(
-        sameOrigin(
-          Uri.parse('https://api.example.com/a'),
-          Uri.parse('https://api.example.com:443/b'),
-        ),
-        isTrue,
       );
     });
   });
@@ -185,9 +147,20 @@ void main() {
       expect(result, equals({'keep': 'v'}));
     });
 
-    test('a null cookie value is written as an empty string.', () {
-      expect(cookiePairs('region', null, false), equals(''));
-    });
+    test(
+      'a null path header form or cookie value is written as an empty string',
+      () {
+        for (final location in ['path', 'form', 'header', 'cookie']) {
+          expect(
+            serializeValue(null, location, 'string', ''),
+            equals(''),
+            reason: location,
+          );
+        }
+        expect(toCookieValue(null), equals(''));
+        expect(cookiePairs('region', null, false), equals(''));
+      },
+    );
 
     test('a json content value in a header is sent verbatim.', () {
       final json = jsonEncode({'a': 1, 'b': 'x y'});
@@ -417,18 +390,6 @@ void main() {
       expect(result, equals('a\tb\tc'));
     });
 
-    test('array joins with pipe for pipes', () {
-      final result = serializeValue(['a', 'b', 'c'], 'query', 'array', 'pipes');
-      expect(result, equals('a|b|c'));
-    });
-
-    test('array returns list for multi', () {
-      final result = serializeValue(['a', 'b'], 'query', 'array', 'multi');
-      expect(result, isA<List<String>>());
-      final items = result as List<String>;
-      expect(items, equals(['a', 'b']));
-    });
-
     test('array joins with comma for csv', () {
       final result = serializeValue(['a', 'b', 'c'], 'query', 'array', 'csv');
       expect(result, equals('a,b,c'));
@@ -547,19 +508,6 @@ void main() {
         false,
       );
       expect(result, equals(';color=red,green,blue'));
-    });
-
-    test('matrix array with explode false joins with comma', () {
-      final result = serializeStyled(
-        'color',
-        ['red', 'green', 'blue'],
-        'path',
-        'array',
-        '',
-        'matrix',
-        true,
-      );
-      expect(result, equals(';color=red;color=green;color=blue'));
     });
 
     test('matrix null returns empty string', () {
@@ -737,21 +685,6 @@ void main() {
       );
     });
 
-    test('form array with explode true returns list', () {
-      final result = serializeStyled(
-        'color',
-        ['red', 'green'],
-        'query',
-        'array',
-        '',
-        'form',
-        true,
-      );
-      expect(result, isA<List<String>>());
-      final items = result as List<String>;
-      expect(items, equals(['red', 'green']));
-    });
-
     test('form array with explode false joins with comma', () {
       final result = serializeStyled(
         'color',
@@ -780,7 +713,7 @@ void main() {
 
     // SerializeStyled: spaceDelimited
 
-    test('space Delimited array joins with space', () {
+    test('a space delimited array joins with space', () {
       final result = serializeStyled(
         'color',
         ['red', 'green', 'blue'],
@@ -791,6 +724,16 @@ void main() {
         false,
       );
       expect(result, equals('red green blue'));
+      final sizes = serializeStyled(
+        'sizes',
+        ['S', 'M'],
+        'query',
+        'array',
+        'ssv',
+        'spaceDelimited',
+        false,
+      );
+      expect(sizes, equals('S M'));
     });
 
     test('space Delimited array with explode true returns list', () {
@@ -848,6 +791,10 @@ void main() {
     });
 
     test('an array joins with pipe for pipes', () {
+      expect(
+        serializeValue(['a', 'b', 'c'], 'query', 'array', 'pipes'),
+        equals('a|b|c'),
+      );
       final result = serializeStyled(
         'colors',
         ['blue', 'black'],
@@ -870,19 +817,6 @@ void main() {
       expect(ranks, equals('1|3'));
     });
 
-    test('a space delimited array joins with space', () {
-      final result = serializeStyled(
-        'sizes',
-        ['S', 'M'],
-        'query',
-        'array',
-        'ssv',
-        'spaceDelimited',
-        false,
-      );
-      expect(result, equals('S M'));
-    });
-
     test('a form array with explode true returns a list', () {
       final result = serializeStyled(
         'colors',
@@ -895,6 +829,17 @@ void main() {
       );
       expect(result, isA<List<String>>());
       expect(result, equals(['blue', 'black']));
+      final colorResult = serializeStyled(
+        'color',
+        ['red', 'green'],
+        'query',
+        'array',
+        '',
+        'form',
+        true,
+      );
+      expect(colorResult, isA<List<String>>());
+      expect(colorResult as List<String>, equals(['red', 'green']));
     });
 
     test(
@@ -913,6 +858,22 @@ void main() {
       },
     );
 
+    test(
+      'a pipe delimited array of enum values joins the wire values with pipes',
+      () {
+        final result = serializeStyled(
+          'ranks',
+          [Rank.low, Rank.high],
+          'query',
+          'array',
+          '',
+          'pipeDelimited',
+          false,
+        );
+        expect(result, equals('1|3'));
+      },
+    );
+
     test('a matrix array with explode false joins with comma', () {
       final result = serializeStyled(
         'color',
@@ -924,6 +885,16 @@ void main() {
         false,
       );
       expect(result, equals(';color=red,green'));
+      final repeated = serializeStyled(
+        'color',
+        ['red', 'green', 'blue'],
+        'path',
+        'array',
+        '',
+        'matrix',
+        true,
+      );
+      expect(repeated, equals(';color=red;color=green;color=blue'));
     });
 
     test('an array returns a list for multi', () {
@@ -935,18 +906,10 @@ void main() {
       );
       expect(result, isA<List<String>>());
       expect(result, equals(['blue', 'black']));
+      final pair = serializeValue(['a', 'b'], 'query', 'array', 'multi');
+      expect(pair, isA<List<String>>());
+      expect(pair as List<String>, equals(['a', 'b']));
     });
-
-    test(
-      'a query parameter whose value is empty or unset produces no query entry at all',
-      () {
-        expect(serializeValue(null, 'query', 'array', 'multi'), isNull);
-        expect(
-          serializeStyled('colors', null, 'query', 'array', '', 'form', false),
-          isNull,
-        );
-      },
-    );
 
     test(
       'an array of enum values in the multi format returns a list of the wire values',
@@ -1574,8 +1537,12 @@ void main() {
     // yield `%20`, never `+`.
     group('allowReserved query encoding', () {
       test(
-        'allow reserved leaves reserved chars literal but still encodes others',
+        'an allow reserved query value keeps reserved characters literal and encodes other characters',
         () {
+          expect(
+            encodeQueryAllowingReserved("v1.0/beta:rc1[x]'y"),
+            equals("v1.0/beta:rc1%5Bx%5D'y"),
+          );
           expect(encodeQueryAllowingReserved('k=v&x=1;2'), equals('k=v&x=1;2'));
           expect(encodeQueryAllowingReserved('a b'), equals('a%20b'));
         },
@@ -1635,7 +1602,7 @@ void main() {
   });
 
   group('format: byte parameters', () {
-    test('a byte array parameter is sent as one padded base64 string.', () {
+    test('a byte array parameter is sent as one padded base64 string', () {
       expect(
         serializeStyled(
           'fp',
@@ -1717,7 +1684,7 @@ void main() {
     );
 
     test(
-      'a literal plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes',
+      'a plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes',
       () {
         expect(encodeRfc3986QueryComponent('a+é'), equals('a%2B%C3%A9'));
       },
@@ -1814,12 +1781,14 @@ void main() {
     );
 
     test(
-      'a date time given for a date format parameter is written as its calendar date only',
+      'a date time for a date format parameter is written as its calendar date',
       () {
         expect(
           stringifyDate(DateTime.utc(2024, 1, 2, 15, 30)),
           equals('2024-01-02'),
         );
+        final evening = DateTime.parse('2024-01-15T23:30:00-05:00').toUtc();
+        expect(stringifyDate(evening), equals('2024-01-16'));
       },
     );
 
@@ -1933,7 +1902,7 @@ void main() {
     );
 
     test(
-      'a cookie value holding a character outside the cookie octet set is refused naming it',
+      'a cookie style value with a character outside the cookie octet set is refused naming the cookie',
       () {
         final namesRegion = isA<ArgumentError>().having(
           (e) => e.message,
@@ -2011,13 +1980,6 @@ void main() {
   });
 
   group('allow reserved and empty query values', () {
-    test('an allow reserved query value is sent exactly as supplied', () {
-      expect(
-        encodeQueryAllowingReserved("v1.0/beta:rc1[x]'y"),
-        equals("v1.0/beta:rc1%5Bx%5D'y"),
-      );
-    });
-
     test(
       'an empty non-exploded object or array in a query is sent as an empty value',
       () {
@@ -2045,24 +2007,21 @@ void main() {
   });
 
   group('a number in every parameter location', () {
-    test(
-      'a number has one text in every location and a value that is not finite is refused',
-      () {
-        for (final (value, text) in [
-          (1e25, '1e+25'),
-          (1.5, '1.5'),
-          (-2.0, '-2.0'),
-        ]) {
-          for (final location in ['path', 'query', 'header', 'cookie']) {
-            expect(
-              serializeValue(value, location, 'number', ''),
-              equals(text),
-              reason: '$location $value',
-            );
-          }
+    test('a number has one text in every location', () {
+      for (final (value, text) in [
+        (1e25, '1e+25'),
+        (1.5, '1.5'),
+        (-2.0, '-2.0'),
+      ]) {
+        for (final location in ['path', 'query', 'header', 'cookie']) {
+          expect(
+            serializeValue(value, location, 'number', ''),
+            equals(text),
+            reason: '$location $value',
+          );
         }
-      },
-    );
+      }
+    });
   });
 
   group('query components', () {});

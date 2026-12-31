@@ -90,6 +90,7 @@
     * [{{{linkText}}}]({{{url}}})
   {{/vendorExtensions.ex.externalDocs}}
 
+  `{{httpMethod}} {{{vendorExtensions.decided.opUrlTemplate}}}`
   """
 {{#vendorExtensions.ex.deprecatedAttributeLines}}
   {{{.}}}
@@ -149,6 +150,8 @@
     * [{{{linkText}}}]({{{url}}})
 {{/vendorExtensions.ex.externalDocs}}
 {{>api/api_metadata_doc}}
+
+  `{{httpMethod}} {{{vendorExtensions.decided.opUrlTemplate}}}`
   """
 {{#vendorExtensions.ex.deprecatedAttributeLines}}
   {{{.}}}

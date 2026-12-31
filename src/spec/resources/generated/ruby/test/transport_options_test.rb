@@ -4,7 +4,7 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::TransportOptions do
-  it 'an operation refuses an option it cannot apply rather than ignoring it' do
+  it 'a transport options builder refuses an unknown option rather than ignoring it' do
     _ { Petstore::Client::TransportOptions.builder.no_such_option(1) }.must_raise NoMethodError
   end
 
@@ -127,6 +127,11 @@ describe Petstore::Client::TransportOptions do
     _(Petstore::Client::TransportOptions.sensitive_header?('Accept')).must_equal false
   end
 
+  it 'the first invalid transport option is the one reported' do
+    err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.timeout(-5).idle_timeout(-1) }
+    _(err.message).must_equal 'Invalid timeout: must be a positive number of milliseconds (got -5)'
+  end
+
   it 'rejects a non positive timeout with the canonical message' do
     assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.timeout(-1) }
     err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.timeout(-5) }
@@ -165,6 +170,14 @@ describe Petstore::Client::TransportOptions do
   it 'a proxy URL with a scheme other than http or https is rejected' do
     err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.proxy('ftp://proxy.example.com').build }
     _(err.message).must_equal 'Invalid proxy URL (must use http or https scheme): ftp://proxy.example.com'
+
+    error = assert_raises(ArgumentError) do
+      Petstore::Client::TransportOptions.new(
+        verify_ssl: true, ca_cert_path: nil, proxy: 'ftp://x', timeout: nil, follow_redirects: true,
+        max_redirects: nil, user_agent: nil, default_headers: {}, inject_request_id: false
+      )
+    end
+    _(error.message).must_equal 'Invalid proxy URL (must use http or https scheme): ftp://x'
   end
 
   # An invalid proxy URL is the caller's mistake, so it raises ArgumentError, never an SDK error.
@@ -196,16 +209,6 @@ describe Petstore::Client::TransportOptions do
     _(error.message).must_match(%r{\AInvalid proxy URL: http://\[::1:3128\z}m)
   end
 
-  it 'constructing transport options directly with a non http proxy scheme is rejected' do
-    error = assert_raises(ArgumentError) do
-      Petstore::Client::TransportOptions.new(
-        verify_ssl: true, ca_cert_path: nil, proxy: 'ftp://x', timeout: nil, follow_redirects: true,
-        max_redirects: nil, user_agent: nil, default_headers: {}, inject_request_id: false
-      )
-    end
-    _(error.message).must_equal 'Invalid proxy URL (must use http or https scheme): ftp://x'
-  end
-
   it 'a proxy URL with no host is rejected' do
     error = assert_raises(ArgumentError) do
       Petstore::Client::TransportOptions.new(
@@ -216,7 +219,7 @@ describe Petstore::Client::TransportOptions do
     _(error.message).must_equal 'Invalid proxy URL (missing host): http:///path'
   end
 
-  it 'clearing the proxy with no value removes a proxy set earlier and an empty string is refused' do
+  it 'clearing the proxy removes an earlier proxy and an empty proxy string is refused' do
     set = Petstore::Client::TransportOptions.builder.proxy('http://proxy.example.com:8080')
     _(set.proxy(nil).build.proxy).must_be_nil
     assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.proxy('').build }
@@ -291,7 +294,7 @@ describe Petstore::Client::TransportOptions do
     _(first).wont_be_same_as second
   end
 
-  it 'changing a builder after build leaves the object it built unchanged' do
+  it 'changing a builder after build leaves the built object unchanged' do
     builder = Petstore::Client::TransportOptions.builder.verify_ssl(false)
     built = builder.build
     builder.verify_ssl(true)
@@ -344,6 +347,16 @@ describe Petstore::Client::TransportOptions do
     end
   end
 
+  it 'a proxy url error drops the query string and the fragment' do
+    error = assert_raises(ArgumentError) do
+      Petstore::Client::TransportOptions.builder.proxy('socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part').build
+    end
+    _(error.message).must_match(%r{ socks5://\*{3}@proxy\.example\.com:1080/relay\z})
+    _(error.message).wont_include 'token=query-value'
+    _(error.message).wont_include '#part'
+    _(error.message).wont_include 's3cret'
+  end
+
   {
     'socks5://user:secret@proxy.example.com:1080' =>
       'Invalid proxy URL (must use http or https scheme): socks5://***@proxy.example.com:1080'
@@ -391,7 +404,7 @@ describe Petstore::Client::TransportOptions do
   end
 
   describe 'custom connection' do
-    it 'supplying both a caller HTTP client and a caller transport is refused at construction' do
+    it 'supplying both a caller http client and a caller transport is refused at construction' do
       error = assert_raises(ArgumentError) do
         Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).proxy('http://proxy:3128').build
       end
@@ -459,7 +472,7 @@ describe Petstore::Client::TransportOptions do
       _(error.message).must_include 'follow redirects'
     end
 
-    it 'a non connection value or a ready made connection with a CA bundle is refused when options are built' do
+    it 'a value that is not an http client is refused when options are built' do
       error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.connection(Object.new).build }
       _(error.message).must_include 'Faraday::Connection'
 

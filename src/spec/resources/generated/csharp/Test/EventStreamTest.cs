@@ -233,7 +233,7 @@ public class EventStreamTest
     }
 
     [Fact(
-        DisplayName = "a JSON Lines stream accepts CRLF line ends and a last line without a newline"
+        DisplayName = "json lines stream accepts crlf line ends and a last line without a newline"
     )]
     public async global::System.Threading.Tasks.Task AJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline()
     {
@@ -255,7 +255,7 @@ public class EventStreamTest
     }
 
     [Fact(
-        DisplayName = "a JSON Lines line that does not decode raises a serialization error naming its line"
+        DisplayName = "json lines line that does not decode raises a serialization error naming its line"
     )]
     public async global::System.Threading.Tasks.Task AJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine()
     {
@@ -297,9 +297,9 @@ public class EventStreamTest
     }
 
     [Fact(
-        DisplayName = "a null item of a json lines or json sequence stream raises the serialization error naming its line or record"
+        DisplayName = "a null stream item raises a serialization error naming its line or record"
     )]
-    public async global::System.Threading.Tasks.Task ANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord()
+    public async global::System.Threading.Tasks.Task ANullStreamItemRaisesASerializationErrorNamingItsLineOrRecord()
     {
         using JsonLinesStream<string> lines = new(
             Bytes("{\"a\":1}\nnull\n{\"b\":2}\n"),
@@ -374,7 +374,7 @@ public class EventStreamTest
     }
 
     [Fact(
-        DisplayName = "a JSON sequence record that does not decode names its record number and ends the stream"
+        DisplayName = "json sequence record that does not decode names its number and ends the stream"
     )]
     public async global::System.Threading.Tasks.Task AJSONSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream()
     {

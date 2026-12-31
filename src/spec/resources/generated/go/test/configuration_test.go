@@ -117,7 +117,7 @@ func TestConfiguration_BuilderServerWithVariableOverrides(t *testing.T) {
 }
 
 // Every field set on the builder is kept on the built configuration.
-func TestConfiguration_EveryFieldThatIsSetIsReadBack(t *testing.T) {
+func TestConfiguration_TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
 		BaseURL("https://custom.example.com").
@@ -261,7 +261,7 @@ func TestConfiguration_TheLastBaseURLSetOnTheBuilderWins(t *testing.T) {
 }
 
 // Changing a builder after Build leaves the configuration it built unchanged.
-func TestConfiguration_ChangingABuilderAfterBuildLeavesTheBuiltConfigurationUnchanged(t *testing.T) {
+func TestConfiguration_ChangingABuilderAfterBuildLeavesTheBuiltObjectUnchanged(t *testing.T) {
 	t.Parallel()
 	builder := petstore.NewConfigurationBuilder().BaseURL("https://first.example.com").DefaultHeader("X-First", "1")
 	config := builder.Build()
@@ -320,7 +320,7 @@ func TestConfiguration_EveryBuilderSetterReturnsTheSameBuilderSoCallsChain(t *te
 	}
 }
 
-func TestConfiguration_TwoInstancesBuiltSeparatelyAreIndependentOfEachOther(t *testing.T) {
+func TestConfiguration_TwoObjectsBuiltFromOneBuilderAreSeparateInstances(t *testing.T) {
 	t.Parallel()
 	builder := petstore.NewConfigurationBuilder().BaseURL("https://example.com")
 	first := builder.Build()
@@ -331,6 +331,22 @@ func TestConfiguration_TwoInstancesBuiltSeparatelyAreIndependentOfEachOther(t *t
 	}
 	if first == second {
 		t.Error("expected Build() to produce independent instances")
+	}
+
+	transportBuilder := petstore.NewTransportOptionsBuilder().VerifySsl(false)
+	firstTransport, err := transportBuilder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondTransport, err := transportBuilder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstTransport.VerifySsl() != secondTransport.VerifySsl() {
+		t.Error("expected both transport options to have the same VerifySsl value")
+	}
+	if firstTransport == secondTransport {
+		t.Error("expected the transport options builder to produce independent instances")
 	}
 }
 

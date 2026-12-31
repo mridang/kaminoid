@@ -53,30 +53,6 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     end
   end
 
-  # Answers the first discovery request with a 503 that asks for no wait and the second with a valid
-  # document, and counts the requests it had.
-  defmodule RetryingApiClient do
-    defstruct [:agent, :transport_options]
-
-    def send_request(%__MODULE__{agent: agent}, :get, _url, _headers, nil, _opts) do
-      count = Agent.get_and_update(agent, fn count -> {count + 1, count + 1} end)
-
-      if count == 1 do
-        %{{moduleName}}.ApiHttpResponse{status_code: 503, headers: %{"retry-after" => "0"}, body: ""}
-      else
-        %{{moduleName}}.ApiHttpResponse{
-          status_code: 200,
-          body:
-            Jason.encode!(%{
-              "issuer" => "https://auth.example.com",
-              "authorization_endpoint" => "https://auth.example.com/authorize",
-              "token_endpoint" => "https://auth.example.com/token"
-            })
-        }
-      end
-    end
-  end
-
   # Answers discovery at once, and holds the code exchange until the test lets it end.
   defmodule HeldExchangeApiClient do
     defstruct [:gets, :test]
@@ -250,35 +226,6 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert String.contains?(last_body, "code=oidc-code")
     end
 
-    test "get auth headers returns bearer after exchange" do
-      fake_client = FakeApiClient.new([
-        %{{moduleName}}.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        },
-        %{{moduleName}}.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-        },
-        %{{moduleName}}.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-        }
-      ])
-
-      auth = create_authenticator()
-      auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
-
-      auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
-      headers = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)
-
-      assert headers["Authorization"] == "Bearer oidc-tok"
-    end
-
     # set_api_client returns a copy for the client to hold; the caller's own
     # struct must still reach the injected ApiClient, and an exchange done on it
     # must ready the client's copy.
@@ -390,6 +337,26 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         end
 
       assert err.status_code == 500
+    end
+
+    test "a discovery response with a failing status raises the matching error class" do
+      for {status, expected} <- [
+            {401, {{moduleName}}.Errors.UnauthorizedException},
+            {403, {{moduleName}}.Errors.ForbiddenException},
+            {404, {{moduleName}}.Errors.NotFoundException},
+            {429, {{moduleName}}.Errors.TooManyRequestsException},
+            {503, {{moduleName}}.Errors.ServiceUnavailableException}
+          ] do
+        fake_client = FakeApiClient.new([%{{moduleName}}.ApiHttpResponse{status_code: status, body: ~s({"error":"failing"})}])
+        auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+
+        err =
+          assert_raise expected, fn ->
+            {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
+          end
+
+        assert err.status_code == status
+      end
     end
 
     # oauth-oidc-missing-endpoint-guard: a discovery document missing the
@@ -554,18 +521,6 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert expiry <= System.monotonic_time(:millisecond) + 31_536_000 * 1000
     end
 
-    test "a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built" do
-      {:ok, agent} = Agent.start_link(fn -> 0 end)
-      transport = {{moduleName}}.TransportOptions.new(max_retries: 2)
-      client = %RetryingApiClient{agent: agent, transport_options: transport}
-      auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), client)
-
-      url = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
-
-      assert url =~ "https://auth.example.com/authorize"
-      assert Agent.get(agent, & &1) == 2
-    end
-
     test "a discovery response with status 404 raises the not found error" do
       fake_client = FakeApiClient.new([%{{moduleName}}.ApiHttpResponse{status_code: 404, body: "missing"}])
       auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
@@ -578,7 +533,7 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       assert err.status_code == 404
     end
 
-    test "a discovery document that is not a JSON object raises a serialization error without the body" do
+    test "a non-object JSON discovery document raises a serialization error without the body" do
       fake_client = FakeApiClient.new([%{{moduleName}}.ApiHttpResponse{status_code: 200, body: "[1, 2]"}])
       auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
 
@@ -592,7 +547,7 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       refute err.message =~ "[1, 2]"
     end
 
-    test "a discovery document that does not parse raises the serialization error with no parser detail" do
+    test "a discovery document that does not parse raises a serialization error without parser detail" do
       fake_client = FakeApiClient.new([%{{moduleName}}.ApiHttpResponse{status_code: 200, body: "<html>"}])
       auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
 

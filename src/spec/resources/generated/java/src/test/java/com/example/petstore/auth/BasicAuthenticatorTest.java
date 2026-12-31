@@ -284,22 +284,12 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @DisplayName("a credential given as a secret is sent as its plain value and never printed")
-  void secretPasswordIsSentAsTheSameBytes() {
+  @DisplayName("a credential given as a secret is sent plain and never printed")
+  void aCredentialGivenAsASecretIsSentPlainAndNeverPrinted() {
     BasicAuthenticator auth =
         new BasicAuthenticator("https://api.example.com", "alice", new SecretString("s3cret"));
     assertEquals("Basic YWxpY2U6czNjcmV0", auth.getAuthHeaders().get("Authorization"));
     assertFalse(auth.toString().contains("s3cret"));
-  }
-
-  @Test
-  @DisplayName("a generic authenticator without credentials ignores the environment and fails")
-  void aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentAndFails() {
-    IllegalArgumentException ex =
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> new BasicAuthenticator("https://api.example.com", null, (String) null));
-    assertEquals("Basic auth needs both a username and a password", ex.getMessage());
   }
 
   @Test
@@ -323,5 +313,28 @@ class BasicAuthenticatorTest {
                           "https://api.example.com", credentials[0], credentials[1]));
           assertEquals(message, refused.getMessage());
         });
+  }
+
+  @Test
+  @DisplayName("malformed basic credentials are rejected when the authenticator is built")
+  void malformedBasicCredentialsAreRejectedWhenTheAuthenticatorIsBuilt() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "ali:ce", "s3cret"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "alice", "line\nbreak"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "alice\u0000", "s3cret"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "bad:user", "pw"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "user", "pass\u0000word"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "user", "pass\r\nX: y"));
   }
 }

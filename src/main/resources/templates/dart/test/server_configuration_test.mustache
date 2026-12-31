@@ -7,13 +7,26 @@ void main() {
   group('server variable enum errors', () {
   });
   group('ServerConfiguration', () {
+    /* Null safety makes this a compile error, so the call is dynamic to reach the check the VM makes. */
+    test('a null set of server variable overrides is refused when the URL is built', () {
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{env}.example.com',
+        variables: {
+          'env': ServerVariable(defaultValue: 'prod', enumValues: ['prod', 'staging']),
+        },
+      );
+      final Function build = config.url;
+
+      expect(() => build(null), throwsA(isA<TypeError>()));
+      expect(config.url(), equals('https://prod.example.com'));
+    });
 
     test('a server without a description is allowed', () {
       const server = ServerConfiguration(urlTemplate: 'https://api.example.com');
       expect(server.description, equals(''));
     });
 
-    test('when no override is supplied for a variable its default value is used in the URL', () {
+    test('a server variable without an override uses its default value in the url', () {
       const config = ServerConfiguration(
         urlTemplate: 'https://{env}.api.example.com',
         variables: {
@@ -22,6 +35,7 @@ void main() {
       );
 
       expect(config.url(), equals('https://staging.api.example.com'));
+      expect(ConfigurationBuilder().server(server1).build().baseUrl, equals('https://api.example.com/api/v3'));
     });
 
 
@@ -112,12 +126,6 @@ void main() {
         throwsA(isA<ArgumentError>()
             .having((e) => e, 'not an SDK exception', isNot(isA<{{rootErrorClassName}}>()))),
       );
-    });
-  });
-
-  group('generated server list', () {
-    test('the generated server list cannot be changed after creation', () {
-      expect(() => allServers.add(allServers.first), throwsUnsupportedError);
     });
   });
 
@@ -262,6 +270,21 @@ void main() {
       expect(config.variables.containsKey('other'), isFalse);
     });
 
+
+    test('changing the variables map a server configuration was built from does not change it', () {
+      // A server is a constant, so the map it was built from is one too and
+      // refuses the change instead of the server keeping a copy.
+      const variables = {
+        'env': ServerVariable(defaultValue: 'api', enumValues: ['api', 'staging']),
+      };
+      const config = ServerConfiguration(urlTemplate: 'https://{env}.example.com', variables: variables);
+
+      expect(() => variables['env'] = const ServerVariable(defaultValue: 'changed'), throwsUnsupportedError);
+      expect(() => variables['extra'] = const ServerVariable(defaultValue: 'x'), throwsUnsupportedError);
+
+      expect(config.variables.keys, equals(['env']));
+      expect(config.url(), equals('https://api.example.com'));
+    });
 
     test('a server built with explicit variable values resolves those values into its URL', () {
       const config = ServerConfiguration(

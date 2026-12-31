@@ -679,6 +679,17 @@ Rule: a response body is text by one rule, `DefaultApiClient.text_content_type?/
 - A `:timeout` of the HTTP library is reported as `Request timed out after <n> ms`, like the budget of the call, because its connect and receive timers are as long as that budget and can end the call first.
 - `OpenIdConnectAuthenticator.auth_headers/2` runs the discovery of a call that has a cancellation token in a process of its own. A cancelled call only stops waiting; the discovery goes on, fills the cache and releases the lock.
 
+### Values refused before they are sent
+
+- `Configuration.new/1` refuses a `:call_hook` that defines no `start` of the arity it is called with (`ArgumentError`). Test: `test/configuration_test`.
+- A single use `BodySource` is read once: every copy shares one `:atomics` flag, and a second read raises `RuntimeError` (`A single use request body can be sent only once`). Test: `test/body_source_test`.
+- A multipart file part that is no `BodySource` (text, an IO device, a `File.Stream`) is an `ArgumentError` of the call. Test: `test/api/pet_api_test`.
+- An integer outside int64 in a body, and a form field that is not UTF-8, raise `SerializationException`. Test: `test/object_serializer_test`, `test/base_api_test`.
+- `ConstraintValidator` checks a `Decimal` as the number it holds, because `<` and `>` order a struct above every number. NaN breaks every numeric rule. Test: `test/api/store_api_test`.
+- A CA file in DER form is accepted and handed to `:ssl` as `cacerts`, since `cacertfile` reads only PEM. Test: `test/default_api_client_unit_test`.
+- A credential read from the environment with CR, LF or NUL is an `ArgumentError` naming the field, for every scheme. Test: `test/scheme_authenticator_test`.
+- `ObjectSerializer.equal?/2` compares an `AnyOfComposite` by the JSON it is written as. A tuple element whose schema is nullable accepts null (`null_elements/0`). The callbacks of a deprecated operation carry `@doc deprecated:`.
+
 ### Printable transport options leave out the cancellation handle (fixes #1118)
 
 Rule: `inspect/1` of `TransportOptions` prints every field except `:cancellation_token`, built by hand with `Inspect.Algebra.container_doc/6`, so no cancellation text appears in it. Where: `transport_options.mustache`. Test: `test/transport_options_test.mustache`.

@@ -84,17 +84,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("a resolved credential does not follow later changes to the environment")
-    void resolvedCredentialDoesNotFollowLaterChangesToTheEnvironment() {
-      java.util.Map<String, String> environment =
-          new java.util.HashMap<>(Map.of(USERNAME_VARIABLE, "alice", SECRET_VARIABLE, "from-env"));
-      AdminBasicAuthenticator auth =
-          new AdminBasicAuthenticator("https://api.example.com", null, null, environment);
-      environment.put(SECRET_VARIABLE, "changed");
-      assertEquals("Basic YWxpY2U6ZnJvbS1lbnY=", auth.getAuthHeaders().get("Authorization"));
-    }
-
-    @Test
     @DisplayName(
         "each credential field takes its passed value or else its own environment variable")
     void eachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() {
@@ -126,34 +115,6 @@ class SchemeAuthenticatorTest {
               "secret",
               Map.of(USERNAME_VARIABLE, "", SECRET_VARIABLE, ""));
       assertEquals("Basic YWxpY2U6c2VjcmV0", auth.getAuthHeaders().get("Authorization"));
-    }
-
-    @Test
-    @DisplayName(
-        "a scheme authenticator fails at construction naming its variable when it is empty")
-    void aSchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
-      IllegalArgumentException username =
-          assertThrows(
-              IllegalArgumentException.class,
-              () ->
-                  new AdminBasicAuthenticator(
-                      "https://api.example.com",
-                      null,
-                      null,
-                      Map.of(USERNAME_VARIABLE, "", SECRET_VARIABLE, "from-env")));
-      assertTrue(
-          java.util.Objects.requireNonNull(username.getMessage()).contains(USERNAME_VARIABLE),
-          username.getMessage());
-
-      IllegalArgumentException password =
-          assertThrows(
-              IllegalArgumentException.class,
-              () ->
-                  new AdminBasicAuthenticator(
-                      "https://api.example.com", "alice", null, Map.of(SECRET_VARIABLE, "")));
-      assertTrue(
-          java.util.Objects.requireNonNull(password.getMessage()).contains(SECRET_VARIABLE),
-          password.getMessage());
     }
 
     @Test
@@ -211,9 +172,8 @@ class SchemeAuthenticatorTest {
 
     @Test
     @DisplayName(
-        "an empty environment variable for the admin basic scheme counts as unset and fails naming"
-            + " it")
-    void anEmptyEnvironmentVariableForTheAdminBasicSchemeCountsAsUnsetAndFailsNamingIt() {
+        "an empty environment variable for the basic scheme counts as unset and fails naming it")
+    void anEmptyEnvironmentVariableForTheBasicSchemeCountsAsUnsetAndFailsNamingIt() {
       IllegalArgumentException ex =
           assertThrows(
               IllegalArgumentException.class,
@@ -226,6 +186,26 @@ class SchemeAuthenticatorTest {
       assertTrue(
           java.util.Objects.requireNonNull(ex.getMessage()).contains(USERNAME_VARIABLE),
           ex.getMessage());
+    }
+
+    @Test
+    @DisplayName(
+        "an empty environment variable for the admin basic scheme counts as unset and fails naming"
+            + " it")
+    void anEmptyEnvironmentVariableForTheAdminBasicSchemeCountsAsUnsetAndFailsNamingIt() {
+      for (String variable : new String[] {USERNAME_VARIABLE, SECRET_VARIABLE}) {
+        Map<String, String> environment =
+            new java.util.HashMap<>(Map.of(USERNAME_VARIABLE, "alice", SECRET_VARIABLE, "s3cret"));
+        environment.put(variable, "");
+        IllegalArgumentException ex =
+            assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                    new AdminBasicAuthenticator(
+                        "https://api.example.com", null, null, environment));
+        assertTrue(
+            java.util.Objects.requireNonNull(ex.getMessage()).contains(variable), ex.getMessage());
+      }
     }
 
     @Test
@@ -302,6 +282,15 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
+    @DisplayName(
+        "a bearer scheme wrapper prefers a passed token provider over the environment token")
+    void aBearerSchemeWrapperPrefersAPassedTokenProviderOverTheEnvironmentToken() {
+      PetStoreBearerAuthenticator auth =
+          new PetStoreBearerAuthenticator(HOST, () -> "from-provider");
+      assertEquals("Bearer from-provider", auth.getAuthHeaders().get("Authorization"));
+    }
+
+    @Test
     @DisplayName("an environment variable that is set but empty is treated as unset")
     void anEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset() {
       IllegalArgumentException ex =
@@ -338,6 +327,17 @@ class SchemeAuthenticatorTest {
       PetStoreBearerAuthenticator auth = new PetStoreBearerAuthenticator(HOST, null, environment);
       environment.put(TOKEN_VARIABLE, "second");
       assertEquals("Bearer first", auth.getAuthHeaders().get("Authorization"));
+      java.util.Map<String, String> basicEnvironment =
+          new java.util.HashMap<>(
+              Map.of(
+                  "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+                  "alice",
+                  "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+                  "from-env"));
+      AdminBasicAuthenticator basic =
+          new AdminBasicAuthenticator("https://api.example.com", null, null, basicEnvironment);
+      basicEnvironment.put("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD", "changed");
+      assertEquals("Basic YWxpY2U6ZnJvbS1lbnY=", basic.getAuthHeaders().get("Authorization"));
     }
 
     @Test
@@ -501,9 +501,26 @@ class SchemeAuthenticatorTest {
 
     @Test
     @DisplayName(
-        "an explicit API key wins over the environment variable and a key provider can supply the"
-            + " key")
-    void anExplicitApiKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey() {
+        "an api key header authenticator reads a non empty value from its own environment variable")
+    void anApiKeyHeaderAuthenticatorReadsANonEmptyValueFromItsOwnEnvironmentVariable() {
+      ApiKeyHeaderAuthenticator auth =
+          new ApiKeyHeaderAuthenticator(
+              "https://api.example.com", null, Map.of(API_KEY_VARIABLE, "from-env"));
+      assertEquals(Map.of("X-API-Key", "from-env"), auth.getAuthHeaders());
+      IllegalArgumentException ex =
+          assertThrows(
+              IllegalArgumentException.class,
+              () ->
+                  new ApiKeyHeaderAuthenticator(
+                      "https://api.example.com", null, Map.of(API_KEY_VARIABLE, "")));
+      assertTrue(
+          java.util.Objects.requireNonNull(ex.getMessage()).contains(API_KEY_VARIABLE),
+          ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("an explicit API key wins over the environment and a provider supplies the key")
+    void anExplicitApiKeyWinsOverTheEnvironmentAndAProviderSuppliesTheKey() {
       String host = "https://api.example.com";
       Map<String, String> environment = Map.of(API_KEY_VARIABLE, "from-environment");
       assertEquals(
@@ -597,17 +614,7 @@ class SchemeAuthenticatorTest {
       assertEquals(Map.of("SESSION_ID", "k4"), cookie.getCookieParams());
       assertEquals(Map.of(), cookie.getAuthHeaders());
       assertEquals("https://api.example.com", cookie.getHost());
-    }
-
-    @Test
-    @DisplayName("generated scheme wrappers emit their key at their declared location only")
-    void generatedSchemeWrappersEmitTheirKeyAtTheirDeclaredLocationOnly() {
-      ApiKeyQueryAuthenticator auth =
-          new ApiKeyQueryAuthenticator("https://api.example.com", "k1", Map.of());
-
-      assertEquals(Map.of("api_key", "k1"), auth.getQueryParams());
-      assertEquals(Map.of(), auth.getAuthHeaders());
-      assertEquals(Map.of(), auth.getCookieParams());
+      assertEquals(Map.of(), query.getCookieParams());
     }
   }
 
@@ -756,11 +763,8 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @DisplayName(
-      "when a credential is found nowhere the missing credential error names the variable that"
-          + " should have supplied it")
-  void
-      whenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
+  @DisplayName("a missing credential error names the variable that should have supplied it")
+  void aMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
     {
       IllegalArgumentException ex =
           assertThrows(
@@ -973,6 +977,17 @@ class SchemeAuthenticatorTest {
                   null,
                   Map.of("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", "abc\r\ndef")));
     }
+    {
+      IllegalArgumentException ex =
+          assertThrows(
+              IllegalArgumentException.class,
+              () ->
+                  new ApiKeyAuthenticator(
+                      "https://api.example.com", "X-API-Key", "\0", ApiKeyLocation.QUERY));
+      assertEquals(
+          "API key value for 'X-API-Key' contains forbidden control characters (CR/LF/NUL)",
+          ex.getMessage());
+    }
   }
 
   @Test
@@ -1066,5 +1081,41 @@ class SchemeAuthenticatorTest {
       assertNotNull(bearer.getConstructor(String.class, String.class));
       assertNotNull(bearer.getConstructor(String.class, java.util.function.Supplier.class));
     }
+  }
+
+  @Test
+  @DisplayName("no two security schemes share a credential environment variable")
+  void noTwoSecuritySchemesShareACredentialEnvironmentVariable() throws java.io.IOException {
+    /* Each flow of one scheme has its own file and reads the variables of that scheme, so the owner
+     * of a variable is the scheme. The generic authenticators read no variable of their own. */
+    java.util.regex.Pattern variable =
+        java.util.regex.Pattern.compile("\"(SWAGGER_PETSTORE_OPEN_API_3_0_[A-Z0-9_]+)\"");
+    Map<String, java.util.Set<String>> owners = new java.util.TreeMap<>();
+    java.util.List<java.nio.file.Path> files;
+    try (java.util.stream.Stream<java.nio.file.Path> listed =
+        java.nio.file.Files.walk(
+            java.nio.file.Path.of(
+                "src/main/java", "com.example.petstore".replace('.', '/'), "auth"))) {
+      files = listed.filter(file -> file.toString().endsWith("Authenticator.java")).toList();
+    }
+    for (java.nio.file.Path file : files) {
+      String scheme =
+          file.getFileName()
+              .toString()
+              .replaceAll(
+                  "(AuthorizationCode|Implicit|ClientCredentials|Password|DeviceAuthorization)?Authenticator\\.java$",
+                  "");
+      variable
+          .matcher(java.nio.file.Files.readString(file))
+          .results()
+          .forEach(
+              found ->
+                  owners
+                      .computeIfAbsent(found.group(1), name -> new java.util.TreeSet<>())
+                      .add(scheme));
+    }
+    assertFalse(owners.isEmpty(), "the security schemes read credential environment variables");
+    owners.forEach(
+        (name, schemes) -> assertEquals(1, schemes.size(), name + " is shared by " + schemes));
   }
 }

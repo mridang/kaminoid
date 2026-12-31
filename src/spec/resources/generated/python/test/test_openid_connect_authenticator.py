@@ -24,9 +24,15 @@ from petstore_client.auth.oauth.oauth2_token import OAuth2Token
 from petstore_client.auth.oauth.openid_connect_authenticator import (
     OpenIdConnectAuthenticator,
 )
+from petstore_client.errors.forbidden_exception import ForbiddenException
 from petstore_client.errors.internal_server_error_exception import (
     InternalServerErrorException,
 )
+from petstore_client.errors.service_unavailable_exception import (
+    ServiceUnavailableException,
+)
+from petstore_client.errors.too_many_requests_exception import TooManyRequestsException
+from petstore_client.errors.unauthorized_exception import UnauthorizedException
 from petstore_client.errors.not_found_exception import NotFoundException
 from petstore_client.errors import ApiException, SerializationException
 from petstore_client.errors.oauth2_server_exception import OAuth2ServerException
@@ -34,7 +40,6 @@ from petstore_client.errors.oauth2_token_exception import OAuth2TokenException
 from petstore_client.api_http_response import ApiHttpResponse, ResponseHeaders
 from petstore_client.clock import Clock
 from petstore_client.default_api_client import DefaultApiClient, RequestHandle
-from petstore_client.transport_options import TransportOptions
 from petstore_client.secret_string import SecretString
 
 
@@ -227,31 +232,6 @@ class TestOpenIdConnectAuthenticator:
 
         assert auth.get_auth_headers() == {"Authorization": "Bearer oidc-tok"}
 
-    def test_get_auth_headers_returns_bearer_after_exchange(self) -> None:
-        auth, api_client = _create_authenticator_with_discovery()
-
-        auth.build_authorization_url()  # force discovery so delegate is cached
-
-        # Exchange code - returns token
-        api_client.requests.clear()
-        api_client.replies = [
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps(
-                    {
-                        "access_token": "oidc-tok",
-                        "expires_in": 3600,
-                    }
-                ),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            )
-        ]
-
-        auth.exchange_code("oidc-code")
-        headers = auth.get_auth_headers()
-
-        assert headers["Authorization"] == "Bearer oidc-tok"
-
     def test_a_call_without_an_injected_api_client_raises_an_error(self) -> None:
         auth = _create_authenticator()
 
@@ -266,9 +246,16 @@ class TestOpenIdConnectAuthenticator:
 
     @pytest.mark.parametrize(
         ("status", "expected"),
-        [(404, NotFoundException), (500, InternalServerErrorException)],
+        [
+            (401, UnauthorizedException),
+            (403, ForbiddenException),
+            (404, NotFoundException),
+            (429, TooManyRequestsException),
+            (500, InternalServerErrorException),
+            (503, ServiceUnavailableException),
+        ],
     )
-    def test_a_discovery_response_with_a_non_2xx_status_raises_an_error(
+    def test_a_discovery_response_with_a_failing_status_raises_the_matching_error_class(
         self, status: int, expected: type[ApiException]
     ) -> None:
         # Discovery is an HTTP call like any other: a non-2xx answer (e.g. a
@@ -287,6 +274,22 @@ class TestOpenIdConnectAuthenticator:
             auth.build_authorization_url()
         assert type(exc_info.value) is expected
         assert exc_info.value.status_code == status
+
+    def test_a_discovery_response_with_a_non_2xx_status_raises_an_error(self) -> None:
+        auth = _create_authenticator()
+        auth.set_api_client(
+            _ScriptedApiClient(
+                ApiHttpResponse(
+                    status_code=500,
+                    body="<html>internal server error</html>",
+                    headers=ResponseHeaders({"content-type": "text/html"}),
+                )
+            )
+        )
+        with pytest.raises(InternalServerErrorException) as exc_info:
+            auth.build_authorization_url()
+        assert type(exc_info.value) is InternalServerErrorException
+        assert exc_info.value.status_code == 500
 
     def test_malformed_discovery_document_raises_serialization_exception(self) -> None:
         auth = _create_authenticator()
@@ -368,6 +371,17 @@ class TestOpenIdConnectAuthenticator:
         auth.build_authorization_url()
 
         assert len(api_client.requests) == 1
+
+    def test_the_openid_connect_authenticator_is_safe_under_concurrent_use(
+        self,
+    ) -> None:
+        import concurrent.futures
+
+        auth, _ = _create_authenticator_with_discovery()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(auth.build_authorization_url) for _ in range(32)]
+            for future in futures:
+                assert future.result().startswith("https://auth.example.com/authorize?")
 
     def test_concurrent_callers_on_a_cold_authenticator_share_one_discovery_request(
         self,
@@ -478,7 +492,7 @@ class TestDiscoveryDocumentIsChecked:
         auth.set_api_client(_client_serving({**self._OK, **overrides}))
         return auth
 
-    def test_a_discovery_document_that_is_not_a_json_object_raises_a_serialization_error_without_the_body(
+    def test_a_non_object_json_discovery_document_raises_a_serialization_error_without_the_body(
         self,
     ) -> None:
         api_client = _ScriptedApiClient(
@@ -499,7 +513,7 @@ class TestDiscoveryDocumentIsChecked:
         assert exc_info.value.__cause__ is None
         assert "leaked-body" not in str(exc_info.value)
 
-    def test_a_discovery_document_that_does_not_parse_raises_the_serialization_error_with_no_parser_detail(
+    def test_a_discovery_document_that_does_not_parse_raises_a_serialization_error_without_parser_detail(
         self,
     ) -> None:
         auth = _create_authenticator()
@@ -705,52 +719,7 @@ class TestDiscoveryCacheLifetime:
 
         assert len(api_client.requests) == 2
 
-    def test_a_discovery_request_answered_with_a_503_is_sent_again_under_the_transport_retry_settings_and_the_authorization_url_is_then_built(
-        self,
-    ) -> None:
-        answers = [
-            HTTPResponse(
-                body=io.BytesIO(b"busy"),
-                status=503,
-                headers={"retry-after": "0"},
-                preload_content=False,
-            ),
-            HTTPResponse(
-                body=io.BytesIO(
-                    b'{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}'
-                ),
-                status=200,
-                headers={"content-type": "application/json"},
-                preload_content=False,
-            ),
-        ]
-
-        class _Pool:
-            headers: Dict[str, str] = {}
-
-            def request(self, _method: str, _url: str, **_kwargs: Any) -> HTTPResponse:
-                return answers.pop(0)
-
-        auth = OpenIdConnectAuthenticator(
-            "https://api.example.com",
-            "https://auth.example.com/.well-known/openid-configuration",
-            "my-client-id",
-            "my-client-secret",
-            "https://app.example.com/callback",
-            ["openid"],
-        )
-        auth.set_api_client(
-            DefaultApiClient(
-                TransportOptions.builder().max_retries(1).pool_manager(_Pool()).build()
-            )
-        )
-
-        assert auth.build_authorization_url().startswith(
-            "https://auth.example.com/authorize?"
-        )
-        assert answers == []
-
-    def test_a_discovery_request_answered_with_a_service_unavailable_status_is_sent_again_under_the_transport_retry_settings(
+    def test_a_discovery_request_answered_with_a_503_is_retried_and_the_authorization_url_built(
         self, fake_clock: Any
     ) -> None:
         document = (

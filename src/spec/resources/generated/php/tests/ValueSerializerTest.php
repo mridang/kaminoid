@@ -34,8 +34,18 @@ namespace {
         expect(ValueSerializer::serialize('~', 'path', 'string'))->toBe('~');
     });
 
-    test('a json content value in a cookie is fully percent encoded.', function (): void {
+    test('a json content value in a cookie is fully percent encoded', function (): void {
         expect(ValueSerializer::encodeContentCookie('{"a":1.5}'))->toBe('%7B%22a%22%3A1%2E5%7D');
+    });
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    test('a cookie parameter carrying a json model is fully percent encoded colons and dots included', function (): void {
+        $rendered = ValueSerializer::encodeContentCookie('{"a":1.5}');
+
+        expect($rendered)->toContain('%7B');
+        expect($rendered)->toContain('%3A');
+        expect($rendered)->toContain('%2E');
+        expect($rendered)->not->toContain(':');
     });
 
     test('a content cookie keeps only unreserved characters literal and encodes the dot too', function (): void {
@@ -162,11 +172,6 @@ namespace {
         expect(ValueSerializer::serialize(['a'], 'query', 'array'))->toBe('a');
     });
 
-    test('a null array element keeps its empty slot', function (): void {
-        expect(ValueSerializer::serialize([1, null, 3], 'query', 'array', 'csv'))->toBe('1,,3');
-        expect(ValueSerializer::serialize([1, null, 3], 'query', 'array', 'multi'))->toBe(['1', '', '3']);
-    });
-
     test('array of integers stringifies elements', function (): void {
         expect(ValueSerializer::serialize([1, 2, 3], 'query', 'array'))->toBe('1,2,3');
     });
@@ -207,14 +212,14 @@ namespace {
         expect(ValueSerializer::serialize('hello', 'cookie', 'string'))->toBe('hello');
     });
 
-    test('a null cookie value is written as an empty string.', function (): void {
-        expect(ValueSerializer::serialize(null, 'cookie', 'string'))->toBe('');
-    });
-
 // -- form location --
 
     test('null returns an empty string for a form value', function (): void {
         expect(ValueSerializer::serialize(null, 'form', 'string'))->toBe('');
+    });
+
+    test('null returns an empty string for a cookie value', function (): void {
+        expect(ValueSerializer::serialize(null, 'cookie', 'string'))->toBe('');
     });
 
     test('string returns as is for a form value', function (): void {
@@ -502,6 +507,16 @@ namespace {
         expect(ValueSerializer::serialize('日本', 'path', 'string'))->toBe('%E6%97%A5%E6%9C%AC');
     });
 
+    test('a request url holding non ascii text is percent encoded on the wire', function (): void {
+        expect(ValueSerializer::serialize('café', 'path', 'string'))->toBe('caf%C3%A9');
+    });
+
+    test('a pipe delimited array of enum values joins the wire values with pipes', function (): void {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(ValueSerializer::serializeStyled('colors', [WireValueProbeEnum::Open, WireValueProbeEnum::Shut], 'query', 'array', null, 'pipeDelimited', false))
+        ->toBe('open-wire|shut-wire');
+    });
+
     test('an empty string path value is kept as an empty string', function (): void {
         expect(ValueSerializer::serialize('', 'path', 'string'))->toBe('');
     });
@@ -627,7 +642,7 @@ namespace {
     'sub millisecond only' => ['2024-01-01T10:30:00.0004+00:00', '10:30:00'],
     ]);
 
-    test('a time of day in a query keeps non zero milliseconds and drops finer precision', function (): void {
+    test('a query time of day keeps non zero milliseconds and drops finer precision', function (): void {
         $time = new \DateTimeImmutable('2024-01-01T10:20:30.999999+00:00');
         expect(ValueSerializer::serialize($time, 'query', 'time'))->toBe('10:20:30.999');
         $whole = new \DateTimeImmutable('2024-01-01T10:20:30.000+00:00');
@@ -651,10 +666,13 @@ namespace {
         expect(ValueSerializer::serialize($time, 'path', 'time'))->toBe('10%3A30%3A00.500');
     });
 
-    test('a date time given for a date format parameter is written as its calendar date only', function (): void {
+    test('a date time for a date format parameter is written as its calendar date', function (): void {
         expect(ValueSerializer::formatDateOnly(new \DateTime('2024-01-01T10:30:45+00:00')))->toBe('2024-01-01');
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         expect(ValueSerializer::formatDateOnly(new \DateTimeImmutable('2024-12-31T23:59:59+00:00')))->toBe('2024-12-31');
+        expect(ValueSerializer::formatDateOnly(new \DateTimeImmutable('2024-12-31T23:59:59Z')))->toBe('2024-12-31');
+        expect(ValueSerializer::formatDateOnly(new \DateTimeImmutable('2024-01-01T00:00:00Z')))->toBe('2024-01-01');
+        expect(ValueSerializer::formatDateOnly(new \DateTimeImmutable('0005-01-01T00:00:00Z')))->toBe('0005-01-01');
         expect(ValueSerializer::formatDateOnly(null))->toBeNull();
         expect(ValueSerializer::formatDateOnly('already-a-string'))->toBe('already-a-string');
         expect(ValueSerializer::formatDateOnly([
@@ -669,7 +687,8 @@ namespace {
 // wire; everything else (space, control, non-ASCII) is still percent-encoded.
 // Mirrors Java's AllowReservedTests.
 
-    test('allow reserved leaves reserved chars literal but still encodes others', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    test('an allow reserved query value keeps reserved characters literal and encodes other characters', function (): void {
         expect(ValueSerializer::encodeQueryAllowingReserved('v1.0/beta:rc1'))->toBe('v1.0/beta:rc1');
         // Space is illegal in a URL and must still be percent-encoded even when
         // reserved characters are preserved.
@@ -696,9 +715,6 @@ namespace {
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         expect(ValueSerializer::serialize(new \Ds\Set(['red', 'blue']), 'query', 'array', 'multi'))->toBe(['red', 'blue']);
         expect(ValueSerializer::serialize(new \Ds\Set(['red', 'blue']), 'query', 'array', 'csv'))->toBe('red,blue');
-    });
-
-    test('an exploded styled form set expands to repeated values', function (): void {
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         expect(ValueSerializer::serializeStyled('color', new \Ds\Set(['blue', 'black']), 'query', 'array', null, 'form', true))->toBe(['blue', 'black']);
     });
@@ -810,7 +826,8 @@ namespace {
         expect(ValueSerializer::cookiePairs('region', null, true))->toBe('');
     });
 
-    test('a cookie value holding a character outside the cookie octet set is refused naming it', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    test('a cookie style value with a character outside the cookie octet set is refused naming the cookie', function (): void {
         expect(static fn (): string => ValueSerializer::cookiePairs('region', ['a b'], false))
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, "Cookie value for 'region' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it");
@@ -846,13 +863,7 @@ namespace {
         expect(ValueSerializer::serializeStyled('ratio', 2.5, 'header', 'number', null, 'simple', false))->toBe('2.5');
     });
 
-    test('a date value is reduced to its utc calendar date', function (): void {
-        expect(ValueSerializer::formatDateOnly(new \DateTimeImmutable('2024-12-31T23:59:59Z')))->toBe('2024-12-31');
-        expect(ValueSerializer::formatDateOnly(new \DateTimeImmutable('2024-01-01T00:00:00Z')))->toBe('2024-01-01');
-        expect(ValueSerializer::formatDateOnly(new \DateTimeImmutable('0005-01-01T00:00:00Z')))->toBe('0005-01-01');
-    });
-
-    test('a date time is written in one canonical wire form in headers paths queries and bodies', function (): void {
+    test('a date time has one canonical wire form in headers paths queries and bodies', function (): void {
         $value = new \DateTimeImmutable('2024-01-01T12:30:45Z');
         $canonical = '2024-01-01T12:30:45.000+00:00';
 
@@ -885,12 +896,6 @@ namespace {
     test('an object parameter with no property set is left out of the query.', function (): void {
         expect(ValueSerializer::serializeDeepObject('filter', []))->toBe([]);
         expect(ValueSerializer::serializeQueryString('filter', (object) ['a' => null], []))->toBe([]);
-    });
-
-    test('an uppercase uuid parameter is written in lowercase.', function (): void {
-        $uuid = ObjectSerializer::parseUuid('0F8FAD5B-D9CB-469F-A165-70867728950E');
-
-        expect($uuid->toRfc4122())->toBe('0f8fad5b-d9cb-469f-a165-70867728950e');
     });
 
     test('a uuid round trips unchanged through serialization', function (): void {

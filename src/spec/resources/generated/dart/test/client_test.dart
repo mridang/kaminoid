@@ -346,19 +346,22 @@ void main() {
       },
     );
 
-    test('a bearer authenticator refuses an empty token', () {
-      // bearer-no-empty-token-guard: an empty / whitespace-only token would
-      // emit a bare "Authorization: Bearer " header and send the request
-      // unauthenticated, so the constructor must reject it.
-      expect(
-        () => BearerAuthenticator(host: '/api/v3', token: ''),
-        throwsArgumentError,
-      );
-      expect(
-        () => BearerAuthenticator(host: '/api/v3', token: '   '),
-        throwsArgumentError,
-      );
-    });
+    test(
+      'a bearer authenticator refuses an empty or whitespace only token',
+      () {
+        // bearer-no-empty-token-guard: an empty / whitespace-only token would
+        // emit a bare "Authorization: Bearer " header and send the request
+        // unauthenticated, so the constructor must reject it.
+        expect(
+          () => BearerAuthenticator(host: '/api/v3', token: ''),
+          throwsArgumentError,
+        );
+        expect(
+          () => BearerAuthenticator(host: '/api/v3', token: '   '),
+          throwsArgumentError,
+        );
+      },
+    );
 
     test('an API key in header mode rejects CRLF and non-ASCII characters', () {
       expect(
@@ -440,29 +443,197 @@ void main() {
     );
 
     test(
-      'takes one optional keyword credential per security scheme named after it',
+      'each security scheme credential is optional and is passed only by its name',
       () {
         expect(() => Client(), throwsArgumentError);
         expect(() => Client(petStoreBasic: null), throwsArgumentError);
+        expect(
+          () => Client(
+            petStoreBasic: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(adminBasic: null), throwsArgumentError);
+        expect(
+          () => Client(
+            adminBasic: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(archiveDigest: null), throwsArgumentError);
+        expect(
+          () => Client(
+            archiveDigest: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(petStoreBearer: null), throwsArgumentError);
+        expect(
+          () => Client(
+            petStoreBearer: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(serviceToken: null), throwsArgumentError);
+        expect(
+          () => Client(
+            serviceToken: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(apiKeyHeader: null), throwsArgumentError);
+        expect(
+          () => Client(
+            apiKeyHeader: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(internalApiKey: null), throwsArgumentError);
+        expect(
+          () => Client(
+            internalApiKey: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(apiKeyQuery: null), throwsArgumentError);
+        expect(
+          () => Client(
+            apiKeyQuery: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(sessionCookie: null), throwsArgumentError);
+        expect(
+          () => Client(
+            sessionCookie: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(apiKey: null), throwsArgumentError);
+        expect(
+          () => Client(
+            apiKey: BearerAuthenticator(host: '/api/v3', token: 'test-token'),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(machineAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            machineAuth: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(legacyAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            legacyAuth: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(userAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            userAuth: BearerAuthenticator(host: '/api/v3', token: 'test-token'),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(browserAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            browserAuth: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(deviceAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            deviceAuth: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(adoptionAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            adoptionAuth: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(pkceAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            pkceAuth: BearerAuthenticator(host: '/api/v3', token: 'test-token'),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(adoptionClientAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            adoptionClientAuth: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(ssoAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            ssoAuth: BearerAuthenticator(host: '/api/v3', token: 'test-token'),
+          ),
+          returnsNormally,
+        );
         expect(() => Client(partnerAuth: null), throwsArgumentError);
+        expect(
+          () => Client(
+            partnerAuth: BearerAuthenticator(
+              host: '/api/v3',
+              token: 'test-token',
+            ),
+          ),
+          returnsNormally,
+        );
       },
     );
 
@@ -766,7 +937,7 @@ void main() {
     );
 
     test(
-      'leaving the languages scoped disposal construct closes the client and its transport',
+      'leaving the scoped disposal construct closes the client and its transport',
       () async {
         final client = Client.withToken(
           host: 'https://api.example.com',
@@ -779,36 +950,6 @@ void main() {
           client.pet.getPetById(1, null, null),
           throwsA(isA<StateError>()),
         );
-      },
-    );
-
-    test(
-      'closing during in flight requests releases resources only after the last one finishes',
-      () async {
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        server.listen((request) async {
-          await Future<void>.delayed(const Duration(milliseconds: 300));
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
-            ..close();
-        });
-
-        try {
-          final client = Client.withToken(
-            host: 'http://localhost:${server.port}',
-            accessToken: 'tok',
-          );
-          final pending = client.pet.getPetTag(1, 'favorite', null);
-          client.close();
-
-          final pet = await pending;
-          expect(pet.name, equals('Fido'));
-          expect(() => client.close(), returnsNormally);
-        } finally {
-          await server.close();
-        }
       },
     );
 

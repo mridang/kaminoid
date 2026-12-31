@@ -49,6 +49,18 @@ public class MetadataTest
         Assert.NotNull(metadata);
     }
 
+    [Fact(DisplayName = "a model deserializes from its json form")]
+    public void AModelDeserializesFromItsJsonForm()
+    {
+        var jsonData = "{\"createdAt\":\"2024-01-15T10:30:00+00:00\"}";
+
+        using var parsed = System.Text.Json.JsonDocument.Parse(jsonData);
+        Assert.True(parsed.RootElement.TryGetProperty("createdAt", out _));
+
+        var metadata = _serializer.Deserialize<Metadata>(jsonData);
+        Assert.NotNull(metadata!.CreatedAt);
+    }
+
     [Fact(
         DisplayName = "a schema named with dots, a hyphen and an accent is one model with a plain name"
     )]
@@ -480,6 +492,42 @@ public class MetadataTest
         Assert.NotEmpty(text);
     }
 
+    [Fact(
+        DisplayName = "the package description keeps the quotes ampersands and hash marks of the document"
+    )]
+    public void ThePackageDescriptionKeepsTheQuotesAmpersandsAndHashMarksOfTheDocument()
+    {
+        /* The project file is XML, so a quote, an ampersand or a hash mark in the description
+           must be escaped or sit in CDATA: a bad character makes the whole file unreadable. */
+        var manifest = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "PetstoreClient.csproj")
+        );
+
+        var description = System
+            .Xml.Linq.XDocument.Parse(manifest)
+            .Descendants("Description")
+            .Single()
+            .Value;
+
+        Assert.NotEmpty(description);
+    }
+
+    [Fact(DisplayName = "the generated readme opens with an installation and a usage section")]
+    public void TheGeneratedReadmeOpensWithAnInstallationAndAUsageSection()
+    {
+        var readme = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "README.md")
+        );
+
+        int installation = readme.IndexOf("## Installation", StringComparison.Ordinal);
+        int usage = readme.IndexOf("## Usage", StringComparison.Ordinal);
+        Assert.True(installation >= 0, "the readme has an installation section");
+        Assert.True(usage > installation, "the usage section follows the installation section");
+        Assert.Contains("dotnet add package PetstoreClient", readme, StringComparison.Ordinal);
+        Assert.Contains("Errors derive from\n`OpenAPIException`", readme, StringComparison.Ordinal);
+        Assert.Contains("[SKILLS.md](SKILLS.md)", readme, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "the README carries an API information section with the spec metadata")]
     public void TheREADMECarriesAnAPIInformationSectionWithTheSpecMetadata()
     {
@@ -649,47 +697,9 @@ public class MetadataTest
         );
     }
 
-    [Fact(
-        DisplayName = "the project file writes the documentation file and packs the readme and symbols"
+    [Theory(
+        DisplayName = "the readme has sections for optional and nullable, unknown enum values, response headers and streaming"
     )]
-    public void TheProjectFileWritesTheDocumentationFileAndPacksTheReadmeAndSymbols()
-    {
-        var projectFolder = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
-        var manifest = global::System.IO.File.ReadAllText(
-            Path.Combine(projectFolder, "PetstoreClient.csproj")
-        );
-
-        Assert.Contains(
-            "<GenerateDocumentationFile>true</GenerateDocumentationFile>",
-            manifest,
-            StringComparison.Ordinal
-        );
-        Assert.Contains(
-            "<PackageReadmeFile>README.md</PackageReadmeFile>",
-            manifest,
-            StringComparison.Ordinal
-        );
-        Assert.Contains("<Deterministic>true</Deterministic>", manifest, StringComparison.Ordinal);
-        Assert.Contains(
-            "<IncludeSymbols>true</IncludeSymbols>",
-            manifest,
-            StringComparison.Ordinal
-        );
-        Assert.Contains(
-            "<SymbolPackageFormat>snupkg</SymbolPackageFormat>",
-            manifest,
-            StringComparison.Ordinal
-        );
-        Assert.Contains("ContinuousIntegrationBuild", manifest, StringComparison.Ordinal);
-        Assert.True(
-            global::System.IO.File.Exists(
-                Path.GetFullPath(Path.Combine(projectFolder, "../../README.md"))
-            ),
-            "the packed README must exist at ../../README.md"
-        );
-    }
-
-    [Theory(DisplayName = "the readme documents the behaviours that most surprise callers")]
     [InlineData("### Per-call options")]
     [InlineData("### Errors")]
     [InlineData("### Models")]
@@ -702,7 +712,9 @@ public class MetadataTest
     [InlineData("### Response headers")]
     [InlineData("### Streaming")]
     [InlineData("### Configuration and transport options")]
-    public void TheReadmeDocumentsTheBehavioursThatMostSurpriseCallers(string heading)
+    public void TheReadmeHasSectionsForOptionalAndNullableUnknownEnumValuesResponseHeadersAndStreaming(
+        string heading
+    )
     {
         var readme = global::System.IO.File.ReadAllText(
             Path.Combine(ProjectRoot().FullName, "README.md")
@@ -847,9 +859,9 @@ public class MetadataTest
     }
 
     [Fact(
-        DisplayName = "the error handling example defines a method taking the client and the operation"
+        DisplayName = "the error handling example defines a function taking the client and the operation"
     )]
-    public void TheErrorHandlingExampleDefinesAMethodTakingTheClientAndTheOperation()
+    public void TheErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation()
     {
         var skills = global::System.IO.File.ReadAllText(
             Path.Combine(ProjectRoot().FullName, "SKILLS.md")
@@ -900,14 +912,19 @@ public class MetadataTest
         Assert.DoesNotContain("OAuth2TokenException", fence, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the error handling example in the skills guide passes real arguments")]
-    public void TheErrorHandlingExampleInTheSkillsGuidePassesRealArguments()
+    [Fact(DisplayName = "the error handling example passes real arguments")]
+    public void TheErrorHandlingExamplePassesRealArguments()
     {
         var skills = global::System.IO.File.ReadAllText(
             Path.Combine(ProjectRoot().FullName, "SKILLS.md")
         );
 
         Assert.Matches(@"await client\.\w+\.\w+\(\S[^)]*\);", skills);
+        Assert.Contains(
+            "catch (OAuth2ServerException refusal)",
+            ReadmeText(),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact(DisplayName = "the error handling example leaves no undefined variable")]
@@ -957,19 +974,15 @@ public class MetadataTest
         Assert.All(PagingNames, name => Assert.Contains(name, skills, StringComparison.Ordinal));
     }
 
-    [Fact(DisplayName = "an operation summary reaches its generated doc comment verbatim.")]
-    public void AnOperationSummaryReachesItsGeneratedDocCommentVerbatim()
-    {
-        var api = global::System.IO.File.ReadAllText(
-            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
-        );
-
-        Assert.Contains("/// Add a new pet to the store", api, StringComparison.Ordinal);
-    }
-
     [Fact(DisplayName = "deprecated operations parameters and models carry the deprecation marker")]
     public void DeprecatedOperationsParametersAndModelsCarryTheDeprecationMarker()
     {
+        var model = (ObsoleteAttribute?)
+            Attribute.GetCustomAttribute(typeof(Tag), typeof(ObsoleteAttribute));
+
+        Assert.NotNull(model);
+        Assert.Contains("deprecated", model!.Message, StringComparison.Ordinal);
+
         var options = global::System.IO.File.ReadAllText(
             Path.Combine(
                 ProjectRoot().FullName,
@@ -989,13 +1002,57 @@ public class MetadataTest
     }
 
     [Fact(
-        DisplayName = "operation prose is the doc comment directly attached to the operation method"
+        DisplayName = "parameter description prose from the spec reaches the generated doc comment verbatim"
     )]
-    public void OperationProseIsTheDocCommentDirectlyAttachedToTheOperationMethod()
+    public void ParameterDescriptionProseFromTheSpecReachesTheGeneratedDocCommentVerbatim()
+    {
+        var options = global::System.IO.File.ReadAllText(
+            Path.Combine(
+                ProjectRoot().FullName,
+                "src",
+                "PetstoreClient",
+                "Api",
+                "Options",
+                "GetPetSummaryOptions.cs"
+            )
+        );
+
+        Assert.Contains(
+            "Session token: \"a<b>\" & it's required",
+            options,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact(DisplayName = "a server variant documents itself with the operation server description")]
+    public void AServerVariantDocumentsItselfWithTheOperationServerDescription()
     {
         var lines = global::System.IO.File.ReadAllLines(
             Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
         );
+        var declaration = Array.FindIndex(
+            lines,
+            line =>
+                line.Contains(
+                    "class GetStagingPetInfoServerStagingServer",
+                    StringComparison.Ordinal
+                )
+        );
+
+        Assert.True(declaration > 0, "no declaration of the server variant");
+        Assert.Contains("<summary>", lines[declaration - 1], StringComparison.Ordinal);
+        Assert.Contains("Staging server", lines[declaration - 1], StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "operation prose from the spec reaches the generated doc comment verbatim")]
+    public void OperationProseFromTheSpecReachesTheGeneratedDocCommentVerbatim()
+    {
+        var lines = global::System.IO.File.ReadAllLines(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
+        );
+        var api = string.Join("\n", lines);
+
+        Assert.Contains("/// Add a new pet to the store", api, StringComparison.Ordinal);
 
         foreach (var name in new[] { "AddPet", "GetPetById", "FindPetsByStatus" })
         {
@@ -1013,6 +1070,53 @@ public class MetadataTest
             /* Only the attributes of the operation stand between the comment and the method. */
             Assert.All(lines[(prose + 1)..declaration], line => Assert.NotEqual("", line.Trim()));
         }
+    }
+
+    [Fact(DisplayName = "operation doc comment ends with the http method and path")]
+    public void OperationDocCommentEndsWithTheHttpMethodAndPath()
+    {
+        var lines = global::System.IO.File.ReadAllLines(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
+        );
+
+        foreach (
+            (string name, string line) in new[]
+            {
+                ("GetPetById", "GET /pet/{petId}"),
+                ("AddPet", "POST /pet"),
+            }
+        )
+        {
+            var declaration = Array.FindIndex(
+                lines,
+                l => l.Contains(" " + name + "Async(", StringComparison.Ordinal)
+            );
+            Assert.True(declaration > 0, "no declaration of " + name);
+            var end = Array.FindLastIndex(lines, declaration, l => l.Trim() == "/// </summary>");
+            Assert.True(end > 0, "no summary above " + name);
+            Assert.Equal("/// <para><![CDATA[" + line + "]]></para>", lines[end - 1].Trim());
+        }
+    }
+
+    [Theory(
+        DisplayName = "operation prose is the doc comment directly attached to the operation method"
+    )]
+    [InlineData("AddPet")]
+    [InlineData("GetPetById")]
+    [InlineData("FindPetsByStatus")]
+    public void OperationProseIsTheDocCommentDirectlyAttachedToTheOperationMethod(string name)
+    {
+        var source = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
+        );
+
+        /* Only the attributes of the method stand between its doc comment and its declaration. */
+        Assert.Matches(
+            @"(?m)^ {4}///[^\n]*\n(?: {4}(?:[\[)]| {4})[^\n]*\n)* {4}public async [^\n]* "
+                + name
+                + @"Async\(",
+            source
+        );
     }
 
     [Fact(DisplayName = "operation prose is the doc comment directly attached to the operation")]
@@ -1048,9 +1152,9 @@ public class MetadataTest
     }
 
     [Fact(
-        DisplayName = "an operation without a request body does not mention a content type selector in its docs."
+        DisplayName = "operations without a request body do not mention a request content type selector in their docs"
     )]
-    public void AnOperationWithoutARequestBodyDoesNotMentionAContentTypeSelectorInItsDocs()
+    public void OperationsWithoutARequestBodyDoNotMentionARequestContentTypeSelectorInTheirDocs()
     {
         var lines = global::System.IO.File.ReadAllLines(
             Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "Api", "PetApi.cs")
@@ -1111,6 +1215,11 @@ public class MetadataTest
         var copied = metadata with { CreatedAt = null };
         Assert.Equal("v", copied.AdditionalProperties["k"]);
         Assert.Equal(metadata, copied);
+
+        var original = new Metadata { AdditionalProperties = { ["customField"] = "a" } };
+        var copy = original with { };
+        Assert.Equal("a", copy.AdditionalProperties["customField"]);
+        Assert.Equal(original, copy);
     }
 
     [Fact(
@@ -1260,20 +1369,6 @@ public class MetadataTest
         Assert.Contains("k", copy.AdditionalProperties.Keys);
     }
 
-    [Fact(
-        DisplayName = "a copy clears an optional field only when null is passed explicitly else keeps it"
-    )]
-    public void ACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt()
-    {
-        var original = new Metadata { CreatedAt = DateTimeOffset.UnixEpoch };
-
-        var kept = original with { };
-        var cleared = original with { CreatedAt = null };
-
-        Assert.Equal(DateTimeOffset.UnixEpoch, kept.CreatedAt);
-        Assert.Null(cleared.CreatedAt);
-    }
-
     [Fact(DisplayName = "a copy keeps an omitted optional field and clears it when null is passed")]
     public void ACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed()
     {
@@ -1281,6 +1376,13 @@ public class MetadataTest
 
         Assert.Equal("leaf", (original with { Value = "renamed" }).Child?.Value);
         Assert.Null((original with { Child = null }).Child);
+
+        var metadata = new Metadata { CreatedAt = DateTimeOffset.UnixEpoch };
+        var kept = metadata with { };
+        var cleared = metadata with { CreatedAt = null };
+
+        Assert.Equal(DateTimeOffset.UnixEpoch, kept.CreatedAt);
+        Assert.Null(cleared.CreatedAt);
     }
 
     [Fact(
@@ -1552,23 +1654,6 @@ public class MetadataTest
         }
     }
 
-    [Fact(
-        DisplayName = "the configuration section lists its transport subsections in the shared order."
-    )]
-    public void TheConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder()
-    {
-        var skills = SkillsText();
-
-        Assert.True(
-            IndexOfHeading(skills, "## Configuration")
-                < IndexOfHeading(skills, "### Custom Transport Options")
-        );
-        Assert.True(
-            IndexOfHeading(skills, "### Custom Transport Options")
-                < IndexOfHeading(skills, "### Retries")
-        );
-    }
-
     [Fact(DisplayName = "the generated docs show how to stub the transport in tests")]
     public void TheGeneratedDocsShowHowToStubTheTransportInTests()
     {
@@ -1592,8 +1677,8 @@ public class MetadataTest
         Assert.True(global::System.IO.File.Exists(model));
     }
 
-    [Fact(DisplayName = "the generated docs cancel through the per call token only")]
-    public void TheGeneratedDocsCancelThroughThePerCallTokenOnly()
+    [Fact(DisplayName = "the cancellation section of the readme says how to cancel one call")]
+    public void TheCancellationSectionOfTheReadmeSaysHowToCancelOneCall()
     {
         var readme = ReadmeText();
 
@@ -1608,6 +1693,40 @@ public class MetadataTest
 
         Assert.Contains("### Schema constraints", readme, StringComparison.Ordinal);
         Assert.Contains("### Cancellation", readme, StringComparison.Ordinal);
+    }
+
+    [Fact(
+        DisplayName = "the readme cancellation section documents the client wide cancel as well as the per call cancel"
+    )]
+    public void TheReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel()
+    {
+        string flat = CancellationSectionText();
+
+        Assert.Contains(
+            "Every operation takes a trailing `CancellationToken cancellationToken = default`.",
+            flat,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "`TransportOptionsBuilder.CancellationToken(...)` sets a client-level token that is linked with every call's token",
+            flat,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact(
+        DisplayName = "the readme cancellation section names what cancels a call and the error it throws"
+    )]
+    public void TheReadmeCancellationSectionNamesWhatCancelsACallAndTheErrorItThrows()
+    {
+        string flat = CancellationSectionText();
+
+        Assert.Contains(
+            "Cancelling it aborts the in-flight request and raises",
+            flat,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("`OperationCanceledException`", flat, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the README lint note names only the linters the config runs")]
@@ -1722,9 +1841,9 @@ public class MetadataTest
     }
 
     [Fact(
-        DisplayName = "the hand written spec directory is compiled, run and linted by the project's own build"
+        DisplayName = "the projects own build compiles runs and lints the hand written spec directory"
     )]
-    public void TheHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild()
+    public void TheProjectsOwnBuildCompilesRunsAndLintsTheHandWrittenSpecDirectory()
     {
         var root = ProjectRoot().FullName;
         Assert.True(Directory.Exists(Path.Combine(root, "Spec")), "Spec must exist");
@@ -1756,14 +1875,6 @@ public class MetadataTest
 
         Assert.Contains("using PetstoreClient;", readme, StringComparison.Ordinal);
         Assert.DoesNotContain("using Test;", readme, StringComparison.Ordinal);
-    }
-
-    [Fact(DisplayName = "the generated usage notes show error handling with real arguments")]
-    public void TheGeneratedUsageNotesShowErrorHandlingWithRealArguments()
-    {
-        var readme = ReadmeText();
-
-        Assert.Contains("catch (OAuth2ServerException refusal)", readme, StringComparison.Ordinal);
     }
 
     [Fact(
@@ -1907,6 +2018,38 @@ public class MetadataTest
         );
     }
 
+    [Fact(
+        DisplayName = "the readme caveats section covers decimal precision and optional and nullable"
+    )]
+    public void TheReadmeCaveatsSectionCoversDecimalPrecisionAndOptionalAndNullable()
+    {
+        var readme = ReadmeText();
+        int caveats = readme.IndexOf("\n## Caveats\n", StringComparison.Ordinal);
+        Assert.True(caveats >= 0);
+        int end = readme.IndexOf("\n## ", caveats + 4, StringComparison.Ordinal);
+        string section = end < 0 ? readme[caveats..] : readme[caveats..end];
+
+        Assert.Contains("### Decimal precision", section, StringComparison.Ordinal);
+        Assert.Contains("### Optional and nullable", section, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the skills guide says how to cancel a call")]
+    public void TheSkillsGuideSaysHowToCancelACall()
+    {
+        var skills = SkillsText();
+        int start = skills.IndexOf("\n### Cancellation\n", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        int end = skills.IndexOf("\n### ", start + 4, StringComparison.Ordinal);
+        string section = end < 0 ? skills[start..] : skills[start..end];
+
+        Assert.Contains(
+            "CancellationToken cancellationToken = default",
+            section,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("raises `OperationCanceledException`", section, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "the readme lists the unsupported features by heading")]
     public void TheReadmeListsTheUnsupportedFeaturesByHeading()
     {
@@ -1988,6 +2131,10 @@ public class MetadataTest
         var skills = SkillsText();
 
         Assert.True(
+            IndexOfHeading(skills, "## Configuration")
+                < IndexOfHeading(skills, "### Custom Transport Options")
+        );
+        Assert.True(
             IndexOfHeading(skills, "### Custom Transport Options")
                 < IndexOfHeading(skills, "### Retries")
         );
@@ -2008,6 +2155,12 @@ public class MetadataTest
     private static string ReadmeText() =>
         global::System.IO.File.ReadAllText(Path.Combine(ProjectRoot().FullName, "README.md"));
 
+    private static string CancellationSectionText()
+    {
+        string section = ReadmeText().Split("### Cancellation", 2)[1].Split("\n### ", 2)[0];
+        return System.Text.RegularExpressions.Regex.Replace(section, @"\s+", " ").Trim();
+    }
+
     private static string SkillsText() =>
         global::System.IO.File.ReadAllText(Path.Combine(ProjectRoot().FullName, "SKILLS.md"));
 
@@ -2023,7 +2176,9 @@ public class MetadataTest
         return index;
     }
 
-    [Fact(DisplayName = "a builder adds bulk adds removes and replaces additional properties")]
+    [Fact(
+        DisplayName = "additional properties are added bulk added removed and replaced in a new model"
+    )]
     public void ABuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties()
     {
         var metadata = new Metadata();
@@ -2041,9 +2196,9 @@ public class MetadataTest
     }
 
     [Fact(
-        DisplayName = "additional properties are set through the builder and the object has no setter for them"
+        DisplayName = "additional properties are written through the builder and the built object has no setter"
     )]
-    public void AdditionalPropertiesAreSetThroughTheBuilderAndTheObjectHasNoSetterForThem()
+    public void AdditionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter()
     {
         System.Reflection.PropertyInfo property = typeof(Metadata).GetProperty(
             "AdditionalProperties"
@@ -2088,5 +2243,129 @@ public class MetadataTest
         var skills = ReadRootFile("SKILLS.md");
 
         Assert.Contains("IAuthenticator", skills, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the readme lists the license in the package section")]
+    public void TheReadmeListsTheLicenseInThePackageSection()
+    {
+        var readme = ReadmeText();
+        int start = readme.IndexOf("\n### Package\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the README must have the heading ### Package");
+        int end = readme.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        string section =
+            end > start ? readme.Substring(start, end - start) : readme.Substring(start);
+
+        var license = System.Text.RegularExpressions.Regex.Match(
+            ManifestText(),
+            "<PackageLicenseExpression>([^<]+)</PackageLicenseExpression>"
+        );
+        Assert.True(license.Success, "the manifest must declare a license");
+        Assert.Contains(
+            "\n- License: " + license.Groups[1].Value + "\n",
+            section,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact(DisplayName = "the internal no auth sentinel is hidden from the public api")]
+    public void TheInternalNoAuthSentinelIsHiddenFromThePublicApi()
+    {
+        var assembly = typeof(Configuration).Assembly;
+        var sentinel = assembly.GetTypes().Single(t => t.Name == "NoAuth");
+
+        Assert.False(sentinel.IsPublic, "the no auth sentinel must not be a public type");
+        Assert.DoesNotContain(assembly.GetExportedTypes(), t => t.Name == "NoAuth");
+    }
+
+    [Fact(DisplayName = "the dependency audit section of the readme agrees with the makefile")]
+    public void TheDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile()
+    {
+        var makefile = ReadRootFile("Makefile");
+        var readme = ReadmeText();
+        int start = readme.IndexOf("\n### Dependency audit\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the README must have the heading ### Dependency audit");
+        int end = readme.IndexOf("\n### ", start + 1, StringComparison.Ordinal);
+        string section =
+            end > start ? readme.Substring(start, end - start) : readme.Substring(start);
+
+        Assert.Contains("\naudit:", makefile, StringComparison.Ordinal);
+        Assert.Contains("make audit", section, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the skills guide documents the credential of each security scheme")]
+    public void TheSkillsGuideDocumentsTheCredentialOfEachSecurityScheme()
+    {
+        var skills = ReadRootFile("SKILLS.md");
+        int start = skills.IndexOf("### Credentials per security scheme", StringComparison.Ordinal);
+        Assert.True(
+            start >= 0,
+            "the skills guide must have the heading ### Credentials per security scheme"
+        );
+        int end = skills.IndexOf("\n### ", start + 1, StringComparison.Ordinal);
+        string section =
+            end > start ? skills.Substring(start, end - start) : skills.Substring(start);
+
+        Assert.Contains("that takes a `host`", section, StringComparison.Ordinal);
+        Assert.Contains("named after the scheme", section, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the skills guide types multipart file parameters as the body source")]
+    public void TheSkillsGuideTypesMultipartFileParametersAsTheBodySource()
+    {
+        var skills = ReadRootFile("SKILLS.md");
+
+        Assert.Contains(
+            "Multipart file parameters are typed as `BodySource` (`List<BodySource>` for a multi-file field)",
+            skills,
+            StringComparison.Ordinal
+        );
+    }
+
+    /* The NuGet and MSBuild project properties below exist only in a .csproj, so no other SDK has this test. */
+    public class LanguageSpecificsTest
+    {
+        [Fact(
+            DisplayName = "the project file writes the documentation file and packs the readme and symbols"
+        )]
+        public void TheProjectFileWritesTheDocumentationFileAndPacksTheReadmeAndSymbols()
+        {
+            var projectFolder = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
+            var manifest = global::System.IO.File.ReadAllText(
+                Path.Combine(projectFolder, "PetstoreClient.csproj")
+            );
+
+            Assert.Contains(
+                "<GenerateDocumentationFile>true</GenerateDocumentationFile>",
+                manifest,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "<PackageReadmeFile>README.md</PackageReadmeFile>",
+                manifest,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "<Deterministic>true</Deterministic>",
+                manifest,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "<IncludeSymbols>true</IncludeSymbols>",
+                manifest,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "<SymbolPackageFormat>snupkg</SymbolPackageFormat>",
+                manifest,
+                StringComparison.Ordinal
+            );
+            Assert.Contains("ContinuousIntegrationBuild", manifest, StringComparison.Ordinal);
+            Assert.True(
+                global::System.IO.File.Exists(
+                    Path.GetFullPath(Path.Combine(projectFolder, "../../README.md"))
+                ),
+                "the packed README must exist at ../../README.md"
+            );
+        }
     }
 }

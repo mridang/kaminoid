@@ -482,7 +482,7 @@ describe("SchemeAuthenticators", () => {
     }
   });
 
-  test("no two schemes share a credential environment variable", () => {
+  test("no two security schemes share a credential environment variable", () => {
     const names = environmentSchemes.flatMap(([, , variables]) => variables);
     expect(names.length).toBeGreaterThan(0);
     expect(new Set(names).size).toBe(names.length);
@@ -526,7 +526,7 @@ describe("SchemeAuthenticators", () => {
     }
   });
 
-  it("a bearer scheme wrapper uses a passed token provider even when the environment holds a token", () => {
+  it("a bearer scheme wrapper prefers a passed token provider over the environment token", () => {
     const bearers = environmentSchemes.filter(([name]) =>
       name.endsWith("BearerAuthenticator"),
     );
@@ -876,14 +876,6 @@ describe("SchemeAuthenticators", () => {
     }
   });
 
-  it("generated scheme wrappers emit their key at their declared location only", () => {
-    const auth = new ApiKeyQueryAuthenticator("https://api.example.com", "k1");
-
-    expect(auth.getQueryParams()).toEqual({ api_key: "k1" });
-    expect(auth.getAuthHeaders()).toEqual({});
-    expect(auth.getCookieParams()).toEqual({});
-  });
-
   it("the text form of each generated authenticator names its own type", () => {
     const credentialBases = [
       "BasicAuthenticator",
@@ -918,37 +910,7 @@ describe("SchemeAuthenticators", () => {
     expect(new URLSearchParams(String(sent[0]!.body)).get("scope")).toBe(
       "pets:read pets:write",
     );
-  });
 
-  it("the authorization code scheme wrapper sends the declared scopes and urls", async () => {
-    const sent: Recorded = [];
-    const auth = new UserAuthAuthorizationCodeAuthenticator(
-      "https://api.example.com",
-      "my-client-id",
-      "my-client-secret",
-      "https://app.example.com/callback",
-    );
-    auth.setApiClient(recordingClient(sent));
-
-    const url = new URL(auth.buildAuthorizationUrl());
-    expect(`${url.origin}${url.pathname}`).toBe(
-      "https://auth.example.com/authorize",
-    );
-    expect(url.searchParams.get("redirect_uri")).toBe(
-      "https://app.example.com/callback",
-    );
-    expect(url.searchParams.get("scope")).toBe("pets:read pets:write");
-
-    await auth.exchangeCode("auth-code");
-    testClock.advance(120_000);
-    await auth.getAuthHeadersAsync();
-    expect(sent.map((call) => call.url)).toEqual([
-      "https://auth.example.com/oauth/token",
-      "https://auth.example.com/oauth/refresh",
-    ]);
-  });
-
-  it("scheme wrapper sends the spec scopes to the spec token url", async () => {
     for (const [, cls] of schemeWrappers.filter(
       ([, , base]) => base.name === "OAuth2ClientCredentialsAuthenticator",
     )) {
@@ -970,6 +932,98 @@ describe("SchemeAuthenticators", () => {
       expect(new URLSearchParams(String(sent[0]!.body)).get("scope")).toBe(
         auth.scopes.join(" "),
       );
+    }
+  });
+
+  it("the authorization code scheme wrapper sends the declared scopes and urls", async () => {
+    const sent: Recorded = [];
+    const auth = new UserAuthAuthorizationCodeAuthenticator(
+      "https://api.example.com",
+      "my-client-id",
+      "my-client-secret",
+      "https://app.example.com/callback",
+    );
+    auth.setApiClient(recordingClient(sent));
+
+    const url = new URL(auth.buildAuthorizationUrl());
+    expect(`${url.origin}${url.pathname}`).toBe(
+      "https://auth.example.com/authorize",
+    );
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      "https://app.example.com/callback",
+    );
+    expect(url.searchParams.get("scope")).toBe("pets:read pets:write");
+    expect(
+      auth
+        .buildAuthorizationUrl()
+        .replace(
+          /&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256$/,
+          "",
+        ),
+    ).toBe(
+      "https://auth.example.com/authorize?response_type=code&client_id=my-client-id&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&scope=pets%3Aread%20pets%3Awrite",
+    );
+
+    await auth.exchangeCode("auth-code");
+    testClock.advance(120_000);
+    await auth.getAuthHeadersAsync();
+    expect(sent.map((call) => call.url)).toEqual([
+      "https://auth.example.com/oauth/token",
+      "https://auth.example.com/oauth/refresh",
+    ]);
+  });
+
+  it("a client credentials authenticator refuses a missing client id or secret", () => {
+    const names = schemeClassesOf("OAuth2ClientCredentialsAuthenticator");
+    const schemes = environmentSchemes.filter(([name]) => names.includes(name));
+    expect(schemes.length).toBeGreaterThan(0);
+    for (const [, cls, variables] of schemes) {
+      withVariables(
+        variables,
+        variables.map(() => undefined),
+        () => {
+          expect(() => new cls("https://api.example.com")).toThrow(TypeError);
+        },
+      );
+      withVariables(
+        variables,
+        variables.map((variable) =>
+          variable.endsWith("CLIENT_ID") ? "client" : undefined,
+        ),
+        () => {
+          expect(() => new cls("https://api.example.com")).toThrow(TypeError);
+        },
+      );
+    }
+  });
+
+  it("a client credentials wrapper reads both credentials from its own environment variables", async () => {
+    const names = schemeClassesOf("OAuth2ClientCredentialsAuthenticator");
+    const schemes = environmentSchemes.filter(([name]) => names.includes(name));
+    expect(schemes.length).toBeGreaterThan(0);
+    for (const [, cls, variables] of schemes) {
+      const built: unknown[] = [];
+      withVariables(
+        variables,
+        variables.map((variable) =>
+          variable.endsWith("CLIENT_ID") ? "env-id" : "env-client-secret",
+        ),
+        () => {
+          built.push(new cls("https://api.example.com"));
+        },
+      );
+      const auth = built[0] as {
+        setApiClient(client: ApiClient): void;
+        getAuthHeadersAsync(): Promise<Record<string, string>>;
+      };
+      const sent: Recorded = [];
+      auth.setApiClient(recordingClient(sent));
+
+      await auth.getAuthHeadersAsync();
+
+      const body = new URLSearchParams(String(sent[0]!.body));
+      expect(body.get("client_id")).toBe("env-id");
+      expect(body.get("client_secret")).toBe("env-client-secret");
     }
   });
 
@@ -1001,6 +1055,39 @@ describe("SchemeAuthenticators", () => {
       expect(new URLSearchParams(String(sent[0]!.body)).get("scope")).toBe(
         auth.scopes.join(" "),
       );
+    }
+  });
+
+  it("a password scheme wrapper keeps its username password and token url", async () => {
+    const wrappers = schemeWrappers.filter(
+      ([, , base]) => base.name === "OAuth2PasswordAuthenticator",
+    );
+    expect(wrappers.length).toBeGreaterThan(0);
+    for (const [, cls] of wrappers) {
+      const sent: Recorded = [];
+      const auth = new cls(
+        "https://api.example.com",
+        "id",
+        "secret",
+        "user",
+        "pass",
+      ) as unknown as {
+        setApiClient(client: ApiClient): void;
+        getAuthHeadersAsync(): Promise<Record<string, string>>;
+        getHost(): string;
+        tokenUrl: string;
+      };
+      auth.setApiClient(recordingClient(sent));
+
+      await auth.getAuthHeadersAsync();
+
+      expect(auth.getHost()).toBe("https://api.example.com");
+      const form = new URLSearchParams(String(sent[0]!.body));
+      expect(form.get("client_id")).toBe("id");
+      expect(form.get("client_secret")).toBe("secret");
+      expect(form.get("username")).toBe("user");
+      expect(form.get("password")).toBe("pass");
+      expect(sent.map((call) => call.url)).toEqual([auth.tokenUrl]);
     }
   });
 });

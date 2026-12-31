@@ -124,7 +124,7 @@ export interface CallHook {
 /**
  * Combines hooks into one: `start` runs the hooks in the order given, `retry`
  * tells their observers in that order and `finish` runs them in the reverse order. A hook that returns no
- * observer is skipped when the call ends.
+ * observer is skipped when the call ends, and when no hook returns one the combined hook returns none.
  *
  * @param hooks the hooks to combine
  * @returns one hook that runs all of them
@@ -151,6 +151,9 @@ export function chain(...hooks: CallHook[]): CallHook {
         if (observer != null) {
           observers.push(observer);
         }
+      }
+      if (observers.length === 0) {
+        return undefined;
       }
       return {
         finish: (outcome) => finishAll(observers, outcome),

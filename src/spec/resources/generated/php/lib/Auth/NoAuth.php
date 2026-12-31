@@ -35,8 +35,8 @@ use PetstoreClient\CancellationToken;
  * methods are intentionally empty and it is never used to actually attach
  * anything to a request.
  *
- * This type is internal to the generated client; callers never see or
- * construct it.
+ * @internal This type is internal to the generated client; callers never see or
+ *           construct it.
  *
  * @category Class
  * @package  PetstoreClient

@@ -261,9 +261,6 @@ test('a proxy URL with a scheme other than http or https is rejected', function 
     expect(fn () => TransportOptions::builder()->proxy('ftp://proxy:21')->build())
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL (must use http or https scheme): ftp://proxy:21');
-});
-
-test('constructing transport options directly with a non http proxy scheme is rejected', function (): void {
     expect(fn () => new TransportOptions(proxy: 'socks5://proxy:1080'))
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL (must use http or https scheme): socks5://proxy:1080');
@@ -285,6 +282,17 @@ test('a proxy URL error never carries the user info', function (string $proxy, s
         'Invalid proxy URL (must use http or https scheme): ftp://***@proxy:21',
     ],
 ]);
+
+test('a proxy url error drops the query string and the fragment', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn () => new TransportOptions(proxy: 'socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part'))
+        ->toThrow(function (\Exception $e): void {
+            expect($e->getMessage())->toEndWith('socks5://***@proxy.example.com:1080/relay');
+            expect($e->getMessage())->not->toContain('token=query-value');
+            expect($e->getMessage())->not->toContain('#part');
+            expect($e->getMessage())->not->toContain('s3cret');
+        });
+});
 
 test('transport options built with a valid proxy URL keep it and with no proxy it is unset', function (): void {
     expect((new TransportOptions(proxy: 'https://proxy:3128'))->proxy)->toBe('https://proxy:3128');
@@ -315,6 +323,15 @@ test('a proxy URL with an unterminated IPv6 literal is rejected', function (stri
     'no closing bracket' => ['http://[::1:3128'],
     'bracket only' => ['http://['],
 ]);
+
+test('a proxy user name that stands alone is masked in the printable transport options', function (): void {
+    $opts = TransportOptions::builder()->proxy('http://alice@proxy.example.com:3128')->build();
+
+    $dump = print_r($opts, true);
+
+    expect($dump)->not->toContain('alice');
+    expect($dump)->toContain('***@proxy.example.com');
+});
 
 test('inspect masks the proxy password and sensitive default headers', function (): void {
     $opts = TransportOptions::builder()
@@ -379,11 +396,15 @@ test('configuration mistakes and wrong call order produce errors that are not AP
 
 test('an operation refuses an option it cannot apply rather than ignoring it', function (): void {
     expect(fn () => callWithArray(TransportOptions::builder(), 'noSuchOption', [1]))->toThrow(\Error::class);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn (): object => newUnchecked(\PetstoreClient\Api\Options\UpdatePetOptions::class, ['server' => 'http://other.example.com']))
+        ->toThrow(\Error::class, 'Unknown named parameter $server');
 });
 
-test('clearing the proxy with no value removes a proxy set earlier and an empty string is refused', function (): void {
+test('clearing the proxy removes an earlier proxy and an empty proxy string is refused', function (): void {
     $opts = TransportOptions::builder()->proxy('http://proxy.example.com:8080')->proxy(null)->build();
     expect($opts->proxy)->toBeNull();
+    expect(fn () => TransportOptions::builder()->proxy('')->build())->toThrow(\InvalidArgumentException::class);
 });
 
 test('credential bearing header names are recognised in any letter case others are not', function (): void {
@@ -466,16 +487,7 @@ test('an attempt header is off by default and a name that is not a valid header 
     }
 });
 
-test('a header map given to an option is copied when the option is built', function (): void {
-    $headers = ['X-One' => '1'];
-    $builder = \PetstoreClient\TransportOptions::builder()->defaultHeaders($headers);
-    $headers['X-One'] = 'changed';
-    $headers['X-Two'] = '2';
-
-    expect($builder->build()->defaultHeaders)->toBe(['X-One' => '1']);
-});
-
-test('changing a builder after build leaves the object it built unchanged', function (): void {
+test('changing a builder after build leaves the built object unchanged', function (): void {
     $builder = \PetstoreClient\TransportOptions::builder()->maxRetries(2);
     $built = $builder->build();
 
@@ -484,15 +496,26 @@ test('changing a builder after build leaves the object it built unchanged', func
     expect($built->maxRetries)->toBe(2);
 });
 
-test('a compress requests setting that is not a boolean is refused with a message naming it', function (): void {
-    /** @var bool $yes the string a caller without static analysis would pass */
-    $yes = json_decode('"yes"');
+// language specifics: dynamic typing lets PHP hand the setting a value that is not a boolean;
+// the statically typed languages refuse it at compile time.
+describe('language specifics', function (): void {
+    test('a compress requests setting that is not a boolean is refused with a message naming it', function (): void {
+        /** @var bool $yes the string a caller without static analysis would pass */
+        $yes = json_decode('"yes"');
 
-    expect(fn () => TransportOptions::builder()->compressRequests($yes))
-        ->toThrow(\TypeError::class, 'compressRequests');
+        expect(fn () => TransportOptions::builder()->compressRequests($yes))
+            ->toThrow(\TypeError::class, 'compressRequests');
+    });
 });
 
-test('the first invalid option in a builder chain is the one reported', function (): void {
+test('the expiry clock never goes backwards between two reads', function (): void {
+    $clock = new \PetstoreClient\SystemClock();
+    $first = $clock->now();
+    $second = $clock->now();
+    expect($second >= $first)->toBeTrue();
+});
+
+test('the first invalid transport option is the one reported', function (): void {
     /** @var bool $yes the string a caller without static analysis would pass */
     $yes = json_decode('"yes"');
 

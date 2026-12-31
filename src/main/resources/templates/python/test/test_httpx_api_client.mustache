@@ -144,45 +144,6 @@ async def _open(client: HttpxApiClient, url: str) -> ByteStream:
     return result.data
 
 
-class TestConcurrency:
-    async def test_calls_on_the_async_transport_wait_side_by_side_without_a_worker_thread_each(
-        self, server: _Server
-    ) -> None:
-        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(1))
-        calls = 40
-        everyone = asyncio.Event()
-
-        async def reply(request: _Request, writer: asyncio.StreamWriter) -> None:
-            if len(server.requests) == calls:
-                everyone.set()
-            await everyone.wait()
-            await server.json(request, writer)
-
-        server.reply = reply
-        client = HttpxApiClient(_options().timeout(10000).build())
-        api = _api(client, server.url)
-
-        # The server answers no call before it has all of them, so calls that queue would time out.
-        results = await asyncio.gather(*(api._request('GET', '/things') for _ in range(calls)))
-
-        assert [result.status_code for result in results] == [200] * calls
-        client.close()
-
-    def test_a_client_with_the_async_transport_works_on_one_event_loop_after_another(self) -> None:
-        client = HttpxApiClient(_options().build())
-
-        async def call() -> int:
-            held = _Server()
-            listener = await asyncio.start_server(held.serve, '127.0.0.1', 0)
-            url = f'http://127.0.0.1:{listener.sockets[0].getsockname()[1]}'
-            result = await _api(client, url)._request('GET', '/things')
-            listener.close()
-            return result.status_code
-
-        assert [asyncio.run(call()), asyncio.run(call())] == [200, 200]
-        client.close()
-
-
 class TestTheSameRequest:
     async def test_every_built_in_transport_sends_the_same_request_line_headers_and_body_for_one_call(self, server: _Server) -> None:
         async def pieces() -> AsyncIterator[bytes]:
@@ -252,27 +213,6 @@ class TestTheSameRequest:
         assert first == second
         assert first[0] == 'GET http://api.example.com/things?n=1 HTTP/1.1'
 
-    async def test_the_async_transport_follows_a_redirect_and_drops_the_credentials_at_another_origin(
-        self, server: _Server
-    ) -> None:
-        async def reply(request: _Request, writer: asyncio.StreamWriter) -> None:
-            if request.path == '/things':
-                target = server.url.replace('127.0.0.1', 'localhost') + '/moved'
-                writer.write(_response(b'gone', f'Location: {target}', status='302 Found'))
-            else:
-                await server.json(request, writer)
-
-        server.reply = reply
-        client = HttpxApiClient(_options().build())
-
-        result = await _api(client, server.url, 'secret')._request('GET', '/things')
-
-        assert result.data == {'ok': True}
-        assert [request.path for request in server.requests] == ['/things', '/moved']
-        assert server.requests[0].headers['Authorization'] == 'Bearer secret'
-        assert 'Authorization' not in server.requests[1].headers
-        client.close()
-
     async def test_server_certificates_are_verified_and_requests_go_through_the_configured_proxy(
         self,
         chasm_https_url: Any,
@@ -323,19 +263,6 @@ class TestResponses:
         assert await stream.read_all() == content
         client.close()
 
-    async def test_a_corrupt_compressed_body_on_the_async_transport_is_an_api_error_with_the_real_status(
-        self, server: _Server
-    ) -> None:
-        server.answer(_response(b'not gzip at all', 'Content-Encoding: gzip'))
-        with pytest.raises(ApiException, match='Failed to decompress gzip') as buffered:
-            await _get(_options().build(), server.url)
-        client = HttpxApiClient(_options().build())
-        stream = await _open(client, server.url)
-        with pytest.raises(ApiException, match='Failed to decompress gzip') as streamed:
-            await stream.read()
-        assert (buffered.value.status_code, streamed.value.status_code) == (200, 200)
-        client.close()
-
     async def test_a_body_that_ends_early_after_the_headers_raises_a_network_error_buffered_or_streamed(
         self, server: _Server
     ) -> None:
@@ -359,29 +286,6 @@ class TestResponses:
 
 
 class TestTimeoutsAndCancellation:
-    @pytest.mark.parametrize('sent', [b'', _response(b'half', length=8)])
-    async def test_the_timeout_of_the_async_transport_covers_the_headers_and_the_body(
-        self, server: _Server, sent: bytes
-    ) -> None:
-        server.answer(sent, then_wait=True)
-        started = time.monotonic()
-        with pytest.raises(NetworkTimeoutException):
-            await _get(_options().timeout(200).build(), server.url)
-        assert time.monotonic() - started < 5
-        await asyncio.wait_for(server.dropped.wait(), 5)
-
-    async def test_a_streamed_body_on_the_async_transport_that_falls_silent_raises_the_idle_timeout(
-        self, server: _Server
-    ) -> None:
-        server.answer(_response(b'half', length=8), then_wait=True)
-        client = HttpxApiClient(_options().idle_timeout(200).build())
-        stream = await _open(client, server.url)
-        assert await stream.read(100) == b'half'
-        with pytest.raises(NetworkTimeoutException, match='silent for 200 ms'):
-            await stream.read()
-        await asyncio.wait_for(server.dropped.wait(), 5)
-        client.close()
-
     async def test_cancelling_the_call_or_the_client_token_ends_the_request_in_flight_and_drops_its_connection(
         self, server: _Server
     ) -> None:
@@ -410,7 +314,7 @@ class TestTimeoutsAndCancellation:
 
 
 
-    async def test_two_reads_at_the_same_time_on_one_streamed_body_take_turns_and_each_gets_its_own_bytes(self, server: _Server) -> None:
+    async def test_concurrent_reads_of_a_streamed_body_take_turns_and_each_gets_its_own_bytes(self, server: _Server) -> None:
         head = _response(b'one', length=6)
 
         async def reply(request: _Request, writer: asyncio.StreamWriter) -> None:
@@ -422,16 +326,6 @@ class TestTimeoutsAndCancellation:
         client = HttpxApiClient(_options().build())
         stream = await _open(client, server.url)
         assert await asyncio.gather(stream.read(3), stream.read(3)) == [b'one', b'two']
-        client.close()
-
-    async def test_a_blocking_read_of_an_async_transport_body_works_on_a_thread_and_is_refused_on_the_loop(
-        self, server: _Server
-    ) -> None:
-        client = HttpxApiClient(_options().build())
-        response = await client._send_streaming_async('GET', server.url + '/file', {}, None, None, None)
-        with pytest.raises(RuntimeError, match='with await'):
-            response.body.read(100)
-        assert await asyncio.to_thread(response.body.read, 100) == b'{"ok":true}'
         client.close()
 
 
@@ -462,8 +356,6 @@ class TestLifecycle:
             await _api(client, server.url)._request('GET', '/things')
         assert len(server.requests) == 2
 
-    def test_the_async_transport_is_off_by_default_and_chosen_with_the_transport_options(self) -> None:
-        assert TransportOptions.builder().build().async_transport is False
         assert 'async_transport=True' in repr(_options().build())
         plain = {{clientClassName}}.with_token('https://api.example.com', 'token')
         chosen = {{clientClassName}}.with_token('https://api.example.com', 'token', _options().build())
@@ -492,3 +384,123 @@ class TestLifecycle:
         assert 'the default transport works' in run.stdout
         assert 'ImportError: async_transport needs httpx2' in run.stderr
         assert '[httpx2]' in run.stderr
+
+
+class TestLanguageSpecifics:
+    # Python asyncio: this transport is the second, native one that an option selects (D982).
+    async def test_a_corrupt_compressed_stream_over_the_httpx_transport_raises_an_api_error_with_its_status(
+        self, server: _Server
+    ) -> None:
+        server.answer(_response(b'not gzip at all', 'Content-Encoding: gzip'))
+        with pytest.raises(ApiException, match='Failed to decompress gzip') as buffered:
+            await _get(_options().build(), server.url)
+        client = HttpxApiClient(_options().build())
+        stream = await _open(client, server.url)
+        with pytest.raises(ApiException, match='Failed to decompress gzip') as streamed:
+            await stream.read()
+        assert (buffered.value.status_code, streamed.value.status_code) == (200, 200)
+        client.close()
+
+    # Python asyncio: this transport is the second, native one that an option selects (D982).
+    @pytest.mark.parametrize('sent', [b'', _response(b'half', length=8)])
+    async def test_a_request_over_the_httpx_transport_that_exceeds_its_timeout_fails_with_the_network_timeout_error(
+        self, server: _Server, sent: bytes
+    ) -> None:
+        server.answer(sent, then_wait=True)
+        started = time.monotonic()
+        with pytest.raises(NetworkTimeoutException):
+            await _get(_options().timeout(200).build(), server.url)
+        assert time.monotonic() - started < 5
+        await asyncio.wait_for(server.dropped.wait(), 5)
+
+    # Python asyncio: this transport is the second, native one that an option selects (D982).
+    async def test_the_httpx_transport_idle_timeout_raises_a_network_timeout_error_when_the_server_stalls_mid_body(
+        self, server: _Server
+    ) -> None:
+        server.answer(_response(b'half', length=8), then_wait=True)
+        client = HttpxApiClient(_options().idle_timeout(200).build())
+        stream = await _open(client, server.url)
+        assert await stream.read(100) == b'half'
+        with pytest.raises(NetworkTimeoutException, match='silent for 200 ms'):
+            await stream.read()
+        await asyncio.wait_for(server.dropped.wait(), 5)
+        client.close()
+
+    # Limit: Python asyncio: the default transport blocks (urllib3 in a worker thread), so a second, native asyncio transport is offered by an option (D982).
+    async def test_the_async_transport_follows_a_redirect_and_drops_the_credentials_at_another_origin(
+        self, server: _Server
+    ) -> None:
+        async def reply(request: _Request, writer: asyncio.StreamWriter) -> None:
+            if request.path == '/things':
+                target = server.url.replace('127.0.0.1', 'localhost') + '/moved'
+                writer.write(_response(b'gone', f'Location: {target}', status='302 Found'))
+            else:
+                await server.json(request, writer)
+
+        server.reply = reply
+        client = HttpxApiClient(_options().build())
+
+        result = await _api(client, server.url, 'secret')._request('GET', '/things')
+
+        assert result.data == {'ok': True}
+        assert [request.path for request in server.requests] == ['/things', '/moved']
+        assert server.requests[0].headers['Authorization'] == 'Bearer secret'
+        assert 'Authorization' not in server.requests[1].headers
+        client.close()
+
+    # Limit: Python asyncio: the default transport blocks (urllib3 in a worker thread), so a second, native asyncio transport is offered by an option (D982).
+    def test_the_async_transport_is_off_by_default_and_chosen_with_the_transport_options(self) -> None:
+        assert TransportOptions.builder().build().async_transport is False
+
+    # Limit: Python asyncio only. The event loop that the caller creates and ends is
+    # the object a connection is bound to; the other eleven languages have no such object.
+    def test_a_client_with_the_async_transport_works_on_one_event_loop_after_another(self) -> None:
+        client = HttpxApiClient(_options().build())
+
+        async def call() -> int:
+            held = _Server()
+            listener = await asyncio.start_server(held.serve, '127.0.0.1', 0)
+            url = f'http://127.0.0.1:{listener.sockets[0].getsockname()[1]}'
+            result = await _api(client, url)._request('GET', '/things')
+            listener.close()
+            return result.status_code
+
+        assert [asyncio.run(call()), asyncio.run(call())] == [200, 200]
+        client.close()
+
+    # Limit: Python asyncio only. A blocking read on the event loop thread would
+    # deadlock, so the body refuses it there; worker threads may read it with a
+    # blocking call (asyncio.run_coroutine_threadsafe, D982).
+    async def test_a_blocking_read_of_an_async_transport_body_works_on_a_thread_and_is_refused_on_the_loop(
+        self, server: _Server
+    ) -> None:
+        client = HttpxApiClient(_options().build())
+        response = await client._send_streaming_async('GET', server.url + '/file', {}, None, None, None)
+        with pytest.raises(RuntimeError, match='with await'):
+            response.body.read(100)
+        assert await asyncio.to_thread(response.body.read, 100) == b'{"ok":true}'
+        client.close()
+
+    # Python's blocking default transport runs in asyncio.to_thread; the optional native asyncio transport sits beside it (D982).
+    async def test_calls_on_the_async_transport_wait_side_by_side_without_a_worker_thread_each(
+        self, server: _Server
+    ) -> None:
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(1))
+        calls = 40
+        everyone = asyncio.Event()
+
+        async def reply(request: _Request, writer: asyncio.StreamWriter) -> None:
+            if len(server.requests) == calls:
+                everyone.set()
+            await everyone.wait()
+            await server.json(request, writer)
+
+        server.reply = reply
+        client = HttpxApiClient(_options().timeout(10000).build())
+        api = _api(client, server.url)
+
+        # The server answers no call before it has all of them, so calls that queue would time out.
+        results = await asyncio.gather(*(api._request('GET', '/things') for _ in range(calls)))
+
+        assert [result.status_code for result in results] == [200] * calls
+        client.close()

@@ -44,7 +44,7 @@ void main() {
     );
 
     test(
-      'an explicit API key wins over the environment variable and a key provider can supply the key',
+      'an explicit API key wins over the environment and a provider supplies the key',
       () {
         final environment = {
           ApiKeyAuthenticator.defaultEnvironmentVariable: 'from-environment',
@@ -114,6 +114,18 @@ void main() {
         expect(auth.cookieParams(), isEmpty);
       },
     );
+
+    test('a credential given as a secret is sent plain and never printed', () {
+      final auth = ApiKeyAuthenticator(
+        host: 'https://api.example.com',
+        keyParamName: 'X-API-Key',
+        apiKeySecret: const SecretString('abc123'),
+        location: ApiKeyLocation.header,
+      );
+
+      expect(auth.authHeaders()['X-API-Key'], equals('abc123'));
+      expect(auth.toString(), isNot(contains('abc123')));
+    });
 
     test('supplying both an API key and an API key provider is refused', () {
       expect(
@@ -485,6 +497,11 @@ void main() {
 
         expect(placed, equals(1));
       }
+
+      final query = builders['ApiKeyQueryAuthenticator']!('k1');
+      expect(query.queryParams(), equals({'api_key': 'k1'}));
+      expect(query.authHeaders(), isEmpty);
+      expect(query.cookieParams(), isEmpty);
     });
 
     test(
@@ -515,17 +532,6 @@ void main() {
         throwsArgumentError,
       );
     });
-
-    test(
-      'generated scheme wrappers emit their key at their declared location only',
-      () {
-        final auth = builders['ApiKeyQueryAuthenticator']!('k1');
-
-        expect(auth.queryParams(), equals({'api_key': 'k1'}));
-        expect(auth.authHeaders(), isEmpty);
-        expect(auth.cookieParams(), isEmpty);
-      },
-    );
 
     test(
       'the session cookie authenticator sends the SESSION ID cookie with exact name and value',

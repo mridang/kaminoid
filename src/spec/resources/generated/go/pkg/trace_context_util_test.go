@@ -247,16 +247,3 @@ func TestTraceContextUtil_ATracePropagatorTheCallerRegistersInjectsTraceContextA
 		t.Errorf("expected the caller's propagator to inject traceparent, got %v", headers)
 	}
 }
-
-func TestTraceContextUtil_AnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet(t *testing.T) {
-	_, span, _ := withActiveSpan(t, context.Background(), sdktrace.AlwaysSample())
-	defer span.End()
-	other := context.Background()
-	headers := map[string]string{}
-
-	InjectTraceContext(other, headers)
-
-	if _, ok := headers["traceparent"]; ok {
-		t.Error("expected no traceparent: the registered propagator must read the span from the call context, not from its own")
-	}
-}

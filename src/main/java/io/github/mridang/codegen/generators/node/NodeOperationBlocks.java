@@ -179,6 +179,7 @@ final class NodeOperationBlocks {
         final List<String> summaries = new ArrayList<>();
         list(decided.get("responseSummaries")).forEach(summary -> summaries.add(doc.line(text(summary))));
         view.put("responseSummaryLines", summaries);
+        view.put("routeLine", doc.line(op.httpMethod + " " + op.path));
         view.put("deprecatedBlocks", OptionalBlock.when(op.isDeprecated));
         view.put("stageTags", stageTags(decided.get("preRelease")));
         view.put("returnsBlocks", OptionalBlock.when(op.returnType != null));

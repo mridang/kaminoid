@@ -114,6 +114,24 @@ func TestTransportOptions_TheRetryLimitDefaultsToTwoRetries(t *testing.T) {
 	}
 }
 
+func TestTransportOptions_MaxRetriesIsSetByTheBuilderAndByTheConstructor0DisablingRetries(t *testing.T) {
+	t.Parallel()
+	five, err := petstore.NewTransportOptionsBuilder().MaxRetries(5).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := five.MaxRetries(); got != 5 {
+		t.Errorf("expected MaxRetries(5) to be kept, got %d", got)
+	}
+	zero, err := petstore.NewTransportOptionsBuilder().MaxRetries(0).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := zero.MaxRetries(); got != 0 {
+		t.Errorf("expected MaxRetries(0) to disable retries, got %d", got)
+	}
+}
+
 func TestTransportOptions_ANegativeMaxRetriesIsRejected(t *testing.T) {
 	t.Parallel()
 	_, err := petstore.NewTransportOptionsBuilder().MaxRetries(-1).Build()
@@ -122,6 +140,16 @@ func TestTransportOptions_ANegativeMaxRetriesIsRejected(t *testing.T) {
 	}
 	if want := "invalid maxRetries: must be a non-negative integer (got -1)"; err.Error() != want {
 		t.Errorf("expected %q, got %q", want, err.Error())
+	}
+}
+
+// The first invalid transport option is the one reported. Build checks the timeout before the retry limit.
+func TestTransportOptions_TheFirstInvalidTransportOptionIsTheOneReported(t *testing.T) {
+	t.Parallel()
+	negative := -1
+	_, err := petstore.NewTransportOptionsBuilder().MaxRetries(-1).Timeout(&negative).Build()
+	if !errors.Is(err, petstore.ErrInvalidTimeout) {
+		t.Fatalf("expected the first invalid option, the timeout, to be reported, got %v", err)
 	}
 }
 
@@ -214,7 +242,7 @@ func TestTransportOptions_InjectRequestIdDefaultsToFalse(t *testing.T) {
 	}
 }
 
-func TestTransportOptions_EveryFieldThatIsSetIsReadBack(t *testing.T) {
+func TestTransportOptions_TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject(t *testing.T) {
 	t.Parallel()
 	customAgent := "CustomAgent/2.0"
 	customTimeout := 30000
@@ -263,26 +291,23 @@ func TestTransportOptions_EveryFieldThatIsSetIsReadBack(t *testing.T) {
 	if !opts.InjectRequestID() {
 		t.Error("expected InjectRequestID to be true")
 	}
-}
 
-func TestTransportOptions_TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject(t *testing.T) {
-	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	opts, err := petstore.NewTransportOptionsBuilder().Context(ctx).IdempotencyHeader("X-Once").CompressRequests(true).MaxRetries(4).Build()
+	chained, err := petstore.NewTransportOptionsBuilder().Context(ctx).IdempotencyHeader("X-Once").CompressRequests(true).MaxRetries(4).Build()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.Context() != ctx {
+	if chained.Context() != ctx {
 		t.Error("expected the built options to hold the given context")
 	}
-	if got := opts.IdempotencyHeader(); got != "X-Once" {
+	if got := chained.IdempotencyHeader(); got != "X-Once" {
 		t.Errorf("expected the idempotency header X-Once, got %q", got)
 	}
-	if !opts.CompressRequests() {
+	if !chained.CompressRequests() {
 		t.Error("expected CompressRequests to be true")
 	}
-	if got := opts.MaxRetries(); got != 4 {
+	if got := chained.MaxRetries(); got != 4 {
 		t.Errorf("expected 4 retries, got %d", got)
 	}
 }
@@ -323,6 +348,25 @@ func TestTransportOptions_AnInvalidProxyURLIsRefused(t *testing.T) {
 	}
 }
 
+// A proxy URL error keeps the scheme, host, port and path, and drops the query string,
+// the fragment and the credentials.
+func TestTransportOptions_AProxyURLErrorDropsTheQueryStringAndTheFragment(t *testing.T) {
+	t.Parallel()
+	_, err := petstore.NewTransportOptionsBuilder().Proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=leakedvalue#part").Build()
+	if !errors.Is(err, petstore.ErrInvalidProxyURL) {
+		t.Fatalf("expected ErrInvalidProxyURL, got %v", err)
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, `"socks5://***@proxy.example.com:1080/relay"`) {
+		t.Errorf("expected the masked scheme, host, port and path in the message, got %q", msg)
+	}
+	for _, leaked := range []string{"token=leakedvalue", "#part", "s3cret"} {
+		if strings.Contains(msg, leaked) {
+			t.Errorf("the message must not carry %q, got %q", leaked, msg)
+		}
+	}
+}
+
 func TestTransportOptions_NullProxyUrlIsAccepted(t *testing.T) {
 	t.Parallel()
 	opts, err := petstore.NewTransportOptionsBuilder().
@@ -334,6 +378,47 @@ func TestTransportOptions_NullProxyUrlIsAccepted(t *testing.T) {
 
 	if opts.Proxy() != nil {
 		t.Error("expected nil Proxy for empty string")
+	}
+}
+
+func TestTransportOptions_TwoObjectsBuiltFromOneBuilderAreSeparateInstances(t *testing.T) {
+	t.Parallel()
+	builder := petstore.NewTransportOptionsBuilder().VerifySsl(false)
+	first, err := builder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := builder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Error("expected two separate instances")
+	}
+	if first.VerifySsl() != second.VerifySsl() {
+		t.Errorf("expected equal settings, got %t and %t", first.VerifySsl(), second.VerifySsl())
+	}
+}
+
+func TestTransportOptions_CredentialBearingHeaderNamesAreRecognisedInAnyLetterCaseOthersAreNot(t *testing.T) {
+	t.Parallel()
+	opts, err := petstore.NewTransportOptionsBuilder().
+		DefaultHeader("X-API-KEY", "key-value-one").
+		DefaultHeader("x-auth-TOKEN", "token-value-two").
+		DefaultHeader("authorization", "auth-value-three").
+		DefaultHeader("Accept", "application/json").
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := opts.String()
+	for _, secret := range []string{"key-value-one", "token-value-two", "auth-value-three"} {
+		if strings.Contains(shown, secret) {
+			t.Errorf("expected %q to be masked, got %s", secret, shown)
+		}
+	}
+	if !strings.Contains(shown, `"Accept": "application/json"`) {
+		t.Errorf("expected the Accept header to be shown, got %s", shown)
 	}
 }
 
@@ -429,26 +514,6 @@ func TestTransportOptions_ModifyingSourceMapDoesNotAffectBuiltOptions(t *testing
 	original := opts.DefaultHeaders()
 	if _, found := original["X-Mutated"]; found {
 		t.Error("modifying returned headers should not affect the transport options")
-	}
-}
-
-func TestTransportOptions_TwoInstancesBuiltSeparatelyAreIndependentOfEachOther(t *testing.T) {
-	t.Parallel()
-	builder := petstore.NewTransportOptionsBuilder().VerifySsl(false)
-	first, err := builder.Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := builder.Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if first.VerifySsl() != second.VerifySsl() {
-		t.Error("expected both instances to have the same VerifySsl value")
-	}
-	if first == second {
-		t.Error("expected builder to produce independent instances")
 	}
 }
 
@@ -734,6 +799,21 @@ func TestTransportOptions_InspectMasksTheProxyPasswordAndSensitiveDefaultHeaders
 	}
 	if got := token.String(); strings.Contains(got, "t0ken") || !strings.Contains(got, "http://***@proxy.example.com:8080") {
 		t.Errorf("expected a user name that stands alone to be masked, got %s", got)
+	}
+}
+
+func TestTransportOptions_AProxyUserNameThatStandsAloneIsMaskedInThePrintableTransportOptions(t *testing.T) {
+	t.Parallel()
+	opts, err := petstore.NewTransportOptionsBuilder().Proxy("http://alice@proxy.example.com:3128").Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	printed := opts.String()
+	if strings.Contains(printed, "alice") {
+		t.Errorf("expected the proxy user name to be masked, got %s", printed)
+	}
+	if !strings.Contains(printed, "***@proxy.example.com") {
+		t.Errorf("expected the masked user name before the proxy host, got %s", printed)
 	}
 }
 
@@ -1033,8 +1113,20 @@ func TestTransportOptions_ADecoderRegisteredUnderANonTokenNameOrUnderIdentityIsR
 	}
 }
 
-// A CA certificate path that does not exist fails with an error that names the certificate and wraps the not-found cause.
 func TestTransportOptions_ACACertificatePathThatDoesNotExistFailsConstructionNamingTheCertificate(t *testing.T) {
+	t.Parallel()
+	path := "/nonexistent/ca-certificate.pem"
+	opts, err := petstore.NewTransportOptionsBuilder().CACertPath(path).Build()
+	if opts != nil || !errors.Is(err, petstore.ErrInvalidCACertificate) {
+		t.Fatalf("expected ErrInvalidCACertificate and no options, got %v and %v", err, opts)
+	}
+	if !strings.Contains(err.Error(), path) || !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("expected an error naming the path and wrapping not-found, got %v", err)
+	}
+}
+
+// A CA certificate path that does not exist fails with an error that names the certificate and wraps the not-found cause.
+func TestTransportOptions_AMissingOrInvalidCACertificateFileIsRefusedWhenTheClientIsBuilt(t *testing.T) {
 	t.Parallel()
 	path := "/nonexistent/ca-certificate.pem"
 	_, err := petstore.NewTransportOptionsBuilder().CACertPath(path).Build()
@@ -1043,7 +1135,7 @@ func TestTransportOptions_ACACertificatePathThatDoesNotExistFailsConstructionNam
 	}
 }
 
-// Supplying both a caller HTTP client and a caller transport is refused when the client is built.
+// Go has two caller-owned layers, http.Client and http.RoundTripper, so both can be passed and must be refused.
 func TestTransportOptions_SupplyingBothACallerHTTPClientAndACallerTransportIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	_, err := petstore.NewTransportOptionsBuilder().HttpClient(&http.Client{}).RoundTripper(http.DefaultTransport).Build()

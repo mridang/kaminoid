@@ -413,7 +413,7 @@ async fn a_link_header_operation_follows_rel_next_and_ends_when_it_is_absent() {
 }
 
 #[tokio::test]
-async fn only_the_first_rel_of_a_link_counts_even_when_it_is_empty() {
+async fn the_first_rel_parameter_of_a_link_counts_even_when_it_is_empty() {
     let server = RawServer::serve(|conn| {
         let body = format!("[{}]", pet_json("f0"));
         reply(
@@ -709,7 +709,7 @@ async fn an_error_on_a_later_page_is_raised_after_the_earlier_items_are_delivere
 }
 
 #[tokio::test]
-async fn a_503_on_the_second_page_is_retried_under_the_retry_rules_and_iteration_continues() {
+async fn a_503_on_the_second_page_is_retried_and_iteration_continues() {
     let server = RawServer::serve(|conn| {
         if conn.hit == 2 {
             reply(conn, 503, "{}", &["Retry-After: 0"]);

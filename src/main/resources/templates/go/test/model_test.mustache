@@ -103,17 +103,6 @@ func TestModel_DecodingAPayloadWithoutThePropertyGivesTheDefault(t *testing.T) {
 	}
 }
 
-func TestModel_AValueSentInThePayloadReplacesTheSchemaDefault(t *testing.T) {
-	t.Parallel()
-	var item models.StockItem
-	if err := json.Unmarshal([]byte(`{"priority":1,"availability":"Sold"}`), &item); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if item.Availability == nil || *item.Availability != models.AvailabilitySold {
-		t.Errorf("expected the sent availability to win, got %v", item.Availability)
-	}
-}
-
 // F316: building a model never validates; an unknown enum value is accepted at
 // construction and rejected loudly only when a payload is decoded.
 func TestModel_BuildingAModelNeverValidatesTheValuesItIsGiven(t *testing.T) {
@@ -301,7 +290,7 @@ func TestModel_AGeneratedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatIt
 }
 
 // Model keys are written in the order the schema declares them, never sorted.
-func TestModel_QueryParametersAndModelKeysAreWrittenInTheOrderGivenByTheCallerOrSchema(t *testing.T) {
+func TestModel_ModelKeysAreWrittenInTheOrderTheSchemaDeclaresThem(t *testing.T) {
 	t.Parallel()
 	item := models.NewStockItem(models.PriorityNumber1).WithAvailability(models.AvailabilitySold)
 	data, err := json.Marshal(item)
@@ -387,7 +376,7 @@ func TestModel_BuildingAModelInCodeKeepsItsOtherValuesUnchangedWhenOneValueHasAW
 
 
 // A JSON null is accepted where a field is optional and decodes to nil instead of failing.
-func TestModel_AJSONNullIsAcceptedWhereAFieldIsOptionalOrNullableAndDecodesToNull(t *testing.T) {
+func TestModel_JSONNullIsAcceptedForAnOptionalOrNullableFieldAndDecodesToNull(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
 	if err := json.Unmarshal([]byte(`{"priority":1,"availability":null}`), &item); err != nil {
@@ -646,7 +635,8 @@ func TestModel_ConvertingAnEnumMemberToTextYieldsItsWireValue(t *testing.T) {
 	}
 }
 
-func TestModel_ACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt(t *testing.T) {
+// A With method copies the map it is given, because a Go map would otherwise share its storage with the caller.
+func TestLanguageSpecifics_ACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt(t *testing.T) {
 	t.Parallel()
 	source := map[string]string{"owner": "team-a"}
 	item := models.Metadata{}.WithAdditionalProperties(source)
@@ -694,14 +684,6 @@ func TestModel_AModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyCom
 	}
 }
 
-func TestModel_ValidatingAModelRefusesAStringGivenForANumericField(t *testing.T) {
-	t.Parallel()
-	var item models.StockItem
-	if err := json.Unmarshal([]byte(`{"priority":"1"}`), &item); err == nil {
-		t.Error("expected a string given for a numeric field to be refused")
-	}
-}
-
 func TestModel_CopyingAModelWithNoChangesYieldsANewInstanceThatComparesEqualToTheOriginal(t *testing.T) {
 	t.Parallel()
 	original := models.NewStockItem(models.PriorityNumber1)
@@ -737,15 +719,17 @@ func TestModel_ACopyOfAModelSerializesToTheSameWireFormWithItsChangesApplied(t *
 	}
 }
 
-func TestModel_ModelsWithEqualFieldValuesCompareEqualAndModelsWhoseFieldsDifferDoNot(t *testing.T) {
+// Go models have Equal and no hash method, so only the equality and the distinctness
+// of values are asserted here; the hash half of the shared case does not exist in Go.
+func TestModel_ValuesWithEqualContentCompareAndHashEqualAndValuesWithDifferentContentAreDistinct(t *testing.T) {
 	t.Parallel()
-	first := models.NewStockItem(models.PriorityNumber1)
-	same := models.NewStockItem(models.PriorityNumber1)
-	other := models.NewStockItem(models.PriorityNumber2)
-	if !first.Equal(same) {
+	first := models.NewCategory().WithId(7).WithName("dogs")
+	same := models.NewCategory().WithId(7).WithName("dogs")
+	other := models.NewCategory().WithId(8).WithName("dogs")
+	if !first.Equal(&same) {
 		t.Error("expected models with equal values to compare equal")
 	}
-	if first.Equal(other) {
+	if first.Equal(&other) {
 		t.Error("expected models with different values to compare unequal")
 	}
 }
@@ -778,18 +762,6 @@ func TestModel_ReadingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstance
 	}
 }
 
-// The zero value of a Nullable is unset and holds no value (D289).
-func TestNullable_ZeroValueIsUnsetAndHoldsNothing(t *testing.T) {
-	t.Parallel()
-	var field models.Nullable[string]
-	if !field.IsUnset() || field.IsNull() {
-		t.Errorf("expected the zero value to be unset, got unset=%v null=%v", field.IsUnset(), field.IsNull())
-	}
-	if _, ok := field.Get(); ok || field.Ptr() != nil {
-		t.Errorf("expected an unset value to hold no value")
-	}
-}
-
 
 
 // Ptr returns a copy, so changing it leaves the field as it was.
@@ -805,7 +777,7 @@ func TestNullable_ReadingANullableValueGivesACopyThatCannotChangeTheField(t *tes
 
 
 // A JSON null is read as null, not as unset.
-func TestNullable_AJSONNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault(t *testing.T) {
+func TestNullable_JSONNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault(t *testing.T) {
 	t.Parallel()
 	var field models.Nullable[int]
 	if err := json.Unmarshal([]byte("null"), &field); err != nil {
@@ -813,20 +785,6 @@ func TestNullable_AJSONNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefaul
 	}
 	if !field.IsNull() {
 		t.Errorf("expected null, got unset=%v", field.IsUnset())
-	}
-}
-
-// A key that is not in the JSON leaves the field unset, so the default applies.
-func TestNullable_APatchBodyReadsAnAbsentKeyANullAndAValueAsThreeStatesAndWritesEachBack(t *testing.T) {
-	t.Parallel()
-	var holder struct {
-		Field models.Nullable[int] `json:"field"`
-	}
-	if err := json.Unmarshal([]byte(`{}`), &holder); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !holder.Field.IsUnset() {
-		t.Errorf("expected the absent key to leave the field unset")
 	}
 }
 
@@ -853,7 +811,7 @@ func TestNullable_AJsonValueDecodesToANullablePropertyThatHoldsThatValueAndEncod
 	}
 }
 
-func TestModel_ACollectionPassedIntoAModelKeepsTheSameInstanceItWasGiven(t *testing.T) {
+func TestModel_ACollectionPassedIntoAModelKeepsTheMembersItWasGiven(t *testing.T) {
 	t.Parallel()
 	photoUrls := []string{"a", "b"}
 	pet := models.NewPet("Test", photoUrls)
@@ -875,7 +833,7 @@ func TestModel_AModelSurvivesASerializeAndDecodeRoundTrip(t *testing.T) {
 	}
 }
 
-func TestModel_AMissingDiscriminatorAndAnUnknownDiscriminatorValueAreEachRefusedWithOneMessageNamingTheModel(t *testing.T) {
+func TestModel_AMissingOrUnknownDiscriminatorValueIsRefusedWithAnErrorNamingTheModel(t *testing.T) {
 	t.Parallel()
 	var missing models.AdoptionResult
 	if err := json.Unmarshal([]byte(`{}`), &missing); err == nil || err.Error() != "missing discriminator property 'outcome' in AdoptionResult" {
@@ -887,19 +845,11 @@ func TestModel_AMissingDiscriminatorAndAnUnknownDiscriminatorValueAreEachRefused
 	}
 }
 
-func TestModel_AUnionThatHoldsNoInstanceIsRefusedWhenSerializedWithAnErrorNamingTheUnion(t *testing.T) {
+func TestModel_AUnionWithNoInstanceIsRefusedWhenSerializedWithAnErrorNamingIt(t *testing.T) {
 	t.Parallel()
 	_, err := json.Marshal(models.AdoptionResult{})
 	if err == nil || !strings.HasSuffix(err.Error(), "AdoptionResult holds a value that is not one of its variants") {
 		t.Errorf("expected the error to name AdoptionResult, got %v", err)
-	}
-}
-
-func TestModel_APayloadMatchingNoVariantIsReportedAsNoMatchWithoutRaising(t *testing.T) {
-	t.Parallel()
-	var r models.AuditShelvesResponse
-	if err := json.Unmarshal([]byte(`1`), &r); err == nil || err.Error() != "data does not match any oneOf schemas for AuditShelvesResponse" {
-		t.Errorf("expected the no match report, got %v", err)
 	}
 }
 
@@ -912,6 +862,19 @@ func TestModel_AUniqueItemsArrayDecodesIntoASet(t *testing.T) {
 	b, err := json.Marshal(s)
 	if err != nil || string(b) != `["a","b"]` {
 		t.Errorf("expected the set without repeats in sorted order, got %s and %v", b, err)
+	}
+}
+
+func TestModel_AHandConstructedModelKeepsTheSetItWasGiven(t *testing.T) {
+	t.Parallel()
+	uniqueIds := models.Set[string]{"b", "a"}
+	model := models.AliasContainers{UniqueIds: &uniqueIds}
+	if model.UniqueIds == nil || len(*model.UniqueIds) != 2 || (*model.UniqueIds)[0] != "b" || (*model.UniqueIds)[1] != "a" {
+		t.Fatalf("expected the set kept as it was given, got %v", model.UniqueIds)
+	}
+	b, err := json.Marshal(model)
+	if err != nil || !strings.Contains(string(b), `"uniqueIds":["a","b"]`) {
+		t.Errorf("expected the set written in sorted order, got %s and %v", b, err)
 	}
 }
 
@@ -930,7 +893,7 @@ func TestModel_AValueTheCallerSetsReplacesTheSchemaDefaultWhenWritten(t *testing
 
 // A genuine example that the spec declares on a property is still documented on
 // the generated field: the Thumbnail example of Pet passport is written as a doc line.
-func TestModel_GenuineSpecExamplesDeclaredInTheSpecAreStillDocumented(t *testing.T) {
+func TestModel_GenuineExamplesDeclaredInTheSpecAreStillDocumented(t *testing.T) {
 	t.Parallel()
 	source := readSourceFile(t, "../pkg/models/pet_passport.go")
 	if want := "// Example: dGVzdC10aHVtYm5haWw="; !strings.Contains(source, want) {

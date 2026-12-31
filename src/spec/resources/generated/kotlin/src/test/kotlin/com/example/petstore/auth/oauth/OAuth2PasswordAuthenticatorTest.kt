@@ -12,6 +12,7 @@ package com.example.petstore.auth.oauth
 import com.example.petstore.ApiClient
 import com.example.petstore.ApiHttpResponse
 import com.example.petstore.ResponseHeaders
+import com.example.petstore.auth.BasicAuthenticator
 import com.example.petstore.auth.CredentialEnvironment
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
@@ -456,6 +457,37 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
+    @DisplayName("a password scheme authenticator keeps its credentials and the urls the spec declares")
+    fun aPasswordSchemeAuthenticatorKeepsItsCredentialsAndTheUrlsTheSpecDeclares() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        assertEquals("https://api.example.com", auth.getHost())
+        runBlocking { auth.getAuthHeaders() }
+        assertEquals("https://auth.example.com/token", client.lastUrl)
+        assertTrue(client.lastBody!!.split("&").contains("username=testuser"), client.lastBody)
+        assertTrue(client.lastBody!!.split("&").contains("password=testpass"), client.lastBody)
+    }
+
+    @Test
+    @DisplayName("a password scheme wrapper keeps its username password and token url")
+    fun aPasswordSchemeWrapperKeepsItsUsernamePasswordAndTokenUrl() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
+
+        val auth =
+            LegacyAuthPasswordAuthenticator("https://api.example.com", "id", "secret", "user", "pass")
+        auth.setApiClient(client)
+
+        runBlocking { auth.getAuthHeaders() }
+        assertTrue(client.lastBody!!.split("&").contains("username=user"), client.lastBody)
+        assertTrue(client.lastBody!!.split("&").contains("password=pass"), client.lastBody)
+        assertEquals("https://auth.example.com/oauth/token", client.lastUrl)
+    }
+
+    @Test
     @DisplayName("the password grant posts to the token URL and refreshes at the refresh URL")
     fun thePasswordGrantPostsToTheTokenURLAndRefreshesAtTheRefreshURL() = thePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL()
 
@@ -491,6 +523,10 @@ class OAuth2PasswordAuthenticatorTest {
         runBlocking { auth.getAuthHeaders() }
         assertTrue(client.lastBody!!.contains("username=arg-user"), client.lastBody)
         assertTrue(client.lastBody!!.contains("env-pw"), client.lastBody)
+
+        val basic =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD" to "pw")) { BasicAuthenticator("https://api.example.com", "alice") }
+        assertEquals("Basic YWxpY2U6cHc=", runBlocking { basic.getAuthHeaders() }["Authorization"])
     }
 
     @Test

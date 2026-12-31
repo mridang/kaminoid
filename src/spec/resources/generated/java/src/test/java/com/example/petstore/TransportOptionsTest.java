@@ -303,6 +303,16 @@ class TransportOptionsTest {
   }
 
   @Test
+  @DisplayName("the first invalid transport option is the one reported")
+  void theFirstInvalidTransportOptionIsTheOneReported() {
+    IllegalArgumentException ex =
+        assertThrowsExactly(
+            IllegalArgumentException.class,
+            () -> TransportOptions.builder().maxRetries(-1).timeout(-1));
+    assertEquals("Invalid maxRetries: must be a non-negative integer (got -1)", ex.getMessage());
+  }
+
+  @Test
   @DisplayName("user Agent defaults to non empty string")
   void userAgentDefaultsToNonEmptyString() {
     TransportOptions opts = TransportOptions.builder().build();
@@ -418,9 +428,17 @@ class TransportOptionsTest {
   }
 
   @Test
-  @DisplayName("constructing transport options directly with a non http proxy scheme is rejected")
-  void constructingTransportOptionsDirectlyWithANonHttpProxySchemeIsRejected() {
-    IllegalArgumentException ex =
+  @DisplayName("a proxy URL with a scheme other than http or https is rejected")
+  void proxyUrlWithASchemeOtherThanHttpOrHttpsIsRejected() {
+    for (String proxy :
+        new String[] {"ftp://proxy.example.com:21", "socks5://proxy.example.com:1080"}) {
+      IllegalArgumentException ex =
+          assertThrowsExactly(
+              IllegalArgumentException.class,
+              () -> TransportOptions.builder().proxy(proxy).build());
+      assertEquals("Invalid proxy URL (must use http or https scheme): " + proxy, ex.getMessage());
+    }
+    IllegalArgumentException direct =
         assertThrowsExactly(
             IllegalArgumentException.class,
             () ->
@@ -441,20 +459,7 @@ class TransportOptionsTest {
                     Map.of()));
     assertEquals(
         "Invalid proxy URL (must use http or https scheme): ftp://proxy.example.com:21",
-        ex.getMessage());
-  }
-
-  @Test
-  @DisplayName("a proxy URL with a scheme other than http or https is rejected")
-  void proxyUrlWithASchemeOtherThanHttpOrHttpsIsRejected() {
-    for (String proxy :
-        new String[] {"ftp://proxy.example.com:21", "socks5://proxy.example.com:1080"}) {
-      IllegalArgumentException ex =
-          assertThrowsExactly(
-              IllegalArgumentException.class,
-              () -> TransportOptions.builder().proxy(proxy).build());
-      assertEquals("Invalid proxy URL (must use http or https scheme): " + proxy, ex.getMessage());
-    }
+        direct.getMessage());
   }
 
   @Test
@@ -517,6 +522,24 @@ class TransportOptionsTest {
                     .build());
     assertFalse(String.valueOf(ex.getMessage()).contains("s3cret"));
     assertTrue(String.valueOf(ex.getMessage()).contains("***@proxy.example.com:1080"));
+  }
+
+  @Test
+  @DisplayName("a proxy url error drops the query string and the fragment")
+  void aProxyUrlErrorDropsTheQueryStringAndTheFragment() {
+    IllegalArgumentException ex =
+        assertThrowsExactly(
+            IllegalArgumentException.class,
+            () ->
+                TransportOptions.builder()
+                    .proxy(
+                        "socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part")
+                    .build());
+    String message = String.valueOf(ex.getMessage());
+    assertTrue(message.endsWith("socks5://***@proxy.example.com:1080/relay"), message);
+    assertFalse(message.contains("token=query-value"), message);
+    assertFalse(message.contains("#part"), message);
+    assertFalse(message.contains("s3cret"), message);
   }
 
   @Test
@@ -769,11 +792,12 @@ class TransportOptionsTest {
   }
 
   @Test
-  @DisplayName(
-      "clearing the proxy with no value removes a proxy set earlier and an empty string is refused")
-  void clearingTheProxyWithNoValueRemovesAProxySetEarlierAndAnEmptyStringIsRefused() {
+  @DisplayName("clearing the proxy removes an earlier proxy and an empty proxy string is refused")
+  void clearingTheProxyRemovesAnEarlierProxyAndAnEmptyProxyStringIsRefused() {
     assertNull(
         TransportOptions.builder().proxy("http://proxy:3128").proxy(null).build().getProxy());
+    assertThrows(
+        IllegalArgumentException.class, () -> TransportOptions.builder().proxy("").build());
   }
 
   @Test

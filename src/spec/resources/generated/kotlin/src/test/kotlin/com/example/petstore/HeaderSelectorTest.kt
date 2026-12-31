@@ -71,8 +71,8 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @DisplayName("returns true for APPLICATION JSON in any case")
-        fun returnsTrueForApplicationJsonInAnyCase() {
+        @DisplayName("application json in any letter case is recognised as a json media type")
+        fun applicationJsonInAnyLetterCaseIsRecognisedAsAJsonMediaType() {
             assertTrue(selector.isJsonMime("APPLICATION/JSON"))
         }
 

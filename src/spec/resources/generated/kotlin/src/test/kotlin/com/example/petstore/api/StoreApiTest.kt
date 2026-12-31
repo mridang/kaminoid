@@ -29,6 +29,7 @@ import com.example.petstore.toByteArray
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
@@ -38,9 +39,6 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 class StoreApiTest {
-    // Launders a null through an erased type parameter, as one that crosses the Java boundary.
-    private fun <T> forceNull(): T = null as T
-
     companion object {
         private fun getBaseUrl(): String = ChasmContainer.getBaseUrl()
 
@@ -232,32 +230,19 @@ class StoreApiTest {
             }
 
         @Test
-        @DisplayName("an operation with no parameters is called without any argument")
-        fun anOperationWithNoParametersIsCalledWithoutAnyArgument() =
-            runBlocking<Unit> {
-                val api = capturingStoreApi("""{"available":3}""") { _, _ -> }
-
-                assertEquals(mapOf("available" to 3), api.getInventory())
-            }
-
-        @Test
-        @DisplayName("each leaf of an integer map or nested integer array must be a plain integer in range")
-        fun eachLeafOfAnIntegerMapOrNestedIntegerArrayMustBeAPlainIntegerInRange() {
+        @DisplayName("integer map and nested array leaves must be plain integers in range")
+        fun integerMapAndNestedArrayLeavesMustBePlainIntegersInRange() {
             val api = capturingStoreApi("""{"available":7.5}""") { _, _ -> }
 
             assertThrows(SerializationException::class.java) { runBlocking { api.getInventory() } }
         }
 
         @Test
-        @DisplayName("a null required argument is refused by name before the request is sent")
-        fun aNullRequiredArgumentIsRefusedByNameBeforeTheRequestIsSent() {
-            var requests = 0
-            val api = capturingStoreApi("{}") { _, _ -> requests++ }
+        @DisplayName("a map operation that receives a bare JSON null body raises an API error")
+        fun aMapOperationThatReceivesABareJsonNullBodyRaisesAnAPIError() {
+            val api = capturingStoreApi("null") { _, _ -> }
 
-            val refused = assertThrows(IllegalArgumentException::class.java) { runBlocking { api.createAccount(forceNull()) } }
-
-            assertEquals("Missing the required parameter 'account' when calling StoreApi.createAccount", refused.message)
-            assertEquals(0, requests)
+            assertThrows(ApiException::class.java) { runBlocking { api.getInventory() } }
         }
 
         @Test
@@ -332,8 +317,8 @@ class StoreApiTest {
         }
 
         @Test
-        @DisplayName("placing an order with an order sends the order as a json body")
-        fun testPlaceOrderWithAnOrderSendsTheOrderAsAJsonBody() {
+        @DisplayName("a call with an order sends the order as a json body")
+        fun aCallWithAnOrderSendsTheOrderAsAJsonBody() {
             var sent: String? = null
             var contentType: String? = null
             val api =
@@ -527,15 +512,6 @@ class StoreApiTest {
         }
 
         @Test
-        @DisplayName("an explicit null from the server is kept over the schema default")
-        fun anExplicitNullFromTheServerIsKeptOverTheSchemaDefault() {
-            val defaults = runBlocking { capturingStoreApi("""{"retries":null,"mode":null,"label":null}""").getDefaults() }
-            assertNull(defaults.retries)
-            assertNull(defaults.mode)
-            assertNull(defaults.label)
-        }
-
-        @Test
         @DisplayName("get stock item decodes the int enum and the nested arrays")
         fun testGetStockItemDecodesTheIntEnumAndTheNestedArrays() {
             val item =
@@ -654,6 +630,19 @@ class StoreApiTest {
         }
 
         @Test
+        @DisplayName("get order by tracking id rejects a malformed uuid before sending a request")
+        fun getOrderByTrackingIdRejectsAMalformedUuidBeforeSendingARequest() {
+            // The parameter is a UUID, so a malformed text is refused before there is a call to send.
+            val types =
+                StoreApi::class.java.methods
+                    .filter { !it.isSynthetic && it.name.startsWith("getOrderByTrackingId") }
+                    .map { it.parameterTypes[0] }
+                    .toSet()
+            assertEquals(setOf<Class<*>>(kotlin.uuid.Uuid::class.java), types)
+            assertThrows(IllegalArgumentException::class.java) { kotlin.uuid.Uuid.parse("not-a-uuid") }
+        }
+
+        @Test
         @DisplayName("test get order by tracking id puts the lowercase uuid in the path")
         fun testTestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath() {
             val paths = mutableListOf<String>()
@@ -686,11 +675,13 @@ class StoreApiTest {
 
             assertEquals(1L, order.id)
             assertEquals(listOf("/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f"), paths)
+            val id = kotlin.uuid.Uuid.parse("ABCDEF01-2345-6789-ABCD-EF0123456789")
+            assertEquals("abcdef01-2345-6789-abcd-ef0123456789", ValueSerializer.serializeStyled("id", id, "path", "string", null, "simple", false))
         }
 
         @Test
-        @DisplayName("a time of day in a query keeps non zero milliseconds and drops finer precision")
-        fun aTimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision() {
+        @DisplayName("a query time of day keeps non zero milliseconds and drops finer precision")
+        fun aQueryTimeOfDayKeepsNonZeroMillisecondsAndDropsFinerPrecision() {
             val captured = mutableListOf<String>()
             val engine =
                 FakeEngine { request ->
@@ -714,6 +705,15 @@ class StoreApiTest {
             }
 
             assertEquals(listOf("at=10%3A30%3A00.123", "at=10%3A30%3A00"), captured)
+            val serializer = ObjectSerializer()
+            assertEquals("06:00:00", serializer.toQueryValue(java.time.LocalTime.of(6, 0), null))
+            assertEquals("06:00:00.500", serializer.toQueryValue(java.time.LocalTime.of(6, 0, 0, 500_000_000), null))
+            assertEquals("06:00:00.123", serializer.toQueryValue(java.time.LocalTime.parse("06:00:00.123456789"), null))
+            assertEquals(
+                "10:20:30.999",
+                ValueSerializer.serialize(java.time.LocalTime.of(10, 20, 30, 999_999_000), "query", "string", null),
+            )
+            assertEquals("10:20:30", ValueSerializer.serialize(java.time.LocalTime.of(10, 20, 30), "query", "string", null))
         }
 
         @Test
@@ -773,6 +773,18 @@ class StoreApiTest {
                 runBlocking { api.searchStore(SearchStoreOptions(q = photo)) }
             }
             assertEquals(0, requests)
+            val client = CapturingApiClient()
+            assertThrows(com.example.petstore.errors.SerializationException::class.java) {
+                runBlocking {
+                    TestableApiWithClient(client, "http://localhost").call(
+                        "POST",
+                        "/test/echo",
+                        body = linkedMapOf<String, Any?>("nested" to mapOf("a" to Double.NaN)),
+                        contentType = "application/x-www-form-urlencoded",
+                    )
+                }
+            }
+            assertEquals("", client.capturedUrl)
         }
 
         @Test
@@ -901,6 +913,8 @@ class StoreApiTest {
             runBlocking { api.searchStore(SearchStoreOptions(q = PhotoMetadata(caption = "a/b<é"))) }
 
             assertEquals("{\"caption\":\"a/b<é\"}", query!!["q"])
+            val model = CutoffFixture(cutoff = java.time.LocalTime.of(10, 30, 0, 123_456_789))
+            assertEquals("{\"cutoff\":\"10:30:00.123\"}", ValueSerializer.serializeContent("p", model, "query"))
         }
 
         @Test
@@ -1198,4 +1212,32 @@ class StoreApiTest {
         val entity = Regex("&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
         docs.forEach { doc -> assertFalse(entity.containsMatchIn(doc), "a doc comment carries an html entity: $doc") }
     }
+
+    @Test
+    @DisplayName("a json lines stream asks the server for the json lines media type")
+    fun aJsonLinesStreamAsksTheServerForTheJsonLinesMediaType() =
+        runBlocking<Unit> {
+            var accept: String? = null
+            val server =
+                com.sun.net.httpserver.HttpServer.create(
+                    java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0),
+                    0,
+                )
+            server.createContext("/") { exchange ->
+                accept = exchange.requestHeaders.getFirst("Accept")
+                val body = "{\"id\":1}\n".toByteArray()
+                exchange.responseHeaders.set("Content-Type", "application/x-ndjson")
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.write(body)
+                exchange.close()
+            }
+            server.start()
+            try {
+                val config = Configuration.builder().baseUrl("http://127.0.0.1:${server.address.port}").build()
+                StoreApi(DefaultApiClient(), config).exportOrdersStream(null, null).use { it.items().toList() }
+                assertEquals("application/x-ndjson", accept)
+            } finally {
+                server.stop(0)
+            }
+        }
 }

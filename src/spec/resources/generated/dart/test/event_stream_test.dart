@@ -162,7 +162,7 @@ void main() {
     );
 
     test(
-      'a JSON Lines stream accepts CRLF line ends and a last line without a newline',
+      'JSON Lines stream accepts CRLF line ends and a last line without a newline',
       () async {
         expect(await _lines('a\r\nb\r\nc'), equals(['a', 'b', 'c']));
 
@@ -187,7 +187,7 @@ void main() {
     );
 
     test(
-      'a JSON Lines line that does not decode raises a serialization error naming its line',
+      'JSON Lines line that does not decode raises a serialization error naming its line',
       () async {
         final stream = JsonLinesStream<int>(
           _bytes('1\n2\nnope\n4\n'),
@@ -226,7 +226,7 @@ void main() {
     );
 
     test(
-      'a null item of a json lines or json sequence stream raises the serialization error naming its line or record',
+      'a null stream item raises a serialization error naming its line or record',
       () async {
         final lines = JsonLinesStream<int?>(
           _bytes('1\nnull\n3\n'),
@@ -301,7 +301,7 @@ void main() {
     });
 
     test(
-      'a JSON sequence record that does not decode names its record number and ends the stream',
+      'JSON sequence record that does not decode names its number and ends the stream',
       () async {
         final stream = JsonLinesStream<int>(
           _bytes('\u001e1\n\u001e2\n\u001enope\n\u001e4\n'),

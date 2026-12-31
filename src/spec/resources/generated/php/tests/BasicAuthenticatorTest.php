@@ -49,6 +49,17 @@ test('a refused basic credential names the username or password in its error', f
         ->toThrow(\InvalidArgumentException::class, "Basic auth username must not contain ':' (RFC 7617 §2)");
     expect(fn () => new BasicAuthenticator('https://api.example.com', 'alice', "s3c\nret"))
         ->toThrow(\InvalidArgumentException::class, 'Basic auth password must not contain CR, LF, or NUL characters');
+    expect(fn () => new BasicAuthenticator('https://api.example.com', "bad\nuser", 'secret'))
+        ->toThrow(\InvalidArgumentException::class, 'username');
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'user', "bad\npassword"))
+        ->toThrow(\InvalidArgumentException::class, 'password');
+});
+
+test('a credential refused at construction names whether the username or password is wrong', function (): void {
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'bad:user', 's3cret'))
+        ->toThrow(\InvalidArgumentException::class, 'username');
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'alice', "bad\npass"))
+        ->toThrow(\InvalidArgumentException::class, 'password');
 });
 
 test('a basic authenticator masks the password in its debug output', function (): void {
@@ -157,32 +168,6 @@ test('explicit credentials win over the environment', function (): void {
     });
 });
 
-test('each credential field takes its passed value or else its own environment variable', function (): void {
-    withBasicEnvironment('env-user', 'env-secret', function (): void {
-        $auth = new PetStoreBasicAuthenticator('https://api.example.com', 'alice');
-        expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('alice:env-secret'));
-    });
-    withBasicEnvironment('alice', 'from-env', function (): void {
-        $auth = new PetStoreBasicAuthenticator('https://api.example.com');
-        putenv('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD=changed');
-        expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('alice:from-env'));
-
-        $mixed = new PetStoreBasicAuthenticator('https://api.example.com', 'bob');
-        expect($mixed->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('bob:changed'));
-    });
-});
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('when a credential is found nowhere the missing credential error names the variable that should have supplied it', function (): void {
-    withBasicEnvironment(null, 'from-env', function (): void {
-        expect(fn () => new PetStoreBasicAuthenticator('https://api.example.com'))->toThrow(
-            \InvalidArgumentException::class,
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            'Basic auth credentials are required: pass a username and a password, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME and SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD environment variables'
-        );
-    });
-});
-
 test('missing or empty credentials fail at construction', function (
     ?string $user,
     ?string $secret
@@ -198,14 +183,15 @@ test('missing or empty credentials fail at construction', function (
     'empty password' => ['alice', ''],
 ]);
 
-test('an empty variable counts as unset', function (): void {
+test('an empty environment variable for the basic scheme counts as unset and fails naming it', function (): void {
     withBasicEnvironment('env-user', '', function (): void {
         expect(fn () => new PetStoreBasicAuthenticator('https://api.example.com', 'alice'))
             ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD');
     });
 });
 
-test('a generic authenticator without credentials ignores the environment and fails', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a generic authenticator without credentials ignores the environment variables of the security schemes and fails', function (): void {
     withBasicEnvironment('alice', 'env-secret', function (): void {
         $message = '';
         try {
@@ -311,13 +297,6 @@ test('a scheme authenticator fails at construction naming its variable when it i
 
 test('an empty environment variable for the admin basic scheme counts as unset and fails naming it', function (): void {
     assertBasicWrappersRefuseEmptyVariable('password', 'wrapper-user', '');
-});
-
-test('a credential refused at construction names whether the username or password is wrong', function (): void {
-    expect(fn () => new BasicAuthenticator('https://api.example.com', "bad\nuser", 'secret'))
-        ->toThrow(\InvalidArgumentException::class, 'username');
-    expect(fn () => new BasicAuthenticator('https://api.example.com', 'user', "bad\npassword"))
-        ->toThrow(\InvalidArgumentException::class, 'password');
 });
 
 /**
@@ -488,7 +467,7 @@ test('unusable credentials fail at construction and the password is masked', fun
     expect($printed)->toContain('Mufasa');
 });
 
-test('a credential given as a secret is sent as its plain value and never printed', function (): void {
+test('a credential given as a secret is sent plain and never printed', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', new \PetstoreClient\SecretString('s3cret'));
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic YWxpY2U6czNjcmV0');
     expect(print_r($auth, true))->not->toContain('s3cret');

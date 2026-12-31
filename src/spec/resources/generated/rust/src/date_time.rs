@@ -181,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn a_date_time_is_written_as_iso_8601_with_a_numeric_utc_offset_never_z() {
+    fn a_date_time_is_written_with_a_numeric_utc_offset_never_z() {
         let result = instant("2024-01-01T12:30:45Z").to_string();
         assert_eq!(result, "2024-01-01T12:30:45.000+00:00");
         assert!(
@@ -315,7 +315,7 @@ mod tests {
     /// The wire form must be canonical in every position, not only direct
     /// struct fields: this is the reason the type owns its serde impls.
     #[test]
-    fn every_scalar_is_written_in_one_canonical_wire_form_in_headers_paths_queries_and_bodies() {
+    fn a_date_time_has_one_canonical_wire_form_in_headers_paths_queries_and_bodies() {
         const CANONICAL: &str = "2024-01-01T12:30:45.000+00:00";
         let value = instant("2024-01-01T12:30:45Z");
 

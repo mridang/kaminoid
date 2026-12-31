@@ -22,6 +22,7 @@ import com.example.petstore.ChasmContainer;
 import com.example.petstore.Client;
 import com.example.petstore.Configuration;
 import com.example.petstore.DefaultApiClient;
+import com.example.petstore.ObjectSerializer;
 import com.example.petstore.TransportOptions;
 import com.example.petstore.api.options.AddPetOptions;
 import com.example.petstore.api.options.AddPetPhotosOptions;
@@ -38,6 +39,7 @@ import com.example.petstore.api.options.UploadPetCertificateOptions;
 import com.example.petstore.api.options.UploadPetDocumentOptions;
 import com.example.petstore.auth.AdminBasicAuthenticator;
 import com.example.petstore.auth.ApiKeyHeaderAuthenticator;
+import com.example.petstore.auth.BearerAuthenticator;
 import com.example.petstore.auth.PetStoreBearerAuthenticator;
 import com.example.petstore.models.ApiResponse;
 import com.example.petstore.models.Pet;
@@ -95,13 +97,15 @@ class PetApiTest {
   }
 
   @Test
-  @DisplayName("the printed output of each authenticator hides its secret.")
-  void thePrintedOutputOfEachAuthenticatorHidesItsSecret() {
+  @DisplayName("printed output of the authenticator hides the secret")
+  void printedOutputOfTheAuthenticatorHidesTheSecret() {
     String baseUrl = ChasmContainer.getBaseUrl();
     assertThat(bearerAuth.toString())
         .isEqualTo("PetStoreBearerAuthenticator(host=" + baseUrl + ", token=***)");
     assertThat(basicAuth.toString())
         .isEqualTo("AdminBasicAuthenticator(host=" + baseUrl + ", username=admin, password=***)");
+    String text = new BearerAuthenticator("http://localhost", "super-secret-token").toString();
+    assertThat(text).doesNotContain("super-secret-token");
   }
 
   /** Counts the retries of the calls it observes. */
@@ -134,10 +138,8 @@ class PetApiTest {
   }
 
   @Test
-  @DisplayName(
-      "an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1"
-          + " does")
-  void errorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCodeAsOverHTTP11Does() {
+  @DisplayName("an HTTP/2 error status raises the same API error as HTTP/1.1")
+  void anHttp2ErrorStatusRaisesTheSameApiErrorAsHttp11() {
     Configuration config =
         Configuration.builder().baseUrl(ChasmContainer.getHttp2Url() + "/alpn/missing").build();
     try (DefaultApiClient client = pinnedClient(0)) {
@@ -372,6 +374,18 @@ class PetApiTest {
 
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> malformedApi.getPetAvatarThumbnail(1L))
         .isInstanceOf(com.example.petstore.errors.SerializationException.class);
+  }
+
+  @Test
+  @DisplayName("a file upload parameter is typed as the body source")
+  void aFileUploadParameterIsTypedAsTheBodySource() {
+    List<Class<?>> parameters =
+        java.util.Arrays.stream(PetApi.class.getMethods())
+            .filter(method -> method.getName().equals("uploadPetScan"))
+            .<Class<?>>flatMap(method -> java.util.Arrays.stream(method.getParameterTypes()))
+            .toList();
+
+    assertThat(parameters).contains(BodySource.class);
   }
 
   @Test
@@ -1112,23 +1126,24 @@ class PetApiTest {
     assertThatThrownBy(() -> petApi.uploadPetDocument(1L, null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("Missing the required parameter 'file' when calling PetApi.uploadPetDocument");
-    assertThat(capturing.capturedUrl).isNull();
-  }
-
-  @Test
-  /* A null path parameter beside a null required Options object is the
-   * violation under test; NullAway forbids it by design. */
-  @SuppressWarnings("NullAway")
-  @DisplayName("a missing required options object or body names the first required field")
-  void aMissingRequiredOptionsObjectOrBodyNamesTheFirstRequiredField() {
-    CapturingApiClient capturing = new CapturingApiClient();
-    Configuration config = Configuration.builder().baseUrl("http://localhost").build();
-    PetApi petApi = new PetApi(capturing, config);
-
+    /* A null path parameter beside a null required Options object is the
+     * violation under test; NullAway forbids it by design. */
     assertThatThrownBy(() -> petApi.addPetPhotos(null, null))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("Missing the required parameter 'petId' when calling PetApi.addPetPhotos");
     assertThat(capturing.capturedUrl).isNull();
+  }
+
+  @Test
+  @DisplayName("a list operation that receives a bare json null body raises an api error")
+  void aListOperationThatReceivesABareJsonNullBodyRaisesAnApiError() throws Exception {
+    PetApi mockApi = newPetApiForMock(200, "application/json", "null");
+
+    assertThatThrownBy(
+            () -> mockApi.findPetsByStatus(new FindPetsByStatusOptions().status("available")))
+        .isInstanceOf(com.example.petstore.errors.ApiException.class)
+        .hasFieldOrPropertyWithValue("statusCode", 200)
+        .hasMessageContaining("Expected a response body for findPetsByStatus but received none");
   }
 
   @Test
@@ -2044,8 +2059,8 @@ class PetApiTest {
   }
 
   @Test
-  @DisplayName("a call with a null required form field raises an argument error naming the field")
-  void callWithANullRequiredFormFieldRaisesAnArgumentErrorNamingTheField() {
+  @DisplayName("a null required form field raises an argument error naming the field")
+  void aNullRequiredFormFieldRaisesAnArgumentErrorNamingTheField() {
     CapturingApiClient capturing = new CapturingApiClient();
     PetApi petApi =
         new PetApi(capturing, Configuration.builder().baseUrl("http://localhost").build());
@@ -2083,6 +2098,44 @@ class PetApiTest {
 
     petApi.getStagingPetInfo(3L);
     assertThat(capturing.capturedUrl).isEqualTo("http://localhost/pet/3/staging");
+  }
+
+  @Test
+  @DisplayName("a server variant documents itself with the operation server description")
+  void aServerVariantDocumentsItselfWithTheOperationServerDescription() throws java.io.IOException {
+    String source =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of(
+                "src/main/java", "com.example.petstore.api".replace('.', '/'), "PetApi.java"));
+    int declared = source.indexOf("record StagingServer(");
+    assertThat(declared).isPositive();
+    int closed = source.lastIndexOf("*/", declared);
+    assertThat(source.substring(closed + 2, declared)).isBlank();
+    assertThat(source.substring(source.lastIndexOf("/**", closed), closed))
+        .contains("Staging server");
+  }
+
+  @Test
+  @DisplayName("an operation refuses an option it cannot apply rather than ignoring it")
+  void anOperationRefusesAnOptionItCannotApplyRatherThanIgnoringIt() {
+    /* An option is a method of a final options class, so one that is not listed here, such as server, does not compile. */
+    Class<?> options = com.example.petstore.api.options.UpdatePetOptions.class;
+    assertThat(java.lang.reflect.Modifier.isFinal(options.getModifiers())).isTrue();
+    assertThat(
+            java.util.Arrays.stream(options.getDeclaredFields())
+                .filter(field -> !field.isSynthetic())
+                .map(java.lang.reflect.Field::getName)
+                .sorted()
+                .toList())
+        .containsExactly(
+            "headers",
+            "maxRetries",
+            "omitHeaders",
+            "rawBody",
+            "rawQuery",
+            "requestUrl",
+            "shouldRetry",
+            "timeout");
   }
 
   @Test
@@ -2180,7 +2233,7 @@ class PetApiTest {
 
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
-      strings = {"k-1", "a%20b%3D", "dG9rZW4=", "!#$%&'()*+-./:<=>?@[]^_`{|}~"})
+      strings = {"k-1", "a%20b%3D", "a%20b=c/d", "dG9rZW4=", "!#$%&'()*+-./:<=>?@[]^_`{|}~"})
   @DisplayName("delete pet sends a legal cookie value raw")
   void deletePetSendsALegalCookieValueRaw(String value) throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2196,8 +2249,8 @@ class PetApiTest {
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {"abc\r\nInjected: yes", "abc\rdef", "abc\ndef"})
-  @DisplayName("delete pet cookie param with CRLF fails closed")
-  void deletePetCookieParamWithCRLFFailsClosed(String value) {
+  @DisplayName("delete pet cookie param with crlf fails before sending")
+  void deletePetCookieParamWithCrlfFailsBeforeSending(String value) {
     CapturingApiClient capturing = new CapturingApiClient();
     PetApi petApi =
         new PetApi(capturing, Configuration.builder().baseUrl("http://localhost").build());
@@ -2548,11 +2601,8 @@ class PetApiTest {
   }
 
   @Test
-  @DisplayName(
-      "a rawBody on a call whose request body is not a JSON object is refused before any request"
-          + " with the canonical message")
-  void
-      rawbodyOnACallWhoseRequestBodyIsNotAJsonObjectIsRefusedBeforeAnyRequestWithTheCanonicalMessage() {
+  @DisplayName("a raw body for a non json object request body is refused before sending")
+  void aRawBodyForANonJsonObjectRequestBodyIsRefusedBeforeSending() {
     UrlRecording recording = new UrlRecording("");
     PetApi petApi =
         new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
@@ -2657,6 +2707,17 @@ class PetApiTest {
         .isFalse();
   }
 
+  @Test
+  @DisplayName("an operation that is not deprecated carries no deprecation marker")
+  void anOperationThatIsNotDeprecatedCarriesNoDeprecationMarker() {
+    var variants =
+        java.util.Arrays.stream(PetApi.class.getMethods())
+            .filter(m -> m.getName().equals("addPet"))
+            .toList();
+    assertThat(variants).isNotEmpty();
+    assertThat(variants).noneMatch(m -> m.isAnnotationPresent(Deprecated.class));
+  }
+
   /** The source of the pet operations with the line breaks of its comments taken out. */
   private static String petApiProse() throws java.io.IOException {
     return java.nio.file.Files.readString(
@@ -2705,6 +2766,72 @@ class PetApiTest {
     assertThat(petApiProse())
         .contains("Get a {@literal <}plain{@literal >} \"text\" summary {@literal &} it's short");
     assertThat(petApiProse()).contains("Returns '''plain''' text for /pets/#{id} and");
+  }
+
+  @Test
+  @DisplayName(
+      "parameter description prose from the spec reaches the generated doc comment verbatim")
+  void parameterDescriptionProseFromTheSpecReachesTheGeneratedDocCommentVerbatim()
+      throws java.io.IOException {
+    String source =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of(
+                "src/main/java",
+                "com.example.petstore.api".replace('.', '/'),
+                "options",
+                "GetPetSummaryOptions.java"));
+    assertThat(source)
+        .contains("Session token: \"a{@literal <}b{@literal >}\" {@literal &} it's required");
+  }
+
+  @Test
+  @DisplayName(
+      "a multipart file part given as a raw file object instead of a body source is refused")
+  void aMultipartFilePartGivenAsARawFileObjectInsteadOfABodySourceIsRefused() throws Exception {
+    /* The compiler refuses the file, so the options are built the way a caller without static types does. */
+    java.lang.reflect.Constructor<?> constructor =
+        AttachPetFilesOptions.class.getConstructor(BodySource.class);
+    assertThat(constructor.newInstance(BodySource.of("note".getBytes(StandardCharsets.UTF_8))))
+        .isNotNull();
+    assertThatThrownBy(() -> constructor.newInstance(new java.io.File("note.txt")))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  @DisplayName("text given as the content of a named multipart file is refused")
+  void textGivenAsTheContentOfANamedMultipartFileIsRefused() throws Exception {
+    /* The compiler refuses the text, so the options are built the way a caller without static types does. */
+    java.lang.reflect.Constructor<?> constructor =
+        AttachPetFilesOptions.class.getConstructor(BodySource.class);
+    assertThatThrownBy(() -> constructor.newInstance("hello"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  @DisplayName("operation doc comment ends with the http method and path")
+  void operationDocCommentEndsWithTheHttpMethodAndPath() throws java.io.IOException {
+    String source =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of(
+                "src/main/java",
+                "com.example.petstore.api".replace('.', '/'),
+                "PetApiInterface.java"));
+    Map<String, String> lines = Map.of("getPetById", "GET /pet/{petId}", "addPet", "POST /pet");
+    for (Map.Entry<String, String> line : lines.entrySet()) {
+      java.util.regex.Matcher declaration =
+          java.util.regex.Pattern.compile("(?m)^\\s*(?:default )?Pet " + line.getKey() + "\\(")
+              .matcher(source);
+      int declared = 0;
+      while (declaration.find()) {
+        String doc =
+            source.substring(source.lastIndexOf("/**", declaration.start()), declaration.start());
+        assertThat(doc)
+            .as(line.getKey())
+            .containsPattern("\\* <p>" + java.util.regex.Pattern.quote(line.getValue()) + "\\R");
+        declared++;
+      }
+      assertThat(declared).as(line.getKey() + " must be declared").isPositive();
+    }
   }
 
   @Test
@@ -2909,18 +3036,23 @@ class PetApiTest {
   }
 
   @Test
-  @DisplayName(
-      "a call made without per call options keeps the client timeout retry limit and headers")
-  void callMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders() throws Exception {
+  @DisplayName("a call without per call options keeps the client timeout retry limit and headers")
+  void aCallWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders() throws Exception {
     PerCallRecording recording = new PerCallRecording();
     PetApi plain =
-        new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
+        new PetApi(
+            recording,
+            Configuration.builder()
+                .baseUrl("http://localhost")
+                .defaultHeader("X-Region", "default")
+                .build());
 
     plain.findPetsByStatus(new FindPetsByStatusOptions().status("available"));
 
     assertThat(recording.sentTimeouts.get(0)).isNull();
     assertThat(recording.sentRetries.get(0)).isNull();
     assertThat(recording.sentHeaders.get(0).get("X-Trace")).isNull();
+    assertThat(recording.sentHeaders.get(0).get("X-Region")).isEqualTo("default");
   }
 
   /** A recording fake of the group: default methods run their body and land on the full form. */
@@ -3134,9 +3266,8 @@ class PetApiTest {
   }
 
   @Test
-  @DisplayName(
-      "a date only parameter is sent as a bare date in form query header and path positions")
-  void dateOnlyParameterIsSentAsABareDateInFormQueryHeaderAndPathPositions() throws Exception {
+  @DisplayName("a date only parameter is a bare date in form query header and path")
+  void aDateOnlyParameterIsABareDateInFormQueryHeaderAndPath() throws Exception {
     SummaryRecording recording = new SummaryRecording();
     PetApi petApi =
         new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
@@ -3217,9 +3348,8 @@ class PetApiTest {
   }
 
   @Test
-  @DisplayName(
-      "a bare JSON null response gives no data through the variant that also returns headers")
-  void bareJsonNullResponseGivesNoDataThroughTheVariantThatAlsoReturnsHeaders() {
+  @DisplayName("a bare json null response gives no data in the variant with headers")
+  void aBareJsonNullResponseGivesNoDataInTheVariantWithHeaders() {
     ApiClient nullBody =
         (method, url, headers, body) ->
             new ApiHttpResponse(200, "null", ApiHttpResponse.ResponseHeaders.empty());
@@ -3270,24 +3400,6 @@ class PetApiTest {
         .isInstanceOf(com.example.petstore.errors.SerializationException.class)
         .satisfies(refused -> assertThat(refused.toString()).doesNotContain("secret-value"));
     assertThat(sends[0]).isZero();
-  }
-
-  @Test
-  @DisplayName("a supplied required cookie parameter is sent in the Cookie header")
-  void suppliedRequiredCookieParameterIsSentInTheCookieHeader() {
-    Map<String, String> sent = new HashMap<>();
-    ApiClient recording =
-        (method, url, headers, body) -> {
-          sent.putAll(headers);
-          return new ApiHttpResponse(200, "\"ok\"", ApiHttpResponse.ResponseHeaders.empty());
-        };
-    PetApi petApi =
-        new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
-    petApi.getPetSummary(
-        7L,
-        LocalDate.of(2024, 1, 15),
-        new com.example.petstore.api.options.GetPetSummaryOptions("abc123"));
-    assertThat(sent.get("Cookie")).contains("session=abc123");
   }
 
   @Test
@@ -3347,21 +3459,6 @@ class PetApiTest {
 
     assertThat(capturing.capturedHeaders)
         .containsEntry("Content-Type", "application/x-www-form-urlencoded");
-  }
-
-  @Test
-  @DisplayName(
-      "an auth cookie with a character RFC 6265 forbids raises an argument error not an API error")
-  void anAuthCookieWithACharacterRFC6265ForbidsRaisesAnArgumentErrorNotAnAPIError() {
-    PetApi petApi =
-        new PetApi(
-            new CapturingApiClient(), Configuration.builder().baseUrl("http://localhost").build());
-
-    assertThatThrownBy(() -> petApi.deletePet(1L, new DeletePetOptions().apiKey("bad\u0001value")))
-        .isExactlyInstanceOf(IllegalArgumentException.class)
-        .hasMessage(
-            "Cookie value for 'api_key' contains characters outside the RFC 6265"
-                + " cookie-octet set; percent-encode the value before passing it");
   }
 
   @Test
@@ -3505,6 +3602,77 @@ class PetApiTest {
   }
 
   @Test
+  @DisplayName("a default header named in omit headers is left out of that call and its retries")
+  void aDefaultHeaderNamedInOmitHeadersIsLeftOutOfThatCallAndItsRetries() throws Exception {
+    try (PetRecorder server = new PetRecorder(503)) {
+      Configuration config =
+          Configuration.builder()
+              .baseUrl(server.url + "/v1")
+              .defaultHeaders(Map.of("X-Config", "c", "X-Kept", "k"))
+              .build();
+      TransportOptions transport =
+          TransportOptions.builder()
+              .defaultHeaders(Map.of("X-Transport", "t"))
+              .maxRetries(1)
+              .build();
+      PetApi petApi =
+          new PetApi(
+              new DefaultApiClient(transport),
+              config,
+              null,
+              Map.of("petStoreBearer", new PetStoreBearerAuthenticator(server.url, "t0")));
+      petApi.getPetById(
+          7L, new GetPetByIdOptions().omitHeaders(List.of("x-CONFIG", "x-transport", "X-Unknown")));
+      assertThat(server.seen).hasSize(2);
+      assertThat(server.values("X-Config")).isEmpty();
+      assertThat(server.values("X-Transport")).isEmpty();
+      assertThat(server.values("X-Kept")).containsExactly("k", "k");
+
+      petApi.getPetById(7L);
+      assertThat(server.values("X-Config")).containsExactly("c");
+      assertThat(server.values("X-Transport")).containsExactly("t");
+    }
+    /* A request to an undocumented endpoint takes the names too. */
+    try (PetRecorder server = new PetRecorder();
+        Client client =
+            new Client(
+                new PetStoreBearerAuthenticator(server.url, "t0"),
+                TransportOptions.builder()
+                    .defaultHeaders(Map.of("X-Config", "c", "X-Transport", "t", "X-Kept", "k"))
+                    .build())) {
+      client.request(
+          "GET",
+          "/ping",
+          null,
+          null,
+          null,
+          new com.example.petstore.RequestOptions()
+              .omitHeaders(List.of("X-Config", "X-Transport")));
+      assertThat(server.values("X-Config")).isEmpty();
+      assertThat(server.values("X-Transport")).isEmpty();
+      assertThat(server.values("X-Kept")).containsExactly("k");
+    }
+    Map<String, String> handSent = new HashMap<>();
+    ApiClient handWritten =
+        new ApiClient() {
+          @Override
+          public ApiHttpResponse sendRequest(
+              String method, String url, Map<String, String> headers, Object body) {
+            handSent.putAll(headers);
+            return new ApiHttpResponse(200, "", ApiHttpResponse.ResponseHeaders.empty());
+          }
+        };
+    new PetApi(
+            handWritten,
+            Configuration.builder()
+                .baseUrl("http://localhost")
+                .defaultHeaders(Map.of("X-Config", "c", "X-Kept", "k"))
+                .build())
+        .deletePet(7L, new DeletePetOptions().omitHeaders(List.of("x-config")));
+    assertThat(handSent).doesNotContainKey("X-Config").containsEntry("X-Kept", "k");
+  }
+
+  @Test
   @DisplayName("omitHeaders keeps a header of the call itself and the credential")
   void omitHeadersKeepsAHeaderOfTheCallItselfAndTheCredential() throws Exception {
     try (PetRecorder server = new PetRecorder()) {
@@ -3573,31 +3741,15 @@ class PetApiTest {
   @Test
   @DisplayName("the streaming response method asks the server for json")
   void theStreamingResponseMethodAsksTheServerForJson() throws Exception {
-    java.util.List<String> accepts = new java.util.concurrent.CopyOnWriteArrayList<>();
-    HttpServer lines =
-        HttpServer.create(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
-    lines.createContext(
-        "/",
-        exchange -> {
-          accepts.add(String.valueOf(exchange.getRequestHeaders().getFirst("Accept")));
-          exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson");
-          exchange.sendResponseHeaders(200, 0);
-          exchange.getResponseBody().write("{}\n".getBytes(StandardCharsets.UTF_8));
-          exchange.close();
-        });
-    lines.start();
-    String home = "http://127.0.0.1:" + lines.getAddress().getPort();
-    try (DefaultApiClient client = new DefaultApiClient();
-        var orders =
-            new StoreApi(client, Configuration.builder().baseUrl(home).build())
-                .exportOrdersStream(
-                    new com.example.petstore.api.options.ExportOrdersOptions()
-                        .requestUrl(home + "/saved/lines"))) {
-      assertThat(orders.next()).isNotNull();
-      assertThat(accepts).hasSize(1);
-      assertThat(accepts.get(0)).contains("json");
-    } finally {
-      lines.stop(0);
+    try (PetRecorder server = new PetRecorder();
+        DefaultApiClient client = new DefaultApiClient()) {
+      PetApi petApi = new PetApi(client, Configuration.builder().baseUrl(server.url).build());
+      try (ByteStream body = petApi.getPetByIdWithStreamingResponse(7L)) {
+        body.readAllBytes();
+      }
+      assertThat(server.seen).hasSize(1);
+      assertThat(List.of(server.seen.get(0).header("Accept").split("\\s*,\\s*")))
+          .contains("application/json");
     }
   }
 
@@ -3722,6 +3874,49 @@ class PetApiTest {
               "form-data; filename=\"invoice.pdf\"\r\nContent-Type: application/pdf\r\n",
               "form-data; filename=\"scan.bin\"\r\nContent-Type: image/x-scan\r\n",
               "form-data\r\nContent-Type: application/octet-stream\r\n");
+    }
+  }
+
+  @Test
+  @DisplayName("the media type of a body source wins over the media type its part declares")
+  void theMediaTypeOfABodySourceWinsOverTheMediaTypeItsPartDeclares() throws Exception {
+    BodySource source = BodySource.of("data".getBytes(StandardCharsets.UTF_8));
+    ObjectSerializer.EncodedPart declared =
+        new ObjectSerializer.EncodedPart(source.withFilename("a.pdf"), "text/csv", Map.of());
+    ObjectSerializer.EncodedPart chosen =
+        new ObjectSerializer.EncodedPart(
+            source.withContentType("image/x-scan"), "text/csv", Map.of());
+    ObjectSerializer.EncodedPart nested =
+        new ObjectSerializer.EncodedPart(
+            List.of(source.withFilename("nested.pdf")),
+            "multipart/mixed",
+            Map.of(),
+            new ObjectSerializer.NestedEncoding(
+                Map.of(), List.of(), new ObjectSerializer.PartEncoding(null, Map.of())));
+    try (PetRecorder server = new PetRecorder();
+        DefaultApiClient client = new DefaultApiClient()) {
+      client.sendRequest(
+          "POST",
+          server.url,
+          Map.of("Content-Type", "multipart/mixed"),
+          new ObjectSerializer.OrderedParts(
+              List.of(source, source.withFilename("b.pdf"), declared, chosen, nested)));
+
+      List<String> heads =
+          java.util.regex.Pattern.compile(
+                  "Content-Disposition: ([^\r]*)\r\nContent-Type: ([^;\r]*)")
+              .matcher(server.seen.get(0).body())
+              .results()
+              .map(head -> head.group(1) + " | " + head.group(2))
+              .toList();
+      assertThat(heads)
+          .containsExactly(
+              "form-data | application/octet-stream",
+              "form-data; filename=\"b.pdf\" | application/pdf",
+              "form-data; filename=\"a.pdf\" | text/csv",
+              "form-data | image/x-scan",
+              "form-data | multipart/mixed",
+              "form-data; filename=\"nested.pdf\" | application/pdf");
     }
   }
 

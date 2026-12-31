@@ -258,6 +258,8 @@ class AdoptionsApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Adoption
         :raises ApiException: if fails to make API call
+
+        POST /adoptions
         """
         result = await self.create_adoption_with_http_info(
             adoption=adoption,
@@ -416,6 +418,8 @@ class AdoptionsApi(BaseApi):
 
         .. seealso::
             `Find out more about filtering <https://example.com/docs/filtering>`_
+
+        GET /pet/findByStatus
         """
         result = await self.find_pets_by_status_with_http_info(
             options=options,
@@ -635,6 +639,8 @@ class AdoptionsApi(BaseApi):
         :return: AdoptionResult
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        GET /adoptions/{adoptionId}
         """
         result = await self.get_adoption_with_http_info(
             adoption_id,
@@ -833,6 +839,8 @@ class AdoptionsApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
         :raises NotFoundException: on HTTP 404
+
+        PUT /adoptions/{adoptionId}/contract
         """
         result = await self.upload_adoption_contract_with_http_info(
             adoption_id,

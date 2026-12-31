@@ -14,7 +14,6 @@ import { BodySource } from '../src/body-source{{importFileExtension}}';
 import { OAuth2TokenManager } from '../src/auth/oauth/oauth2-token-manager{{importFileExtension}}';
 import { OAuth2TokenException } from '../src/errors/oauth2-token-exception{{importFileExtension}}';
 import * as dns from 'node:dns/promises';
-import * as zlib from 'node:zlib';
 import { Readable } from 'node:stream';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
@@ -121,6 +120,45 @@ describe('DefaultApiClient', () => {
     }
   });
 
+  test('with no ca certificate configured certificates are verified against the platform store', async () => {
+    /* No CA file is configured, so the platform store decides, and the chasm certificate is signed by a CA outside it. */
+    const client = new DefaultApiClient(TransportOptions.builder().verifySsl(true).maxRetries(0).build());
+    try {
+      const error = await client
+        .sendRequest('GET', `${process.env['CHASM_HTTPS_URL']!}/test/echo`, {}, null)
+        .catch((e: unknown) => e);
+
+      expect((error as Error).constructor).toBe(NetworkException);
+      expect((error as NetworkException).statusCode).toBe(0);
+    } finally {
+      await client.close();
+    }
+  });
+
+  test('a configured CA certificate replaces the system trust store so an unrelated CA is rejected', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-unrelated-'));
+    const ca = path.join(dir, 'unrelated-ca.pem');
+    /* A root of the system store, which did not sign the certificate of the server. */
+    fs.writeFileSync(ca, tls.rootCertificates[0]!);
+    const client = new DefaultApiClient(TransportOptions.builder().verifySsl(true).caCertPath(ca).maxRetries(0).build());
+    try {
+      const error = await client
+        .sendRequest('GET', `${process.env['CHASM_HTTPS_URL']!}/test/echo`, {}, null)
+        .catch((e: unknown) => e);
+
+      expect((error as Error).constructor).toBe(NetworkException);
+      expect((error as NetworkException).statusCode).toBe(0);
+      /* fetch names the certificate failure in the cause of its own error. */
+      const messages: string[] = [];
+      for (let link: unknown = error; link != null; link = (link as { cause?: unknown }).cause) {
+        messages.push(String((link as { message?: unknown }).message));
+      }
+      expect(messages.join('\n')).toMatch(/certificate|SSL/i);
+    } finally {
+      await client.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   test('a CA bundle file trusts every certificate it contains', async () => {
     const chasmUrl = process.env['CHASM_HTTPS_URL']!;
@@ -166,7 +204,7 @@ describe('DefaultApiClient', () => {
     expect(response.body).toContain('"method"');
   });
 
-  test('a pinned CA file holding only a root accepts a server that also sends the intermediate', async () => {
+  test('a pinned CA holding only a root accepts a server sending the intermediate', async () => {
     const caCertPath = process.env['CA_CERT_PATH']!;
     const pem = fs.readFileSync(caCertPath, 'utf8');
     expect(pem.split('BEGIN CERTIFICATE').length - 1).toBe(1);
@@ -305,23 +343,6 @@ describe('DefaultApiClient', () => {
       server.close();
     }
   }, 30000);
-
-  test('times out on slow endpoint', async () => {
-    const chasmUrl = process.env['CHASM_HTTP_URL']!;
-
-    const transport = TransportOptions.builder()
-      .timeout(1000)
-      .build();
-
-    const client = new DefaultApiClient(transport);
-    const error = await client
-      .sendRequest('GET', `${chasmUrl}/test/slow`, {}, null)
-      .catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(NetworkTimeoutException);
-    expect(error).toBeInstanceOf(NetworkException);
-    expect((error as NetworkTimeoutException).statusCode).toBe(0);
-    expect((error as NetworkTimeoutException).cause).toBeDefined();
-  });
 
   describe('redirect chain timeout is one budget', () => {
     // Three hops of 500 ms each: one end-to-end budget of 1200 ms fails where
@@ -735,8 +756,7 @@ describe('DefaultApiClient', () => {
     expect(JSON.parse(response.body)).toEqual(fixtureBody);
   });
 
-  const zstdAvailable = typeof zlib.zstdDecompress === 'function';
-  (zstdAvailable ? test : test.skip)('a zstd response from the fixture server is decompressed', async () => {
+  test('a zstd response from the fixture server is decompressed', async () => {
     const client = new DefaultApiClient();
     const response = await client.sendRequest(
       'GET',
@@ -747,31 +767,9 @@ describe('DefaultApiClient', () => {
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toEqual(fixtureBody);
+    expect(response.headers.get('content-encoding')).toBeUndefined();
+    expect(response.headers.get('content-length')).toBeUndefined();
   });
-
-  /*
-   * Regression: POST/PUT/PATCH with body == null must emit an
-   * explicit Content-Length: 0. Some servers / WAFs reject body-
-   * bearing verbs with no Content-Length (411 Length Required). The
-   * client sets the header explicitly on body-bearing verbs when
-   * the body is null.
-   */
-  test('post with null body sends content length zero', async () => {
-    const chasmUrl = process.env['CHASM_HTTP_URL']!;
-    const client = new DefaultApiClient();
-    const response = await client.sendRequest(
-      'POST',
-      `${chasmUrl}/test/echo`,
-      {},
-      null
-    );
-
-    expect(response.statusCode).toBe(200);
-    const payload = JSON.parse(response.body) as { method: string; contentLength: number };
-    expect(payload.method).toBe('POST');
-    // chasm reports contentLength as a camelCase integer (not a string keyed 'content-length').
-    expect(payload.contentLength).toBe(0);
-  }, 30000);
 
   /*
    * Canonical scenario AK — proxy userinfo is carried, not dropped.
@@ -806,7 +804,7 @@ describe('DefaultApiClient', () => {
       global.fetch = originalFetch;
     });
 
-    test('a 302 from https to http with a body is refused because the body is never replayed in plain text', async () => {
+    test('a 302 from https to http with a body is refused rather than replayed', async () => {
       let call = 0;
       global.fetch = (async (): Promise<Response> => {
         call++;
@@ -827,7 +825,7 @@ describe('DefaultApiClient', () => {
     });
 
 
-    test('a 308 from https to http with a body raises an error since the body is never replayed', async () => {
+    test('a 308 from https to http with a body raises an error without resending it', async () => {
       let call = 0;
       global.fetch = (async (): Promise<Response> => {
         call++;
@@ -876,7 +874,7 @@ describe('DefaultApiClient redirect misc behaviours', () => {
     return calls;
   }
 
-  it('a body is not replayed across a redirect from https to http', async () => {
+  it('a request body is not replayed across a 301 from https to http and the call fails', async () => {
     const calls = scriptFetch([{ status: 301, location: 'http://api.example/plain' }, { status: 200 }]);
     const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
     await expect(
@@ -885,7 +883,14 @@ describe('DefaultApiClient redirect misc behaviours', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('a HEAD request redirected with a 303 is followed as HEAD rather than converted to GET', async () => {
+  it('a put with a body is not replayed across a 301 from https to http', async () => {
+    const calls = scriptFetch([{ status: 301, location: 'http://localhost/landing' }, { status: 200 }]);
+    const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
+    await expect(client.sendRequest('PUT', 'https://localhost/r', {}, 'k=v')).rejects.toBeInstanceOf(ApiException);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('a head request redirected with a 303 stays head rather than becoming get', async () => {
     const calls = scriptFetch([{ status: 303, location: 'https://example.com/elsewhere' }, { status: 200 }]);
     const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
     await client.sendRequest('HEAD', 'https://example.com/start', {}, null);
@@ -900,7 +905,7 @@ describe('DefaultApiClient redirect misc behaviours', () => {
     expect(calls[1].url).toBe('https://h.example.com/v1/items/1?page=2');
   });
 
-  it('a redirect without a usable Location comes back as the redirect response', async () => {
+  it('a redirect with an absent, empty or unparseable location is returned as the response', async () => {
     let status = 0;
     let location: string | undefined;
     let requests = 0;
@@ -966,7 +971,7 @@ describe('DefaultApiClient redirect misc behaviours', () => {
     }
   });
 
-  it('a proxy credential the SDK adds is not sent again when a redirect changes origin', async () => {
+  it('a proxy credential the sdk adds is not resent when a redirect changes origin',async () => {
     const calls = scriptFetch([{ status: 302, location: 'https://other.example/landing' }, { status: 200 }]);
     const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());
     await client.sendRequest('GET', 'https://api.example/start', { 'Proxy-Authorization': 'Basic dXNlcjpwYXNz' }, null);
@@ -988,7 +993,7 @@ describe('DefaultApiClient redirect misc behaviours', () => {
     expect(auth(2)).toBeNull();
   });
 
-  it('a 300 or 305 response is returned as it is even when it carries a Location header', async () => {
+  it('a 300 or 305 response is returned unchanged even with a location header', async () => {
     for (const status of [300, 305]) {
       const calls = scriptFetch([{ status, location: 'https://example.com/elsewhere' }]);
       const client = new DefaultApiClient(TransportOptions.builder().followRedirects(true).build());

@@ -118,10 +118,11 @@ void main() {
     });
 
 
-    test('the error handling example in the skills guide passes real arguments', () {
+    test('the error handling example passes real arguments', () {
       final skills = skillsGuide();
 {{#dartFirstCalls}}
       expect(skills, contains('await client.{{property}}.{{operationId}}({{#names}}{{separator}}{{name}}{{/names}});'));
+      expect(skills, contains('on NotFoundException catch (e) {'));
 {{/dartFirstCalls}}
     });
 
@@ -149,13 +150,6 @@ void main() {
 {{/dartFirstCalls}}
     });
 
-    test('the generated usage notes show error handling with real arguments', () {
-      final skills = skillsGuide();
-{{#dartFirstCalls}}
-      expect(skills, contains('on NotFoundException catch (e) {'));
-      expect(skills, contains('{{operationId}}OrReport({{clientClassName}} client'));
-{{/dartFirstCalls}}
-    });
   });
   group('pubspec manifest', () {
     test('declares a non empty description', () {
@@ -173,7 +167,7 @@ void main() {
           reason: 'description must not be empty');
     });
 
-    test('the description is written as a quoted scalar in the package metadata', () {
+    test('the package description keeps the quotes ampersands and hash marks of the document', () {
       final contents =
           {{builtin.File}}('${Directory.current.path}/pubspec.yaml').readAsStringSync();
       final match =
@@ -297,36 +291,43 @@ void main() {
 {{#dartHomepageUrl}}
         'homepage: "{{{.}}}"': '- Homepage: <{{{.}}}>',
 {{/dartHomepageUrl}}
+{{#dartIssueTrackerUrl}}
+        'issue_tracker: "{{{.}}}"': '- Issues: <{{{.}}}>',
+{{/dartIssueTrackerUrl}}
+{{#dartDocumentationUrl}}
+        'documentation: "{{{.}}}"': '- Documentation: <{{{.}}}>',
+{{/dartDocumentationUrl}}
       };
       links.forEach((declared, listed) {
         expect(pubspec, contains(declared));
         expect(readme, contains(listed));
       });
     });
-{{#dartIssueTrackerUrl}}
-    test('the project and issue tracker links are declared in the package metadata and the readme', () {
+
+{{#dartReadmeInfoContactName}}
+    /* pub has no author field in a pubspec, so the README names the contact in its place. */
+    test('the manifest names the contact of the specification as its author', () {
       final root = Directory.current.path;
       expect({{builtin.File}}('$root/pubspec.yaml').readAsStringSync(),
-          contains('issue_tracker: "{{{.}}}"'));
+          isNot(contains(RegExp(r'^authors?:', multiLine: true))));
       expect({{builtin.File}}('$root/README.md').readAsStringSync(),
-          contains('- Issues: <{{{.}}}>'));
+          contains(RegExp(r'^- \*\*Contact:\*\* \S', multiLine: true)));
     });
-{{/dartIssueTrackerUrl}}
-{{#dartDocumentationUrl}}
-    test('the documentation link is declared in the package metadata and the readme', () {
-      final root = Directory.current.path;
-      expect({{builtin.File}}('$root/pubspec.yaml').readAsStringSync(),
-          contains('documentation: "{{{.}}}"'));
-      expect({{builtin.File}}('$root/README.md').readAsStringSync(),
-          contains('- Documentation: <{{{.}}}>'));
-    });
-{{/dartDocumentationUrl}}
+{{/dartReadmeInfoContactName}}
 {{#dartAuthors}}
     test('the readme names the authors', () {
       expect({{builtin.File}}('${Directory.current.path}/README.md').readAsStringSync(),
           contains('Authors: {{{.}}}'));
     });
 {{/dartAuthors}}
+    test('the readme lists xml bodies link objects and mutual tls as not supported', () {
+      final readme = {{builtin.File}}('${Directory.current.path}/README.md').readAsStringSync();
+      final section = readme.substring(readme.indexOf('\n## Not supported\n') + 1);
+      for (final heading in ['### XML bodies', '### Link Objects', '### Mutual TLS']) {
+        expect(section, contains(heading));
+      }
+    });
+
     test('the README names the environment variable of every credential', () {
       final readme = {{builtin.File}}('${Directory.current.path}/README.md').readAsStringSync();
       for (final name in [
@@ -346,7 +347,7 @@ void main() {
         expect(readme, contains(name));
       }
     });
-    test('the readme documents the behaviours that most surprise callers', () {
+    test('the readme has sections for optional and nullable, unknown enum values, response headers and streaming', () {
       final readme =
           {{builtin.File}}('${Directory.current.path}/README.md').readAsStringSync();
       for (final heading in [
@@ -420,10 +421,21 @@ void main() {
       }
     });
 
-    test('the skills guide copies a model with copyWith', () {
+    test('the skills models sample builds or copies a valid model', () {
       final skills =
           {{builtin.File}}('${Directory.current.path}/SKILLS.md').readAsStringSync();
       expect(skills, contains('.copyWith('));
+    });
+
+    test('the skills guide says how to cancel a call', () {
+      final skills =
+          {{builtin.File}}('${Directory.current.path}/SKILLS.md').readAsStringSync();
+      final start = skills.indexOf('### Cancellation');
+      expect(start, greaterThanOrEqualTo(0));
+      final end = skills.indexOf('\n### ', start + 1);
+      final section = skills.substring(start, end < 0 ? skills.length : end);
+      expect(section, contains('cancel()'));
+      expect(section, contains('CancelledException'));
     });
 
     test('the skills configuration has the shared subsections in the shared order', () {
@@ -553,7 +565,7 @@ void main() {
       expect(makefile, matches(RegExp(r'^\tdart test --coverage', multiLine: true)));
     });
 
-    test('the hand written spec directory is compiled, run and linted by the project\'s own build', () {
+    test('the projects own build compiles runs and lints the hand written spec directory', () {
       final root = Directory.current.path;
       expect(Directory('$root/test/spec').existsSync(), isTrue);
       // `dart test` runs every file under test/ and `dart analyze` checks it
@@ -564,6 +576,18 @@ void main() {
       final makefile = {{builtin.File}}('$root/Makefile').readAsStringSync();
       expect(makefile, matches(RegExp(r'^\tdart test ', multiLine: true)));
       expect(makefile, matches(RegExp(r'^\tdart analyze ', multiLine: true)));
+    });
+
+    test('the makefile test target also runs the hand written spec directory', () {
+      final root = Directory.current.path;
+      final makefile = {{builtin.File}}('$root/Makefile').readAsStringSync();
+      final marker = '\ntest:\n';
+      final afterTest = makefile.contains(marker)
+          ? makefile.substring(makefile.indexOf(marker) + marker.length)
+          : '';
+      final testRecipe = afterTest.split('\n\n').first;
+      expect(testRecipe, contains('dart test'), reason: 'the test target must run dart test, got: $testRecipe');
+      expect(Directory('$root/test/spec').existsSync(), isTrue);
     });
   });
 
@@ -597,6 +621,32 @@ void main() {
       const metadata = Metadata(additionalProperties: {'k': 'v'});
       expect(metadata.additionalProperties, equals({'k': 'v'}));
       expect(metadata.additionalProperties['k'], equals('v'));
+    });
+
+    test('additional properties are written through the builder and the built object has no setter', () {
+      // A Dart model has no builder: its constructor and copyWith take the entries.
+      const built = Metadata(additionalProperties: {'a': '1'});
+      expect(built.additionalProperties, equals({'a': '1'}));
+      expect(built.copyWith(additionalProperties: {'b': '2'}).additionalProperties, equals({'b': '2'}));
+
+      expect(() => (built as dynamic).additionalProperties = {'c': '3'}, throwsNoSuchMethodError);
+      built.additionalProperties['c'] = '3';
+      expect(built.additionalProperties, equals({'a': '1'}));
+    });
+
+    test('additional properties are added bulk added removed and replaced in a new model', () {
+      const original = Metadata(additionalProperties: {'a': '1'});
+      final added = original.copyWith(
+          additionalProperties: {...original.additionalProperties, 'b': '2', 'c': '3'});
+      expect(added.additionalProperties, equals({'a': '1', 'b': '2', 'c': '3'}));
+
+      final removed = added.copyWith(
+          additionalProperties: Map.of(added.additionalProperties)..remove('a'));
+      expect(removed.additionalProperties, equals({'b': '2', 'c': '3'}));
+
+      final replaced = removed.copyWith(additionalProperties: {'c': '4'});
+      expect(replaced.additionalProperties, equals({'c': '4'}));
+      expect(original.additionalProperties, equals({'a': '1'}));
     });
 
     test('an additional property named like an unset declared property is not written', () {
@@ -1044,6 +1094,18 @@ void main() {
       expect(makefile, contains('\naudit:'));
     });
 
+    test('the dependency audit section of the readme agrees with the makefile', () {
+      final makefile = {{builtin.File}}('${Directory.current.path}/Makefile').readAsStringSync();
+      final readme = {{builtin.File}}('${Directory.current.path}/README.md').readAsStringSync();
+      final start = readme.indexOf('\n### Dependency audit\n');
+      expect(start, greaterThanOrEqualTo(0));
+      final end = readme.indexOf('\n### ', start + 4);
+      final section = end < 0 ? readme.substring(start) : readme.substring(start, end);
+      expect(makefile, contains('\naudit:'));
+      expect(makefile, contains('dart pub outdated'));
+      expect(section, contains('dart pub outdated'));
+    });
+
     test('the generated model sources are found on disk for documentation checks', () {
       final source = {{builtin.File}}('${Directory.current.path}/lib/src/models/account.dart');
       expect(source.existsSync(), isTrue);
@@ -1107,10 +1169,12 @@ void main() {
 
     test('the readme and the skills guide name the credential of each security scheme', () {
       expect(readmeText(), contains('### Credentials per security scheme'));
+      expect(readmeText(), contains('### Closing the client'));
+      expect(readmeText(), contains('### Cookie parameters'));
       expect(skillsText(), contains('### Credentials per security scheme'));
     });
 
-    test('the skill documents the credential of each security scheme', () {
+    test('the skills guide documents the credential of each security scheme', () {
       final skills = skillsText();
       expect(skills, contains('### Credentials per security scheme'));
       expect(skills, contains('### Cookie parameters'));

@@ -127,8 +127,8 @@ class ApiResultTest {
     }
 
     @Test
-    @DisplayName("the response headers list their names lower cased in the order they arrived")
-    fun theResponseHeadersListTheirNamesLowerCasedInTheOrderTheyArrived() {
+    @DisplayName("the response headers list their names in lower case")
+    fun theResponseHeadersListTheirNamesInLowerCase() {
         val headers = ResponseHeaders.of(linkedMapOf("Content-Type" to listOf("text/plain"), "X-Trace" to listOf("abc")))
         assertEquals(listOf("content-type", "x-trace"), headers.names().toList())
     }

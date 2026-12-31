@@ -27,29 +27,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
       assert ServerConfiguration.url(config) == "https://prod.api.example.com/v2"
     end
 
-    test "a templated server url resolves from the default of each variable when no overrides are given" do
-      server = %PetstoreClient.ServerConfiguration{
-        url_template: "https://{env}.example.com/api/{version}",
-        variables: %{
-          "env" => %PetstoreClient.ServerVariable{
-            default_value: "api",
-            enum_values: ["api", "staging"]
-          },
-          "version" => %PetstoreClient.ServerVariable{
-            default_value: "v3",
-            enum_values: ["v2", "v3"]
-          }
-        }
-      }
-
-      assert PetstoreClient.ServerConfiguration.url(server) == "https://api.example.com/api/v3"
-
-      # Every variable has a default, because one without it cannot be built.
-      assert_raise ArgumentError, fn ->
-        struct!(PetstoreClient.ServerVariable, description: "missing default")
-      end
-    end
-
     test "a null set of server variable overrides is refused when the URL is built" do
       server = %PetstoreClient.ServerConfiguration{
         url_template: "https://{env}.example.com",
@@ -201,7 +178,7 @@ defmodule PetstoreClient.ServerConfigurationTest do
                "https://anything-goes.api.example.com"
     end
 
-    test "when no override is supplied for a variable its default value is used in the URL" do
+    test "a server variable without an override uses its default value in the url" do
       config = %ServerConfiguration{
         url_template: "https://{env}.api.example.com",
         variables: %{
@@ -210,6 +187,19 @@ defmodule PetstoreClient.ServerConfigurationTest do
       }
 
       assert ServerConfiguration.url(config) == "https://staging.api.example.com"
+
+      two = %ServerConfiguration{
+        url_template: "https://{region}.example.com/{basePath}",
+        variables: %{
+          "region" => %ServerVariable{default_value: "eu-west"},
+          "basePath" => %ServerVariable{default_value: "v7"}
+        }
+      }
+
+      assert ServerConfiguration.url(two) == "https://eu-west.example.com/v7"
+
+      assert PetstoreClient.Configuration.from_server(two).base_url ==
+               "https://eu-west.example.com/v7"
     end
 
     test "a partial override keeps the other variables defaults" do
@@ -280,6 +270,10 @@ defmodule PetstoreClient.ServerConfigurationTest do
       servers = PetstoreClient.Servers.all()
 
       assert Enum.all?(servers, &match?(%ServerConfiguration{}, &1))
+      assert [_first | _rest] = servers
+
+      # A caller only ever changes its own copy of the list.
+      assert List.delete_at(servers, 0) != servers
       assert PetstoreClient.Servers.all() == servers
     end
   end
@@ -313,32 +307,6 @@ defmodule PetstoreClient.ServerConfigurationTest do
       config = %ServerConfiguration{url_template: "https://api.example.com/v1"}
 
       assert ServerConfiguration.url(config) == "https://api.example.com/v1"
-    end
-  end
-
-  test "a variable default value drives the substituted server url" do
-    config = %ServerConfiguration{
-      url_template: "https://{region}.example.com/{basePath}",
-      variables: %{
-        "region" => %ServerVariable{default_value: "eu-west"},
-        "basePath" => %ServerVariable{default_value: "v7"}
-      }
-    }
-
-    assert ServerConfiguration.url(config) == "https://eu-west.example.com/v7"
-
-    assert PetstoreClient.Configuration.from_server(config).base_url ==
-             "https://eu-west.example.com/v7"
-  end
-
-  describe "generated server list" do
-    test "the generated server list cannot be changed after creation" do
-      servers = PetstoreClient.Servers.all()
-      assert [_first | _rest] = servers
-
-      # A caller only ever changes its own copy of the list.
-      assert List.delete_at(servers, 0) != servers
-      assert PetstoreClient.Servers.all() == servers
     end
   end
 end

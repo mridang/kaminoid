@@ -14,17 +14,17 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
   end
 
   describe "ApiKeyAuthenticator" do
-    test "a credential given as a secret is sent as its plain value and never printed" do
+    test "a credential given as a secret is sent plain and never printed" do
       auth =
         ApiKeyAuthenticator.new(
           "https://api.example.com",
           "X-Api-Key",
-          PetstoreClient.SecretString.new("abc123"),
+          PetstoreClient.SecretString.new("secret-key"),
           :header
         )
 
-      assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "abc123"
-      refute inspect(auth) =~ "abc123"
+      assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "secret-key"
+      refute inspect(auth) =~ "secret-key"
     end
 
     test "a valid header api key is sent in the request headers" do
@@ -78,15 +78,9 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
         ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", "abc123", :header)
 
       assert ApiKeyAuthenticator.auth_headers(explicit)["X-Api-Key"] == "abc123"
-    end
 
-    test "the environment variable is read once at construction" do
-      name = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY"
-      System.put_env(name, "from-env")
-
-      auth = ApiKeyAuthenticator.new("https://api.example.com", "X-Api-Key", nil, :header)
+      # The variable is read once, so a later change does not reach the key.
       System.put_env(name, "changed")
-
       assert ApiKeyAuthenticator.auth_headers(auth)["X-Api-Key"] == "from-env"
     end
 
@@ -220,17 +214,14 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       end
     end
 
-    test "generated scheme wrappers emit their key at their declared location only" do
-      auth = PetstoreClient.Auth.ApiKeyQueryAuthenticator.new("https://api.example.com", "k1")
-
-      assert ApiKeyAuthenticator.query_params(auth) == %{"api_key" => "k1"}
-      assert ApiKeyAuthenticator.auth_headers(auth) == %{}
-      assert ApiKeyAuthenticator.cookie_params(auth) == %{}
-    end
-
     # The authenticators generated for the spec's API key schemes fix the key
     # name and the location the spec declares.
     test "generated scheme wrappers emit their key at their spec location" do
+      auth = PetstoreClient.Auth.ApiKeyQueryAuthenticator.new("https://api.example.com", "k1")
+      assert ApiKeyAuthenticator.query_params(auth) == %{"api_key" => "k1"}
+      assert ApiKeyAuthenticator.auth_headers(auth) == %{}
+      assert ApiKeyAuthenticator.cookie_params(auth) == %{}
+
       header =
         PetstoreClient.Auth.ApiKeyHeaderAuthenticator.new("https://api.example.com", "abc123")
 
@@ -444,6 +435,16 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
       end
     end
 
+    test "a credential made only of control or whitespace characters is reported as empty" do
+      for {location, name} <- [header: "X-Api-Key", query: "api_key", cookie: "SESSION_ID"] do
+        for value <- ["", "   ", " \t\n\v\f\r"] do
+          assert_raise ArgumentError, ~r/API key value for '#{name}' must not be empty/, fn ->
+            ApiKeyAuthenticator.new("https://api.example.com", name, value, location)
+          end
+        end
+      end
+    end
+
     test "a header value with a control or non ASCII character is rejected with an error" do
       for bad <- ["abc\x00def", "abc\rdef", "abcé"] do
         assert_raise ArgumentError, fn ->
@@ -492,7 +493,7 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticatorTest do
     end
   end
 
-  test "an explicit API key wins over the environment variable and a key provider can supply the key" do
+  test "an explicit API key wins over the environment and a provider supplies the key" do
     System.put_env("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY", "from-environment")
 
     explicit =

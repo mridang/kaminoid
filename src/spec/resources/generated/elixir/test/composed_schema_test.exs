@@ -84,7 +84,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
                "Failed to deserialize JSON: Missing discriminator property 'foodType' in PetFood"
     end
 
-    test "an array body where an object model is expected raises a serialization error" do
+    test "an array body where a discriminated union is expected raises a serialization error" do
       err =
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.deserialize("[1,2]", "PetFood")
@@ -194,6 +194,18 @@ defmodule PetstoreClient.ComposedSchemaTest do
       refute first == other
     end
 
+    test "a composed wrapper cannot be reassigned and equal wrappers hash equally" do
+      json = ~s({"foodType":"dry","weightKg":2.5})
+      food = PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
+      again = PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
+
+      assert %PetstoreClient.Models.DryFood{} = food
+      changed = %{food | weight_kg: 3.0}
+      assert food.weight_kg == 2.5
+      assert changed.weight_kg == 3.0
+      assert MapSet.size(MapSet.new([food, again])) == 1
+    end
+
     test "a subtype whose discriminator key is absent is filled with the mapping default" do
       result = PetstoreClient.ObjectSerializer.deserialize(~s({"weightKg":2.5}), "DryFood")
 
@@ -261,7 +273,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert built == PetstoreClient.ObjectSerializer.deserialize(json, "PetFood")
     end
 
-    test "a union wrapper serializes to the bare variant payload and reading it back restores the value" do
+    test "a union wrapper serializes to its bare variant payload and reads back the value" do
       dry = %PetstoreClient.Models.DryFood{weight_kg: 2.5, food_type: "dry"}
       wrapped = PetstoreClient.Models.PetFood.from_dry_food(dry)
       json = PetstoreClient.ObjectSerializer.serialize(wrapped)
@@ -282,12 +294,18 @@ defmodule PetstoreClient.ComposedSchemaTest do
       end
     end
 
-    test "a one Of wrappers typed accessor returns the held variant and nothing for the other" do
+    test "a one of wrappers typed accessor returns the held variant and nothing for the other" do
       dry = %PetstoreClient.Models.DryFood{weight_kg: 2.5, food_type: "dry"}
       wrapped = PetstoreClient.Models.PetFood.from_dry_food(dry)
 
       assert PetstoreClient.Models.PetFood.as_dry_food(wrapped) == dry
       assert PetstoreClient.Models.PetFood.as_wet_food(wrapped) == nil
+
+      wet = %PetstoreClient.Models.WetFood{volume_ml: 400, food_type: "wet"}
+      wrapped_wet = PetstoreClient.Models.PetFood.from_wet_food(wet)
+
+      assert PetstoreClient.Models.PetFood.as_wet_food(wrapped_wet) == wet
+      assert PetstoreClient.Models.PetFood.as_dry_food(wrapped_wet) == nil
     end
 
     test "a subtype payload without its discriminator decodes as the variant its mapping names" do
@@ -318,6 +336,17 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert PetstoreClient.Models.PetFood.from_dry_food(dry) === dry
     end
 
+    test "building a union wrapper from a value never validates the value" do
+      food =
+        PetstoreClient.Models.PetFood.from_dry_food(%PetstoreClient.Models.DryFood{
+          food_type: "dry",
+          weight_kg: -1
+        })
+
+      assert PetstoreClient.Models.PetFood.dry_food?(food)
+      assert PetstoreClient.Models.PetFood.as_dry_food(food).weight_kg == -1
+    end
+
     test "a union body that cannot be decoded raises the serialization error such as a bad discriminator" do
       # A non-string discriminator, a discriminator key that differs in case
       # (so it is missing), and a null discriminator each fail to decode.
@@ -332,15 +361,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
       end
     end
 
-    test "a union wrappers typed accessor returns the variant it holds and nothing for the others" do
-      wet = %PetstoreClient.Models.WetFood{volume_ml: 400, food_type: "wet"}
-      wrapped = PetstoreClient.Models.PetFood.from_wet_food(wet)
-
-      assert PetstoreClient.Models.PetFood.as_wet_food(wrapped) == wet
-      assert PetstoreClient.Models.PetFood.as_dry_food(wrapped) == nil
-    end
-
-    test "a union wrapper built with no variant holds no instance so every is accessor is false" do
+    test "a union wrapper built with no variant answers false for every variant check" do
       refute PetstoreClient.Models.PetFood.dry_food?(nil)
       refute PetstoreClient.Models.PetFood.wet_food?(nil)
       assert PetstoreClient.Models.PetFood.as_dry_food(nil) == nil
@@ -496,7 +517,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert serialized == json
     end
 
-    test "a union that holds no instance is refused when it is serialized with an error naming the union" do
+    test "a union with no instance is refused when serialized with an error naming it" do
       error =
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.serialize(%PetstoreClient.AnyOfComposite{})
@@ -574,7 +595,7 @@ defmodule PetstoreClient.ComposedSchemaTest do
       end
     end
 
-    test "a base64 string or an empty array is refused by a union with no byte variant" do
+    test "a union without a byte variant refuses base64 text and an empty array" do
       for json <- [~s("YWJj"), "[]"], union <- ["SlotChoice", "PetTreatment"] do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.deserialize(json, union)
@@ -585,6 +606,12 @@ defmodule PetstoreClient.ComposedSchemaTest do
     test "decoding a union value that matches none of its candidates raises a serialization error" do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(~s({"unexpected":"shape"}), "PetTreatment")
+      end
+
+      json = ~s({"unrelatedKey":"value","anotherUnknown":123})
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(json, "PetTreatment")
       end
     end
 
@@ -597,9 +624,26 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(json, "PetTreatment")
       end
+
+      candidates = [fn _ -> raise "no match" end]
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.resolve_any_of(%{}, candidates)
+      end
+
+      assert PetstoreClient.ObjectSerializer.match_any_of(%{}, candidates) == :no_match
     end
 
-    test "a payload that breaks a variants schema is not accepted as that variant and fails" do
+    test "an anyOf value decoded from data that matches two variants equals the value a factory builds from it" do
+      decoded = PetstoreClient.ObjectSerializer.deserialize("45", "DossierSeconds")
+      built = PetstoreClient.Models.DossierSeconds.build(45)
+
+      assert length(PetstoreClient.Models.DossierSeconds.matched_instances(decoded)) == 2
+      assert decoded == built
+      assert :erlang.phash2(decoded) == :erlang.phash2(built)
+    end
+
+    test "a payload breaking a variant schema is refused as that variant" do
       for json <- [
             ~s({"foodType":3,"weightKg":2.5}),
             ~s({"FoodType":"dry","weightKg":2.5}),
@@ -933,7 +977,17 @@ defmodule PetstoreClient.ComposedSchemaTest do
              ~s({"drugName":"Amoxicillin","dosage":"5mg","notes":"second","procedureName":"Spay","durationMinutes":45})
   end
 
-  test "a union prints the value it holds rather than its type name" do
+  test "the accessor of a value type variant not held is empty rather than zero" do
+    text = PetstoreClient.Models.ReadingLevel.build("high")
+    number = PetstoreClient.Models.ReadingLevel.build(0)
+
+    assert PetstoreClient.Models.ReadingLevel.actual_instance(text) == "high"
+    assert PetstoreClient.Models.ReadingLevel.matched_instances(text) == ["high"]
+    assert PetstoreClient.Models.ReadingLevel.matched_instances(number) == [0]
+    assert PetstoreClient.Models.ReadingLevel.matched_instances(nil) == []
+  end
+
+  test "a union prints the value it holds" do
     medication = %PetstoreClient.Models.Medication{drug_name: "Ibuprofen-7", dosage: "2mg"}
     union = PetstoreClient.Models.PetTreatment.from_medication(medication)
 

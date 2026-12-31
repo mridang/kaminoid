@@ -61,6 +61,19 @@ fn rejects_username_with_colon_at_construction() {
 }
 
 #[test]
+fn malformed_basic_credentials_are_rejected_when_the_authenticator_is_built() {
+    let colon = "Basic auth username must not contain ':' (RFC 7617 §2)";
+    let control = "Basic auth password must not contain CR, LF, or NUL characters";
+    let user_control = "Basic auth username must not contain CR, LF, or NUL characters";
+    assert_rejected_at_construction("ali:ce", "s3cret", colon);
+    assert_rejected_at_construction("bad:user", "pw", colon);
+    assert_rejected_at_construction("alice", "line\nbreak", control);
+    assert_rejected_at_construction("alice\0", "s3cret", user_control);
+    assert_rejected_at_construction("user", "pass\0word", control);
+    assert_rejected_at_construction("user", "pass\r\nX: y", control);
+}
+
+#[test]
 fn the_string_form_of_a_basic_authenticator_never_contains_the_password() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
     let text = format!("{:?}", auth);
@@ -169,6 +182,16 @@ async fn generated_scheme_wrapper_emits_a_basic_header_and_masks_the_password() 
     ));
 }
 
+#[tokio::test]
+async fn a_credential_given_as_a_secret_is_sent_plain_and_never_printed() {
+    use {{packageName}}::SecretString;
+
+    let auth = BasicAuthenticator::new("https://api.example.com", "alice", SecretString::new("s3cret")).unwrap();
+    let headers = auth.auth_headers().await;
+    assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Basic YWxpY2U6czNjcmV0"));
+    assert!(!format!("{:?}", auth).contains("s3cret"));
+}
+
 #[test]
 fn a_credential_refused_at_construction_names_whether_the_username_or_password_is_wrong() {
     let err = BasicAuthenticator::new("https://example.com", "bad:user", "secret")
@@ -248,7 +271,7 @@ fn the_md5_answer_to_the_rfc_7616_example_challenge_has_the_expected_response_an
 /// The SHA-256 answer to the RFC 7616 example has the published response, and
 /// the -sess variants hash the first value again with the nonce and the cnonce.
 #[test]
-fn the_sha_256_digest_answer_to_the_rfc_7616_example_challenge_has_the_expected_response() {
+fn the_sha256_digest_matches_the_published_known_answers() {
     for (algorithm, response) in [
         ("SHA-256", "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1"),
         ("MD5-sess", "e783283f46242139c486a698fec7211d"),
@@ -266,6 +289,27 @@ fn the_sha_256_digest_answer_to_the_rfc_7616_example_challenge_has_the_expected_
             got,
             "{}",
             algorithm
+        );
+    }
+}
+
+#[test]
+fn the_sha_256_digest_answer_to_the_rfc_7616_example_challenge_has_the_expected_response() {
+    for (algorithm, response) in [
+        ("SHA-256", "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1"),
+        ("SHA-256-sess", "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7"),
+        ("MD5-sess", "e783283f46242139c486a698fec7211d"),
+    ] {
+        let got = digest_answer(&format!(
+            "Digest realm=\"http-auth@example.org\", qop=\"auth, auth-int\", algorithm={}, nonce=\"{}\", opaque=\"{}\"",
+            algorithm, DIGEST_NONCE, DIGEST_OPAQUE
+        ));
+        assert_eq!(
+            format!(
+                "Digest username=\"Mufasa\", realm=\"http-auth@example.org\", nonce=\"{}\", uri=\"/dir/index.html\", algorithm={}, response=\"{}\", qop=auth, nc=00000001, cnonce=\"{}\", opaque=\"{}\"",
+                DIGEST_NONCE, algorithm, response, DIGEST_CNONCE, DIGEST_OPAQUE
+            ),
+            got
         );
     }
 }

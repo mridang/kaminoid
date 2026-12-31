@@ -26,6 +26,12 @@ describe("SecretString", () => {
     expect(new SecretString("hunter2").expose()).toBe("hunter2");
   });
 
+  it("a copy of a secret keeps its value", () => {
+    const secret = new SecretString("hunter2");
+    const copy = secret;
+    expect(copy.expose()).toBe("hunter2");
+  });
+
   it("a secret is built from a plain string and equality compares the values", () => {
     const secret = new SecretString("abc");
     expect(secret.expose()).toBe("abc");
@@ -36,7 +42,15 @@ describe("SecretString", () => {
     expect(secret.equals(null)).toBe(false);
   });
 
-  it("a json string is read as a secret and written back as the plain string", () => {
+  it("two secrets with the same value are equal", () => {
+    const first = new SecretString("same value");
+    const second = new SecretString("same value");
+    expect(first.equals(second)).toBe(true);
+    expect(second.equals(first)).toBe(true);
+    expect(first.equals(new SecretString("other value"))).toBe(false);
+  });
+
+  it("the serializer writes the plain string and reads it back as a secret", () => {
     const secret = ObjectSerializer.deserializeSecret(
       "hunter2",
     ) as SecretString;
@@ -47,7 +61,7 @@ describe("SecretString", () => {
     expect(ObjectSerializer.stringify(secret)).toBe("hunter2");
   });
 
-  it("a null value is refused", () => {
+  it("a secret string refuses a null value", () => {
     expect(() => ObjectSerializer.deserializeSecret(null)).toThrow(
       SerializationException,
     );
@@ -58,7 +72,7 @@ describe("SecretString", () => {
 });
 
 describe("SecretString native serialisation", () => {
-  it("the native serialisation of a secret is refused so the value is never written", () => {
+  it("the native serialisation of a secret never writes the value", () => {
     const secret = new SecretString("hunter2");
     // The SDK's wire serializer writes the value of a secret it sends; the native JSON form never does.
     expect(ObjectSerializer.serialize({ secret })).toContain("hunter2");

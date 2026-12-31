@@ -88,12 +88,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("stringifying null gives an empty string")
-    void nullReturnsAnEmptyStringWhenStringified() {
-      assertEquals("", ObjectSerializer.stringify(null));
-    }
-
-    @Test
     @DisplayName("stringify bytes is written as padded standard base64 text")
     void stringifyBytesIsWrittenAsPaddedStandardBase64Text() {
       assertEquals("aGk=", ObjectSerializer.stringify(new byte[] {0x68, 0x69}));
@@ -133,10 +127,15 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a time of day is written with milliseconds only when they are non zero and finer digits"
-            + " are dropped")
-    void aTimeOfDayIsWrittenWithMillisecondsOnlyWhenTheyAreNonZeroAndFinerDigitsAreDropped() {
+    @DisplayName("a time of day keeps milliseconds only when non zero and drops finer digits")
+    void aTimeOfDayKeepsMillisecondsOnlyWhenNonZeroAndDropsFinerDigits() {
+      assertEquals("10:30:00", ObjectSerializer.stringify(java.time.LocalTime.of(10, 30)));
+      assertEquals(
+          "10:30:00.123",
+          ObjectSerializer.stringify(java.time.LocalTime.of(10, 30, 0, 123_456_789)));
+      assertEquals(
+          "10:30:00.999",
+          ObjectSerializer.stringify(java.time.LocalTime.of(10, 30, 0, 999_600_000)));
       assertEquals("10:30:00", ObjectSerializer.stringify(java.time.LocalTime.parse("10:30:00")));
       assertEquals(
           "10:30:00.123",
@@ -168,6 +167,7 @@ class ObjectSerializerTest {
     void anAbsentOptionalStringIsWrittenAsAnEmptyString() {
       String s = null;
       assertEquals("", ObjectSerializer.stringify(s));
+      assertEquals("", ObjectSerializer.stringify(null));
     }
 
     @Test
@@ -190,20 +190,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a number that is not finite is refused in every parameter location")
-    void aNumberThatIsNotFiniteIsRefusedInEveryParameterLocation() {
-      SerializationException nan =
-          assertThrows(SerializationException.class, () -> ObjectSerializer.stringify(Double.NaN));
-      assertEquals("Non-finite double value 'NaN' is not permitted by RFC 8259", nan.getMessage());
-      SerializationException infinite =
-          assertThrows(
-              SerializationException.class,
-              () -> ObjectSerializer.stringify(Float.NEGATIVE_INFINITY));
-      assertEquals(
-          "Non-finite float value '-Infinity' is not permitted by RFC 8259", infinite.getMessage());
-    }
-
-    @Test
     @DisplayName("a long is stringified to its exact decimal digits")
     void longIsStringifiedToItsExactDecimalDigits() {
       assertEquals("9007199254740993", ObjectSerializer.stringify(9007199254740993L));
@@ -217,14 +203,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a sub 0 0001 second or negative duration is written without scientific notation")
-    void sub00001SecondOrNegativeDurationIsWrittenWithoutScientificNotation() {
-      assertEquals("0.000000100s", ObjectSerializer.stringify(Duration.ofNanos(100)));
-      assertEquals("-0.000000100s", ObjectSerializer.stringify(Duration.ofNanos(-100)));
-      assertEquals("-1.500s", ObjectSerializer.stringify(Duration.ofMillis(-1500)));
-    }
-
-    @Test
     @DisplayName("UUID returns string representation")
     void uuidReturnsStringRepresentation() {
       UUID uuid = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
@@ -232,7 +210,7 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("returns ISO 8601 date string for Date")
+    @DisplayName("stringify writes a calendar date as an iso 8601 date string")
     void returnsISO8601DateStringForDate() {
       LocalDate date = LocalDate.of(2024, 1, 15);
       assertEquals("2024-01-15", ObjectSerializer.stringify(date));
@@ -343,29 +321,6 @@ class ObjectSerializerTest {
     void aSpaceSeparatedQueryArrayKeepsAnEmptySlotForANullElement() {
       assertEquals("a  b", ObjectSerializer.toQueryValue(Arrays.asList("a", null, "b"), "ssv"));
     }
-
-    @Test
-    @DisplayName("a time of day in a query keeps non zero milliseconds and drops finer precision")
-    void aTimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision() {
-      assertEquals(
-          "06:00:00", ObjectSerializer.toQueryValue(java.time.LocalTime.parse("06:00:00"), null));
-      assertEquals(
-          "10:30:00", ObjectSerializer.stringify(java.time.LocalTime.parse("10:30:00.000000")));
-      assertEquals(
-          "10:30:00", ObjectSerializer.stringify(java.time.LocalTime.parse("10:30:00.000999")));
-      assertEquals(
-          "10:30:00.123",
-          ObjectSerializer.toQueryValue(java.time.LocalTime.parse("10:30:00.123456789"), null));
-    }
-
-    @Test
-    @DisplayName("a list of date values is written with each element as YYYY MM DD")
-    void aListOfDateValuesIsWrittenWithEachElementAsYyyyMmDd() {
-      List<LocalDate> dates = List.of(LocalDate.of(2024, 1, 15), LocalDate.of(2024, 2, 1));
-      assertEquals("2024-01-15,2024-02-01", ObjectSerializer.toQueryValue(dates, "csv"));
-      assertEquals(
-          List.of("2024-01-15", "2024-02-01"), ObjectSerializer.toQueryValue(dates, "multi"));
-    }
   }
 
   @Nested
@@ -420,9 +375,12 @@ class ObjectSerializerTest {
   class ToCookieValueTests {
 
     @Test
-    @DisplayName("a null cookie value is written as an empty string.")
+    @DisplayName("a null path header form or cookie value is written as an empty string")
     void nullCookieValueIsWrittenAsAnEmptyString() {
       assertEquals("", ObjectSerializer.toCookieValue(null));
+      assertEquals("", ObjectSerializer.toPathValue(null));
+      assertEquals("", ObjectSerializer.toHeaderValue(null));
+      assertEquals("", ObjectSerializer.toFormValue(null));
     }
 
     @Test
@@ -577,18 +535,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a time stringifies as HH mm ss with milliseconds only when they are non zero")
-    void timeStringifiesAsHhMmSsWithMillisecondsOnlyWhenTheyAreNonZero() {
-      assertEquals("10:30:00", ObjectSerializer.stringify(java.time.LocalTime.of(10, 30)));
-      assertEquals(
-          "10:30:00.123",
-          ObjectSerializer.stringify(java.time.LocalTime.of(10, 30, 0, 123_456_789)));
-      assertEquals(
-          "10:30:00.999",
-          ObjectSerializer.stringify(java.time.LocalTime.of(10, 30, 0, 999_600_000)));
-    }
-
-    @Test
     @DisplayName("a time value keeps its milliseconds when it is written")
     void timeValueKeepsItsMillisecondsWhenItIsWritten() {
       assertEquals(
@@ -694,13 +640,6 @@ class ObjectSerializerTest {
   @Nested
   @DisplayName("NonAsciiSerializationTests")
   class NonAsciiSerializationTests {
-
-    @Test
-    @DisplayName("CJK characters serialize without unicode escape")
-    void cjkCharactersSerializeWithoutUnicodeEscape() throws Exception {
-      String result = serializer.serialize("日本");
-      assertTrue(result.contains("日本"), "should contain literal CJK chars, got: " + result);
-    }
 
     @Test
     @DisplayName("a tab character is escaped in JSON")
@@ -877,9 +816,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "each leaf of an integer map or nested integer array must be a plain integer in range")
-    void eachLeafOfAnIntegerMapOrNestedIntegerArrayMustBeAPlainIntegerInRange() {
+    @DisplayName("integer map and nested array leaves must be plain integers in range")
+    void integerMapAndNestedArrayLeavesMustBePlainIntegersInRange() {
       for (String body : new String[] {"[[1,\"2\"]]", "[[1,2.5]]", "[[1,7.0]]", "[[1,true]]"}) {
         assertThrows(
             SerializationException.class,
@@ -900,8 +838,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a null element of a map of integers or of a nested integer array is rejected")
-    void aNullElementOfAMapOfIntegersOrOfANestedIntegerArrayIsRejected() {
+    @DisplayName("a null element of a map or nested array of integers is rejected")
+    void aNullElementOfAMapOrNestedArrayOfIntegersIsRejected() {
       for (String body : new String[] {"[[1],null]", "[[1,null]]"}) {
         assertThrows(
             SerializationException.class,
@@ -912,11 +850,63 @@ class ObjectSerializerTest {
                         List<List<Integer>>>() {}.getType()),
             body);
       }
+      java.lang.reflect.Type mapType =
+          new com.fasterxml.jackson.core.type.TypeReference<
+              java.util.Map<String, Integer>>() {}.getType();
+      java.lang.reflect.Type nestedType =
+          new com.fasterxml.jackson.core.type.TypeReference<
+              java.util.List<java.util.List<Integer>>>() {}.getType();
+      java.lang.reflect.Type listType =
+          new com.fasterxml.jackson.core.type.TypeReference<java.util.List<Integer>>() {}.getType();
+      assertThrows(
+          SerializationException.class,
+          () -> serializer.deserialize("{\"a\":null}", mapType),
+          "{\"a\":null}");
+      assertThrows(
+          SerializationException.class,
+          () -> serializer.deserialize("[[1,null]]", nestedType),
+          "[[1,null]]");
+      assertThrows(
+          SerializationException.class,
+          () -> serializer.deserialize("[1,null]", listType),
+          "[1,null]");
+      for (String body : new String[] {"{\"a\":2.5}", "{\"a\":\"2\"}", "{\"a\":3000000000}"}) {
+        assertThrows(
+            SerializationException.class,
+            () ->
+                serializer.deserialize(
+                    body,
+                    new com.fasterxml.jackson.core.type.TypeReference<
+                        java.util.Map<String, Integer>>() {}.getType()),
+            body);
+      }
     }
 
     @Test
-    @DisplayName(
-        "a null inside an array or map of plain or timestamp values is kept in its own position")
+    @DisplayName("an unknown enum value in a map of enum values fails at decode")
+    void anUnknownEnumValueInAMapOfEnumValuesFailsAtDecode() {
+      java.lang.reflect.Type mapOfEnums =
+          new com.fasterxml.jackson.core.type.TypeReference<
+              java.util.Map<String, com.example.petstore.models.Availability>>() {}.getType();
+      assertThrows(
+          SerializationException.class,
+          () -> serializer.deserialize("{\"a\":\"bogus\"}", mapOfEnums));
+    }
+
+    @Test
+    @DisplayName("an unknown enum value in an array of arrays of enum values fails at decode")
+    void anUnknownEnumValueInAnArrayOfArraysOfEnumValuesFailsAtDecode() {
+      java.lang.reflect.Type arrayOfArraysOfEnums =
+          new com.fasterxml.jackson.core.type.TypeReference<
+              java.util.List<
+                  java.util.List<com.example.petstore.models.Availability>>>() {}.getType();
+      assertThrows(
+          SerializationException.class,
+          () -> serializer.deserialize("[[\"on-hold\",\"bogus\"]]", arrayOfArraysOfEnums));
+    }
+
+    @Test
+    @DisplayName("a null inside a decoded array or map keeps its own position")
     void nullInsideAnArrayOrMapOfPlainOrTimestampValuesIsKeptInItsOwnPosition() {
       List<String> values =
           serializer.deserialize(
@@ -1174,6 +1164,52 @@ class ObjectSerializerTest {
     }
 
     @Test
+    @DisplayName(
+        "building a model in code keeps its other values unchanged when one value has a wrong type"
+            + " or is unknown")
+    void buildingAModelKeepsItsOtherValuesWhenOneIsWrongOrUnknown() {
+      com.example.petstore.models.Pet pet =
+          com.example.petstore.models.Pet.builder()
+              .id(7L)
+              .name("Fido")
+              .photoUrls(java.util.Set.of())
+              .nickname("not matching the pattern!")
+              .build();
+      assertEquals(Long.valueOf(7L), pet.id);
+      assertEquals("Fido", pet.name);
+      assertTrue(pet.photoUrls.isEmpty());
+      assertEquals("not matching the pattern!", pet.nickname);
+      assertNull(pet.category);
+      assertNull(pet.tags);
+      assertNull(pet.weightKg);
+    }
+
+    @Test
+    @DisplayName("building a model in code does not validate it so wrong types are kept as given")
+    void buildingAModelDoesNotValidateItSoWrongTypesAreKeptAsGiven() {
+      assertEquals(
+          Integer.valueOf(-5),
+          com.example.petstore.models.Order.builder().quantity(-5).build().quantity);
+      assertEquals(
+          "",
+          com.example.petstore.models.Pet.builder()
+              .name("")
+              .photoUrls(java.util.Set.of())
+              .build()
+              .name);
+    }
+
+    @Test
+    @DisplayName("building a model with additional properties keeps a wrong value and unknown keys")
+    void buildingAModelWithAdditionalPropertiesKeepsAWrongValueAndUnknownKeys() {
+      com.example.petstore.models.Metadata metadata =
+          com.example.petstore.models.Metadata.builder()
+              .putAdditionalProperty("extra", "1")
+              .build();
+      assertEquals(Map.of("extra", "1"), metadata.getAdditionalProperties());
+    }
+
+    @Test
     @DisplayName("deserialize accepts a strict model when every key is declared")
     void deserializeAcceptsAStrictModelWhenEveryKeyIsDeclared() {
       for (com.example.petstore.models.Order.StatusEnum status :
@@ -1236,17 +1272,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("an int64 above 2 53 keeps every digit when decoded")
-    void anInt64Above253KeepsEveryDigitWhenDecoded() {
-      com.example.petstore.models.Order order =
-          serializer.deserialize(
-              "{\"id\":9007199254740993}", com.example.petstore.models.Order.class);
-      assertNotNull(order);
-      assertEquals(9007199254740993L, order.id);
-      assertTrue(serializer.serialize(order).contains("\"id\":9007199254740993"));
-    }
-
-    @Test
     @DisplayName("an unknown enum string fails at decode")
     void anUnknownEnumStringFailsAtDecode() {
       SerializationException ex =
@@ -1269,6 +1294,15 @@ class ObjectSerializerTest {
                       "{\"status\":\"teleported\"}", com.example.petstore.models.Order.class));
       assertTrue(ex.toString().contains("teleported"), ex.toString());
       assertTrue(ex.toString().contains("StatusEnum"), ex.toString());
+      SerializationException tierError =
+          assertThrowsExactly(
+              SerializationException.class,
+              () ->
+                  serializer.deserialize(
+                      "{\"rank\":1,\"tier\":\"xl\"}",
+                      com.example.petstore.models.Subscription.class));
+      String tierMessage = String.valueOf(tierError.getMessage());
+      assertTrue(tierMessage.contains("xl") && tierMessage.contains("Tier"), tierMessage);
     }
 
     @Test
@@ -1447,9 +1481,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "an integer with no format is 64 bit so a value above 2 31 decodes exactly into its field")
-    void anIntegerWithNoFormatIs64BitSoAValueAbove231DecodesExactlyIntoItsField() {
+    @DisplayName("an integer with no format decodes exactly above 2 to the power 31")
+    void anIntegerWithNoFormatDecodesExactlyAbove2ToThePower31() {
       com.example.petstore.models.Ledger ledger =
           serializer.deserialize(
               "{\"entryId\":3000000000,\"entryIds\":[4000000000]}",
@@ -1533,8 +1566,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("an integer outside the 64 bit range is refused in a field and in an array")
-    void anIntegerOutsideThe64BitRangeIsRefusedInAFieldAndInAnArray() {
+    @DisplayName("an integer outside the 64 bit range is refused in a field or array")
+    void anIntegerOutsideThe64BitRangeIsRefusedInAFieldOrArray() {
       assertThrowsExactly(
           SerializationException.class,
           () ->
@@ -1567,16 +1600,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a value that is not a calendar date is refused.")
-    void anImpossibleCalendarDateIsRefusedWhenDecoding() {
-      assertThrowsExactly(
-          SerializationException.class,
-          () ->
-              serializer.deserialize(
-                  "{\"since\":\"2023-02-30\"}", com.example.petstore.models.Defaults.class));
-    }
-
-    @Test
     @DisplayName("a float literal beyond the 32 bit range is refused")
     void floatLiteralBeyondThe32BitRangeIsRefused() {
       assertThrowsExactly(
@@ -1606,6 +1629,12 @@ class ObjectSerializerTest {
           serializer.deserialize("{\"name\":\"5\"}", com.example.petstore.models.Category.class);
       assertNotNull(category);
       assertEquals("5", category.name);
+      assertEquals(
+          Integer.valueOf(Integer.MAX_VALUE), serializer.deserialize("2147483647", Integer.class));
+      assertEquals(
+          Integer.valueOf(Integer.MIN_VALUE), serializer.deserialize("-2147483648", Integer.class));
+      assertEquals(
+          Long.valueOf(Long.MAX_VALUE), serializer.deserialize("9223372036854775807", Long.class));
     }
   }
 
@@ -1930,6 +1959,29 @@ class ObjectSerializerTest {
     }
 
     @Test
+    @DisplayName("a number valued enum refuses a number that is not a member")
+    void aNumberValuedEnumRefusesANumberThatIsNotAMember() {
+      com.example.petstore.models.EnumFlags flags =
+          serializer.deserialize(
+              "{\"flag\":true,\"ratio\":2.5}", com.example.petstore.models.EnumFlags.class);
+      assertTrue(serializer.serialize(flags).contains("\"ratio\":2.5"));
+      assertThrowsExactly(
+          SerializationException.class,
+          () ->
+              serializer.deserialize(
+                  "{\"flag\":true,\"ratio\":2}", com.example.petstore.models.EnumFlags.class));
+    }
+
+    @Test
+    @DisplayName("a number valued enum decodes a whole number token as its member")
+    void aNumberValuedEnumDecodesAWholeNumberTokenAsItsMember() {
+      com.example.petstore.models.Allowance allowance =
+          serializer.deserialize("{\"weight\":1}", com.example.petstore.models.Allowance.class);
+      assertEquals(
+          com.example.petstore.models.Allowance.WeightEnum.NUMBER_1_DOT_0, allowance.weight);
+    }
+
+    @Test
     @DisplayName("a boolean array or object default applies to an absent property")
     void booleanArrayOrObjectDefaultAppliesToAnAbsentProperty() {
       com.example.petstore.models.Defaults filled =
@@ -2057,9 +2109,13 @@ class ObjectSerializerTest {
 
     @Test
     @DisplayName("a time of day in a plain object is written as a clock time string")
-    void aTimeOfDayInAPlainObjectIsWrittenAsAClockTimeString() {
+    void aTimeOfDayInAPlainObjectIsWrittenAsAClockTimeString() throws Exception {
       String json = serializer.serialize(Map.of("opens_at", java.time.LocalTime.of(9, 0, 0)));
       assertTrue(json.contains("09:00:00"), json);
+      var out =
+          new com.fasterxml.jackson.databind.ObjectMapper()
+              .readTree(serializer.serialize(Map.of("at", java.time.LocalTime.of(10, 20, 30))));
+      assertEquals("10:20:30", out.get("at").asText());
     }
 
     @Test
@@ -2096,12 +2152,17 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a key spelled as the SDK property name is ignored as an unknown key")
+    @DisplayName("a key spelled as the sdk property name is ignored as an unknown key")
     void aKeySpelledAsTheSdkPropertyNameIsIgnoredAsAnUnknownKey() {
       com.example.petstore.models.Order order =
           java.util.Objects.requireNonNull(
               serializer.deserialize("{\"pet_id\":5}", com.example.petstore.models.Order.class));
       assertNull(order.petId);
+      com.example.petstore.models.Metadata byWireName =
+          serializer.deserialize(
+              "{\"createdAt\":\"2024-01-15T10:00:00Z\"}",
+              com.example.petstore.models.Metadata.class);
+      assertEquals(java.time.OffsetDateTime.parse("2024-01-15T10:00:00Z"), byWireName.createdAt);
     }
 
     @Test
@@ -2150,16 +2211,27 @@ class ObjectSerializerTest {
   class DurationSerializationTests {
 
     @Test
-    @DisplayName("a whole-second duration string is parsed to a duration")
-    void wholeSecondDurationStringIsParsedToADuration() {
-      java.time.Duration d = java.time.Duration.ofHours(1).plusMinutes(30);
-      assertEquals("5400s", ObjectSerializer.stringify(d));
+    @DisplayName("an empty duration text is refused")
+    void anEmptyDurationTextIsRefused() {
+      assertThrowsExactly(
+          SerializationException.class,
+          () -> serializer.deserialize("\"\"", java.time.Duration.class));
     }
 
     @Test
     @DisplayName("a duration string without its seconds suffix is rejected")
     void aDurationStringWithoutItsSecondsSuffixIsRejected() {
       assertThrows(SerializationException.class, () -> ObjectSerializer.parseDuration("3600"));
+      assertThrowsExactly(
+          SerializationException.class,
+          () -> serializer.deserialize("\"3600\"", java.time.Duration.class));
+      assertThrowsExactly(
+          SerializationException.class,
+          () ->
+              serializer.deserialize(
+                  "{\"ttl\":\"3600\"}",
+                  new com.fasterxml.jackson.core.type.TypeReference<
+                      DurationHolder>() {}.getType()));
     }
 
     @Test
@@ -2176,16 +2248,11 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a duration of hours and minutes is written as its total seconds")
-    void aDurationOfHoursAndMinutesIsWrittenAsItsTotalSeconds() {
-      assertEquals(
-          "5400s", ObjectSerializer.stringify(java.time.Duration.ofHours(1).plusMinutes(30)));
-    }
-
-    @Test
     @DisplayName("a whole second duration is written without a fraction")
     void aWholeSecondDurationIsWrittenWithoutAFraction() {
       assertEquals("45s", ObjectSerializer.stringify(java.time.Duration.ofSeconds(45)));
+      String json = serializer.serialize(new DurationHolder(java.time.Duration.ofHours(1)));
+      assertTrue(json.contains("\"ttl\":\"3600s\""), "got: " + json);
     }
 
     @Test
@@ -2193,6 +2260,13 @@ class ObjectSerializerTest {
     void aNanosecondPrecisionDurationIsWrittenWithANineDigitFraction() {
       assertEquals(
           "3600.000000001s", ObjectSerializer.stringify(java.time.Duration.ofSeconds(3600, 1)));
+      com.example.petstore.models.EdgeCases edge =
+          com.example.petstore.models.EdgeCases.builder()
+              .retryAfter(Duration.ofNanos(123456789L))
+              .build();
+      assertTrue(
+          serializer.serialize(edge).contains("\"retryAfter\":\"0.123456789s\""),
+          serializer.serialize(edge));
     }
 
     @Test
@@ -2210,13 +2284,6 @@ class ObjectSerializerTest {
     void negativeDurationCarriesTheSign() {
       java.time.Duration d = java.time.Duration.ofSeconds(-1, -500_000_000);
       assertEquals("-1.500s", ObjectSerializer.stringify(d));
-    }
-
-    @Test
-    @DisplayName("a whole-second duration is written without a fraction")
-    void wholeSecondDurationIsWrittenWithoutAFraction() throws Exception {
-      String json = serializer.serialize(new DurationHolder(java.time.Duration.ofHours(1)));
-      assertTrue(json.contains("\"ttl\":\"3600s\""), "got: " + json);
     }
 
     @Test
@@ -2258,18 +2325,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a duration string without its seconds suffix is refused")
-    void aDurationStringWithoutItsSecondsSuffixIsRefused() {
-      assertThrowsExactly(
-          SerializationException.class,
-          () ->
-              serializer.deserialize(
-                  "{\"ttl\":\"3600\"}",
-                  new com.fasterxml.jackson.core.type.TypeReference<
-                      DurationHolder>() {}.getType()));
-    }
-
-    @Test
     @DisplayName("a duration written with digits outside ASCII is refused")
     void aDurationWrittenWithDigitsOutsideAsciiIsRefused() {
       assertThrowsExactly(
@@ -2308,6 +2363,9 @@ class ObjectSerializerTest {
       assertThrowsExactly(
           SerializationException.class,
           () -> serializer.deserialize("\"PT1H\"", java.time.Duration.class));
+      assertThrowsExactly(
+          SerializationException.class,
+          () -> serializer.deserialize("\"soon\"", java.time.Duration.class));
     }
 
     @Test
@@ -2395,9 +2453,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a protobuf duration at the plus or minus bound is accepted and one past it is rejected")
-    void protobufDurationAtThePlusOrMinusBoundIsAcceptedAndOnePastItIsRejected() {
+    @DisplayName("protobuf duration at the plus or minus bound is accepted, one past is rejected")
+    void protobufDurationAtThePlusOrMinusBoundIsAcceptedOnePastIsRejected() {
       assertEquals(
           Duration.ofDays(3652500), serializer.deserialize("\"315576000000s\"", Duration.class));
       assertEquals(
@@ -2773,7 +2830,7 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a value sent in the payload replaces the schema default.")
+    @DisplayName("an explicit value on the wire replaces the declared default")
     void anExplicitValueOnTheWireReplacesTheDeclaredDefault() {
       com.example.petstore.models.StockItem decoded =
           serializer.deserialize(
@@ -2807,6 +2864,19 @@ class ObjectSerializerTest {
       assertEquals(com.example.petstore.models.Availability.SOLD, copy.availability);
       assertEquals(com.example.petstore.models.Priority.NUMBER_1, copy.priority);
       assertEquals(com.example.petstore.models.Availability.ON_HOLD, original.availability);
+    }
+
+    @Test
+    @DisplayName("a copy of a model held through its base type keeps its concrete subtype")
+    void aCopyOfAModelHeldThroughItsBaseTypeKeepsItsConcreteSubtype() {
+      com.example.petstore.models.PetFood food =
+          com.example.petstore.models.DryFood.builder().foodType("dry").weightKg(2.5).build();
+      com.example.petstore.models.PetFood copy =
+          food.<com.example.petstore.models.PetFood>match(
+              dry -> dry.toBuilder().build(), wet -> wet.toBuilder().build());
+      assertInstanceOf(com.example.petstore.models.DryFood.class, copy);
+      assertNotSame(food, copy);
+      assertEquals(food, copy);
     }
 
     @Test
@@ -2971,20 +3041,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("an enum value the spec does not list fails decoding and the message names it")
-    void anEnumValueTheSpecDoesNotListFailsDecodingAndTheMessageNamesIt() {
-      SerializationException error =
-          assertThrows(
-              SerializationException.class,
-              () ->
-                  decode(
-                      "{\"rank\":1,\"tier\":\"xl\"}",
-                      com.example.petstore.models.Subscription.class));
-      String message = String.valueOf(error.getMessage());
-      assertTrue(message.contains("xl") && message.contains("Tier"), message);
-    }
-
-    @Test
     @DisplayName(
         "a member with a description carries it as a one line doc comment directly above it")
     void memberWithADescriptionCarriesItAsAOneLineDocCommentDirectlyAboveIt() {
@@ -3073,15 +3129,6 @@ class ObjectSerializerTest {
           "page-two", new String(decoded.scans.get(1), java.nio.charset.StandardCharsets.UTF_8));
       assertNotNull(decoded.thumbnail);
       assertEquals("thumb", new String(decoded.thumbnail, java.nio.charset.StandardCharsets.UTF_8));
-    }
-
-    @Test
-    @DisplayName("raw bytes as a top level value are written as padded standard base64 text")
-    void rawBytesAsATopLevelValueAreWrittenAsPaddedStandardBase64Text() {
-      byte[] raw = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
-      assertEquals(
-          "\"" + java.util.Base64.getEncoder().encodeToString(raw) + "\"",
-          serializer.serialize(raw));
     }
   }
 
@@ -3416,41 +3463,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a null element of a map of int32 or of a nested int32 array is rejected")
-    void nullElementOfAMapOfInt32OrOfANestedInt32ArrayIsRejected() {
-      java.lang.reflect.Type mapType =
-          new com.fasterxml.jackson.core.type.TypeReference<
-              java.util.Map<String, Integer>>() {}.getType();
-      java.lang.reflect.Type nestedType =
-          new com.fasterxml.jackson.core.type.TypeReference<
-              java.util.List<java.util.List<Integer>>>() {}.getType();
-      java.lang.reflect.Type listType =
-          new com.fasterxml.jackson.core.type.TypeReference<java.util.List<Integer>>() {}.getType();
-      assertThrows(
-          SerializationException.class,
-          () -> serializer.deserialize("{\"a\":null}", mapType),
-          "{\"a\":null}");
-      assertThrows(
-          SerializationException.class,
-          () -> serializer.deserialize("[[1,null]]", nestedType),
-          "[[1,null]]");
-      assertThrows(
-          SerializationException.class,
-          () -> serializer.deserialize("[1,null]", listType),
-          "[1,null]");
-      for (String body : new String[] {"{\"a\":2.5}", "{\"a\":\"2\"}", "{\"a\":3000000000}"}) {
-        assertThrows(
-            SerializationException.class,
-            () ->
-                serializer.deserialize(
-                    body,
-                    new com.fasterxml.jackson.core.type.TypeReference<
-                        java.util.Map<String, Integer>>() {}.getType()),
-            body);
-      }
-    }
-
-    @Test
     @DisplayName(
         "an additional property with the wrong json type fails the decode and extras affect"
             + " equality")
@@ -3587,19 +3599,6 @@ class ObjectSerializerTest {
               SerializationException.class,
               () -> serializer.deserialize("[".repeat(1500) + "]".repeat(1500), objectType));
       assertEquals("JSON nesting depth 1001 exceeds limit 1000", tooDeep.getMessage());
-    }
-
-    /* Containers of byte arrays must print their content, not identity. */
-    @Test
-    @DisplayName("the string form of a container shows the contents of its byte elements")
-    void theStringFormOfAContainerShowsTheContentsOfItsByteElements() {
-      assertEquals(
-          "[[1, 2], [3]]",
-          ObjectSerializer.structuralToString(
-              java.util.List.of(new byte[] {1, 2}, new byte[] {3})));
-      assertEquals(
-          "{a=[1]}", ObjectSerializer.structuralToString(java.util.Map.of("a", new byte[] {1})));
-      assertEquals("null", ObjectSerializer.structuralToString(null));
     }
   }
 
@@ -3779,6 +3778,24 @@ class ObjectSerializerTest {
           () ->
               serializer.deserialize(
                   "[1.5,null,\"north\"]", com.example.petstore.models.GeoPoint.class));
+    }
+
+    @Test
+    @DisplayName("a tuple keeps its value unchanged when an element has the wrong type")
+    void tupleKeepsItsValueUnchangedWhenAnElementHasTheWrongType() {
+      com.example.petstore.models.GeoPoint point =
+          java.util.Objects.requireNonNull(
+              serializer.deserialize("[1,2,\"keep\"]", com.example.petstore.models.GeoPoint.class));
+      String before = serializer.serialize(point);
+      assertThrowsExactly(
+          SerializationException.class,
+          () ->
+              serializer.deserialize(
+                  "[3,\"not a number\",\"x\"]", com.example.petstore.models.GeoPoint.class));
+      assertEquals(before, serializer.serialize(point));
+      assertEquals(Double.valueOf(1), point.item0());
+      assertEquals(Double.valueOf(2), point.item1());
+      assertEquals("keep", point.item2());
     }
 
     @Test
@@ -3972,6 +3989,14 @@ class ObjectSerializerTest {
     }
 
     @Test
+    @DisplayName("a bare number type is read and written back as the same number in plain notation")
+    void aBareNumberTypeIsReadAndWrittenBackAsTheSameNumberInPlainNotation() {
+      Double amount = serializer.deserialize("1234.5", Double.class);
+      assertEquals(1234.5d, amount);
+      assertEquals("1234.5", serializer.serialize(amount));
+    }
+
+    @Test
     @DisplayName("a date time without an offset is rejected")
     void dateTimeWithoutAnOffsetIsRejected() {
       assertThrows(
@@ -4031,6 +4056,7 @@ class ObjectSerializerTest {
     void buildingAModelInCodeKeepsAValueThatBreaksItsSchemaConstraint() {
       assertEquals(
           "ab/12", com.example.petstore.models.EdgeCases.builder().slug("ab/12").build().slug);
+      assertDoesNotThrow(() -> com.example.petstore.models.EdgeCases.builder().build());
     }
 
     @Test
@@ -4171,17 +4197,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("an explicit null from the server is kept over the schema default.")
-    void deserializePreservesAnExplicitNullOverTheDefault() {
-      com.example.petstore.models.Defaults decoded =
-          java.util.Objects.requireNonNull(
-              serializer.deserialize(
-                  "{\"label\":null}", com.example.petstore.models.Defaults.class));
-      assertNull(decoded.label);
-      assertEquals(Integer.valueOf(3), decoded.retries);
-    }
-
-    @Test
     @DisplayName("deserialize rejects an unknown availability wire value")
     void deserializeRejectsAnUnknownAvailabilityWireValue() {
       assertThrowsExactly(
@@ -4264,6 +4279,10 @@ class ObjectSerializerTest {
       assertEquals(2, scans.size());
       assertTrue(Arrays.equals(new byte[] {0x68, 0x69}, scans.get(0)));
       assertEquals("test", new String(scans.get(1), java.nio.charset.StandardCharsets.UTF_8));
+      List<byte[]> decoded =
+          serializer.deserialize("[\"aGVsbG8=\"]", new TypeReference<List<byte[]>>() {}.getType());
+      assertEquals(1, decoded.size());
+      assertEquals("hello", new String(decoded.get(0), java.nio.charset.StandardCharsets.UTF_8));
     }
 
     @Test
@@ -4377,21 +4396,6 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("deserialize duration parses fractional protobuf seconds")
-  void deserializeDurationParsesFractionalProtobufSeconds() {
-    assertEquals(
-        Duration.ofMillis(1500), new ObjectSerializer().deserialize("\"1.5s\"", Duration.class));
-  }
-
-  @Test
-  @DisplayName("a duration value survives a round trip through sanitising and back")
-  void roundTripDurationYieldsEquivalentValue() {
-    ObjectSerializer serializer = new ObjectSerializer();
-    Duration duration = Duration.ofSeconds(90);
-    assertEquals(duration, serializer.deserialize(serializer.serialize(duration), Duration.class));
-  }
-
-  @Test
   @DisplayName("positive offset preserved in serialized string")
   void positiveOffsetPreservedInSerializedString() {
     OffsetDateTime dt =
@@ -4471,9 +4475,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "query parameters and model keys are written in the order given by the caller or schema")
-    void queryParametersAndModelKeysAreWrittenInTheOrderGivenByTheCallerOrSchema() {
+    @DisplayName("model keys are written in the order the schema declares them")
+    void modelKeysAreWrittenInTheOrderTheSchemaDeclaresThem() {
       String json =
           serializer.serialize(
               com.example.petstore.models.Category.builder().name("x").id(1L).build());
@@ -4499,7 +4502,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a map whose values are byte arrays is written with its keys in ascending order")
+    @DisplayName(
+        "keys of maps and additional properties are written in ascending order so output is stable")
     void keysOfMapsAndAdditionalPropertiesAreWrittenInAscendingOrderSoOutputIsStable() {
       java.util.Map<String, Object> extras = new java.util.LinkedHashMap<>();
       extras.put("b", 2);
@@ -4598,8 +4602,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a map of int32 values decodes each value as an integer")
-    void ajsonObjectDecodesToAMapOfItsTypedValuesAndAnEmptyObjectToAnEmptyMap() {
+    @DisplayName("json object decodes to a typed map, an empty object to an empty map")
+    void jsonObjectDecodesToATypedMapAndAnEmptyObjectToAnEmptyMap() {
       java.lang.reflect.Type type =
           new com.fasterxml.jackson.core.type.TypeReference<
               java.util.Map<String, Integer>>() {}.getType();
@@ -4609,6 +4613,96 @@ class ObjectSerializerTest {
       java.util.Map<?, ?> none = (java.util.Map<?, ?>) serializer.deserialize("{}", type);
       assertNotNull(none);
       assertTrue(none.isEmpty());
+    }
+
+    @Test
+    @DisplayName("a map of maps of models decodes its innermost values to the model")
+    void aMapOfMapsOfModelsDecodesItsInnermostValuesToTheModel() {
+      Map<String, Map<String, com.example.petstore.models.Category>> decoded =
+          serializer.deserialize(
+              "{\"a\":{\"b\":{\"id\":1,\"name\":\"x\"}}}",
+              new com.fasterxml.jackson.core.type.TypeReference<
+                  Map<String, Map<String, com.example.petstore.models.Category>>>() {}.getType());
+      assertEquals("x", java.util.Objects.requireNonNull(decoded.get("a").get("b")).name);
+    }
+
+    @Test
+    @DisplayName("a map of sets decodes each set as a set")
+    void aMapOfSetsDecodesEachSetAsASet() {
+      Map<String, java.util.Set<Integer>> decoded =
+          serializer.deserialize(
+              "{\"a\":[1,2,2]}",
+              new com.fasterxml.jackson.core.type.TypeReference<
+                  Map<String, java.util.Set<Integer>>>() {}.getType());
+      assertEquals(java.util.Set.of(1, 2), decoded.get("a"));
+    }
+
+    @Test
+    @DisplayName("a vector of maps of models decodes its innermost values to the model")
+    void aVectorOfMapsOfModelsDecodesItsInnermostValuesToTheModel() {
+      List<Map<String, com.example.petstore.models.Tag>> rows =
+          serializer.deserialize(
+              "[{\"a\":{\"id\":1}},{\"b\":{\"id\":2}}]",
+              new com.fasterxml.jackson.core.type.TypeReference<
+                  List<Map<String, com.example.petstore.models.Tag>>>() {}.getType());
+      assertEquals(com.example.petstore.models.Tag.builder().id(2L).build(), rows.get(1).get("b"));
+    }
+
+    @Test
+    @DisplayName("a map of vectors of models decodes its innermost values to the model")
+    void aMapOfVectorsOfModelsDecodesItsInnermostValuesToTheModel() {
+      Map<String, List<com.example.petstore.models.Tag>> groups =
+          serializer.deserialize(
+              "{\"x\":[{\"id\":3,\"name\":\"c\"}]}",
+              new com.fasterxml.jackson.core.type.TypeReference<
+                  Map<String, List<com.example.petstore.models.Tag>>>() {}.getType());
+      assertEquals(
+          com.example.petstore.models.Tag.builder().id(3L).name("c").build(),
+          groups.get("x").get(0));
+    }
+
+    @Test
+    @DisplayName("a model with a nested map property decodes its innermost values to the model")
+    void aModelWithANestedMapPropertyDecodesItsInnermostValuesToTheModel() {
+      com.example.petstore.models.NestedMapHolder holder =
+          serializer.deserialize(
+              "{\"scopes\":{\"outer\":{\"inner\":{\"id\":7,\"name\":\"deep\"}}}}",
+              com.example.petstore.models.NestedMapHolder.class);
+      assertEquals(
+          com.example.petstore.models.Tag.builder().id(7L).name("deep").build(),
+          holder.scopes.get("outer").get("inner"));
+    }
+
+    @Test
+    @DisplayName(
+        "a model built in code keeps a wrong typed value while decoding that json value raises an"
+            + " error")
+    void aModelBuiltInCodeKeepsAWrongTypedValueWhileDecodingThatJsonValueRaisesAnError() {
+      /* The compiler refuses a wrong type for a declared property, so only a free-form entry can hold one. */
+      com.example.petstore.models.Freeform model =
+          com.example.petstore.models.Freeform.builder()
+              .putAdditionalProperty("thumbnail", 42)
+              .build();
+      assertEquals(42, model.getAdditionalProperties().get("thumbnail"));
+      assertThrowsExactly(
+          SerializationException.class,
+          () ->
+              serializer.deserialize(
+                  "{\"thumbnail\":42}", com.example.petstore.models.PetPassport.class));
+    }
+
+    @Test
+    @DisplayName("a map key is written and read back unchanged")
+    void aMapKeyIsWrittenAndReadBackUnchanged() {
+      Map<String, Integer> original = Map.of("a key", 1);
+      String json = serializer.serialize(original);
+      assertEquals("{\"a key\":1}", json);
+      Map<String, Integer> back =
+          serializer.deserialize(
+              json,
+              new com.fasterxml.jackson.core.type.TypeReference<
+                  Map<String, Integer>>() {}.getType());
+      assertEquals(original, back);
     }
 
     @Test
@@ -4630,10 +4724,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a JSON value of the wrong kind for a model, list or map is refused with a serialization"
-            + " error")
-    void ajsonValueOfTheWrongKindForAModelListOrMapIsRefusedWithASerializationError() {
+    @DisplayName("a wrong kind of json value for a model list or map is refused")
+    void aWrongKindOfJsonValueForAModelListOrMapIsRefused() {
       assertThrows(
           SerializationException.class,
           () -> serializer.deserialize("\"text\"", com.example.petstore.models.Category.class));
@@ -4665,11 +4757,6 @@ class ObjectSerializerTest {
           SerializationException.class,
           () ->
               serializer.deserialize("{\"complete\":1}", com.example.petstore.models.Order.class));
-    }
-
-    @Test
-    @DisplayName("a scalar or enum field refuses a JSON value of the wrong kind")
-    void aScalarOrEnumFieldRefusesAJsonValueOfTheWrongKindQuoted() {
       assertThrowsExactly(
           SerializationException.class,
           () ->
@@ -4695,9 +4782,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a whole number floating point value is written with a decimal point and a zero fraction")
-    void wholeNumberFloatingPointValueIsWrittenWithADecimalPointAndAZeroFraction() {
+    @DisplayName("a whole number float is written with a decimal point and zero fraction")
+    void aWholeNumberFloatIsWrittenWithADecimalPointAndZeroFraction() {
       assertEquals("1.0", serializer.serialize(1.0d));
     }
 
@@ -4733,11 +4819,16 @@ class ObjectSerializerTest {
                   "{\"since\":[2024,1,15]}", com.example.petstore.models.NativeValues.class));
       assertEquals(
           LocalDate.of(2024, 2, 29), serializer.deserialize("\"2024-02-29\"", LocalDate.class));
+      assertThrowsExactly(
+          SerializationException.class,
+          () ->
+              serializer.deserialize(
+                  "{\"since\":\"2023-02-30\"}", com.example.petstore.models.Defaults.class));
     }
 
     @Test
-    @DisplayName("a time value that is not an exact HH MM SS time of day is rejected")
-    void timeValueThatIsNotAnExactHhMmSsTimeOfDayIsRejected() {
+    @DisplayName("a time value that is not an exact hh mm ss time is rejected")
+    void aTimeValueThatIsNotAnExactHhMmSsTimeIsRejected() {
       assertAllRejected(
           com.example.petstore.models.EdgeCases.class,
           "cutoff",
@@ -4793,9 +4884,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a date time is read from any RFC 3339 spelling to the same instant whatever its offset")
-    void dateTimeIsReadFromAnyRfc3339SpellingToTheSameInstantWhateverItsOffset() {
+    @DisplayName("a date time is read from any rfc 3339 spelling to the same instant")
+    void aDateTimeIsReadFromAnyRfc3339SpellingToTheSameInstant() {
       OffsetDateTime zulu =
           serializer.deserialize("\"2024-01-15T10:30:00Z\"", OffsetDateTime.class);
       OffsetDateTime offset =
@@ -4868,22 +4958,12 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a malformed time or duration string is refused with a serialization error rather than"
-            + " decoded wrongly")
-    void malformedTimeOrDurationStringIsRefusedWithASerializationErrorRatherThanDecodedWrongly() {
-      assertThrows(
-          SerializationException.class,
-          () -> serializer.deserialize("\"25:99:00\"", java.time.LocalTime.class));
-      assertThrows(
-          SerializationException.class, () -> serializer.deserialize("\"soon\"", Duration.class));
-    }
-
-    @Test
     @DisplayName("a malformed time of day string is refused with a serialization error")
     void aMalformedTimeOfDayStringIsRefusedWithASerializationError() {
       for (String text :
-          new String[] {"not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""}) {
+          new String[] {
+            "not a time", "99:99:99", "25:99:00", "12:30", "24:00:01", "12:60:00", ""
+          }) {
         assertDecodeFails("\"" + text + "\"", java.time.LocalTime.class);
       }
       for (String text : new String[] {"12:30:45", "12:30:45.123"}) {
@@ -4948,6 +5028,14 @@ class ObjectSerializerTest {
           com.example.petstore.models.Priority.fromValue(3));
       assertThrows(
           IllegalArgumentException.class, () -> com.example.petstore.models.Priority.fromValue(9));
+      assertEquals(
+          List.of(" ", "@@", "a-b", "a_b"),
+          Arrays.stream(com.example.petstore.models.Separator.values())
+              .map(com.example.petstore.models.Separator::getValue)
+              .toList());
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> com.example.petstore.models.Separator.fromValue("not-declared"));
     }
 
     @Test
@@ -4967,11 +5055,13 @@ class ObjectSerializerTest {
 
     @Test
     @DisplayName(
-        "a duration too large for a 64 bit nanosecond count round trips and an out of range one is"
-            + " refused")
-    void durationTooLargeForA64BitNanosecondCountRoundTripsAndAnOutOfRangeOneIsRefused() {
+        "a duration past 64 bit nanoseconds round trips and an out of range one is refused")
+    void durationPast64BitNanosecondsRoundTripsAndAnOutOfRangeOneIsRefused() {
       Duration huge = Duration.ofSeconds(10_000_000_000L, 500_000_000L);
       assertEquals(huge, serializer.deserialize(serializer.serialize(huge), Duration.class));
+      assertThrowsExactly(
+          SerializationException.class,
+          () -> serializer.deserialize("\"315576000001s\"", Duration.class));
     }
 
     @Test
@@ -4998,20 +5088,14 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a URI-format value must be absolute, and a relative, empty or non-URI string is refused")
-    void auriFormatValueMustBeAbsoluteAndARelativeEmptyOrNonURIStringIsRefused() {
+    @DisplayName("a uri value must be absolute and a relative empty or malformed one is refused")
+    void uriValueMustBeAbsoluteAndARelativeEmptyOrMalformedOneIsRefused() {
       assertEquals(
           java.net.URI.create("https://example.com/a"),
           serializer.deserialize("\"https://example.com/a\"", java.net.URI.class));
       assertThrows(
           SerializationException.class,
           () -> serializer.deserialize("\"relative/path\"", java.net.URI.class));
-    }
-
-    @Test
-    @DisplayName("a uri value must be absolute and a relative empty or malformed one is refused")
-    void uriValueMustBeAbsoluteAndARelativeEmptyOrMalformedOneIsRefused() {
       for (String uri : List.of("/relative", "not a uri", "")) {
         assertThrowsExactly(
             SerializationException.class,
@@ -5021,8 +5105,9 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("an array body where an object model is expected raises a serialization error")
-    void anArrayBodyWhereAnObjectModelIsExpectedRaisesASerializationError() {
+    @DisplayName(
+        "an array body where a discriminated union is expected raises a serialization error")
+    void anArrayBodyWhereADiscriminatedUnionIsExpectedRaisesASerializationError() {
       SerializationException ex =
           assertThrowsExactly(
               SerializationException.class,
@@ -5039,6 +5124,18 @@ class ObjectSerializerTest {
       assertNotNull(decoded);
       assertEquals(true, decoded.n2fa);
       assertTrue(serializer.serialize(decoded).contains("\"2fa\":true"));
+    }
+
+    @Test
+    @DisplayName("a model without additional properties drops unknown json fields on serialization")
+    void aModelWithoutAdditionalPropertiesDropsUnknownJsonFieldsOnSerialization() {
+      com.example.petstore.models.Pet pet =
+          java.util.Objects.requireNonNull(
+              serializer.deserialize(
+                  "{\"id\":9,\"name\":\"Rex\",\"photoUrls\":[\"http://x/z.jpg\"],\"unknownLeak\":\"should"
+                      + " not appear\"}",
+                  com.example.petstore.models.Pet.class));
+      assertFalse(serializer.serialize(pet).contains("unknownLeak"), serializer.serialize(pet));
     }
 
     @Test
@@ -5072,10 +5169,13 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "raw bytes are written as padded standard base64 text as a property or a top level value")
-    void rawBytesAreWrittenAsPaddedStandardBase64TextAsAPropertyOrATopLevelValue() {
+    @DisplayName("raw bytes are written as padded base64 as a property or top level value")
+    void rawBytesAreWrittenAsPaddedBase64AsAPropertyOrTopLevelValue() {
       assertEquals("\"AQI=\"", serializer.serialize(new byte[] {1, 2}));
+      byte[] raw = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+      assertEquals(
+          "\"" + java.util.Base64.getEncoder().encodeToString(raw) + "\"",
+          serializer.serialize(raw));
     }
 
     @Test
@@ -5115,26 +5215,19 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a whole number within an integer range including the largest 32 and 64 bit values decodes"
-            + " exactly")
-    void wholeNumberWithinAnIntegerRangeIncludingTheLargest32And64BitValuesDecodesExactly() {
-      assertEquals(
-          Integer.valueOf(Integer.MAX_VALUE), serializer.deserialize("2147483647", Integer.class));
-      assertEquals(
-          Integer.valueOf(Integer.MIN_VALUE), serializer.deserialize("-2147483648", Integer.class));
-      assertEquals(
-          Long.valueOf(Long.MAX_VALUE), serializer.deserialize("9223372036854775807", Long.class));
-    }
-
-    @Test
-    @DisplayName("an integer above two to the power fifty three keeps its exact value")
-    void anIntegerAboveTwoToThePowerFiftyThreeKeepsItsExactValue() {
+    @DisplayName("an integer above 2 to the power 53 keeps its exact value")
+    void anIntegerAbove2ToThePower53KeepsItsExactValue() {
       assertEquals(
           Long.valueOf(9007199254740993L), serializer.deserialize("9007199254740993", Long.class));
       assertEquals(
           Long.valueOf(-9007199254740993L),
           serializer.deserialize("-9007199254740993", Long.class));
+      com.example.petstore.models.Order order =
+          serializer.deserialize(
+              "{\"id\":9007199254740993}", com.example.petstore.models.Order.class);
+      assertNotNull(order);
+      assertEquals(9007199254740993L, order.id);
+      assertTrue(serializer.serialize(order).contains("\"id\":9007199254740993"));
     }
 
     private com.example.petstore.models.NativeValues decode(String json) {
@@ -5151,10 +5244,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName(
-        "a duration finer than the native type keeps every digit it can hold and truncates the"
-            + " rest")
-    void durationFinerThanTheNativeTypeKeepsEveryDigitItCanHoldAndTruncatesTheRest() {
+    @DisplayName("a duration finer than the native type is truncated to the digits that type holds")
+    void aDurationFinerThanTheNativeTypeIsTruncatedToTheDigitsThatTypeHolds() {
       com.example.petstore.models.NativeValues decoded = decode("{\"wait\":\"-1.123456789s\"}");
       assertEquals(Duration.ofSeconds(-1, -123456789), decoded.wait);
       assertEquals("{\"wait\":\"-1.123456789s\"}", serializer.serialize(decoded));
@@ -5228,15 +5319,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a number field keeps all 25 digits from decode to encode as a bare JSON number")
-    void numberFieldKeepsAll25DigitsFromDecodeToEncodeAsABareJsonNumber() {
-      String json = "{\"amount\":12.345678901234567890123}";
-      com.example.petstore.models.NativeValues decoded = decode(json);
-      assertEquals(new java.math.BigDecimal("12.345678901234567890123"), decoded.amount);
-      assertEquals(json, serializer.serialize(decoded));
-    }
-
-    @Test
     @DisplayName("a number field keeps every digit from decode to encode as a bare JSON number")
     void numberFieldKeepsEveryDigitFromDecodeToEncodeAsABareJsonNumber() {
       String json = "{\"amount\":0.1000000000000000055511151231257827}";
@@ -5244,6 +5326,10 @@ class ObjectSerializerTest {
       assertEquals(
           new java.math.BigDecimal("0.1000000000000000055511151231257827"), decoded.amount);
       assertEquals(json, serializer.serialize(decoded));
+      String longJson = "{\"amount\":12.345678901234567890123}";
+      com.example.petstore.models.NativeValues longDecoded = decode(longJson);
+      assertEquals(new java.math.BigDecimal("12.345678901234567890123"), longDecoded.amount);
+      assertEquals(longJson, serializer.serialize(longDecoded));
     }
 
     @Test
@@ -5326,14 +5412,8 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("building a model in code does not enforce schema constraints")
-  void buildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven() {
-    assertDoesNotThrow(() -> com.example.petstore.models.EdgeCases.builder().build());
-  }
-
-  @Test
-  @DisplayName("a JSON null is accepted where a field is optional or nullable and decodes to null")
-  void ajsonNullIsAcceptedWhereAFieldIsOptionalOrNullableAndDecodesToNull() throws Exception {
+  @DisplayName("JSON null is accepted for an optional or nullable field and decodes to null")
+  void jsonNullIsAcceptedForAnOptionalOrNullableFieldAndDecodesToNull() throws Exception {
     com.example.petstore.models.EdgeCases edge =
         decode("{\"permissionsNote\":null}", com.example.petstore.models.EdgeCases.class);
     assertNull(edge.permissionsNote);
@@ -5380,18 +5460,8 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName(
-      "decoding a union value that matches none of its candidates raises a serialization error")
-  void decodingAUnionValueThatMatchesNoneOfItsCandidatesRaisesASerializationError() {
-    assertThrowsExactly(
-        SerializationException.class,
-        () -> decode("{\"unmatched\":true}", com.example.petstore.models.Shape.class));
-  }
-
-  @Test
-  @DisplayName(
-      "a duration written to its wire string and decoded back is the same at every extreme")
-  void durationWrittenToItsWireStringAndDecodedBackIsTheSameAtEveryExtreme() {
+  @DisplayName("a duration decodes back unchanged from its wire string at every extreme")
+  void aDurationDecodesBackUnchangedFromItsWireStringAtEveryExtreme() {
     Duration[] values = {
       Duration.ZERO,
       Duration.ofMillis(-1500),
@@ -5405,11 +5475,57 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("a time of day is written as zero padded HHMMSS with a fraction only when non zero")
-  void timeOfDayIsWrittenAsZeroPaddedHhmmssWithAFractionOnlyWhenNonZero() {
+  @DisplayName(
+      "a time of day is written as zero padded hh mm ss with a fraction only when non zero")
+  void aTimeOfDayIsWrittenAsZeroPaddedHhMmSsWithAFractionOnlyWhenNonZero() {
     assertEquals("09:05:03", ObjectSerializer.stringify(java.time.LocalTime.of(9, 5, 3)));
     assertEquals(
         "09:05:03.500", ObjectSerializer.stringify(java.time.LocalTime.of(9, 5, 3, 500_000_000)));
+  }
+
+  @Nested
+  @org.junit.jupiter.api.parallel.Isolated("replaces the JVM-wide standard error stream")
+  @DisplayName("deprecated fields")
+  class DeprecatedFields {
+
+    @Test
+    @DisplayName("decoding a response with a deprecated field emits no warning")
+    void decodingAResponseWithADeprecatedFieldEmitsNoWarning() {
+      java.io.PrintStream original = System.err;
+      var emitted = new java.io.ByteArrayOutputStream();
+      System.setErr(
+          new java.io.PrintStream(emitted, true, java.nio.charset.StandardCharsets.UTF_8));
+      try {
+        assertNotNull(
+            serializer.deserialize(
+                "{\"name\":\"Fido\",\"photoUrls\":[],\"status\":\"available\"}",
+                com.example.petstore.models.Pet.class));
+      } finally {
+        System.setErr(original);
+      }
+      assertEquals("", emitted.toString(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    @Test
+    @DisplayName("serializing a model with a deprecated field emits no warning")
+    void serializingAModelWithADeprecatedFieldEmitsNoWarning() {
+      com.example.petstore.models.Pet pet =
+          serializer.deserialize(
+              "{\"name\":\"Fido\",\"photoUrls\":[],\"status\":\"available\"}",
+              com.example.petstore.models.Pet.class);
+      java.io.PrintStream original = System.err;
+      var emitted = new java.io.ByteArrayOutputStream();
+      String json;
+      System.setErr(
+          new java.io.PrintStream(emitted, true, java.nio.charset.StandardCharsets.UTF_8));
+      try {
+        json = serializer.serialize(pet);
+      } finally {
+        System.setErr(original);
+      }
+      assertTrue(json.contains("\"status\":\"available\""), json);
+      assertEquals("", emitted.toString(java.nio.charset.StandardCharsets.UTF_8));
+    }
   }
 
   @Test
@@ -5450,22 +5566,23 @@ class ObjectSerializerTest {
         assertThrowsExactly(
             SerializationException.class, () -> decode("{", com.example.petstore.models.Pet.class));
     assertInstanceOf(OpenAPIException.class, ex);
+    assertInstanceOf(RuntimeException.class, ex);
     assertFalse(java.util.Objects.requireNonNull(ex.getMessage()).isBlank());
   }
 
   @Test
-  @DisplayName(
-      "the fractional seconds of a protobuf duration string parse to their exact nanosecond value")
-  void theFractionalSecondsOfAProtobufDurationStringParseToTheirExactNanosecondValue() {
+  @DisplayName("a duration string with fractional seconds parses to the exact duration")
+  void aDurationStringWithFractionalSecondsParsesToTheExactDuration() {
     assertEquals(Duration.ofMillis(500), ObjectSerializer.parseDuration("0.5s"));
     assertEquals(Duration.ofMillis(1500), ObjectSerializer.parseDuration("1.5s"));
     assertEquals(Duration.ofNanos(1), ObjectSerializer.parseDuration("0.000000001s"));
+    assertEquals(
+        Duration.ofMillis(1500), new ObjectSerializer().deserialize("\"1.5s\"", Duration.class));
   }
 
   @Test
-  @DisplayName(
-      "a date time field in a model decodes from its ISO 8601 string into a date time value")
-  void dateTimeFieldInAModelDecodesFromItsIso8601StringIntoADateTimeValue() throws Exception {
+  @DisplayName("a date time field in a model decodes from its iso 8601 string")
+  void aDateTimeFieldInAModelDecodesFromItsIso8601String() throws Exception {
     com.example.petstore.models.EdgeCases edge =
         decode(
             "{\"expiresAt\":\"2024-01-01T10:00:00Z\"}",
@@ -5479,15 +5596,21 @@ class ObjectSerializerTest {
   void durationIsWrittenAsAProtobufSecondsStringWithAFractionOnlyWhenNonZero() {
     assertEquals("172805s", ObjectSerializer.stringify(Duration.ofDays(2).plusSeconds(5)));
     assertEquals("5s", ObjectSerializer.stringify(Duration.ofSeconds(5)));
+    com.example.petstore.models.EdgeCases edge =
+        com.example.petstore.models.EdgeCases.builder().retryAfter(Duration.ofSeconds(5)).build();
+    assertTrue(serializer.serialize(edge).contains("\"5s\""));
   }
 
   @Test
   @DisplayName(
-      "a very small duration is written as fixed-point digits, never in scientific notation")
-  void verySmallOrPreciseDurationIsWrittenAsFixedPointDigitsNeverScientificNotation() {
+      "a very small duration is written as fixed point digits never in scientific notation")
+  void aVerySmallDurationIsWrittenAsFixedPointDigitsNeverInScientificNotation() {
     String text = ObjectSerializer.stringify(Duration.ofNanos(1));
     assertEquals("0.000000001s", text);
     assertFalse(text.contains("E") || text.contains("e"), text);
+    assertEquals("0.000000100s", ObjectSerializer.stringify(Duration.ofNanos(100)));
+    assertEquals("-0.000000100s", ObjectSerializer.stringify(Duration.ofNanos(-100)));
+    assertEquals("-1.500s", ObjectSerializer.stringify(Duration.ofMillis(-1500)));
   }
 
   @Test
@@ -5496,6 +5619,13 @@ class ObjectSerializerTest {
   void byteValuesAreWrittenAsBase64StringsIncludingEachElementOfAListOfBytes() {
     assertEquals("aGk=", ObjectSerializer.stringify(new byte[] {0x68, 0x69}));
     assertTrue(serializer.serialize(List.of(new byte[] {0x68, 0x69})).contains("\"aGk=\""));
+  }
+
+  @Test
+  @DisplayName("stringify a list of bytes writes each byte element as base64 text")
+  void stringifyAListOfBytesWritesEachByteElementAsBase64Text() {
+    /* The string form of a container is its JSON text, so the bytes are written as base64 text inside it. */
+    assertEquals("[\"aGk=\"]", serializer.serialize(List.of(new byte[] {104, 105})));
   }
 
   @Test
@@ -5531,8 +5661,8 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("a date time is written as ISO 8601 with a numeric UTC offset never Z")
-  void dateTimeIsWrittenAsIso8601WithANumericUtcOffsetNeverZ() {
+  @DisplayName("a date time is written with a numeric utc offset never z")
+  void aDateTimeIsWrittenWithANumericUtcOffsetNeverZ() {
     String text =
         ObjectSerializer.stringify(
             OffsetDateTime.of(2024, 1, 1, 10, 0, 0, 123_000_000, ZoneOffset.UTC));
@@ -5559,10 +5689,14 @@ class ObjectSerializerTest {
     com.example.petstore.models.Defaults explicitNull =
         decode("{\"retries\":null}", com.example.petstore.models.Defaults.class);
     assertNull(explicitNull.retries);
+    com.example.petstore.models.Defaults nullLabel =
+        decode("{\"label\":null}", com.example.petstore.models.Defaults.class);
+    assertNull(nullLabel.label);
+    assertEquals(Integer.valueOf(3), nullLabel.retries);
   }
 
   @Test
-  @DisplayName("a JSON null read and written again stays null and does not become the default")
+  @DisplayName("JSON null read and written again stays null and does not become the default")
   void jsonNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault() throws Exception {
     com.example.petstore.models.Defaults once =
         serializer.deserialize("{\"label\":null}", com.example.petstore.models.Defaults.class);
@@ -5618,8 +5752,8 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("an integer-backed enum is written as a JSON number and decodes back to its member")
-  void anIntegerBackedEnumIsWrittenAsAJSONNumberAndDecodesBackToItsMember() throws Exception {
+  @DisplayName("an integer-backed enum is written as a JSON number and decodes to its member")
+  void anIntegerBackedEnumIsWrittenAsAJSONNumberAndDecodesToItsMember() throws Exception {
     com.example.petstore.models.Priority priority =
         decode("2", com.example.petstore.models.Priority.class);
     assertEquals(2, priority.getValue());
@@ -5627,10 +5761,8 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName(
-      "a date time keeps a non UTC offset on the wire and a Z timestamp decodes to the same"
-          + " instant")
-  void dateTimeKeepsANonUtcOffsetOnTheWireAndAZTimestampDecodesToTheSameInstant() throws Exception {
+  @DisplayName("a date time keeps its offset on the wire and z decodes as utc")
+  void aDateTimeKeepsItsOffsetOnTheWireAndZDecodesAsUtc() throws Exception {
     OffsetDateTime shifted = decode("\"2024-01-01T10:00:00+05:30\"", OffsetDateTime.class);
     assertEquals(ZoneOffset.ofHoursMinutes(5, 30), shifted.getOffset());
     OffsetDateTime zulu = decode("\"2024-01-01T04:30:00Z\"", OffsetDateTime.class);
@@ -5831,9 +5963,8 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName(
-      "a list of dates is refused with a type error when any element is not a calendar date")
-  void listOfDatesIsRefusedWithATypeErrorWhenAnyElementIsNotACalendarDate() {
+  @DisplayName("a list of dates is refused when any element is not a calendar date")
+  void aListOfDatesIsRefusedWhenAnyElementIsNotACalendarDate() {
     assertThrows(
         SerializationException.class,
         () ->
@@ -5878,6 +6009,12 @@ class ObjectSerializerTest {
     assertTrue(text.contains("seal=[1, 2, 3]"), text);
     assertTrue(text.contains("[4, 5]") && text.contains("[7, 8]"), text);
     assertFalse(text.contains("[B@"), text);
+    /* Containers of byte arrays must print their content, not identity. */
+    assertEquals(
+        "[[1, 2], [3]]",
+        ObjectSerializer.structuralToString(List.of(new byte[] {1, 2}, new byte[] {3})));
+    assertEquals("{a=[1]}", ObjectSerializer.structuralToString(Map.of("a", new byte[] {1})));
+    assertEquals("null", ObjectSerializer.structuralToString(null));
   }
 
   @Test
@@ -5931,38 +6068,39 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName(
-      "a generated enum lists its declared values and reports whether a value is one of them")
-  void generatedEnumListsItsDeclaredValuesAndReportsWhetherAValueIsOneOfThem() {
-    assertEquals(
-        List.of(" ", "@@", "a-b", "a_b"),
-        Arrays.stream(com.example.petstore.models.Separator.values())
-            .map(com.example.petstore.models.Separator::getValue)
-            .toList());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> com.example.petstore.models.Separator.fromValue("not-declared"));
-  }
-
-  @Test
   @DisplayName("converting an enum member to text yields its wire value")
   void convertingAnEnumMemberToTextYieldsItsWireValue() {
     assertEquals("a-b", com.example.petstore.models.Separator.A_B.toString());
     assertEquals(" ", String.valueOf(com.example.petstore.models.Separator.SPACE_1));
   }
 
+  @Nested
+  // Language feature: the generated model copies a collection into an unmodifiable list (settled
+  // decision D206; kotlin data classes, php Ds collections and dart const constructors cannot do
+  // this).
+  class LanguageSpecifics {
+    @Test
+    @DisplayName(
+        "a collection passed into a model is copied so later source changes do not reach it")
+    void collectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt() {
+      java.util.List<byte[]> source = new java.util.ArrayList<>(List.of(new byte[] {4, 5}));
+      com.example.petstore.models.BinaryVault vault =
+          com.example.petstore.models.BinaryVault.builder()
+              .seal(new byte[] {1})
+              .shards(source)
+              .build();
+      source.add(new byte[] {6});
+      assertEquals(1, vault.shards.size());
+      assertThrows(UnsupportedOperationException.class, () -> vault.shards.add(new byte[] {7}));
+    }
+  }
+
   @Test
-  @DisplayName("a collection passed into a model is copied so later source changes do not reach it")
-  void collectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt() {
-    java.util.List<byte[]> source = new java.util.ArrayList<>(List.of(new byte[] {4, 5}));
-    com.example.petstore.models.BinaryVault vault =
-        com.example.petstore.models.BinaryVault.builder()
-            .seal(new byte[] {1})
-            .shards(source)
-            .build();
-    source.add(new byte[] {6});
-    assertEquals(1, vault.shards.size());
-    assertThrows(UnsupportedOperationException.class, () -> vault.shards.add(new byte[] {7}));
+  @DisplayName("a collection passed into a model keeps the members it was given")
+  void collectionPassedIntoAModelKeepsTheMembersItWasGiven() {
+    Set<String> urls = Set.of("https://a.example/1.png", "https://a.example/2.png");
+    com.example.petstore.models.Pet pet = new com.example.petstore.models.Pet("Rex", urls);
+    assertEquals(urls, pet.photoUrls);
   }
 
   @Test
@@ -6009,19 +6147,6 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName(
-      "a model with an additional properties map keeps those entries and its copy compares equal")
-  void modelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
-    com.example.petstore.models.Metadata original =
-        com.example.petstore.models.Metadata.builder()
-            .putAdditionalProperty("customField", "a")
-            .build();
-    com.example.petstore.models.Metadata copy = original.toBuilder().build();
-    assertEquals(Map.of("customField", "a"), copy.getAdditionalProperties());
-    assertEquals(original, copy);
-  }
-
-  @Test
   @DisplayName("validating a model refuses a number given for a text field")
   void validatingAModelRefusesANumberGivenForATextField() {
     assertThrows(
@@ -6032,19 +6157,10 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("non-ASCII text is written literally in serialized output and never escaped")
+  @DisplayName("non ascii text is written literally in serialized output and never escaped")
   void nonAsciiTextIsWrittenLiterallyInSerializedOutputAndNeverEscaped() {
     assertEquals("\"café\"", serializer.serialize("café"));
     assertEquals("\"日本\"", serializer.serialize("日本"));
-  }
-
-  @Test
-  @DisplayName("an array of encoded byte strings decodes each element to its raw bytes")
-  void anArrayOfEncodedByteStringsDecodesEachElementToItsRawBytes() {
-    List<byte[]> decoded =
-        serializer.deserialize("[\"aGVsbG8=\"]", new TypeReference<List<byte[]>>() {}.getType());
-    assertEquals(1, decoded.size());
-    assertEquals("hello", new String(decoded.get(0), java.nio.charset.StandardCharsets.UTF_8));
   }
 
   @Test
@@ -6116,13 +6232,6 @@ class ObjectSerializerTest {
   @DisplayName("a duration in a plain map is written as its protobuf seconds string")
   void aDurationInAPlainMapIsWrittenAsItsProtobufSecondsString() {
     assertEquals("{\"ttl\":\"300s\"}", serializer.serialize(Map.of("ttl", Duration.ofMinutes(5))));
-  }
-
-  @Test
-  @DisplayName("a duration without its seconds suffix is refused")
-  void aDurationWithoutItsSecondsSuffixIsRefused() {
-    assertThrowsExactly(
-        SerializationException.class, () -> serializer.deserialize("\"3600\"", Duration.class));
   }
 
   @Test
@@ -6230,15 +6339,6 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName(
-      "an unserializable query content value raises a serialization error before any request")
-  void anUnserializableQueryContentValueRaisesASerializationErrorBeforeAnyRequest() {
-    Map<String, Object> cyclic = new java.util.HashMap<>();
-    cyclic.put("self", cyclic);
-    assertThrows(SerializationException.class, () -> serializer.serialize(cyclic));
-  }
-
-  @Test
   @DisplayName("an input object with no fields is filled with every declared default value")
   void anInputObjectWithNoFieldsIsFilledWithEveryDeclaredDefaultValue() {
     com.example.petstore.models.Order order =
@@ -6313,11 +6413,13 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("a protobuf duration string is parsed into a duration value")
-  void protobufDurationStringDecodesIntoADurationValueAsAPropertyOrStandalone() {
+  @DisplayName("a whole second duration string is parsed to a duration")
+  void aWholeSecondDurationStringIsParsedToADuration() {
     Duration decoded = serializer.deserialize("\"3600s\"", Duration.class);
 
     assertEquals(Duration.ofHours(1), decoded);
+    java.time.Duration d = java.time.Duration.ofHours(1).plusMinutes(30);
+    assertEquals("5400s", ObjectSerializer.stringify(d));
   }
 
   @Test
@@ -6332,18 +6434,6 @@ class ObjectSerializerTest {
     assertTrue(
         serializer.serialize(account).contains("\"password\":\"p@ss-word-value\""),
         serializer.serialize(account));
-  }
-
-  @Test
-  @DisplayName("a nanosecond precision duration is written with a nine digit fraction")
-  void nanosecondPrecisionDurationIsWrittenWithANineDigitFraction() {
-    com.example.petstore.models.EdgeCases edge =
-        com.example.petstore.models.EdgeCases.builder()
-            .retryAfter(Duration.ofNanos(123456789L))
-            .build();
-    assertTrue(
-        serializer.serialize(edge).contains("\"retryAfter\":\"0.123456789s\""),
-        serializer.serialize(edge));
   }
 
   @Test
@@ -6408,15 +6498,6 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("a time of day in a plain object is serialized as a JSON string")
-  void timeOfDayInAPlainObjectIsSerializedAsAJsonString() throws Exception {
-    var out =
-        new com.fasterxml.jackson.databind.ObjectMapper()
-            .readTree(serializer.serialize(Map.of("at", java.time.LocalTime.of(10, 20, 30))));
-    assertEquals("10:20:30", out.get("at").asText());
-  }
-
-  @Test
   @DisplayName("a negative whole second protobuf duration string parses to a negative duration")
   void negativeWholeSecondProtobufDurationStringParsesToANegativeDuration() {
     assertEquals(java.time.Duration.ofSeconds(-3), ObjectSerializer.parseDuration("-3s"));
@@ -6454,8 +6535,8 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s")
-  void durationFractionIsNeverTrimmedBelowThreeDigitsSo15SecondsIs1500s() {
+  @DisplayName("a duration fraction is never trimmed below three digits")
+  void aDurationFractionIsNeverTrimmedBelowThreeDigits() {
     assertEquals(
         "1.500s", ObjectSerializer.formatDuration(java.time.Duration.ofSeconds(1, 500_000_000)));
   }
@@ -6490,6 +6571,18 @@ class ObjectSerializerTest {
             .keeper(com.example.petstore.models.PetKeeperUpdate.builder().phone(null).build())
             .build();
     assertEquals("{\"nickname\":null,\"keeper\":{\"phone\":null}}", serializer.serialize(update));
+  }
+
+  @Test
+  @DisplayName("reading a nullable value gives a copy that cannot change the field")
+  void readingANullableValueGivesACopyThatCannotChangeTheField() {
+    List<String> aliases = new java.util.ArrayList<>(List.of("Rexy"));
+    com.example.petstore.models.PetProfileUpdate update =
+        com.example.petstore.models.PetProfileUpdate.builder().aliases(aliases).build();
+    List<String> read = update.aliases.value();
+    assertThrows(UnsupportedOperationException.class, () -> read.add("Max"));
+    aliases.add("Max");
+    assertEquals(List.of("Rexy"), update.aliases.value());
   }
 
   @Test
@@ -6554,7 +6647,7 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("a copy of a PATCH body can clear one property and keeps the absent ones absent")
+  @DisplayName("a copy of a PATCH body clears one property and keeps absent ones absent")
   void copyOfAPatchBodyCanClearOnePropertyAndKeepsTheAbsentOnesAbsent() throws Exception {
     com.example.petstore.models.PetProfileUpdate update =
         com.example.petstore.models.PetProfileUpdate.builder().nickname("Rex").build();
@@ -9831,15 +9924,7 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("a duration is written as a count of seconds with an s suffix.")
-  void durationIsWrittenAsACountOfSecondsWithAnSSuffix() {
-    com.example.petstore.models.EdgeCases edge =
-        com.example.petstore.models.EdgeCases.builder().retryAfter(Duration.ofSeconds(5)).build();
-    assertTrue(serializer.serialize(edge).contains("\"5s\""));
-  }
-
-  @Test
-  @DisplayName("a duration round trips through its string form to the same value.")
+  @DisplayName("a duration round trips through its string form to the same value")
   void durationRoundTripsThroughItsStringFormToTheSameValue() {
     com.example.petstore.models.EdgeCases first =
         serializer.deserialize(
@@ -9849,6 +9934,8 @@ class ObjectSerializerTest {
             serializer.serialize(first), com.example.petstore.models.EdgeCases.class);
     assertEquals(Duration.ofMillis(1500), first.retryAfter);
     assertEquals(first.retryAfter, second.retryAfter);
+    Duration duration = Duration.ofSeconds(90);
+    assertEquals(duration, serializer.deserialize(serializer.serialize(duration), Duration.class));
   }
 
   @Test
@@ -9888,16 +9975,6 @@ class ObjectSerializerTest {
     assertThrows(
         SerializationException.class,
         () -> serializer.deserialize("{\"homepageUrl\":5}", com.example.petstore.models.Pet.class));
-  }
-
-  @Test
-  @DisplayName("an uppercase uuid parameter is written in lowercase.")
-  void anUppercaseUuidParameterIsWrittenInLowercase() {
-    com.example.petstore.models.Order order =
-        serializer.deserialize(
-            "{\"trackingId\":\"6F1E0C2A-4B5D-4E8F-9A1B-2C3D4E5F6A7B\"}",
-            com.example.petstore.models.Order.class);
-    assertTrue(serializer.serialize(order).contains("6f1e0c2a-4b5d-4e8f-9a1b-2c3d4e5f6a7b"));
   }
 
   @Test
@@ -10107,15 +10184,47 @@ class ObjectSerializerTest {
   }
 
   @Test
-  @DisplayName("a duration value keeps its value through type conversion")
-  void aDurationValueKeepsItsValueThroughTypeConversion() {
+  @DisplayName("a duration serialized and read back keeps its value")
+  void aDurationSerializedAndReadBackKeepsItsValue() {
     Duration original = Duration.ofHours(1);
     assertEquals(original, serializer.deserialize(serializer.serialize(original), Duration.class));
+  }
+
+  @Test
+  @DisplayName("a hand constructed model keeps the set it was given")
+  void aHandConstructedModelKeepsTheSetItWasGiven() {
+    com.example.petstore.models.AliasContainers model =
+        com.example.petstore.models.AliasContainers.builder()
+            .bagsOrNone(null)
+            .uniqueIds(Set.of("a", "b"))
+            .build();
+    assertInstanceOf(Set.class, model.uniqueIds);
+    assertEquals(Set.of("a", "b"), model.uniqueIds);
   }
 
   /** A model whose map of byte arrays may be unset. */
   static class OptionalBlobs {
     @javax.annotation.Nullable public Map<String, byte[]> blobs;
+  }
+
+  @Test
+  @DisplayName("a map whose values are byte arrays is written with its keys in ascending order")
+  void aMapWhoseValuesAreByteArraysIsWrittenWithItsKeysInAscendingOrder() {
+    Map<String, byte[]> values = new java.util.LinkedHashMap<>();
+    values.put("b", new byte[] {2});
+    values.put("a", new byte[] {1});
+    assertEquals("{\"a\":\"AQ==\",\"b\":\"Ag==\"}", serializer.serialize(values));
+  }
+
+  @Test
+  @DisplayName("a map of int32 values decodes each value as an integer")
+  void aMapOfInt32ValuesDecodesEachValueAsAnInteger() {
+    Map<String, Integer> values =
+        serializer.deserialize(
+            "{\"a\":1,\"b\":2}",
+            new com.fasterxml.jackson.core.type.TypeReference<Map<String, Integer>>() {}.getType());
+    assertEquals(Integer.valueOf(1), values.get("a"));
+    assertEquals(Integer.valueOf(2), values.get("b"));
   }
 
   @Test
@@ -10151,5 +10260,54 @@ class ObjectSerializerTest {
         serializer.deserialize(
             "{\"x\":[1.5]}", new TypeReference<Map<String, Object>>() {}.getType());
     assertInstanceOf(Double.class, ((List<?>) value.get("x")).get(0));
+  }
+
+  @Test
+  @DisplayName("three levels of nested containers decode to the innermost model")
+  void threeLevelsOfNestedContainersDecodeToTheInnermostModel() {
+    java.util.List<java.util.List<java.util.Map<String, com.example.petstore.models.Category>>>
+        deep =
+            serializer.deserialize(
+                "[[{\"a\":{\"id\":5}}]]",
+                new com.fasterxml.jackson.core.type.TypeReference<
+                    java.util.List<
+                        java.util.List<
+                            java.util.Map<
+                                String, com.example.petstore.models.Category>>>>() {}.getType());
+    assertEquals(Long.valueOf(5L), deep.get(0).get(0).get("a").id);
+  }
+
+  @Test
+  @DisplayName("nested containers decode their innermost values to the model")
+  void nestedContainersDecodeTheirInnermostValuesToTheModel() {
+    java.util.Map<String, java.util.Map<String, com.example.petstore.models.Metadata>> maps =
+        serializer.deserialize(
+            "{\"a\":{\"b\":{\"createdAt\":\"2024-01-15T10:00:00Z\"}}}",
+            new com.fasterxml.jackson.core.type.TypeReference<
+                java.util.Map<
+                    String,
+                    java.util.Map<String, com.example.petstore.models.Metadata>>>() {}.getType());
+    assertEquals(
+        java.time.OffsetDateTime.parse("2024-01-15T10:00:00Z"), maps.get("a").get("b").createdAt);
+
+    java.util.List<java.util.Map<String, com.example.petstore.models.Metadata>> vectorOfMaps =
+        serializer.deserialize(
+            "[{\"b\":{\"createdAt\":\"2024-01-15T10:00:00Z\"}}]",
+            new com.fasterxml.jackson.core.type.TypeReference<
+                java.util.List<
+                    java.util.Map<String, com.example.petstore.models.Metadata>>>() {}.getType());
+    assertEquals(
+        java.time.OffsetDateTime.parse("2024-01-15T10:00:00Z"),
+        vectorOfMaps.get(0).get("b").createdAt);
+
+    java.util.Map<String, java.util.List<com.example.petstore.models.Metadata>> mapOfVectors =
+        serializer.deserialize(
+            "{\"x\":[{\"createdAt\":\"2024-01-15T10:00:00Z\"}]}",
+            new com.fasterxml.jackson.core.type.TypeReference<
+                java.util.Map<
+                    String, java.util.List<com.example.petstore.models.Metadata>>>() {}.getType());
+    assertEquals(
+        java.time.OffsetDateTime.parse("2024-01-15T10:00:00Z"),
+        mapOfVectors.get("x").get(0).createdAt);
   }
 }

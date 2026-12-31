@@ -37,7 +37,7 @@ test('a secret held in a nested value prints as the placeholder at any depth', f
     expect(json_encode($nested))->not->toContain('hunter2');
 });
 
-test('the native serialisation of a secret is refused so the value is never written.', function (): void {
+test('the native serialisation of a secret never writes the value', function (): void {
     $secret = new SecretString('hunter2');
 
     expect(fn (): string => serialize($secret))
@@ -52,9 +52,14 @@ test('the serializer writes the plain string and reads it back as a secret', fun
     expect($back)->toBeInstanceOf(SecretString::class);
     \assert($back instanceof SecretString);
     expect($back->equals($secret))->toBeTrue();
+
+    $other = \PetstoreClient\ObjectSerializer::deserialize('"a"', SecretString::class);
+    expect(\PetstoreClient\ObjectSerializer::serialize($other))->toBe('"a"');
+    \assert($other instanceof SecretString);
+    expect($other->equals(new SecretString('a')))->toBeTrue();
 });
 
-test('a copy keeps the value', function (): void {
+test('a copy of a secret keeps its value', function (): void {
     $secret = new SecretString('hunter2');
     $copy = clone $secret;
     expect($copy->expose())->toBe('hunter2');
@@ -68,14 +73,7 @@ test('a secret is built from a plain string and equality compares the values', f
     expect($secret->equals(new SecretString('b')))->toBeFalse();
 });
 
-test('a json string is read and written as a secret and equality compares the values', function (): void {
-    $secret = \PetstoreClient\ObjectSerializer::deserialize('"a"', SecretString::class);
-    expect(\PetstoreClient\ObjectSerializer::serialize($secret))->toBe('"a"');
-    \assert($secret instanceof SecretString);
-    expect($secret->equals(new SecretString('a')))->toBeTrue();
-});
-
-test('a null value is refused', function (): void {
+test('a secret string refuses a null value', function (): void {
     /** @var string $absent */
     $absent = json_decode('null');
 

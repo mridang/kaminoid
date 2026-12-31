@@ -78,14 +78,14 @@ defmodule {{moduleName}}.EventStreamTest do
     assert lines("a\n\n  \nb\nc\n") == ["a", "b", "c"]
   end
 
-  test "a JSON Lines stream accepts CRLF line ends and a last line without a newline" do
+  test "JSON Lines stream accepts CRLF line ends and a last line without a newline" do
     assert lines("a\r\nb\r\nc") == ["a", "b", "c"]
 
     split = ByteStream.new(200, %{}, ["a\r", "\nb\r", "\n", "c"])
     assert split |> JsonLinesStream.from_source(& &1, 1024) |> Enum.to_list() == ["a", "b", "c"]
   end
 
-  test "a JSON Lines line that does not decode raises a serialization error naming its line" do
+  test "JSON Lines line that does not decode raises a serialization error naming its line" do
     decoder = fn line ->
       case Integer.parse(line) do
         {number, ""} -> number
@@ -122,7 +122,7 @@ defmodule {{moduleName}}.EventStreamTest do
     assert records(~s(\x1e\n\x1e{"a":1}\n\x1e  \n)) == [~s({"a":1})]
   end
 
-  test "a JSON sequence record that does not decode names its record number and ends the stream" do
+  test "JSON sequence record that does not decode names its number and ends the stream" do
     decoder = fn record ->
       case Integer.parse(record) do
         {number, ""} -> number
@@ -220,7 +220,7 @@ defmodule {{moduleName}}.EventStreamTest do
     assert parts("\x1e1\n\x1e2\n", "application/json-seq; charset=utf-8") == ["1", "2"]
   end
 
-  test "a null item of a json lines or json sequence stream raises the serialization error naming its line or record" do
+  test "a null stream item raises a serialization error naming its line or record" do
     decoder = fn line ->
       {{moduleName}}.ObjectSerializer.deserialize(line, "%{String.t() => integer()}")
     end

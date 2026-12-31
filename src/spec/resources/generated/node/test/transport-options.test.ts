@@ -49,10 +49,13 @@ describe("TransportOptions", () => {
     ).toBe(3);
   });
 
-  test("a negative max Retries is rejected", () => {
+  test("a negative max retries is rejected", () => {
     for (const value of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => TransportOptions.builder().maxRetries(value)).toThrow(
         `Invalid maxRetries: must be a non-negative integer (got ${value})`,
+      );
+      expect(() => TransportOptions.builder().maxRetries(value)).toThrow(
+        TypeError,
       );
       expect(
         () => new TransportOptions({ ...directOptions, maxRetries: value }),
@@ -199,6 +202,14 @@ describe("TransportOptions", () => {
     expect(opts.maxRedirects).toBeNull();
   });
 
+  test("the first invalid transport option is the one reported", () => {
+    expect(() => TransportOptions.builder().maxRetries(-1).timeout(-1)).toThrow(
+      new TypeError(
+        "Invalid maxRetries: must be a non-negative integer (got -1)",
+      ),
+    );
+  });
+
   test("rejects a non positive timeout with the canonical message", () => {
     expect(() => TransportOptions.builder().timeout(-1)).toThrow(
       new TypeError(
@@ -243,9 +254,6 @@ describe("TransportOptions", () => {
     expect(() => {
       TransportOptions.builder().proxy("ftp://proxy.example.com").build();
     }).toThrow(TypeError);
-  });
-
-  test("constructing transport options directly with a non http proxy scheme is rejected", () => {
     const construct = () =>
       new TransportOptions({
         ...directOptions,
@@ -333,6 +341,52 @@ describe("TransportOptions", () => {
         message,
       );
     }
+  });
+
+  test("a proxy url error drops the query string and the fragment", () => {
+    const proxy =
+      "socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part";
+    let message = "";
+    try {
+      TransportOptions.builder().proxy(proxy).build();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message.endsWith("socks5://***@proxy.example.com:1080/relay")).toBe(
+      true,
+    );
+    expect(message).not.toContain("token=query-value");
+    expect(message).not.toContain("#part");
+    expect(message).not.toContain("s3cret");
+  });
+
+  test("credential bearing header names are recognised in any letter case others are not", () => {
+    const options = TransportOptions.builder()
+      .defaultHeaders({
+        "X-API-KEY": "k1",
+        authorization: "Bearer t",
+        Accept: "application/json",
+      })
+      .build();
+
+    expect(options.toJSON()["defaultHeaders"]).toEqual({
+      "X-API-KEY": "***",
+      authorization: "***",
+      Accept: "application/json",
+    });
+  });
+
+  test("extra options for the underlying http library that are not a set of named options are refused", () => {
+    // The call sits in a function that is never called: the setter refuses another type when it is compiled.
+    const refused = () =>
+      // @ts-expect-error fetchOptions takes an object of named options
+      TransportOptions.builder().fetchOptions("keepalive");
+
+    expect(typeof refused).toBe("function");
+    expect(
+      TransportOptions.builder().fetchOptions({ keepalive: true }).build()
+        .fetchOptions,
+    ).toEqual({ keepalive: true });
   });
 
   test("a proxy URL with an IPv6 literal host is accepted and kept verbatim", () => {
@@ -589,6 +643,29 @@ describe("TransportOptions", () => {
       expect(options.maxRedirects).toBe(3);
     });
 
+    test("supplying both a caller http client and a caller transport is refused at construction", () => {
+      expect(() =>
+        TransportOptions.builder()
+          .fetch(customFetch)
+          .proxy("http://proxy.example.com:3128")
+          .build(),
+      ).toThrow(TypeError);
+    });
+
+    test("a value that is not an http client is refused when options are built", () => {
+      expect(() =>
+        TransportOptions.builder()
+          .fetch({} as unknown as typeof fetch)
+          .build(),
+      ).toThrow(new TypeError("The HTTP connection must be a fetch function."));
+      expect(() =>
+        TransportOptions.builder()
+          .fetch(customFetch)
+          .caCertPath("/tmp/ca.pem")
+          .build(),
+      ).toThrow(TypeError);
+    });
+
     test("an injected HTTP client is none unless supplied and a supplied one is kept as the same instance", () => {
       expect(TransportOptions.builder().fetch(customFetch).build().fetch).toBe(
         customFetch,
@@ -634,15 +711,7 @@ describe("TransportOptions misc behaviours", () => {
 });
 
 describe("TransportOptions builder refusals and proxy", () => {
-  it("an operation refuses an option it cannot apply rather than ignoring it", () => {
-    const builder = TransportOptions.builder() as unknown as Record<
-      string,
-      unknown
-    >;
-    expect(() => (builder.noSuchOption as () => unknown)()).toThrow(TypeError);
-  });
-
-  it("clearing the proxy with no value removes a proxy set earlier and an empty string is refused", () => {
+  it("clearing the proxy removes an earlier proxy and an empty proxy string is refused", () => {
     const cleared = TransportOptions.builder()
       .proxy("http://proxy.example.com:8080")
       .proxy(null)

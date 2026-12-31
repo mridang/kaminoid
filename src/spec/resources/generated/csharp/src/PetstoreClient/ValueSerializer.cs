@@ -52,6 +52,7 @@ internal static class ValueSerializer
             return location == "query" ? null : "";
         }
 
+        value = CalendarDates(value, schemaType);
         if (AsArray(value) is { } list)
         {
             List<string> items = ItemTexts(paramName, list);
@@ -76,6 +77,31 @@ internal static class ValueSerializer
         string str = ObjectSerializer.Stringify(value);
 
         return location == "path" ? EncodePathSegment(str) : str;
+    }
+
+    /* A date-time given for a `format: date` parameter, or for the items of a list
+     * of them, is reduced to its own calendar date, so no time reaches the wire. */
+    private static object CalendarDates(object value, string schemaType)
+    {
+        static object? DateOf(object? item)
+        {
+            return item switch
+            {
+                DateTimeOffset at => DateOnly.FromDateTime(at.DateTime),
+                DateTime at => DateOnly.FromDateTime(at),
+                _ => item,
+            };
+        }
+
+        return schemaType switch
+        {
+            "date" => DateOf(value)!,
+            "date[]" when AsArray(value) is { } dates => dates
+                .Cast<object?>()
+                .Select(DateOf)
+                .ToList(),
+            _ => value,
+        };
     }
 
     /* Returns the value as a list when it is an array-like parameter (a list
@@ -614,6 +640,7 @@ internal static class ValueSerializer
             return location == "query" ? null : "";
         }
 
+        value = CalendarDates(value, schemaType);
         List<string>? items = null;
         if (AsArray(value) is { } list)
         {

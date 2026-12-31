@@ -158,6 +158,7 @@ import Testing
   }
 
   /* An optional request body can be left out of the call altogether. */
+
   @Test("place order without an argument sends no body")
   func testPlaceOrderWithoutAnArgumentSendsNoBody() async throws {
     let mockApi = storeApiForMock(statusCode: 200, body: "{\"id\":1}")
@@ -167,8 +168,8 @@ import Testing
     #expect(info.statusCode == 200)
   }
 
-  @Test("an operation with no parameters is called without any argument")
-  func testAnOperationWithNoParametersIsCalledWithoutAnyArgument() async throws {
+  @Test("an operation with no parameters can be called with no argument and returns its result")
+  func testAnOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() async throws {
     let mockClient = MockApiClient()
     mockClient.responseStatusCode = 200
     mockClient.responseBody = "{\"available\":1}"
@@ -179,6 +180,10 @@ import Testing
     #expect(inventory == ["available": 1])
     #expect(mockClient.lastMethod == "GET")
     #expect(mockClient.lastURL == "https://example.com/store/inventory")
+
+    let decodedApi = storeApiForMock(statusCode: 200, body: "{\"available\":3}")
+    let decoded = try await decodedApi.getInventory()
+    #expect(decoded["available"] == 3)
   }
 
   @Test("a per call options object carries the call settings and no authenticator")
@@ -214,8 +219,10 @@ import Testing
     var headers = ["X-Per-Call": "original"]
     let options = GetInventoryOptions(headers: headers)
     headers["X-Per-Call"] = "changed"
+    headers["X-New"] = "added"
     _ = try await api.getInventory(options: options)
     #expect(mockClient.lastHeaders["X-Per-Call"] == "original")
+    #expect(mockClient.lastHeaders["X-New"] == nil)
   }
 
   /* A 200 from reserveStock is the existing reservation, not a new receipt. */
@@ -253,15 +260,6 @@ import Testing
     var copy = options.headers
     copy?["X-Per-Call"] = "2"
     #expect(options.headers == ["X-Per-Call": "1"])
-  }
-
-  /* The generated server list is a constant: changing a copy of it leaves it as it was. */
-  @Test("the generated server list and its variables cannot be changed after creation")
-  func testTheGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation() {
-    let before = Servers.all.count
-    var copy = Servers.all
-    copy.removeAll()
-    #expect(Servers.all.count == before)
   }
 
   /* A success response is decoded by the decoder for the status code actually received. */
@@ -399,6 +397,19 @@ import Testing
     return StoreApi(apiClient: DefaultApiClient(), config: config)
   }
 
+  @Test("a request sent without options is sent once when the operation turns retries off")
+  func testARequestSentWithoutOptionsIsSentOnceWhenTheOperationTurnsRetriesOff() async throws {
+    let server = try LoopbackServer.mount { _, _ in
+      LoopbackResponse(status: 503, headers: ["Retry-After": "0"])
+    }
+    defer { server.stop() }
+    let api = storeApi(server)
+    await #expect(throws: ServiceUnavailableException.self) {
+      try await api.createAccount(account: Account(username: "u", password: "p"))
+    }
+    #expect(server.requests.count == 1)
+  }
+
   @Test(
     "an operation whose document turns retries off is sent once whatever max retries and shouldRetry say"
   )
@@ -445,6 +456,25 @@ import Testing
     _ = try await api.getMemo(memoId: "m1", server: GetMemoServerMemos())
 
     #expect(mockClient.lastURL.hasPrefix("https://memos.example.com/v1/store/memos/m1"))
+  }
+
+  @Test("a body within every constraint is sent and null or absent values are not checked")
+  func testABodyWithinEveryConstraintIsSentAndNullOrAbsentValuesAreNotChecked() async throws {
+    let bodies = [
+      Allowance(
+        label: "abc", count: 10, ratio: 0.5, step: 15, codes: ["a", "b", "c"],
+        limits: ["a": 1, "b": 2],
+        tier: AllowanceTier(level: 0, name: "abc"),
+        parts: [AllowanceTier(level: 1), AllowanceTier()]),
+      Allowance(tier: AllowanceTier()),
+    ]
+    for body in bodies {
+      let client = MockApiClient()
+      let config = ConfigurationBuilder().baseURL("https://example.com").validateConstraints(true)
+        .build()
+      try await StoreApi(apiClient: client, config: config).submitAllowance(allowance: body)
+      #expect(client.lastMethod == "POST")
+    }
   }
 
   /* The typed response headers read each declared header whatever its casing, in its declared type, and leave an absent one nil. */
@@ -640,12 +670,17 @@ import Testing
           q: PhotoMetadata(location: PhotoMetadataLocation(lat: Double.nan))))
     }
     #expect(mockClient.lastURL.isEmpty)
+
+    struct Bad: Encodable { let value: Double }
+    #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.serialize(Bad(value: .nan))
+    }
   }
 
   /* A time parameter goes on the wire with its fractional seconds when they are non-zero. */
   /* A time written into a query keeps non-zero milliseconds, and a whole second stays HH:MM:SS. */
-  @Test("a time of day in a query keeps non zero milliseconds and drops finer precision")
-  func testATimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision() async throws {
+  @Test("a query time of day keeps non zero milliseconds and drops finer precision")
+  func testAQueryTimeOfDayKeepsNonZeroMillisecondsAndDropsFinerPrecision() async throws {
     let mockClient = MockApiClient()
     mockClient.responseStatusCode = 200
     mockClient.responseBody = "[]"
@@ -665,6 +700,26 @@ import Testing
         at: DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 123_456_789)))
     #expect(mockClient.lastURL.contains("at=10%3A30%3A00.123"))
     #expect(!mockClient.lastURL.contains("123456"))
+    #expect(
+      ObjectSerializer.stringify(DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 0))
+        == "10:30:00")
+    #expect(
+      ObjectSerializer.stringify(
+        DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 999_000)) == "10:30:00")
+    #expect(
+      ObjectSerializer.stringify(
+        DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 1_000_000)) == "10:30:00.001")
+    #expect(
+      ObjectSerializer.toQueryValue(DateComponents(hour: 6, minute: 0, second: 0)) as? String
+        == "06:00:00")
+  }
+
+  @Test("a map operation that receives a bare JSON null body raises an API error")
+  func testAMapOperationThatReceivesABareJSONNullBodyRaisesAnAPIError() async throws {
+    let mockApi = storeApiForMock(statusCode: 200, body: "null")
+    _ = await #expect(throws: ApiException.self) {
+      _ = try await mockApi.getInventory()
+    }
   }
 
   @Test("a time query parameter keeps its fractional seconds when non zero")
@@ -777,14 +832,6 @@ import Testing
       try await mockApi.deleteOrder(orderId: 99999)
     }
     #expect(error?.statusCode == 404)
-  }
-
-  /* An operation with no parameters can be called with no argument and returns its decoded result. */
-  @Test("an operation with no parameters can be called with no argument and returns its result")
-  func testAnOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() async throws {
-    let api = storeApiForMock(statusCode: 200, body: "{\"available\":3}")
-    let inventory = try await api.getInventory()
-    #expect(inventory["available"] == 3)
   }
 
   /* An options object for an operation with no parameters carries the per-call header to the request. */

@@ -321,6 +321,8 @@ class ProblemsApi(BaseApi):
         :return: Result
         :raises ApiException: if fails to make API call
         :raises UnexpectedFailureException: on HTTP default with a ``UnexpectedFailure`` body
+
+        GET /fallbacks/{fallbackId}
         """
         result = await self.get_fallback_with_http_info(
             fallback_id,
@@ -471,6 +473,8 @@ class ProblemsApi(BaseApi):
         :return: Result
         :raises ApiException: if fails to make API call
         :raises MemberNotFoundException: on HTTP 404 with a ``MemberNotFound`` body
+
+        GET /members/{memberId}
         """
         result = await self.get_member_with_http_info(
             member_id,
@@ -621,6 +625,8 @@ class ProblemsApi(BaseApi):
         :return: Result
         :raises ApiException: if fails to make API call
         :raises ProjectNotFoundException: on HTTP 404 with a ``ProjectNotFound`` body
+
+        GET /projects/{projectId}
         """
         result = await self.get_project_with_http_info(
             project_id,
@@ -771,6 +777,8 @@ class ProblemsApi(BaseApi):
         :return: Result
         :raises ApiException: if fails to make API call
         :raises RejectedRequestException: on HTTP 4XX with a ``RejectedRequest`` body
+
+        GET /ranges/{rangeId}
         """
         result = await self.get_range_with_http_info(
             range_id,
@@ -921,6 +929,8 @@ class ProblemsApi(BaseApi):
         :return: Result
         :raises ApiException: if fails to make API call
         :raises UpstreamFailureException: on HTTP 5XX with a ``UpstreamFailure`` body
+
+        GET /upstreams/{upstreamId}
         """
         result = await self.get_upstream_with_http_info(
             upstream_id,
@@ -1072,6 +1082,8 @@ class ProblemsApi(BaseApi):
         :raises ApiException: if fails to make API call
         :raises StateConflictException: on HTTP 409 with a ``StateConflict`` body
         :raises StateConflictException: on HTTP 423 with a ``StateConflict`` body
+
+        PUT /locks/{lockId}
         """
         result = await self.take_lock_with_http_info(
             lock_id,

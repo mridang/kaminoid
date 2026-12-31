@@ -445,6 +445,8 @@ describe("OAuth2TokenManager", () => {
   });
 
   test("a token response with a negative lifetime is not cached", async () => {
+    expect(OAuth2TokenManager.parseExpiresIn(-3600)).toBe(0);
+    expect(OAuth2TokenManager.parseExpiresIn("-60")).toBe(0);
     // D1: a negative expires_in (e.g. -1) must mark the token as
     // immediately stale so the very next call refetches.
     let n = 0;
@@ -489,7 +491,7 @@ describe("OAuth2TokenManager", () => {
     expect(n).toBe(2);
   });
 
-  test("an expires in value is honoured only as a decimal number otherwise the token is stale", async () => {
+  test("expires in is honoured only as a decimal otherwise the token is stale", async () => {
     const grant = { grant_type: "client_credentials" };
     mockClient.responseBody = JSON.stringify({
       access_token: "at",
@@ -654,7 +656,7 @@ describe("OAuth2TokenManager", () => {
     expect((error as Error).constructor).toBe(OAuth2TokenException);
   });
 
-  test("a 2xx token response that is not a JSON object is refused and its body is not echoed", async () => {
+  test("a 2xx token response not holding a json object is refused without echoing it", async () => {
     mockClient.responseStatus = 200;
     mockClient.responseBody = "access_token=gho_SECRET123&token_type=bearer";
 
@@ -1489,7 +1491,7 @@ describe("OAuth2TokenManager", () => {
     expect(served).toEqual(["tok1", "tok1", "tok2", "tok2"]);
   });
 
-  test("dropping a refused access token never holds up other calls while a token request is running", async () => {
+  test("dropping a refused token never holds up other calls during a token request", async () => {
     let answer!: (response: ApiHttpResponse) => void;
     let networkCalls = 0;
     const manager = new OAuth2TokenManager();
@@ -1633,7 +1635,46 @@ describe("OAuth2TokenManager", () => {
     ).toBe("second-session");
   });
 
-  test("a call that waited for a failed exchange is not failed by it", async () => {
+  test("a call that waited for a failed exchange with no session fetches its own token", async () => {
+    const held: ((response: ApiHttpResponse) => void)[] = [];
+    const sent: string[] = [];
+    const client: ApiClient = {
+      sendRequest: (_method, _url, _headers, body) => {
+        sent.push(typeof body === "string" ? body : "");
+        return new Promise<ApiHttpResponse>((resolve) => held.push(resolve));
+      },
+    };
+    const answer = (status: number, body: string): ApiHttpResponse => ({
+      statusCode: status,
+      body,
+      headers: new ResponseHeaders({ "content-type": "application/json" }),
+    });
+    const settle = (): Promise<void> =>
+      new Promise((resolve) => setImmediate(resolve));
+    const url = "https://auth.example.com/token";
+    const manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+
+    const failing = manager.exchange(url, { grant_type: "authorization_code" });
+    await settle();
+    const waiting = manager.getAccessToken(url, {
+      grant_type: "client_credentials",
+    });
+    await settle();
+    expect(held).toHaveLength(1);
+
+    held[0]!(answer(400, JSON.stringify({ error: "invalid_grant" })));
+    await expect(failing).rejects.toBeDefined();
+    await settle();
+    expect(held).toHaveLength(2);
+
+    held[1]!(answer(200, JSON.stringify({ access_token: "fetched" })));
+    expect(await waiting).toBe("fetched");
+    expect(sent[0]).toContain("authorization_code");
+    expect(sent[1]).toContain("client_credentials");
+  });
+
+  test("a call that waited for a failed exchange is served the kept session", async () => {
     const held: ((response: ApiHttpResponse) => void)[] = [];
     const client: ApiClient = {
       sendRequest: () =>
@@ -2064,7 +2105,7 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
     );
   });
 
-  test("an error of the token listener fails the call and keeps the token and the original grant is not run again", async () => {
+  test("a token listener error fails the call and the obtained token is kept", async () => {
     client.responseBody = '{"access_token":"tok2","expires_in":3600}';
     manager.restoreToken({
       accessToken: secret(""),
@@ -2079,26 +2120,29 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
     expect(await manager.getAccessToken(tokenUrl, grant)).toBe("tok2");
     expect(client.callCount).toBe(1);
 
-    /* A call that joined the request uses the token: the error belongs to the call that sent it. */
-    manager.invalidateAccessToken();
-    client.responseBody = '{"access_token":"tok2","expires_in":0}';
-    const both = await Promise.allSettled([
-      manager.getAccessToken(tokenUrl, grant),
-      manager.getAccessToken(tokenUrl, grant),
-    ]);
-    expect(both).toEqual([
-      { status: "rejected", reason: failure },
-      { status: "fulfilled", value: "tok2" },
-    ]);
-    expect(client.callCount).toBe(2);
-
     /* A code exchange keeps its new session too. */
     client.responseBody = '{"access_token":"tok3","expires_in":3600}';
     await expect(
       manager.exchange(tokenUrl, { grant_type: "authorization_code" }),
     ).rejects.toBe(failure);
     expect(await manager.getAccessToken(tokenUrl, grant)).toBe("tok3");
-    expect(client.callCount).toBe(3);
+    expect(client.callCount).toBe(2);
+  });
+
+  test("a call that joined a token request gets its token when the listener fails", async () => {
+    client.responseBody = '{"access_token":"tok1","expires_in":3600}';
+    manager.setTokenListener(() => {
+      throw new Error("the disk is full");
+    });
+
+    /* The call that sent the request fails with the listener error; the call that joined it uses the token. */
+    const both = await Promise.allSettled([
+      manager.getAccessToken(tokenUrl, grant),
+      manager.getAccessToken(tokenUrl, grant),
+    ]);
+    expect(both[0].status).toBe("rejected");
+    expect(both[1]).toEqual({ status: "fulfilled", value: "tok1" });
+    expect(client.callCount).toBe(1);
   });
 
   test("revoking posts the refresh token, or the access token when none is held, and forgets the session, while a refused revocation keeps it", async () => {
@@ -2571,6 +2615,11 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
   });
 
   test("a negative or malformed device interval is five seconds and such a lifetime is zero", async () => {
+    expect(OAuth2TokenManager.parseExpiresIn(-1)).toBe(0);
+    expect(OAuth2TokenManager.parseExpiresIn("12abc")).toBe(0);
+    expect(OAuth2TokenManager.parseExpiresIn("0x10")).toBe(0);
+    expect(OAuth2TokenManager.parseSeconds(-5)).toBeNull();
+    expect(OAuth2TokenManager.parseSeconds("soon")).toBeNull();
     const answer = (lifetime: string, interval: string): Answer => ({
       status: 200,
       body: `{"device_code":"d","user_code":"u","verification_uri":"https://x","expires_in":${lifetime},"interval":${interval}}`,
@@ -2675,19 +2724,6 @@ describe("OAuth2TokenManager lifetimes and shared fetches", () => {
     tokenManager.setApiClient(mockClient);
   });
 
-  test("a negative token lifetime is read as zero", () => {
-    expect(OAuth2TokenManager.parseExpiresIn(-3600)).toBe(0);
-    expect(OAuth2TokenManager.parseExpiresIn("-60")).toBe(0);
-  });
-
-  test("a negative or malformed lifetime of a device response is read as zero", () => {
-    expect(OAuth2TokenManager.parseExpiresIn(-1)).toBe(0);
-    expect(OAuth2TokenManager.parseExpiresIn("12abc")).toBe(0);
-    expect(OAuth2TokenManager.parseExpiresIn("0x10")).toBe(0);
-    expect(OAuth2TokenManager.parseSeconds(-5)).toBeNull();
-    expect(OAuth2TokenManager.parseSeconds("soon")).toBeNull();
-  });
-
   test("an oversized lifetime is clamped rather than overflowing", async () => {
     mockClient.responseBody = JSON.stringify({
       access_token: "long-lived",
@@ -2714,7 +2750,7 @@ describe("OAuth2TokenManager lifetimes and shared fetches", () => {
     expect(mockClient.callCount).toBe(2);
   });
 
-  test("a token request body encodes non ascii form values in the utf character set", async () => {
+  test("a token request body encodes non ascii form values in the utf 8 character set", async () => {
     mockClient.responseBody = JSON.stringify({
       access_token: "utf8-token",
       expires_in: 3600,

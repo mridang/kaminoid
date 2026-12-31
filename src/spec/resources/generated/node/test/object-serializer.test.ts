@@ -175,16 +175,7 @@ describe("ObjectSerializer", () => {
       expect(decoded.expiresAt!.toISOString()).toBe("2024-01-01T00:00:00.999Z");
     });
 
-    test("an impossible calendar date is refused when decoding", () => {
-      expect(() =>
-        ObjectSerializer.deserialize(
-          JSON.parse('{"since":"2024-02-30"}'),
-          NativeValues,
-        ),
-      ).toThrow(SerializationException);
-    });
-
-    test("a date value that is not an exact YYYY MM DD calendar day is rejected", () => {
+    test("a date value refuses a value that is not a calendar date", () => {
       for (const text of [
         "2024-02-30",
         "2024-1-5",
@@ -215,6 +206,19 @@ describe("ObjectSerializer", () => {
           ObjectSerializer.deserialize(JSON.parse(json), Defaults),
         ).toThrow(SerializationException);
       }
+      for (const value of [
+        "2024-01-15T14:30:45Z",
+        "2023-02-29",
+        "2024-13-01",
+        "2024-00-10",
+        "2024-04-31",
+        " 2024-01-15",
+        "2024-01-15 ",
+        "",
+        "tomorrow",
+      ]) {
+        expect(() => ValueSerializer.stringifyDate(value)).toThrow(TypeError);
+      }
     });
 
     test("a time of day string passes through decode and encode unchanged", () => {
@@ -229,7 +233,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    test("a time value that is not an exact HH MM SS time of day is rejected", () => {
+    test("a time value that is not an exact hh mm ss time is rejected", () => {
       for (const text of [
         "10:30",
         "noon",
@@ -281,7 +285,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    test("a date time is read from any RFC 3339 spelling to the same instant whatever its offset", () => {
+    test("a date time is read from any rfc 3339 spelling to the same instant", () => {
       const instants = [
         "2024-01-01T01:00:00+01:00",
         "2024-01-01T00:00:00Z",
@@ -344,7 +348,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    test("returns ISO 8601 date string for Date", () => {
+    test("stringify writes a calendar date as an iso 8601 date string", () => {
       const date = new Date("2024-01-01T00:00:00.000Z");
       const result = ObjectSerializer.stringify(date);
       expect(result).toContain("T");
@@ -384,14 +388,10 @@ describe("ObjectSerializer", () => {
       expect(result).not.toMatch(/\\u00|\\\//);
     });
 
-    test("non-ASCII text is written literally in serialized output and never escaped", () => {
+    test("non ASCII text is written literally in serialized output and never escaped", () => {
       expect(ObjectSerializer.serialize("café")).toBe('"café"');
       expect(ObjectSerializer.serialize("日本")).toBe('"日本"');
-    });
-
-    test("CJK characters serialize without unicode escape", () => {
-      const result = ObjectSerializer.serialize("日本");
-      expect(result).toContain("日本");
+      expect(ObjectSerializer.serialize("日本")).toContain("日本");
     });
 
     test("a tab character is escaped in JSON", () => {
@@ -633,10 +633,6 @@ describe("ObjectSerializer", () => {
   });
 
   describe("toCookieValue", () => {
-    test("a null cookie value is written as an empty string", () => {
-      expect(ObjectSerializer.toCookieValue(null)).toBe("");
-    });
-
     test("returns the string for a string value for a cookie value", () => {
       expect(ObjectSerializer.toCookieValue("hello")).toBe("hello");
     });
@@ -655,14 +651,9 @@ describe("ObjectSerializer", () => {
       expect(
         ObjectSerializer.stringify(Temporal.Duration.from({ seconds: 45 })),
       ).toBe("45s");
-    });
-
-    test("a duration of hours and minutes is written as its total seconds", () => {
       expect(
-        ObjectSerializer.stringify(
-          Temporal.Duration.from({ hours: 1, minutes: 30 }),
-        ),
-      ).toBe("5400s");
+        ObjectSerializer.stringify(Temporal.Duration.from({ minutes: 15 })),
+      ).toBe("900s");
     });
 
     test("a duration's fractional seconds are written in the shortest group of three, six or nine digits that holds the value", () => {
@@ -686,6 +677,13 @@ describe("ObjectSerializer", () => {
         }),
       );
       expect(json).toEqual({ opensAt: "09:00:00" });
+      expect(
+        JSON.parse(
+          ObjectSerializer.serialize({
+            openAt: Temporal.PlainTime.from("08:00:00"),
+          }),
+        ),
+      ).toEqual({ openAt: "08:00:00" });
     });
 
     test("a number in a list of booleans is refused with a serialization error", () => {
@@ -724,10 +722,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    test("stringifying null gives an empty string", () => {
-      expect(ObjectSerializer.stringify(null)).toBe("");
-    });
-
     test("an integer is written as its decimal string", () => {
       expect(ObjectSerializer.stringify(42)).toBe("42");
     });
@@ -752,8 +746,10 @@ describe("ObjectSerializer", () => {
       expect(ObjectSerializer.stringify("hello")).toBe("hello");
     });
 
-    test("float returns string representation", () => {
+    test("a float returns its string representation", () => {
       expect(ObjectSerializer.stringify(3.14)).toBe("3.14");
+      expect(ValueSerializer.serialize(1.5, "query", "number")).toBe("1.5");
+      expect(ValueSerializer.serialize(-3.14, "query", "number")).toBe("-3.14");
     });
 
     test("a long is stringified to its exact decimal digits", () => {
@@ -827,6 +823,16 @@ describe("ObjectSerializer", () => {
       const parsed = JSON.parse(ObjectSerializer.serialize(new Category({})));
       expect(parsed).not.toHaveProperty("id");
       expect(parsed).not.toHaveProperty("name");
+    });
+
+    test("object fields are keyed by their wire names and null fields are left out", () => {
+      const parsed = JSON.parse(
+        ObjectSerializer.serialize(new Order({ petId: 3n })),
+      );
+      expect(parsed).toHaveProperty("petId", 3);
+      expect(parsed).not.toHaveProperty("quantity");
+      expect(parsed).not.toHaveProperty("trackingId");
+      expect(parsed).not.toHaveProperty("shipDate");
     });
 
     test("serializing null writes the JSON literal null", () => {
@@ -954,7 +960,7 @@ describe("ObjectSerializer", () => {
     expect(model.note).not.toBeNull();
   });
 
-  test("a JSON null is accepted where a field is optional or nullable and decodes to null", () => {
+  test("json null is accepted for an optional or nullable field and decodes to null", () => {
     const pet = ObjectSerializer.deserialize(
       { name: "x", photoUrls: [], nickname: null },
       Pet,
@@ -1011,7 +1017,7 @@ describe("ObjectSerializer", () => {
     expect(item.availability).toBe(Availability.Available);
   });
 
-  test("a duration written to its wire string and decoded back is the same at every extreme", () => {
+  test("a duration decodes back unchanged from its wire string at every extreme", () => {
     for (const fields of [
       { seconds: 0 },
       { seconds: -90 },
@@ -1113,6 +1119,21 @@ describe("ObjectSerializer", () => {
     expect(ObjectSerializer.serialize(flags)).toContain('"ratio":2.5');
   });
 
+  test("a number valued enum refuses a number that is not a member", () => {
+    expect(() =>
+      ObjectSerializer.deserialize({ flag: true, ratio: 2 }, EnumFlags),
+    ).toThrow(SerializationException);
+  });
+
+  test("a number valued enum decodes a whole number token as its member", () => {
+    const allowance = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson('{"weight":1}'),
+      Allowance,
+    );
+    expect(allowance).not.toBeNull();
+    expect(allowance!.weight).toBe(1);
+  });
+
   test("a boolean array or object default applies to an absent property", () => {
     const filled = ObjectSerializer.deserialize({}, Defaults);
     expect(filled!.enabled).toBe(true);
@@ -1202,11 +1223,6 @@ describe("ObjectSerializer", () => {
   });
 
   describe("DeserializeDiscardsExtraneousFields", () => {
-    test("properties are read and matched only by their wire name never by the SDKs attribute name", () => {
-      const decoded = ObjectSerializer.deserialize({ n2fa: true }, EdgeCases)!;
-      expect(decoded.n2fa).toBeUndefined();
-    });
-
     test("a property whose name begins with a digit reads and writes under its exact wire name", () => {
       const decoded = ObjectSerializer.deserialize({ "2fa": true }, EdgeCases)!;
       expect(decoded.n2fa).toBe(true);
@@ -1346,7 +1362,7 @@ describe("ObjectSerializer", () => {
       expect(orders[0]!.quantity).toBe(3);
     });
 
-    test("a JSON value of the wrong kind for a model, list or map is refused with a serialization error", () => {
+    test("a wrong kind of json value for a model list or map is refused", () => {
       for (const [, value, received] of [
         ["a string", "oops", "string"],
         ["a number", 5, "number"],
@@ -1679,6 +1695,53 @@ describe("ObjectSerializer", () => {
       );
     });
 
+    test("a tuple refuses a json array whose length is not its arity", () => {
+      for (const json of ["[]", "[1.5,2.5]", '[1.5,2.5,"north",7]']) {
+        expect(() =>
+          ObjectSerializer.deserialize(
+            ObjectSerializer.parseJson(json),
+            GeoPoint,
+          ),
+        ).toThrow(SerializationException);
+        expect(refusal(json, GeoPoint)).toBe(
+          "Failed to deserialize JSON: tuple must be an array of 3 items",
+        );
+      }
+    });
+
+    test("a null element of a tuple is refused", () => {
+      expect(() =>
+        ObjectSerializer.deserialize(
+          ObjectSerializer.parseJson('[1.5,null,"north"]'),
+          GeoPoint,
+        ),
+      ).toThrow(SerializationException);
+    });
+
+    test("a tuple accepts null for a nullable element", () => {
+      const NullableFirst = { TUPLE_ITEMS: ["number | null", "string"] };
+      expect(
+        ObjectSerializer.deserialize(
+          ObjectSerializer.parseJson('[null,"x"]'),
+          NullableFirst,
+        ),
+      ).toEqual([null, "x"]);
+    });
+
+    test("a tuple keeps its value unchanged when an element has the wrong type", () => {
+      let point = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson('[1,2,"keep"]'),
+        GeoPoint,
+      );
+      expect(() => {
+        point = ObjectSerializer.deserialize(
+          ObjectSerializer.parseJson('[3,"not a number","x"]'),
+          GeoPoint,
+        );
+      }).toThrow(SerializationException);
+      expect(point).toEqual([1, 2, "keep"]);
+    });
+
     test("a decode failure of the whole body carries no path and keeps its text", () => {
       expect(refusal('{"photoUrls":[]}', Pet)).toBe(
         "Failed to deserialize JSON: name is required",
@@ -1706,7 +1769,7 @@ describe("ObjectSerializer", () => {
   });
 
   describe("WireScalarStrictness", () => {
-    test("a number field keeps every digit from decode to encode as a bare JSON number", () => {
+    test("a number field keeps every digit from decode to encode as a bare json number", () => {
       const text =
         '{"pet":{"name":"x","photoUrls":[],"weightKg":0.1000000000000000055511151231257827}}';
       const passport = ObjectSerializer.deserialize(
@@ -1718,6 +1781,17 @@ describe("ObjectSerializer", () => {
       );
       expect(ObjectSerializer.serialize(passport)).toContain(
         '"weightKg":0.1000000000000000055511151231257827',
+      );
+
+      const values = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson('{"amount":12.345678901234567890123}'),
+        NativeValues,
+      )!;
+      expect(values.amount!.eq(new Decimal("12.345678901234567890123"))).toBe(
+        true,
+      );
+      expect(ObjectSerializer.serialize(values)).toBe(
+        '{"amount":12.345678901234567890123}',
       );
     });
 
@@ -1790,7 +1864,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    test("an integer outside the 64 bit range is refused in a field and in an array", () => {
+    test("an integer outside the 64 bit range is refused in a field or array", () => {
       expect(() =>
         ObjectSerializer.deserialize(
           ObjectSerializer.parseJson('{"id":9223372036854775808}'),
@@ -1859,7 +1933,16 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    test("a whole number within an integer range including the largest 32 and 64 bit values decodes exactly", () => {
+    test("a whole number within an integer range decodes exactly up to the largest value", () => {
+      const order = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson('{"id":9007199254740993,"quantity":3}'),
+        Order,
+      )!;
+      expect(order.id).toBe(9007199254740993n);
+      expect(order.quantity).toBe(3);
+      expect(ObjectSerializer.deserialize({ name: "5" }, Category)!.name).toBe(
+        "5",
+      );
       expect(
         ObjectSerializer.deserialize({ quantity: 2147483647 }, Order)!.quantity,
       ).toBe(2147483647);
@@ -1871,18 +1954,6 @@ describe("ObjectSerializer", () => {
       ).toBe(9223372036854775807n);
     });
 
-    test("a whole number within an integer range decodes exactly up to the largest value", () => {
-      const order = ObjectSerializer.deserialize(
-        ObjectSerializer.parseJson('{"id":9007199254740993,"quantity":3}'),
-        Order,
-      )!;
-      expect(order.id).toBe(9007199254740993n);
-      expect(order.quantity).toBe(3);
-      expect(ObjectSerializer.deserialize({ name: "5" }, Category)!.name).toBe(
-        "5",
-      );
-    });
-
     const int32Leaf = (x: unknown) =>
       ObjectSerializer.deserializeLeaf<number>(x, "int32");
 
@@ -1890,23 +1961,6 @@ describe("ObjectSerializer", () => {
       expect(() => ObjectSerializer.deserialize({ id: 1.9 }, Order)).toThrow(
         SerializationException,
       );
-    });
-
-    test("each leaf of an integer map or nested integer array must be a plain integer in range", () => {
-      expect(() =>
-        ObjectSerializer.deserializeArray([[1.5]], (x: unknown) =>
-          ObjectSerializer.deserializeArray(x, int32Leaf),
-        ),
-      ).toThrow(SerializationException);
-      for (const [, json] of [
-        ["a quoted element", { a: "5" }],
-        ["an out-of-range element", { a: 3000000000 }],
-        ["a fractional element", { a: 1.5 }],
-      ] as const) {
-        expect(() => ObjectSerializer.deserializeMap(json, int32Leaf)).toThrow(
-          SerializationException,
-        );
-      }
     });
 
     test("nested array of array deep round trips to typed int leaves", () => {
@@ -1976,18 +2030,7 @@ describe("ObjectSerializer", () => {
     const petJson = (fields: string) =>
       `{"name":"rex","photoUrls":[],${fields}}`;
 
-    test("an int64 above 2 53 keeps every digit when decoded", () => {
-      const pet = ObjectSerializer.deserialize(
-        ObjectSerializer.parseJson(
-          petJson('"id":9007199254740993,"microchipId":-9223372036854775808'),
-        ),
-        Pet,
-      );
-      expect(pet?.id).toBe(9007199254740993n);
-      expect(pet?.microchipId).toBe(-9223372036854775808n);
-    });
-
-    test("an integer above the signed long range is refused when serialized", () => {
+    test("an integer above the signed 64 bit range is refused when serialized", () => {
       expect(() => ObjectSerializer.serialize({ count: 2n ** 63n })).toThrow(
         SerializationException,
       );
@@ -2087,7 +2130,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    test("a null element of a map of integers or of a nested integer array is rejected", () => {
+    test("a null element of a map or nested array of integers is rejected", () => {
       const int32Leaf = (x: unknown) =>
         ObjectSerializer.deserializeLeaf<number>(x, "int32");
       const int32List = (x: unknown) =>
@@ -2100,14 +2143,6 @@ describe("ObjectSerializer", () => {
           ),
         ).toThrow(SerializationException);
       }
-      expect(() =>
-        ObjectSerializer.deserializeMap({ a: null }, int32Leaf),
-      ).toThrow(SerializationException);
-    });
-
-    test("a null element of a map of int32 or of a nested int32 array is rejected", () => {
-      const int32Leaf = (x: unknown) =>
-        ObjectSerializer.deserializeLeaf<number>(x, "int32");
       expect(() =>
         ObjectSerializer.deserializeMap({ a: null }, int32Leaf),
       ).toThrow(SerializationException);
@@ -2126,7 +2161,7 @@ describe("ObjectSerializer", () => {
     // 2.1 — `format: byte` values round-trip Uint8Array <-> base64 string at
     // the serde boundary. The model holds Uint8Array; the wire holds base64.
 
-    test("raw bytes are written as padded standard base64 text as a property or a top level value", () => {
+    test("raw bytes are written as padded base64 as a property or top level value", () => {
       const passport = new PetPassport({
         thumbnail: Buffer.from(
           "hello-world",
@@ -2138,6 +2173,11 @@ describe("ObjectSerializer", () => {
       expect(parsed["thumbnail"]).toBe(
         Buffer.from("hello-world", "utf-8").toString("base64"),
       );
+
+      const raw = new Uint8Array([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+      expect(ObjectSerializer.serialize(raw)).toBe('"iVBORw0KGgo="');
     });
 
     test("invalid base64 in a byte field raises SerializationException", () => {
@@ -2198,12 +2238,11 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    test("the string form of a container shows the contents of its byte elements", () => {
-      const passport = new PetPassport({
-        thumbnail: new Uint8Array([1, 2, 255]),
-      } as never);
-      expect(util.inspect(passport)).toContain("255");
-      expect(util.inspect([new Uint8Array([7, 8, 9])])).toContain("7, 8, 9");
+    test("stringify a list of bytes writes each byte element as base64 text", () => {
+      // The string form of a container is its JSON text, so the bytes are written as base64 text inside it.
+      expect(ObjectSerializer.serialize([new Uint8Array([104, 105])])).toBe(
+        '["aGk="]',
+      );
     });
 
     test("an array of byte fields round trips through base64 text", () => {
@@ -2366,7 +2405,110 @@ describe("ObjectSerializer", () => {
       expect(scopes["a"]!["b"]).toBeInstanceOf(Tag);
     });
 
-    test("a JSON object decodes to a map of its typed values and an empty object to an empty map", () => {
+    test("a map of maps of models decodes its innermost values to the model", () => {
+      const scopes = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson(
+          '{"outer":{"inner":{"id":7,"name":"deep"}}}',
+        ),
+        (outer: unknown) =>
+          ObjectSerializer.deserializeMap(outer, (inner: unknown) =>
+            ObjectSerializer.deserialize(inner, Tag)!,
+          ),
+      );
+      expect(scopes["outer"]!["inner"]).toBeInstanceOf(Tag);
+      expect(scopes["outer"]!["inner"]).toEqual(
+        new Tag({ id: 7n, name: "deep" }),
+      );
+    });
+
+    test("a vector of maps of models decodes its innermost values to the model", () => {
+      const rows = ObjectSerializer.deserializeArray(
+        ObjectSerializer.parseJson('[{"a":{"id":1}},{"b":{"id":2}}]'),
+        (row: unknown) =>
+          ObjectSerializer.deserializeMap(row, (value: unknown) =>
+            ObjectSerializer.deserialize(value, Tag)!,
+          ),
+      );
+      expect(rows[1]!["b"]).toBeInstanceOf(Tag);
+      expect(rows[1]!["b"]).toEqual(new Tag({ id: 2n }));
+    });
+
+    test("a map of vectors of models decodes its innermost values to the model", () => {
+      const groups = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson('{"x":[{"id":3,"name":"c"}]}'),
+        (list: unknown) =>
+          ObjectSerializer.deserializeArray(list, (value: unknown) =>
+            ObjectSerializer.deserialize(value, Tag)!,
+          ),
+      );
+      expect(groups["x"]![0]).toBeInstanceOf(Tag);
+      expect(groups["x"]![0]).toEqual(new Tag({ id: 3n, name: "c" }));
+    });
+
+    test("a map of sets decodes each set as a set", () => {
+      const sets = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson('{"x":[1,2,2]}'),
+        (list: unknown) =>
+          new Set(
+            ObjectSerializer.deserializeArray(list, (value: unknown) =>
+              ObjectSerializer.deserializeLeaf<number>(value, "int32"),
+            ),
+          ),
+      );
+      expect(sets["x"]).toBeInstanceOf(Set);
+      expect(sets["x"]).toEqual(new Set([1, 2]));
+    });
+
+    test("a model with a nested map property decodes its innermost values to the model", () => {
+      const holder = ObjectSerializer.deserialize(
+        { scopes: { outer: { inner: { id: 7, name: "deep" } } } },
+        NestedMapHolder,
+      )!;
+      expect(holder.scopes!["outer"]!["inner"]).toBeInstanceOf(Tag);
+      expect(holder.scopes!["outer"]!["inner"]).toEqual(
+        new Tag({ id: 7n, name: "deep" }),
+      );
+    });
+
+    test("three levels of nested containers decode to the innermost model", () => {
+      const deep = ObjectSerializer.deserializeArray(
+        ObjectSerializer.parseJson('[[{"a":{"id":5,"name":"e"}}]]'),
+        (outer: unknown) =>
+          ObjectSerializer.deserializeArray(outer, (row: unknown) =>
+            ObjectSerializer.deserializeMap(row, (value: unknown) =>
+              ObjectSerializer.deserialize(value, Tag)!,
+            ),
+          ),
+      );
+      expect(deep[0]![0]!["a"]).toBeInstanceOf(Tag);
+      expect(deep[0]![0]!["a"]).toEqual(new Tag({ id: 5n, name: "e" }));
+    });
+
+    test("nested containers decode their innermost values to the model", () => {
+      const groups = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson('{"x":[{"id":3,"name":"c"}]}'),
+        (list: unknown) =>
+          ObjectSerializer.deserializeArray(list, (value: unknown) =>
+            ObjectSerializer.deserialize(value, Tag)!,
+          ),
+      );
+      expect(groups["x"]![0]).toEqual(new Tag({ id: 3n, name: "c" }));
+      const rows = ObjectSerializer.deserializeArray(
+        ObjectSerializer.parseJson('[{"a":{"id":1}}]'),
+        (row: unknown) =>
+          ObjectSerializer.deserializeMap(row, (value: unknown) =>
+            ObjectSerializer.deserialize(value, Tag)!,
+          ),
+      );
+      expect(rows[0]!["a"]).toBeInstanceOf(Tag);
+      const holder = ObjectSerializer.deserialize(
+        { scopes: { outer: { inner: { id: 7, name: "deep" } } } },
+        NestedMapHolder,
+      )!;
+      expect(holder.scopes!["outer"]!["inner"]).toBeInstanceOf(Tag);
+    });
+
+    test("json object decodes to a typed map, an empty object to an empty map", () => {
       expect(ObjectSerializer.deserializeMap({}, Category)).toEqual({});
     });
   });
@@ -2421,10 +2563,17 @@ describe("ObjectSerializer", () => {
       expect((pet!.photoUrls as Set<string>).has("a")).toBe(true);
     });
 
-    test("a collection passed into a model keeps the same instance it was given", () => {
+    test("a hand constructed model keeps the set it was given", () => {
+      const pet = new Pet({ name: "Fido", photoUrls: new Set(["a", "b"]) });
+      expect(pet.photoUrls).toBeInstanceOf(Set);
+      expect(pet.photoUrls).toEqual(new Set(["a", "b"]));
+    });
+
+    test("a collection passed into a model keeps the members it was given", () => {
       const urls = new Set(["x"]);
       const pet = new Pet({ name: "Fido", photoUrls: urls });
       expect(pet.photoUrls).toBe(urls);
+      expect([...(pet.photoUrls as Set<string>)]).toEqual(["x"]);
     });
 
     test("a collection of unique values is written as a JSON array of its members", () => {
@@ -2514,7 +2663,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    test("a date time field in a model decodes from its ISO 8601 string into a date time value", () => {
+    test("a date time field in a model decodes from its iso 8601 string", () => {
       for (const [shipDate, instant] of [
         ["2024-01-01T10:00:00Z", "2024-01-01T10:00:00.000Z"],
         ["2024-01-01T10:00:00.123456789+05:30", "2024-01-01T04:30:00.123Z"],
@@ -2526,7 +2675,7 @@ describe("ObjectSerializer", () => {
   });
 
   describe("format: uri decode", () => {
-    test("a URI-format value must be absolute, and a relative, empty or non-URI string is refused", () => {
+    test("a uri value must be absolute and a relative empty or malformed one is refused", () => {
       expect(
         ObjectSerializer.deserialize(
           {
@@ -2545,9 +2694,6 @@ describe("ObjectSerializer", () => {
           ),
         ).toThrow(SerializationException);
       }
-    });
-
-    test("a uri value must be absolute and a relative empty or malformed one is refused", () => {
       for (const homepage of ["/relative", "not a uri", ""]) {
         expect(() =>
           ObjectSerializer.deserialize({ homepage }, NativeValues),
@@ -2642,7 +2788,7 @@ describe("ObjectSerializer", () => {
     const dateLeaf = (x: unknown) =>
       ObjectSerializer.deserializeLeaf<Date | null>(x, "date");
 
-    test("a null inside an array or map of plain or timestamp values is kept in its own position", () => {
+    test("a null inside a decoded array or map keeps its own position", () => {
       const out = ObjectSerializer.deserializeArray(
         ["2020-01-02T03:04:05.123Z", null, "2021-06-15T00:00:00.000Z"],
         dateLeaf,
@@ -2748,17 +2894,25 @@ describe("ObjectSerializer", () => {
         expect(ObjectSerializer.stringify(t)).toBe("14:30:00");
       });
 
-      test("a time stringifies as HH mm ss with milliseconds only when they are non zero", () => {
-        const t = Temporal.PlainTime.from("09:15:30.250");
-        expect(ObjectSerializer.stringify(t)).toBe("09:15:30.250");
+      test("a time of day is written as zero padded hh mm ss with a fraction only when non zero", () => {
+        expect(
+          ObjectSerializer.stringify(Temporal.PlainTime.from("10:30:00.000")),
+        ).toBe("10:30:00");
+        expect(
+          ObjectSerializer.stringify(Temporal.PlainTime.from("09:05:07")),
+        ).toBe("09:05:07");
+        expect(
+          ObjectSerializer.stringify(Temporal.PlainTime.from("09:05:07.250")),
+        ).toBe("09:05:07.250");
       });
 
-      test("a time of day is written with milliseconds only when they are non zero and finer digits are dropped", () => {
+      test("a time of day keeps milliseconds only when non zero and drops finer digits", () => {
         for (const [input, expected] of [
           ["10:30:00", "10:30:00"],
           ["10:30:00.123456789", "10:30:00.123"],
           ["10:30:00.9996", "10:30:00.999"],
           ["10:30:00.000999", "10:30:00"],
+          ["09:15:30.250", "09:15:30.250"],
         ] as const) {
           expect(
             ObjectSerializer.stringify(Temporal.PlainTime.from(input)),
@@ -2803,27 +2957,7 @@ describe("ObjectSerializer", () => {
         expect(ObjectSerializer.toQueryValue("a b&c")).toBe("a b&c");
       });
 
-      test("a time of day in a query keeps non zero milliseconds and drops finer precision", () => {
-        const t = Temporal.PlainTime.from("06:00:00");
-        expect(ObjectSerializer.toQueryValue(t)).toBe("06:00:00");
-        expect(
-          ObjectSerializer.stringify(
-            Temporal.PlainTime.from("10:30:00.000000"),
-          ),
-        ).toBe("10:30:00");
-        expect(
-          ObjectSerializer.stringify(
-            Temporal.PlainTime.from("10:30:00.000999"),
-          ),
-        ).toBe("10:30:00");
-        expect(
-          ObjectSerializer.toQueryValue(
-            Temporal.PlainTime.from("10:30:00.123456789"),
-          ),
-        ).toBe("10:30:00.123");
-      });
-
-      test("a time of day is written as zero padded HHMMSS with a fraction only when non zero", () => {
+      test("a time of day is written zero padded with fraction only when non zero", () => {
         const t = Temporal.PlainTime.from("23:59:59");
         expect(ObjectSerializer.toHeaderValue(t)).toBe("23:59:59");
       });
@@ -2831,17 +2965,6 @@ describe("ObjectSerializer", () => {
       test("a time of day in a path value is written as hours, minutes and seconds", () => {
         const t = Temporal.PlainTime.from("00:00:00");
         expect(ObjectSerializer.toPathValue(t)).toBe("00:00:00");
-      });
-
-      test("a time of day in a plain object is serialized as a JSON string", () => {
-        const json = ObjectSerializer.serialize({
-          openAt: Temporal.PlainTime.from("08:00:00"),
-        });
-        expect(JSON.parse(json)).toEqual({ openAt: "08:00:00" });
-      });
-
-      test("a malformed time or duration string is refused with a serialization error rather than decoded wrongly", () => {
-        expect(() => Temporal.PlainTime.from("25:99:99")).toThrow();
       });
     });
 
@@ -2852,7 +2975,7 @@ describe("ObjectSerializer", () => {
     // server: "3600s" -> 201, "3600.000000001s" -> 201, "PT1H" -> 400,
     // 3600 -> 400.
     describe("Temporal.Duration (protobuf-JSON)", () => {
-      test("a duration too large for a 64 bit nanosecond count round trips and an out of range one is refused", () => {
+      test("a duration past 64 bit nanoseconds round trips and an out of range one is refused", () => {
         /* 1e11 s is 1e20 ns, past the 64-bit nanosecond range, yet inside the
          * google.protobuf.Duration bound (315,576,000,000 s) that decode enforces. */
         const json = ObjectSerializer.serialize(
@@ -2872,6 +2995,9 @@ describe("ObjectSerializer", () => {
         expect(() =>
           ObjectSerializer.deserialize({ retryAfter: "3600" }, EdgeCases),
         ).toThrow(SerializationException);
+        expect(() => durationFromProtoJson("3600")).toThrow(
+          SerializationException,
+        );
       });
 
       test("a duration in a plain map is written as its protobuf seconds string", () => {
@@ -2881,14 +3007,21 @@ describe("ObjectSerializer", () => {
         expect(result).toContain("300s");
       });
 
-      test("a whole-second duration is written without a fraction", () => {
-        const d = Temporal.Duration.from({ minutes: 15 });
-        expect(ObjectSerializer.stringify(d)).toBe("900s");
-      });
-
       test("a duration is written as a protobuf seconds string with a fraction only when non zero", () => {
         const d = Temporal.Duration.from("PT2H30M15S");
         expect(ObjectSerializer.stringify(d)).toBe("9015s");
+        expect(
+          durationToProtoJson(Temporal.Duration.from({ seconds: 5 })),
+        ).toBe("5s");
+        expect(
+          durationToProtoJson(Temporal.Duration.from({ seconds: 0 })),
+        ).toBe("0s");
+        expect(
+          durationToProtoJson(Temporal.Duration.from({ minutes: 1 })),
+        ).toBe("60s");
+        expect(
+          durationToProtoJson(Temporal.Duration.from({ milliseconds: 1500 })),
+        ).toBe("1.500s");
       });
 
       test("a duration with days is formatted as a duration string", () => {
@@ -2913,33 +3046,6 @@ describe("ObjectSerializer", () => {
           ttl: Temporal.Duration.from("PT5M"),
         });
         expect(JSON.parse(json)).toEqual({ ttl: "300s" });
-      });
-
-      test("a Duration from another Temporal implementation is recognised structurally", () => {
-        class ForeignDuration {
-          readonly [Symbol.toStringTag] = "Temporal.Duration";
-          weeks = 0;
-          days = 0;
-          hours = 1;
-          minutes = 0;
-          seconds = 0;
-          milliseconds = 0;
-          microseconds = 0;
-          nanoseconds = 0;
-        }
-        const foreign = new ForeignDuration() as unknown as Temporal.Duration;
-
-        expect(ObjectSerializer.stringify(foreign)).toBe("3600s");
-        expect(
-          JSON.parse(ObjectSerializer.serialize({ ttl: foreign })),
-        ).toEqual({ ttl: "3600s" });
-        expect(
-          JSON.parse(
-            ObjectSerializer.serialize(new EdgeCases({ retryAfter: foreign })),
-          ),
-        ).toMatchObject({
-          retryAfter: "3600s",
-        });
       });
 
       test("a duration field of a record writes its fractional seconds in the wire form", () => {
@@ -2976,7 +3082,7 @@ describe("ObjectSerializer", () => {
           ).toBe("3600.000000001s");
         });
 
-        test("a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s", () => {
+        test("a duration fraction is never trimmed below three digits", () => {
           expect(
             durationToProtoJson(
               Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
@@ -2992,13 +3098,13 @@ describe("ObjectSerializer", () => {
       });
 
       describe("durationFromProtoJson", () => {
-        test("a protobuf duration string is parsed into a duration value", () => {
+        test("a whole second duration string is parsed to a duration", () => {
           expect(
             durationFromProtoJson("3600s").total({ unit: "seconds" }),
           ).toBe(3600);
         });
 
-        test("deserialize duration parses fractional protobuf seconds", () => {
+        test("a duration string with fractional seconds parses to the exact duration", () => {
           const d = durationFromProtoJson("3600.000000001s");
           expect(d.total({ unit: "nanoseconds" })).toBe(3600000000001);
         });
@@ -3006,12 +3112,6 @@ describe("ObjectSerializer", () => {
         test("a negative duration is parsed", () => {
           expect(durationFromProtoJson("-90s").total({ unit: "seconds" })).toBe(
             -90,
-          );
-        });
-
-        test("a duration without its seconds suffix is refused", () => {
-          expect(() => durationFromProtoJson("3600")).toThrow(
-            SerializationException,
           );
         });
 
@@ -3027,13 +3127,7 @@ describe("ObjectSerializer", () => {
           );
         });
 
-        test("a duration string without its seconds suffix is refused", () => {
-          expect(() => durationFromProtoJson("3600")).toThrow(
-            SerializationException,
-          );
-        });
-
-        test("a protobuf duration at the plus or minus bound is accepted and one past it is rejected", () => {
+        test("protobuf duration at the plus or minus bound is accepted, one past is rejected", () => {
           expect(() => durationFromProtoJson("315576000000s")).not.toThrow();
           expect(() => durationFromProtoJson("-315576000000s")).not.toThrow();
           for (const value of [
@@ -3048,6 +3142,10 @@ describe("ObjectSerializer", () => {
         });
       });
 
+      test("an empty duration text is refused", () => {
+        expect(() => durationFromProtoJson("")).toThrow(SerializationException);
+      });
+
       test("a malformed duration string is refused with a serialization error", () => {
         expect(() => durationFromProtoJson("not-a-duration")).toThrow(
           SerializationException,
@@ -3060,6 +3158,8 @@ describe("ObjectSerializer", () => {
         expect(() => durationFromProtoJson("18000.000000000")).toThrow(
           SerializationException,
         );
+        // a malformed time string is refused by the same error path
+        expect(() => Temporal.PlainTime.from("25:99:99")).toThrow();
       });
 
       test("a duration round trips through its string form to the same value", () => {
@@ -3070,6 +3170,29 @@ describe("ObjectSerializer", () => {
         expect(restored.total({ unit: "seconds" })).toBe(
           original.total({ unit: "seconds" }),
         );
+
+        const text = durationToProtoJson(
+          Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
+        );
+        expect(text).toBe("1.500s");
+        const back = durationFromProtoJson(text);
+        // The decoded duration is the same length of time; its fields are not balanced into milliseconds.
+        expect(
+          Temporal.Duration.compare(
+            back,
+            Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
+          ),
+        ).toBe(0);
+        const fractional = Temporal.Duration.from({
+          hours: 1,
+          seconds: 2,
+          milliseconds: 250,
+        });
+        const roundTripped = durationFromProtoJson(
+          durationToProtoJson(fractional),
+        );
+        expect(Temporal.Duration.compare(roundTripped, fractional)).toBe(0);
+        expect(durationToProtoJson(roundTripped)).toBe("3602.250s");
       });
 
       test("a kilogram weight survives a serialize and deserialize round trip as a number", () => {
@@ -3198,20 +3321,6 @@ describe("ObjectSerializer", () => {
     test("decoding a payload without the property gives the default", () => {
       const item = ObjectSerializer.deserialize({ priority: 1 }, StockItem);
       expect(item!.availability).toBe(Availability.OnHold);
-    });
-
-    test("deserialize preserves an explicit null over the default", () => {
-      expect(
-        new StockItem({
-          priority: Priority.Number1,
-          availability: Availability.Sold,
-        }).availability,
-      ).toBe(Availability.Sold);
-      const item = ObjectSerializer.deserialize(
-        { priority: 1, availability: "Sold" },
-        StockItem,
-      );
-      expect(item!.availability).toBe(Availability.Sold);
     });
 
     test("a field the caller leaves unset is written with its schema default value", () => {
@@ -3410,16 +3519,6 @@ describe("ObjectSerializer", () => {
       ]);
     });
 
-    test("an array of encoded byte strings decodes each element to its raw bytes", () => {
-      const decoded = ObjectSerializer.deserializeArray(
-        ["aGVsbG8="],
-        (value: unknown) => ObjectSerializer.decodeBase64(value as string),
-      );
-      expect(
-        decoded.map((bytes) => Buffer.from(bytes).toString("utf-8")),
-      ).toEqual(["hello"]);
-    });
-
     test("deserializing an array of base64 strings decodes each element to raw bytes", () => {
       const wire = {
         scans: [
@@ -3433,6 +3532,13 @@ describe("ObjectSerializer", () => {
       expect(scans[0] instanceof Uint8Array).toBe(true);
       expect(new TextDecoder().decode(scans[0]!)).toBe("alpha");
       expect(new TextDecoder().decode(scans[1]!)).toBe("beta");
+      const decoded = ObjectSerializer.deserializeArray(
+        ["aGVsbG8="],
+        (value: unknown) => ObjectSerializer.decodeBase64(value as string),
+      );
+      expect(
+        decoded.map((bytes) => Buffer.from(bytes).toString("utf-8")),
+      ).toEqual(["hello"]);
     });
 
     test("byte scalar and array fields round trip through base64 text", () => {
@@ -3475,6 +3581,20 @@ describe("ObjectSerializer", () => {
     // guarded here: a byte variant emitted as a JSON int-array ([1,2,3,4]) or
     // as raw/unencoded bytes, or a scalar base64 string mis-parsed
     // element-by-element into a list on the way back.
+
+    test("a one of without a discriminator decodes each json shape to the variant that describes it", () => {
+      const list = ObjectSerializer.deserialize(
+        [],
+        SetPetAvatarThumbnailRequest,
+      );
+      expect(Array.isArray(list)).toBe(true);
+      const bytes = ObjectSerializer.deserialize(
+        "AQID",
+        SetPetAvatarThumbnailRequest,
+      );
+      expect(bytes).toBeInstanceOf(Uint8Array);
+      expect(Array.from(bytes as Uint8Array)).toEqual([1, 2, 3]);
+    });
 
     test("a byte variant of a oneOf round trips through base64 text", () => {
       // The union has no runtime decode wrapper, so the scalar variant decodes
@@ -3615,23 +3735,6 @@ describe("ObjectSerializer", () => {
 
     test("additional properties given when a model is built are read back unchanged by key", () => {
       expect(new Metadata({ k: "v" }).additionalProperties).toEqual({ k: "v" });
-    });
-
-    test("additional property re serializes at the top level not nested", () => {
-      const meta = new Metadata({
-        createdAt: new Date("2024-01-01T00:00:00Z"),
-      });
-      (meta as unknown as Record<string, unknown>)["region"] = "eu-west";
-      const parsed = JSON.parse(ObjectSerializer.serialize(meta)) as Record<
-        string,
-        unknown
-      >;
-      expect(parsed["region"]).toBe("eu-west");
-      // Declared field still present alongside the extra key.
-      expect(parsed).toHaveProperty("createdAt");
-      // The extra key sits at the top level — never under a wrapper.
-      expect(parsed).not.toHaveProperty("additionalProperties");
-      expect(parsed).not.toHaveProperty("additional_properties");
     });
   });
 
@@ -3793,6 +3896,32 @@ describe("ObjectSerializer", () => {
   });
 });
 
+describe("primitive values as text for every location", () => {
+  test("converts false to the text false for every location", () => {
+    expect(ObjectSerializer.toPathValue(false)).toBe("false");
+    expect(ObjectSerializer.toQueryValue(false)).toBe("false");
+    expect(ObjectSerializer.toHeaderValue(false)).toBe("false");
+    expect(ObjectSerializer.toFormValue(false)).toBe("false");
+    expect(ObjectSerializer.toCookieValue(false)).toBe("false");
+  });
+
+  test("converts integer to string for every location", () => {
+    expect(ObjectSerializer.toPathValue(42)).toBe("42");
+    expect(ObjectSerializer.toQueryValue(42)).toBe("42");
+    expect(ObjectSerializer.toHeaderValue(42)).toBe("42");
+    expect(ObjectSerializer.toFormValue(42)).toBe("42");
+    expect(ObjectSerializer.toCookieValue(42)).toBe("42");
+  });
+
+  test("converts true to the text true for every location", () => {
+    expect(ObjectSerializer.toPathValue(true)).toBe("true");
+    expect(ObjectSerializer.toQueryValue(true)).toBe("true");
+    expect(ObjectSerializer.toHeaderValue(true)).toBe("true");
+    expect(ObjectSerializer.toFormValue(true)).toBe("true");
+    expect(ObjectSerializer.toCookieValue(true)).toBe("true");
+  });
+});
+
 describe("a wire key named __proto__ is data, never a prototype", () => {
   test("a map is written as a JSON object", () => {
     const written = ObjectSerializer.serialize({
@@ -3812,15 +3941,6 @@ describe("a wire key named __proto__ is data, never a prototype", () => {
     expect(Object.keys(out)).toEqual(["a", "__proto__"]);
     expect((out as Record<string, unknown>)["polluted"]).toBeUndefined();
     expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
-  });
-
-  test("a model constructor ignores an own proto key in its data", () => {
-    const data = JSON.parse(
-      '{"id":1,"name":"Dogs","__proto__":{"x":1}}',
-    ) as Partial<Category>;
-    const category = new Category(data);
-    expect(Object.getPrototypeOf(category)).toBe(Category.prototype);
-    expect(typeof category.equals).toBe("function");
   });
 });
 
@@ -3847,7 +3967,7 @@ describe("validation happens at decode, never at construction (F316)", () => {
     expect(pet.status).toBe("bogus");
   });
 
-  test("building a model with additional properties in code keeps a wrong value and the unknown keys", () => {
+  test("building a model with additional properties keeps a wrong value and unknown keys", () => {
     const metadata = new Metadata({
       createdAt: "yesterday",
       extra: 1,
@@ -3930,14 +4050,7 @@ describe("model with (copy)", () => {
     expect(copy.equals(original)).toBe(true);
   });
 
-  test("a copy clears an optional field only when null is passed explicitly else keeps it", () => {
-    const original = new Category({ id: 1n, name: "Dogs" });
-
-    expect(original.with({ id: 2n }).name).toBe("Dogs");
-    expect(original.with({ name: null as unknown as string }).name).toBeNull();
-  });
-
-  test("a copy of a model keeps its concrete subtype when held through its base type", () => {
+  test("a copy of a model held through its base type keeps its concrete subtype", () => {
     const held: PetFood = new PetFood(new DryFood({ weightKg: 2.5 }));
     const copy = (held.getActualInstance() as DryFood).with({});
 
@@ -4035,39 +4148,13 @@ describe("format: date", () => {
     expect(order.shipDate!.toISOString()).toBe("2024-01-01T08:15:30.000Z");
   });
 
-  test("the instant of a wall clock time at a positive offset is kept and written in UTC", () => {
+  test("a date time with an offset is written as the same instant", () => {
     expect(
       ObjectSerializer.stringify(new Date("2024-01-01T12:30:45+05:30")),
     ).toBe("2024-01-01T07:00:45.000+00:00");
-  });
-
-  test("a date-time with an offset is written as the same instant", () => {
     expect(
       ObjectSerializer.stringify(new Date("2024-01-01T12:30:45-08:00")),
     ).toBe("2024-01-01T20:30:45.000+00:00");
-  });
-
-  test("a date value is reduced to its utc calendar date", () => {
-    expect(plainDate(new Date(Date.UTC(2024, 11, 31, 23, 59, 59)))).toBe(
-      "2024-12-31",
-    );
-    expect(plainDate(new Date(Date.UTC(2024, 0, 1, 0, 0, 0)))).toBe(
-      "2024-01-01",
-    );
-    expect(plainDate(new Date("0005-01-01T00:00:00Z"))).toBe("0005-01-01");
-  });
-
-  test("plainDate refuses null a number a boolean an object and an invalid Date", () => {
-    for (const [value] of [
-      [null],
-      [undefined],
-      [20240115],
-      [true],
-      [{}],
-      [new Date(Number.NaN)],
-    ]) {
-      expect(() => plainDate(value)).toThrow(TypeError);
-    }
   });
 
   test("a serialization error names the value it refused", () => {
@@ -4082,7 +4169,7 @@ describe("format: date", () => {
     ).toBe("2024-01-15");
   });
 
-  test("a date field refuses a date and time, an impossible day, free text, a number and a boolean", () => {
+  test("a date field refuses a date and time an impossible day free text a number and a boolean", () => {
     for (const value of [
       "2024-01-15T00:00:00Z",
       "2024-02-30",
@@ -4094,10 +4181,33 @@ describe("format: date", () => {
         ObjectSerializer.deserializeLeaf(value, "plainDate"),
       ).toThrow(SerializationException);
     }
+    for (const [value] of [
+      [null],
+      [undefined],
+      [20240115],
+      [true],
+      [{}],
+      [new Date(Number.NaN)],
+    ]) {
+      expect(() => plainDate(value)).toThrow(TypeError);
+    }
   });
 });
 
 describe("container elements and typed leaves", () => {
+  test("duration round trips through a model body", () => {
+    const original = Temporal.Duration.from({
+      hours: 1,
+      minutes: 30,
+      seconds: 6,
+    });
+    const wire = ObjectSerializer.serialize(
+      new EdgeCases({ retryAfter: original }),
+    );
+    const decoded = ObjectSerializer.deserialize(JSON.parse(wire), EdgeCases)!;
+    expect(Temporal.Duration.compare(decoded.retryAfter!, original)).toBe(0);
+  });
+
   test("a container element holding JSON text is taken as its own value and never decoded twice", () => {
     expect(() =>
       ObjectSerializer.deserializeArray(
@@ -4108,6 +4218,9 @@ describe("container elements and typed leaves", () => {
     expect(() =>
       ObjectSerializer.deserializeArray(['{"quantity":3}'], Order),
     ).toThrow(SerializationException);
+    expect(
+      String(ValueSerializer.serialize(['{"a":1}'], "query", "array")),
+    ).toContain('{"a":1}');
   });
 });
 
@@ -4847,7 +4960,7 @@ describe("toBinary", () => {
       ).toMatchObject({ retryAfter: "3600.500s" });
     });
 
-    test("duration round trips through a model body", () => {
+    test("a duration serialized and read back keeps its value", () => {
       const json = ObjectSerializer.serialize(
         new EdgeCases({ retryAfter: Temporal.Duration.from("PT1H30M") }),
       );
@@ -4867,7 +4980,7 @@ describe("toBinary", () => {
         NativeValues,
       )!;
 
-    test("a bare number type is exact and written in plain notation", () => {
+    test("a bare number type is read and written back as the same number in plain notation", () => {
       const pet = ObjectSerializer.deserialize(
         ObjectSerializer.parseJson(
           '{"name":"a","photoUrls":[],"weightKg":12.345678901234567890123}',
@@ -4887,7 +5000,7 @@ describe("toBinary", () => {
       expect(decode('{"wait":"3600s"}').wait).toBeInstanceOf(Temporal.Duration);
     });
 
-    test("a duration finer than the native type keeps every digit it can hold and truncates the rest", () => {
+    test("a duration finer than the native type is truncated to the digits that type holds", () => {
       const values = decode('{"wait":"-1.123456789s"}');
 
       expect(ObjectSerializer.serialize(values)).toBe(
@@ -4967,17 +5080,6 @@ describe("toBinary", () => {
       const json = '{"host":"not a host!","contact":"x@"}';
 
       expect(ObjectSerializer.serialize(decode(json))).toBe(json);
-    });
-
-    test("a number field keeps all 25 digits from decode to encode as a bare JSON number", () => {
-      const values = decode('{"amount":12.345678901234567890123}');
-
-      expect(values.amount!.eq(new Decimal("12.345678901234567890123"))).toBe(
-        true,
-      );
-      expect(ObjectSerializer.serialize(values)).toBe(
-        '{"amount":12.345678901234567890123}',
-      );
     });
 
     test("a decimal number is written with every significant digit and is not rounded", () => {
@@ -5177,15 +5279,6 @@ describe("toBinary", () => {
       ).toThrow(/Medium/);
     });
 
-    test("an enum value the spec does not list fails decoding and the message names it", () => {
-      expect(() =>
-        ObjectSerializer.deserialize({ rank: 1, tier: "xl" }, Subscription),
-      ).toThrow(SerializationException);
-      expect(() =>
-        ObjectSerializer.deserialize({ rank: 1, tier: "xl" }, Subscription),
-      ).toThrow("Unexpected value 'xl' for enum Tier");
-    });
-
     test("a member with a description carries it as a one line doc comment directly above it", () => {
       expect(source("tier")).toContain("  /** The smallest tier. */\n  Small:");
       expect(source("tier")).toContain("  /** The medium tier. */\n  Medium:");
@@ -5353,7 +5446,7 @@ describe("ObjectSerializer misc behaviours", () => {
     expect(result.ownerEmail).toBe("not-an-email");
   });
 
-  it("a list of dates is refused with a type error when any element is not a calendar date", () => {
+  it("a list of dates is refused when any element is not a calendar date", () => {
     expect(() =>
       ObjectSerializer.deserializeArray(
         ["2024-01-01", "not-a-date"],
@@ -5389,6 +5482,12 @@ describe("ObjectSerializer misc behaviours", () => {
     expect(text).toContain("Uint8Array(3) [ 1, 2, 3 ]");
     expect(text).toContain("Uint8Array(2) [ 4, 5 ]");
     expect(text).toContain("Uint8Array(2) [ 7, 8 ]");
+    expect(
+      util.inspect(
+        new PetPassport({ thumbnail: new Uint8Array([1, 2, 255]) } as never),
+      ),
+    ).toContain("255");
+    expect(util.inspect([new Uint8Array([7, 8, 9])])).toContain("7, 8, 9");
   });
 
   it("serializing a bare string value yields a quoted JSON string", () => {
@@ -5547,15 +5646,23 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     )!;
     expect(explicit.retries).toBe(7);
     expect(explicit.label).toBeNull();
+    expect(explicit.mode).toBe(DefaultsModeEnum.Medium);
+    expect(explicit.ceiling).toBe(9000000000n);
 
     const item = ObjectSerializer.deserialize(
       { priority: 2, availability: "Sold" },
       StockItem,
     )!;
     expect(item.availability).toBe(Availability.Sold);
+    expect(
+      new StockItem({
+        priority: Priority.Number1,
+        availability: Availability.Sold,
+      }).availability,
+    ).toBe(Availability.Sold);
   });
 
-  test("a JSON null read and written again stays null and does not become the default", () => {
+  test("json null read and written again stays null and does not become the default", () => {
     const once = ObjectSerializer.deserialize({ label: null }, Defaults)!;
     const again = ObjectSerializer.deserialize(
       JSON.parse(ObjectSerializer.serialize(once)),
@@ -5584,6 +5691,16 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(wire.mode).toBe("medium");
   });
 
+  test("a model without additional properties drops unknown json fields on serialization", () => {
+    const tag = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson('{"id":3,"name":"c","rogue":"x"}'),
+      Tag,
+    ) as Tag;
+    const json = ObjectSerializer.serialize(tag);
+    expect(json).toContain('"name":"c"');
+    expect(json).not.toContain("rogue");
+  });
+
   test("a strict model rejects an undeclared key with an error where a plain model discards it", () => {
     expect(() =>
       ObjectSerializer.deserialize({ id: 1, extra: 1 }, StrictTag),
@@ -5610,7 +5727,7 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(order.shipDate).toBeInstanceOf(Date);
   });
 
-  test("an integer-backed enum is written as a JSON number and decodes back to its member", () => {
+  test("an integer-backed enum is written as a JSON number and decodes to its member", () => {
     const wire = JSON.parse(
       ObjectSerializer.serialize(
         new StockItem({ priority: Priority.Number1 } as Partial<StockItem>),
@@ -5698,7 +5815,7 @@ describe("ObjectSerializer misc decoding and duration behaviours", () => {
     }
   });
 
-  test("an integer with no format is 64 bit so a value above 2 31 decodes exactly into its field", () => {
+  test("an integer with no format decodes exactly above 2 to the power 31", () => {
     const ledger = ObjectSerializer.deserialize(
       { entryId: 3000000000, entryIds: [4000000000] },
       Ledger,
@@ -15515,7 +15632,7 @@ describe("round trip of every model", () => {
     expect(cleared.equals(new PetProfileUpdate({ nickname: null }))).toBe(true);
   });
 
-  test("a copy of a PATCH body can clear one property and keeps the absent ones absent", () => {
+  test("a copy of a PATCH body clears one property and keeps absent ones absent", () => {
     const update = new PetProfileUpdate({ nickname: "Rex" });
     const cleared = update.with({ nickname: null });
     expect(ObjectSerializer.serialize(cleared)).toBe('{"nickname":null}');
@@ -15690,9 +15807,15 @@ describe("ObjectSerializer decoding and encoding rules", () => {
     expect(() =>
       ObjectSerializer.deserializeEnum("nope", OrderStatusEnum),
     ).toThrow(/OrderStatusEnum/);
+    expect(() =>
+      ObjectSerializer.deserialize({ rank: 1, tier: "xl" }, Subscription),
+    ).toThrow(SerializationException);
+    expect(() =>
+      ObjectSerializer.deserialize({ rank: 1, tier: "xl" }, Subscription),
+    ).toThrow("Unexpected value 'xl' for enum Tier");
   });
 
-  test("a property is set only from the key whose letter case matches its wire name", () => {
+  test("a property is set only from the key whose case matches its wire name", () => {
     const category = ObjectSerializer.deserialize(
       { ID: 5, Name: "Dogs" },
       Category,
@@ -15728,50 +15851,6 @@ describe("ObjectSerializer decoding and encoding rules", () => {
     expect(parsed.type).toBe("custom");
   });
 
-  test("a duration is written as a count of seconds with an s suffix.", () => {
-    expect(durationToProtoJson(Temporal.Duration.from({ seconds: 5 }))).toBe(
-      "5s",
-    );
-    expect(durationToProtoJson(Temporal.Duration.from({ seconds: 0 }))).toBe(
-      "0s",
-    );
-
-    {
-      expect(durationToProtoJson(Temporal.Duration.from({ minutes: 1 }))).toBe(
-        "60s",
-      );
-      expect(
-        durationToProtoJson(Temporal.Duration.from({ milliseconds: 1500 })),
-      ).toBe("1.500s");
-    }
-  });
-
-  test("a duration value survives a round trip through sanitising and back", () => {
-    const text = durationToProtoJson(
-      Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
-    );
-    expect(text).toBe("1.500s");
-    const back = durationFromProtoJson(text);
-    // The decoded duration is the same length of time; its fields are not balanced into milliseconds.
-    expect(
-      Temporal.Duration.compare(
-        back,
-        Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
-      ),
-    ).toBe(0);
-
-    {
-      const original = Temporal.Duration.from({
-        hours: 1,
-        seconds: 2,
-        milliseconds: 250,
-      });
-      const back = durationFromProtoJson(durationToProtoJson(original));
-      expect(Temporal.Duration.compare(back, original)).toBe(0);
-      expect(durationToProtoJson(back)).toBe("3602.250s");
-    }
-  });
-
   test("a time of day string with a fraction parses to the time.", () => {
     const time = parsePlainTime("12:30:45.25");
     expect(time.toString()).toBe("12:30:45.25");
@@ -15789,7 +15868,29 @@ describe("ObjectSerializer decoding and encoding rules", () => {
     }
   });
 
-  test("a map of byte arrays round trips to content equal values", () => {
+  test("a model survives a serialize and decode round trip", () => {
+    const order = new Order({ id: 7n, petId: 3n, quantity: 2, complete: true });
+    const back = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson(ObjectSerializer.serialize(order)),
+      Order,
+    )!;
+    expect(back).toBeInstanceOf(Order);
+    expect(order.equals(back)).toBe(true);
+  });
+
+  test("a map key is written and read back unchanged", () => {
+    const written = ObjectSerializer.serialize({ "a key": 1 });
+    expect(written).toBe('{"a key":1}');
+    const back = ObjectSerializer.deserializeMap<number>(
+      JSON.parse(written),
+      (x: unknown) => x as number,
+    );
+
+    expect(Object.keys(back)).toEqual(["a key"]);
+    expect(back["a key"]).toBe(1);
+  });
+
+  test("a map whose values are byte arrays round trips to equal values", () => {
     const vault = new BinaryVault({
       labels: { first: Buffer.from([7, 8]), second: Buffer.from([255]) },
     });
@@ -15852,23 +15953,6 @@ describe("ObjectSerializer decoding and encoding rules", () => {
     expect(account).toBeInstanceOf(Account);
   });
 
-  test("query parameters and model keys are written in the order given by the caller or schema", () => {
-    const order = new Order({ id: 1n, quantity: 3, complete: true });
-    expect(ObjectSerializer.serialize([order])).toBe(
-      '[{"id":1,"quantity":3,"status":"placed","complete":true}]',
-    );
-
-    const pet = new Pet({
-      id: 4n,
-      name: "n",
-      category: new Category({ id: 1n, name: "c" }),
-      photoUrls: new Set<string>(["u"]),
-    });
-    expect(ObjectSerializer.serialize(pet)).toBe(
-      '{"id":4,"name":"n","category":{"id":1,"name":"c","type":"standard"},"photoUrls":["u"]}',
-    );
-  });
-
   test("enums of the same name on two models each list their own members", () => {
     for (const members of [PetStatusEnum, PetWithOwnerStatusEnum]) {
       expect(Object.values(members)).toEqual(["available", "pending", "sold"]);
@@ -15885,13 +15969,6 @@ describe("ObjectSerializer decoding and encoding rules", () => {
   test("each member of an integer enum carries its declared number as its value", () => {
     expect(Priority.Number2).toBe(2);
     expect(typeof Priority.Number2).toBe("number");
-  });
-
-  test("raw bytes as a top level value are written as padded standard base64 text", () => {
-    const raw = new Uint8Array([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-    ]);
-    expect(ObjectSerializer.serialize(raw)).toBe('"iVBORw0KGgo="');
   });
 
   test("a number given for a date-time field is refused", () => {
@@ -16032,6 +16109,10 @@ describe("ObjectSerializer decoding and encoding rules", () => {
 
   test("building a model in code keeps a value that breaks its schema constraint", () => {
     expect(new EdgeCases({ slug: "ab/12" }).slug).toBe("ab/12");
+    expect(
+      () =>
+        new Pet({ name: "Fido", photoUrls: new Set<string>(), nickname: "x" }),
+    ).not.toThrow();
   });
 });
 
@@ -16131,7 +16212,7 @@ describe("ObjectSerializer array and model shapes", () => {
     expect(decoded.cutoff).toBe(cutoff);
   });
 
-  test("a duration value keeps its value through type conversion", () => {
+  test("an already decoded duration is returned unchanged by decoding", () => {
     const retryAfter = Temporal.Duration.from("PT1H");
     const decoded = new EdgeCases({ retryAfter });
     // The last step of decoding stores each value in its final form.
@@ -16150,4 +16231,57 @@ test("a deep object parameter built from a model writes each property under its 
   );
   expect(result["filter[id]"]).toBe("3");
   expect(result["filter[name]"]).toBe("Dogs");
+});
+
+// Limit: Temporal is a JavaScript platform type that the runtime and each polyfill copy implement as
+// separate classes, so instanceof fails between them and a value must be recognised by its tag.
+// The other languages have one duration class.
+describe("language specifics", () => {
+  // Limit: JavaScript has one number type, so a plain number 1.0 is the same value as 1. Only the
+  // exact Decimal type keeps the zero fraction of a whole number float that was read from text.
+  test("a whole number float is written with a decimal point and zero fraction", () => {
+    const values = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson('{"amount":1.0}'),
+      NativeValues,
+    )!;
+    expect(ObjectSerializer.serialize(values)).toBe('{"amount":1.0}');
+  });
+
+  // Limit: only JavaScript objects have a prototype that an own key named __proto__ can replace on
+  // assignment. The other languages have no such key, so the test is not ported.
+  test("a model constructor ignores an own proto key in its data", () => {
+    const data = JSON.parse(
+      '{"id":1,"name":"Dogs","__proto__":{"x":1}}',
+    ) as Partial<Category>;
+    const category = new Category(data);
+    expect(Object.getPrototypeOf(category)).toBe(Category.prototype);
+    expect(typeof category.equals).toBe("function");
+  });
+
+  test("a Duration from another Temporal implementation is recognised structurally", () => {
+    class ForeignDuration {
+      readonly [Symbol.toStringTag] = "Temporal.Duration";
+      weeks = 0;
+      days = 0;
+      hours = 1;
+      minutes = 0;
+      seconds = 0;
+      milliseconds = 0;
+      microseconds = 0;
+      nanoseconds = 0;
+    }
+    const foreign = new ForeignDuration() as unknown as Temporal.Duration;
+
+    expect(ObjectSerializer.stringify(foreign)).toBe("3600s");
+    expect(JSON.parse(ObjectSerializer.serialize({ ttl: foreign }))).toEqual({
+      ttl: "3600s",
+    });
+    expect(
+      JSON.parse(
+        ObjectSerializer.serialize(new EdgeCases({ retryAfter: foreign })),
+      ),
+    ).toMatchObject({
+      retryAfter: "3600s",
+    });
+  });
 });

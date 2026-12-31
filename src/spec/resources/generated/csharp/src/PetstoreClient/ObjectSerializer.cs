@@ -677,6 +677,7 @@ internal partial class ObjectSerializer
         options.Converters.Add(new LiteralStringConverter());
         options.Converters.Add(new FiniteDoubleConverter());
         options.Converters.Add(new FiniteSingleConverter());
+        options.Converters.Add(new BigIntegerConverter());
         options.Converters.Add(new HashSetJsonConverter<decimal>());
         options.Converters.Add(
             new HashSetJsonConverter<global::PetstoreClient.Models.AllowanceBadge>()
@@ -2198,6 +2199,37 @@ internal sealed class FiniteSingleConverter : JsonConverter<float>
     public override void Write(Utf8JsonWriter writer, float value, JsonSerializerOptions options)
     {
         writer.WriteNumberValue(value);
+    }
+}
+
+/// <summary>
+/// Writes a <c>BigInteger</c> of a free-form value as a plain JSON integer and refuses one outside the
+/// signed 64-bit range. System.Text.Json would otherwise write its properties as a JSON object.
+/// </summary>
+internal sealed class BigIntegerConverter : JsonConverter<System.Numerics.BigInteger>
+{
+    public override System.Numerics.BigInteger Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options
+    )
+    {
+        return reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out long value)
+            ? value
+            : throw new JsonException("Expected an integer in the signed 64-bit range.");
+    }
+
+    public override void Write(
+        Utf8JsonWriter writer,
+        System.Numerics.BigInteger value,
+        JsonSerializerOptions options
+    )
+    {
+        if (value < long.MinValue || value > long.MaxValue)
+        {
+            throw new JsonException("An integer is outside the signed 64-bit range.");
+        }
+        writer.WriteNumberValue((long)value);
     }
 }
 

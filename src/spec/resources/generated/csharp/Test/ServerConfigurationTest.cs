@@ -17,9 +17,9 @@ namespace Test;
 public class ServerConfigurationTest
 {
     [Fact(
-        DisplayName = "a templated server url resolves from the default of each variable when no overrides are given"
+        DisplayName = "a templated server url resolves from each variables default when no overrides are given"
     )]
-    public void ATemplatedServerUrlResolvesFromTheDefaultOfEachVariableWhenNoOverridesAreGiven()
+    public void ATemplatedServerUrlResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven()
     {
         var server = new ServerConfiguration(
             "https://{env}.example.com/api/{version}",
@@ -218,24 +218,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(
-        DisplayName = "when no override is supplied for a variable its default value is used in the URL"
-    )]
-    public void WhenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL()
-    {
-        var server = new ServerConfiguration(
-            "https://{env}.example.com/{path}",
-            null,
-            new Dictionary<string, ServerVariable>
-            {
-                ["env"] = new ServerVariable("api", null, ["api", "staging"]),
-                ["path"] = new ServerVariable("v1", null, ["v1", "v2"]),
-            }
-        );
-
-        Assert.Equal("https://api.example.com/v1", server.GetUrl());
-    }
-
-    [Fact(
         DisplayName = "passing null for an enum variable is rejected with an error instead of being substituted"
     )]
     public void PassingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted()
@@ -333,6 +315,11 @@ public class ServerConfigurationTest
 
         Assert.Equal("https://api.example.com", server.GetUrl());
         Assert.Single(server.Variables);
+        Assert.False(server.Variables.ContainsKey("extra"));
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<string, ServerVariable>)(object)server.Variables)["zone"] =
+                new ServerVariable("us", null, [])
+        );
     }
 
     [Fact(DisplayName = "a per operation server variable value outside its enum is rejected")]
@@ -402,14 +389,6 @@ public class ServerConfigurationTest
         Assert.Throws<ArgumentNullException>(() => server.GetUrl(null!));
     }
 
-    [Fact(DisplayName = "the generated server list cannot be changed after creation")]
-    public void TheGeneratedServerListCannotBeChangedAfterCreation()
-    {
-        var servers = Assert.IsAssignableFrom<IList<ServerConfiguration>>(Servers.All);
-
-        Assert.Throws<NotSupportedException>(() => servers.Add(Servers.All[0]));
-    }
-
     [Fact(
         DisplayName = "the generated server list and its variables cannot be changed after creation"
     )]
@@ -433,24 +412,6 @@ public class ServerConfigurationTest
                 Assert.Throws<NotSupportedException>(() => allowed.Add("unlisted"));
             }
         }
-    }
-
-    [Fact(
-        DisplayName = "a collection passed into a model is copied so later source changes do not reach it"
-    )]
-    public void ACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt()
-    {
-        var source = new Dictionary<string, ServerVariable>
-        {
-            ["region"] = new ServerVariable("eu", null, []),
-        };
-        var server = new ServerConfiguration("https://{region}.example.com", null, source);
-        source["zone"] = new ServerVariable("us", null, []);
-        Assert.False(server.Variables.ContainsKey("zone"));
-        Assert.Throws<NotSupportedException>(() =>
-            ((IDictionary<string, ServerVariable>)(object)server.Variables)["zone"] =
-                new ServerVariable("us", null, [])
-        );
     }
 
     [Fact(

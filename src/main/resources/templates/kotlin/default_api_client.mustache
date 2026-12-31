@@ -27,6 +27,7 @@ import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Default implementation of [ApiClient] using Ktor.
@@ -613,7 +614,8 @@ class DefaultApiClient internal constructor(
                     val redirectUri =
                         usableRedirectLocation(originalUri, hop.response.headers[HttpHeaders.Location]) ?: break
                     try {
-                        hop.discardBody() // consume redirect body to release the connection
+                        // Consume redirect body to release the connection.
+                        hop.discardBody()
                     } catch (e: Exception) {
                         throw transportFailure(e, budget)
                     }
@@ -1205,6 +1207,7 @@ class DefaultApiClient internal constructor(
         private val idleMillis: Long?,
     ) : ApiStreamBody {
         private val released = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val reads = kotlinx.coroutines.sync.Mutex()
 
         @Volatile private var closed = false
 
@@ -1239,7 +1242,10 @@ class DefaultApiClient internal constructor(
                 1,
             )
 
-        override suspend fun read(buffer: ByteArray): Int {
+        /** Two reads at once take turns, because the channel and the decoder serve one reader. */
+        override suspend fun read(buffer: ByteArray): Int = reads.withLock { readNext(buffer) }
+
+        private suspend fun readNext(buffer: ByteArray): Int {
             if (buffer.isEmpty()) {
                 return 0
             }

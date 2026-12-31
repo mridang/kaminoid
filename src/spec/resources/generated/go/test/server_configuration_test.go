@@ -80,6 +80,22 @@ func TestServerConfiguration_RejectsOverrideValueOutsideTheVariableEnum(t *testi
 	}
 }
 
+// A string holds no nil in Go: the empty string is the value that stands for none, and it is refused rather than replaced by the default.
+func TestServerConfiguration_PassingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted(t *testing.T) {
+	t.Parallel()
+	server := petstore.NewServerConfiguration(
+		"https://{env}.example.com",
+		"",
+		map[string]petstore.ServerVariable{
+			"env": petstore.NewServerVariable("prod", "", []string{"prod", "staging"}),
+		},
+	)
+
+	if resolved, err := server.URL(map[string]string{"env": ""}); !errors.Is(err, petstore.ErrInvalidServerVariable) {
+		t.Errorf("expected ErrInvalidServerVariable, got %q and %v", resolved, err)
+	}
+}
+
 func TestServerConfiguration_VariableWithoutAnEnumAcceptsAnyOverride(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -483,22 +499,6 @@ func TestServerConfiguration_AServerBuiltWithAFixedURLReportsExactlyThatURLUncha
 }
 
 // A variable with no override uses its default value in the URL.
-func TestServerConfiguration_WhenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL(t *testing.T) {
-	t.Parallel()
-	server := petstore.NewServerConfiguration(
-		"https://{env}.example.com/api",
-		"Test server",
-		map[string]petstore.ServerVariable{
-			"env": petstore.NewServerVariable("staging", "", []string{}),
-		},
-	)
-
-	got, err := server.URL(map[string]string{})
-	if err != nil || got != "https://staging.example.com/api" {
-		t.Errorf("expected the default in the URL, got %q and %v", got, err)
-	}
-}
-
 // A value containing backslash sequences is inserted into the URL exactly as given.
 func TestServerConfiguration_AValueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven(t *testing.T) {
 	t.Parallel()
@@ -516,7 +516,7 @@ func TestServerConfiguration_AValueContainingBackslashSequencesIsInsertedIntoThe
 	}
 }
 
-func TestServerConfiguration_AVariableDefaultValueDrivesTheSubstitutedServerURL(t *testing.T) {
+func TestServerConfiguration_AServerVariableWithoutAnOverrideUsesItsDefaultValueInTheUrl(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration("https://{region}.example.com", "", map[string]petstore.ServerVariable{
 		"region": petstore.NewServerVariable("eu", "", nil),
@@ -524,5 +524,16 @@ func TestServerConfiguration_AVariableDefaultValueDrivesTheSubstitutedServerURL(
 	got, err := server.URL(nil)
 	if err != nil || got != "https://eu.example.com" {
 		t.Errorf("expected the default to fill the URL, got %q and %v", got, err)
+	}
+	withEmptyOverrides := petstore.NewServerConfiguration(
+		"https://{env}.example.com/api",
+		"Test server",
+		map[string]petstore.ServerVariable{
+			"env": petstore.NewServerVariable("staging", "", []string{}),
+		},
+	)
+	got, err = withEmptyOverrides.URL(map[string]string{})
+	if err != nil || got != "https://staging.example.com/api" {
+		t.Errorf("expected the default in the URL, got %q and %v", got, err)
 	}
 }

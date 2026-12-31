@@ -121,3 +121,29 @@ impl ApiHttpResponse {
         &self.headers
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_response_headers_say_whether_they_are_empty_and_give_a_copy_without_the_named_headers() {
+        fn names(headers: &ResponseHeaders) -> Vec<&str> {
+            let mut names: Vec<&str> = headers.iter().map(|(name, _)| name).collect();
+            names.sort_unstable();
+            names
+        }
+
+        let headers = ResponseHeaders::from(HashMap::from([
+            ("content-type".to_string(), "application/json".to_string()),
+            ("x-id".to_string(), "7".to_string()),
+        ]));
+        assert!(!headers.is_empty());
+        assert!(ResponseHeaders::default().is_empty());
+
+        let mut without = headers.clone();
+        without.remove("X-ID");
+        assert_eq!(vec!["content-type"], names(&without));
+        assert_eq!(vec!["content-type", "x-id"], names(&headers));
+    }
+}

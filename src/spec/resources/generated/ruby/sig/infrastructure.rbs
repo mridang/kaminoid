@@ -222,6 +222,7 @@ module Petstore::Client
     def self.redact_headers: (Hash[String, untyped]) -> Hash[String, untyped]
     def self.redact_url: (String?) -> String?
     def self.mask_userinfo: (String) -> String
+    def self.proxy_in_message: (String) -> String
     def self.sensitive_header?: (String) -> bool
     def inspect: () -> String
     def to_s: () -> String
@@ -1629,6 +1630,7 @@ module Petstore::Client
         def inspect: () -> String
         def to_s: () -> String
         private
+        def drop_refused_token: () -> void
         def held_grant: (Hash[String, String]) -> Hash[String, String]
         def scoped_manager: (Array[String]) -> OAuth2TokenManager
         def use_scopes: (Array[String]) -> void

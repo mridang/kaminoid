@@ -488,7 +488,7 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(server) == 2
   end
 
-  test "a 503 on the second page is retried under the retry rules and iteration continues" do
+  test "a 503 on the second page is retried and iteration continues" do
     server =
       paged_server(fn request, hit ->
         if hit == 2,

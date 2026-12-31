@@ -160,8 +160,8 @@ class TransportOptionsTest {
         }
 
         @Test
-        @DisplayName("clearing the proxy with no value removes a proxy set earlier and an empty string is refused")
-        fun clearingTheProxyWithNoValueRemovesAProxySetEarlierAndAnEmptyStringIsRefused() {
+        @DisplayName("clearing the proxy removes an earlier proxy and an empty proxy string is refused")
+        fun clearingTheProxyRemovesAnEarlierProxyAndAnEmptyProxyStringIsRefused() {
             val opts =
                 TransportOptions
                     .builder()
@@ -360,6 +360,20 @@ class TransportOptionsTest {
                 assertEquals(expected, ex.message)
                 assertFalse(ex.message.orEmpty().contains("s3cret"))
             }
+        }
+
+        @Test
+        @DisplayName("a proxy url error drops the query string and the fragment")
+        fun aProxyUrlErrorDropsTheQueryStringAndTheFragment() {
+            val ex =
+                assertThrowsExactly(IllegalArgumentException::class.java) {
+                    TransportOptions.builder().proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part").build()
+                }
+            val message = ex.message.orEmpty()
+            assertTrue(message.endsWith("socks5://***@proxy.example.com:1080/relay"), message)
+            assertFalse(message.contains("token=query-value"), message)
+            assertFalse(message.contains("#part"), message)
+            assertFalse(message.contains("s3cret"), message)
         }
 
         @Test
@@ -723,8 +737,8 @@ class TransportOptionsTest {
         }
 
         @Test
-        @DisplayName("supplying both a caller HTTP client and a caller transport is refused at construction")
-        fun supplyingBothACallerHTTPClientAndACallerTransportIsRefusedAtConstruction() {
+        @DisplayName("supplying both a caller http client and a caller transport is refused at construction")
+        fun supplyingBothACallerHttpClientAndACallerTransportIsRefusedAtConstruction() {
             val custom = HttpClient(FakeEngine { respondOk() }) { followRedirects = false }
             try {
                 assertThrows(IllegalArgumentException::class.java) {
@@ -920,6 +934,20 @@ class TransportOptionsTest {
     @DisplayName("a zero timeout is refused when the configuration is built with an argument error")
     fun aZeroTimeoutIsRefusedWhenTheConfigurationIsBuiltWithAnArgumentError() {
         assertThrowsExactly(IllegalArgumentException::class.java) { TransportOptions.builder().timeout(0L).build() }
+    }
+
+    @Test
+    @DisplayName("the first invalid transport option is the one reported")
+    fun theFirstInvalidTransportOptionIsTheOneReported() {
+        val error =
+            assertThrowsExactly(IllegalArgumentException::class.java) {
+                TransportOptions
+                    .builder()
+                    .timeout(0L)
+                    .maxRetries(-1)
+                    .build()
+            }
+        assertTrue(error.message!!.contains("Invalid timeout"), "the first invalid option is the one named: ${error.message}")
     }
 
     @Test

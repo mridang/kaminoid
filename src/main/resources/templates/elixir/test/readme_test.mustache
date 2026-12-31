@@ -222,15 +222,6 @@ defmodule {{moduleName}}.ReadmeTest do
       end
     end
 
-    test "the readme and the skills guide name the credential of each security scheme" do
-      for name <- ["README.md", "SKILLS.md"] do
-        readme_or_skills = File.read!(name)
-
-        assert readme_or_skills =~ "`pet_store_bearer`"
-        assert readme_or_skills =~ "`api_key_header`"
-      end
-    end
-
     test "generated documentation text carries no escaped characters" do
       for name <- ["README.md", "SKILLS.md", "REFERENCE.md"] do
         text = File.read!(name)
@@ -266,13 +257,10 @@ defmodule {{moduleName}}.ReadmeTest do
     ~r/^### (.+)$/m |> Regex.scan(section) |> Enum.map(fn [_, heading] -> heading end)
   end
 
-  test "the configuration section lists its transport subsections in the shared order." do
+  test "the skills configuration has the shared subsections in the shared order" do
     transport = ["Custom Transport Options", "Retries", "Streaming", "Pagination", "Custom HTTP client", "Cancellation"]
 
     assert Enum.filter(configuration_headings(), &(&1 in transport)) == transport
-  end
-
-  test "the skills configuration has the shared subsections in the shared order" do
     assert configuration_headings() == [
              "Custom Transport Options",
              "Retries",
@@ -331,14 +319,24 @@ defmodule {{moduleName}}.ReadmeTest do
     assert {:ok, {:defmodule, _meta, [_name, [do: _body]]}} = Code.string_to_quoted(error_handling_fence())
   end
 
-  test "the generated usage notes show error handling with real arguments" do
+  test "the error handling example passes real arguments" do
     example = error_handling_fence()
 
     assert example =~ ~r/create_adoption\(client\.adoptions, adoption, options\)/
     refute example =~ ~r/create_adoption\([^)]*(\.\.\.|\/\*|<)/
   end
 
-  test "the generated docs cancel through the per call option only" do
+  test "the skills guide says how to cancel a call" do
+    [_, rest] = String.split(File.read!("SKILLS.md"), "### Cancellation", parts: 2)
+    [section | _] = String.split(rest, "\n### ", parts: 2)
+    flat = section |> String.split() |> Enum.join(" ")
+
+    assert flat =~ "`:cancellation_token` option"
+    assert flat =~ ".Errors.CancelledException{}}`"
+    assert section =~ "cancellation_token: token"
+  end
+
+  test "the cancellation section of the readme says how to cancel one call" do
     readme = File.read!("README.md")
 
     assert readme =~ "search_documents(api, nil, cancellation_token: token)"
@@ -347,6 +345,25 @@ defmodule {{moduleName}}.ReadmeTest do
       refute File.read!(name) =~ ~r/Configuration\.new\([^)]*cancellation_token/
       refute File.read!(name) =~ ~r/Client\.\w+\([^)]*cancellation_token/
     end
+  end
+
+  test "the readme cancellation section documents the client wide cancel as well as the per call cancel" do
+    [_, rest] = String.split(File.read!("README.md"), "### Cancellation", parts: 2)
+    [section | _] = String.split(rest, "\n### ", parts: 2)
+    flat = section |> String.split() |> Enum.join(" ")
+
+    assert flat =~ "Every operation takes a `:cancellation_token` option"
+    assert flat =~ "`TransportOptions.new(cancellation_token: token)`"
+    assert flat =~ "sets a client-level token"
+  end
+
+  test "the readme cancellation section names what cancels a call and the error it throws" do
+    [_, rest] = String.split(File.read!("README.md"), "### Cancellation", parts: 2)
+    [section | _] = String.split(rest, "\n### ", parts: 2)
+    flat = section |> String.split() |> Enum.join(" ")
+
+    assert flat =~ "`CancellationToken.cancel/1` shuts down the request in flight"
+    assert flat =~ ".Errors.CancelledException{}}`"
   end
 
   test "the generated docs show how to stub the transport in tests" do
@@ -429,7 +446,12 @@ defmodule {{moduleName}}.ReadmeTest do
     end
   end
 
-  test "the readme documents the credential per security scheme" do
+  test "the readme and the skills guide name the credential of each security scheme" do
+    for name <- ["README.md", "SKILLS.md"] do
+      assert File.read!(name) =~ "`pet_store_bearer`"
+      assert File.read!(name) =~ "`api_key_header`"
+    end
+
     [_, rest] = String.split(File.read!("README.md"), "### Credentials per security scheme", parts: 2)
     [section | _] = String.split(rest, "\n### ", parts: 2)
 
@@ -461,7 +483,7 @@ defmodule {{moduleName}}.ReadmeTest do
     assert section =~ "strings in code point order and\nnumbers in numeric order"
   end
 
-  test "the skill documents the credential of each security scheme." do
+  test "the skills guide documents the credential of each security scheme" do
     skills = File.read!("SKILLS.md")
     [_, rest] = String.split(skills, "### Credentials from the environment", parts: 2)
     [section | _] = String.split(rest, "\n## ", parts: 2)
@@ -497,15 +519,41 @@ defmodule {{moduleName}}.ReadmeTest do
     assert section =~ "Apache-2.0"
   end
 
-  test "the readme makes no claim about how other SDKs handle a discriminator with no match" do
+  test "the readme makes no claim about how other sdks behave" do
     refute File.read!("README.md") =~ ~r/other (SDKs?|languages|clients)/i
   end
 
-  test "the readme documents the behaviours that most surprise callers in its caveats section" do
-    [_, rest] = String.split(File.read!("README.md"), "## Caveats", parts: 2)
+  test "the readme has sections for optional and nullable, unknown enum values, response headers and streaming" do
+    readme = File.read!("README.md")
+    [_, rest] = String.split(readme, "## Caveats", parts: 2)
     [caveats | _] = String.split(rest, "\n## ", parts: 2)
 
     assert caveats =~ "Building a struct never validates"
+    assert caveats =~ "### Optional and nullable"
     assert caveats =~ "### Unknown enum values and discriminators"
+    assert caveats =~ "### Response headers"
+    assert readme =~ "\n### Streaming\n"
+  end
+
+  test "the readme caveats section covers decimal precision and optional and nullable" do
+    readme = File.read!("README.md")
+    assert readme =~ "\n## Caveats\n"
+    assert readme =~ "### Decimal precision"
+    assert readme =~ "### Optional and nullable"
+  end
+
+  test "the readme names the request context that errors carry" do
+    assert File.read!("README.md") =~ "`request_method` and `request_path`"
+  end
+
+  test "the dependency audit section of the readme agrees with the makefile" do
+    makefile = File.read!("Makefile")
+    readme = File.read!("README.md")
+    [_, rest] = String.split(readme, "\n### Dependency audit\n", parts: 2)
+    [section | _] = String.split(rest, "\n### ", parts: 2)
+
+    assert makefile =~ "\naudit:"
+    assert makefile =~ "mix hex.audit"
+    assert section =~ "mix hex.audit"
   end
 end

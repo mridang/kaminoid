@@ -90,7 +90,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     return name
   }
 
-  private let session: URLSession
+  private var session: URLSession
   private let sessionDelegate: SessionDelegate?
   /* The close lifecycle: a request is counted in before it starts and out
      when it ends, ``close()`` marks the client closed, and the session the
@@ -481,6 +481,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     }
     let total: TimeInterval? =
       callTimeout ?? transportOptions.timeout.map { TimeInterval($0) / 1000.0 }
+    var target: String?
     return try await withRetries(
       method: method, headers: headers, body: body, maxRetries: maxRetries, total: total,
       refreshHeaders: refreshHeaders, controls: controls, onRetry: onRetry,
@@ -488,8 +489,10 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       statusCode: { $0.statusCode }, header: { $0.headers.value(forName: $1) },
       discard: { _ in },
       send: { current, sent, remaining in
-        try await self.sendOnce(
-          method: method, url: url, headers: current, body: sent, noRedirect: noRedirect,
+        let address = target.map { controls.refreshURL?() ?? $0 } ?? url
+        target = address
+        return try await self.sendOnce(
+          method: method, url: address, headers: current, body: sent, noRedirect: noRedirect,
           budget: remaining, perCallTimeout: callTimeout,
           sendDefaultHeaders: sendDefaultHeaders, omitHeaders: controls.omitHeaders)
       })
@@ -594,6 +597,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     let callTimeout: TimeInterval? = timeout.map { TimeInterval($0) / 1000.0 }
     let total: TimeInterval? =
       callTimeout ?? transportOptions.timeout.map { TimeInterval($0) / 1000.0 }
+    var target: String?
     return try await withRetries(
       method: method, headers: headers, body: body, maxRetries: maxRetries, total: total,
       refreshHeaders: refreshHeaders, controls: controls, onRetry: onRetry,
@@ -601,8 +605,10 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       statusCode: { $0.statusCode }, header: { $0.headers.value(forName: $1) },
       discard: { $0.close() },
       send: { current, sent, remaining in
-        try await self.openStreamOnce(
-          method: method, url: url, headers: current, body: sent, budget: remaining,
+        let address = target.map { controls.refreshURL?() ?? $0 } ?? url
+        target = address
+        return try await self.openStreamOnce(
+          method: method, url: address, headers: current, body: sent, budget: remaining,
           total: total, idle: idle, acceptCompression: acceptCompression,
           omitHeaders: controls.omitHeaders)
       })
@@ -1672,6 +1678,9 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
          plain text part with no part Content-Type, its body the
          canonical stringify form (`true`, `3`,
          `2024-01-15T10:30:00.000+00:00`, the enum wire value). */
+      if let failure = ValueSerializer.nonFiniteNumber(value) {
+        throw failure
+      }
       let text = ObjectSerializer.stringify(value)
       body.append(Data("\(separator)\"\(safeName)\"\(crlf)\(crlf)\(text)\(crlf)".utf8))
     } else {
@@ -2109,6 +2118,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     }
     let box = TaskBox()
     let started = ContinuousClock.now
+    let begun = clock.uptime()
     /* One end-to-end deadline for the whole call, redirect hops included.
        Darwin's `timeoutIntervalForResource` already behaves that way, but
        Foundation on Linux restarts its timers on every redirect hop, so
@@ -2174,6 +2184,13 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
             }
             redirects?.remember(
               body: request.httpBody, source: source, hops: redirectsFollowed, for: task)
+            if let limit = deadline {
+              redirects?.stopRedirects(of: task) {
+                guard clock.uptime() - begun >= .seconds(limit) else { return false }
+                box.overran()
+                return true
+              }
+            }
             /* A task that is never resumed never calls its completion
                handler, so resuming the continuation here is the only
                resume on this path. */
@@ -2371,9 +2388,13 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   private func releaseTransport() {
     if ownsSession {
       session.finishTasksAndInvalidate()
+      /* Foundation on Linux keeps the idle connections of a session until the session itself is freed.
+       * A closed client sends nothing, so the shared session only takes the place of the released one. */
+      session = URLSession.shared
     }
     noRedirectLock.lock()
     noRedirectSessionStorage?.finishTasksAndInvalidate()
+    noRedirectSessionStorage = nil
     noRedirectLock.unlock()
     lifecycle.markReleased()
   }
@@ -2440,6 +2461,8 @@ final class SessionDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegat
   /* On Linux, the follow-up a redirect that keeps its method and its body
    * asks for, held for the call side to send (see `willPerformHTTPRedirection`). */
   private let followUps = LockedTaskFollowUps()
+  /* Whether the time of a task is over, asked before a redirect of it is followed. */
+  private let deadlines = LockedTaskDeadlines()
   #if canImport(FoundationNetworking)
     /* What reads the body of each in-flight request of a session that calls share. */
     private let readers = LockedTaskReaders()
@@ -2470,6 +2493,11 @@ final class SessionDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegat
     }
   }
 
+  /// Follows no redirect of the task once `overdue` answers true, which is asked when a redirect arrives.
+  func stopRedirects(of task: URLSessionTask, when overdue: @escaping @Sendable () -> Bool) {
+    deadlines.set(overdue, for: task.taskIdentifier)
+  }
+
   /// Returns and clears the follow-up request recorded for the task, with the
   /// number of redirects followed to reach it, if its redirect is to be sent
   /// by the caller instead of by URLSession.
@@ -2487,6 +2515,7 @@ final class SessionDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegat
     redirectCounts.clear(for: task.taskIdentifier)
     requestBodies.clear(for: task.taskIdentifier)
     streamedSources.clear(for: task.taskIdentifier)
+    deadlines.clear(for: task.taskIdentifier)
     return redirectErrors.take(for: task.taskIdentifier)
   }
 
@@ -2578,6 +2607,12 @@ final class SessionDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegat
      * 15.4). A 300 or 305 is the response, whatever its Location says; the
      * platforms differ on both (swift-corelibs follows a 305). */
     guard DefaultApiClient.followedRedirectStatuses.contains(response.statusCode) else {
+      completionHandler(nil)
+      return
+    }
+    /* A redirect that arrives after the timeout of the call is not followed: the call ends with the
+     * timeout. */
+    if deadlines.isOverdue(task.taskIdentifier) {
       completionHandler(nil)
       return
     }
@@ -3077,6 +3112,26 @@ private final class LockedTaskFollowUps: @unchecked Sendable {
   }
 }
 
+/// Thread-safe PER-TASK store of the check that tells whether the time of the
+/// task is over, keyed like the redirect counters.
+private final class LockedTaskDeadlines: @unchecked Sendable {
+  private var checks: [Int: @Sendable () -> Bool] = [:]
+  private let lock = NSLock()
+
+  func set(_ check: @escaping @Sendable () -> Bool, for key: Int) {
+    lock.withLock { checks[key] = check }
+  }
+
+  func isOverdue(_ key: Int) -> Bool {
+    let check = lock.withLock { checks[key] }
+    return check?() ?? false
+  }
+
+  func clear(for key: Int) {
+    lock.withLock { checks[key] = nil }
+  }
+}
+
 /// Thread-safe PER-TASK store of the request body each in-flight task was sent
 /// with, keyed by ``URLSessionTask/taskIdentifier`` like the redirect counters.
 private final class LockedTaskBodies: @unchecked Sendable {
@@ -3371,6 +3426,10 @@ struct RequestControls: Sendable {
 
   /// The gzipped form of the body, or nil when the body is not compressed.
   var compressed: CompressedBody?
+
+  /// The URL of a retry, with the query parameters of the authenticator asked for again, or nil when
+  /// the authenticator adds none.
+  var refreshURL: (@Sendable () -> String)?
 
   init(omitHeaders: [String] = []) {
     self.omitHeaders = omitHeaders

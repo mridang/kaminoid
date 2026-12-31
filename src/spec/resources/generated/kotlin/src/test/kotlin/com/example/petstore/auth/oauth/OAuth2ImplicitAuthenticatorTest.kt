@@ -15,6 +15,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
 class OAuth2ImplicitAuthenticatorTest {
@@ -271,14 +272,20 @@ class OAuth2ImplicitAuthenticatorTest {
         assertEquals("Bearer a\tb", runBlocking { auth.getAuthHeaders() }["Authorization"])
     }
 
-    @Test
-    @DisplayName("the field that holds the token is declared volatile")
-    fun theFieldThatHoldsTheTokenIsDeclaredVolatile() {
-        val field = OAuth2ImplicitAuthenticator::class.java.getDeclaredField("accessToken")
-        assertTrue(
-            java.lang.reflect.Modifier
-                .isVolatile(field.modifiers),
-            "the token field is volatile",
-        )
+    // Limit: the volatile field modifier of the JVM memory model, which reflection can read
+    // (Modifier.isVolatile). The other languages have no volatile field modifier to check.
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
+        @Test
+        @DisplayName("the field that holds the token can be read safely across threads")
+        fun theFieldThatHoldsTheTokenCanBeReadSafelyAcrossThreads() {
+            val field = OAuth2ImplicitAuthenticator::class.java.getDeclaredField("accessToken")
+            assertTrue(
+                java.lang.reflect.Modifier
+                    .isVolatile(field.modifiers),
+                "the token field is volatile",
+            )
+        }
     }
 }

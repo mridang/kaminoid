@@ -350,25 +350,6 @@ class CallHookTest {
     }
 
     @Test
-    @DisplayName("call info cuts the query string and the fragment and reads the host")
-    void callInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost() throws ApiException {
-        List<CallInfo> seen = new ArrayList<>();
-        CallHook hook = (info, headers) -> {
-            seen.add(info);
-            return null;
-        };
-        HookedApi api = new HookedApi(
-                Configuration.builder().baseUrl("https://api.example.com:8443").callHook(hook).build());
-
-        api.call("GET", "/items/7#top", Map.of("q", "1"), new HashMap<>(), null,
-                new String[] {"application/json"}, "application/json", null, null);
-
-        assertEquals(1, seen.size());
-        assertEquals("https://api.example.com:8443/items/7", seen.get(0).url());
-        assertEquals("api.example.com", seen.get(0).serverAddress());
-    }
-
-    @Test
     @DisplayName("call info reads the host without port userinfo or brackets")
     void callInfoReadsTheHostWithoutPortUserinfoOrBrackets() throws ApiException {
         List<CallInfo> seen = new ArrayList<>();

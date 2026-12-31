@@ -591,7 +591,8 @@ int anyOfHash(Object? Function() wire) {
 }
 
 /// Converts the Dart values `jsonEncode` cannot write on its own: a [DateTime]
-/// takes the canonical date-time wire form, binary data is base64, and a model
+/// takes the canonical date-time wire form, a [Duration] its protobuf seconds
+/// string, binary data is base64, and a model
 /// is written through its own `toJson()`. Supplying a `toEncodable` hook
 /// replaces `jsonEncode`'s default `toJson()` dispatch, so the hook must do it.
 /// A value with no `toJson()` is refused: `jsonEncode` wraps the failure in a
@@ -599,6 +600,7 @@ int anyOfHash(Object? Function() wire) {
 /// [SerializationException].
 Object _encodeNonJsonValue(Object? value) {
   if (value is DateTime) return formatDateTimeOffset(value);
+  if (value is Duration) return formatProtobufDuration(value);
   if (value is Uint8List) return base64Encode(value);
   return (value as dynamic).toJson() as Object;
 }

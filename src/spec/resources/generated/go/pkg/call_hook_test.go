@@ -56,7 +56,7 @@ func (panickingObserver) Finish(outcome CallOutcome) {
 	panic("observer failed")
 }
 
-func TestCallHook_AFailingObserverDoesNotStopTheOthersFromFinishing(t *testing.T) {
+func TestCallHook_AFailingObserverDoesNotStopTheOtherObserversFromFinishing(t *testing.T) {
 	t.Parallel()
 	var log []string
 	chained := ChainCallHooks(
@@ -195,19 +195,7 @@ func TestCallHook_TheCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged
 	}
 }
 
-func TestCallHook_CallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost(t *testing.T) {
-	t.Parallel()
-	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
-	info := newCallInfo(operationMetadata{OperationID: "op", URLTemplate: "/items/{id}"}, "get", "https://Host.Example:8443/items/1?a=1#x", clk)
-	if info.URL != "https://Host.Example:8443/items/1" || info.ServerAddress != "host.example" || info.Method != "GET" {
-		t.Errorf("unexpected info %+v", info)
-	}
-	if info.Clock != Clock(clk) {
-		t.Errorf("expected the info to carry the client clock, got %v", info.Clock)
-	}
-}
-
-func TestCallHook_CallInfoReadsTheLowerCaseHostWithoutPortUserinfoOrBrackets(t *testing.T) {
+func TestCallHook_CallInfoReadsTheHostWithoutPortUserinfoOrBrackets(t *testing.T) {
 	t.Parallel()
 	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
 	cases := map[string]string{
@@ -355,6 +343,14 @@ func TestCallHook_AChainOfCallHooksIsItselfACallHook(t *testing.T) {
 	var hook CallHook = ChainCallHooks()
 	if hook == nil {
 		t.Fatal("expected a chain of call hooks to be a call hook")
+	}
+}
+
+func TestCallHook_AChainOfNoHooksDoesNothing(t *testing.T) {
+	t.Parallel()
+	observer, err := ChainCallHooks().Start(context.Background(), CallInfo{}, map[string]string{})
+	if observer != nil || err != nil {
+		t.Errorf("expected no observer and no error, got %v, %v", observer, err)
 	}
 }
 

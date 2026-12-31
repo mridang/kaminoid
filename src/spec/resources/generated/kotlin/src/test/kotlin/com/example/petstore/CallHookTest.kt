@@ -30,8 +30,8 @@ class CallHookTest {
         }
 
     @Test
-    @DisplayName("the chain returns no observer when no hook returns one")
-    fun theChainReturnsNoObserverWhenNoHookReturnsOne() {
+    @DisplayName("a call hook chain returns no observer when no hook returns one")
+    fun aCallHookChainReturnsNoObserverWhenNoHookReturnsOne() {
         val silent = CallHook { _, _ -> null }
         assertNull(CallHook.chain(silent, CallHook { _, _ -> null }).start(info, mutableMapOf()))
     }

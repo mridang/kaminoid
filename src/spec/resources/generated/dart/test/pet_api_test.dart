@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:io' as io;
+import 'dart:mirrors';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
@@ -67,6 +68,31 @@ class _PerCallAuth implements Authenticator {
   Map<String, String> queryParams() => {};
   @override
   Map<String, String> cookieParams() => {};
+}
+
+/// A transport written by hand against [ApiClient]: it records the headers of
+/// each call and answers with one fixed pet.
+class _HandWrittenPetClient implements ApiClient {
+  _HandWrittenPetClient(this.sent);
+  final Map<String, String> sent;
+  @override
+  Future<ApiHttpResponse> sendRequest(
+    String method,
+    String url,
+    Map<String, String> headers,
+    Object? body, {
+    bool noRedirect = false,
+    int? timeout,
+    bool noDefaultHeaders = false,
+    CancellationToken? cancellationToken,
+  }) async {
+    sent.addAll(headers);
+    return ApiHttpResponse(
+      statusCode: 200,
+      body: '{"name":"rex","photoUrls":[]}',
+      headers: ResponseHeaders.fromMap({'content-type': 'application/json'}),
+    );
+  }
 }
 
 /// Points [PetApi.getExternalPetInfo]'s per-operation server at the mock
@@ -281,6 +307,36 @@ void main() {
     });
 
     test(
+      'a hand written transport still serves a call that omits a header',
+      () async {
+        final sent = <String, String>{};
+        final config = ConfigurationBuilder()
+            .baseUrl('http://localhost')
+            .defaultHeader('X-Config', 'c')
+            .defaultHeader('X-Kept', 'k')
+            .build();
+        final pet =
+            await PetApi(
+              apiClient: _HandWrittenPetClient(sent),
+              config: config,
+            ).addPet(
+              Pet(name: 'Tom', photoUrls: <String>{}),
+              AddPetOptions(omitHeaders: ['x-config']),
+            );
+        expect(pet.name, equals('rex'));
+        expect(
+          sent.keys.map((k) => k.toLowerCase()),
+          isNot(contains('x-config')),
+        );
+        expect(sent, containsPair('X-Kept', 'k'));
+        expect(
+          sent.keys.map((k) => k.toLowerCase()),
+          isNot(contains('content-encoding')),
+        );
+      },
+    );
+
+    test(
       'an operation uses the first scheme of its security requirement that the client holds',
       () async {
         Map<String, String> received = {};
@@ -413,6 +469,16 @@ void main() {
           isA<Future<ByteStream> Function(Never, Never, Never)>(),
         );
         expect(api.deletePet, isA<Future<void> Function(Never, Never)>());
+
+        final echo = await DefaultApiClient().sendRequest(
+          'GET',
+          '$chasmHttpUrl/test/echo',
+          {},
+          null,
+        );
+        expect(echo.body, isNotEmpty);
+        final parsed = jsonDecode(echo.body) as Map<String, dynamic>;
+        expect(parsed['method'], equals('GET'));
       },
     );
 
@@ -1466,6 +1532,37 @@ void main() {
     );
 
     test(
+      'a list operation that receives a bare JSON null body raises an API error',
+      () async {
+        final serverUrl = await mount((request) {
+          request.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('null')
+            ..close();
+        });
+
+        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+        final api = PetApi(apiClient: DefaultApiClient(), config: config);
+
+        await expectLater(
+          api.findPetsByStatus(null),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.statusCode, 'statusCode', equals(200))
+                .having(
+                  (e) => e.message,
+                  'message',
+                  equals(
+                    'Expected a response body for findPetsByStatus but received none',
+                  ),
+                ),
+          ),
+        );
+      },
+    );
+
+    test(
       'an operation whose parameters are all optional runs with no arguments and sends none',
       () async {
         String? query;
@@ -1488,7 +1585,7 @@ void main() {
     );
 
     test(
-      'a bare JSON null response gives no data through the variant that also returns headers',
+      'a bare JSON null response gives no data in the variant with headers',
       () async {
         final serverUrl = await mount((request) {
           request.response
@@ -1563,7 +1660,7 @@ void main() {
     );
 
     test(
-      'a date only parameter is sent as a bare date in form query header and path positions',
+      'a date only parameter is a bare date in form query header and path',
       () async {
         String? target;
         final serverUrl = await mount((request) {
@@ -1613,32 +1710,6 @@ void main() {
         await api.getPetTag(5, 'cute', null);
 
         expect(path, equals('/pet/;petId=5/tag/.cute'));
-      },
-    );
-
-    test(
-      'a supplied required cookie parameter is sent in the Cookie header',
-      () async {
-        String? cookie;
-        final serverUrl = await mount((request) {
-          cookie = request.headers.value('cookie');
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.text
-            ..write('done')
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        await api.getPetSummary(
-          7,
-          DateTime.utc(2024, 1, 5),
-          GetPetSummaryOptions(session: 'abc'),
-        );
-
-        expect(cookie, equals('session=abc'));
       },
     );
 
@@ -1762,7 +1833,7 @@ void main() {
      * assembled cookie value against the RFC 6265 cookie-value grammar and
      * fails closed with an ArgumentError BEFORE any request is sent — mirroring
      * the auth-cookie validation path. */
-    test('delete pet cookie param with CRLF fails closed', () async {
+    test('delete pet cookie param with crlf fails before sending', () async {
       final config = ConfigurationBuilder()
           .baseUrl('http://api.invalid')
           .build();
@@ -1873,7 +1944,7 @@ void main() {
     );
 
     test(
-      'a malformed 2xx body fails with a serialization error instead of returning the raw string',
+      'a malformed 2xx body fails with a serialization error instead of a raw string',
       () async {
         final serverUrl = await mount((request) {
           request.response
@@ -3093,7 +3164,7 @@ void main() {
     );
 
     test(
-      'a call with a null required form field raises an argument error naming the field',
+      'a null required form field raises an argument error naming the field',
       () {
         expect(
           () => Function.apply(AddPetPhotosOptions.new, [], {
@@ -3118,12 +3189,28 @@ void main() {
     );
 
     test(
-      'a call whose required argument is null raises an argument error naming it and nothing is sent',
+      'a null required argument raises an argument error naming it and sends nothing',
       () {
+        final sent = <String, String>{};
+        final recorded = PetApi(
+          apiClient: _HandWrittenPetClient(sent),
+          config: ConfigurationBuilder().baseUrl('http://api.invalid').build(),
+        );
         expect(
-          () => (api as dynamic).getPetTag(1, null, null),
+          () => (recorded as dynamic).getPetTag(1, null, null),
           refusedNaming('tagName'),
         );
+        expect(
+          () => (recorded as dynamic).addPet(null, null),
+          throwsA(
+            isA<TypeError>().having(
+              (e) => e.toString(),
+              'message',
+              contains("'pet'"),
+            ),
+          ),
+        );
+        expect(sent, isEmpty);
       },
     );
 
@@ -3193,18 +3280,6 @@ void main() {
     });
 
     test(
-      'a credential keyed to a scheme the API does not declare is refused when the client is built',
-      () {
-        expect(
-          () => Function.apply(Client.new, [], {
-            #undeclaredScheme: BearerAuthenticator(host: 'h', token: 't'),
-          }),
-          throwsA(isA<NoSuchMethodError>()),
-        );
-      },
-    );
-
-    test(
       'copying a model with an undeclared attribute is refused with an error naming the attribute',
       () {
         final pet = Pet(name: 'Fido', photoUrls: <String>{'a'});
@@ -3262,6 +3337,23 @@ void main() {
     );
   });
 
+  group('language specifics', () {
+    /* Limit: named arguments or keys resolved at run time (php, python, ruby and
+     * elixir keyword arguments, node object keys and Function.apply in dart) can
+     * carry an undeclared scheme name; in the other six it is a compile error. */
+    test(
+      'a credential keyed to a scheme the api does not declare is refused when the client is built',
+      () {
+        expect(
+          () => Function.apply(Client.new, [], {
+            #undeclaredScheme: BearerAuthenticator(host: 'h', token: 't'),
+          }),
+          throwsA(isA<NoSuchMethodError>()),
+        );
+      },
+    );
+  });
+
   group('operation-level server variants', () {
     test(
       'a per operation server resolves its variables into the request URL',
@@ -3285,6 +3377,21 @@ void main() {
         expect(
           client.requestedUrls,
           equals(['https://sandbox.example.com/api/v2/pet/1/staging']),
+        );
+      },
+    );
+
+    test(
+      'a server variant documents itself with the operation server description',
+      () {
+        final source = io.File(
+          '${Directory.current.path}/lib/src/api/pet_api.dart',
+        ).readAsStringSync();
+        expect(
+          source,
+          contains(
+            '/// Staging server\nclass GetStagingPetInfoServerStagingServer',
+          ),
         );
       },
     );
@@ -3571,7 +3678,7 @@ void main() {
     );
 
     test(
-      'a rawBody on a call whose request body is not a JSON object is refused before any request with the canonical message',
+      'a raw body for a non json object request body is refused before sending',
       () async {
         final seen = <SeenRequest>[];
         final server = await answeringServer(seen);
@@ -3981,6 +4088,15 @@ void main() {
       },
     );
 
+    test('a file upload parameter is typed as the body source', () {
+      final options = AttachPetFilesOptions(
+        file: BodySource.of(utf8.encode('data')),
+      );
+      final BodySource typed = options.file;
+
+      expect(typed.filename, isNull);
+    });
+
     test(
       'a file part takes its filename and media type from its body source',
       () async {
@@ -4075,7 +4191,7 @@ void main() {
     );
 
     test(
-      'the plain and the WithHttpInfo variant of an operation call the hook once each',
+      'a plain call and its with http info variant each call the hook once',
       () async {
         final url = await mount((request) async {
           request.response.statusCode = 200;
@@ -4181,7 +4297,23 @@ void main() {
       },
     );
 
-    test('the streaming response method asks the server for json.', () async {
+    test('the streaming response method asks the server for json', () async {
+      String? accept;
+      final petUrl = await mount((request) async {
+        accept = request.headers.value('accept');
+        request.response.headers.set('content-type', 'application/json');
+        request.response.write('{"id":7,"name":"rex","photoUrls":[]}');
+        await request.response.close();
+      });
+      final stream = await controlled(
+        petUrl,
+      ).getPetByIdWithStreamingResponse(7, null, null);
+      await stream.readAll();
+      expect(
+        accept?.split(',').map((type) => type.trim()),
+        contains('application/json'),
+      );
+
       final (url, _) = await recordPets();
       final store = StoreApi(
         apiClient: transport(),
@@ -4317,6 +4449,33 @@ void main() {
     );
 
     test(
+      'the annotation of an operation method holds what the call hook is told',
+      () async {
+        final info = await findPetsByStatusInfo();
+        final api = reflectClass(PetApi);
+        final metadata =
+            api
+                    .getField(
+                      MirrorSystem.getSymbol(
+                        '_findPetsByStatusMetadata',
+                        api.owner! as LibraryMirror,
+                      ),
+                    )
+                    .reflectee
+                as OperationMetadata;
+
+        expect(metadata.operationId, equals(info.operationId));
+        expect(metadata.method, equals(info.method));
+        expect(metadata.urlTemplate, equals(info.urlTemplate));
+        expect(metadata.tags, equals(info.tags));
+        expect(metadata.summary, equals(info.summary));
+        expect(metadata.deprecated, equals(info.deprecated));
+        expect(metadata.security, equals(info.security));
+        expect(metadata.extensions, equals(info.extensions));
+      },
+    );
+
+    test(
       'a call hook refuses an operation by its tag and nothing is sent',
       () async {
         final client = _UrlRecordingApiClient();
@@ -4343,7 +4502,7 @@ void main() {
 
   group('PetApi over HTTP/2', () {
     test(
-      'an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1 does',
+      'an HTTP/2 error status raises the same API error as HTTP/1.1',
       () async {
         final api = _petApiOverHttp2('/alpn/missing', 0);
         await expectLater(

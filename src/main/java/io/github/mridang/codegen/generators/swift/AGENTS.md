@@ -509,6 +509,14 @@ Where the id, offset and page-number runtime lives: `ofCursor(..., hasMore:)`, `
 - `format: date` and `format: time` map to `DateComponents` (D215): a model reads and writes them through `textDecoder`/`textEncoder`, never their keyed `Codable` form, and `ObjectSerializer.stringify` writes them for parameters. Decode base64 binary bodies (never `data(using: .utf8)`), and keep `Data` in a oneOf union out of integer-array encoding. Integer or non-lowercase enum fixtures need the `{{#isInteger}}` branch.
 - Infrastructure flakes: `ServiceContextModule` or DocC plugin errors and `no such module` after a swiftc crash (rerun once, read the first compiler error); `--build-system swiftbuild` splits file names at `+` (use the default); the arm64 image on Apple Silicon (an x86 image ran 4x slower and OOMed); `rm -rf reports` must be retry-safe. Local `swift test` has no XCTest; call the toolchain binary directly, not through `devbox run`.
 
+- The default session keeps ten connections per host (`httpMaximumConnectionsPerHost` in `buildSession`), as the other SDKs do; URLSession on Linux opens six. A supplied session keeps its own limit. Test: `DefaultApiClientUnitTests`.
+
+- Overlapping reads of a streamed body take turns (`ApiStreamResponse.ReadTurns`): `AsyncThrowingStream` ends the process when two tasks wait on it. A reader that is cancelled while it waits for its turn does not close the stream. Test: `DefaultApiClientUnitTests`.
+
+- `TraceContextUtil.propagator` is read and written behind a lock, so it can be replaced while calls run. Test: `TraceContextUtilTests`.
+
+- The doc comment of every operation ends with its HTTP method and path (`api/operation_metadata_doc.mustache`). Test: `PetApiTests`.
+
 - Trace context from the caller (#136): the hook runs in the operation's own task after the credential await, so a task-local context is intact; the base-api tests prove this with a test-owned `@TaskLocal` (D95).
 
 - **F15 (typed `additionalProperties`, #103).** The bucket is `[String: V]` (`V?` when nullable) and the decode loop uses `V.self`, so `Codable` rejects a wrong type and a null.

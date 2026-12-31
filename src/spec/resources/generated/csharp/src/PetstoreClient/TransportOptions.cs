@@ -413,7 +413,7 @@ public sealed class TransportOptionsBuilder
     }
 
     /// <summary>Set the path to a custom CA certificate bundle.</summary>
-    /// <param name="caCertPath">File path to a PEM-encoded CA certificate, or <c>null</c>.</param>
+    /// <param name="caCertPath">File path to a PEM bundle or one DER certificate, or <c>null</c>.</param>
     /// <returns>This builder.</returns>
     public TransportOptionsBuilder CaCertPath(string? caCertPath)
     {
@@ -848,6 +848,9 @@ public sealed class TransportOptionsBuilder
         int length = proxy.AsSpan(start).IndexOfAny('/', '?', '#');
         int end = length < 0 ? proxy.Length : start + length;
         int at = proxy.AsSpan(start, end - start).LastIndexOf('@');
-        return at < 0 ? proxy : $"{proxy[..start]}***@{proxy[(start + at + 1)..]}";
+        /* The query string and the fragment can carry a credential too, so neither is shown. */
+        int query = proxy.AsSpan(end).IndexOfAny('?', '#');
+        int shown = query < 0 ? proxy.Length : end + query;
+        return at < 0 ? proxy[..shown] : $"{proxy[..start]}***@{proxy[(start + at + 1)..shown]}";
     }
 }

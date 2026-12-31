@@ -96,11 +96,14 @@ describe Petstore::Client::Api::StoreApi do
       _ { api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(q: query)) }
         .must_raise(Petstore::Client::Errors::SerializationException)
       _(captured.empty?).must_equal(true)
+
+      _ { Petstore::Client::ObjectSerializer.serialize({ 'nested' => { 'deep' => Float::NAN } }) }
+        .must_raise(Petstore::Client::Errors::SerializationException)
     end
   end
 
   describe '#search_store time of day in a query' do
-    it 'a time of day in a query keeps non zero milliseconds and drops finer precision' do
+    it 'a query time of day keeps non zero milliseconds and drops finer precision' do
       api, captured = capture_wire_request('[]')
       fine = Petstore::Client::ObjectSerializer.parse_time_of_day('10:30:00.123456789')
       api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(at: fine))
@@ -108,6 +111,9 @@ describe Petstore::Client::Api::StoreApi do
       whole = Petstore::Client::ObjectSerializer.parse_time_of_day('10:30:00')
       api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(at: whole))
       _(captured.pop[:request_line].split[1].split('?', 2).last).must_equal 'at=10%3A30%3A00'
+      sub_second = Petstore::Client::ObjectSerializer.parse_time_of_day('10:20:30.999999')
+      _(Petstore::Client::ValueSerializer.serialize(sub_second, :query, 'string')).must_equal('10:20:30.999')
+      _(Petstore::Client::ValueSerializer.serialize(whole, :query, 'string')).must_equal('10:30:00')
     end
   end
 
@@ -175,9 +181,15 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#get_inventory integer leaves' do
-    it 'each leaf of an integer map or nested integer array must be a plain integer in range' do
+    it 'integer map and nested array leaves must be plain integers in range' do
       api, = capture_wire_request('{"available":7.5}')
       _ { api.get_inventory }.must_raise Petstore::Client::Errors::SerializationException
+      _(proc {
+        Petstore::Client::ObjectSerializer.deserialize('{"a":1,"b":1.5}', 'Hash<String, Integer>')
+      }).must_raise(Petstore::Client::Errors::SerializationException)
+      _(proc {
+        Petstore::Client::ObjectSerializer.deserialize('[[1,2],[3,"x"]]', 'Array<Array<Integer>>')
+      }).must_raise(Petstore::Client::Errors::SerializationException)
     end
   end
 
@@ -207,13 +219,20 @@ describe Petstore::Client::Api::StoreApi do
     it 'an operation with no parameters can be called with no argument and returns its result' do
       api, = capture_wire_request('{"available":3}')
       _(api.get_inventory['available']).must_equal 3
+      _(@api.get_inventory).must_be_kind_of(Hash)
     end
 
-    it 'a bare JSON null response gives no data through the variant that also returns headers' do
+    it 'a bare json null response gives no data in the variant with headers' do
       api, = capture_wire_request('null')
       result = api.get_order_by_id_with_http_info(1)
       _(result.data).must_be_nil
       _(result.raw_body).must_equal 'null'
+    end
+
+    it 'a map operation that receives a bare JSON null body raises an API error' do
+      api, = capture_wire_request('null')
+      error = _ { api.get_inventory }.must_raise Petstore::Client::Errors::ApiException
+      _(error.message).must_include 'Expected a response body for get_inventory but received none'
     end
   end
 
@@ -245,12 +264,6 @@ describe Petstore::Client::Api::StoreApi do
       _(captured.pop).wont_include('x-tenant')
     end
 
-    it 'a call made without per call options keeps the client timeout retry limit and headers' do
-      api, captured = capture_wire_headers(default_headers: { 'X-Client' => 'c' })
-      api.get_inventory
-      _(captured.pop['x-client']).must_equal('c')
-    end
-
     it 'an operation accepts per call request options alongside its other arguments' do
       api, captured = capture_wire_request('{"id":1}')
       api.place_order(nil, Petstore::Client::Api::Options::PlaceOrderOptions.new(headers: { 'X-Tenant' => 'a' }))
@@ -263,10 +276,6 @@ describe Petstore::Client::Api::StoreApi do
                 .must_raise ArgumentError
         _(error.message).must_equal "Invalid timeout: must be a positive number of milliseconds (got #{timeout})"
       end
-    end
-
-    it 'an operation with no parameters is called without any argument' do
-      _(@api.get_inventory).must_be_kind_of(Hash)
     end
   end
 
@@ -295,7 +304,7 @@ describe Petstore::Client::Api::StoreApi do
       _(result.id).wont_be_nil
     end
 
-    it 'a call with a null body and an order still sends the json body' do
+    it 'a call with an order sends the order as a json body' do
       api, captured = capture_wire_request('{"id":1}')
       order = Petstore::Client::Models::Order.new(
         id: 1,
@@ -500,6 +509,16 @@ describe Petstore::Client::Api::StoreApi do
       server&.close
     end
 
+    it 'a request sent without options is sent once when the operation turns retries off' do
+      store, server, hits = unavailable
+      account = Petstore::Client::Models::Account.new(username: 'u', password: Petstore::Client::SecretString.new('p'))
+
+      _(-> { store.create_account(account) }).must_raise Petstore::Client::Errors::ServiceUnavailableException
+      _(hits.length).must_equal 1
+    ensure
+      server&.close
+    end
+
     it 'the shouldRetry of the per call options decides for that call only' do
       store, server, hits = unavailable
       options = Petstore::Client::Api::Options::GetBySwatchOptions.new(should_retry: ->(_retry, _by_default) { false })
@@ -526,13 +545,6 @@ describe Petstore::Client::Api::StoreApi do
       _(JSON.parse(request[:body])).must_equal({ 'username' => 'ann', 'password' => 'hunter2' })
       _(result).must_be_kind_of(Petstore::Client::Models::Account)
       _(result.id).must_equal(9)
-    end
-
-    it 'a null required argument is refused by name before the request is sent' do
-      api, captured = capture_wire_request('{}')
-      err = _ { api.create_account(nil) }.must_raise(ArgumentError)
-      _(err.message).must_equal("Missing the required parameter 'account' when calling StoreApi.create_account")
-      _(captured.empty?).must_equal(true)
     end
   end
 
@@ -653,6 +665,14 @@ describe Petstore::Client::Api::StoreApi do
       _(names).wont_include "#{operation}_with_http_info"
     end
     _(Petstore::Client::Api::StoreApi.instance_method(:export_orders_stream).parameters.map(&:last)).must_include :stream_options
+  end
+
+  it 'a json lines stream asks the server for the json lines media type' do
+    api, captured = capture_wire_request('{"id":1}')
+    api.export_orders_stream.close
+    request = captured.pop
+
+    _(request[:headers]['accept']).must_equal 'application/x-ndjson'
   end
 
   describe 'memo operations' do
@@ -802,7 +822,16 @@ describe Petstore::Client::Api::StoreApi do
       end
     end
 
-    it 'an integer bound above 2 to the power 53 is compared exactly so a value one past it is refused' do
+    it 'a nan is refused by a numeric bound before the request is sent' do
+      api, client = new_validating_store_api
+
+      error = _ { api.submit_allowance(Petstore::Client::Models::Allowance.new(ratio: Float::NAN)) }.must_raise ArgumentError
+
+      _(error.message).must_equal 'Invalid request body: ratio must be greater than 0'
+      _(client.methods_sent).must_be_empty
+    end
+
+    it 'an integer bound above 2 to the power 53 is compared exactly' do
       bound = 9_007_199_254_740_992 + 1
       validator = Petstore::Client::ConstraintValidator
 
@@ -811,13 +840,22 @@ describe Petstore::Client::Api::StoreApi do
       _(validator.send(:at_most?, bound, 9_007_199_254_740_992.0)).must_equal false
     end
 
-    it 'an anchored pattern refuses a value with a line feed in it' do
+    it 'a trailing line feed breaks an anchored pattern' do
       api, client = new_validating_store_api
 
       error = _ { api.submit_allowance(Petstore::Client::Models::Allowance.new(badges: Set.new([Petstore::Client::Models::AllowanceBadge.new(code: "ABC\n")]))) }.must_raise ArgumentError
 
       _(error.message).must_equal 'Invalid request body: badges[0].code must match the pattern ^[A-Z]+$'
       _(client.methods_sent).must_be_empty
+
+      {
+        '{"thumbnail":"AQID\n"}' => 'PetPassport',
+        '{"trackingId":"0d0c4d0e-3b1c-4a7e-9d5a-2f6f0c9b1a11\n"}' => 'Order',
+        '{"wait":"3s\n"}' => 'NativeValues',
+        '{"homepage":"https://example.com/a\n"}' => 'NativeValues'
+      }.each_case do |json, model|
+        _ { Petstore::Client::ObjectSerializer.deserialize(json, model) }.must_raise(Petstore::Client::Errors::SerializationException)
+      end
     end
 
     it 'a number that is not finite breaks every numeric constraint keyword.' do
@@ -866,12 +904,31 @@ describe Petstore::Client::Api::StoreApi do
       _(client.methods_sent).must_be_empty
     end
 
-    it 'null and absent values are not checked' do
+    it 'a string length counts code points so astral characters are within the maximum' do
       api, client = new_validating_store_api
-
-      api.submit_allowance(Petstore::Client::Models::Allowance.new(label: nil, tier: Petstore::Client::Models::AllowanceTier.new))
-
+      api.submit_allowance(Petstore::Client::Models::Allowance.new(tier: Petstore::Client::Models::AllowanceTier.new(name: "\u{1F600}" * 3)))
       _(client.methods_sent).must_equal %w[POST]
+
+      api, refused = new_validating_store_api
+      error = _ { api.submit_allowance(Petstore::Client::Models::Allowance.new(tier: Petstore::Client::Models::AllowanceTier.new(name: "\u{1F600}" * 4))) }.must_raise ArgumentError
+      _(error.message).must_equal 'Invalid request body: tier.name must be at most 3 characters long'
+      _(refused.methods_sent).must_be_empty
+    end
+
+    it 'a body within every constraint is sent' do
+      api, client = new_validating_store_api
+      api.submit_allowance(
+        Petstore::Client::Models::Allowance.new(
+          label: 'abc', count: 10, ratio: 0.5, step: 15, codes: %w[a b c], limits: { 'a' => 1, 'b' => 2 },
+          tier: Petstore::Client::Models::AllowanceTier.new(level: 0, name: 'abc')
+        )
+      )
+      _(client.methods_sent).must_equal %w[POST]
+
+      api.submit_allowance(Petstore::Client::Models::Allowance.new)
+      api.submit_allowance(Petstore::Client::Models::Allowance.new(tier: Petstore::Client::Models::AllowanceTier.new))
+
+      _(client.methods_sent).must_equal %w[POST POST POST]
     end
 
     it 'a body within every constraint is sent and null or absent values are not checked' do

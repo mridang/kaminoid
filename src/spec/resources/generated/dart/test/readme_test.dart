@@ -37,13 +37,43 @@ void main() {
         expect(section, contains('ClientInterface'));
       },
     );
+
+    test('the generated docs show how to stub the transport in tests', () {
+      final readme = _readme();
+      final transport = readme.indexOf('\n### Custom HTTP client\n');
+      final testing = readme.indexOf('\n### Testing your code\n');
+      expect(transport, greaterThanOrEqualTo(0));
+      expect(testing, greaterThan(transport));
+      final end = readme.indexOf('\n### ', testing + 4);
+      final section = end < 0
+          ? readme.substring(testing)
+          : readme.substring(testing, end);
+      expect(
+        readme.substring(transport, testing),
+        contains('`TransportOptions.builder().httpClient(client)`'),
+      );
+      expect(
+        section,
+        contains('a hand-written fake: no mocking library, no network.'),
+      );
+    });
   });
   group('the generated readme sections', () {
     String readmeText() =>
         io.File('${io.Directory.current.path}/README.md').readAsStringSync();
 
     test(
-      'the cancellation section names the cancellation token of every operation options',
+      'the readme caveats section covers decimal precision and optional and nullable',
+      () {
+        final readme = readmeText();
+        expect(readme, contains('\n## Caveats\n'));
+        expect(readme, contains('### Decimal precision'));
+        expect(readme, contains('### Optional and nullable'));
+      },
+    );
+
+    test(
+      'the readme cancellation section names what cancels a call and the error it throws',
       () {
         final readme = readmeText();
         final start = readme.indexOf('\n### Cancellation\n');
@@ -53,6 +83,48 @@ void main() {
             ? readme.substring(start)
             : readme.substring(start, end);
         expect(section, contains('`cancellationToken`'));
+        expect(section, contains('`CancelledException`'));
+      },
+    );
+
+    test(
+      'the cancellation section of the readme says how to cancel one call',
+      () {
+        final readme = readmeText();
+        final start = readme.indexOf('\n### Cancellation\n');
+        expect(start, greaterThanOrEqualTo(0));
+        final end = readme.indexOf('\n### ', start + 4);
+        final section = end < 0
+            ? readme.substring(start)
+            : readme.substring(start, end);
+        expect(
+          section,
+          contains("Every operation's options take a `cancellationToken`"),
+        );
+        expect(section, contains('cancellationToken: cancellation'));
+        expect(section, contains('cancellation.cancel();'));
+        expect(
+          readme,
+          isNot(contains('Configuration.builder().cancellationToken')),
+        );
+      },
+    );
+
+    test(
+      'the readme cancellation section documents the client wide cancel as well as the per call cancel',
+      () {
+        final readme = readmeText();
+        final start = readme.indexOf('\n### Cancellation\n');
+        expect(start, greaterThanOrEqualTo(0));
+        final end = readme.indexOf('\n### ', start + 4);
+        final section =
+            (end < 0 ? readme.substring(start) : readme.substring(start, end))
+                .replaceAll(RegExp(r'\s+'), ' ');
+        expect(
+          section,
+          contains('`TransportOptions.builder().cancellationToken(...)`'),
+        );
+        expect(section, contains('client-level token'));
       },
     );
 
@@ -106,21 +178,12 @@ void main() {
         expect(readme, contains('### Schema constraints'));
         expect(readme, contains('### Cancellation'));
         expect(readme, contains('`cancellationToken`'));
-      },
-    );
-
-    test(
-      'the generated readme documents schema constraints uniqueItems order and cancellation',
-      () {
-        final readme = readmeText();
-        expect(readme, contains('### Schema constraints'));
         expect(readme, contains('uniqueItems'));
-        expect(readme, contains('### Cancellation'));
       },
     );
 
     test(
-      'the generated readme opens with a quick start that installs the package by name',
+      'the generated readme opens with an installation and a usage section',
       () {
         final readme = readmeText();
         expect(readme.indexOf('## Installation'), greaterThanOrEqualTo(0));
@@ -157,30 +220,11 @@ void main() {
     );
 
     test(
-      'the readme documents the credential per security scheme closing the client and cookie',
-      () {
-        final readme = readmeText();
-        expect(readme, contains('### Credentials per security scheme'));
-        expect(readme, contains('### Closing the client'));
-        expect(readme, contains('### Cookie parameters'));
-      },
-    );
-
-    test(
       'the readme documents the retry option and does not say requests are never retried',
       () {
         final readme = readmeText();
         expect(readme, contains('### Automatic retries'));
         expect(readme, isNot(contains('never happen')));
-      },
-    );
-
-    test(
-      'the readme lists unsupported features and states the order of a uniqueItems array',
-      () {
-        final readme = readmeText();
-        expect(readme, contains('## Not supported'));
-        expect(readme, contains('uniqueItems'));
       },
     );
 
@@ -223,25 +267,23 @@ void main() {
       },
     );
 
-    test(
-      'the readme lists xml bodies link objects and mutual tls as not supported',
-      () {
-        final readme = readmeText();
-        final notSupported = readme.indexOf('## Not supported');
-        expect(notSupported, greaterThanOrEqualTo(0));
-        for (final heading in [
-          '### XML bodies',
-          '### Link Objects',
-          '### Mutual TLS',
-        ]) {
-          expect(
-            readme.indexOf(heading),
-            greaterThan(notSupported),
-            reason: heading,
-          );
-        }
-      },
-    );
+    test('the readme lists the unsupported features by heading', () {
+      final readme = readmeText();
+      expect(readme, contains('uniqueItems'));
+      final notSupported = readme.indexOf('## Not supported');
+      expect(notSupported, greaterThanOrEqualTo(0));
+      for (final heading in [
+        '### XML bodies',
+        '### Link Objects',
+        '### Mutual TLS',
+      ]) {
+        expect(
+          readme.indexOf(heading),
+          greaterThan(notSupported),
+          reason: heading,
+        );
+      }
+    });
 
     test('the readme makes no claim about how other sdks behave', () {
       expect(readmeText(), isNot(contains('other SDKs')));

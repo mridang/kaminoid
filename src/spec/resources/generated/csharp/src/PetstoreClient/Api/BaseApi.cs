@@ -88,7 +88,10 @@ public abstract class BaseApi
         Config = config;
         Serializer = new ObjectSerializer();
         Authenticator = authenticator;
-        _schemeAuthenticators = schemeAuthenticators ?? new Dictionary<string, IAuthenticator>();
+        /* A copy, so a later change to the caller's dictionary does not reach this API. */
+        _schemeAuthenticators = schemeAuthenticators is null
+            ? new Dictionary<string, IAuthenticator>()
+            : new Dictionary<string, IAuthenticator>(schemeAuthenticators);
     }
 
     /// <summary>
@@ -2219,6 +2222,13 @@ public abstract class BaseApi
     /// </summary>
     private static Uri ToRequestUri(string path)
     {
+        /* Without its canonicalization the URI keeps an empty path before a query, which no request line can hold. */
+        int scheme = path.IndexOf("://", StringComparison.Ordinal);
+        int end = scheme < 0 ? -1 : path.IndexOfAny(['/', '?', '#'], scheme + 3);
+        if (end >= 0 && path[end] != '/')
+        {
+            path = path.Insert(end, "/");
+        }
         UriCreationOptions asWritten = new()
         {
             DangerousDisablePathAndQueryCanonicalization = true,

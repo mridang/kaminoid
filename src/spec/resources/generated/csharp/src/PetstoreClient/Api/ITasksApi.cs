@@ -23,6 +23,7 @@ public interface ITasksApi
     /// <summary>
     /// The <c>GetCurrentTask</c> operation.
     /// <para>Tags: tasks</para>
+    /// <para><![CDATA[GET /tasks/current]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<global::PetstoreClient.Models.Task> GetCurrentTaskAsync(
         GetCurrentTaskOptions? options = null,
@@ -32,6 +33,7 @@ public interface ITasksApi
     /// <summary>
     /// The <c>GetCurrentTask</c> operation with its status code, headers and body.
     /// <para>Tags: tasks</para>
+    /// <para><![CDATA[GET /tasks/current]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<
         ApiResult<global::PetstoreClient.Models.Task>
@@ -43,6 +45,7 @@ public interface ITasksApi
     /// <summary>
     /// The request of the <c>GetCurrentTask</c> operation, built and not sent.
     /// <para>Tags: tasks</para>
+    /// <para><![CDATA[GET /tasks/current]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> GetCurrentTaskAsRequestAsync(
         GetCurrentTaskOptions? options = null,
@@ -52,6 +55,7 @@ public interface ITasksApi
     /// <summary>
     /// The <c>GetCurrentTask</c> operation with its response body unread and undecoded.
     /// <para>Tags: tasks</para>
+    /// <para><![CDATA[GET /tasks/current]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> GetCurrentTaskWithStreamingResponseAsync(
         GetCurrentTaskOptions? options = null,

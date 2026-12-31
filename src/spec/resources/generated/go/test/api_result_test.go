@@ -170,6 +170,21 @@ func TestApiResult_TheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTh
 	}
 }
 
+// Values gives the caller a copy, so a change to it never reaches the result.
+func TestApiResult_AnAPIResultCannotBeChangedAfterItIsBuilt(t *testing.T) {
+	t.Parallel()
+	payload := "payload"
+	result := petstore.NewApiResult(200, &payload, "", petstore.NewResponseHeaders(map[string][]string{"x-a": {"one"}}))
+
+	values := result.Headers.Values("x-a")
+	values[0] = "changed"
+	_ = append(values, "two")
+
+	if got := result.Headers.Values("x-a"); len(got) != 1 || got[0] != "one" {
+		t.Errorf("expected the header to stay [one], got %v", got)
+	}
+}
+
 func TestApiResult_AResultBuiltWithoutHeadersHasAnEmptyHeaderCollection(t *testing.T) {
 	t.Parallel()
 	result := petstore.NewApiResult[string](200, nil, "", petstore.NewResponseHeaders(map[string][]string{}))
@@ -178,8 +193,18 @@ func TestApiResult_AResultBuiltWithoutHeadersHasAnEmptyHeaderCollection(t *testi
 	}
 }
 
+// The response headers list their names in lower case, whatever case the response used.
+func TestApiResult_TheResponseHeadersListTheirNamesInLowerCase(t *testing.T) {
+	t.Parallel()
+	headers := petstore.NewResponseHeaders(map[string][]string{"Content-Type": {"text/plain"}, "X-Trace": {"abc"}})
+	names := headers.Names()
+	if len(names) != 2 || names[0] != "content-type" || names[1] != "x-trace" {
+		t.Errorf("expected the names content-type and x-trace in lower case, got %v", names)
+	}
+}
+
 // The header lookup matches the name in any letter case and gives the first value the response carried.
-func TestApiResult_TheResponseHeadersGiveTheFirstValueOfAHeaderInAnyLetterCase(t *testing.T) {
+func TestApiResult_TheResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName(t *testing.T) {
 	t.Parallel()
 	headers := petstore.NewResponseHeaders(map[string][]string{"Content-Type": {"application/json", "text/plain"}})
 	for _, name := range []string{"content-type", "CONTENT-TYPE", "Content-Type"} {

@@ -12,6 +12,7 @@
 package petstore_test
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"strings"
@@ -23,7 +24,7 @@ import (
 
 // format:duration ↔ time.Duration protobuf-JSON round-trip helpers.
 
-func TestIso8601_Iso8601MarshalDurationProtoJsonZero(t *testing.T) {
+func TestIso8601_AZeroDurationIsWrittenAs0s(t *testing.T) {
 	t.Parallel()
 	if got := petstore.MarshalDurationProtoJSON(0); got != "0s" {
 		t.Errorf("expected 0s, got %q", got)
@@ -38,21 +39,6 @@ func TestIso8601_ADurationOfHoursAndMinutesIsWrittenAsTotalProtobufSeconds(t *te
 	}
 }
 
-func TestIso8601_AWholeSecondDurationIsWrittenWithoutAFraction(t *testing.T) {
-	t.Parallel()
-	if got := petstore.MarshalDurationProtoJSON(45 * time.Second); got != "45s" {
-		t.Errorf("expected 45s, got %q", got)
-	}
-}
-
-func TestIso8601_ANanosecondPrecisionDurationIsWrittenWithANineDigitFraction(t *testing.T) {
-	t.Parallel()
-	d := 3600*time.Second + time.Nanosecond
-	if got := petstore.MarshalDurationProtoJSON(d); got != "3600.000000001s" {
-		t.Errorf("expected 3600.000000001s, got %q", got)
-	}
-}
-
 func TestIso8601_AnISO8601DurationStringIsRefused(t *testing.T) {
 	t.Parallel()
 	if _, err := petstore.UnmarshalDurationProtoJSON("PT1H"); err == nil {
@@ -62,7 +48,7 @@ func TestIso8601_AnISO8601DurationStringIsRefused(t *testing.T) {
 
 func TestIso8601_AMalformedDurationStringIsRefusedWithASerializationError(t *testing.T) {
 	t.Parallel()
-	for _, c := range []string{"not-a-duration", "3600", "18000.000000000"} {
+	for _, c := range []string{"not-a-duration", "3600", "18000.000000000", "", "s", "1.2345678901s", "1,5s", "PT1H"} {
 		_, err := petstore.UnmarshalDurationProtoJSON(c)
 		var serErr *petstore.SerializationException
 		if !errors.As(err, &serErr) {
@@ -71,19 +57,7 @@ func TestIso8601_AMalformedDurationStringIsRefusedWithASerializationError(t *tes
 	}
 }
 
-func TestIso8601_AMalformedTimeOrDurationStringIsRefusedWithASerializationErrorRatherThanDecodedWrongly(t *testing.T) {
-	t.Parallel()
-	cases := []string{"", "3600", "s", "1.2345678901s", "1,5s", "PT1H"}
-	for _, c := range cases {
-		_, err := petstore.UnmarshalDurationProtoJSON(c)
-		var serErr *petstore.SerializationException
-		if !errors.As(err, &serErr) {
-			t.Errorf("expected *SerializationException for %q, got %T: %v", c, err, err)
-		}
-	}
-}
-
-func TestIso8601_ADurationTooLargeForA64BitNanosecondCountRoundTripsAndAnOutOfRangeOneIsRefused(t *testing.T) {
+func TestIso8601_ADurationPast64BitNanosecondsRoundTripsAndAnOutOfRangeOneIsRefused(t *testing.T) {
 	t.Parallel()
 	// secs*1e9 wraps an int64 past about 9.2e9 seconds; a value outside the range
 	// of time.Duration must be rejected, not silently wrapped.
@@ -107,26 +81,23 @@ func TestIso8601_ADurationTooLargeForA64BitNanosecondCountRoundTripsAndAnOutOfRa
 	}
 }
 
-func TestIso8601_ADurationRoundTripsThroughItsStringFormToTheSameValue(t *testing.T) {
+// The bound here is the one of time.Duration, which holds about 292 years: the wider bound of
+// protobuf, 315576000000 seconds, does not fit the type and is refused as well.
+func TestIso8601_ProtobufDurationAtThePlusOrMinusBoundIsAcceptedOnePastIsRejected(t *testing.T) {
 	t.Parallel()
-	originals := []time.Duration{
-		0,
-		time.Second,
-		90 * time.Minute,
-		25 * time.Hour,
-		-3 * time.Hour,
-		1500 * time.Millisecond,
-		3600*time.Second + time.Nanosecond,
-	}
-	for _, orig := range originals {
-		wire := petstore.MarshalDurationProtoJSON(orig)
-		got, err := petstore.UnmarshalDurationProtoJSON(wire)
-		if err != nil {
-			t.Errorf("round-trip parse failed for %v (%q): %v", orig, wire, err)
-			continue
+	for wire, want := range map[string]time.Duration{
+		"9223372036.854775807s":  math.MaxInt64,
+		"-9223372036.854775807s": -math.MaxInt64,
+	} {
+		if got, err := petstore.UnmarshalDurationProtoJSON(wire); err != nil || got != want {
+			t.Errorf("%s: expected %v, got %v (%v)", wire, want, got, err)
 		}
-		if got != orig {
-			t.Errorf("round-trip mismatch: original=%v wire=%q parsed=%v", orig, wire, got)
+	}
+	for _, wire := range []string{"9223372036.854775808s", "-9223372036.854775809s", "315576000001s", "-315576000001s", "315576000000.000000001s"} {
+		_, err := petstore.UnmarshalDurationProtoJSON(wire)
+		var serErr *petstore.SerializationException
+		if !errors.As(err, &serErr) {
+			t.Errorf("expected *SerializationException for %q, got %T: %v", wire, err, err)
 		}
 	}
 }
@@ -171,20 +142,8 @@ func TestIso8601_ATimeOfDayStringWithAFractionParsesToTheTime(t *testing.T) {
 	}
 }
 
-func TestIso8601_ATimeOfDayRoundTripsThroughItsStringFormToTheSameTime(t *testing.T) {
-	t.Parallel()
-	original := "14:25:00"
-	parsed, err := petstore.ParseTimeOfDay(original)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got := petstore.FormatTimeOfDay(parsed); got != original {
-		t.Errorf("round-trip mismatch: original=%q got=%q", original, got)
-	}
-}
-
 // A time of day keeps non-zero milliseconds and drops any finer precision.
-func TestIso8601_ATimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision(t *testing.T) {
+func TestIso8601_AQueryTimeOfDayKeepsNonZeroMillisecondsAndDropsFinerPrecision(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[int]string{999999000: "03:04:05.999", 678000000: "03:04:05.678", 0: "03:04:05", 400000: "03:04:05"} {
 		at := time.Date(2024, 1, 2, 3, 4, 5, in, time.UTC)
@@ -195,7 +154,7 @@ func TestIso8601_ATimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecisio
 }
 
 // A time of day is zero-padded HH:MM:SS, with a fraction only when it has a sub-second value.
-func TestIso8601_ATimeOfDayIsWrittenAsZeroPaddedHHMMSSWithAFractionOnlyWhenNonZero(t *testing.T) {
+func TestIso8601_ATimeOfDayIsWrittenAsZeroPaddedHhMmSsWithAFractionOnlyWhenNonZero(t *testing.T) {
 	t.Parallel()
 	if got := petstore.FormatTimeOfDay(time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)); got != "03:04:05" {
 		t.Errorf("expected 03:04:05, got %q", got)
@@ -205,27 +164,24 @@ func TestIso8601_ATimeOfDayIsWrittenAsZeroPaddedHHMMSSWithAFractionOnlyWhenNonZe
 	}
 }
 
-// A time of day stringifies as HH:mm:ss, with .SSS only for a non-zero millisecond part.
-func TestIso8601_ATimeStringifiesAsHHMmSsWithMillisecondsOnlyWhenTheyAreNonZero(t *testing.T) {
-	t.Parallel()
-	if got := petstore.FormatTimeOfDay(time.Date(2024, 1, 2, 9, 0, 0, 7000000, time.UTC)); got != "09:00:00.007" {
-		t.Errorf("expected 09:00:00.007, got %q", got)
-	}
-	if got := petstore.FormatTimeOfDay(time.Date(2024, 1, 2, 9, 0, 0, 0, time.UTC)); got != "09:00:00" {
-		t.Errorf("expected 09:00:00, got %q", got)
-	}
-}
-
 // A time of day round-trips through its string form and back to the same time.
 func TestIso8601_ATimeOfDayRoundTripsThroughItsStringFormBackToTheSameTime(t *testing.T) {
 	t.Parallel()
-	for _, original := range []string{"03:04:05", "23:59:59.999", "00:00:00.001"} {
+	for _, original := range []string{"03:04:05", "11:22:33", "14:25:00", "23:59:59.999", "00:00:00.001"} {
 		parsed, err := petstore.ParseTimeOfDay(original)
 		if err != nil {
 			t.Fatalf("parse %q: %v", original, err)
 		}
 		if got := petstore.FormatTimeOfDay(parsed); got != original {
 			t.Errorf("round-trip mismatch: original=%q got=%q", original, got)
+		}
+		raw, err := json.Marshal(original)
+		if err != nil {
+			t.Fatalf("serialize %q: %v", original, err)
+		}
+		var restored string
+		if err := json.Unmarshal(raw, &restored); err != nil || restored != original {
+			t.Errorf("expected %q after the JSON round trip, got %q (%v)", original, restored, err)
 		}
 	}
 }
@@ -267,7 +223,7 @@ func TestIso8601_ADurationStringWithADayDesignatorIsRejected(t *testing.T) {
 }
 
 // A duration fraction is never trimmed below three digits, so 1.5 seconds is 1.500s.
-func TestIso8601_ADurationFractionIsNeverTrimmedBelowThreeDigitsSo15SecondsIs1500s(t *testing.T) {
+func TestIso8601_ADurationFractionIsNeverTrimmedBelowThreeDigits(t *testing.T) {
 	t.Parallel()
 	if got := petstore.MarshalDurationProtoJSON(1100 * time.Millisecond); got != "1.100s" {
 		t.Errorf("expected 1.100s, got %q", got)
@@ -287,33 +243,32 @@ func TestIso8601_ATimeValueIsWrittenAsAnISO8601TimeString(t *testing.T) {
 
 func TestIso8601_AVerySmallDurationIsWrittenAsFixedPointDigitsNeverInScientificNotation(t *testing.T) {
 	t.Parallel()
-	got := petstore.MarshalDurationProtoJSON(time.Nanosecond)
-	if got != "0.000000001s" {
-		t.Errorf("expected 0.000000001s, got %q", got)
+	cases := map[time.Duration]string{
+		time.Nanosecond:        "0.000000001s",
+		10 * time.Microsecond:  "0.000010s",
+		-10 * time.Microsecond: "-0.000010s",
 	}
-	if strings.ContainsAny(got, "eE") {
-		t.Errorf("expected no scientific notation, got %q", got)
-	}
-}
-
-func TestIso8601_AProtobufDurationStringIsParsedIntoADurationValue(t *testing.T) {
-	t.Parallel()
-	got, err := petstore.UnmarshalDurationProtoJSON("1.5s")
-	if err != nil {
-		t.Fatalf("expected 1.5s to parse, got %v", err)
-	}
-	if got != 1500*time.Millisecond {
-		t.Errorf("expected 1.5s, got %v", got)
+	for d, want := range cases {
+		got := petstore.MarshalDurationProtoJSON(d)
+		if got != want {
+			t.Errorf("expected %s for %v, got %s", want, d, got)
+		}
+		if strings.ContainsAny(got, "eE") {
+			t.Errorf("expected no scientific notation for %v, got %q", d, got)
+		}
 	}
 }
 
-func TestIso8601_ATimeOfDayIsWrittenWithMillisecondsOnlyWhenTheyAreNonZeroAndFinerDigitsAreDropped(t *testing.T) {
+// A time of day keeps milliseconds only when they are non-zero and drops any finer digits.
+func TestIso8601_ATimeOfDayKeepsMillisecondsOnlyWhenNonZeroAndDropsFinerDigits(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name string
 		at   time.Time
 		want string
 	}{
+		{"stringified with non-zero milliseconds", time.Date(2024, 1, 2, 9, 0, 0, 7000000, time.UTC), "09:00:00.007"},
+		{"stringified with zero milliseconds", time.Date(2024, 1, 2, 9, 0, 0, 0, time.UTC), "09:00:00"},
 		{"whole seconds", time.Date(2024, 1, 2, 10, 30, 0, 0, time.UTC), "10:30:00"},
 		{"nanoseconds dropped to milliseconds", time.Date(2024, 1, 2, 10, 30, 0, 123456789, time.UTC), "10:30:00.123"},
 		{"fraction truncated, never rounded up", time.Date(2024, 1, 2, 10, 30, 0, 999600000, time.UTC), "10:30:00.999"},

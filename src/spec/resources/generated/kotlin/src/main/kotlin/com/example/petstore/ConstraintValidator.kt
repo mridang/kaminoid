@@ -142,7 +142,8 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
-        if (value != null && value.toDouble() < limit) {
+        // NaN fails every comparison, so each check asks what holds.
+        if (value != null && !(value.toDouble() >= limit)) {
             throw refused(prefix, name, message)
         }
     }
@@ -154,7 +155,7 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
-        if (value != null && value.toDouble() > limit) {
+        if (value != null && !(value.toDouble() <= limit)) {
             throw refused(prefix, name, message)
         }
     }
@@ -166,7 +167,7 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
-        if (value != null && value.toDouble() <= limit) {
+        if (value != null && !(value.toDouble() > limit)) {
             throw refused(prefix, name, message)
         }
     }
@@ -178,7 +179,7 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
-        if (value != null && value.toDouble() >= limit) {
+        if (value != null && !(value.toDouble() < limit)) {
             throw refused(prefix, name, message)
         }
     }
@@ -246,7 +247,7 @@ internal object ConstraintValidator {
             return
         }
         val quotient = value.toDouble() / limit
-        if (kotlin.math.abs(quotient - kotlin.math.round(quotient)) >= 1e-9) {
+        if (!(kotlin.math.abs(quotient - kotlin.math.round(quotient)) < 1e-9)) {
             throw refused(prefix, name, message)
         }
     }

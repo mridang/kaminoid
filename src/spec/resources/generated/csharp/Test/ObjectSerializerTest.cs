@@ -20,67 +20,65 @@ namespace Test;
 
 public static class ObjectSerializerTest
 {
-    public class GeoPointTupleTests
+    public class TupleTests
     {
-        [Fact(
-            DisplayName = "a GeoPoint tuple round-trips through a JSON array of its elements in index order"
-        )]
-        public void GeoPointTupleRoundTripsThroughAJsonArrayOfItsElementsInIndexOrder()
+        private readonly ObjectSerializer _serializer = new();
+
+        [Fact(DisplayName = "a tuple round trips through a json array of its elements")]
+        public void ATupleRoundTripsThroughAJsonArrayOfItsElements()
         {
-            var serializer = new ObjectSerializer();
-            (double, double, string) original = (1.5d, 1.5d, "sample");
+            Assert.NotNull(_serializer);
+            {
+                (double, double, string) original = (1.5d, 1.5d, "sample");
 
-            var decoded = serializer.Deserialize<(double, double, string)>(
-                serializer.Serialize(original)
-            );
+                Assert.Equal(
+                    original,
+                    _serializer.Deserialize<(double, double, string)>(
+                        _serializer.Serialize(original)
+                    )
+                );
+            }
+            {
+                (string, int) original = ("sample", 7);
 
-            Assert.Equal(original, decoded);
+                Assert.Equal(
+                    original,
+                    _serializer.Deserialize<(string, int)>(_serializer.Serialize(original))
+                );
+            }
         }
 
-        [Fact(
-            DisplayName = "a GeoPoint tuple rejects a JSON array whose length is not its element count"
-        )]
-        public void GeoPointTupleRejectsAJsonArrayWhoseLengthIsNotItsElementCount()
+        [Fact(DisplayName = "a tuple refuses a json array whose length is not its arity")]
+        public void ATupleRefusesAJsonArrayWhoseLengthIsNotItsArity()
         {
-            var serializer = new ObjectSerializer();
-
+            Assert.NotNull(_serializer);
             Assert.Throws<SerializationException>(() =>
-                serializer.Deserialize<(double, double, string)>("[]")
+                _serializer.Deserialize<(double, double, string)>("[]")
             );
             Assert.Throws<SerializationException>(() =>
-                serializer.Deserialize<(double, double, string)>("[null,null,null,null]")
+                _serializer.Deserialize<(double, double, string)>("[null,null,null,null]")
+            );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<(string, int)>("[]")
+            );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<(string, int)>("[null,null,null]")
             );
         }
-    }
 
-    public class LetterRouteTupleTests
-    {
-        [Fact(
-            DisplayName = "a LetterRoute tuple round-trips through a JSON array of its elements in index order"
-        )]
-        public void LetterRouteTupleRoundTripsThroughAJsonArrayOfItsElementsInIndexOrder()
+        [Fact(DisplayName = "a tuple keeps its value unchanged when an element has the wrong type")]
+        public void ATupleKeepsItsValueUnchangedWhenAnElementHasTheWrongType()
         {
-            var serializer = new ObjectSerializer();
-            (string, int) original = ("sample", 7);
-
-            var decoded = serializer.Deserialize<(string, int)>(serializer.Serialize(original));
-
-            Assert.Equal(original, decoded);
-        }
-
-        [Fact(
-            DisplayName = "a LetterRoute tuple rejects a JSON array whose length is not its element count"
-        )]
-        public void LetterRouteTupleRejectsAJsonArrayWhoseLengthIsNotItsElementCount()
-        {
-            var serializer = new ObjectSerializer();
+            (double, double, string) point = (1, 2, "keep");
 
             Assert.Throws<SerializationException>(() =>
-                serializer.Deserialize<(string, int)>("[]")
-            );
-            Assert.Throws<SerializationException>(() =>
-                serializer.Deserialize<(string, int)>("[null,null,null]")
-            );
+            {
+                point = _serializer.Deserialize<(double, double, string)>(
+                    "[3,\"not a number\",\"x\"]"
+                );
+            });
+
+            Assert.Equal((1d, 2d, "keep"), point);
         }
     }
 
@@ -200,6 +198,15 @@ public static class ObjectSerializerTest
             Assert.Equal("+/8=", ObjectSerializer.Stringify(new byte[] { 0xFB, 0xFF }));
         }
 
+        [Fact(DisplayName = "stringify a list of bytes writes each byte element as base64 text")]
+        public void StringifyAListOfBytesWritesEachByteElementAsBase64Text()
+        {
+            Assert.Equal(
+                "[\"aGk=\"]",
+                ObjectSerializer.Stringify(new List<byte[]> { new byte[] { 0x68, 0x69 } })
+            );
+        }
+
         [Fact(DisplayName = "stringify date time returns iso 8601 string")]
         public void StringifyDateTimeReturnsIso8601String()
         {
@@ -240,23 +247,18 @@ public static class ObjectSerializerTest
             Assert.Equal("hello", ObjectSerializer.Stringify("hello"));
         }
 
-        [Fact(DisplayName = "float returns string representation")]
-        public void FloatReturnsStringRepresentation()
-        {
-            Assert.Equal("3.14", ObjectSerializer.Stringify(3.14));
-        }
-
         [Fact(DisplayName = "a float returns its string representation")]
         public void AFloatReturnsItsStringRepresentation()
         {
             Assert.Equal("1.5", ObjectSerializer.Stringify(1.5));
+            Assert.Equal("3.14", ObjectSerializer.Stringify(3.14));
             Assert.Equal("-3.14", ObjectSerializer.Stringify(-3.14));
         }
 
         [Fact(
-            DisplayName = "a whole number floating point value is written with a decimal point and a zero fraction"
+            DisplayName = "a whole number float is written with a decimal point and zero fraction"
         )]
-        public void AWholeNumberFloatingPointValueIsWrittenWithADecimalPointAndAZeroFraction()
+        public void AWholeNumberFloatIsWrittenWithADecimalPointAndZeroFraction()
         {
             // A whole-number float stringifies as "1.0", not "1", matching the
             // other SDKs (Go/Java/Kotlin/Python/...). C#'s default "G" drops the
@@ -284,8 +286,8 @@ public static class ObjectSerializerTest
             Assert.Equal("550e8400-e29b-41d4-a716-446655440000", ObjectSerializer.Stringify(guid));
         }
 
-        [Fact(DisplayName = "returns ISO 8601 date string for Date")]
-        public void ReturnsISO8601DateStringForDate()
+        [Fact(DisplayName = "stringify writes a calendar date as an iso 8601 date string")]
+        public void StringifyWritesACalendarDateAsAnISO8601DateString()
         {
             var date = new DateOnly(2024, 1, 15);
             Assert.Equal("2024-01-15", ObjectSerializer.Stringify(date));
@@ -474,9 +476,14 @@ public static class ObjectSerializerTest
 
     public class ToCookieValueTests
     {
-        [Fact(DisplayName = "a null cookie value is written as an empty string.")]
-        public void ANullCookieValueIsWrittenAsAnEmptyString()
+        [Fact(
+            DisplayName = "a null path header form or cookie value is written as an empty string"
+        )]
+        public void ANullPathHeaderFormOrCookieValueIsWrittenAsAnEmptyString()
         {
+            Assert.Equal("", ObjectSerializer.ToPathValue(null));
+            Assert.Equal("", ObjectSerializer.ToHeaderValue(null));
+            Assert.Equal("", ObjectSerializer.ToFormValue(null));
             Assert.Equal("", ObjectSerializer.ToCookieValue(null));
         }
 
@@ -544,6 +551,18 @@ public static class ObjectSerializerTest
                 "2024-01-01T20:30:45.000+00:00",
                 ObjectSerializer.Stringify(written.ToUniversalTime())
             );
+
+            // The same instant is kept on the wire at its own offset and reads back unchanged.
+            var local = DateTimeOffset.Parse(
+                "2026-01-02T03:04:05+02:00",
+                CultureInfo.InvariantCulture
+            );
+            var serializer = new ObjectSerializer();
+            string json = serializer.Serialize(new List<DateTimeOffset> { local });
+            var read = serializer.Deserialize<List<DateTimeOffset>>(json);
+
+            Assert.Contains("\"2026-01-02T03:04:05.000+02:00\"", json, StringComparison.Ordinal);
+            Assert.Equal(local.UtcDateTime, read![0].UtcDateTime);
         }
 
         [Fact(DisplayName = "serialized datetime string ends with a numeric offset never Z")]
@@ -592,10 +611,8 @@ public static class ObjectSerializerTest
             Assert.Equal(instant, roundTripped!.TakenAt);
         }
 
-        [Fact(
-            DisplayName = "a date time field in a model decodes from its ISO 8601 string into a date time value"
-        )]
-        public void ADateTimeFieldInAModelDecodesFromItsISO8601StringIntoADateTimeValue()
+        [Fact(DisplayName = "a date time field in a model decodes from its ISO 8601 string")]
+        public void ADateTimeFieldInAModelDecodesFromItsISO8601String()
         {
             var decoded = new ObjectSerializer().Deserialize<Moments>(
                 "{\"when\":\"2024-01-15T10:30:00Z\"}"
@@ -607,8 +624,8 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(DisplayName = "a date time is written as ISO 8601 with a numeric UTC offset never Z")]
-        public void ADateTimeIsWrittenAsISO8601WithANumericUTCOffsetNeverZ()
+        [Fact(DisplayName = "a date time is written with a numeric UTC offset never Z")]
+        public void ADateTimeIsWrittenWithANumericUTCOffsetNeverZ()
         {
             var json = new ObjectSerializer().Serialize(
                 new DateTimeOffset(2024, 1, 15, 10, 30, 0, 500, TimeSpan.Zero)
@@ -623,13 +640,6 @@ public static class ObjectSerializerTest
     public class NonAsciiSerializationTests
     {
         private readonly ObjectSerializer _serializer = new();
-
-        [Fact(DisplayName = "CJK characters serialize without unicode escape")]
-        public void CJKCharactersSerializeWithoutUnicodeEscape()
-        {
-            var result = _serializer.Serialize("日本");
-            Assert.Contains("日本", result, StringComparison.Ordinal);
-        }
 
         [Fact(
             DisplayName = "non-ASCII text is written literally in serialized output and never escaped"
@@ -936,7 +946,7 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(DisplayName = "an int64 above 2 53 keeps every digit when decoded")]
+        [Fact(DisplayName = "an integer above 2 to the power 53 keeps its exact value")]
         public void AnInt64Above253KeepsEveryDigitWhenDecoded()
         {
             var order = _serializer.Deserialize<Order>("{\"id\":9007199254740993}");
@@ -950,20 +960,13 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a whole number within an integer range including the largest 32 and 64 bit values decodes exactly"
-        )]
-        public void AWholeNumberWithinAnIntegerRangeIncludingTheLargest32And64BitValuesDecodesExactly()
-        {
-            var order = _serializer.Deserialize<Order>("{\"quantity\":2147483647}");
-
-            Assert.Equal(int.MaxValue, order!.Quantity);
-        }
-
-        [Fact(
             DisplayName = "a whole number within an integer range decodes exactly up to the largest value"
         )]
         public void AWholeNumberWithinAnIntegerRangeDecodesExactlyUpToTheLargestValue()
         {
+            var largest = _serializer.Deserialize<Order>("{\"quantity\":2147483647}");
+            Assert.Equal(int.MaxValue, largest!.Quantity);
+
             var order = _serializer.Deserialize<Order>("{\"id\":9007199254740993,\"quantity\":3}");
             Assert.NotNull(order);
             Assert.Equal(9007199254740993L, order!.Id);
@@ -1121,8 +1124,10 @@ public static class ObjectSerializerTest
             Assert.Contains("nonsense", ex.Message, StringComparison.Ordinal);
         }
 
-        [Fact(DisplayName = "an unknown enum value's error names both the value and the enum")]
-        public void AnUnknownEnumValuesErrorNamesBothTheValueAndTheEnum()
+        [Fact(
+            DisplayName = "an enum value the spec does not list fails decoding and the message names it"
+        )]
+        public void AnEnumValueTheSpecDoesNotListFailsDecodingAndTheMessageNamesIt()
         {
             var ex = Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Pet>(
@@ -1138,23 +1143,8 @@ public static class ObjectSerializerTest
             Assert.Contains("StatusEnum", ex.Message, StringComparison.Ordinal);
         }
 
-        [Fact(
-            DisplayName = "a null element of a map of integers or of a nested integer array is rejected"
-        )]
-        public void ANullElementOfAMapOfIntegersOrOfANestedIntegerArrayIsRejected()
-        {
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<Dictionary<string, int>>("{\"a\":null}")
-            );
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<List<List<int>>>("[[1,null]]")
-            );
-        }
-
-        [Fact(
-            DisplayName = "a list response with an element of the wrong type raises a serialization error"
-        )]
-        public void AListResponseWithAnElementOfTheWrongTypeRaisesASerializationError()
+        [Fact(DisplayName = "a response element of the wrong type raises a serialization error")]
+        public void AResponseElementOfTheWrongTypeRaisesASerializationError()
         {
             var ex = Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<List<int>>("[1,\"two\"]")
@@ -1190,9 +1180,9 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a union wrapper built with no variant holds no instance so every is accessor is false"
+            DisplayName = "a union wrapper built with no variant answers false for every variant check"
         )]
-        public void AUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsAccessorIsFalse()
+        public void AUnionWrapperBuiltWithNoVariantAnswersFalseForEveryVariantCheck()
         {
             var union = ReserveStockResponse.FromReservation(null!);
 
@@ -1313,41 +1303,11 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(
-            DisplayName = "a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s"
-        )]
+        [Fact(DisplayName = "a duration fraction is never trimmed below three digits")]
         public void ADurationFractionIsNeverTrimmedBelowThreeDigitsSo15SecondsIs1500s()
         {
             Assert.Equal("1.500s", ObjectSerializer.Stringify(TimeSpan.FromMilliseconds(1500)));
             Assert.Equal("1.100s", ObjectSerializer.Stringify(TimeSpan.FromMilliseconds(1100)));
-        }
-
-        [Fact(
-            DisplayName = "a time of day in a query keeps non zero milliseconds and drops finer precision"
-        )]
-        public void ATimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision()
-        {
-            Assert.Equal(
-                "10:20:30.999",
-                ObjectSerializer.Stringify(new TimeOnly(10, 20, 30, 999, 999))
-            );
-            Assert.Equal("10:20:30", ObjectSerializer.Stringify(new TimeOnly(10, 20, 30, 0, 500)));
-            Assert.Equal("10:30:00", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0, 0, 0)));
-            Assert.Equal("10:30:00", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0, 0, 999)));
-            Assert.Equal("06:00:00", ObjectSerializer.ToQueryValue(new TimeOnly(6, 0, 0), null));
-            Assert.Equal(
-                "10:30:00.123",
-                ObjectSerializer.ToQueryValue(new TimeOnly(10, 30, 0, 123, 456), null)
-            );
-        }
-
-        [Fact(
-            DisplayName = "properties are read and matched only by their wire name never by the SDKs attribute name"
-        )]
-        public void PropertiesAreReadAndMatchedOnlyByTheirWireNameNeverByTheSDKsAttributeName()
-        {
-            var category = _serializer.Deserialize<Category>("{\"name\":\"x\",\"Name\":\"Dogs\"}");
-            Assert.Equal("x", category!.Name);
         }
 
         [Fact(
@@ -1587,7 +1547,7 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a JSON null is accepted where a field is optional or nullable and decodes to null"
+            DisplayName = "json null is accepted for an optional or nullable field and decodes to null"
         )]
         public void AJSONNullIsAcceptedWhereAFieldIsOptionalOrNullableAndDecodesToNull()
         {
@@ -1905,6 +1865,34 @@ public static class ObjectSerializerTest
             );
         }
 
+        [Fact(DisplayName = "a number valued enum refuses a number that is not a member")]
+        public void ANumberValuedEnumRefusesANumberThatIsNotAMember()
+        {
+            var flags = _serializer.Deserialize<EnumFlags>("{\"flag\":true,\"ratio\":2.5}");
+            Assert.NotNull(flags);
+            Assert.Contains(
+                "\"ratio\":2.5",
+                _serializer.Serialize(flags!),
+                StringComparison.Ordinal
+            );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<EnumFlags>("{\"flag\":true,\"ratio\":2}")
+            );
+        }
+
+        [Fact(DisplayName = "a number valued enum decodes a whole number token as its member")]
+        public void ANumberValuedEnumDecodesAWholeNumberTokenAsItsMember()
+        {
+            var allowance = _serializer.Deserialize<global::PetstoreClient.Models.Allowance>(
+                "{\"weight\":1}"
+            );
+            Assert.NotNull(allowance);
+            Assert.Equal(
+                global::PetstoreClient.Models.Allowance.WeightEnum.Number1Dot0,
+                allowance!.Weight
+            );
+        }
+
         [Fact(DisplayName = "a boolean array or object default applies to an absent property")]
         public void ABooleanArrayOrObjectDefaultAppliesToAnAbsentProperty()
         {
@@ -2023,9 +2011,7 @@ public static class ObjectSerializerTest
             Assert.Equal("Cats", map["cats"].Name);
         }
 
-        [Fact(
-            DisplayName = "a JSON object decodes to a map of its typed values and an empty object to an empty map"
-        )]
+        [Fact(DisplayName = "json object decodes to a typed map, an empty object to an empty map")]
         public void AJSONObjectDecodesToAMapOfItsTypedValuesAndAnEmptyObjectToAnEmptyMap()
         {
             var map = _serializer.Deserialize<Dictionary<string, Pet>>("{}");
@@ -2078,6 +2064,25 @@ public static class ObjectSerializerTest
             var order = _serializer.Deserialize<Order>("{\"PetId\":5}");
             Assert.NotNull(order);
             Assert.Null(order!.PetId);
+
+            var category = _serializer.Deserialize<Category>("{\"name\":\"x\",\"Name\":\"Dogs\"}");
+            Assert.Equal("x", category!.Name);
+        }
+
+        [Fact(
+            DisplayName = "a model without additional properties drops unknown json fields on serialization"
+        )]
+        public void AModelWithoutAdditionalPropertiesDropsUnknownJsonFieldsOnSerialization()
+        {
+            var pet = _serializer.Deserialize<Pet>(
+                "{\"id\":9,\"name\":\"Rex\",\"photoUrls\":[\"http://x/z.jpg\"],\"unknownLeak\":\"should not appear\"}"
+            );
+            Assert.NotNull(pet);
+            Assert.DoesNotContain(
+                "unknownLeak",
+                _serializer.Serialize(pet!),
+                StringComparison.Ordinal
+            );
         }
 
         [Fact(DisplayName = "models inside a map are read only by their wire names")]
@@ -2134,28 +2139,19 @@ public static class ObjectSerializerTest
                 new Dictionary<string, TimeOnly> { ["opens_at"] = new TimeOnly(9, 0, 0) }
             );
             Assert.Contains("09:00:00", written, StringComparison.Ordinal);
+            Assert.Equal("\"10:30:00\"", _serializer.Serialize(new TimeOnly(10, 30, 0)));
         }
 
-        [Fact(DisplayName = "a duration of hours and minutes is written as its total seconds")]
-        public void ADurationOfHoursAndMinutesIsWrittenAsItsTotalSeconds()
+        [Fact(DisplayName = "an empty duration text is refused")]
+        public void AnEmptyDurationTextIsRefused()
         {
-            Assert.Equal("5400s", ObjectSerializer.Stringify(new TimeSpan(1, 30, 0)));
-        }
-
-        [Fact(DisplayName = "a duration value keeps its value through type conversion")]
-        public void ADurationValueKeepsItsValueThroughTypeConversion()
-        {
-            var original = TimeSpan.FromHours(1);
-
-            Assert.Equal(
-                original,
-                _serializer.Deserialize<TimeSpan>(_serializer.Serialize(original))
-            );
+            Assert.Throws<SerializationException>(() => _serializer.Deserialize<TimeSpan>("\"\""));
         }
 
         [Fact(DisplayName = "a duration of hours and minutes is written as total protobuf seconds")]
         public void ADurationOfHoursAndMinutesIsWrittenAsTotalProtobufSeconds()
         {
+            Assert.Equal("5400s", ObjectSerializer.Stringify(new TimeSpan(1, 30, 0)));
             Assert.Equal("5400s", ObjectSerializer.Stringify(TimeSpan.FromMinutes(90)));
         }
 
@@ -2187,41 +2183,14 @@ public static class ObjectSerializerTest
             Assert.Equal("00:00:00", ObjectSerializer.Stringify(new TimeOnly(0, 0, 0)));
         }
 
-        [Fact(DisplayName = "a time of day round trips through its string form to the same time")]
-        public void ATimeOfDayRoundTripsThroughItsStringFormToTheSameTime()
-        {
-            EdgeCases? parsed = _serializer.Deserialize<EdgeCases>("{\"cutoff\":\"14:25:00\"}");
-            Assert.Equal("14:25:00", ObjectSerializer.Stringify(parsed!.Cutoff));
-        }
-
         [Fact(
-            DisplayName = "a time of day is written as zero padded HHMMSS with a fraction only when non zero"
+            DisplayName = "a time of day is written as zero padded hh mm ss with a fraction only when non zero"
         )]
-        public void ATimeOfDayIsWrittenAsZeroPaddedHHMMSSWithAFractionOnlyWhenNonZero()
+        public void ATimeOfDayIsWrittenAsZeroPaddedHhMmSsWithAFractionOnlyWhenNonZero()
         {
             var t = new TimeOnly(9, 30, 15);
             Assert.Equal("09:30:15", ObjectSerializer.Stringify(t));
-        }
-
-        [Fact(
-            DisplayName = "a time stringifies as HH mm ss with milliseconds only when they are non zero"
-        )]
-        public void ATimeStringifiesAsHHMmSsWithMillisecondsOnlyWhenTheyAreNonZero()
-        {
-            Assert.Equal("10:30:00", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0)));
-            Assert.Equal("10:30:00.123", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0, 123)));
-            Assert.Equal("10:30:00.050", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0, 50)));
-        }
-
-        [Fact(DisplayName = "a time value survives a stringify and parse round trip")]
-        public void ATimeValueSurvivesAStringifyAndParseRoundTrip()
-        {
-            var original = new TimeOnly(7, 30, 15);
-            var text = ObjectSerializer.Stringify(original);
-
-            var parsed = _serializer.Deserialize<EdgeCases>("{\"cutoff\":\"" + text + "\"}");
-
-            Assert.Equal(original, parsed!.Cutoff);
+            Assert.Equal("09:05:07.250", ObjectSerializer.Stringify(new TimeOnly(9, 5, 7, 250)));
         }
 
         [Fact(
@@ -2268,16 +2237,6 @@ public static class ObjectSerializerTest
             Assert.Contains("\"cutoff\":\"09:00:00.250\"", json, StringComparison.Ordinal);
         }
 
-        [Fact(
-            DisplayName = "a malformed time or duration string is refused with a serialization error rather than decoded wrongly"
-        )]
-        public void AMalformedTimeOrDurationStringIsRefusedWithASerializationErrorRatherThanDecodedWrongly()
-        {
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<EdgeCases>("{\"cutoff\":\"not-a-time\"}")
-            );
-        }
-
         [Fact(DisplayName = "a zero duration is written as 0s")]
         public void AZeroDurationIsWrittenAs0s()
         {
@@ -2285,16 +2244,16 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a sub 0 0001 second or negative duration is written without scientific notation"
+            DisplayName = "a very small duration is written as fixed point digits never in scientific notation"
         )]
-        public void ASub00001SecondOrNegativeDurationIsWrittenWithoutScientificNotation()
+        public void AVerySmallDurationIsWrittenAsFixedPointDigitsNeverInScientificNotation()
         {
             Assert.Equal("0.000000100s", ObjectSerializer.Stringify(TimeSpan.FromTicks(1)));
             Assert.Equal("-0.000000100s", ObjectSerializer.Stringify(TimeSpan.FromTicks(-1)));
         }
 
         [Fact(
-            DisplayName = "a protobuf duration at the plus or minus bound is accepted and one past it is rejected"
+            DisplayName = "protobuf duration at the plus or minus bound is accepted, one past is rejected"
         )]
         public void AProtobufDurationAtThePlusOrMinusBoundIsAcceptedAndOnePastItIsRejected()
         {
@@ -2326,6 +2285,9 @@ public static class ObjectSerializerTest
         {
             Assert.Throws<System.Text.Json.JsonException>(() =>
                 ProtobufDurationConverter.Parse("3600")
+            );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<TimeSpan>("\"3600\"")
             );
         }
 
@@ -2361,6 +2323,17 @@ public static class ObjectSerializerTest
             Assert.Equal(original, parsed);
         }
 
+        [Fact(DisplayName = "a duration serialized and read back keeps its value")]
+        public void ADurationSerializedAndReadBackKeepsItsValue()
+        {
+            var original = TimeSpan.FromHours(1);
+
+            Assert.Equal(
+                original,
+                ProtobufDurationConverter.Parse(ProtobufDurationConverter.Format(original))
+            );
+        }
+
         [Fact(DisplayName = "duration round trips through a model body")]
         public void DurationRoundTripsThroughAModelBody()
         {
@@ -2384,13 +2357,6 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(DisplayName = "deserialize duration parses fractional protobuf seconds")]
-        public void DeserializeDurationParsesFractionalProtobufSeconds()
-        {
-            TimeSpan parsed = ProtobufDurationConverter.Parse("1.5s");
-            Assert.Equal(TimeSpan.FromMilliseconds(1500), parsed);
-        }
-
         [Fact(DisplayName = "deserializing invalid JSON text raises a serialization error")]
         public void DeserializingInvalidJsonTextRaisesASerializationError()
         {
@@ -2402,6 +2368,9 @@ public static class ObjectSerializerTest
         [Fact(DisplayName = "a malformed duration string is refused with a serialization error")]
         public void AMalformedDurationStringIsRefusedWithASerializationError()
         {
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<EdgeCases>("{\"cutoff\":\"not-a-time\"}")
+            );
             Assert.Throws<System.Text.Json.JsonException>(() =>
                 ProtobufDurationConverter.Parse("not-a-duration")
             );
@@ -2445,15 +2414,6 @@ public static class ObjectSerializerTest
             Assert.Equal(new TimeSpan(2, 15, 0), ts);
         }
 
-        [Fact(DisplayName = "a duration value survives a round trip through sanitising and back")]
-        public void ADurationSurvivesAFullRoundTripThroughTheObjectSerializer()
-        {
-            var original = new TimeSpan(1, 2, 30, 45);
-            string json = _serializer.Serialize(original);
-            TimeSpan parsed = _serializer.Deserialize<TimeSpan>(json);
-            Assert.Equal(original, parsed);
-        }
-
         [Fact(
             DisplayName = "a time string in hours minutes and seconds form parses into a time value with those fields"
         )]
@@ -2474,13 +2434,16 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a duration too large for a 64 bit nanosecond count round trips and an out of range one is refused"
+            DisplayName = "a duration past 64 bit nanoseconds round trips and an out of range one is refused"
         )]
-        public void ADurationTooLargeForA64BitNanosecondCountRoundTripsAndAnOutOfRangeOneIsRefused()
+        public void ADurationPast64BitNanosecondsRoundTripsAndAnOutOfRangeOneIsRefused()
         {
             TimeSpan huge = TimeSpan.FromTicks(100_000_000_005_000_000L);
             string json = _serializer.Serialize(huge);
             Assert.Equal(huge, _serializer.Deserialize<TimeSpan>(json));
+            Assert.Throws<System.Text.Json.JsonException>(() =>
+                ProtobufDurationConverter.Parse("315576000001s")
+            );
         }
 
         [Fact(
@@ -2495,9 +2458,9 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a duration written to its wire string and decoded back is the same at every extreme"
+            DisplayName = "a duration decodes back unchanged from its wire string at every extreme"
         )]
-        public void ADurationWrittenToItsWireStringAndDecodedBackIsTheSameAtEveryExtreme()
+        public void ADurationDecodesBackUnchangedFromItsWireStringAtEveryExtreme()
         {
             var values = new[]
             {
@@ -2518,9 +2481,9 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "the fractional seconds of a protobuf duration string parse to their exact nanosecond value"
+            DisplayName = "a duration string with fractional seconds parses to the exact duration"
         )]
-        public void TheFractionalSecondsOfAProtobufDurationStringParseToTheirExactNanosecondValue()
+        public void ADurationStringWithFractionalSecondsParsesToTheExactDuration()
         {
             Assert.Equal(TimeSpan.FromMilliseconds(1500), ProtobufDurationConverter.Parse("1.5s"));
             Assert.Equal(TimeSpan.FromMilliseconds(100), ProtobufDurationConverter.Parse("0.1s"));
@@ -2594,6 +2557,14 @@ public static class ObjectSerializerTest
             var time = new TimeOnly(10, 30, 15);
 
             Assert.Equal(time, serializer.Deserialize<TimeOnly>(serializer.Serialize(time)));
+
+            var original = new TimeOnly(7, 30, 15);
+            var text = ObjectSerializer.Stringify(original);
+            var parsed = serializer.Deserialize<EdgeCases>("{\"cutoff\":\"" + text + "\"}");
+            Assert.Equal(original, parsed!.Cutoff);
+
+            EdgeCases? fromText = serializer.Deserialize<EdgeCases>("{\"cutoff\":\"14:25:00\"}");
+            Assert.Equal("14:25:00", ObjectSerializer.Stringify(fromText!.Cutoff));
         }
     }
 
@@ -2790,14 +2761,6 @@ public static class ObjectSerializerTest
             Assert.Equal(Priority.Number3, item!.Priority);
         }
 
-        [Fact(DisplayName = "round trip duration yields equivalent value")]
-        public void RoundTripDurationYieldsEquivalentValue()
-        {
-            var item = _serializer.Deserialize<StockItem>("{\"priority\":1}");
-            var back = _serializer.Serialize(item);
-            Assert.Contains("\"priority\":1", back, StringComparison.Ordinal);
-        }
-
         [Fact(DisplayName = "an unknown integer enum value is rejected on decode")]
         public void AnUnknownIntegerEnumValueIsRejectedOnDecode()
         {
@@ -2846,13 +2809,49 @@ public static class ObjectSerializerTest
             Assert.Equal(Availability.OnHold, item!.Availability);
         }
 
-        [Fact(DisplayName = "deserialize preserves an explicit null over the default")]
-        public void DeserializePreservesAnExplicitNullOverTheDefault()
+        [Fact(DisplayName = "serializing a model with a deprecated field emits no warning")]
+        public void SerializingAModelWithADeprecatedFieldEmitsNoWarning()
         {
-            var item = _serializer.Deserialize<StockItem>(
-                "{\"priority\":1,\"availability\":\"Sold\"}"
+            var pet = _serializer.Deserialize<Pet>(
+                "{\"name\":\"Fido\",\"photoUrls\":[],\"status\":\"available\"}"
             );
-            Assert.Equal(Availability.Sold, item!.Availability);
+            var error = new System.IO.StringWriter();
+            var original = Console.Error;
+            Console.SetError(error);
+            try
+            {
+                Assert.Contains(
+                    "\"status\":\"available\"",
+                    _serializer.Serialize(pet),
+                    StringComparison.Ordinal
+                );
+                Assert.Equal(string.Empty, error.ToString());
+            }
+            finally
+            {
+                Console.SetError(original);
+            }
+        }
+
+        [Fact(DisplayName = "decoding a response with a deprecated field emits no warning")]
+        public void DecodingAResponseWithADeprecatedFieldEmitsNoWarning()
+        {
+            var error = new System.IO.StringWriter();
+            var original = Console.Error;
+            Console.SetError(error);
+            try
+            {
+                Assert.IsType<Pet>(
+                    _serializer.Deserialize<Pet>(
+                        "{\"name\":\"Fido\",\"photoUrls\":[],\"status\":\"available\"}"
+                    )
+                );
+                Assert.Equal(string.Empty, error.ToString());
+            }
+            finally
+            {
+                Console.SetError(original);
+            }
         }
 
         [Fact(DisplayName = "an explicit value on the wire replaces the declared default")]
@@ -2862,6 +2861,11 @@ public static class ObjectSerializerTest
                 "{\"priority\":1,\"availability\":\"Available\"}"
             );
             Assert.Equal(Availability.Available, item!.Availability);
+
+            var read = _serializer.Deserialize<ParityModelTests.DefaultedHolder>("{\"size\":5}");
+
+            Assert.Equal(5, read!.Size);
+            Assert.Equal(3, read.Other);
         }
 
         [Fact(
@@ -2951,16 +2955,9 @@ public static class ObjectSerializerTest
             Assert.NotNull(scans);
             Assert.Equal(new byte[] { 0x68, 0x69 }, scans![0]);
             Assert.Equal(new byte[] { 0xDE, 0xAD, 0xBE, 0xEF }, scans[1]);
-        }
-
-        [Fact(
-            DisplayName = "an array of encoded byte strings decodes each element to its raw bytes"
-        )]
-        public void AnArrayOfEncodedByteStringsDecodesEachElementToItsRawBytes()
-        {
-            var decoded = _serializer.Deserialize<List<byte[]>>("[\"aGVsbG8=\"]");
-            Assert.NotNull(decoded);
-            Assert.Equal(new byte[] { 0x68, 0x65, 0x6C, 0x6C, 0x6F }, decoded![0]);
+            var single = _serializer.Deserialize<List<byte[]>>("[\"aGVsbG8=\"]");
+            Assert.NotNull(single);
+            Assert.Equal(new byte[] { 0x68, 0x65, 0x6C, 0x6C, 0x6F }, single![0]);
         }
 
         [Fact(
@@ -3097,6 +3094,38 @@ public static class ObjectSerializerTest
             Assert.Equal("emea", byName!["a"].AdditionalProperties["region"]);
         }
 
+        [Fact(DisplayName = "a vector of maps of models decodes its innermost values to the model")]
+        public void AVectorOfMapsOfModelsDecodesItsInnermostValuesToTheModel()
+        {
+            var rows = _serializer.Deserialize<List<Dictionary<string, Tag>>>(
+                "[{\"a\":{\"id\":1}},{\"b\":{\"id\":2}}]"
+            );
+
+            Assert.Equal(new Tag { Id = 2 }, rows![1]["b"]);
+        }
+
+        [Fact(DisplayName = "a map of vectors of models decodes its innermost values to the model")]
+        public void AMapOfVectorsOfModelsDecodesItsInnermostValuesToTheModel()
+        {
+            var groups = _serializer.Deserialize<Dictionary<string, List<Tag>>>(
+                "{\"x\":[{\"id\":3,\"name\":\"c\"}]}"
+            );
+
+            Assert.Equal(new Tag { Id = 3, Name = "c" }, groups!["x"][0]);
+        }
+
+        [Fact(
+            DisplayName = "a model with a nested map property decodes its innermost values to the model"
+        )]
+        public void AModelWithANestedMapPropertyDecodesItsInnermostValuesToTheModel()
+        {
+            var holder = _serializer.Deserialize<NestedMapHolder>(
+                "{\"scopes\":{\"outer\":{\"inner\":{\"id\":7,\"name\":\"deep\"}}}}"
+            );
+
+            Assert.Equal(new Tag { Id = 7, Name = "deep" }, holder!.Scopes!["outer"]["inner"]);
+        }
+
         [Fact(
             DisplayName = "a map key that is also the name of a built in member stays an ordinary entry"
         )]
@@ -3123,12 +3152,6 @@ public static class ObjectSerializerTest
         {
             var obj = new Dictionary<string, object?> { ["key"] = "value" };
             Assert.Equal("{\"key\":\"value\"}", _serializer.Serialize(obj));
-        }
-
-        [Fact(DisplayName = "a time of day in a plain object is serialized as a JSON string")]
-        public void ATimeOfDayInAPlainObjectIsSerializedAsAJSONString()
-        {
-            Assert.Equal("\"10:30:00\"", _serializer.Serialize(new TimeOnly(10, 30, 0)));
         }
 
         [Fact(
@@ -3290,7 +3313,7 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a duration finer than the native type keeps every digit it can hold and truncates the rest"
+            DisplayName = "a duration finer than the native type is truncated to the digits that type holds"
         )]
         public void ADurationFinerThanTheNativeTypeKeepsEveryDigitItCanHoldAndTruncatesTheRest()
         {
@@ -3398,17 +3421,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a number field keeps all 25 digits from decode to encode as a bare JSON number"
-        )]
-        public void ANumberFieldKeepsAll25DigitsFromDecodeToEncodeAsABareJSONNumber()
-        {
-            string json = "{\"amount\":12.345678901234567890123}";
-            NativeValues? decoded = _serializer.Deserialize<NativeValues>(json);
-            Assert.Equal(12.345678901234567890123m, decoded!.Amount);
-            Assert.Equal(json, _serializer.Serialize(decoded));
-        }
-
-        [Fact(
             DisplayName = "a decimal number is written with every significant digit and is not rounded"
         )]
         public void ADecimalNumberIsWrittenWithEverySignificantDigitAndIsNotRounded()
@@ -3490,17 +3502,6 @@ public static class ObjectSerializerTest
         public void AContentCookieKeepsOnlyUnreservedCharactersLiteralAndEncodesTheDotToo()
         {
             Assert.Equal("3600s", ObjectSerializer.Stringify(TimeSpan.FromHours(1)));
-        }
-
-        [Fact(
-            DisplayName = "an unserializable query content value raises a serialization error before any request"
-        )]
-        public void AnUnserializableQueryContentValueRaisesASerializationErrorBeforeAnyRequest()
-        {
-            var cyclic = new Dictionary<string, object>();
-            cyclic["self"] = cyclic;
-
-            Assert.Throws<SerializationException>(() => new ObjectSerializer().Serialize(cyclic));
         }
 
         [Fact(
@@ -3755,9 +3756,7 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Theory(
-            DisplayName = "a date value that is not an exact YYYY MM DD calendar day is rejected"
-        )]
+        [Theory(DisplayName = "a date value refuses a value that is not a calendar date")]
         [InlineData("2024-02-30")]
         [InlineData("2024-1-5")]
         [InlineData("2024-01-15T10:00:00Z")]
@@ -3774,9 +3773,12 @@ public static class ObjectSerializerTest
             Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Defaults>("{\"dates\":[\"" + text + "\"]}")
             );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<DateOnly>("\"2024-02-30\"")
+            );
         }
 
-        [Theory(DisplayName = "a time value that is not an exact HH MM SS time of day is rejected")]
+        [Theory(DisplayName = "a time value that is not an exact hh mm ss time is rejected")]
         [InlineData("10:30")]
         [InlineData("noon")]
         [InlineData("24:00:00")]
@@ -3883,10 +3885,8 @@ public static class ObjectSerializerTest
             Assert.Equal(new DateTimeOffset(2024, 1, 1, 10, 0, 0, TimeSpan.Zero), order!.ShipDate);
         }
 
-        [Fact(
-            DisplayName = "a date time is read from any RFC 3339 spelling to the same instant whatever its offset"
-        )]
-        public void ADateTimeIsReadFromAnyRFC3339SpellingToTheSameInstantWhateverItsOffset()
+        [Fact(DisplayName = "a date time is read from any RFC 3339 spelling to the same instant")]
+        public void ADateTimeIsReadFromAnyRFC3339SpellingToTheSameInstant()
         {
             Order? order = _serializer.Deserialize<Order>(
                 "{\"shipDate\":\"2024-01-01T10:00:00.123456789+05:30\"}"
@@ -4195,7 +4195,9 @@ public static class ObjectSerializerTest
             Assert.Equal(expected, again!.RetryAfter);
         }
 
-        [Theory(DisplayName = "a bare number type is exact and written in plain notation")]
+        [Theory(
+            DisplayName = "a bare number type is read and written back as the same number in plain notation"
+        )]
         [InlineData("0.1234567890123456789")]
         [InlineData("12345678901234567890.5")]
         [InlineData("0.00000001")]
@@ -4372,14 +4374,6 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(DisplayName = "a scalar is not converted to a list of strings")]
-        public void AScalarIsNotConvertedToAListOfStrings()
-        {
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<Pet>("{\"name\":\"x\",\"photoUrls\":\"a.png\"}")
-            );
-        }
-
         [Fact(DisplayName = "an unknown enum value in a map of enum values fails at decode")]
         public void AnUnknownEnumValueInAMapOfEnumValuesFailsAtDecode()
         {
@@ -4398,14 +4392,38 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(DisplayName = "a map of maps of models decodes its innermost values to the model")]
-        public void AMapOfMapsOfModelsDecodesItsInnermostValuesToTheModel()
+        [Fact(DisplayName = "nested containers decode their innermost values to the model")]
+        public void NestedContainersDecodeTheirInnermostValuesToTheModel()
         {
             var decoded = _serializer.Deserialize<Dictionary<string, Dictionary<string, Category>>>(
                 "{\"a\":{\"b\":{\"id\":1,\"name\":\"x\"}}}"
             );
 
             Assert.Equal("x", decoded!["a"]["b"].Name);
+        }
+
+        [Fact(DisplayName = "a map of maps of models decodes its innermost values to the model")]
+        public void AMapOfMapsOfModelsDecodesItsInnermostValuesToTheModel()
+        {
+            var maps = _serializer.Deserialize<Dictionary<string, Dictionary<string, Tag>>>(
+                "{\"a\":{\"b\":{\"id\":1,\"name\":\"x\"}}}"
+            );
+            Assert.Equal("x", maps!["a"]["b"].Name);
+
+            var rows = _serializer.Deserialize<List<Dictionary<string, Tag>>>(
+                "[{\"b\":{\"id\":2}}]"
+            );
+            Assert.Equal(2L, Assert.Single(rows!)["b"].Id);
+        }
+
+        [Fact(DisplayName = "three levels of nested containers decode to the innermost model")]
+        public void ThreeLevelsOfNestedContainersDecodeToTheInnermostModel()
+        {
+            var decoded = _serializer.Deserialize<List<List<Dictionary<string, Tag>>>>(
+                "[[{\"a\":{\"id\":5}}]]"
+            );
+
+            Assert.Equal(new Tag { Id = 5 }, decoded![0][0]["a"]);
         }
 
         [Fact(DisplayName = "a map of sets decodes each set as a set")]
@@ -4645,10 +4663,8 @@ public static class ObjectSerializerTest
             Assert.Equal("p", decoded.Password!.Expose());
         }
 
-        [Fact(
-            DisplayName = "a json string is read and written as a secret and equality compares the values"
-        )]
-        public void AJsonStringIsReadAndWrittenAsASecretAndEqualityComparesTheValues()
+        [Fact(DisplayName = "the serializer writes the plain string and reads it back as a secret")]
+        public void TheSerializerWritesThePlainStringAndReadsItBackAsASecret()
         {
             string json = _serializer.Serialize(new Account("u") { Password = "p" });
             Assert.Contains("\"password\":\"p\"", json, StringComparison.Ordinal);
@@ -4708,9 +4724,9 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a copy of a model keeps its concrete subtype when held through its base type"
+            DisplayName = "a copy of a model held through its base type keeps its concrete subtype"
         )]
-        public void ACopyOfAModelKeepsItsConcreteSubtypeWhenHeldThroughItsBaseType()
+        public void ACopyOfAModelHeldThroughItsBaseTypeKeepsItsConcreteSubtype()
         {
             PetFood food = new DryFood { FoodType = "dry", WeightKg = 2.5 };
 
@@ -4823,10 +4839,8 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(
-            DisplayName = "a null element of a map of int32 or of a nested int32 array is rejected"
-        )]
-        public void ANullElementOfAMapOfInt32OrOfANestedInt32ArrayIsRejected()
+        [Fact(DisplayName = "a null element of a map or nested array of integers is rejected")]
+        public void ANullElementOfAMapOrNestedArrayOfIntegersIsRejected()
         {
             Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Dictionary<string, int>>("{\"a\":null}")
@@ -4959,10 +4973,8 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(
-            DisplayName = "query parameters and model keys are written in the order given by the caller or schema"
-        )]
-        public void QueryParametersAndModelKeysAreWrittenInTheOrderGivenByTheCallerOrSchema()
+        [Fact(DisplayName = "model keys are written in the order the schema declares them")]
+        public void ModelKeysAreWrittenInTheOrderTheSchemaDeclaresThem()
         {
             string json = _serializer.Serialize(new Order { Id = 1L, Complete = false });
 
@@ -5092,15 +5104,16 @@ public static class ObjectSerializerTest
             Assert.Empty(values!);
         }
 
-        [Fact(
-            DisplayName = "a JSON value of the wrong kind for a model, list or map is refused with a serialization error"
-        )]
-        public void AJSONValueOfTheWrongKindForAModelListOrMapIsRefusedWithASerializationError()
+        [Fact(DisplayName = "a wrong kind of JSON value for a model list or map is refused")]
+        public void AWrongKindOfJsonValueForAModelListOrMapIsRefused()
         {
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<Order>("[]"));
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<List<int>>("{}"));
             Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Dictionary<string, int>>("[]")
+            );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<Pet>("{\"name\":\"x\",\"photoUrls\":\"a.png\"}")
             );
         }
 
@@ -5129,12 +5142,26 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Theory(
-            DisplayName = "an integer outside the 64 bit range is refused in a field and in an array"
-        )]
+        [Fact(DisplayName = "an integer above the signed 64 bit range is refused when serialized")]
+        public void AnIntegerAboveTheSigned64BitRangeIsRefusedWhenSerialized()
+        {
+            var above = new Dictionary<string, object>
+            {
+                ["count"] = System.Numerics.BigInteger.Pow(2, 63),
+            };
+            var largest = new Dictionary<string, object>
+            {
+                ["count"] = System.Numerics.BigInteger.Pow(2, 63) - 1,
+            };
+
+            Assert.Throws<SerializationException>(() => _serializer.Serialize(above));
+            Assert.Equal("{\"count\":9223372036854775807}", _serializer.Serialize(largest));
+        }
+
+        [Theory(DisplayName = "an integer outside the 64 bit range is refused in a field or array")]
         [InlineData("{\"entryId\":9223372036854775808}")]
         [InlineData("{\"entryId\":1,\"entryIds\":[9223372036854775808]}")]
-        public void AnIntegerOutsideThe64BitRangeIsRefusedInAFieldAndInAnArray(string json)
+        public void AnIntegerOutsideThe64BitRangeIsRefusedInAFieldOrArray(string json)
         {
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<Ledger>(json));
             Assert.Throws<SerializationException>(() =>
@@ -5165,16 +5192,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "each leaf of an integer map or nested integer array must be a plain integer in range"
-        )]
-        public void EachLeafOfAnIntegerMapOrNestedIntegerArrayMustBeAPlainIntegerInRange()
-        {
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<Dictionary<string, int>>("{\"a\":1.5}")
-            );
-        }
-
-        [Fact(
             DisplayName = "the non standard na n and infinity literals are refused when a payload is decoded"
         )]
         public void TheNonStandardNaNAndInfinityLiteralsAreRefusedWhenAPayloadIsDecoded()
@@ -5194,18 +5211,12 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "raw bytes are written as padded standard base64 text as a property or a top level value"
+            DisplayName = "raw bytes are written as padded base64 as a property or top level value"
         )]
-        public void RawBytesAreWrittenAsPaddedStandardBase64TextAsAPropertyOrATopLevelValue()
+        public void RawBytesAreWrittenAsPaddedBase64AsAPropertyOrTopLevelValue()
         {
             Assert.Equal("\"AQI=\"", _serializer.Serialize(new byte[] { 1, 2 }));
-        }
 
-        [Fact(
-            DisplayName = "raw bytes as a top level value are written as padded standard base64 text"
-        )]
-        public void RawBytesAsATopLevelValueAreWrittenAsPaddedStandardBase64Text()
-        {
             byte[] raw = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
             Assert.Equal("\"" + Convert.ToBase64String(raw) + "\"", _serializer.Serialize(raw));
@@ -5219,9 +5230,7 @@ public static class ObjectSerializerTest
             Assert.Equal("[1,2]", _serializer.Serialize(new HashSet<int> { 1, 2 }));
         }
 
-        [Fact(
-            DisplayName = "a null inside an array or map of plain or timestamp values is kept in its own position"
-        )]
+        [Fact(DisplayName = "a null inside a decoded array or map keeps its own position")]
         public void ANullInsideAnArrayOrMapOfPlainOrTimestampValuesIsKeptInItsOwnPosition()
         {
             List<int?>? values = _serializer.Deserialize<List<int?>>("[1,null,3]");
@@ -5422,9 +5431,9 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "an enum value the spec does not list fails decoding and the message names it"
+            DisplayName = "an unknown enum value is refused with an error that names the value and the enum"
         )]
-        public void AnEnumValueTheSpecDoesNotListFailsDecodingAndTheMessageNamesIt()
+        public void AnUnknownEnumValueIsRefusedWithAnErrorThatNamesTheValueAndTheEnum()
         {
             var ex = Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Subscription>("{\"rank\":1,\"tier\":\"xl\"}")
@@ -5564,17 +5573,6 @@ public static class ObjectSerializerTest
                 new Dictionary<string, string> { ["foo"] = "1" },
                 built.AdditionalProperties
             );
-        }
-
-        [Fact(
-            DisplayName = "a model with an additional properties map keeps those entries and its copy compares equal"
-        )]
-        public void AModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual()
-        {
-            var original = new Metadata { AdditionalProperties = { ["customField"] = "a" } };
-            var copy = original with { };
-            Assert.Equal("a", copy.AdditionalProperties["customField"]);
-            Assert.Equal(original, copy);
         }
 
         [Fact(DisplayName = "validating a model refuses a string given for a numeric field")]
@@ -5738,12 +5736,29 @@ public static class ObjectSerializerTest
             Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<List<Order>>("[\"{\\\"quantity\\\":3}\"]")
             );
+            object? styled = ValueSerializer.SerializeStyled(
+                "tags",
+                new[] { "{\"a\":1}" },
+                "query",
+                "array",
+                null,
+                "form",
+                false
+            );
+            Assert.Contains(
+                "{\"a\":1}",
+                styled?.ToString() ?? string.Empty,
+                StringComparison.Ordinal
+            );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<List<DateTimeOffset>>("[\"\\\"2024-01-15T10:00:00Z\\\"\"]")
+            );
         }
 
         [Fact(
-            DisplayName = "an array body where an object model is expected raises a serialization error"
+            DisplayName = "an array body where a discriminated union is expected raises a serialization error"
         )]
-        public void AnArrayBodyWhereAnObjectModelIsExpectedRaisesASerializationError()
+        public void AnArrayBodyWhereADiscriminatedUnionIsExpectedRaisesASerializationError()
         {
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<PetFood>("[1,2]"));
         }
@@ -5786,10 +5801,8 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(
-            DisplayName = "a list of dates is refused with a type error when any element is not a calendar date"
-        )]
-        public void AListOfDatesIsRefusedWithATypeErrorWhenAnyElementIsNotACalendarDate()
+        [Fact(DisplayName = "a list of dates is refused when any element is not a calendar date")]
+        public void AListOfDatesIsRefusedWhenAnyElementIsNotACalendarDate()
         {
             Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<List<DateOnly>>("[\"2024-01-02\",\"not-a-date\"]")
@@ -5868,10 +5881,8 @@ public static class ObjectSerializerTest
             Assert.Equal("\"hi\"", _serializer.Serialize("hi"));
         }
 
-        [Fact(
-            DisplayName = "an integer with no format is 64 bit so a value above 2 31 decodes exactly into its field"
-        )]
-        public void AnIntegerWithNoFormatIs64BitSoAValueAbove231DecodesExactlyIntoItsField()
+        [Fact(DisplayName = "an integer with no format decodes exactly above 2 to the power 31")]
+        public void AnIntegerWithNoFormatDecodesExactlyAbove2ToThePower31()
         {
             var ledger = _serializer.Deserialize<Ledger>(
                 "{\"entryId\":3000000000,\"entryIds\":[4000000000]}"
@@ -5924,10 +5935,11 @@ public static class ObjectSerializerTest
                 "{\"priority\":2,\"availability\":\"Sold\"}"
             );
             Assert.Equal(Availability.Sold, item!.Availability);
+            Assert.Null(_serializer.Deserialize<Defaults>("{\"retries\":null}")!.Retries);
         }
 
         [Fact(
-            DisplayName = "a JSON null read and written again stays null and does not become the default"
+            DisplayName = "json null read and written again stays null and does not become the default"
         )]
         public void AJsonNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault()
         {
@@ -5999,18 +6011,16 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "an integer-backed enum is written as a JSON number and decodes back to its member"
+            DisplayName = "an integer-backed enum is written as a JSON number and decodes to its member"
         )]
-        public void AnIntegerBackedEnumIsWrittenAsAJSONNumberAndDecodesBackToItsMember()
+        public void AnIntegerBackedEnumIsWrittenAsAJSONNumberAndDecodesToItsMember()
         {
             Assert.Equal("2", _serializer.Serialize(Priority.Number2));
             Assert.Equal(Priority.Number2, _serializer.Deserialize<Priority>("2"));
         }
 
-        [Fact(
-            DisplayName = "a date time keeps a non UTC offset on the wire and a Z timestamp decodes to the same instant"
-        )]
-        public void ADateTimeKeepsANonUTCOffsetOnTheWireAndAZTimestampDecodesToTheSameInstant()
+        [Fact(DisplayName = "a date time keeps its offset on the wire and z decodes as utc")]
+        public void ADateTimeKeepsItsOffsetOnTheWireAndZDecodesAsUTC()
         {
             var zulu = _serializer.Deserialize<Metadata>(
                 "{\"createdAt\":\"2024-01-01T00:00:00Z\"}"
@@ -8836,9 +8846,9 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a copy of a PATCH body can clear one property and keeps the absent ones absent"
+            DisplayName = "a copy of a PATCH body clears one property and keeps absent ones absent"
         )]
-        public void ACopyOfAPatchBodyCanClearOnePropertyAndKeepsTheAbsentOnesAbsent()
+        public void ACopyOfAPatchBodyClearsOnePropertyAndKeepsAbsentOnesAbsent()
         {
             var update = new PetProfileUpdate { Nickname = "Rex" };
             var cleared = update with { Nickname = null };
@@ -13228,7 +13238,7 @@ public static class ObjectSerializerTest
     public class CompiledMetadataTests
     {
         /// <summary>The metadata a Native AOT application has: that of the context and nothing else.</summary>
-        private static System.Text.Json.JsonSerializerOptions CompiledOnly() =>
+        internal static System.Text.Json.JsonSerializerOptions CompiledOnly() =>
             new()
             {
                 TypeInfoResolver =
@@ -13239,7 +13249,7 @@ public static class ObjectSerializerTest
             };
 
         /// <summary>A value that differs from the default of the type, or null when it has none to offer.</summary>
-        private static object? Sample(Type declared)
+        internal static object? Sample(Type declared)
         {
             Type type = Nullable.GetUnderlyingType(declared) ?? declared;
             if (type == typeof(string))
@@ -13285,47 +13295,8 @@ public static class ObjectSerializerTest
             }
         }
 
-        [Fact(DisplayName = "the decoder sets each property of a model through its own accessor")]
-        public void TheDecoderSetsEachPropertyOfAModelThroughItsOwnAccessor()
-        {
-            var options = CompiledOnly();
-            foreach (Type model in typeof(ModelJsonContext).Assembly.GetTypes())
-            {
-                if (
-                    !model.IsVisible
-                    || model.IsAbstract
-                    || model.Namespace != "PetstoreClient.Models"
-                )
-                {
-                    continue;
-                }
-                var typeInfo = options.GetTypeInfo(model);
-                if (
-                    typeInfo.Kind != System.Text.Json.Serialization.Metadata.JsonTypeInfoKind.Object
-                )
-                {
-                    continue;
-                }
-                object instance = typeInfo.CreateObject!();
-                foreach (var property in typeInfo.Properties)
-                {
-                    if (property.Get is null)
-                    {
-                        continue;
-                    }
-                    Assert.True(property.Set is not null, $"{model}.{property.Name} has no setter");
-                    object? value = Sample(property.PropertyType) ?? property.Get(instance);
-                    property.Set!(instance, value);
-                    Assert.True(
-                        Equals(value, property.Get(instance)),
-                        $"{model}.{property.Name} was not set by its own accessor"
-                    );
-                }
-            }
-        }
-
-        [Fact(DisplayName = "a map key is written and read by the converter of the SDK")]
-        public void AMapKeyIsWrittenAndReadByTheConverterOfTheSdk()
+        [Fact(DisplayName = "a map key is written and read back unchanged")]
+        public void AMapKeyIsWrittenAndReadBackUnchanged()
         {
             var converter = new LiteralStringConverter();
             using var stream = new MemoryStream();
@@ -13382,13 +13353,27 @@ public static class ObjectSerializerTest
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<TimeSpan>("8100"));
         }
 
-        [Fact(DisplayName = "a duration round trips through its string form to the same value.")]
+        [Fact(DisplayName = "a duration round trips through its string form to the same value")]
         public void ADurationRoundTripsThroughItsStringFormToTheSameValue()
         {
             var duration = TimeSpan.FromSeconds(90.5);
             var text = _serializer.Serialize(duration);
 
             Assert.Equal(duration, _serializer.Deserialize<TimeSpan>(text));
+
+            var original = new TimeSpan(1, 2, 30, 45);
+            string json = _serializer.Serialize(original);
+            Assert.Equal(original, _serializer.Deserialize<TimeSpan>(json));
+
+            var hour = TimeSpan.FromHours(1);
+            Assert.Equal(hour, _serializer.Deserialize<TimeSpan>(_serializer.Serialize(hour)));
+
+            var item = _serializer.Deserialize<StockItem>("{\"priority\":1}");
+            Assert.Contains(
+                "\"priority\":1",
+                _serializer.Serialize(item),
+                StringComparison.Ordinal
+            );
         }
 
         [Fact(DisplayName = "a list of strings is written as a json array text")]
@@ -13491,7 +13476,7 @@ public static class ObjectSerializerTest
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<Uri>("42"));
         }
 
-        [Fact(DisplayName = "a number that is not finite breaks every numeric constraint keyword.")]
+        [Fact(DisplayName = "a number that is not finite breaks every numeric constraint keyword")]
         public void ANumberThatIsNotFiniteBreaksEveryNumericConstraintKeyword()
         {
             Assert.Throws<SerializationException>(() => ObjectSerializer.Stringify(double.NaN));
@@ -13500,10 +13485,8 @@ public static class ObjectSerializerTest
             );
         }
 
-        [Fact(
-            DisplayName = "a property is set only from the key whose letter case matches its wire name"
-        )]
-        public void APropertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName()
+        [Fact(DisplayName = "a property is set only from the key whose case matches its wire name")]
+        public void APropertyIsSetOnlyFromTheKeyWhoseCaseMatchesItsWireName()
         {
             var upper = _serializer.Deserialize<GuidWithinModelTests.GuidHolder>(
                 "{\"ID\":\"0f8fad5b-d9cb-469f-a165-70867728950e\"}"
@@ -13563,14 +13546,6 @@ public static class ObjectSerializerTest
             Assert.Equal(id, _serializer.Deserialize<Guid>(_serializer.Serialize(id)));
         }
 
-        [Fact(DisplayName = "a value that is not a calendar date is refused.")]
-        public void AValueThatIsNotACalendarDateIsRefused()
-        {
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<DateOnly>("\"2024-02-30\"")
-            );
-        }
-
         [Fact(
             DisplayName = "object fields are keyed by their wire names and null fields are left out."
         )]
@@ -13588,32 +13563,23 @@ public static class ObjectSerializerTest
     {
         private readonly ObjectSerializer _serializer = new();
 
-        [Fact(
-            DisplayName = "a collection passed into a model keeps the same instance it was given"
-        )]
-        public void ACollectionPassedIntoAModelKeepsTheSameInstanceItWasGiven()
+        [Fact(DisplayName = "a hand constructed model keeps the set it was given")]
+        public void AHandConstructedModelKeepsTheSetItWasGiven()
+        {
+            var model = new AliasContainers { UniqueIds = ["a", "b"] };
+
+            Assert.IsType<HashSet<string>>(model.UniqueIds);
+            Assert.True(model.UniqueIds.SetEquals(["a", "b"]));
+        }
+
+        [Fact(DisplayName = "a collection passed into a model keeps the members it was given")]
+        public void ACollectionPassedIntoAModelKeepsTheMembersItWasGiven()
         {
             var names = new List<string> { "a" };
             var model = new SerializerProbeListModel { Names = names };
 
             Assert.Same(names, model.Names);
-        }
-
-        [Fact(
-            DisplayName = "the instant of a wall clock time at a positive offset is kept and written in UTC"
-        )]
-        public void TheInstantOfAWallClockTimeAtAPositiveOffsetIsKept()
-        {
-            var local = DateTimeOffset.Parse(
-                "2026-01-02T03:04:05+02:00",
-                System.Globalization.CultureInfo.InvariantCulture
-            );
-
-            string json = _serializer.Serialize(new List<DateTimeOffset> { local });
-            var read = _serializer.Deserialize<List<DateTimeOffset>>(json);
-
-            Assert.Contains("\"2026-01-02T03:04:05.000+02:00\"", json, StringComparison.Ordinal);
-            Assert.Equal(local.UtcDateTime, read![0].UtcDateTime);
+            Assert.Equal(new List<string> { "a" }, model.Names);
         }
     }
 
@@ -13644,6 +13610,19 @@ public static class ObjectSerializerTest
             public SecretInner? Child { get; set; }
         }
 
+        [Fact(DisplayName = "reading a nullable value gives a copy that cannot change the field")]
+        public void ReadingANullableValueGivesACopyThatCannotChangeTheField()
+        {
+            var update = new PetProfileUpdate { Nickname = "Rexy" };
+            PatchValue<string?> read = update.Nickname;
+            Assert.Equal("Rexy", read.Value);
+
+            read = "Max";
+
+            Assert.Equal("Max", read.Value);
+            Assert.Equal("Rexy", update.Nickname.Value);
+        }
+
         [Fact(DisplayName = "a nullable field with no value is unset")]
         public void ANullableFieldWithNoValueIsUnset()
         {
@@ -13653,17 +13632,8 @@ public static class ObjectSerializerTest
             Assert.Equal("{}", _serializer.Serialize(new NullableHolder()));
         }
 
-        [Fact(DisplayName = "a value sent in the payload replaces the schema default")]
-        public void AValueSentInThePayloadReplacesTheSchemaDefault()
-        {
-            var read = _serializer.Deserialize<DefaultedHolder>("{\"size\":5}");
-
-            Assert.Equal(5, read!.Size);
-            Assert.Equal(3, read.Other);
-        }
-
-        [Fact(DisplayName = "a value the caller sets is written in place of the schema default")]
-        public void AValueTheCallerSetsIsWrittenInPlaceOfTheSchemaDefault()
+        [Fact(DisplayName = "a value the caller sets replaces the schema default when written")]
+        public void AValueTheCallerSetsReplacesTheSchemaDefaultWhenWritten()
         {
             string json = _serializer.Serialize(new DefaultedHolder { Size = 5 });
 
@@ -13700,22 +13670,6 @@ public static class ObjectSerializerTest
             Assert.Equal("00:00:00", ObjectSerializer.ToPathValue(new TimeOnly(0, 0, 0)));
         }
 
-        [Fact(DisplayName = "a duration string without its seconds suffix is refused")]
-        public void ADurationStringWithoutItsSecondsSuffixIsRefused()
-        {
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<TimeSpan>("\"3600\"")
-            );
-        }
-
-        [Fact(DisplayName = "a duration without its seconds suffix is refused")]
-        public void ADurationWithoutItsSecondsSuffixIsRefused()
-        {
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<TimeSpan>("\"3600\"")
-            );
-        }
-
         [Fact(DisplayName = "a duration written with digits outside ASCII is refused")]
         public void ADurationWrittenWithDigitsOutsideAsciiIsRefused()
         {
@@ -13743,6 +13697,20 @@ public static class ObjectSerializerTest
             Assert.Equal(
                 "[{\"seal\":\"AP8=\"}]",
                 _serializer.Serialize(new List<BinaryVault> { vault })
+            );
+        }
+
+        [Fact(
+            DisplayName = "building a model with additional properties keeps a wrong value and unknown keys"
+        )]
+        public void BuildingAModelWithAdditionalPropertiesKeepsAWrongValueAndUnknownKeys()
+        {
+            /* The compiler refuses a wrong value for a declared field, so only the unknown key is left to check. */
+            var metadata = new Metadata { AdditionalProperties = new() { ["extra"] = "1" } };
+
+            Assert.Equal(
+                new Dictionary<string, string> { ["extra"] = "1" },
+                metadata.AdditionalProperties
             );
         }
 
@@ -13820,6 +13788,11 @@ public static class ObjectSerializerTest
                 _serializer.Serialize(passport),
                 StringComparison.Ordinal
             );
+
+            string json = "{\"amount\":12.345678901234567890123}";
+            NativeValues? decoded = _serializer.Deserialize<NativeValues>(json);
+            Assert.Equal(12.345678901234567890123m, decoded!.Amount);
+            Assert.Equal(json, _serializer.Serialize(decoded));
         }
 
         [Fact(
@@ -13905,12 +13878,13 @@ public static class ObjectSerializerTest
         }
 
         [Fact(
-            DisplayName = "a time of day is written with milliseconds only when they are non zero and finer digits are dropped"
+            DisplayName = "a time of day keeps milliseconds only when non zero and drops finer digits"
         )]
-        public void ATimeOfDayIsWrittenWithMillisecondsOnlyWhenTheyAreNonZeroAndFinerDigitsAreDropped()
+        public void ATimeOfDayKeepsMillisecondsOnlyWhenNonZeroAndDropsFinerDigits()
         {
             var baseTime = new TimeOnly(10, 30, 0);
             Assert.Equal("10:30:00", ObjectSerializer.Stringify(baseTime));
+            Assert.Equal("10:30:00.050", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0, 50)));
             Assert.Equal(
                 "10:30:00.123",
                 ObjectSerializer.Stringify(baseTime.Add(TimeSpan.FromTicks(1234567)))

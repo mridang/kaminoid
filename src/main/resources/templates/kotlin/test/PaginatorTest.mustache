@@ -439,8 +439,8 @@ class PaginatorTest {
     }
 
     @Test
-    @DisplayName("a 503 on the second page is retried under the retry rules and iteration continues")
-    fun a503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues() {
+    @DisplayName("a 503 on the second page is retried and iteration continues")
+    fun a503OnTheSecondPageIsRetriedAndIterationContinues() {
         PagedServer { _, number -> if (number == 2) Reply.status(503) else Reply.ok(catalogBody(if (number == 1) 0 else 1, 1, 2)) }.use { server ->
             val api = petApi(server, TransportOptions.builder().maxRetries(2).build())
             assertEquals(listOf("p0-0", "p1-0"), runBlocking { names(api.listPetCatalogPages().items()) })

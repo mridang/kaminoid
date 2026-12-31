@@ -290,6 +290,17 @@ test('the README names the builder setter that rejects a SOCKS proxy', function 
     expect(substr($readme, (int) $section, 400))->toContain('`TransportOptions::builder()->proxy()`');
 });
 
+test('the generated readme opens with an installation and a usage section', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+
+    expect($readme)->toContain('## Installation');
+    expect($readme)->toContain('## Usage');
+    expect((int) strpos($readme, '## Installation'))->toBeLessThan((int) strpos($readme, '## Usage'));
+    expect($readme)->toContain('composer require openapi/petstoreclient');
+    expect($readme)->toContain('Errors derive from `OpenAPIException`');
+    expect($readme)->toContain('[SKILLS.md](SKILLS.md)');
+});
+
 test('the README carries an API information section with the spec metadata', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
@@ -334,7 +345,7 @@ test('inspect masks sensitive default headers', function (): void {
     expect($config->defaultHeaders['Authorization'])->toBe('Bearer s3cr3t');
 });
 
-test('the sensitive header names the SDK masks are stored lowercased so lookups ignore case', function (): void {
+test('the sensitive header names are stored in lower case', function (): void {
     $config = Configuration::builder()
         ->defaultHeader('AUTHORIZATION', 'Bearer s3cr3t')
         ->defaultHeader('x-API-key', 's3cr3t')
@@ -369,37 +380,40 @@ test('every builder setter returns the same builder so calls chain', function ()
     expect($builder->server($server))->toBe($builder);
 });
 
-test('every SDK class autoloads from its own file in a fresh process', function (): void {
-    /* PSR-4 loads a class only from a file named after it. A class declared
-     * in another class's file (an inline enum next to its model, a server
-     * variant next to its API group) works only once that other file happens
-     * to have been loaded, so each class is referenced FIRST, in a fresh
-     * process, through the composer autoloader. */
-    $root = dirname(__DIR__);
-    /** @var array{autoload: array{psr-4: array<string, string>}} $composer */
-    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
-    $autoload = var_export($root . '/vendor/autoload.php', true);
-    $checked = 0;
-    foreach ($composer['autoload']['psr-4'] as $prefix => $dir) {
-        $base = (string) realpath($root . '/' . $dir);
-        $files = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS)
-        );
-        foreach ($files as $file) {
-            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
-                continue;
-            }
-            $relative = substr($file->getPathname(), strlen($base) + 1, -4);
-            $class = var_export($prefix . str_replace('/', '\\', $relative), true);
-            $code = "require $autoload; exit(class_exists($class) || interface_exists($class)"
+// language specifics: PSR-4 class autoloading (Composer), which only PHP has.
+describe('language specifics', function (): void {
+    test('every SDK class autoloads from its own file in a fresh process', function (): void {
+        /* PSR-4 loads a class only from a file named after it. A class declared
+         * in another class's file (an inline enum next to its model, a server
+         * variant next to its API group) works only once that other file happens
+         * to have been loaded, so each class is referenced FIRST, in a fresh
+         * process, through the composer autoloader. */
+        $root = dirname(__DIR__);
+        /** @var array{autoload: array{psr-4: array<string, string>}} $composer */
+        $composer = json_decode((string) file_get_contents($root . '/composer.json'), true);
+        $autoload = var_export($root . '/vendor/autoload.php', true);
+        $checked = 0;
+        foreach ($composer['autoload']['psr-4'] as $prefix => $dir) {
+            $base = (string) realpath($root . '/' . $dir);
+            $files = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($files as $file) {
+                if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                    continue;
+                }
+                $relative = substr($file->getPathname(), strlen($base) + 1, -4);
+                $class = var_export($prefix . str_replace('/', '\\', $relative), true);
+                $code = "require $autoload; exit(class_exists($class) || interface_exists($class)"
                 . " || enum_exists($class) || trait_exists($class) ? 0 : 1);";
-            $output = [];
-            exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $output, $status);
-            expect($status)->toBe(0, "$class did not autoload cold: " . implode("\n", $output));
-            $checked++;
+                $output = [];
+                exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $output, $status);
+                expect($status)->toBe(0, "$class did not autoload cold: " . implode("\n", $output));
+                $checked++;
+            }
         }
-    }
-    expect($checked)->toBeGreaterThan(0);
+        expect($checked)->toBeGreaterThan(0);
+    });
 });
 
 test('the README names the environment variable of every credential', function (): void {
@@ -482,6 +496,24 @@ test('the generated project runs its hand-written spec directory together with i
     expect($ruleset)->not->toContain('<exclude-pattern>spec');
 });
 
+test('the projects own build compiles runs and lints the hand written spec directory', function (): void {
+    $root = dirname(__DIR__);
+    $makefile = (string) file_get_contents($root . '/Makefile');
+    $analysis = (string) file_get_contents($root . '/phpstan.neon');
+    $ruleset = (string) file_get_contents($root . '/phpcs.xml');
+
+    expect($makefile)->toContain("\tvendor/bin/pest --testdox --parallel\n");
+    expect($makefile)->toContain("\tvendor/bin/phpcs\n");
+    expect($makefile)->toContain("\tvendor/bin/phpstan analyse\n");
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect((string) file_get_contents($root . '/phpunit.xml'))->toContain('<directory suffix="Test.php">spec</directory>');
+    expect($ruleset)->toContain('<file>.</file>');
+    expect($ruleset)->not->toContain('<exclude-pattern>spec');
+    expect(preg_match('/^  paths:\n    - \.\n/m', $analysis))->toBe(1);
+    expect(preg_match('/^  excludePaths:\n(?:    - (?!spec)\S+\n)+/m', $analysis))->toBe(1);
+    expect($analysis)->not->toContain('- spec');
+});
+
 test('the skills guide names the root error and the error types that are siblings of the API error', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
@@ -523,6 +555,13 @@ test('a configuration has no call hook until one is set', function (): void {
     expect(Configuration::builder()->callHook(new RecordingCallHook())->callHook(null)->build()->getCallHook())->toBeNull();
 });
 
+test('passing null to the builder clears the call hook', function (): void {
+    $cleared = Configuration::builder()->callHook(new RecordingCallHook())->callHook(null)->build();
+
+    expect($cleared->getCallHook())->toBeNull();
+    expect($cleared->callHook)->toBeNull();
+});
+
 test('the string form of a configuration does not print the call hook', function (): void {
     $config = Configuration::builder()->callHook(new RecordingCallHook())->build();
 
@@ -535,7 +574,7 @@ test('a configuration built through the builder returns the base URL set on the 
     expect($config->baseUrl)->toBe('https://api.example.test');
 });
 
-test('a base URL set twice on the builder keeps the last value', function (): void {
+test('the last base url set on the builder wins', function (): void {
     $config = Configuration::builder()
         ->baseUrl('https://first.example.test')
         ->baseUrl('https://api.example.test')
@@ -716,7 +755,7 @@ test('the reference has every operation and a call of each one that is not depre
     }
 });
 
-test('the readme and the skills guide describe a graceful close and raw cookies', function (): void {
+test('the readme and the skills guide describe a graceful close', function (): void {
     $root = dirname(__DIR__);
     $readme = (string) file_get_contents($root . '/README.md');
     $skills = (string) file_get_contents($root . '/SKILLS.md');
@@ -794,23 +833,18 @@ test('the readme and the skills guide name the credential of each security schem
     expect((string) file_get_contents($root . '/README.md'))->toContain('The client takes one optional credential per security scheme, named after the scheme');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((string) file_get_contents($root . '/SKILLS.md'))->toContain('Configure one optional credential per security scheme on the client, by name:');
+    expect((string) file_get_contents($root . '/README.md'))->toContain("\n### Credentials per security scheme\n");
+    expect((string) file_get_contents($root . '/README.md'))->toContain("\n### Closing the client\n");
+    expect((string) file_get_contents($root . '/README.md'))->toContain("\n### Cookie parameters\n");
 });
 
-test('the README documents the per call options, errors, request id and design notes', function (): void {
+test('the readme documents per call options error request context and design notes', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect($readme)->toContain("\n### Per-call options\n");
     expect($readme)->toContain("\n### Errors\n");
     expect($readme)->toContain("\n### Request id\n");
     expect($readme)->toContain("\n## Platform notes\n");
-});
-
-test('the readme documents credentials per security scheme, closing the client and cookies', function (): void {
-    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
-
-    expect($readme)->toContain("\n### Credentials per security scheme\n");
-    expect($readme)->toContain("\n### Closing the client\n");
-    expect($readme)->toContain("\n### Cookie parameters\n");
 });
 
 test('the readme documents the retry option and does not say requests are never retried', function (): void {
@@ -897,11 +931,25 @@ test('the skills guide names the authenticator seam of the language', function (
     expect((new \ReflectionClass(\PetstoreClient\Auth\BaseAuthenticator::class))->isAbstract())->toBeTrue();
 });
 
-test('the readme documents behaviours that most surprise callers', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('the readme has sections for optional and nullable, unknown enum values, response headers and streaming', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect($readme)->toContain('Retries never extend the request timeout');
     expect($readme)->toContain('a request is never retried after the first body byte');
+    expect($readme)->toContain("\n### Optional and nullable\n");
+    expect($readme)->toContain("\n### Unknown enum values and discriminators\n");
+    expect($readme)->toContain("\n### Response headers\n");
+    expect($readme)->toContain("\n### Streaming\n");
+});
+
+test('the readme caveats section covers decimal precision and optional and nullable', function (): void {
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
+    $caveats = (int) strpos($readme, "\n## Caveats\n");
+
+    expect($caveats)->toBeGreaterThan(0);
+    expect((int) strpos($readme, "\n### Decimal precision\n"))->toBeGreaterThan($caveats);
+    expect((int) strpos($readme, "\n### Optional and nullable\n"))->toBeGreaterThan($caveats);
 });
 
 test('every development dependency the generated tests use is declared in the project manifest', function (): void {
@@ -914,7 +962,7 @@ test('every development dependency the generated tests use is declared in the pr
     expect($composer['require'])->toHaveKey('php-ds/php-ds');
 });
 
-test('the makefile carries a dependency audit target', function (): void {
+test('the dependency audit section of the readme agrees with the makefile', function (): void {
     $root = dirname(__DIR__);
     $makefile = (string) file_get_contents($root . '/Makefile');
     $readme = (string) file_get_contents($root . '/README.md');
@@ -924,14 +972,21 @@ test('the makefile carries a dependency audit target', function (): void {
     expect($readme)->toContain('composer audit');
 });
 
-test('the sensitive header names listed in the debug output comment have no dangling separator', function (): void {
+test('the makefile carries a dependency audit target', function (): void {
+    $makefile = (string) file_get_contents(__DIR__ . '/../Makefile');
+
+    expect($makefile)->toContain("\naudit: install\n");
+    expect($makefile)->toContain('composer audit');
+});
+
+test('the sensitive header names listed in a comment have no dangling separator', function (): void {
     $doc = (string) (new \ReflectionMethod(Configuration::class, '__debugInfo'))->getDocComment();
 
     expect($doc)->toContain('Proxy-Authorization, Cookie or containing key, token or secret.');
     expect(preg_match('/,\s*\n\s*\*\s*(\n|\/)/', $doc))->toBe(0);
 });
 
-test('the skills guide names the environment variable of every credential', function (): void {
+test('the skill documents the environment variable of every credential', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
     expect($skills)->toContain('Every variable is named `SWAGGER_PETSTORE_OPEN_API_3_0_`');

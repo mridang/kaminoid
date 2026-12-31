@@ -155,6 +155,8 @@ class HealthApi(BaseApi):
 
         Response 200 example: Example
         # >>> pong
+
+        GET /health/ping
         """
         result = await self.ping_health_with_http_info(
             options=options,
@@ -277,6 +279,8 @@ class HealthApi(BaseApi):
 
         Response 200 example: Example
         # >>> ok
+
+        GET /health/probe/{probe}
         """
         result = await self.probe_health_with_http_info(
             probe,

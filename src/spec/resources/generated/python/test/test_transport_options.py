@@ -133,6 +133,12 @@ class TestTransportOptions:
             TransportOptions(timeout=value)
         assert str(direct.value) == message
 
+    def test_the_first_invalid_transport_option_is_the_one_reported(self) -> None:
+        with pytest.raises(ValueError, match="Invalid timeout"):
+            TransportOptions.builder().timeout(-1).proxy(
+                "socks5://proxy.example.com:1080"
+            )
+
     def test_a_zero_timeout_is_refused_when_the_configuration_is_built_with_an_argument_error(
         self,
     ) -> None:
@@ -191,14 +197,16 @@ class TestTransportOptions:
         assert type(exc_info.value) is ValueError
         assert not isinstance(exc_info.value, OpenAPIException)
 
-    def test_constructing_transport_options_directly_with_a_non_http_proxy_scheme_is_rejected(
-        self,
-    ) -> None:
+    def test_a_proxy_url_error_drops_the_query_string_and_the_fragment(self) -> None:
         with pytest.raises(ValueError) as exc_info:
-            TransportOptions(proxy="ftp://proxy.example.com:21")
-        assert str(exc_info.value) == (
-            "Invalid proxy URL (must use http or https scheme): ftp://proxy.example.com:21"
-        )
+            TransportOptions.builder().proxy(
+                "socks5://svc:s3cret@proxy.example.com:1080/relay?token=abc123#part"
+            ).build()
+        message = str(exc_info.value)
+        assert message.endswith("socks5://***@proxy.example.com:1080/relay")
+        assert "token=abc123" not in message
+        assert "#part" not in message
+        assert "s3cret" not in message
 
     def test_a_proxy_url_with_no_host_is_rejected(self) -> None:
         with pytest.raises(ValueError) as exc_info:
@@ -221,7 +229,7 @@ class TestTransportOptions:
         )
         assert TransportOptions().proxy is None
 
-    def test_clearing_the_proxy_with_no_value_removes_a_proxy_set_earlier_and_an_empty_string_is_refused(
+    def test_clearing_the_proxy_removes_an_earlier_proxy_and_an_empty_proxy_string_is_refused(
         self,
     ) -> None:
         opts = (
@@ -583,6 +591,14 @@ class TestTransportOptionsBehaviours:
             assert str(exc_info.value) == (
                 f"Invalid content decoder name: must be an HTTP token other than identity (got '{name}')"
             )
+
+    def test_a_custom_http_connection_with_tls_verification_disabled_is_refused_when_options_are_built(
+        self,
+    ) -> None:
+        with pytest.raises(ValueError, match="verify_ssl"):
+            TransportOptions.builder().pool_manager(urllib3.PoolManager()).verify_ssl(
+                False
+            ).build()
 
     def test_a_proxy_setting_the_client_cannot_apply_fails_construction_rather_than_being_dropped(
         self,

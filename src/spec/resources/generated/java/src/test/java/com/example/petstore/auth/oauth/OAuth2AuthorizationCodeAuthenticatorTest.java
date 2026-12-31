@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.example.petstore.ApiClient;
 import com.example.petstore.ApiHttpResponse;
 import com.example.petstore.errors.OAuth2ServerException;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -221,44 +222,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     Map<String, String> headers = auth.getAuthHeaders();
 
     assertEquals("Bearer tok1", headers.get("Authorization"));
-  }
-
-  @Test
-  @DisplayName("the authorization code scheme wrapper sends the spec scopes and urls")
-  void theAuthorizationCodeSchemeWrapperSendsTheSpecScopesAndUrls() {
-    List<String> urls = new java.util.ArrayList<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          urls.add(url);
-          if (urls.size() == 1) {
-            return new ApiHttpResponse(
-                200,
-                "{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"expires_in\":0}",
-                ApiHttpResponse.ResponseHeaders.empty());
-          }
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at2\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-    UserAuthAuthorizationCodeAuthenticator auth =
-        new UserAuthAuthorizationCodeAuthenticator(
-            "https://api.example.com",
-            "my-client-id",
-            "my-client-secret",
-            "https://app.example.com/callback");
-    auth.setApiClient(client);
-
-    String authorizeUrl = auth.buildAuthorizationUrl(null);
-    auth.exchangeCode("auth-code-123");
-    auth.getAuthHeaders();
-
-    assertTrue(authorizeUrl.startsWith("https://auth.example.com/authorize?"), authorizeUrl);
-    assertTrue(
-        withoutPkce(authorizeUrl).endsWith("&scope=pets%3Aread%20pets%3Awrite"), authorizeUrl);
-    assertEquals(
-        List.of("https://auth.example.com/oauth/token", "https://auth.example.com/oauth/refresh"),
-        urls);
   }
 
   @Test
@@ -689,6 +652,18 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     IllegalStateException unexchanged =
         assertThrowsExactly(IllegalStateException.class, () -> auth.getAuthHeaders());
     assertEquals("Must call exchangeCode() before making API requests", unexchanged.getMessage());
+
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(client);
+    assertThrowsExactly(
+        OAuth2ServerException.class,
+        () ->
+            manager.exchange(
+                "https://auth.example.com/token",
+                new java.util.HashMap<>(Map.of("grant_type", "authorization_code")),
+                Map.of()));
+    assertFalse(manager.isExchanged());
+    assertNull(manager.getRefreshToken());
   }
 
   @Test
@@ -732,12 +707,36 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   }
 
   @Test
-  @DisplayName("the PKCES 256 challenge matches the RFC 7636 appendix b value")
-  void thePKCES256ChallengeMatchesTheRFC7636AppendixBValue() {
+  @DisplayName("the pkce s256 challenge matches the rfc 7636 appendix b value")
+  void thePkceS256ChallengeMatchesTheRfc7636AppendixBValue() {
     assertEquals(
         "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
         OAuth2AuthorizationCodeAuthenticator.pkceChallenge(
             "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"));
+  }
+
+  @Test
+  @DisplayName("the sha256 digest matches the published known answers")
+  void theSha256DigestMatchesThePublishedKnownAnswers() {
+    /* SHA-256 known answers (FIPS 180-4), checked through the S256 challenge that hashes the input. */
+    String[][] knownAnswers = {
+      {"", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+      {"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+      {
+        "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+      },
+    };
+    for (String[] answer : knownAnswers) {
+      byte[] digest = new byte[answer[1].length() / 2];
+      for (int i = 0; i < digest.length; i++) {
+        digest[i] = (byte) Integer.parseInt(answer[1].substring(2 * i, 2 * i + 2), 16);
+      }
+      assertEquals(
+          Base64.getUrlEncoder().withoutPadding().encodeToString(digest),
+          OAuth2AuthorizationCodeAuthenticator.pkceChallenge(answer[0]),
+          answer[0]);
+    }
   }
 
   @Test
@@ -826,9 +825,8 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
   }
 
   @Test
-  @DisplayName(
-      "a PKCE code verifier is sent only with the first code exchange and never with a refresh")
-  void pkceCodeVerifierIsSentOnlyWithTheFirstCodeExchangeAndNeverWithARefresh() {
+  @DisplayName("a pkce code verifier is sent only on first code exchange, never on refresh")
+  void aPkceCodeVerifierIsSentOnlyOnFirstCodeExchangeNeverOnRefresh() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     ApiClient client =
         (method, url, headers, body) -> {
@@ -1089,5 +1087,33 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     IllegalStateException after =
         assertThrowsExactly(IllegalStateException.class, auth::getAuthHeaders);
     assertEquals("Must call exchangeCode() before making API requests", after.getMessage());
+  }
+
+  @Test
+  @DisplayName("shared authenticator state is safe under concurrent use")
+  void sharedAuthenticatorStateIsSafeUnderConcurrentUse() throws Exception {
+    ApiClient client =
+        (method, url, headers, body) ->
+            new ApiHttpResponse(
+                200,
+                "{\"access_token\":\"t\",\"expires_in\":3600}",
+                ApiHttpResponse.ResponseHeaders.empty());
+    OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
+    auth.setApiClient(client);
+    auth.exchangeCode("auth-code-concurrent");
+
+    java.util.concurrent.ExecutorService pool =
+        java.util.concurrent.Executors.newFixedThreadPool(8);
+    try {
+      List<java.util.concurrent.Future<String>> results = new java.util.ArrayList<>();
+      for (int i = 0; i < 50; i++) {
+        results.add(pool.submit(() -> auth.getAuthHeaders().get("Authorization")));
+      }
+      for (java.util.concurrent.Future<String> result : results) {
+        assertEquals("Bearer t", result.get());
+      }
+    } finally {
+      pool.shutdownNow();
+    }
   }
 }

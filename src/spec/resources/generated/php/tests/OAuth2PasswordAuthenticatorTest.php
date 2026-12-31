@@ -150,6 +150,21 @@ test('the string form of the password scheme masks the client secret and the pas
     expect($printR)->not->toContain('my-client-secret');
     expect($printR)->not->toContain('testpass');
     expect($printR)->toContain('***');
+    expect($printR)->toContain('testuser');
+
+    $dump = print_r(new OAuth2PasswordAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'super-secret-client-secret',
+        'https://auth.example.com/token',
+        'testuser',
+        'super-secret-password',
+        []
+    ), true);
+
+    expect($dump)->not->toContain('super-secret-client-secret');
+    expect($dump)->not->toContain('super-secret-password');
+    expect($dump)->toContain('***');
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -526,7 +541,7 @@ test('without a refresh url the refresh grant also goes to token url', function 
     expect($client->capturedRequests[1]['body'] ?? '')->toContain('grant_type=refresh_token');
 });
 
-test('the password scheme wrapper sends the spec scopes and urls', function (): void {
+test('a password scheme wrapper keeps its username password and token url', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
         'access_token' => 'pw-token',
@@ -542,8 +557,28 @@ test('the password scheme wrapper sends the spec scopes and urls', function (): 
     expect($client->capturedRequests)->toHaveCount(1);
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/token');
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('grant_type=password');
+    expect($client->capturedRequests[0]['body'] ?? '')->toContain('username=testuser');
+    expect($client->capturedRequests[0]['body'] ?? '')->toContain('password=testpass');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('scope=' . str_replace('%20', '+', rawurlencode(implode(' ', ['read']))));
+});
+
+test('the password scheme wrapper sends the spec scopes and urls', function (): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
+        'access_token' => 'pw-token',
+        'expires_in' => 3600,
+    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $authenticator = new LegacyAuthPasswordAuthenticator('https://api.example.com', 'my-client-id', 'my-client-secret', 'testuser', 'testpass');
+    $authenticator->setApiClient($client);
+
+    $authenticator->getAuthHeaders();
+
+    expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/token');
+    parse_str($client->capturedRequests[0]['body'] ?? '', $form);
+    expect($form['scope'] ?? null)->toBe(implode(' ', ['read']));
 });
 test('the password wrapper sends the first grant to the token URL and refreshes at its URL', function (): void {
     $client = new MockTokenApiClient();
@@ -710,7 +745,7 @@ test('the password authenticator sends its token parameters, hands its token to 
     expect($revocation['headers']['Authorization'] ?? null)->toBeNull();
 });
 
-test('a scheme authenticator keeps the credentials and urls the spec declares', function (): void {
+test('a password scheme authenticator keeps its credentials and the urls the spec declares', function (): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode(['access_token' => 'pw-token', 'expires_in' => 3600]), new ResponseHeaders(['Content-Type' => 'application/json'])));

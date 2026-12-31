@@ -1047,10 +1047,9 @@ public class BaseApi: @unchecked Sendable {
          * everything below sees the real ones (D1124). */
         let challenged = Challenged(configuredAuth)
         let effectiveAuth = challenged.map { currentCredentials($0.configured) } ?? configuredAuth
-        if let auth = effectiveAuth {
-            for (k, v) in auth.queryParams() {
-                queryParams[k] = v
-            }
+        let authQuery = effectiveAuth?.queryParams() ?? [:]
+        for (k, v) in authQuery {
+            queryParams[k] = v
         }
 
         /* An object-valued parameter that holds a nested field cannot be sent. */
@@ -1076,6 +1075,9 @@ public class BaseApi: @unchecked Sendable {
         requestURL = withDefaultQuery(requestURL, rawQuery: params.rawQuery)
         /* The per-call raw query goes after everything the SDK encoded, as written. */
         requestURL = Self.appendRawQuery(requestURL, params.rawQuery)
+        let refreshURL = authQuery.isEmpty ? nil : effectiveAuth.map {
+            Self.refreshingURL($0, sent: authQuery, queryParams: queryParams, url: requestURL, queryString: queryString)
+        }
 
         /* Select headers */
         let isMultipart = params.contentType.lowercased().hasPrefix("multipart/")
@@ -1140,6 +1142,7 @@ public class BaseApi: @unchecked Sendable {
         TraceContextUtil.injectTraceContext(headers: &headers)
         addIdempotencyKey(method: params.method, to: &headers, omitting: omitted)
         var controls = RequestControls(omitHeaders: omitted)
+        controls.refreshURL = refreshURL
         let attemptHeader = addAttemptNumber(to: &headers, omitting: omitted)
         let unhooked = headers
         try run.begin(info: callInfo(params, url: requestURL), headers: &headers)
@@ -1206,6 +1209,24 @@ public class BaseApi: @unchecked Sendable {
             refresh: refresh, effectiveAuth: ownAuthorization ? nil : effectiveAuth,
             sentHeaders: sentHeaders, controls: controls, challenged: ownAuthorization ? nil : challenged,
             credentialHeaders: credentialHeaders, keptHeaders: perCallNames + hooked)
+    }
+
+    /// The URL of a retry of `url`: the authenticator is asked for its query parameters again, and each one
+    /// takes the place of the one that was `sent`.
+    private static func refreshingURL(
+        _ auth: Authenticator, sent: [String: String], queryParams: OrderedParams<Any?>, url: String, queryString: String
+    ) -> @Sendable () -> String {
+        let entries = queryParams.map { (name: $0.0, text: buildQueryString([$0.0: $0.1])) }
+        let start = url.range(of: queryString, range: (url.firstIndex(of: "?") ?? url.startIndex)..<url.endIndex)
+        let before = start.map { String(url[..<$0.lowerBound]) } ?? url
+        let after = start.map { String(url[$0.upperBound...]) } ?? ""
+        return {
+            let fresh = auth.queryParams()
+            let query = entries.map { entry in
+                sent[entry.name] == nil ? entry.text : fresh[entry.name].map { buildQueryString([entry.name: $0]) } ?? ""
+            }
+            return before + query.filter { !$0.isEmpty }.joined(separator: "&") + after
+        }
     }
 
     /// The request that the call described by `params` would send first, without
@@ -1838,6 +1859,9 @@ public class BaseApi: @unchecked Sendable {
                         parts.append("\(key)=\(encodeValue(try ObjectSerializer.serialize(rawValue)))")
                         continue
                     }
+                    if let failure = ValueSerializer.nonFiniteNumber(rawValue) {
+                        throw failure
+                    }
                     let elements: [Any] = (rawValue as? [Any]) ?? [rawValue]
                     if !elements.allSatisfy({ isFormScalar($0) }) {
                         for element in elements {
@@ -2040,6 +2064,9 @@ public class BaseApi: @unchecked Sendable {
                width, date-time, duration, uuid, enum) is a plain text part with no part
                Content-Type, its body the canonical stringify form; only models
                and maps become application/json parts. */
+            if let failure = ValueSerializer.nonFiniteNumber(value) {
+                throw failure
+            }
             let text = ObjectSerializer.stringify(value)
             body.append(Data("--\(boundary)\r\nContent-Disposition: \(dispositionName)\(partHeaders(nil))\r\n\r\n\(text)\r\n".utf8))
         } else {
@@ -2080,7 +2107,7 @@ public class BaseApi: @unchecked Sendable {
         for header in headers {
             lines += "\r\n\(header.name): \(header.value)"
         }
-        body.append(Data("--\(boundary)\r\n\(dispositionName)\(lines)\r\n\r\n".utf8))
+        body.append(Data("--\(boundary)\r\nContent-Disposition: \(dispositionName)\(lines)\r\n\r\n".utf8))
         if !nested.prefix.isEmpty || nested.item != nil {
             guard let items = value as? [Any] else {
                 throw ConfigurationException.invalidArgument("a nested positional encoding needs a list value")

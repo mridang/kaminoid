@@ -228,7 +228,7 @@ async fn the_password_scheme_wrapper_sends_the_spec_scopes_and_urls() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_password_scheme_wrapper_keeps_its_username_password_and_token_url() {
+async fn a_password_scheme_authenticator_keeps_its_credentials_and_the_urls_the_spec_declares() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
 
@@ -244,9 +244,20 @@ async fn a_password_scheme_wrapper_keeps_its_username_password_and_token_url() {
         .expect("http aware")
         .set_api_client(client.clone());
 
+    assert_eq!("https://api.example.com", auth.host());
     auth.auth_headers().await;
 
     let body = client.last_body().expect("should have body");
+    assert!(
+        body.split('&').any(|pair| pair == "client_id=id"),
+        "token request body: {}",
+        body
+    );
+    assert!(
+        body.split('&').any(|pair| pair == "client_secret=secret"),
+        "token request body: {}",
+        body
+    );
     assert!(
         body.split('&').any(|pair| pair == "username=user"),
         "token request body: {}",
@@ -261,6 +272,44 @@ async fn a_password_scheme_wrapper_keeps_its_username_password_and_token_url() {
         vec!["https://auth.example.com/oauth/token".to_string()],
         client.urls()
     );
+}
+
+/// The type of the constructor asks for each value, so a missing one can only be an empty token URL
+/// or a credential that neither the caller nor the environment gives.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_password_authenticator_refuses_a_missing_token_url_username_or_password() {
+    let mut auth = OAuth2PasswordAuthenticator::new(
+        "https://api.example.com",
+        "my_client_id",
+        "my_client_secret",
+        "",
+        "testuser",
+        "testpass",
+        Vec::new(),
+        "",
+    );
+    auth.set_api_client(Arc::new(petstore::DefaultApiClient::new(None)));
+    auth.try_auth_headers()
+        .await
+        .expect_err("an empty token URL is refused");
+
+    for (username, password, missing) in [
+        (None, Some("testpass"), "USERNAME"),
+        (Some("testuser"), None, "PASSWORD"),
+    ] {
+        let refused = LegacyAuthPasswordAuthenticator::new(
+            "https://api.example.com",
+            Some("my_client_id"),
+            Some("my_client_secret"),
+            username,
+            password,
+        );
+        let message = refused
+            .map(|_| ())
+            .expect_err("a missing credential is refused")
+            .to_string();
+        assert!(message.contains(missing), "{message}");
+    }
 }
 
 /// With no refresh URL the refresh grant also goes to the token URL.
@@ -338,6 +387,34 @@ async fn the_first_grant_goes_to_token_url_and_the_refresh_grant_to_refresh_url(
             refresh_url
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_password_scheme_wrapper_keeps_its_username_password_and_token_url() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok-pwd","expires_in":3600}"#, 200);
+    let mut auth = LegacyAuthPasswordAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client-id"),
+        Some("explicit-client-secret"),
+        Some("explicit-username"),
+        Some("explicit-password"),
+    )
+    .expect("every credential is given");
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
+
+    auth.auth_headers().await;
+
+    let body = client.last_body().expect("the token request has a body");
+    let fields: Vec<&str> = body.split('&').collect();
+    assert!(fields.contains(&"username=explicit-username"), "{body}");
+    assert!(fields.contains(&"password=explicit-password"), "{body}");
+    assert_eq!(
+        vec!["https://auth.example.com/oauth/token".to_string()],
+        client.urls()
+    );
 }
 
 /// The scheme wrapper sends the first grant and the refresh grant to the URLs
@@ -754,4 +831,29 @@ async fn the_password_authenticator_sends_its_token_parameters_hands_its_token_t
         .last_headers()
         .expect("the revocation must send headers");
     assert_eq!(None, headers.get("Authorization").cloned());
+}
+
+#[test]
+fn the_credentials_of_an_authenticator_cannot_be_reassigned() {
+    let source = include_str!("../src/auth/oauth/oauth2_password_authenticator.rs");
+    for name in [
+        "client_secret",
+        "client_id",
+        "token_url",
+        "username",
+        "password",
+    ] {
+        assert!(
+            source.contains(&format!("\n    {name}: ")),
+            "{name} must be a private field"
+        );
+        assert!(
+            !source.contains(&format!("pub {name}: ")),
+            "{name} must be a private field"
+        );
+        assert!(
+            !source.contains(&format!("fn set_{name}")),
+            "{name} must have no setter"
+        );
+    }
 }

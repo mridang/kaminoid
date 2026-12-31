@@ -117,7 +117,7 @@ async fn place_order_without_an_argument_sends_no_body() {
 }
 
 #[tokio::test]
-async fn a_null_optional_argument_alongside_an_order_still_sends_the_order_as_a_json_body() {
+async fn a_call_with_an_order_sends_the_order_as_a_json_body() {
     let client = Arc::new(RecordingApiClient::new());
     let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
@@ -196,6 +196,17 @@ async fn getting_the_inventory_returns_the_counts_by_status() {
     let api = new_store_api_for_integration();
     let result = api.get_inventory(None).await;
     assert!(result.is_ok(), "GetInventory failed: {:?}", result.err());
+}
+
+#[tokio::test]
+async fn a_map_operation_that_receives_a_bare_json_null_body_raises_an_api_error() {
+    let api = new_store_api_for_mock(200, "application/json", "null");
+
+    let err = api.get_inventory(None).await.unwrap_err();
+    let api_err = err
+        .downcast_ref::<{{packageName}}::ApiException>()
+        .unwrap_or_else(|| panic!("null-body error must be the typed ApiException, got: {}", err));
+    assert_eq!(200, api_err.status_code());
 }
 
 #[tokio::test]
@@ -702,7 +713,7 @@ async fn a_time_query_parameter_keeps_its_fractional_seconds_when_non_zero() {
 }
 
 #[tokio::test]
-async fn a_time_of_day_in_a_query_keeps_non_zero_milliseconds_and_drops_finer_precision() {
+async fn a_query_time_of_day_keeps_non_zero_milliseconds_and_drops_finer_precision() {
     let client = Arc::new(RecordingApiClient::new());
     let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
@@ -712,6 +723,15 @@ async fn a_time_of_day_in_a_query_keeps_non_zero_milliseconds_and_drops_finer_pr
     let url = client.url.lock().unwrap().clone();
     assert!(url.contains("at=10%3A30%3A00.123"), "expected milliseconds only, got: {}", url);
     assert!(!url.contains("123456"), "finer precision must be dropped, got: {}", url);
+
+    let almost = chrono::NaiveTime::from_hms_micro_opt(10, 20, 30, 999_999).expect("a valid time");
+    let _ = api.search_store(Some(&SearchStoreOptions::new().at(almost))).await;
+    let url = client.url.lock().unwrap().clone();
+    assert!(
+        url.contains("at=10%3A20%3A30.999&") || url.ends_with("at=10%3A20%3A30.999"),
+        "milliseconds are cut and never rounded, got: {}",
+        url
+    );
 
     let whole = chrono::NaiveTime::from_hms_opt(10, 30, 0).expect("a valid time");
     let _ = api.search_store(Some(&SearchStoreOptions::new().at(whole))).await;
@@ -790,7 +810,7 @@ async fn an_operation_accepts_per_call_request_options_alongside_its_other_argum
 
 /* a call without per-call options leaves the client's timeout and retry limit in force. */
 #[tokio::test]
-async fn a_call_made_without_per_call_options_keeps_the_client_timeout_retry_limit_and_headers() {
+async fn a_call_without_per_call_options_keeps_the_client_timeout_retry_limit_and_headers() {
     let transport = TransportOptions::builder()
         .timeout(Some(4_000))
         .max_retries(0)
@@ -805,6 +825,21 @@ async fn a_call_made_without_per_call_options_keeps_the_client_timeout_retry_lim
 
     assert_eq!(ApiClient::request_timeout(client.as_ref()), Some(std::time::Duration::from_millis(4_000)));
     assert_eq!(ApiClient::max_retries(client.as_ref()), 0);
+}
+
+#[test]
+fn a_per_call_options_object_carries_the_call_settings_and_no_authenticator() {
+    let options = GetInventoryOptions::new()
+        .timeout(std::time::Duration::from_millis(2500))
+        .header("X-Tenant", "a")
+        .max_retries(0);
+
+    assert_eq!(Some(std::time::Duration::from_millis(2500)), options.timeout);
+    assert_eq!(HashMap::from([("X-Tenant".to_string(), "a".to_string())]), options.headers);
+    assert_eq!(Some(0), options.max_retries);
+    let source = include_str!("../src/api/options/get_inventory_options.rs");
+    let mut members = source.lines().filter(|line| line.trim_start().starts_with("pub "));
+    assert!(members.all(|line| !line.to_lowercase().contains("auth")), "no option names an authenticator");
 }
 
 /* a zero per-call timeout is refused before any request is sent. */
@@ -839,7 +874,7 @@ async fn a_body_is_sent_with_exactly_the_content_type_the_caller_declared_with_n
 
 /* an optional query parameter left unset produces no query entry at all. */
 #[tokio::test]
-async fn a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry_at_all() {
+async fn an_unset_or_empty_array_query_parameter_produces_no_query_entry() {
     let client = Arc::new(RecordingApiClient::new());
     let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
@@ -865,6 +900,27 @@ async fn a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry
         .await;
     let url = client.url.lock().unwrap().clone();
     assert!(url.ends_with("?starting_after="), "an explicit empty string is sent: {}", url);
+
+    let _ = pets.find_pets_by_status(Some(&FindPetsByStatusOptions::new())).await;
+    assert_eq!("http://localhost/pet/findByStatus", *client.url.lock().unwrap());
+}
+
+/* a query array with unique items is sent as one key value pair per item. */
+#[tokio::test]
+async fn a_query_array_with_unique_items_is_sent_as_one_key_value_pair_per_item() {
+    let client = Arc::new(RecordingApiClient::new());
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+    let api = StoreApi::new(client.clone(), config, None);
+
+    let _ = api
+        .search_store(Some(&SearchStoreOptions::new().labels(vec!["red".to_string(), "blue".to_string()])))
+        .await;
+
+    let url = client.url.lock().unwrap().clone();
+    let query = url.split_once('?').map(|(_, q)| q.to_string()).unwrap_or_default();
+    let mut pairs: Vec<&str> = query.split('&').collect();
+    pairs.sort();
+    assert_eq!(vec!["labels=blue", "labels=red"], pairs, "got: {}", url);
 }
 
 /* a content-typed parameter is JSON-encoded once, then percent-encoded once for its location. */

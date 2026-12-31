@@ -52,6 +52,10 @@ class DefaultApiClient extends AbstractApiClient
      */
     private const float STREAM_SELECT_SECONDS = 0.001;
 
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    /** The connections kept to one host, so that streamed responses that are open together do not wait for each other. */
+    private const int MAX_HOST_CONNECTIONS = 10;
+
     /** The wait between two looks at a silent body, through the client's sleeper (the watchdog tick). */
     private const float STREAM_POLL_SECONDS = 0.05;
 
@@ -247,7 +251,7 @@ class DefaultApiClient extends AbstractApiClient
             $options['http_version'] = '1.1';
         }
 
-        return HttpClient::create($options);
+        return HttpClient::create($options, self::MAX_HOST_CONNECTIONS);
     }
 
     /**

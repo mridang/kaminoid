@@ -215,9 +215,7 @@ public class ComposedSchemaTest
         Assert.Equal(text, choice.AsTextChoice()!.Text);
     }
 
-    [Theory(
-        DisplayName = "a base64 string or an empty array is refused by a union with no byte variant"
-    )]
+    [Theory(DisplayName = "a union without a byte variant refuses base64 text and an empty array")]
     [InlineData("\"YWJj\"")]
     [InlineData("[]")]
     public void ABase64StringOrAnEmptyArrayIsRefusedByAUnionWithNoByteVariant(string json)
@@ -266,6 +264,11 @@ public class ComposedSchemaTest
 
         Assert.IsType<DryFood>(food);
         Assert.Same(dry, food.Match<PetFood>(held => held, held => held));
+        var level = ReadingLevel.FromLong(5L);
+        Assert.True(level.IsLong());
+        Assert.Equal(5L, level.AsLong());
+        Assert.Null(level.AsString());
+        Assert.Equal(new ReadingLevel(5L), level);
     }
 
     [Fact(
@@ -281,6 +284,12 @@ public class ComposedSchemaTest
         var medication = new Medication("Amoxicillin");
         Assert.Same(medication, new PetTreatment(medication).ActualInstance);
         Assert.Null(typeof(PetTreatment).GetProperty("ActualInstance")!.SetMethod);
+
+        var reservation = new Reservation(31L, 4);
+        var union = ReserveStockResponse.FromReservation(reservation);
+        Assert.Same(reservation, union.ActualInstance);
+        Assert.True(union.IsReservation());
+        Assert.Null(typeof(ReserveStockResponse).GetProperty("ActualInstance")!.SetMethod);
     }
 
     [Fact(
@@ -297,7 +306,7 @@ public class ComposedSchemaTest
     }
 
     [Fact(
-        DisplayName = "a one Of wrappers typed accessor returns the held variant and nothing for the other"
+        DisplayName = "a one of wrappers typed accessor returns the held variant and nothing for the other"
     )]
     public void AOneOfWrappersTypedAccessorReturnsTheHeldVariantAndNothingForTheOther()
     {
@@ -305,6 +314,14 @@ public class ComposedSchemaTest
 
         Assert.NotNull(food as DryFood);
         Assert.Null(food as WetFood);
+
+        var medication = new Medication { DrugName = "Amoxicillin", Dosage = "500mg" };
+        var union = new PetTreatment(medication);
+
+        Assert.True(union.IsMedication());
+        Assert.False(union.IsSurgery());
+        Assert.Same(medication, union.AsMedication());
+        Assert.Null(union.AsSurgery());
     }
 
     [Theory(
@@ -554,7 +571,7 @@ public class ComposedSchemaTest
     }
 
     [Fact(DisplayName = "an anyOf payload that matches no variant is refused")]
-    public void AnAnyofPayloadThatMatchesNoVariantIsRefused()
+    public void AnAnyOfPayloadThatMatchesNoVariantIsRefused()
     {
         // oneof-nondiscriminator-no-match-silent: a payload matching neither
         // Medication nor Surgery must surface as a deserialize error rather
@@ -562,6 +579,10 @@ public class ComposedSchemaTest
         // no-match canonical (Java/Dart/Node/Go/Rust/...).
         var json = "{\"unrelatedKey\":\"value\",\"anotherUnknown\":123}";
         Assert.Throws<SerializationException>(() => _serializer.Deserialize<PetTreatment>(json));
+        var none = new PetTreatment(Array.Empty<object>());
+        Assert.Null(none.ActualInstance);
+        Assert.False(none.IsMedication());
+        Assert.Null(none.AsSurgery());
     }
 
     [Fact(DisplayName = "a factory wraps its variant and only its is accessor answers true")]
@@ -583,21 +604,6 @@ public class ComposedSchemaTest
     public void BuildingAUnionWrapperFromAValueNeverValidatesItOrThrowsEvenForNull()
     {
         Assert.Null(Record.Exception(() => SetPetAvatarThumbnailRequest.FromByte(null!)));
-    }
-
-    [Fact(
-        DisplayName = "a union wrappers typed accessor returns the variant it holds and nothing for the others"
-    )]
-    public void AUnionWrappersTypedAccessorReturnsTheVariantItHoldsAndNothingForTheOthers()
-    {
-        var medication = new Medication { DrugName = "Amoxicillin", Dosage = "500mg" };
-
-        var union = new PetTreatment(medication);
-
-        Assert.True(union.IsMedication());
-        Assert.False(union.IsSurgery());
-        Assert.Same(medication, union.AsMedication());
-        Assert.Null(union.AsSurgery());
     }
 
     [Fact(
@@ -627,9 +633,9 @@ public class ComposedSchemaTest
     }
 
     [Fact(
-        DisplayName = "a union wrapper serializes to the bare variant payload and reading it back restores the value"
+        DisplayName = "a union wrapper serializes to its bare variant payload and reads back the value"
     )]
-    public void AUnionWrapperSerializesToTheBareVariantPayloadAndReadingItBackRestoresTheValue()
+    public void AUnionWrapperSerializesToItsBareVariantPayloadAndReadsBackTheValue()
     {
         var json = _serializer.Serialize(
             new PetTreatment(new Medication { DrugName = "Amoxicillin", Dosage = "500mg" })
@@ -934,10 +940,8 @@ public class ComposedSchemaTest
         Assert.Contains("\"vesselType\":\"boat\"", serialized, StringComparison.Ordinal);
     }
 
-    [Fact(
-        DisplayName = "a payload that breaks a variants schema is not accepted as that variant and fails"
-    )]
-    public void APayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails()
+    [Fact(DisplayName = "a payload breaking a variant schema is refused as that variant")]
+    public void APayloadBreakingAVariantSchemaIsRefusedAsThatVariant()
     {
         foreach (
             string json in new[]
@@ -991,9 +995,9 @@ public class ComposedSchemaTest
     }
 
     [Fact(
-        DisplayName = "each union variant has a typed constructor or factory and a typed accessor that identify it"
+        DisplayName = "each variant of a union has a typed constructor or factory and a typed accessor that identify the variant"
     )]
-    public void EachUnionVariantHasATypedConstructorOrFactoryAndATypedAccessorThatIdentifyIt()
+    public void EachVariantOfAUnionHasATypedConstructorOrFactoryAndATypedAccessorThatIdentifyTheVariant()
     {
         var medication = new Medication { DrugName = "Amoxicillin", Dosage = "500mg" };
         var wrapped = new PetTreatment(medication);
@@ -1003,26 +1007,13 @@ public class ComposedSchemaTest
         Assert.Same(medication, wrapped.AsMedication());
     }
 
-    [Fact(
-        DisplayName = "the accessor of a value type variant that is not held is null rather than zero"
-    )]
-    public void TheAccessorOfAValueTypeVariantThatIsNotHeldIsNullRatherThanZero()
+    [Fact(DisplayName = "the accessor of a value type variant not held is empty rather than zero")]
+    public void TheAccessorOfAValueTypeVariantNotHeldIsEmptyRatherThanZero()
     {
         var level = new ReadingLevel("high");
 
         Assert.Equal("high", level.AsString());
         Assert.Null(level.AsLong());
-    }
-
-    [Fact(DisplayName = "an anyOf value is built from a variant by its typed factory")]
-    public void AnAnyOfValueIsBuiltFromAVariantByItsTypedFactory()
-    {
-        var level = ReadingLevel.FromLong(5L);
-
-        Assert.True(level.IsLong());
-        Assert.Equal(5L, level.AsLong());
-        Assert.Null(level.AsString());
-        Assert.Equal(new ReadingLevel(5L), level);
     }
 
     [Fact(DisplayName = "a typed union factory accepts its own variant and refuses another type")]
@@ -1050,9 +1041,26 @@ public class ComposedSchemaTest
     }
 
     [Fact(
-        DisplayName = "a union that holds no instance is refused when it is serialized with an error naming the union"
+        DisplayName = "an anyOf value that holds two matching variants equals one built from a single variant with the same json"
     )]
-    public void AUnionThatHoldsNoInstanceIsRefusedWhenItIsSerializedWithAnErrorNamingTheUnion()
+    public void AnAnyOfValueThatHoldsTwoMatchingVariantsEqualsOneBuiltFromASingleVariantWithTheSameJson()
+    {
+        var surgery = new Surgery { ProcedureName = "P", Notes = "n" };
+        var twice = new PetTreatment(new List<object> { surgery, surgery });
+        var once = PetTreatment.FromSurgery(surgery);
+
+        Assert.Equal(once, twice);
+        Assert.Equal(once.GetHashCode(), twice.GetHashCode());
+        Assert.NotEqual(
+            PetTreatment.FromSurgery(new Surgery { ProcedureName = "Q", Notes = "n" }),
+            twice
+        );
+    }
+
+    [Fact(
+        DisplayName = "a union with no instance is refused when serialized with an error naming it"
+    )]
+    public void AUnionWithNoInstanceIsRefusedWhenSerializedWithAnErrorNamingIt()
     {
         var notAVariant = Assert.Throws<SerializationException>(() =>
             _serializer.Serialize(new PetTreatment("kibble"))
@@ -1073,8 +1081,8 @@ public class ComposedSchemaTest
         );
     }
 
-    [Fact(DisplayName = "a union prints the value it holds rather than its type name")]
-    public void AUnionPrintsTheValueItHoldsRatherThanItsTypeName()
+    [Fact(DisplayName = "a union prints the value it holds")]
+    public void AUnionPrintsTheValueItHolds()
     {
         Assert.Equal(
             "ReadingLevel(MatchedInstances=[high])",
@@ -1125,9 +1133,9 @@ public class ComposedSchemaTest
     }
 
     [Fact(
-        DisplayName = "a missing discriminator and an unknown discriminator value are each refused with one message naming the model"
+        DisplayName = "a missing or unknown discriminator value is refused with an error naming the model"
     )]
-    public void AMissingDiscriminatorAndAnUnknownDiscriminatorValueAreEachRefusedWithOneMessageNamingTheModel()
+    public void AMissingOrUnknownDiscriminatorValueIsRefusedWithAnErrorNamingTheModel()
     {
         var missing = Assert.Throws<SerializationException>(() =>
             _serializer.Deserialize<PetFood>("{\"weightKg\":2.5}")
@@ -1139,15 +1147,5 @@ public class ComposedSchemaTest
         Assert.Contains("PetFood", missing.InnerException!.Message, StringComparison.Ordinal);
         Assert.Contains("PetFood", unknown.InnerException!.Message, StringComparison.Ordinal);
         Assert.NotEqual(missing.InnerException!.Message, unknown.InnerException!.Message);
-    }
-
-    [Fact(DisplayName = "a payload matching no variant is reported as no match without raising")]
-    public void APayloadMatchingNoVariantIsReportedAsNoMatchWithoutRaising()
-    {
-        var none = new PetTreatment(Array.Empty<object>());
-
-        Assert.Null(none.ActualInstance);
-        Assert.False(none.IsMedication());
-        Assert.Null(none.AsSurgery());
     }
 }

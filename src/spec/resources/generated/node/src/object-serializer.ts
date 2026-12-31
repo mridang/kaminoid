@@ -1262,6 +1262,16 @@ function decodePlainVariant(json: unknown, schemaName: string): unknown {
   if (name === "Decimal") {
     return decodeDecimalVariant(json);
   }
+  if (name === "Uint8Array") {
+    /* A byte value is base64 text on the wire. */
+    try {
+      return typeof json === "string"
+        ? ObjectSerializer.decodeBase64(json)
+        : NO_VARIANT_MATCH;
+    } catch {
+      return NO_VARIANT_MATCH;
+    }
+  }
   const array = /^Array<(.+)>$/.exec(name);
   if (array) {
     if (!Array.isArray(json)) {

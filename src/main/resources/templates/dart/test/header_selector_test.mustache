@@ -25,7 +25,7 @@ void main() {
       expect(hs.isJsonMime('APPLICATION/vnd.api+JSON; version=1'), isTrue);
     });
 
-    test('returns true for APPLICATION JSON in any case', () {
+    test('application json in any letter case is recognised as a json media type', () {
       final hs = HeaderSelector();
 
       expect(hs.isJsonMime('APPLICATION/JSON'), isTrue);

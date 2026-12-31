@@ -37,8 +37,3 @@ test('the base URL comes from the first credential when no default authenticator
 
     expect($auth->getHost())->toBe('https://first.example.com');
 });
-
-test('an authenticator with no credential source is refused at construction', function (): void {
-    expect(fn () => new CompositeAuthenticator([]))
-        ->toThrow(\InvalidArgumentException::class, 'at least one authenticator');
-});

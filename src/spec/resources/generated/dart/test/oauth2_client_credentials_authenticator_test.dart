@@ -294,22 +294,6 @@ void main() {
     );
 
     test(
-      'an expires in value is honoured only as a decimal number otherwise the token is stale',
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":"soon"}');
-        client.enqueue('{"access_token":"tok2","expires_in":3600}');
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-        await auth.authHeadersAsync();
-
-        expect(client.bodies, hasLength(2));
-      },
-    );
-
-    test(
       'a new client credentials grant without expires in clears the expiry of the previous token',
       () async {
         final client = _FakeApiClient();
@@ -451,26 +435,95 @@ void main() {
       },
     );
 
-    test('scheme wrapper sends the spec scopes to the spec token url', () async {
-      final client = _FakeApiClient();
-      client.enqueue('{"access_token":"tok1","expires_in":3600}');
-      final auth = MachineAuthClientCredentialsAuthenticator(
-        host: 'https://api.example.com',
-        clientId: 'cid',
-        clientSecret: 'sec',
-      );
-      auth.setApiClient(client);
+    test(
+      'a client credentials wrapper reads both credentials from its own environment variables',
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"tok1","expires_in":3600}');
+        final auth = MachineAuthClientCredentialsAuthenticator(
+          host: 'https://api.example.com',
+          environment: const {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'env-id',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
+                'env-client-secret',
+          },
+        );
+        auth.setApiClient(client);
 
-      await auth.authHeadersAsync();
+        await auth.authHeadersAsync();
 
-      expect(client.urls, equals(['https://auth.example.com/oauth/token']));
-      expect(
-        client.lastBody,
-        equals(
-          'grant_type=client_credentials&client_id=cid&client_secret=sec&scope=pets%3Aread+pets%3Awrite',
-        ),
-      );
-    });
+        expect(client.lastBody, contains('client_id=env-id'));
+        expect(client.lastBody, contains('client_secret=env-client-secret'));
+      },
+    );
+
+    test(
+      'an oauth2 credential read from the environment with a line break is refused',
+      () {
+        expect(
+          () => MachineAuthClientCredentialsAuthenticator(
+            host: 'https://api.example.com',
+            environment: const {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID':
+                  'bad\r\nvalue',
+              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
+                  'env-client-secret',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              equals(
+                "The credential 'clientId' must not contain CR, LF or NUL",
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'an oauth2 credential read from the environment without a line break is accepted',
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"tok1","expires_in":3600}');
+        final auth = MachineAuthClientCredentialsAuthenticator(
+          host: 'https://api.example.com',
+          environment: const {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'from-env',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
+                'env-client-secret',
+          },
+        );
+        auth.setApiClient(client);
+
+        await auth.authHeadersAsync();
+
+        expect(client.lastBody, contains('client_id=from-env'));
+      },
+    );
+
+    test(
+      'a client credentials authenticator refuses a missing client id or secret',
+      () {
+        for (final environment in const <Map<String, String>>[
+          {},
+          {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
+                'client',
+          },
+        ]) {
+          expect(
+            () => AdoptionClientAuthClientCredentialsAuthenticator(
+              host: 'https://api.example.com',
+              environment: environment,
+            ),
+            throwsArgumentError,
+          );
+        }
+      },
+    );
   });
 
   group('OAuth2ClientCredentialsAuthenticator token parameters and revocation', () {

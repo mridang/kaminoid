@@ -87,14 +87,6 @@ import Testing
     }
   }
 
-  @Test("a payload that breaks a variants schema is not accepted as that variant and fails")
-  func testAPayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails() {
-    #expect(throws: SerializationException.self) {
-      _ = try ObjectSerializer.deserialize(
-        "{\"procedureName\":\"Spay\",\"durationMinutes\":\"forty-five\"}", as: PetTreatment.self)
-    }
-  }
-
   @Test("a union wrapper written to JSON and read back holds the same variant")
   func testAUnionWrapperWrittenToJSONAndReadBackHoldsTheSameVariant() throws {
     let original = PetFood(WetFood(volumeMl: 400))
@@ -118,9 +110,9 @@ import Testing
   }
 
   @Test(
-    "a base64 string or an empty array is refused by a union with no byte variant",
+    "a union without a byte variant refuses base64 text and an empty array",
     arguments: ["\"YWJj\"", "[]"])
-  func testABase64StringOrAnEmptyArrayIsRefusedByAUnionWithNoByteVariant(json: String) {
+  func testAUnionWithoutAByteVariantRefusesBase64TextAndAnEmptyArray(json: String) {
     #expect(throws: (any Error).self) {
       try JSONDecoder().decode(SlotChoice.self, from: Data(json.utf8))
     }
@@ -268,7 +260,7 @@ import Testing
   }
 
   /* A oneOf wrapper's typed accessor returns the variant it holds and nothing for the other one. */
-  @Test("a one Of wrappers typed accessor returns the held variant and nothing for the other")
+  @Test("a one of wrappers typed accessor returns the held variant and nothing for the other")
   func testAOneOfWrappersTypedAccessorReturnsTheHeldVariantAndNothingForTheOther() {
     let dry = PetFood.fromDryFood(DryFood(weightKg: 2.5))
     #expect(dry.asDryFood?.weightKg == 2.5)
@@ -277,6 +269,29 @@ import Testing
     let wet = PetFood.fromWetFood(WetFood(volumeMl: 400))
     #expect(wet.asWetFood?.volumeMl == 400)
     #expect(wet.asDryFood == nil)
+
+    let held = PetFood(WetFood(volumeMl: 400))
+    #expect(held.asWetFood == WetFood(volumeMl: 400))
+    #expect(!held.isDryFood)
+
+    let scalar = SetPetAvatarThumbnailRequest.fromData(Data([0xFF]))
+    #expect(scalar.isData)
+    #expect(!scalar.isDataList)
+    #expect(scalar.asData == Data([0xFF]))
+    #expect(scalar.asDataList == nil)
+
+    let list = SetPetAvatarThumbnailRequest.fromDataList([Data([0x01])])
+    #expect(list.isDataList)
+    #expect(!list.isData)
+    #expect(list.asDataList?.count == 1)
+  }
+
+  @Test("the accessor of a value type variant not held is empty rather than zero")
+  func testTheAccessorOfAValueTypeVariantNotHeldIsEmptyRatherThanZero() {
+    let level = ReadingLevel.fromString("high")
+
+    #expect(level.asString == "high")
+    #expect(level.asInt64 == nil)
   }
 
   /* An unknown, missing or empty discriminator is refused by the SDK serializer as a SerializationException. */
@@ -308,6 +323,16 @@ import Testing
     #expect(try ObjectSerializer.serialize(wet) == "{\"foodType\":\"wet\",\"volumeMl\":400}")
   }
 
+  /* Another type does not compile, so the type that the factory takes is the check. */
+  @Test("a typed union factory accepts its own variant and refuses another type")
+  func testATypedUnionFactoryAcceptsItsOwnVariantAndRefusesAnotherType() {
+    func taken<Variant>(by factory: (Variant) -> PetFood) -> Any.Type { return Variant.self }
+    let dry = DryFood(weightKg: 2.5)
+    #expect(PetFood.fromDryFood(dry).asDryFood == dry)
+    #expect(taken(by: PetFood.fromWetFood) == WetFood.self)
+    #expect(taken(by: PetFood.fromWetFood) != DryFood.self)
+  }
+
   @Test("a one Of without a discriminator decodes each JSON shape to the variant that describes it")
   func testAOneOfWithoutADiscriminatorDecodesEachJSONShapeToTheVariantThatDescribesIt() throws {
     let single = try ObjectSerializer.deserialize(#""aGk=""#, as: SetPetAvatarThumbnailRequest.self)
@@ -325,6 +350,13 @@ import Testing
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(
         #"{"unexpected":"shape"}"#, as: SetPetAvatarThumbnailRequest.self)
+    }
+    let candidates: [(Any) throws -> String] = [
+      { _ in throw SerializationException(message: "not a string") },
+      { _ in throw SerializationException(message: "not a number") },
+    ]
+    #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.resolveOneOf(true as Any, candidates: candidates)
     }
   }
 
@@ -535,8 +567,12 @@ import Testing
     #expect(dry != PetFood(DryFood(weightKg: 3.5)))
   }
 
-  @Test("an any Of value that matched two variants equals the value a factory builds from it")
-  func testAnAnyOfValueThatMatchedTwoVariantsEqualsTheValueAFactoryBuildsFromIt() throws {
+  @Test(
+    "an anyOf value decoded from data that matches two variants equals the value a factory builds from it"
+  )
+  func testAnAnyOfValueDecodedFromDataThatMatchesTwoVariantsEqualsTheValueAFactoryBuildsFromIt()
+    throws
+  {
     let json = Data(
       "{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\",\"procedureName\":\"Spay\",\"durationMinutes\":45}"
         .utf8)
@@ -551,9 +587,9 @@ import Testing
   }
 
   @Test(
-    "an anyOf value with two matching variants equals one built from a single variant with the same json"
+    "an anyOf value that holds two matching variants equals one built from a single variant with the same json"
   )
-  func testAnAnyOfValueWithTwoMatchingVariantsEqualsOneBuiltFromASingleVariantWithTheSameJSON()
+  func testAnAnyOfValueThatHoldsTwoMatchingVariantsEqualsOneBuiltFromASingleVariantWithTheSameJSON()
     throws
   {
     let surgery = Surgery(procedureName: "Spay", durationMinutes: 45)
@@ -565,10 +601,8 @@ import Testing
     #expect(twice != other)
   }
 
-  @Test(
-    "a missing discriminator and an unknown discriminator value are each refused with one message naming the model"
-  )
-  func testAMissingDiscriminatorAndAnUnknownOneAreEachRefusedWithOneMessageNamingTheModel() {
+  @Test("a missing or unknown discriminator value is refused with an error naming the model")
+  func testAMissingOrUnknownDiscriminatorValueIsRefusedWithAnErrorNamingTheModel() {
     do {
       _ = try JSONDecoder().decode(PetFood.self, from: Data("{\"weightKg\":2.0}".utf8))
       Issue.record("expected DecodingError for a missing discriminator")
@@ -605,8 +639,8 @@ import Testing
     #expect(request.actualInstance(as: [Data].self) == parts)
   }
 
-  @Test("a union wrapper built with no variant holds no instance so every is accessor is false")
-  func testAUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsAccessorIsFalse() {
+  @Test("a union wrapper built with no variant answers false for every variant check")
+  func testAUnionWrapperBuiltWithNoVariantAnswersFalseForEveryVariantCheck() {
     #expect(PetTreatment([]) == nil)
   }
 
@@ -867,31 +901,10 @@ import Testing
     #expect(food.asDryFood?.weightKg == -1)
   }
 
-  @Test("a union prints the value it holds rather than its type name")
-  func testAUnionPrintsTheValueItHoldsRatherThanItsTypeName() {
+  @Test("a union prints the value it holds")
+  func testAUnionPrintsTheValueItHolds() {
     let text = String(describing: PetFood(DryFood(weightKg: 2.5)))
     #expect(text.contains("2.5"), "the printed union must show the value it holds, got: \(text)")
-  }
-
-  /* A union wrapper's typed accessor returns the variant it holds and nothing for the others. */
-  @Test("a union wrappers typed accessor returns the variant it holds and nothing for the others")
-  func testAUnionWrappersTypedAccessorReturnsTheVariantItHoldsAndNothingForTheOthers() {
-    let wet = WetFood(volumeMl: 400)
-    let food = PetFood(wet)
-    #expect(food.asWetFood == wet)
-    #expect(food.asDryFood == nil)
-    #expect(!food.isDryFood)
-
-    let scalar = SetPetAvatarThumbnailRequest.fromData(Data([0xFF]))
-    #expect(scalar.isData)
-    #expect(!scalar.isDataList)
-    #expect(scalar.asData == Data([0xFF]))
-    #expect(scalar.asDataList == nil)
-
-    let list = SetPetAvatarThumbnailRequest.fromDataList([Data([0x01])])
-    #expect(list.isDataList)
-    #expect(!list.isData)
-    #expect(list.asDataList?.count == 1)
   }
 
   /* A discriminator value already set on a subtype is written as given, not replaced by the default. */
@@ -902,13 +915,19 @@ import Testing
   }
 
   /* A payload that fails its variant's schema, by a missing field or a wrong type, is not accepted as that variant. */
-  @Test(arguments: [
-    "{\"foodType\":\"dry\"}",
-    "{\"foodType\":\"dry\",\"weightKg\":\"heavy\"}",
-  ])
-  func testAPayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails(json: String) {
+  @Test(
+    "a payload breaking a variant schema is refused as that variant",
+    arguments: [
+      "{\"foodType\":\"dry\"}",
+      "{\"foodType\":\"dry\",\"weightKg\":\"heavy\"}",
+    ])
+  func testAPayloadBreakingAVariantSchemaIsRefusedAsThatVariant(json: String) {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: PetFood.self)
+    }
+    #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.deserialize(
+        "{\"procedureName\":\"Spay\",\"durationMinutes\":\"forty-five\"}", as: PetTreatment.self)
     }
   }
 
@@ -937,9 +956,8 @@ import Testing
   }
 
   /* Serializing a union wrapper emits the bare variant payload on the wire with no wrapper envelope, and reading it back restores the same value. */
-  @Test(
-    "a union wrapper serializes to the bare variant payload and reading it back restores the value")
-  func testAUnionWrapperSerializesToTheBareVariantPayloadAndReadingItBackRestoresTheValue() throws {
+  @Test("a union wrapper serializes to its bare variant payload and reads back the value")
+  func testAUnionWrapperSerializesToItsBareVariantPayloadAndReadsBackTheValue() throws {
     let jsonData = Data("{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\"}".utf8)
     let treatment = try JSONDecoder().decode(PetTreatment.self, from: jsonData)
 
@@ -1017,5 +1035,18 @@ import Testing
     let choice = try #require(SlotChoice2([AnyCodable(["0": "x"]), AnyCodable(["1": "y"])]))
 
     #expect(try ObjectSerializer.serialize(choice) == "{\"0\":\"x\",\"1\":\"y\"}")
+  }
+
+  /* A union that holds no variant cannot be built, so there is none to serialize: the initializer answers nil,
+   * and decoding such a value fails with an error that names the union. */
+  @Test("a union with no instance is refused when serialized with an error naming it")
+  func testAUnionWithNoInstanceIsRefusedWhenSerializedWithAnErrorNamingIt() {
+    #expect(PetTreatment(["kibble"]) == nil)
+    #expect(PetTreatment([]) == nil)
+
+    let error = #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.deserialize("\"kibble\"", as: PetTreatment.self)
+    }
+    #expect(error?.errorDescription?.contains("PetTreatment") == true)
   }
 }

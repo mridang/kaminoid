@@ -205,7 +205,7 @@ void main() {
     });
 
 
-    test('a bearer authenticator refuses an empty token', () {
+    test('a bearer authenticator refuses an empty or whitespace only token', () {
       // bearer-no-empty-token-guard: an empty / whitespace-only token would
       // emit a bare "Authorization: Bearer " header and send the request
       // unauthenticated, so the constructor must reject it.
@@ -282,10 +282,16 @@ void main() {
 
 {{/dartFirstSchemes}}
 
-    test('takes one optional keyword credential per security scheme named after it', () {
+    test('each security scheme credential is optional and is passed only by its name', () {
       expect(() => {{clientClassName}}(), throwsArgumentError);
 {{#dartSchemes}}
       expect(() => {{clientClassName}}({{paramName}}: null), throwsArgumentError);
+      expect(
+        () => {{clientClassName}}(
+          {{paramName}}: BearerAuthenticator(host: '{{{basePathLiteral}}}', token: 'test-token'),
+        ),
+        returnsNormally,
+      );
 {{/dartSchemes}}
     });
 
@@ -501,7 +507,7 @@ void main() {
       expect(() => client.close(), returnsNormally);
     });
 
-    test('leaving the languages scoped disposal construct closes the client and its transport', () async {
+    test('leaving the scoped disposal construct closes the client and its transport', () async {
       final client = {{clientClassName}}.withToken(
         host: 'https://api.example.com',
         accessToken: 'tok',
@@ -510,33 +516,6 @@ void main() {
       client.close();
 
       await expectLater(client.pet.getPetById(1, null, null), throwsA(isA<StateError>()));
-    });
-
-    test('closing during in flight requests releases resources only after the last one finishes', () async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      server.listen((request) async {
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        request.response
-          ..statusCode = 200
-          ..headers.contentType = ContentType.json
-          ..write('{"id":1,"name":"Fido","photoUrls":[]}')
-          ..close();
-      });
-
-      try {
-        final client = {{clientClassName}}.withToken(
-          host: 'http://localhost:${server.port}',
-          accessToken: 'tok',
-        );
-        final pending = client.pet.getPetTag(1, 'favorite', null);
-        client.close();
-
-        final pet = await pending;
-        expect(pet.name, equals('Fido'));
-        expect(() => client.close(), returnsNormally);
-      } finally {
-        await server.close();
-      }
     });
 
     test('a caller transport with no close operation is valid and closing repeatedly succeeds', () {

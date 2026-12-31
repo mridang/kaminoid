@@ -672,8 +672,7 @@ Fails when a dependency has a known vulnerability (`pip-audit --skip-editable`, 
 | `string`, `format: uuid`           | `uuid.UUID`                       |
 | `string`, `format: byte/binary`    | `bytes`                           |
 
-`Strict*` types reject lax coercion (`"1"` → `1`, `1.0` → `1`, etc.),
-matching the strict-type-coercion contract of the other SDKs.
+`Strict*` types reject lax coercion (`"1"` → `1`, `1.0` → `1`, etc.).
 `AwareDatetime` rejects naive datetimes — RFC 3339 mandates a timezone
 offset.
 

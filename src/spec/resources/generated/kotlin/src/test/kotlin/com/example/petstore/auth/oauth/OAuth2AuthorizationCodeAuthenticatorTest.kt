@@ -96,13 +96,35 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     private fun verifierSentIn(body: String?): String? = Regex("code_verifier=([^&]+)").find(body.orEmpty())?.groupValues?.get(1)
 
     @Test
-    @DisplayName("the PKCES 256 challenge matches the RFC 7636 appendix b value")
-    fun thePKCES256ChallengeMatchesTheRFC7636AppendixBValue() {
+    @DisplayName("the pkce s256 challenge matches the rfc 7636 appendix b value")
+    fun thePkceS256ChallengeMatchesTheRfc7636AppendixBValue() {
         // RFC 7636 appendix B test vector.
         assertEquals(
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
             OAuth2AuthorizationCodeAuthenticator.pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
         )
+    }
+
+    @Test
+    @DisplayName("the sha256 digest matches the published known answers")
+    fun theSha256DigestMatchesThePublishedKnownAnswers() {
+        // FIPS 180-4 known answers, checked through the S256 challenge: unpadded base64url of the digest.
+        val answers =
+            listOf(
+                "" to "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "abc" to "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" to
+                    "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+            )
+        for ((input, hex) in answers) {
+            val digest = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            val expected =
+                java.util.Base64
+                    .getUrlEncoder()
+                    .withoutPadding()
+                    .encodeToString(digest)
+            assertEquals(expected, OAuth2AuthorizationCodeAuthenticator.pkceChallenge(input), input)
+        }
     }
 
     @Test
@@ -569,32 +591,6 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("the authorization code scheme wrapper sends the spec scopes and urls")
-    fun theAuthorizationCodeSchemeWrapperSendsTheSpecScopesAndUrls() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
-        client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
-
-        val auth =
-            UserAuthAuthorizationCodeAuthenticator(
-                "https://api.example.com",
-                "cid",
-                "sec",
-                "https://app.example.com/callback",
-            )
-        auth.setApiClient(client)
-
-        val url = auth.buildAuthorizationUrl()
-        assertTrue(url.startsWith("https://auth.example.com/authorize?response_type=code"), url)
-        assertTrue(url.contains("scope=pets%3Aread%20pets%3Awrite"), url)
-
-        runBlocking { auth.exchangeCode("auth-code-xyz") }
-        assertEquals("https://auth.example.com/oauth/token", client.lastUrl)
-        runBlocking { auth.getAuthHeaders() }
-        assertEquals("https://auth.example.com/oauth/refresh", client.lastUrl)
-    }
-
-    @Test
     @DisplayName("the authorization code scheme wrapper sends the declared scopes and urls")
     fun theAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls() {
         val client = FakeApiClient()
@@ -610,7 +606,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         auth.setApiClient(client)
 
         val url = auth.buildAuthorizationUrl()
-        assertTrue(url.startsWith("https://auth.example.com/authorize?"), url)
+        assertTrue(url.startsWith("https://auth.example.com/authorize?response_type=code"), url)
         assertTrue(url.contains("scope=pets%3Aread%20pets%3Awrite"), url)
         assertTrue(url.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"), url)
 
@@ -674,8 +670,8 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     }
 
     @Test
-    @DisplayName("a PKCE code verifier is sent only with the first code exchange and never with a refresh")
-    fun aPkceCodeVerifierIsSentOnlyWithTheFirstCodeExchangeAndNeverWithARefresh() {
+    @DisplayName("a pkce code verifier is sent only on first code exchange, never on refresh")
+    fun aPkceCodeVerifierIsSentOnlyOnFirstCodeExchangeNeverOnRefresh() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")

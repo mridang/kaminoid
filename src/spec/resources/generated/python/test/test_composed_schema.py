@@ -25,6 +25,7 @@ from petstore_client.models.medication import Medication
 from petstore_client.models.surgery import Surgery
 from petstore_client.models.text_choice import TextChoice
 from petstore_client.models.pet_treatment import PetTreatment
+from petstore_client.models.defaults_measure import DefaultsMeasure
 from petstore_client.models.dossier_seconds import DossierSeconds
 from petstore_client.models.reading import Reading
 from petstore_client.models.reading_level import ReadingLevel
@@ -42,7 +43,7 @@ from petstore_client.models.tagged import Tagged
 
 
 class TestOneOfPetFood:
-    def test_a_copy_of_a_model_keeps_its_concrete_subtype_when_held_through_its_base_type(
+    def test_a_copy_of_a_model_held_through_its_base_type_keeps_its_concrete_subtype(
         self,
     ) -> None:
         held: PetFood = PetFood(DryFood(weightKg=2.5))
@@ -104,13 +105,29 @@ class TestOneOfPetFood:
             "Unknown discriminator value 'raw' for PetFood"
         )
 
+    def test_a_missing_or_unknown_discriminator_value_is_refused_with_an_error_naming_the_model(
+        self,
+    ) -> None:
+        with pytest.raises(SerializationException) as missing:
+            ObjectSerializer().deserialize('{"weightKg":2.5}', "PetFood")
+        assert str(missing.value).endswith(
+            "Missing discriminator property 'foodType' in PetFood"
+        )
+        with pytest.raises(SerializationException) as unknown:
+            ObjectSerializer().deserialize(
+                '{"foodType":"raw","calories":300}', "PetFood"
+            )
+        assert str(unknown.value).endswith(
+            "Unknown discriminator value 'raw' for PetFood"
+        )
+
     def test_unknown_discriminator_error_names_the_offending_value(self) -> None:
         json_str = '{"foodType":"raw","calories":300}'
         with pytest.raises(SerializationException) as exc_info:
             ObjectSerializer().deserialize(json_str, "PetFood")
         assert "'raw'" in str(exc_info.value)
 
-    def test_a_payload_that_breaks_a_variants_schema_is_not_accepted_as_that_variant_and_fails(
+    def test_a_payload_breaking_a_variant_schema_is_refused_as_that_variant(
         self,
     ) -> None:
         for json_str in [
@@ -280,6 +297,9 @@ class TestOneOfPetFood:
         wet = PetFood(WetFood(volumeMl=400))
         assert isinstance(wet.actual_instance, WetFood)
         assert not isinstance(wet.actual_instance, DryFood)
+        bytes_union = SetPetAvatarThumbnailRequest(actual_instance=b"avatar-bytes")
+        assert isinstance(bytes_union.actual_instance, bytes)
+        assert not isinstance(bytes_union.actual_instance, list)
 
     def test_a_union_whose_discriminator_maps_no_value_matches_its_variants_by_shape(
         self,
@@ -314,7 +334,7 @@ class TestOneOfPetFood:
 
     @pytest.mark.parametrize("json_str", ['"YWJj"', "[]"])
     @pytest.mark.parametrize("union", ["SlotChoice", "PetTreatment"])
-    def test_a_base64_string_or_an_empty_array_is_refused_by_a_union_with_no_byte_variant(
+    def test_a_union_without_a_byte_variant_refuses_base64_text_and_an_empty_array(
         self, json_str: str, union: str
     ) -> None:
         with pytest.raises(SerializationException):
@@ -460,16 +480,29 @@ class TestAnyOfPetTreatment:
         assert isinstance(wrapped.actual_instance, Reservation)
         assert not isinstance(wrapped.actual_instance, ReservationReceipt)
 
-    def test_a_union_prints_its_type_name_before_the_value_it_holds(self) -> None:
+    def test_a_union_prints_the_value_it_holds(self) -> None:
         wrapped = PetTreatment(Medication(drugName="Amoxicillin", dosage="500mg"))
         assert repr(wrapped).startswith("PetTreatment(")
 
-    def test_the_accessor_of_a_value_type_variant_that_is_not_held_is_null_rather_than_zero(
+    def test_the_accessor_of_a_value_type_variant_not_held_is_empty_rather_than_zero(
         self,
     ) -> None:
-        empty = DossierSeconds()
+        held = DefaultsMeasure("tall")
+        assert held.actual_instance == "tall"
+        assert [
+            value for value in held.matched_instances if isinstance(value, int)
+        ] == []
+        empty = DefaultsMeasure()
         assert empty.actual_instance is None
         assert empty.actual_instance != 0
+
+    def test_an_anyof_value_decoded_from_data_that_matches_two_variants_equals_the_value_a_factory_builds_from_it(
+        self,
+    ) -> None:
+        decoded = ObjectSerializer().deserialize("45", "DossierSeconds")
+        built = DossierSeconds(45)
+        assert decoded == built
+        assert hash(decoded) == hash(built)
 
     def test_two_union_values_built_from_the_same_data_compare_equal_decoded_or_built_by_a_factory(
         self,
@@ -550,6 +583,15 @@ class TestAnyOfPetTreatment:
         assert isinstance(wrapped.actual_instance, Medication)
         assert not isinstance(wrapped.actual_instance, Surgery)
         assert wrapped.matched_instances == [medication]
+
+    def test_a_typed_union_factory_accepts_its_own_variant_and_refuses_another_type(
+        self,
+    ) -> None:
+        dry = DryFood(weightKg=2.5)
+        assert PetFood(dry).actual_instance is dry
+        # A value that is none of the variants is accepted by the constructor and refused when written.
+        with pytest.raises(SerializationException):
+            ObjectSerializer().serialize(PetFood("kibble"))
 
     def test_any_of_wrappers_have_value_equality_and_a_matching_hash(self) -> None:
         first = PetTreatment(Medication(drugName="Amoxicillin", dosage="500mg"))
@@ -692,6 +734,15 @@ class TestAnyOfTreatmentRecord:
 
         assert TreatmentRecord.any_of_schemas == ("Surgery", "Medication")
 
+    def test_an_anyof_value_is_written_with_its_variants_and_their_properties_in_declaration_order(
+        self,
+    ) -> None:
+        json_text = (
+            '{"drugName":"a","dosage":"d","procedureName":"p","durationMinutes":5}'
+        )
+        decoded = ObjectSerializer().deserialize(json_text, "PetTreatment")
+        assert ObjectSerializer().serialize(decoded) == json_text
+
     def test_a_shared_property_keeps_the_value_of_the_later_declared_variant_emitted_once(
         self,
     ) -> None:
@@ -786,7 +837,14 @@ class TestOneOfNonDiscriminatorValidator:
         )
         assert SetPetAvatarThumbnailRequest(value).actual_instance is value
 
-    def test_the_positional_form_takes_exactly_one_argument(self) -> None:
+
+# Limit: Python variadic positional arguments. The union wrapper is a Pydantic model whose
+# __init__ takes *args beside **kwargs, so the SDK itself refuses a second value. The
+# constructors of the other SDKs declare one value parameter.
+class TestLanguageSpecifics:
+    def test_a_union_wrapper_built_with_two_positional_values_raises_an_error(
+        self,
+    ) -> None:
         with pytest.raises(ValueError, match="only 1 is allowed"):
             SetPetAvatarThumbnailRequest(b"a", b"b")
 
@@ -838,14 +896,6 @@ class TestUnionWrapperBehaviours:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"foodType":"fish"}', "PetFood")
 
-    def test_a_union_wrappers_typed_accessor_returns_the_variant_it_holds_and_nothing_for_the_others(
-        self,
-    ) -> None:
-        req = SetPetAvatarThumbnailRequest(actual_instance=b"avatar-bytes")
-
-        assert isinstance(req.actual_instance, bytes)
-        assert not isinstance(req.actual_instance, list)
-
     def test_a_one_of_without_a_discriminator_decodes_each_json_shape_to_the_variant_that_describes_it(
         self,
     ) -> None:
@@ -859,7 +909,7 @@ class TestUnionWrapperBehaviours:
         assert single.actual_instance == b"hi"
         assert many.actual_instance == [b"hi", b"hi"]
 
-    def test_a_union_wrapper_built_with_no_variant_holds_no_instance_so_every_is_accessor_is_false(
+    def test_a_union_wrapper_built_with_no_variant_answers_false_for_every_variant_check(
         self,
     ) -> None:
         assert SetPetAvatarThumbnailRequest().actual_instance is None
@@ -868,7 +918,7 @@ class TestUnionWrapperBehaviours:
         )
         assert ReadingLevel().actual_instance is None
 
-    def test_a_union_that_holds_no_instance_is_refused_when_it_is_serialized_with_an_error_naming_the_union(
+    def test_a_union_with_no_instance_is_refused_when_serialized_with_an_error_naming_it(
         self,
     ) -> None:
         for empty in (
@@ -906,7 +956,7 @@ class TestUnionWrapperBehaviours:
 
         assert json.loads(ObjectSerializer().serialize(food))["foodType"] == "custom"
 
-    def test_a_union_wrapper_serializes_to_the_bare_variant_payload_and_reading_it_back_restores_the_value(
+    def test_a_union_wrapper_serializes_to_its_bare_variant_payload_and_reads_back_the_value(
         self,
     ) -> None:
         req = SetPetAvatarThumbnailRequest(actual_instance=b"hi")

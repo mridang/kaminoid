@@ -567,7 +567,7 @@ class TestPagedLists:
             await items.__anext__()
         assert len(server.seen) == 2
 
-    async def test_a_503_on_the_second_page_is_retried_under_the_retry_rules_and_iteration_continues(
+    async def test_a_503_on_the_second_page_is_retried_and_iteration_continues(
         self, raw_server: Any
     ) -> None:
         server = _PagedServer(

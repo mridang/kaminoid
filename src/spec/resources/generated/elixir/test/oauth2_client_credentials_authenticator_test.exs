@@ -44,6 +44,15 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
     )
   end
 
+  test "an oauth2 credential read from the environment without a line break is accepted" do
+    name = "SWAGGER_PETSTORE_OPEN_API_3_0_OAUTH2_CLIENT_ID_READ"
+    System.put_env(name, "from-env")
+    on_exit(fn -> System.delete_env(name) end)
+
+    assert PetstoreClient.Auth.BaseAuthenticator.credential(nil, "OAuth2 client ID", name) ==
+             "from-env"
+  end
+
   describe "OAuth2ClientCredentialsAuthenticator" do
     test "a client credentials authenticator refuses a missing client id or secret" do
       for {client_id, client_secret, field} <- [
@@ -62,6 +71,23 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
                        )
                      end
       end
+    end
+
+    # Elixir data is immutable: an update makes a new struct and the authenticator keeps its own.
+    test "the credentials of an authenticator cannot be reassigned" do
+      auth = create_authenticator()
+      kept = Map.take(auth, [:client_id, :client_secret, :token_url])
+
+      _changed = %{
+        auth
+        | client_id: "other",
+          client_secret: "other",
+          token_url: "https://other.example.com/token"
+      }
+
+      assert Map.take(auth, [:client_id, :client_secret, :token_url]) == kept
+      assert auth.client_id == "my-client-id"
+      assert auth.token_url == "https://auth.example.com/token"
     end
 
     test "a client credentials authenticator refuses a missing token url" do
@@ -84,9 +110,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
                ["read", "write"]
 
       assert auth.token_url == "https://auth.example.com/oauth/token"
-    end
 
-    test "scheme wrapper sends the spec scopes to the spec token url" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -94,13 +118,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
             body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
           }
         ])
-
-      auth =
-        PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator.new(
-          "https://api.example.com",
-          "my-client-id",
-          "my-client-secret"
-        )
 
       auth =
         PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_api_client(
@@ -518,7 +535,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       assert shown =~ ~s(token_url: "https://auth.example.com/token")
     end
 
-    test "a synchronous header call on a credential that needs an async step raises an error" do
+    test "a synchronous header call on a credential needing an async step raises an error" do
       auth = create_authenticator()
 
       assert_raise RuntimeError, ~r/ApiClient has not been injected/, fn ->
@@ -526,7 +543,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       end
     end
 
-    test "a token request body encodes non ASCII form values as UTF-8 percent escapes" do
+    test "a token request body encodes non ascii form values in the utf 8 character set" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
