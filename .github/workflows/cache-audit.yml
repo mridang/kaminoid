@@ -34,22 +34,79 @@ jobs:
         uses: mridang/action-runner-common@v1
         with:
           docker-cache-free-disk: 'true'
-          cache-paths: |
-            ~/.cache/openapi-gen
-          cache-key-files: |
-            src/main/resources/templates/**/*pom*.mustache
-            src/main/resources/templates/**/*gemfile*.mustache
-            src/main/resources/templates/**/*gemspec*.mustache
-            src/main/resources/templates/**/*go_mod*.mustache
-            src/main/resources/templates/**/*package_json*.mustache
-            src/main/resources/templates/**/*pyproject*.mustache
-            src/main/resources/templates/**/*cargo*.mustache
-            src/main/resources/templates/**/*composer*.mustache
-            src/main/resources/templates/**/*mix*.mustache
-            src/main/resources/templates/**/*pubspec*.mustache
-            src/main/resources/templates/**/*package_swift*.mustache
-            src/main/resources/templates/**/*csproj*.mustache
-            src/main/resources/templates/**/*dependencies*.mustache
+          caches: |
+            - name: csharp
+              paths:
+                - ~/.cache/openapi-gen/csharp*
+              key-files:
+                - src/main/resources/templates/csharp/**
+                - src/spec/java/**/spec/csharp/*Spec.java
+            - name: dart
+              paths:
+                - ~/.cache/openapi-gen/dart*
+              key-files:
+                - src/main/resources/templates/dart/**
+                - src/spec/java/**/spec/dart/*Spec.java
+            - name: elixir
+              paths:
+                - ~/.cache/openapi-gen/elixir*
+              key-files:
+                - src/main/resources/templates/elixir/**
+                - src/spec/java/**/spec/elixir/*Spec.java
+            - name: go
+              paths:
+                - ~/.cache/openapi-gen/go*
+              key-files:
+                - src/main/resources/templates/go/**
+                - src/spec/java/**/spec/go/*Spec.java
+            - name: java
+              paths:
+                - ~/.cache/openapi-gen/java*
+              key-files:
+                - src/main/resources/templates/java/**
+                - src/spec/java/**/spec/java/*Spec.java
+            - name: kotlin
+              paths:
+                - ~/.cache/openapi-gen/kotlin*
+              key-files:
+                - src/main/resources/templates/kotlin/**
+                - src/spec/java/**/spec/kotlin/*Spec.java
+            - name: node
+              paths:
+                - ~/.cache/openapi-gen/node*
+              key-files:
+                - src/main/resources/templates/node/**
+                - src/spec/java/**/spec/node/*Spec.java
+            - name: php
+              paths:
+                - ~/.cache/openapi-gen/php*
+              key-files:
+                - src/main/resources/templates/php/**
+                - src/spec/java/**/spec/php/*Spec.java
+            - name: python
+              paths:
+                - ~/.cache/openapi-gen/python*
+              key-files:
+                - src/main/resources/templates/python/**
+                - src/spec/java/**/spec/python/*Spec.java
+            - name: ruby
+              paths:
+                - ~/.cache/openapi-gen/ruby*
+              key-files:
+                - src/main/resources/templates/ruby/**
+                - src/spec/java/**/spec/ruby/*Spec.java
+            - name: rust
+              paths:
+                - ~/.cache/openapi-gen/rust*
+              key-files:
+                - src/main/resources/templates/rust/**
+                - src/spec/java/**/spec/rust/*Spec.java
+            - name: swift
+              paths:
+                - ~/.cache/openapi-gen/swift*
+              key-files:
+                - src/main/resources/templates/swift/**
+                - src/spec/java/**/spec/swift/*Spec.java
 
       - name: Mark the start of the run
         run: |
