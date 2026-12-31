@@ -16,7 +16,6 @@ declare(strict_types=1);
 
 namespace PetstoreClient\Auth\OAuth;
 
-use PetstoreClient\Clock;
 use PetstoreClient\SystemClock;
 use Psr\Clock\ClockInterface;
 use PetstoreClient\Errors\OAuth2ServerException;
@@ -73,32 +72,11 @@ final class OAuth2TokenManager
     private ?string $revocationUrl = null;
 
     /**
-     * The current wall-clock time in seconds on the injected clock, to the microsecond.
+     * The current time in seconds on the injected clock, to the microsecond.
      */
     private function nowSeconds(): float
     {
         return (float) ($this->clock ?? new SystemClock())->now()->format('U.u');
-    }
-
-    /**
-     * The monotonic reading of the injected clock in seconds, so that a step of the system clock
-     * cannot change when a cached token expires. A plain PSR-20 clock has only its wall time.
-     */
-    private function monotonicSeconds(): float
-    {
-        $clock = $this->clock ?? new SystemClock();
-
-        return $clock instanceof Clock ? $clock->monotonic() : $this->nowSeconds();
-    }
-
-    /**
-     * The wall-clock date that a monotonic expiry stands for now.
-     */
-    private function wallInstantOf(float $monotonicExpiry): \DateTimeImmutable
-    {
-        $wall = $this->nowSeconds() + $monotonicExpiry - $this->monotonicSeconds();
-
-        return new \DateTimeImmutable('@' . sprintf('%.6F', $wall));
     }
 
     /**
@@ -239,9 +217,7 @@ final class OAuth2TokenManager
         $this->accessToken = $accessToken === '' ? null : $accessToken;
         $this->refreshToken = $refreshToken === '' ? null : $refreshToken;
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        $this->tokenExpiry = $token->expiresAt instanceof \DateTimeImmutable
-            ? $this->monotonicSeconds() + (float) $token->expiresAt->format('U.u') - $this->nowSeconds()
-            : null;
+        $this->tokenExpiry = $token->expiresAt instanceof \DateTimeImmutable ? (float) $token->expiresAt->format('U.u') : null;
         $this->exchanged = true;
         $this->revoked = false;
         $this->generation++;
@@ -326,7 +302,7 @@ final class OAuth2TokenManager
         ($this->tokenListener)(new OAuth2Token(
             new SecretString($this->accessToken ?? ''),
             $this->refreshToken === null ? null : new SecretString($this->refreshToken),
-            $this->tokenExpiry === null ? null : $this->wallInstantOf($this->tokenExpiry),
+            $this->tokenExpiry === null ? null : new \DateTimeImmutable('@' . sprintf('%.6F', $this->tokenExpiry)),
             $this->scopes
         ));
     }
@@ -385,7 +361,7 @@ final class OAuth2TokenManager
     ): string {
         $this->assertNotStopped();
         $stillFresh = $this->tokenExpiry === null
-            || $this->monotonicSeconds() < $this->tokenExpiry;
+            || $this->nowSeconds() < $this->tokenExpiry;
         if ($this->accessToken !== null && $stillFresh) {
             return $this->accessToken;
         }
@@ -605,9 +581,9 @@ final class OAuth2TokenManager
                  * is read: min(60 s, half the lifetime), so a 60 s token is
                  * reused for 30 s and not refetched on every call. */
                 $margin = min(60, intdiv($expiresIn + 1, 2));
-                $expiry = $this->monotonicSeconds() + $expiresIn - $margin;
+                $expiry = $this->nowSeconds() + $expiresIn - $margin;
             } else {
-                $expiry = $this->monotonicSeconds();
+                $expiry = $this->nowSeconds();
             }
         }
 

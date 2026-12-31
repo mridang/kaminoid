@@ -69,7 +69,7 @@ A request is retried after a network error that happened before a response arriv
 
 `shouldRetry` in the per-call options decides for one call. It is given the failed attempt (a `RetryInfo`) and whether the SDK would send it again, and its answer replaces that decision: `false` stops, `true` retries a status or a dropped connection the SDK would not retry. It is asked only while a retry is still possible, so `maxRetries`, the timeout and a single-use body keep their limits, and it is not asked after a timeout or for a 401, which the credential renewal answers. An error it throws ends the call. An operation whose document turns retries off (`x-fern-retries` with `disabled: true`) is sent once, whatever the options say.
 
-`TransportOptions::builder()->clock($clock)` injects the clock the SDK reads time from: a PSR-20 `ClockInterface`, or the SDK's `Clock`, which adds a `monotonic()` reading for token expiry and call deadlines so that a step of the system clock changes neither (by default `null`, which uses `SystemClock`), and that supplies the time for `Retry-After` dates. A test passes a clock whose time it controls. `TransportOptions::builder()->jitter(false)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
+`TransportOptions::builder()->clock($clock)` injects the clock the SDK reads time from: a PSR-20 `ClockInterface` (by default `null`, which uses `SystemClock`) that supplies the time for token expiry, `Retry-After` dates and call deadlines. A test passes a clock whose time it controls. `TransportOptions::builder()->jitter(false)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
 
 ### Idempotency key
 

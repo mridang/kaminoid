@@ -2623,7 +2623,6 @@ PetstoreClient\ClientLifecycle::public function close(): void
 PetstoreClient\ClientLifecycle::public function isClosed(): bool
 PetstoreClient\ClientLifecycle::public function release(PetstoreClient\ByteStream $stream): void
 PetstoreClient\ClientLifecycle::public function track(PetstoreClient\ByteStream $stream): void [doc throws LogicException]
-PetstoreClient\Clock::abstract public function monotonic(): float
 PetstoreClient\Configuration::public function __construct(promoted string $baseUrl = '/api/v3', promoted array $defaultHeaders = [), promoted ?PetstoreClient\CallHook $callHook = NULL, promoted bool $validateConstraints = false, promoted array $defaultQueryParams = [)) [doc $baseUrl: string; $defaultHeaders: array<string,string>; $callHook: PetstoreClient\CallHook|null; $validateConstraints: bool; $defaultQueryParams: array<string,mixed>]
 PetstoreClient\Configuration::public function __debugInfo(): array [doc return array<string,mixed>]
 PetstoreClient\Configuration::public function getCallHook(): ?PetstoreClient\CallHook
@@ -5669,7 +5668,7 @@ PetstoreClient\StreamOptions::public readonly ?int $maxReconnects
 PetstoreClient\StreamOptions::public readonly ?int $reconnectDelay
 PetstoreClient\StreamOptions::public readonly ?string $lastEventId
 PetstoreClient\StreamingApiClient::abstract public function sendStreaming(string $method, string $url, array $headers, mixed $body, ?int $timeoutMs = NULL, ?int $maxRetries = NULL, ?int $idleTimeoutMs = NULL): PetstoreClient\ByteStream [doc $method: string; $url: string; $headers: array<string,string>; $body: mixed; $timeoutMs: int|null; $maxRetries: int|null; $idleTimeoutMs: int|null; return PetstoreClient\ByteStream; throws PetstoreClient\Errors\ApiException]
-PetstoreClient\SystemClock::public function monotonic(): float
+PetstoreClient\SystemClock::public function __construct()
 PetstoreClient\SystemClock::public function now(): DateTimeImmutable
 PetstoreClient\SystemClock::public static function of(object $apiClient): Psr\Clock\ClockInterface
 PetstoreClient\SystemSleeper::public function sleep(float $seconds): void
@@ -6261,7 +6260,7 @@ final class PetstoreClient\ServerVariable
 final class PetstoreClient\Servers
 final class PetstoreClient\SseStream implements IteratorAggregate, Stringable, Traversable
 final class PetstoreClient\StreamOptions
-final class PetstoreClient\SystemClock implements PetstoreClient\Clock, Psr\Clock\ClockInterface
+final class PetstoreClient\SystemClock implements Psr\Clock\ClockInterface
 final class PetstoreClient\SystemSleeper implements PetstoreClient\Sleeper
 final class PetstoreClient\TransportOptions
 final class PetstoreClient\TransportOptionsBuilder
@@ -6294,7 +6293,6 @@ interface PetstoreClient\Auth\HttpAwareAuthenticator extends PetstoreClient\Auth
 interface PetstoreClient\CallHook
 interface PetstoreClient\CallObserver
 interface PetstoreClient\ClientInterface
-interface PetstoreClient\Clock extends Psr\Clock\ClockInterface
 interface PetstoreClient\RetryObserver extends PetstoreClient\CallObserver
 interface PetstoreClient\Sleeper
 interface PetstoreClient\StreamingApiClient

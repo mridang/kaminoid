@@ -179,7 +179,6 @@ template php/sleeper.mustache
 template php/sse_stream.mustache
 template php/stream_options.mustache
 template php/streaming_api_client.mustache
-template php/clock.mustache
 template php/system_clock.mustache
 template php/system_sleeper.mustache
 template php/tests/Api/PetApiTest.mustache

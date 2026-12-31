@@ -428,7 +428,7 @@ use PetstoreClient\TransportOptions;
 $transport = TransportOptions::builder()->maxRetries(0)->build();
 ```
 
-`TransportOptions::builder()->clock($clock)` injects the clock the SDK reads time from: a PSR-20 `ClockInterface`, or the SDK's `Clock`, which adds a `monotonic()` reading for token expiry and call deadlines so that a step of the system clock changes neither (by default `null`, which uses `SystemClock`), and that supplies the time for `Retry-After` dates. A test passes a clock whose time it controls. `TransportOptions::builder()->jitter(false)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
+`TransportOptions::builder()->clock($clock)` injects the clock the SDK reads time from: a PSR-20 `ClockInterface` (by default `null`, which uses `SystemClock`) that supplies the time for token expiry, `Retry-After` dates and call deadlines. A test passes a clock whose time it controls. `TransportOptions::builder()->jitter(false)` turns off the random jitter on retry waits, which is on by default, so each wait is exactly the computed delay.
 
 ### Streaming
 

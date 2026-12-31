@@ -20,22 +20,30 @@ use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
 
 /**
- * The default clock: the system wall clock, and the monotonic clock of the machine.
+ * The default clock: the system wall clock read once, then advanced by the monotonic clock, through
+ * PSR-20. A step of the system clock, backwards or forwards, therefore never reaches the SDK, which
+ * is what keeps a token from outliving its lifetime when the clock is set back.
  *
  * Every time the SDK reads (token expiry, id_token lifetimes, the OIDC discovery max-age,
  * Retry-After dates, call deadlines and the transport budget) comes from the injected clock,
- * so a caller or a test can control time by passing its own {@see Clock}.
+ * so a caller or a test can control time by passing its own {@see ClockInterface}. PSR-20 has the
+ * one reading, so a clock that is passed in is the only reading the SDK has.
  */
-final class SystemClock implements Clock
+final class SystemClock implements ClockInterface
 {
-    public function now(): DateTimeImmutable
+    private readonly DateTimeImmutable $start;
+
+    private readonly int $startNanos;
+
+    public function __construct()
     {
-        return new DateTimeImmutable();
+        $this->start = new DateTimeImmutable();
+        $this->startNanos = hrtime(true);
     }
 
-    public function monotonic(): float
+    public function now(): DateTimeImmutable
     {
-        return hrtime(true) / 1e9;
+        return $this->start->modify(sprintf('+%d microseconds', intdiv(hrtime(true) - $this->startNanos, 1000)));
     }
 
     /**

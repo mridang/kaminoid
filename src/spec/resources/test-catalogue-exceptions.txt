@@ -375,3 +375,4 @@ dart | challenge027 | the callback type returns an Authenticator or null, so the
 go | challenge027 | the callback signature returns an Authenticator and an error, so the compiler refuses any other value
 rust | challenge027 | the callback signature returns an optional authenticator, so the compiler refuses any other value
 swift | challenge027 | the callback type returns an Authenticator or nil, so the compiler refuses any other value
+php | authoauthtwotokenmgr960 | PHP reads time from the PSR-20 ClockInterface, the standard clock of the language, which has one reading (now) and no monotonic one, so a test cannot step the wall clock apart from elapsed time; the default SystemClock is anchored to the monotonic clock, so a step of the system clock cannot reach it (langphp975)

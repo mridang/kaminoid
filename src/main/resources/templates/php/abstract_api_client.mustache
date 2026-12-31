@@ -1394,11 +1394,11 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
 
     /**
      * Seconds on the clock that call deadlines and the transport budget are measured on: the
-     * monotonic reading of the injected clock, or its current time when it is a plain PSR-20 clock.
+     * current time of the injected clock.
      */
     protected function monotonic(): float
     {
-        return $this->clock instanceof Clock ? $this->clock->monotonic() : (float) $this->clock->now()->format('U.u');
+        return (float) $this->clock->now()->format('U.u');
     }
 
     /**
