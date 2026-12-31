@@ -389,7 +389,7 @@ module Petstore::Client
           @mutex.synchronize do
             @access_token = present(token.access_token)
             @refresh_token = present(token.refresh_token)
-            @token_expiry = token.expires_at&.to_f
+            @token_expiry = token.expires_at && (@clock.monotonic + (token.expires_at.to_f - @clock.now.to_f))
             @token_margin = 0
             @exchanged = true
             @revoked = false
@@ -427,7 +427,7 @@ module Petstore::Client
             OAuth2Token.new(
               access_token: ::Petstore::Client::SecretString.new(@access_token.to_s),
               refresh_token: refresh && ::Petstore::Client::SecretString.new(refresh),
-              expires_at: expiry && Time.at(expiry - @token_margin).utc,
+              expires_at: expiry && Time.at(@clock.now.to_f + (expiry - @token_margin - @clock.monotonic)).utc,
               scopes: @scopes
             )
           )
@@ -439,7 +439,7 @@ module Petstore::Client
         end
 
         def token_still_valid?
-          @access_token && (@token_expiry.nil? || @clock.now.to_f < (@token_expiry - @token_margin))
+          @access_token && (@token_expiry.nil? || @clock.monotonic < (@token_expiry - @token_margin))
         end
 
         # Try to refresh using the existing refresh token.
@@ -539,7 +539,7 @@ module Petstore::Client
           # mark the token as immediately stale so the next call refetches
           # (preferable to caching a token of unknown lifetime forever).
           lifetime = parse_expires_in(raw)
-          @token_expiry = @clock.now.to_f + lifetime
+          @token_expiry = @clock.monotonic + lifetime
           @token_margin = [EXPIRY_SAFETY_MARGIN_S, (lifetime + 1) / 2].min
         end
 

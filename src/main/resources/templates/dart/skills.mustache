@@ -287,6 +287,22 @@ class FakeAuthenticator extends BaseAuthenticator {
 }
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```dart file
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:{{packageName}}/{{packageName}}.dart';
+
+{{clientClassName}} stubbedClient(Authenticator fake) {
+  final stub = MockClient(
+    (request) async => http.Response('{}', 200, headers: {'content-type': 'application/json'}),
+  );
+  final transport = TransportOptions.builder().httpClient(stub).build();
+  return {{clientClassName}}(authenticator: fake, transportOptions: transport);
+}
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `{{rootErrorClassName}}`, so one catch of that type handles every SDK failure. The error hierarchy is:
@@ -324,7 +340,25 @@ A malformed response body and a failed token exchange are not `ApiException`s, s
 
 An `ApiException` prints its response body capped at 1 KiB (`... (N more bytes)`) with control characters escaped as `\xNN`, and masks credential headers (authorization, cookie, `*key*`, `*token*`, `*secret*` and the like); `responseBody` and `responseHeaders` keep the full values.
 
-{{>error_example}}
+```dart file
+import 'package:{{packageName}}/{{packageName}}.dart';
+
+{{#dartFirstCalls}}Future<void> {{operationId}}OrReport({{clientClassName}} client{{#parameters}}, {{{.}}}{{/parameters}}) async {
+  try {
+    await client.{{property}}.{{operationId}}({{#names}}{{separator}}{{name}}{{/names}});
+  } on NotFoundException catch (e) {
+    print('Not found: $e');
+  } on ClientException catch (e) {
+    print('Client error ${e.statusCode}: $e');
+  } on ServerException catch (e) {
+    print('Server error: $e');
+  } on ApiException catch (e) {
+    print('API error: $e');
+  } on {{rootErrorClassName}} catch (e) {
+    print('SDK error: $e');
+  }
+}{{/dartFirstCalls}}
+```
 
 ## Configuration
 

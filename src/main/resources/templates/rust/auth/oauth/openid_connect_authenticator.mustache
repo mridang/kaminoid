@@ -105,8 +105,15 @@ impl OpenIdConnectAuthenticator {
         client_secret: &str,
         redirect_uri: &str,
         scopes: Vec<String>,
-    ) -> Self {
-        Self {
+    ) -> Result<Self, ConfigurationException> {
+        for (credential, value) in [("client id", client_id), ("client secret", client_secret)] {
+            if value.contains(['\r', '\n', '\0']) {
+                return Err(ConfigurationException::InvalidArgument(format!(
+                    "OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )));
+            }
+        }
+        Ok(Self {
             host: host.to_string(),
             openid_connect_url: openid_connect_url.to_string(),
             client_id: client_id.to_string(),
@@ -124,7 +131,7 @@ impl OpenIdConnectAuthenticator {
             discovered_issuer: Mutex::new(None),
             pending_nonce: Mutex::new(None),
             challenge_responder: ChallengeResponder::new(),
-        }
+        })
     }
 
     /// Sets fields to add to every token request, refreshes included, such as

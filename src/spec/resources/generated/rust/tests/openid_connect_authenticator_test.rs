@@ -257,6 +257,7 @@ fn authenticator_at(discovery_url: &str) -> OpenIdConnectAuthenticator {
         "https://app.example.com/callback",
         vec!["openid".to_string(), "profile".to_string()],
     )
+    .expect("a valid authenticator")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -305,7 +306,8 @@ async fn the_authorization_url_always_requests_the_openid_scope_once() {
             "my-client-secret",
             "https://app.example.com/callback",
             scopes.clone(),
-        );
+        )
+        .expect("a valid authenticator");
         auth.set_api_client(client.clone());
 
         let url = auth
@@ -391,7 +393,8 @@ async fn discovery_follows_a_redirect_and_carries_none_of_the_transport_default_
         "my-client-secret",
         "https://app.example.com/callback",
         vec!["openid".to_string()],
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client);
 
     let url = auth
@@ -441,7 +444,8 @@ async fn a_discovery_request_answered_with_503_is_sent_again_under_the_retry_set
         "my-client-secret",
         "https://app.example.com/callback",
         vec!["openid".to_string()],
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(Arc::new(DefaultApiClient::new(Some(transport))));
 
     let url = auth

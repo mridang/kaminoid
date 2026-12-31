@@ -553,6 +553,30 @@ class TestOAuth2TokenManager:
         assert (first, second) == ('zero1', 'zero2')
         assert len(client.requests) == 2
 
+    @pytest.mark.bhv("authoauthtwotokenmgr960")
+    def test_a_cached_token_expires_by_elapsed_time_so_a_step_of_the_wall_clock_changes_nothing(
+        self, fake_clock: Any
+    ) -> None:
+        manager = OAuth2TokenManager()
+        client = _ScriptedApiClient(
+            _token_reply(access_token='first', expires_in=60),
+            _token_reply(access_token='second', expires_in=60),
+            clock=fake_clock,
+        )
+        manager.set_api_client(client)
+        params = {'grant_type': 'client_credentials'}
+        assert manager.get_access_token('https://auth.example.com/token', params) == 'first'
+
+        fake_clock.step_wall(3600)
+        fake_clock.advance(1)
+        assert manager.get_access_token('https://auth.example.com/token', params) == 'first'
+        assert len(client.requests) == 1
+
+        fake_clock.step_wall(-3600)
+        fake_clock.advance(30)
+        assert manager.get_access_token('https://auth.example.com/token', params) == 'second'
+        assert len(client.requests) == 2
+
     @pytest.mark.bhv("authoauthtwotokenmgr800")
     def test_an_injected_clock_decides_when_a_cached_token_expires(
         self, fake_clock: Any

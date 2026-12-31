@@ -238,6 +238,27 @@ end.new
 client = {{moduleName}}::{{clientClassName}}.new(fake_authenticator)
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```ruby statements
+require '{{gemName}}'
+require 'faraday'
+
+def stubbed_client(authenticator)
+  canned_adapter = Class.new(Faraday::Adapter) do
+    def call(env)
+      # @type self: Faraday::Adapter
+      super
+      save_response(env, 200, '{}', { 'Content-Type' => 'application/json' })
+      @app.call(env)
+    end
+  end
+  connection = Faraday.new { |f| f.adapter canned_adapter }
+  transport = {{moduleName}}::TransportOptions.builder.connection(connection).build
+  {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
+end
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `{{apiErrorParent}}`, so one `rescue {{apiErrorParent}}` catches them all. An HTTP failure is an `ApiException`; a body that cannot be encoded or decoded is a `SerializationException`; an OAuth2 token request that failed or answered unusably is an `OAuth2ServerException` or `OAuth2TokenException`. The error hierarchy is:
@@ -272,7 +293,25 @@ Every error the SDK raises derives from `{{apiErrorParent}}`, so one `rescue {{a
   - `OAuth2ServerException` (the token endpoint answered with an error status)
   - `OAuth2TokenException` (the token response was unusable)
 
-{{>error_example}}
+```ruby file
+require '{{gemName}}'
+
+{{#rubyFirstOperations}}def {{operationId}}_or_report(client{{#params}}, {{paramName}}{{/params}})
+  client.{{clientPropertyName}}.{{operationId}}({{#params}}{{lead}}{{paramName}}{{/params}}){{/rubyFirstOperations}}
+rescue {{moduleName}}::Errors::NotFoundException => e
+  puts "Not found: #{e.message}"
+rescue {{moduleName}}::Errors::ClientException => e
+  puts "Client error #{e.status_code}: #{e.message}"
+rescue {{moduleName}}::Errors::ServerException => e
+  puts "Server error: #{e.message}"
+rescue {{moduleName}}::Errors::ApiException => e
+  puts "API error: #{e.message}"
+rescue {{moduleName}}::Errors::SerializationException => e
+  puts "Serialization error: #{e.message}"
+rescue {{apiErrorParent}} => e
+  puts "SDK error: #{e.message}"
+end
+```
 
 ## Configuration
 

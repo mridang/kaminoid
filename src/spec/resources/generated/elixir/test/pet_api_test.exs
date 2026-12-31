@@ -393,9 +393,7 @@ defmodule PetstoreClient.Api.PetApiTest do
                      api,
                      5,
                      PetstoreClient.BodySource.of(<<1, 2, 3>>),
-                     nil,
-                     contnet_type: "image/png"
-                   )
+                     nil, contnet_type: "image/png")
                  end
   end
 
@@ -2193,9 +2191,7 @@ defmodule PetstoreClient.Api.PetApiTest do
         api,
         1,
         PetstoreClient.BodySource.of(payload),
-        nil,
-        content_type: "image/webp"
-      )
+        nil, content_type: "image/webp")
 
     assert {:ok, "processed-scan"} = PetstoreClient.ByteStream.read_all(chosen)
 
@@ -2211,9 +2207,7 @@ defmodule PetstoreClient.Api.PetApiTest do
             api,
             1,
             PetstoreClient.BodySource.of(payload),
-            nil,
-            content_type: refused
-          )
+            nil, content_type: refused)
         end
 
       assert error.message ==
@@ -5534,9 +5528,7 @@ defmodule PetstoreClient.Api.PetApiTest do
              PetstoreClient.Api.PetApi.get_pet_by_id_with_streaming_response(
                controlled_api(server, defaults),
                7,
-               nil,
-               omit_headers: omitted
-             )
+               nil, omit_headers: omitted)
 
     PetstoreClient.ByteStream.close(stream)
     streamed = PetRecorder.requests(server)

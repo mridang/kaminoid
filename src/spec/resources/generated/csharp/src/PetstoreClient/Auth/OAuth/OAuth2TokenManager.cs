@@ -85,12 +85,35 @@ public sealed class OAuth2TokenManager
     /* The scope set this manager caches the token of, empty for the configured scopes. */
     private string[] _scopes = [];
 
-    /// <summary>An access token and the instant after which it must be refreshed (null: never).</summary>
-    private sealed record TokenSnapshot(string AccessToken, DateTimeOffset? RefreshAt)
+    /// <summary>
+    /// An access token and the monotonic timestamp after which it must be refreshed (null: never), so
+    /// that a step of the system clock cannot change when the token expires.
+    /// </summary>
+    private sealed record TokenSnapshot(string AccessToken, long? RefreshAt)
     {
         public bool IsFresh(System.TimeProvider timeProvider) =>
-            RefreshAt is null || timeProvider.GetUtcNow() < RefreshAt.Value;
+            RefreshAt is null || timeProvider.GetTimestamp() - RefreshAt.Value < 0L;
     }
+
+    /// <summary>The monotonic timestamp of a wall-clock expiry.</summary>
+    private long? DeadlineOf(DateTimeOffset? wallExpiry) =>
+        wallExpiry is null
+            ? null
+            : _timeProvider.GetTimestamp()
+                + (long)(
+                    (wallExpiry.Value - _timeProvider.GetUtcNow()).TotalSeconds
+                    * _timeProvider.TimestampFrequency
+                );
+
+    /// <summary>The wall-clock expiry a monotonic timestamp stands for, for a token that is saved or shown.</summary>
+    private DateTimeOffset? WallInstantOf(long? deadline) =>
+        deadline is null
+            ? null
+            : _timeProvider.GetUtcNow()
+                + TimeSpan.FromSeconds(
+                    (deadline.Value - _timeProvider.GetTimestamp())
+                        / (double)_timeProvider.TimestampFrequency
+                );
 
     /// <summary>The session as one request finds it when it starts.</summary>
     private sealed record HeldSession(
@@ -281,7 +304,9 @@ public sealed class OAuth2TokenManager
             _revoked = false;
             RefreshToken = token.RefreshToken?.Expose();
             _snapshot =
-                accessToken.Length == 0 ? null : new TokenSnapshot(accessToken, token.ExpiresAt);
+                accessToken.Length == 0
+                    ? null
+                    : new TokenSnapshot(accessToken, DeadlineOf(token.ExpiresAt));
             _exchanged = true;
         }
     }
@@ -443,7 +468,7 @@ public sealed class OAuth2TokenManager
         {
             AccessToken = new SecretString(accessToken),
             RefreshToken = refreshToken is null ? null : new SecretString(refreshToken),
-            ExpiresAt = response.Snapshot.RefreshAt,
+            ExpiresAt = WallInstantOf(response.Snapshot.RefreshAt),
             Scopes = [.. _scopes],
         };
         try
@@ -974,7 +999,7 @@ public sealed class OAuth2TokenManager
          * read, capped at half the lifetime (a token with a 60 second life is
          * reused for 30 seconds). A response without expires_in carries no
          * expiry, so the token is cached until it is invalidated. */
-        DateTimeOffset? refreshAt = null;
+        long? refreshAt = null;
         if (
             root.TryGetProperty("expires_in", out JsonElement expiresIn)
             && expiresIn.ValueKind != JsonValueKind.Null
@@ -989,12 +1014,12 @@ public sealed class OAuth2TokenManager
             long seconds = ParseExpiresIn(expiresIn);
             refreshAt =
                 seconds > 0L
-                    ? _timeProvider
-                        .GetUtcNow()
-                        .AddSeconds(
-                            seconds - Math.Min(MaxExpirySafetyMarginSeconds, (seconds + 1L) / 2L)
+                    ? _timeProvider.GetTimestamp()
+                        + (long)(
+                            (seconds - Math.Min(MaxExpirySafetyMarginSeconds, (seconds + 1L) / 2L))
+                            * _timeProvider.TimestampFrequency
                         )
-                    : _timeProvider.GetUtcNow();
+                    : _timeProvider.GetTimestamp();
         }
         return new TokenResponse(
             new TokenSnapshot(accessTokenValue, refreshAt),

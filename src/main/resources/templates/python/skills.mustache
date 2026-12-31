@@ -164,7 +164,7 @@ def make_client() -> {{clientClassName}}:
 {{#decided.clientWhen.hasSecuritySchemeEnvVars}}
 ### Credentials from the environment
 
-The authenticator written for each security scheme takes every credential as an optional argument. The argument you pass wins, then the environment variable named below, read once when the authenticator is built (an empty variable counts as unset). A credential found in neither place raises `ValueError` there, before the client exists. A bearer scheme also takes `token_provider=`, a callable returning the current token that runs for every request; it wins over the environment variable and cannot be combined with `token`.
+The authenticator written for each security scheme takes every credential as an optional argument. The argument you pass wins, then the environment variable named below, read once when the authenticator is built (an empty variable counts as unset). A credential found in neither place raises `ValueError` there, before the client exists. A bearer scheme also takes `token_provider=`, a callable returning the current token, or an awaitable of it, that runs for every request; it wins over the environment variable and cannot be combined with `token`.
 
 | Scheme | Field | Environment variable |
 |---|---|---|
@@ -257,6 +257,32 @@ def make_client() -> {{clientClassName}}:
     return {{clientClassName}}(FakeAuthenticator())
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```python file
+import io
+from typing import Any
+
+import urllib3
+
+from {{packageName}}.auth.authenticator import Authenticator
+from {{packageName}}.{{clientClassFile}} import {{clientClassName}}
+
+
+class CannedPool(urllib3.PoolManager):
+    def urlopen(self, method: str, url: str, *args: Any, **kwargs: Any) -> urllib3.BaseHTTPResponse:
+        return urllib3.HTTPResponse(
+            body=io.BytesIO(b"{}"),
+            status=200,
+            headers={"Content-Type": "application/json"},
+            preload_content=False,
+        )
+
+
+def stubbed_client(fake: Authenticator) -> {{clientClassName}}:
+    return {{clientClassName}}(fake, pool_manager=CannedPool())
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `{{rootErrorClassName}}`; catching it handles them all. `ApiException` is only the HTTP branch: a response body that cannot be decoded raises `SerializationException`, and a failed OAuth2 token exchange raises `OAuth2ServerException` or `OAuth2TokenException`, all siblings of `ApiException`. The error hierarchy is:
@@ -291,7 +317,48 @@ Every error the SDK raises derives from `{{rootErrorClassName}}`; catching it ha
       - `NetworkTimeoutException` (the request timed out, status 0)
     - `ResponseTooLargeException` (a buffered body passed `max_response_bytes`)
 
-{{>error_example}}
+{{#pyGuide.firstOperations}}
+{{#pyOperation}}
+```python file
+from typing import Optional
+
+{{#pyPathParams}}
+from pydantic import StrictBool, StrictFloat, StrictStr
+
+{{/pyPathParams}}
+from {{packageName}}.{{clientClassFile}} import {{clientClassName}}
+{{#pyOptionsArguments}}
+from {{packageName}}.api.options import {{{dataType}}}
+{{/pyOptionsArguments}}
+from {{packageName}}.errors import (
+    NotFoundException,
+    ClientException,
+    ServerException,
+    ApiException,
+    {{rootErrorClassName}},
+)
+{{#pyModelBodies}}
+from {{modelPackage}} import {{{dataType}}}
+{{/pyModelBodies}}
+
+
+async def {{operationId}}_or_report(client: {{clientClassName}}{{#vendorExtensions.decided.callSignatureNoServer}}, {{{decidedSlot.slotText.reportParameter}}}{{/vendorExtensions.decided.callSignatureNoServer}}) -> None:
+    try:
+        result = await client.{{clientPropertyName}}.{{operationId}}({{#vendorExtensions.decided.callSignatureNoServer}}{{{decidedSlot.slotText.reportArgument}}}{{/vendorExtensions.decided.callSignatureNoServer}})
+        print(result)
+    except NotFoundException as e:
+        print(f"Not found: {e}")
+    except ClientException as e:
+        print(f"Client error {e.status_code}: {e}")
+    except ServerException as e:
+        print(f"Server error: {e}")
+    except ApiException as e:
+        print(f"API error: {e}")
+    except {{rootErrorClassName}} as e:
+        print(f"SDK error (serialization or OAuth2): {e}")
+```
+{{/pyOperation}}
+{{/pyGuide.firstOperations}}
 
 ## Configuration
 

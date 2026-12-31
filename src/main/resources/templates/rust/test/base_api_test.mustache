@@ -615,7 +615,7 @@ async fn a_response_status_raises_the_exception_class_declared_for_that_status()
         "http://localhost/callback",
         vec![],
         "",
-    );
+    ).expect("a valid authenticator");
     let api = PetApi::new(client.clone(), config, Some(Arc::new(auth)));
     let pet = Pet::new("Unexchanged".to_string(), HashSet::new());
     let err = api

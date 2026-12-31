@@ -7,11 +7,11 @@ public enum SchemeKind {
     DIGEST("DigestAuthenticator", true),
     API_KEY("ApiKeyAuthenticator", true),
     CLIENT_CREDENTIALS("OAuth2ClientCredentialsAuthenticator", true),
-    PASSWORD("OAuth2PasswordAuthenticator", false),
-    AUTHORIZATION_CODE("OAuth2AuthorizationCodeAuthenticator", false),
-    IMPLICIT("OAuth2ImplicitAuthenticator", false),
-    DEVICE_AUTHORIZATION("OAuth2DeviceAuthorizationAuthenticator", false),
-    OPENID_CONNECT("OpenIdConnectAuthenticator", false);
+    PASSWORD("OAuth2PasswordAuthenticator", true),
+    AUTHORIZATION_CODE("OAuth2AuthorizationCodeAuthenticator", true),
+    IMPLICIT("OAuth2ImplicitAuthenticator", true),
+    DEVICE_AUTHORIZATION("OAuth2DeviceAuthorizationAuthenticator", true),
+    OPENID_CONNECT("OpenIdConnectAuthenticator", true);
 
     private final String baseClass;
     private final boolean validatesCredentials;

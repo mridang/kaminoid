@@ -63,6 +63,14 @@ class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthentic
             raise ValueError(
                 "OAuth2 client credentials need both a client id and a client secret"
             )
+        for credential, value in (
+            ("client id", self.client_id),
+            ("client secret", self.client_secret),
+        ):
+            if any(c in ("\r", "\n", "\x00") for c in value):
+                raise ValueError(
+                    f"OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )
         # Normalise scopes to a tuple so the frozen instance holds an immutable
         # sequence. object.__setattr__ is required to assign on a frozen
         # dataclass.

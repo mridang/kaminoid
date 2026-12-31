@@ -288,6 +288,47 @@ val fake = object : Authenticator {
 val client = {{clientClassName}}(fake)
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```kotlin file
+import {{invokerPackage}}.{{clientClassName}}
+import {{invokerPackage}}.TransportOptions
+import {{invokerPackage}}.auth.Authenticator
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngineBase
+import io.ktor.client.engine.HttpClientEngineCapability
+import io.ktor.client.engine.HttpClientEngineConfig
+import io.ktor.client.engine.callContext
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpProtocolVersion
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.util.date.GMTDate
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.InternalAPI
+
+class StubbedEngine : HttpClientEngineBase("stubbed") {
+    override val config = HttpClientEngineConfig()
+    override val supportedCapabilities: Set<HttpClientEngineCapability<*>> = setOf(HttpTimeoutCapability)
+
+    @OptIn(InternalAPI::class)
+    override suspend fun execute(data: HttpRequestData) = HttpResponseData(
+        HttpStatusCode.OK,
+        GMTDate(),
+        headersOf(HttpHeaders.ContentType, "application/json"),
+        HttpProtocolVersion.HTTP_1_1,
+        ByteReadChannel("{}"),
+        callContext(),
+    )
+}
+
+fun stubbedClient(fake: Authenticator): {{clientClassName}} =
+    {{clientClassName}}(fake, TransportOptions.builder().httpClient(HttpClient(StubbedEngine()) { followRedirects = false }).build())
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `{{rootErrorClassName}}`. Besides the HTTP errors under `ApiException` it has three siblings: `SerializationException` (a body or value that could not be encoded or decoded), `OAuth2ServerException` (the token endpoint answered with an OAuth2 error, with `code`, `description` and `uri`) and `OAuth2TokenException` (a token response that is unusable). The error hierarchy is:
@@ -321,7 +362,39 @@ Every error the SDK raises derives from `{{rootErrorClassName}}`. Besides the HT
   - `NetworkException` (no HTTP response, status 0)
     - `NetworkTimeoutException` (the request timed out, status 0)
 
-{{>error_example}}
+{{#kotlinClient.firstOperations}}```kotlin file
+import {{invokerPackage}}.{{clientClassName}}
+import {{invokerPackage}}.errors.ApiException
+import {{invokerPackage}}.errors.ClientException
+import {{invokerPackage}}.errors.NotFoundException
+import {{invokerPackage}}.errors.ServerException
+import {{invokerPackage}}.errors.{{rootErrorClassName}}
+{{#bodyModels}}
+import {{modelPackage}}.{{{.}}}
+{{/bodyModels}}
+{{#arguments}}
+{{#argument.decidedSlot.slotLines.optionsImport}}
+{{{.}}}
+{{/argument.decidedSlot.slotLines.optionsImport}}
+{{/arguments}}
+
+/* Operations are suspend functions, so they must be called from a coroutine. */
+suspend fun {{operation.operationId}}OrReport(client: {{clientClassName}}{{#arguments}}, {{argument.paramName}}: {{{argument.dataType}}}{{{argument.decidedSlot.slotText.nullMark}}}{{/arguments}}) {
+    try {
+        client.{{property}}.{{operation.operationId}}({{#arguments}}{{separator}}{{argument.paramName}}{{/arguments}})
+    } catch (e: NotFoundException) {
+        println("Not found: ${e.message}")
+    } catch (e: ClientException) {
+        println("Client error ${e.statusCode}: ${e.message}")
+    } catch (e: ServerException) {
+        println("Server error: ${e.message}")
+    } catch (e: ApiException) {
+        println("API error: ${e.message}")
+    } catch (e: {{rootErrorClassName}}) {
+        println("SDK error (serialization or OAuth2): ${e.message}")
+    }
+}
+```{{/kotlinClient.firstOperations}}
 
 `ApiException` has `requestMethod` and `requestPath` (the path without its query string), shown on a `Request:` line of its string form; both are null on an exception you built yourself. When an operation declares several `2xx` responses with different schemas its result is a union decoded by the status code the server sent.
 

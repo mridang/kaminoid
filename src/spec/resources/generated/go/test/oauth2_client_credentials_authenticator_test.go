@@ -83,6 +83,25 @@ func TestOAuth2ClientCredentialsAuthenticator_AnEmptyClientIdOrClientSecretIsRef
 	}
 }
 
+// bhv: authoauthtwoclientcred018
+func TestOAuth2ClientCredentialsAuthenticator_AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id, secret string
+		want       error
+	}{
+		{"a\r\nb", "secret", oauth.ErrOAuth2ClientIDControlChar},
+		{"id", "a\nb", oauth.ErrOAuth2ClientSecretControlChar},
+		{"id", "a\x00b", oauth.ErrOAuth2ClientSecretControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOAuth2ClientCredentialsAuthenticator("https://api.example.com", c.id, c.secret, "https://auth.example.com/token", []string{"read"})
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, %q: expected %v, got %v", c.id, c.secret, c.want, err)
+		}
+	}
+}
+
 // bhv: authoauthtwoclientcred010
 func TestOAuth2ClientCredentialsAuthenticator_SendsClientCredentialsGrantType(t *testing.T) {
 	t.Parallel()

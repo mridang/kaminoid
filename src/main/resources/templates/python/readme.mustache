@@ -476,7 +476,7 @@ HTTP Digest schemes get a DigestAuthenticator built from a username and a passwo
 
 A token response whose `token_type` is not `bearer` (any case) raises `OAuth2TokenException`, and an OpenID Connect discovery document whose `issuer` differs from the discovery URL, or whose endpoints are not https (loopback hosts excepted), raises `SerializationException`.
 
-`{{clientClassName}}.with_token(host, access_token)` builds a client with a Bearer token. Each credential is resolved once, when the client is built: the argument you pass wins, then the environment variable (`{{envBaseUrlVariable}}` for the host, `{{envTokenVariable}}` for the token); an empty value counts as unset. A host or token that cannot be resolved raises `ValueError` there and then, not on the first request. Pass `token_provider=` (a callable returning the current token, run for every request) instead of a static token when the token rotates. 
+`{{clientClassName}}.with_token(host, access_token)` builds a client with a Bearer token. Each credential is resolved once, when the client is built: the argument you pass wins, then the environment variable (`{{envBaseUrlVariable}}` for the host, `{{envTokenVariable}}` for the token); an empty value counts as unset. A host or token that cannot be resolved raises `ValueError` there and then, not on the first request. Pass `token_provider=` (a callable returning the current token, or an awaitable of it, run for every request) instead of a static token when the token rotates. 
 
 The authenticator written for each security scheme in the API does the same for its own credentials: the argument you pass wins, then its environment variable, read once when the authenticator is built (an empty variable counts as unset), and a credential found in neither place raises `ValueError` there and then. A bearer scheme also accepts `token_provider=` in place of `token`. The variables are:
 {{#decided.clientWhen.hasSecuritySchemeEnvVars}}
@@ -521,7 +521,48 @@ When a body fails to decode inside a nested value, the error text ends with the 
 
 A call that handles its errors looks like this:
 
-{{>error_example}}
+{{#pyGuide.firstOperations}}
+{{#pyOperation}}
+```python file
+from typing import Optional
+
+{{#pyPathParams}}
+from pydantic import StrictBool, StrictFloat, StrictStr
+
+{{/pyPathParams}}
+from {{packageName}}.{{clientClassFile}} import {{clientClassName}}
+{{#pyOptionsArguments}}
+from {{packageName}}.api.options import {{{dataType}}}
+{{/pyOptionsArguments}}
+from {{packageName}}.errors import (
+    NotFoundException,
+    ClientException,
+    ServerException,
+    ApiException,
+    {{rootErrorClassName}},
+)
+{{#pyModelBodies}}
+from {{modelPackage}} import {{{dataType}}}
+{{/pyModelBodies}}
+
+
+async def {{operationId}}_or_report(client: {{clientClassName}}{{#vendorExtensions.decided.callSignatureNoServer}}, {{{decidedSlot.slotText.reportParameter}}}{{/vendorExtensions.decided.callSignatureNoServer}}) -> None:
+    try:
+        result = await client.{{clientPropertyName}}.{{operationId}}({{#vendorExtensions.decided.callSignatureNoServer}}{{{decidedSlot.slotText.reportArgument}}}{{/vendorExtensions.decided.callSignatureNoServer}})
+        print(result)
+    except NotFoundException as e:
+        print(f"Not found: {e}")
+    except ClientException as e:
+        print(f"Client error {e.status_code}: {e}")
+    except ServerException as e:
+        print(f"Server error: {e}")
+    except ApiException as e:
+        print(f"API error: {e}")
+    except {{rootErrorClassName}} as e:
+        print(f"SDK error (serialization or OAuth2): {e}")
+```
+{{/pyOperation}}
+{{/pyGuide.firstOperations}}
 
 ### Operations with several success responses
 

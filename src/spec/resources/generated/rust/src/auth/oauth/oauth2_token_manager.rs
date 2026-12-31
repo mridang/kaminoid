@@ -80,31 +80,25 @@ struct TokenSettings {
     revocation_url: String,
 }
 
-/// When a held token stops being used.
+/// When a held token stops being used: an instant of the monotonic clock, so that a step of the
+/// system clock cannot change when it expires.
 #[derive(Clone, Copy)]
-enum TokenExpiry {
-    /// Of a token this process obtained: the lifetime the server gave runs on
-    /// the monotonic clock.
-    Obtained(Instant),
-    /// Of a restored token: a moment of the wall clock.
-    Restored(SystemTime),
-}
+struct TokenExpiry(Instant);
 
 impl TokenExpiry {
+    /// Of a restored token: the instant its wall-clock expiry stands for now. An expiry that has
+    /// passed is the current instant.
+    fn restored(wall_expiry: SystemTime, clock: &dyn Clock) -> Self {
+        let remaining = wall_expiry.duration_since(clock.now()).unwrap_or_default();
+        Self(clock.instant() + remaining)
+    }
+
     fn has_passed(self, clock: &dyn Clock) -> bool {
-        match self {
-            Self::Obtained(expiry) => clock.instant() >= expiry,
-            Self::Restored(expiry) => clock.now() >= expiry,
-        }
+        clock.instant() >= self.0
     }
 
     fn wall_time(self, clock: &dyn Clock) -> SystemTime {
-        match self {
-            Self::Obtained(expiry) => {
-                clock.now() + expiry.saturating_duration_since(clock.instant())
-            }
-            Self::Restored(expiry) => expiry,
-        }
+        clock.now() + self.0.saturating_duration_since(clock.instant())
     }
 }
 
@@ -266,7 +260,9 @@ impl OAuth2TokenManager {
             .refresh_token
             .map(|secret| secret.expose().to_string())
             .unwrap_or_default();
-        inner.token_expiry = token.expires_at.map(TokenExpiry::Restored);
+        inner.token_expiry = token
+            .expires_at
+            .map(|expiry| TokenExpiry::restored(expiry, self.clock().as_ref()));
         inner.revoked = false;
         self.exchanged.store(true, Ordering::SeqCst);
     }
@@ -710,10 +706,9 @@ impl OAuth2TokenManager {
                     let margin = Duration::from_secs(
                         EXPIRY_SAFETY_MARGIN_SECONDS.min(expires_in.div_ceil(2)),
                     );
-                    inner.token_expiry =
-                        Some(TokenExpiry::Obtained(clock.instant() + (lifetime - margin)));
+                    inner.token_expiry = Some(TokenExpiry(clock.instant() + (lifetime - margin)));
                 } else {
-                    inner.token_expiry = Some(TokenExpiry::Obtained(clock.instant()));
+                    inner.token_expiry = Some(TokenExpiry(clock.instant()));
                 }
             }
         }

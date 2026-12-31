@@ -21,6 +21,7 @@ use crate::auth::http_aware_authenticator::HttpAwareAuthenticator;
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
 use crate::auth::oauth::oauth2_token_manager::{IdTokenCheck, OAuth2TokenManager};
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
+use crate::errors::configuration_exception::ConfigurationException;
 use crate::errors::oauth2_authorization_code_exception::OAuth2AuthorizationCodeException;
 
 /// Authenticator for the OAuth2 Authorization Code flow.
@@ -67,8 +68,15 @@ impl OAuth2AuthorizationCodeAuthenticator {
         redirect_uri: &str,
         scopes: Vec<String>,
         refresh_url: &str,
-    ) -> Self {
-        Self::with_token_manager(
+    ) -> Result<Self, ConfigurationException> {
+        for (credential, value) in [("client id", client_id), ("client secret", client_secret)] {
+            if value.contains(['\r', '\n', '\0']) {
+                return Err(ConfigurationException::InvalidArgument(format!(
+                    "OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )));
+            }
+        }
+        Ok(Self::with_token_manager(
             host,
             client_id,
             client_secret,
@@ -78,7 +86,7 @@ impl OAuth2AuthorizationCodeAuthenticator {
             scopes,
             refresh_url,
             Arc::new(OAuth2TokenManager::new()),
-        )
+        ))
     }
 
     /// Creates an authenticator that keeps its session in an existing token

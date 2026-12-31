@@ -5116,7 +5116,10 @@ test('a body that breaks one validation keyword is refused before it is sent', f
     ],
     'exclusiveMinimum' => [static fn (Allowance $a): Allowance => $a->withRatio(0.0), 'ratio must be greater than 0'],
     'exclusiveMaximum' => [static fn (Allowance $a): Allowance => $a->withRatio(1.0), 'ratio must be less than 1'],
-    'a NaN against a bound' => [static fn (Allowance $a): Allowance => $a->withRatio(NAN), 'ratio must be greater than 0'],
+    'a NaN against a bound' => [
+        static fn (Allowance $a): Allowance => $a->withRatio(NAN),
+        'ratio must be greater than 0',
+    ],
     'multipleOf' => [static fn (Allowance $a): Allowance => $a->withStep(7), 'step must be a multiple of 5'],
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'minItems' => [static fn (Allowance $a): Allowance => $a->withCodes(new \Ds\Vector()), 'codes must have at least 1 items'],
@@ -5707,6 +5710,7 @@ test('new credentials from the callback are sent once more and kept for later ca
 test('a callback that returns no authenticator is refused by name', function (): void {
     $server = challengingServer('new', 401, [STEP_UP_CHALLENGE]);
     $authenticator = new BearerAuthenticator($server->url(''), 'old');
+    // @phpstan-ignore argument.type
     $authenticator->setChallengeCallback(static fn (): mixed => 'new');
     $api = attemptApi($server, auth: $authenticator);
 

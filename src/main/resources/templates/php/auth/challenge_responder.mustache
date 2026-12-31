@@ -136,6 +136,7 @@ final class ChallengeResponder
         $setting = $this->settings;
         $this->running = true;
         try {
+            /** @var mixed $given a callback of any kind may return anything; the check below refuses the rest */
             $given = ($this->callback)($challenge, $call, $authServer);
             if ($given !== null && !$given instanceof Authenticator) {
                 throw new \InvalidArgumentException('The challenge callback must return an authenticator or null');

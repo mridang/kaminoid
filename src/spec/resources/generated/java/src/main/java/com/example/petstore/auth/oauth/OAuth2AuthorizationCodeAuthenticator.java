@@ -194,6 +194,13 @@ public class OAuth2AuthorizationCodeAuthenticator extends BaseAuthenticator
       String redirectUri,
       List<String> scopes,
       OAuth2TokenManager tokenManager) {
+    for (String[] credential :
+        new String[][] {{"client id", clientId}, {"client secret", clientSecret}}) {
+      if (credential[1].chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
+        throw new IllegalArgumentException(
+            "OAuth2 " + credential[0] + " must not contain CR, LF, or NUL characters");
+      }
+    }
     this.host = host;
     this.clientId = clientId;
     this.clientSecret = new SecretString(clientSecret);

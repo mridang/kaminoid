@@ -85,6 +85,11 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
       raise ArgumentError, "OAuth2 client credentials need both a client id and a client secret"
     end
 
+    for {credential, value} <- [{"client id", client_id}, {"client secret", client_secret}],
+        String.contains?(value, ["\r", "\n", <<0>>]) do
+      raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+    end
+
     {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
 
     %__MODULE__{
@@ -272,9 +277,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
         self.token_manager,
         self.token_url,
         params,
-        extra_headers,
-        cancellation_token: Keyword.get(context, :cancellation_token)
-      )
+        extra_headers, cancellation_token: Keyword.get(context, :cancellation_token))
 
     %{"Authorization" => "Bearer #{token}"}
   end

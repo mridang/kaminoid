@@ -43,6 +43,14 @@ open class OAuth2PasswordAuthenticator(
     private val clientAuthMethod: ClientAuthMethod = ClientAuthMethod.BODY,
 ) : BaseAuthenticator(),
     HttpAwareAuthenticator {
+    init {
+        for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret, "username" to username, "password" to password)) {
+            require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
+                "OAuth2 $credential must not contain CR, LF, or NUL characters"
+            }
+        }
+    }
+
     private var tokenManager = OAuth2TokenManager()
 
     /**

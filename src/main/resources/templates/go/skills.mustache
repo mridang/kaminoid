@@ -115,12 +115,15 @@ import (
 	"{{packageName}}/pkg/auth/oauth"
 )
 
-func newClient() *{{packageName}}.{{clientClassName}} {
-	authenticator := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+func newClient() (*{{packageName}}.{{clientClassName}}, error) {
+	authenticator, err := oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com", "client-id", "client-secret",
 		"https://auth.example.com/authorize", "https://auth.example.com/token",
 		"https://app.example.com/callback", nil, "")
-	return {{packageName}}.New{{clientClassName}}(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return {{packageName}}.New{{clientClassName}}(authenticator, nil), nil
 }
 ```
 
@@ -134,11 +137,14 @@ import (
 	"{{packageName}}/pkg/auth/oauth"
 )
 
-func newClient() *{{packageName}}.{{clientClassName}} {
-	authenticator := oauth.NewOAuth2PasswordAuthenticator(
+func newClient() (*{{packageName}}.{{clientClassName}}, error) {
+	authenticator, err := oauth.NewOAuth2PasswordAuthenticator(
 		"https://api.example.com", "client-id", "client-secret",
 		"https://auth.example.com/token", "username", "password", nil, "")
-	return {{packageName}}.New{{clientClassName}}(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return {{packageName}}.New{{clientClassName}}(authenticator, nil), nil
 }
 ```
 
@@ -155,8 +161,11 @@ import (
 )
 
 func newClient() (*{{packageName}}.{{clientClassName}}, error) {
-	authenticator := oauth.NewOAuth2ImplicitAuthenticator(
+	authenticator, err := oauth.NewOAuth2ImplicitAuthenticator(
 		"https://api.example.com", "client-id", "https://auth.example.com/authorize", nil)
+	if err != nil {
+		return nil, err
+	}
 	if err := authenticator.SetAccessToken("your-access-token"); err != nil {
 		return nil, err
 	}
@@ -174,11 +183,14 @@ import (
 	"{{packageName}}/pkg/auth/oauth"
 )
 
-func newClient() *{{packageName}}.{{clientClassName}} {
-	authenticator := oauth.NewOpenIdConnectAuthenticator(
+func newClient() (*{{packageName}}.{{clientClassName}}, error) {
+	authenticator, err := oauth.NewOpenIdConnectAuthenticator(
 		"https://api.example.com", "https://auth.example.com/.well-known/openid-configuration",
 		"client-id", "client-secret", "https://app.example.com/callback", nil)
-	return {{packageName}}.New{{clientClassName}}(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return {{packageName}}.New{{clientClassName}}(authenticator, nil), nil
 }
 ```
 
@@ -292,6 +304,37 @@ func newClient() *{{packageName}}.{{clientClassName}} {
 }
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```go file
+import (
+	"io"
+	"net/http"
+	"strings"
+
+	"{{packageName}}/pkg"
+)
+
+type stubTransport struct{}
+
+func (stubTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader("{}")),
+		Request:    req,
+	}, nil
+}
+
+func newStubbedClient(fake {{packageName}}.Authenticator) (*{{packageName}}.{{clientClassName}}, error) {
+	transport, err := {{packageName}}.NewTransportOptionsBuilder().RoundTripper(stubTransport{}).Build()
+	if err != nil {
+		return nil, err
+	}
+	return {{packageName}}.New{{clientClassName}}(fake, transport), nil
+}
+```
+
 ## Error Handling
 
 Every failure the SDK produces satisfies the `{{rootErrorClassName}}` interface, so one `errors.As` against it catches all of them. It has four direct kinds: `ApiException` (an HTTP response or a transport failure), `SerializationException` (a request or response body that cannot be encoded or decoded), `OAuth2ServerException` (the token endpoint answered with an error) and `OAuth2TokenException` (the token response was unusable). The last two surface from the first authenticated call, so they are siblings of `ApiException`, not subtypes of it: an `ApiException` branch alone lets them escape. The error hierarchy is:
@@ -325,7 +368,45 @@ Every failure the SDK produces satisfies the `{{rootErrorClassName}}` interface,
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
 
-{{>error_example}}
+{{#goDocs.firstApis}}
+```go file
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"{{packageName}}/pkg"
+{{#firstOperations}}
+{{#vendorExtensions.go.snippetModelImportLines}}
+	"{{packageName}}/pkg/models"
+{{/vendorExtensions.go.snippetModelImportLines}}
+{{#vendorExtensions.go.snippetOptionsImportLines}}
+	opts "{{packageName}}/pkg/options"
+{{/vendorExtensions.go.snippetOptionsImportLines}}
+{{/firstOperations}}
+)
+
+func {{#firstOperations}}{{vendorExtensions.decided.opLocalName}}OrReport(ctx context.Context, client *{{packageName}}.{{clientClassName}}{{#vendorExtensions.go.snippetParameters}}, {{#paths}}{{{name}}} {{{type}}}{{/paths}}{{#bodies}}{{{name}}} {{{typeText}}}{{/bodies}}{{#options}}options *opts.{{{type}}}{{/options}}{{#servers}}server {{packageName}}.{{{type}}}{{/servers}}{{/vendorExtensions.go.snippetParameters}}){{/firstOperations}} {
+	{{#firstOperations}}{{{vendorExtensions.go.resultDiscard}}}{{/firstOperations}}err := client.{{baseName}}.{{#firstOperations}}{{operationId}}(ctx{{#vendorExtensions.decided.opSignatureArgs}}, {{paramName}}{{/vendorExtensions.decided.opSignatureArgs}}){{/firstOperations}}
+	var notFound *{{packageName}}.NotFoundException
+	var clientErr *{{packageName}}.{{clientClassName}}Exception
+	var serverErr *{{packageName}}.ServerException
+	var apiErr *{{packageName}}.ApiException
+	var root {{packageName}}.{{rootErrorClassName}}
+	if errors.As(err, &notFound) {
+		fmt.Printf("Not found: %s\n", notFound.Error())
+	} else if errors.As(err, &clientErr) {
+		fmt.Printf("Client error %d: %s\n", clientErr.StatusCode(), clientErr.Error())
+	} else if errors.As(err, &serverErr) {
+		fmt.Printf("Server error: %s\n", serverErr.Error())
+	} else if errors.As(err, &apiErr) {
+		fmt.Printf("API error %d: %s\n", apiErr.StatusCode(), apiErr.Error())
+	} else if errors.As(err, &root) {
+		fmt.Printf("SDK error: %s\n", root.Error())
+	}
+}
+```
+{{/goDocs.firstApis}}
 
 ## Configuration
 

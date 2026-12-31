@@ -64,7 +64,7 @@ impl AdoptionAuthAuthorizationCodeAuthenticator {
             redirect_uri,
             vec!["adoptions:read".to_string(), "adoptions:write".to_string()],
             "https://auth.example.com/oauth/refresh",
-        )))
+        )?))
     }
 }
 

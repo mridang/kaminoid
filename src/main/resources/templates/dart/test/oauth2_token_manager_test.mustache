@@ -278,6 +278,31 @@ void main() {
       expect(client.requestCount, equals(2));
     });
 
+    test('a cached token expires by elapsed time, so a step of the wall clock changes nothing',
+        tags: ['authoauthtwotokenmgr960'], () async {
+      final client = _FakeApiClient();
+      client.enqueue('{"access_token":"token-1","expires_in":60}');
+
+      final manager = OAuth2TokenManager();
+      manager.setApiClient(client);
+
+      final params = {'grant_type': 'client_credentials'};
+      const tokenUrl = 'https://auth.example.com/token';
+
+      await manager.getAccessToken(tokenUrl, params);
+
+      client.clock.stepWall(const Duration(hours: 1));
+      client.clock.advance(const Duration(seconds: 1));
+      await manager.getAccessToken(tokenUrl, params);
+      expect(client.requestCount, equals(1));
+
+      client.clock.stepWall(const Duration(hours: -1));
+      client.clock.advance(const Duration(seconds: 30));
+      client.enqueue('{"access_token":"token-2","expires_in":60}');
+      expect(await manager.getAccessToken(tokenUrl, params), equals('token-2'));
+      expect(client.requestCount, equals(2));
+    });
+
     test('returns cached token when not expired', tags: ['authoauthtwotokenmgr025'], () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","expires_in":3600}');

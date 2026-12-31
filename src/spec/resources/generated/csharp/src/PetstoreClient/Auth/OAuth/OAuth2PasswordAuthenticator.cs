@@ -57,6 +57,23 @@ public class OAuth2PasswordAuthenticator
         ClientAuthMethod clientAuthMethod = ClientAuthMethod.Body
     )
     {
+        foreach (
+            var (credential, value) in new[]
+            {
+                ("client id", clientId),
+                ("client secret", clientSecret.Expose()),
+                ("username", username),
+                ("password", password.Expose()),
+            }
+        )
+        {
+            if (value.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+            {
+                throw new ArgumentException(
+                    $"OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                );
+            }
+        }
         _host = host;
         _clientId = clientId;
         _clientSecret = clientSecret;

@@ -139,6 +139,25 @@ describe('OAuth2TokenManager', () => {
     expect(mockClient.callCount).toBe(2);
   });
 
+  // bhv: authoauthtwotokenmgr960
+  test('a cached token expires by elapsed time, so a step of the wall clock changes nothing', async () => {
+    mockClient.responseBody = JSON.stringify({ access_token: 'token-1', expires_in: 60 });
+    const url = 'https://auth.example.com/token';
+    const grant = { grant_type: 'client_credentials' };
+
+    await tokenManager.getAccessToken(url, grant);
+
+    clock.stepWall(3_600_000);
+    clock.advance(1_000);
+    await tokenManager.getAccessToken(url, grant);
+    expect(mockClient.callCount).toBe(1);
+
+    clock.stepWall(-3_600_000);
+    clock.advance(30_000);
+    await tokenManager.getAccessToken(url, grant);
+    expect(mockClient.callCount).toBe(2);
+  });
+
   // bhv: authoauthtwotokenmgr025
   test('returns cached token when not expired', async () => {
     mockClient.responseBody = JSON.stringify({

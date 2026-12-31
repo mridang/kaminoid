@@ -50,7 +50,7 @@ public final class LegacyAuthPasswordAuthenticator: OAuth2PasswordAuthenticator,
     let password = try BaseAuthenticator.credential(
       password, name: "password", variable: "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD",
       environment: environment)
-    super.init(
+    try super.init(
       host: host, clientID: clientId, clientSecret: clientSecret,
       tokenURL: "https://auth.example.com/oauth/token", username: username, password: password,
       scopes: ["read"], refreshURL: "https://auth.example.com/oauth/refresh")

@@ -91,6 +91,15 @@ public class OAuth2DeviceAuthorizationAuthenticator
         Uri? refreshUrl = null
     )
     {
+        foreach (var (credential, value) in new[] { ("client id", clientId) })
+        {
+            if (value.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+            {
+                throw new ArgumentException(
+                    $"OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                );
+            }
+        }
         _host = host;
         _clientId = clientId;
         _deviceAuthorizationUrl = deviceAuthorizationUrl;

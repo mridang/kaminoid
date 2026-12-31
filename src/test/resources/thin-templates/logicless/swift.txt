@@ -35,7 +35,6 @@ template swift/cancellation_token.mustache
 template swift/clock.mustache
 template swift/configuration.mustache
 template swift/editorconfig.mustache
-template swift/error_example.mustache
 template swift/errors/api_exception.mustache
 template swift/errors/bad_gateway_error.mustache
 template swift/errors/bad_request_error.mustache

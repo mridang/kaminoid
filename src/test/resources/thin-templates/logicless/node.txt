@@ -59,7 +59,6 @@ template node/deep_input.mustache
 template node/default_api_client.mustache
 template node/dev_dependencies.mustache
 template node/editorconfig.mustache
-template node/error_example.mustache
 template node/errors/api-exception.mustache
 template node/errors/bad-gateway-error.mustache
 template node/errors/bad-request-error.mustache

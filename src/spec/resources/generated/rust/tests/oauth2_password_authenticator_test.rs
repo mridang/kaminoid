@@ -111,6 +111,7 @@ fn create_authenticator() -> OAuth2PasswordAuthenticator {
         vec!["read".to_string(), "write".to_string()],
         "",
     )
+    .expect("a valid authenticator")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -225,6 +226,7 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
         vec!["read".to_string()],
         "",
     )
+    .expect("a valid authenticator")
     .with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
 
@@ -299,7 +301,8 @@ async fn without_a_refresh_url_the_refresh_grant_also_goes_to_token_url() {
         "testpass",
         vec!["read".to_string()],
         "",
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
@@ -341,7 +344,8 @@ async fn the_first_grant_goes_to_token_url_and_the_refresh_grant_to_refresh_url(
             "testpass",
             vec!["read".to_string()],
             refresh_url,
-        );
+        )
+        .expect("a valid authenticator");
         auth.set_api_client(client.clone());
 
         auth.auth_headers().await;
@@ -411,6 +415,7 @@ async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reser
         vec!["read".to_string()],
         "",
     )
+    .expect("a valid authenticator")
     .with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
 
@@ -534,7 +539,8 @@ async fn the_password_refresh_grant_goes_to_the_refresh_url_and_falls_back_to_th
         "testpass",
         vec![],
         "https://auth.example.com/refresh",
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
@@ -586,7 +592,8 @@ async fn rejected_refresh_re_runs_the_password_grant() {
         "testpass",
         vec![],
         "https://auth.example.com/refresh",
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
@@ -665,7 +672,8 @@ async fn the_password_token_body_keeps_tilde_literal_and_percent_encodes_reserve
         &secret_value,
         vec![],
         "",
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
@@ -721,7 +729,8 @@ async fn the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_
         "testpass",
         vec!["read".to_string(), "write".to_string()],
         "https://auth.example.com/refresh",
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;

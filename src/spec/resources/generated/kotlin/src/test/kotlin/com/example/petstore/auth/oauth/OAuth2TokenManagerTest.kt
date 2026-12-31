@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 class OAuth2TokenManagerTest {
@@ -255,6 +256,32 @@ class OAuth2TokenManagerTest {
             assertEquals(1, client.urls.size)
 
             clock.advance(2.seconds)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(2, client.urls.size)
+        }
+
+    @Test
+    @Tag("authoauthtwotokenmgr960")
+    @DisplayName("a cached token expires by elapsed time, so a step of the wall clock changes nothing")
+    fun aCachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() =
+        runBlocking {
+            val client = FakeApiClient()
+            val clock = FakeClock()
+            client.testClock = clock
+            repeat(2) { client.enqueue("""{"access_token":"fresh","expires_in":60}""") }
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            val params = mapOf("grant_type" to "client_credentials")
+
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+
+            clock.stepWall(1.hours)
+            clock.advance(1.seconds)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(1, client.urls.size)
+
+            clock.stepWall((-1).hours)
+            clock.advance(30.seconds)
             assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
             assertEquals(2, client.urls.size)
         }

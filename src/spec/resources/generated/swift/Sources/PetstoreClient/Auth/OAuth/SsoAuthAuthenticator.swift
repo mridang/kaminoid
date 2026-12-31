@@ -44,7 +44,7 @@ public final class SsoAuthAuthenticator: OpenIdConnectAuthenticator, @unchecked 
     let redirectUri = try BaseAuthenticator.credential(
       redirectUri, name: "redirectUri",
       variable: "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI", environment: environment)
-    super.init(
+    try super.init(
       host: host, openIDConnectURL: "https://auth.example.com/.well-known/openid-configuration",
       clientID: clientId, clientSecret: clientSecret, redirectURI: redirectUri, scopes: [])
   }

@@ -20,6 +20,7 @@ fn create_authenticator() -> OAuth2ImplicitAuthenticator {
         "https://auth.example.com/authorize",
         vec!["read".to_string(), "write".to_string()],
     )
+    .expect("a valid authenticator")
 }
 
 #[test]
@@ -67,7 +68,8 @@ fn the_implicit_authorization_url_percent_encodes_reserved_punctuation_and_keeps
         "my-client-id",
         "https://auth.example.com/authorize",
         vec!["a~b".to_string(), "c*d!e'f(g)".to_string()],
-    );
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("st~*!'()");
 

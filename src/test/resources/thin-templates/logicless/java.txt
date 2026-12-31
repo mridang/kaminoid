@@ -64,7 +64,6 @@ template java/credentials_per_scheme.mustache
 template java/default_api_client.mustache
 template java/dev_dependencies.mustache
 template java/editorconfig.mustache
-template java/error_example.mustache
 template java/errors/BadGatewayException.mustache
 template java/errors/BadRequestException.mustache
 template java/errors/ClientException.mustache

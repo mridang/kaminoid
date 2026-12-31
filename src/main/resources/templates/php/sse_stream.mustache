@@ -274,9 +274,6 @@ final class SseStream implements \IteratorAggregate
                 ))->withResponse($this->current->statusCode, $this->current->headers, '', $this->method, $this->path);
             } catch (NetworkException $network) {
                 $lost = $network;
-            } catch (\RuntimeException) {
-                /* the stream was closed by the caller */
-                return null;
             }
             $this->lastEventId = $this->parser->lastEventId();
             $this->serverRetry = $this->parser->retry();

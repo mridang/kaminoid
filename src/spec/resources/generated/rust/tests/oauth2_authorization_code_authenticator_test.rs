@@ -101,6 +101,7 @@ fn create_authenticator() -> OAuth2AuthorizationCodeAuthenticator {
         vec!["read".to_string(), "write".to_string()],
         "",
     )
+    .expect("a valid authenticator")
 }
 
 #[tokio::test]
@@ -135,7 +136,8 @@ async fn the_authorization_url_percent_encodes_reserved_punctuation_and_keeps_ti
         "https://app.example.com/call~back",
         vec!["a~b".to_string(), "c*d!e'f(g)".to_string()],
         "",
-    );
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("st~*!'()");
 
@@ -181,7 +183,8 @@ async fn the_code_exchange_goes_to_token_url_and_the_refresh_grant_to_refresh_ur
             "https://app.example.com/callback",
             vec!["read".to_string()],
             refresh_url,
-        );
+        )
+        .expect("a valid authenticator");
         auth.set_api_client(client.clone());
 
         auth.exchange_code("auth-code-xyz")
@@ -429,7 +432,8 @@ async fn authorize_url_with_existing_query_string_uses_amp_separator() {
         "https://app.example.com/callback",
         vec!["read".to_string()],
         "",
-    );
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("");
 
@@ -978,7 +982,8 @@ async fn the_authorization_code_flow_builds_the_exact_authorize_url_with_the_dec
         "https://app.example.com/callback",
         vec!["read".to_string(), "write".to_string()],
         "https://auth.example.com/refresh",
-    );
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     let url = auth.build_authorization_url("");
@@ -1051,7 +1056,8 @@ async fn the_configured_authorization_endpoint_and_redirect_uri_reach_the_url_ex
         "https://App.Example.com:443/callback",
         vec!["read".to_string()],
         "",
-    );
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("");
 

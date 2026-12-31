@@ -375,3 +375,5 @@ dart | challenge027 | the callback type returns an Authenticator or null, so the
 go | challenge027 | the callback signature returns an Authenticator and an error, so the compiler refuses any other value
 rust | challenge027 | the callback signature returns an optional authenticator, so the compiler refuses any other value
 swift | challenge027 | the callback type returns an Authenticator or nil, so the compiler refuses any other value
+go | authoauthtwotokenmgr960 | Go keeps the expiry as a time.Time, which carries the monotonic reading of time.Now and is compared on it by Before, and its clock has no separate monotonic reading a test could hold back from the wall clock
+php | authoauthtwotokenmgr960 | PSR-20 has one reading, so a clock that is passed in is the only reading the SDK has; the default SystemClock is anchored to the monotonic clock and a step of the system clock cannot reach it (langphp975)

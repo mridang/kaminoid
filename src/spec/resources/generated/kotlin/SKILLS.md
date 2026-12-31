@@ -329,6 +329,47 @@ val fake = object : Authenticator {
 val client = Client(fake)
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```kotlin file
+import com.example.petstore.Client
+import com.example.petstore.TransportOptions
+import com.example.petstore.auth.Authenticator
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngineBase
+import io.ktor.client.engine.HttpClientEngineCapability
+import io.ktor.client.engine.HttpClientEngineConfig
+import io.ktor.client.engine.callContext
+import io.ktor.client.plugins.HttpTimeoutCapability
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpProtocolVersion
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.util.date.GMTDate
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.InternalAPI
+
+class StubbedEngine : HttpClientEngineBase("stubbed") {
+    override val config = HttpClientEngineConfig()
+    override val supportedCapabilities: Set<HttpClientEngineCapability<*>> = setOf(HttpTimeoutCapability)
+
+    @OptIn(InternalAPI::class)
+    override suspend fun execute(data: HttpRequestData) = HttpResponseData(
+        HttpStatusCode.OK,
+        GMTDate(),
+        headersOf(HttpHeaders.ContentType, "application/json"),
+        HttpProtocolVersion.HTTP_1_1,
+        ByteReadChannel("{}"),
+        callContext(),
+    )
+}
+
+fun stubbedClient(fake: Authenticator): Client =
+    Client(fake, TransportOptions.builder().httpClient(HttpClient(StubbedEngine()) { followRedirects = false }).build())
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `OpenAPIException`. Besides the HTTP errors under `ApiException` it has three siblings: `SerializationException` (a body or value that could not be encoded or decoded), `OAuth2ServerException` (the token endpoint answered with an OAuth2 error, with `code`, `description` and `uri`) and `OAuth2TokenException` (a token response that is unusable). The error hierarchy is:

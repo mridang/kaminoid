@@ -499,7 +499,25 @@ When a body fails to decode inside a nested value, the error text ends with the 
 
 A call that handles its errors looks like this:
 
-{{>error_example}}
+```dart file
+import 'package:{{packageName}}/{{packageName}}.dart';
+
+{{#dartFirstCalls}}Future<void> {{operationId}}OrReport({{clientClassName}} client{{#parameters}}, {{{.}}}{{/parameters}}) async {
+  try {
+    await client.{{property}}.{{operationId}}({{#names}}{{separator}}{{name}}{{/names}});
+  } on NotFoundException catch (e) {
+    print('Not found: $e');
+  } on ClientException catch (e) {
+    print('Client error ${e.statusCode}: $e');
+  } on ServerException catch (e) {
+    print('Server error: $e');
+  } on ApiException catch (e) {
+    print('API error: $e');
+  } on {{rootErrorClassName}} catch (e) {
+    print('SDK error: $e');
+  }
+}{{/dartFirstCalls}}
+```
 
 ### Operations with several success responses
 

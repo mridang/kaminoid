@@ -68,7 +68,7 @@ final class SwiftSchemeArguments {
                     "separator", i == names.size() - 1 ? "" : ", "));
         }
         final boolean validates = spec.kind().validatesCredentials();
-        // Basic, Bearer, API-key and Digest initializers validate their credentials and
+        // Every authenticator initializer validates its credentials and
         // throw ConfigurationException; the scheme subclass rethrows. A credential that can
         // come from the environment can be missing, which throws too.
         ctx.put("parameters", parameters);

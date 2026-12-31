@@ -67,8 +67,8 @@ import Testing
     return ApiHttpResponse(statusCode: statusCode, body: body, headers: [:])
   }
 
-  private func createAuthenticator() -> OAuth2AuthorizationCodeAuthenticator {
-    return OAuth2AuthorizationCodeAuthenticator(
+  private func createAuthenticator() throws -> OAuth2AuthorizationCodeAuthenticator {
+    return try OAuth2AuthorizationCodeAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -88,7 +88,7 @@ import Testing
   func testReadingTheExchangedFlagDuringACodeExchangeIsSafeUnderConcurrentAccess() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}"))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
     let descriptions = await withTaskGroup(of: String.self) { group in
       group.addTask {
@@ -115,7 +115,7 @@ import Testing
   // bhv: authoauthtwoauthcode006
   @Test("builds authorization url with required params")
   func testBuildsAuthorizationUrlWithRequiredParams() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL()
 
@@ -136,7 +136,7 @@ import Testing
         statusCode: 200,
         body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}",
         headers: [:]))
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -161,8 +161,8 @@ import Testing
   /* An authorization-code authenticator holding no token refuses to produce headers, synchronously-throwing and async alike. */
   // bhv: auth052
   @Test("an OAuth authenticator with no token refuses to produce headers")
-  func testAnOAuthAuthenticatorWithNoTokenRefusesToProduceHeaders() async {
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+  func testAnOAuthAuthenticatorWithNoTokenRefusesToProduceHeaders() async throws {
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -181,7 +181,7 @@ import Testing
   // bhv: authoauthtwoauthcode007
   @Test("the authorization URL carries the state value")
   func testTheAuthorizationURLCarriesTheStateValue() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL(state: "csrf-state-123")
 
@@ -196,7 +196,7 @@ import Testing
       makeResponse(
         body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("auth-code-xyz")
@@ -216,7 +216,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("auth-code-xyz")
@@ -239,7 +239,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -264,7 +264,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("auth-code-xyz")
@@ -281,7 +281,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("co+de/with*stars!")
@@ -294,8 +294,8 @@ import Testing
 
   // bhv: authoauthtwoauthcode027
   @Test("a request made before the authorization code is exchanged fails")
-  func testARequestMadeBeforeTheAuthorizationCodeIsExchangedFails() async {
-    let auth = createAuthenticator()
+  func testARequestMadeBeforeTheAuthorizationCodeIsExchangedFails() async throws {
+    let auth = try createAuthenticator()
 
     // authHeaders() (the protocol method the API client calls) must throw
     // codeNotExchanged if exchangeCode was never called, so the request is
@@ -307,8 +307,8 @@ import Testing
 
   // bhv: authoauthtwoauthcode030
   @Test("auth headers before the code exchange fail naming the exchange call to make first")
-  func testAuthHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst() async {
-    let auth = createAuthenticator()
+  func testAuthHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst() async throws {
+    let auth = try createAuthenticator()
 
     var message = ""
     do {
@@ -324,8 +324,8 @@ import Testing
 
   // bhv: authoauthtwoauthcode003
   @Test("auth headers before exchange returns recoverable error")
-  func testAuthHeadersBeforeExchangeReturnsRecoverableError() async {
-    let auth = createAuthenticator()
+  func testAuthHeadersBeforeExchangeReturnsRecoverableError() async throws {
+    let auth = try createAuthenticator()
 
     // Construct without exchangeCode, then prove the precondition
     // violation is catchable: authHeadersOrThrow throws a typed error
@@ -351,9 +351,9 @@ import Testing
   // rather than a confusing server-side invalid_grant.
   // bhv: authoauthtwoauthcode010
   @Test("exchanging an empty authorization code is refused")
-  func testExchangingAnEmptyAuthorizationCodeIsRefused() async {
+  func testExchangingAnEmptyAuthorizationCodeIsRefused() async throws {
     let client = MockApiClient()
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     var caught: OAuth2AuthorizationCodeException? = nil
@@ -389,9 +389,9 @@ import Testing
 
   // bhv: authoauthtwoauthcode011
   @Test("exchange code rejects whitespace only code")
-  func testExchangeCodeRejectsWhitespaceOnlyCode() async {
+  func testExchangeCodeRejectsWhitespaceOnlyCode() async throws {
     let client = MockApiClient()
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     await #expect(throws: OAuth2AuthorizationCodeException.emptyCode) {
@@ -401,8 +401,8 @@ import Testing
 
   // bhv: authoauthtwoauthcode014
   @Test("the authenticator reports the host it was configured with")
-  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() {
-    let auth = createAuthenticator()
+  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
+    let auth = try createAuthenticator()
 
     #expect(auth.host() == "https://api.example.com")
   }
@@ -410,7 +410,7 @@ import Testing
   // bhv: authoauthtwoauthcode005
   @Test("authorize url with existing query string uses amp separator")
   func testAuthorizeUrlWithExistingQueryStringUsesAmpSeparator() throws {
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -429,8 +429,8 @@ import Testing
 
   // bhv: authbasic006
   @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async {
-    let auth = createAuthenticator()
+  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
+    let auth = try createAuthenticator()
     let description = String(describing: auth)
     #expect(!description.contains("my-client-secret"))
     #expect(description.contains("***"))
@@ -451,7 +451,7 @@ import Testing
   // bhv: authoauthtwoauthcode004
   @Test("the authorization URL percent encodes reserved punctuation and keeps tilde literal")
   func testTheAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTildeLiteral() throws {
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -470,7 +470,7 @@ import Testing
   // bhv: authoauthtwoauthcode009
   @Test("every authorization URL starts a new verifier")
   func testEveryAuthorizationURLStartsANewVerifier() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let first = try auth.buildAuthorizationURL()
     let second = try auth.buildAuthorizationURL()
@@ -486,7 +486,7 @@ import Testing
   // bhv: misc077
   @Test("a generated PKCE verifier is 43 unreserved characters and differs on every call")
   func testAGeneratedPKCEVerifierIs43UnreservedCharactersAndDiffersOnEveryCall() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let first = try auth.buildAuthorizationURL()
     let second = try auth.buildAuthorizationURL()
@@ -508,7 +508,7 @@ import Testing
         body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("auth-code-xyz")
@@ -547,8 +547,8 @@ import Testing
 
   // bhv: authoauthtwoauthcode025
   @Test("the redacted repr shows the non secret fields")
-  func testTheRedactedReprShowsTheNonSecretFields() {
-    let repr = String(reflecting: createAuthenticator())
+  func testTheRedactedReprShowsTheNonSecretFields() throws {
+    let repr = String(reflecting: try createAuthenticator())
 
     #expect(repr.contains("host: https://api.example.com"))
     #expect(repr.contains("clientID: my-client-id"))
@@ -563,7 +563,7 @@ import Testing
   @Test(
     "the authorization URL and token request bodies keep one fixed parameter order and encoding")
   func testTheAuthorizationURLAndTokenRequestBodiesKeepOneFixedParameterOrderAndEncoding() throws {
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
 
     let url = try auth.buildAuthorizationURL(state: "s")
 
@@ -583,7 +583,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("C")
@@ -626,7 +626,7 @@ import Testing
   func testCodeExchangeProvesTheChallengeOfTheAuthorizationUrl() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let url = try auth.buildAuthorizationURL(state: "s")
@@ -649,7 +649,7 @@ import Testing
   func testACodeExchangeWithoutABuiltAuthorizationUrlSendsNoCodeVerifier() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("the-code")
@@ -668,7 +668,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("auth-code-xyz")
@@ -693,7 +693,7 @@ import Testing
     client.responses.append(
       makeResponse(body: "{\"access_token\":\"unexpected\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("auth-code-xyz")
@@ -718,7 +718,7 @@ import Testing
       makeResponse(
         body: "{\"access_token\":\"tok2\",\"refresh_token\":\"ref2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("a")
@@ -743,7 +743,7 @@ import Testing
         body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":0}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("a")
@@ -765,7 +765,7 @@ import Testing
         body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"))
     client.responses.append(makeResponse(body: "{\"error\":\"invalid_grant\"}", statusCode: 400))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("a")
@@ -789,7 +789,7 @@ import Testing
       makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
     _ = try auth.buildAuthorizationURL()
 
@@ -812,7 +812,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"error\":\"invalid_grant\"}", statusCode: 400))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     await #expect(throws: OAuth2ServerException.self) {
@@ -850,7 +850,7 @@ import Testing
   @Test(
     "the configured authorization endpoint and redirect URI reach the URL exactly as configured")
   func testTheConfiguredAuthorizationEndpointAndRedirectURIReachTheURLExactlyAsConfigured() throws {
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -884,7 +884,7 @@ import Testing
     let client = MockApiClient()
     let cause = URLError(.networkConnectionLost)
     client.failure = cause
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://api.example.com",
       clientID: "my-client-id",
       clientSecret: "my-client-secret",
@@ -915,7 +915,7 @@ import Testing
       makeResponse(
         body: "{\"access_token\":\"tok2\",\"refresh_token\":\"ref2\",\"expires_in\":3600}"))
     client.responses.append(makeResponse(body: ""))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
     auth.restoreToken(OAuth2Token(accessToken: "", refreshToken: "ref1"))
     let saved = SavedTokens()

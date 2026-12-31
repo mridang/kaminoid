@@ -119,7 +119,13 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator
         _refreshUrl =
             refreshUrl == null || refreshUrl.isEmpty ? tokenUrl : refreshUrl,
         _scopes = scopes,
-        _tokenManager = OAuth2TokenManager();
+        _tokenManager = OAuth2TokenManager() {
+    for (final (credential, value) in [('client id', clientId)]) {
+      if (value.contains(RegExp(r'[\r\n\x00]'))) {
+        throw ArgumentError('OAuth2 $credential must not contain CR, LF, or NUL characters');
+      }
+    }
+  }
 
   @override
   String host() => _host;

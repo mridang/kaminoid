@@ -25,7 +25,8 @@ public final class PythonSchemeFileView {
 
     /** The names the scheme module imports from typing ahead of Optional, each with its comma, or none. */
     public String typingImports() {
-        return (OptionalBlock.isSet(context.get("isBearer")) || takesApiKey() ? "Callable, " : "")
+        return (OptionalBlock.isSet(context.get("isBearer")) ? "Awaitable, " : "")
+                + (OptionalBlock.isSet(context.get("isBearer")) || takesApiKey() ? "Callable, " : "")
                 + (OptionalBlock.isSet(context.get("hasOAuth2MetadataUrl")) ? "ClassVar, " : "");
     }
 

@@ -99,6 +99,11 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
   def new(host, client_id, device_authorization_url, token_url, scopes, opts \\ []) do
     client_id = {{moduleName}}.Auth.BaseAuthenticator.required_argument(client_id, "client_id")
 
+    for {credential, value} <- [{"client id", client_id}],
+        String.contains?(value, ["\r", "\n", <<0>>]) do
+      raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+    end
+
     {:ok, manager} = OAuth2TokenManager.start_link()
 
     %__MODULE__{

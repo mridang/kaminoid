@@ -63,6 +63,11 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator do
   def new(host, client_id, authorization_url, scopes) do
     client_id = PetstoreClient.Auth.BaseAuthenticator.required_argument(client_id, "client_id")
 
+    for {credential, value} <- [{"client id", client_id}],
+        String.contains?(value, ["\r", "\n", <<0>>]) do
+      raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+    end
+
     %__MODULE__{
       host: host,
       client_id: client_id,

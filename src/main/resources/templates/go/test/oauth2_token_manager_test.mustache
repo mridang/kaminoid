@@ -2496,9 +2496,9 @@ func TestOAuth2TokenManager_ACallThatWaitedForARevocationDoesNotRefreshWithTheRe
 // newDeviceAuthenticator builds a device authorization authenticator against
 // the scripted client.
 func newDeviceAuthenticator(client auth.ApiClient, scopes []string) *oauth.OAuth2DeviceAuthorizationAuthenticator {
-	authObj := oauth.NewOAuth2DeviceAuthorizationAuthenticator(
+	authObj := must(oauth.NewOAuth2DeviceAuthorizationAuthenticator(
 		"https://api.example.com", "device-client",
-		"https://auth.example.com/device", "https://auth.example.com/token", scopes, "")
+		"https://auth.example.com/device", "https://auth.example.com/token", scopes, ""))
 	authObj.SetApiClient(client)
 	return authObj
 }
@@ -2837,7 +2837,7 @@ func TestOAuth2TokenManager_AnExpiredTokenWithNoRefreshTokenFailsWithoutARequest
 	expired := fakeResponse{body: `{"access_token":"a","expires_in":0}`, statusCode: 200}
 
 	codeClient := &recordingTokenClient{responses: []fakeResponse{expired}}
-	code := oauth.NewOAuth2AuthorizationCodeAuthenticator("https://api.example.com", "id", "secret", "https://auth.example.com/authorize", "https://auth.example.com/token", "https://app/cb", nil, "")
+	code := must(oauth.NewOAuth2AuthorizationCodeAuthenticator("https://api.example.com", "id", "secret", "https://auth.example.com/authorize", "https://auth.example.com/token", "https://app/cb", nil, ""))
 	code.SetApiClient(codeClient)
 	if err := code.ExchangeCode("code"); err != nil {
 		t.Fatal(err)

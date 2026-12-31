@@ -105,6 +105,12 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator implements Htt
      */
     public OpenIdConnectAuthenticator(String host, String openIdConnectUrl,
             String clientId, String clientSecret, String redirectUri, List<String> scopes) {
+        for (String[] credential : new String[][] { { "client id", clientId }, { "client secret", clientSecret } }) {
+            if (credential[1].chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
+                throw new IllegalArgumentException(
+                        "OAuth2 " + credential[0] + " must not contain CR, LF, or NUL characters");
+            }
+        }
         this.host             = host;
         this.openIdConnectUrl = openIdConnectUrl;
         this.clientId         = clientId;

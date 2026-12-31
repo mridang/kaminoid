@@ -42,6 +42,11 @@ class OAuth2ImplicitAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
             authorization_url: Authorization endpoint URL.
             scopes: Requested scopes.
         """
+        for credential, value in (("client id", client_id),):
+            if any(c in ("\r", "\n", "\x00") for c in value):
+                raise ValueError(
+                    f"OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )
         self._host = host
         self._client_id = client_id
         self._authorization_url = authorization_url

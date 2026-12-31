@@ -45,8 +45,8 @@ impl OAuth2ClientCredentialsAuthenticator {
     ///
     /// `host` is the API base URL, `client_id` and `client_secret` the OAuth2
     /// client credentials, `token_url` the token endpoint URL and `scopes` the
-    /// requested scopes. An empty client id or client secret is refused as
-    /// [`ConfigurationException::InvalidArgument`].
+    /// requested scopes. An empty client id or client secret, or one that holds CR, LF or NUL,
+    /// is refused as [`ConfigurationException::InvalidArgument`].
     pub fn new(
         host: &str,
         client_id: &str,
@@ -58,6 +58,13 @@ impl OAuth2ClientCredentialsAuthenticator {
             return Err(ConfigurationException::InvalidArgument(
                 "OAuth2 client credentials need both a client id and a client secret".to_string(),
             ));
+        }
+        for (credential, value) in [("client id", client_id), ("client secret", client_secret)] {
+            if value.contains(['\r', '\n', '\0']) {
+                return Err(ConfigurationException::InvalidArgument(format!(
+                    "OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )));
+            }
         }
         Ok(Self {
             host: host.to_string(),

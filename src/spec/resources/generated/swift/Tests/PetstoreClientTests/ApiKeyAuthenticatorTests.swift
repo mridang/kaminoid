@@ -44,13 +44,17 @@ import Testing
     let query = ApiKeyAuthenticator(
       host: "https://example.com", keyParamName: "api_key", apiKeyProvider: { counter.next() },
       location: .query)
+    _ = try await query.authHeaders()
     #expect(query.queryParams() == ["api_key": "key1"])
+    _ = try await query.authHeaders()
     #expect(query.queryParams() == ["api_key": "key2"])
     let cookieCounter = Counter()
     let cookie = ApiKeyAuthenticator(
       host: "https://example.com", keyParamName: "SESSION",
       apiKeyProvider: { cookieCounter.next() }, location: .cookie)
+    _ = try await cookie.authHeaders()
     #expect(cookie.cookieParams() == ["SESSION": "key1"])
+    _ = try await cookie.authHeaders()
     #expect(cookie.cookieParams() == ["SESSION": "key2"])
   }
 

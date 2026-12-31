@@ -565,7 +565,45 @@ When a body fails to decode inside a nested value, the error text ends with the 
 
 A call that handles its errors looks like this:
 
-{{>error_example}}
+{{#goDocs.firstApis}}
+```go file
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"{{packageName}}/pkg"
+{{#firstOperations}}
+{{#vendorExtensions.go.snippetModelImportLines}}
+	"{{packageName}}/pkg/models"
+{{/vendorExtensions.go.snippetModelImportLines}}
+{{#vendorExtensions.go.snippetOptionsImportLines}}
+	opts "{{packageName}}/pkg/options"
+{{/vendorExtensions.go.snippetOptionsImportLines}}
+{{/firstOperations}}
+)
+
+func {{#firstOperations}}{{vendorExtensions.decided.opLocalName}}OrReport(ctx context.Context, client *{{packageName}}.{{clientClassName}}{{#vendorExtensions.go.snippetParameters}}, {{#paths}}{{{name}}} {{{type}}}{{/paths}}{{#bodies}}{{{name}}} {{{typeText}}}{{/bodies}}{{#options}}options *opts.{{{type}}}{{/options}}{{#servers}}server {{packageName}}.{{{type}}}{{/servers}}{{/vendorExtensions.go.snippetParameters}}){{/firstOperations}} {
+	{{#firstOperations}}{{{vendorExtensions.go.resultDiscard}}}{{/firstOperations}}err := client.{{baseName}}.{{#firstOperations}}{{operationId}}(ctx{{#vendorExtensions.decided.opSignatureArgs}}, {{paramName}}{{/vendorExtensions.decided.opSignatureArgs}}){{/firstOperations}}
+	var notFound *{{packageName}}.NotFoundException
+	var clientErr *{{packageName}}.{{clientClassName}}Exception
+	var serverErr *{{packageName}}.ServerException
+	var apiErr *{{packageName}}.ApiException
+	var root {{packageName}}.{{rootErrorClassName}}
+	if errors.As(err, &notFound) {
+		fmt.Printf("Not found: %s\n", notFound.Error())
+	} else if errors.As(err, &clientErr) {
+		fmt.Printf("Client error %d: %s\n", clientErr.StatusCode(), clientErr.Error())
+	} else if errors.As(err, &serverErr) {
+		fmt.Printf("Server error: %s\n", serverErr.Error())
+	} else if errors.As(err, &apiErr) {
+		fmt.Printf("API error %d: %s\n", apiErr.StatusCode(), apiErr.Error())
+	} else if errors.As(err, &root) {
+		fmt.Printf("SDK error: %s\n", root.Error())
+	}
+}
+```
+{{/goDocs.firstApis}}
 
 ### Operations with several success responses
 

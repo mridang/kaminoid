@@ -300,6 +300,26 @@ defmodule FakeClient do
 end
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```elixir file
+defmodule StubbedClient do
+  def client(authenticator) do
+    canned = fn request ->
+      {request,
+       Req.Response.new(
+         status: 200,
+         headers: %{"content-type" => ["application/json"]},
+         body: "{}"
+       )}
+    end
+
+    transport = {{moduleName}}.TransportOptions.new(req_options: [adapter: canned])
+    {{moduleName}}.{{clientClassName}}.new(authenticator, transport)
+  end
+end
+```
+
 ## Error Handling
 
 Every failure the SDK raises or returns is one of the exceptions listed by `{{moduleName}}.Errors.{{rootErrorClassName}}.exceptions/0`, and `{{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?/1` is true for each of them: that is the root to catch last. Every error for an HTTP response or a network failure derives from `ApiException`; encoding and decoding failures are `SerializationException`, and the token flows add `OAuth2ServerException` (the token endpoint answered 4xx or 5xx) and `OAuth2TokenException` (it answered unusably). The error hierarchy is:
@@ -333,7 +353,36 @@ Every failure the SDK raises or returns is one of the exceptions listed by `{{mo
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
 
-{{>error_example}}
+{{#ex.firstCalls}}```elixir file
+defmodule ErrorHandling do
+  def {{operationId}}_or_report(client{{#exArguments}}, {{exArgumentText}}{{/exArguments}}) do
+    case {{moduleName}}.Api.{{classname}}.{{operationId}}(client.{{clientPropertyName}}{{#exArguments}}, {{paramName}}{{/exArguments}}) do
+      {:ok, result} ->
+        IO.inspect(result)
+
+      {:error, %{{moduleName}}.Errors.NotFoundException{} = e} ->
+        IO.puts("Not found: #{e.message}")
+
+      # Elixir has no inheritance: each error in the hierarchy above has a
+      # predicate that is true for it and for every error below it.
+      {:error, e} ->
+        cond do
+          {{moduleName}}.Errors.ClientException.client_error?(e) ->
+            IO.puts("Client error #{e.status_code}: #{e.message}")
+
+          {{moduleName}}.Errors.ServerException.server_error?(e) ->
+            IO.puts("Server error: #{e.message}")
+
+          {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(e) ->
+            IO.puts("SDK error: #{Exception.message(e)}")
+
+          true ->
+            IO.puts("Error: #{Exception.message(e)}")
+        end
+    end
+  end
+end
+```{{/ex.firstCalls}}
 
 An error that answers a request carries `request_method` (`"GET"`) and `request_path` (the path without the query string); its message has a `Request: GET /path` line after the status line.
 

@@ -84,8 +84,8 @@ import Testing
 
   private func createAuthenticator(
     discoveryURL: String = "https://auth.example.com/.well-known/openid-configuration"
-  ) -> OpenIdConnectAuthenticator {
-    return OpenIdConnectAuthenticator(
+  ) throws -> OpenIdConnectAuthenticator {
+    return try OpenIdConnectAuthenticator(
       host: "https://api.example.com",
       openIDConnectURL: discoveryURL,
       clientID: "my-client-id",
@@ -107,7 +107,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let url = try await auth.buildAuthorizationURL(state: "my-state")
@@ -132,7 +132,7 @@ import Testing
   {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
-    let auth = OpenIdConnectAuthenticator(
+    let auth = try OpenIdConnectAuthenticator(
       host: "https://api.example.com",
       openIDConnectURL: "https://auth.example.com/.well-known/openid-configuration",
       clientID: "my-client-id",
@@ -161,7 +161,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(
       .success(makeResponse(body: discoveryWith(issuer: "https://evil.example.com"))))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: SerializationException.self) {
@@ -175,7 +175,7 @@ import Testing
   func testDiscoveryAcceptsAMatchingIssuerWithATrailingSlash(issuer: String) async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: discoveryWith(issuer: issuer))))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let url = try await auth.buildAuthorizationURL()
@@ -197,7 +197,7 @@ import Testing
   {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: discoveryWith(token: endpoint))))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     if accepted {
@@ -220,7 +220,7 @@ import Testing
       let document =
         "{\(issuer)\"authorization_endpoint\":\"https://auth.example.com/authorize\",\"token_endpoint\":\"https://auth.example.com/token\"}"
       client.responses.append(.success(makeResponse(body: document)))
-      let auth = createAuthenticator()
+      let auth = try createAuthenticator()
       auth.setApiClient(client)
 
       let error = await #expect(throws: SerializationException.self) {
@@ -244,7 +244,7 @@ import Testing
       "192.168.1.10",
     ] {
       let client = MockApiClient()
-      let auth = createAuthenticator(
+      let auth = try createAuthenticator(
         discoveryURL: "http://\(host)/.well-known/openid-configuration")
       auth.setApiClient(client)
 
@@ -259,7 +259,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(
       .success(makeResponse(body: discoveryWith(issuer: "http://127.0.0.2:8080"))))
-    let loopback = createAuthenticator(
+    let loopback = try createAuthenticator(
       discoveryURL: "http://127.0.0.2:8080/.well-known/openid-configuration")
     loopback.setApiClient(client)
     let url = try await loopback.buildAuthorizationURL()
@@ -276,7 +276,7 @@ import Testing
       let client = MockApiClient()
       client.responses.append(
         .success(makeResponse(body: discoveryWith(token: "http://\(host)/token"))))
-      let auth = createAuthenticator()
+      let auth = try createAuthenticator()
       auth.setApiClient(client)
 
       if accepted.contains(host) {
@@ -305,7 +305,7 @@ import Testing
             statusCode: 200, body: discoveryWith(),
             headers: ["Cache-Control": "max-age=99999999999999999999"])))
     }
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -324,7 +324,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -341,7 +341,7 @@ import Testing
     client.responses.append(
       .success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("oidc-code")
@@ -361,7 +361,7 @@ import Testing
     client.responses.append(
       .success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("oidc-code")
@@ -372,8 +372,8 @@ import Testing
 
   // bhv: authoauthtwotokenmgr030
   @Test("raises when no api client injected")
-  func testThrowsWhenNoApiClientInjected() async {
-    let auth = createAuthenticator()
+  func testThrowsWhenNoApiClientInjected() async throws {
+    let auth = try createAuthenticator()
 
     let error = await #expect(throws: ConfigurationException.self) {
       _ = try await auth.buildAuthorizationURL()
@@ -390,10 +390,10 @@ import Testing
    * SerializationException. */
   // bhv: authoidc006
   @Test("discovery transport failure propagates network exception")
-  func testDiscoveryTransportFailurePropagatesNetworkException() async {
+  func testDiscoveryTransportFailurePropagatesNetworkException() async throws {
     let notFound = MockApiClient()
     notFound.responses.append(.success(makeResponse(body: "missing", statusCode: 404)))
-    var auth = createAuthenticator()
+    var auth = try createAuthenticator()
     auth.setApiClient(notFound)
     await #expect(throws: NotFoundException.self) {
       _ = try await auth.buildAuthorizationURL()
@@ -402,7 +402,7 @@ import Testing
     let refused = MockApiClient()
     refused.responses.append(
       .failure(NetworkException(statusCode: 0, message: "connection refused")))
-    auth = createAuthenticator()
+    auth = try createAuthenticator()
     auth.setApiClient(refused)
     let network = await #expect(throws: NetworkException.self) {
       _ = try await auth.buildAuthorizationURL()
@@ -412,7 +412,7 @@ import Testing
     let timedOut = MockApiClient()
     timedOut.responses.append(
       .failure(NetworkTimeoutException(statusCode: 0, message: "timed out")))
-    auth = createAuthenticator()
+    auth = try createAuthenticator()
     auth.setApiClient(timedOut)
     await #expect(throws: NetworkTimeoutException.self) {
       _ = try await auth.authHeaders()
@@ -420,7 +420,7 @@ import Testing
 
     let malformed = MockApiClient()
     malformed.responses.append(.success(makeResponse(body: "{not json")))
-    auth = createAuthenticator()
+    auth = try createAuthenticator()
     auth.setApiClient(malformed)
     await #expect(throws: SerializationException.self) {
       _ = try await auth.buildAuthorizationURL()
@@ -433,7 +433,7 @@ import Testing
   // body and surface a misleading "invalid JSON" failure.
   // bhv: authoidc027
   @Test("a discovery response with a non-2xx status raises an error")
-  func testDiscoveryThatReturnsANon2xxStatusRaisesAnError() async {
+  func testDiscoveryThatReturnsANon2xxStatusRaisesAnError() async throws {
     let client = MockApiClient()
     // A 500 with an HTML body that is NOT valid discovery JSON.
     client.responses.append(
@@ -442,7 +442,7 @@ import Testing
           body: "<html><body>Internal Server Error</body></html>",
           statusCode: 500)))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: InternalServerErrorException.self) {
@@ -453,7 +453,7 @@ import Testing
 
   // bhv: authoidc025
   @Test("a discovery document without an authorization endpoint is refused")
-  func testADiscoveryDocumentWithoutAnAuthorizationEndpointIsRefused() async {
+  func testADiscoveryDocumentWithoutAnAuthorizationEndpointIsRefused() async throws {
     let client = MockApiClient()
     // Missing authorization_endpoint must throw rather than build a
     // delegate with a null/empty endpoint URL.
@@ -462,7 +462,7 @@ import Testing
         makeResponse(
           body: "{\"token_endpoint\":\"https://auth.example.com/token\"}")))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     /* An incomplete discovery document is a SerializationException. */
@@ -476,7 +476,7 @@ import Testing
 
   // bhv: authoidc026
   @Test("a discovery document without a token endpoint is refused")
-  func testADiscoveryDocumentWithoutATokenEndpointIsRefused() async {
+  func testADiscoveryDocumentWithoutATokenEndpointIsRefused() async throws {
     let client = MockApiClient()
     client.responses.append(
       .success(
@@ -485,7 +485,7 @@ import Testing
             "{\"issuer\":\"https://auth.example.com\",\"authorization_endpoint\":\"https://auth.example.com/authorize\"}"
         )))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     /* An incomplete discovery document is a SerializationException. */
@@ -502,7 +502,7 @@ import Testing
     client.delayNanoseconds = 100_000_000
     client.responses = Array(repeating: .success(makeResponse(body: Self.discoveryJSON)), count: 8)
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await withThrowingTaskGroup(of: String.self) { group in
@@ -525,7 +525,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -552,7 +552,7 @@ import Testing
           headers: [:])))
     client.responses.append(.success(expired))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("the-code")
@@ -573,7 +573,7 @@ import Testing
         ApiHttpResponse(
           statusCode: 200, body: Self.discoveryJSON, headers: ["Cache-Control": cacheControl])))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -607,7 +607,7 @@ import Testing
 
     let clock = FakeDiscoveryClock()
     client.clock = clock
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -629,7 +629,7 @@ import Testing
           ApiHttpResponse(
             statusCode: 200, body: Self.discoveryJSON, headers: ["Cache-Control": "max-age=0"])))
     }
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -651,7 +651,7 @@ import Testing
     }
     let clock = FakeDiscoveryClock()
     client.clock = clock
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -670,7 +670,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(
       .success(makeResponse(body: discoveryWith(token: "http://auth.example.com/token"))))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: SerializationException.self) {
@@ -681,10 +681,10 @@ import Testing
 
   // bhv: authoidc033
   @Test("a failed discovery request reports its method and path in the error")
-  func testAFailedDiscoveryRequestReportsItsMethodAndPathInTheError() async {
+  func testAFailedDiscoveryRequestReportsItsMethodAndPathInTheError() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: "missing", statusCode: 404)))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: NotFoundException.self) {
@@ -716,7 +716,7 @@ import Testing
             statusCode: 200, body: Self.discoveryJSON, headers: ["Cache-Control": cacheControl])))
     }
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -742,16 +742,16 @@ import Testing
 
   // bhv: authoauthtwoauthcode014
   @Test("the authenticator reports the host it was configured with")
-  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() {
-    let auth = createAuthenticator()
+  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
+    let auth = try createAuthenticator()
 
     #expect(auth.host() == "https://api.example.com")
   }
 
   // bhv: authbasic006
   @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async {
-    let auth = createAuthenticator()
+  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
+    let auth = try createAuthenticator()
     let description = String(describing: auth)
     #expect(!description.contains("my-client-secret"))
     #expect(description.contains("***"))
@@ -768,7 +768,7 @@ import Testing
   func testA404FromTheDiscoveryEndpointRaisesANotFoundError() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: "missing", statusCode: 404)))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: NotFoundException.self) {
@@ -779,7 +779,7 @@ import Testing
 
     let tenantClient = MockApiClient()
     tenantClient.responses.append(.success(makeResponse(body: "missing", statusCode: 404)))
-    let tenant = OpenIdConnectAuthenticator(
+    let tenant = try OpenIdConnectAuthenticator(
       host: "https://api.example.com",
       openIDConnectURL: "https://auth.example.com/tenant/.well-known/openid-configuration?x=1",
       clientID: "my-client-id",
@@ -813,7 +813,7 @@ import Testing
       .defaultHeader(name: "Authorization", value: "Bearer api-token")
       .maxRetries(0)
       .build()
-    let auth = OpenIdConnectAuthenticator(
+    let auth = try OpenIdConnectAuthenticator(
       host: "https://api.example.com",
       openIDConnectURL: server.origin + "/.well-known/openid-configuration",
       clientID: "my-client-id",
@@ -852,7 +852,7 @@ import Testing
       .defaultHeader(name: "Authorization", value: "Bearer api-token")
       .maxRetries(0)
       .build()
-    let auth = OpenIdConnectAuthenticator(
+    let auth = try OpenIdConnectAuthenticator(
       host: "https://api.example.com",
       openIDConnectURL: server.origin + "/.well-known/openid-configuration",
       clientID: "my-client-id",
@@ -888,7 +888,7 @@ import Testing
     }
     defer { server.stop() }
     issuer = server.origin
-    let auth = OpenIdConnectAuthenticator(
+    let auth = try OpenIdConnectAuthenticator(
       host: "https://api.example.com",
       openIDConnectURL: server.origin + "/.well-known/openid-configuration",
       clientID: "my-client-id",
@@ -920,7 +920,7 @@ import Testing
     client.responses.append(.success(makeResponse(body: "boom", statusCode: 500)))
     client.responses.append(.success(expired))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("the-code")
@@ -948,7 +948,7 @@ import Testing
         makeResponse(
           body: "{\"access_token\":\"at-2\",\"token_type\":\"Bearer\",\"expires_in\":3600}")))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     try await auth.exchangeCode("the-code")
@@ -975,7 +975,7 @@ import Testing
     for (body, message) in cases {
       let client = MockApiClient()
       client.responses.append(.success(makeResponse(body: body)))
-      let auth = createAuthenticator()
+      let auth = try createAuthenticator()
       auth.setApiClient(client)
 
       let error = await #expect(throws: SerializationException.self) {
@@ -990,7 +990,7 @@ import Testing
   func testMalformedDiscoveryDocumentRaisesSerializationException() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: "{not json")))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: SerializationException.self) {
@@ -1008,7 +1008,7 @@ import Testing
   {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: "[\"<html>not json</html>\"]")))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: SerializationException.self) {
@@ -1025,7 +1025,7 @@ import Testing
   func testAnOpenIDConnectAuthorizationURLCarriesAnS256PKCEChallengeAndANonce() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let url = try await auth.buildAuthorizationURL()
@@ -1044,7 +1044,7 @@ import Testing
     client.responses.append(
       .success(makeResponse(body: "{\"access_token\":\"oidc-tok\",\"expires_in\":3600}")))
     client.delayNanoseconds = 200_000_000
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
     _ = try await auth.buildAuthorizationURL()
 
@@ -1062,7 +1062,7 @@ import Testing
   func testOmitsAnEmptyStateFromTheAuthorizationUrl() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let url = try await auth.buildAuthorizationURL(state: "")
@@ -1084,7 +1084,7 @@ import Testing
     client.responses.append(
       .success(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}")))
 
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let url = try await auth.buildAuthorizationURL()
@@ -1102,8 +1102,8 @@ import Testing
 
   // bhv: authoauthtwoauthcode025
   @Test("the redacted repr shows the non secret fields")
-  func testTheRedactedReprShowsTheNonSecretFields() {
-    let auth = createAuthenticator()
+  func testTheRedactedReprShowsTheNonSecretFields() throws {
+    let auth = try createAuthenticator()
 
     #expect(
       String(describing: auth)
@@ -1139,7 +1139,7 @@ import Testing
           ApiHttpResponse(
             statusCode: 200, body: Self.discoveryJSON, headers: ["Cache-Control": "max-age=0"])))
     }
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     _ = try await auth.buildAuthorizationURL()
@@ -1155,7 +1155,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(
       .success(makeResponse(body: discoveryWith(issuer: "https://evil.example.com"))))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let error = await #expect(throws: SerializationException.self) {
@@ -1170,7 +1170,7 @@ import Testing
   func testAFailedOIDCDiscoveryRequestReportsItsRequestPathWithoutTheQueryString() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: "missing", statusCode: 404)))
-    let auth = OpenIdConnectAuthenticator(
+    let auth = try OpenIdConnectAuthenticator(
       host: "https://api.example.com",
       openIDConnectURL: "https://auth.example.com/.well-known/openid-configuration?tenant=a",
       clientID: "my-client-id",
@@ -1221,7 +1221,7 @@ import Testing
   ) async throws -> (OpenIdConnectAuthenticator, MockApiClient) {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.issuerDiscoveryJSON)))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
     let url = try await auth.buildAuthorizationURL(state: "s")
     let nonce = try #require(
@@ -1240,7 +1240,7 @@ import Testing
   func testEachAuthorizationUrlCarriesAFreshNonce() async throws {
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.issuerDiscoveryJSON)))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
 
     let first = try await auth.buildAuthorizationURL(state: "s")
@@ -1362,7 +1362,7 @@ import Testing
     let client = MockApiClient()
     client.responses.append(.success(makeResponse(body: Self.discoveryJSON)))
     client.responses.append(.success(makeResponse(body: "")))
-    let auth = createAuthenticator()
+    let auth = try createAuthenticator()
     auth.setApiClient(client)
     auth.restoreToken(OAuth2Token(accessToken: "saved"))
 

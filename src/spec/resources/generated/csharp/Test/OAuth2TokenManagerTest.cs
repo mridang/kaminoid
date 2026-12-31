@@ -198,6 +198,56 @@ public class OAuth2TokenManagerTest
         Assert.Equal(2, client.CallCount);
     }
 
+    [Fact(
+        DisplayName = "a cached token expires by elapsed time, so a step of the wall clock changes nothing"
+    )]
+    [Trait("bhv", "authoauthtwotokenmgr960")]
+    public async global::System.Threading.Tasks.Task ACachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing()
+    {
+        var client = new FakeApiClient();
+        var time = new FakeTimeProvider();
+        client.TimeProvider = time;
+        client.Enqueue("{\"access_token\":\"fresh\",\"expires_in\":60}");
+        client.Enqueue("{\"access_token\":\"fresh\",\"expires_in\":60}");
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+        var url = new Uri("https://auth.example.com/token");
+        var parameters = new Dictionary<string, string> { ["grant_type"] = "client_credentials" };
+
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+
+        time.StepWall(TimeSpan.FromHours(1));
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(1, client.CallCount);
+
+        time.StepWall(TimeSpan.FromHours(-1));
+        time.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(2, client.CallCount);
+    }
+
     [Fact(DisplayName = "token request is a form post accepting json")]
     [Trait("bhv", "authoauthtwotokenmgr035")]
     public async global::System.Threading.Tasks.Task TokenRequestIsAFormPostAcceptingJson()

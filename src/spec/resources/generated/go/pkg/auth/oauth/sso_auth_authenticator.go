@@ -30,6 +30,8 @@ func (a SsoAuthAuthenticator) GoString() string {
 //
 // A credential found in neither place returns an error that matches
 // ErrMissingCredential, naming the variable.
+// Any other error comes from the OpenIdConnectAuthenticator constructor, when a credential is
+// invalid. Match it with errors.Is.
 func NewSsoAuthAuthenticator(host string, clientId string, clientSecret string, redirectUri string) (*SsoAuthAuthenticator, error) {
 	var err error
 	if clientId, err = auth.ResolveCredential(clientId, "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", "clientId"); err != nil {
@@ -41,7 +43,10 @@ func NewSsoAuthAuthenticator(host string, clientId string, clientSecret string, 
 	if redirectUri, err = auth.ResolveCredential(redirectUri, "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI", "redirectUri"); err != nil {
 		return nil, err
 	}
-	inner := NewOpenIdConnectAuthenticator(host, "https://auth.example.com/.well-known/openid-configuration", clientId, clientSecret, redirectUri, nil)
+	inner, err := NewOpenIdConnectAuthenticator(host, "https://auth.example.com/.well-known/openid-configuration", clientId, clientSecret, redirectUri, nil)
+	if err != nil {
+		return nil, err
+	}
 	return &SsoAuthAuthenticator{
 		OpenIdConnectAuthenticator: inner,
 	}, nil

@@ -45,6 +45,14 @@ import (
 	"petstore/pkg/options"
 )
 
+// must returns the authenticator that a constructor made, and fails the test on the error it returned.
+func must[T any](value *T, err error) *T {
+	if err != nil {
+		panic(err)
+	}
+	return value
+}
+
 // mustClientCredentials builds a client credentials authenticator that the test expects to be valid.
 func mustClientCredentials(t testing.TB, host, clientID, clientSecret, tokenURL string, scopes []string) *oauth.OAuth2ClientCredentialsAuthenticator {
 	t.Helper()

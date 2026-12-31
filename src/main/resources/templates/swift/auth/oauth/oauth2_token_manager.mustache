@@ -106,25 +106,26 @@ public final class OAuth2TokenManager: @unchecked Sendable {
         }
     }
 
-    /// When a held token stops being used.
-    private enum TokenExpiry {
-        /// Of a token this process obtained: its lifetime runs on the uptime.
-        case obtained(TimeInterval)
-        /// Of a restored token: a moment of the wall clock.
-        case restored(Date)
+    /// When a held token stops being used, as a reading of the uptime, so that a step of the system
+    /// clock cannot change when it expires.
+    private struct TokenExpiry {
+        let uptime: TimeInterval
+
+        /// Of a restored token: the uptime that its wall-clock expiry stands for now.
+        init(restoredAt wallExpiry: Date, on clock: any SDKClock) {
+            uptime = clock.uptime().timeInterval + wallExpiry.timeIntervalSince(clock.now())
+        }
+
+        init(uptime: TimeInterval) {
+            self.uptime = uptime
+        }
 
         func hasPassed(on clock: any SDKClock) -> Bool {
-            switch self {
-            case .obtained(let expiry): return clock.uptime().timeInterval >= expiry
-            case .restored(let expiry): return clock.now() >= expiry
-            }
+            clock.uptime().timeInterval >= uptime
         }
 
         func wallTime(on clock: any SDKClock) -> Date {
-            switch self {
-            case .obtained(let expiry): return clock.now() + (expiry - clock.uptime().timeInterval)
-            case .restored(let expiry): return expiry
-            }
+            clock.now() + (uptime - clock.uptime().timeInterval)
         }
     }
 
@@ -192,7 +193,7 @@ public final class OAuth2TokenManager: @unchecked Sendable {
         manager.lock.withLock {
             manager.accessToken = token.accessToken.{{secretAccessor}}()
             manager._refreshToken = token.refreshToken?.{{secretAccessor}}() ?? ""
-            manager.tokenExpiry = token.expiresAt.map { .restored($0) }
+            manager.tokenExpiry = token.expiresAt.map { TokenExpiry(restoredAt: $0, on: manager.clock) }
             manager._exchanged = true
             manager.revoked = false
             manager.generation += 1
@@ -613,7 +614,7 @@ public final class OAuth2TokenManager: @unchecked Sendable {
 
     private func expiry(of result: TokenResult) -> TokenExpiry? {
         guard result.hasExpiresIn else { return nil }
-        return .obtained(Self.expiry(for: result.expiresIn, now: clock.uptime().timeInterval))
+        return TokenExpiry(uptime: Self.expiry(for: result.expiresIn, now: clock.uptime().timeInterval))
     }
 
     /// RFC 6749 section 5.1 says expires_in is a JSON number, but real-world

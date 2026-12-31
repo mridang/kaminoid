@@ -4567,6 +4567,7 @@ petstore_client.auth.authentication_challenge.AuthenticationChallenge.scheme: st
 petstore_client.auth.authentication_challenge.AuthenticationChallenge.scope: str | None
 petstore_client.auth.authentication_challenge.AuthenticationChallenge.static parse(header: str) -> list[petstore_client.auth.authentication_challenge.AuthenticationChallenge]
 petstore_client.auth.authenticator.Authenticator.get_auth_headers(self) -> dict[str, str]
+petstore_client.auth.authenticator.Authenticator.get_auth_headers_async(self) -> dict[str, str]
 petstore_client.auth.authenticator.Authenticator.get_cookie_params(self) -> dict[str, str]
 petstore_client.auth.authenticator.Authenticator.get_host(self) -> str
 petstore_client.auth.authenticator.Authenticator.get_query_params(self) -> dict[str, str]
@@ -4586,15 +4587,16 @@ petstore_client.auth.basic_authenticator.BasicAuthenticator.host: str
 petstore_client.auth.basic_authenticator.BasicAuthenticator.password: str | petstore_client.secret_string.SecretString
 petstore_client.auth.basic_authenticator.BasicAuthenticator.username: str
 petstore_client.auth.bearer_authenticator.BearerAuthenticator.__delattr__(self, name)
-petstore_client.auth.bearer_authenticator.BearerAuthenticator.__init__(self, host: str, token: str | petstore_client.secret_string.SecretString = '', token_provider: Callable[[], str] | None = None) -> None
+petstore_client.auth.bearer_authenticator.BearerAuthenticator.__init__(self, host: str, token: str | petstore_client.secret_string.SecretString = '', token_provider: Callable[[], str | collections.abc.Awaitable[str]] | None = None) -> None
 petstore_client.auth.bearer_authenticator.BearerAuthenticator.__post_init__(self) -> None
 petstore_client.auth.bearer_authenticator.BearerAuthenticator.__repr__(self) -> str
 petstore_client.auth.bearer_authenticator.BearerAuthenticator.__setattr__(self, name, value)
 petstore_client.auth.bearer_authenticator.BearerAuthenticator.get_auth_headers(self) -> dict[str, str]
+petstore_client.auth.bearer_authenticator.BearerAuthenticator.get_auth_headers_async(self) -> dict[str, str]
 petstore_client.auth.bearer_authenticator.BearerAuthenticator.get_host(self) -> str
 petstore_client.auth.bearer_authenticator.BearerAuthenticator.host: str
 petstore_client.auth.bearer_authenticator.BearerAuthenticator.token: str | petstore_client.secret_string.SecretString
-petstore_client.auth.bearer_authenticator.BearerAuthenticator.token_provider: Callable[[], str] | None
+petstore_client.auth.bearer_authenticator.BearerAuthenticator.token_provider: Callable[[], str | collections.abc.Awaitable[str]] | None
 petstore_client.auth.digest_authenticator.DigestAuthenticator.__init__(self, host: str, username: str, password: str) -> None
 petstore_client.auth.digest_authenticator.DigestAuthenticator.__repr__(self) -> str
 petstore_client.auth.digest_authenticator.DigestAuthenticator.accept_challenge(self, www_authenticate: str) -> bool
@@ -4820,7 +4822,7 @@ petstore_client.client.Client.__enter__(self) -> petstore_client.client.Client
 petstore_client.client.Client.__exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None
 petstore_client.client.Client.__init__(self, authenticator: petstore_client.auth.authenticator.Authenticator | None = None, transport_options: petstore_client.transport_options.TransportOptions | None = None, pool_manager: Any | None = None, call_hook: petstore_client.call_hook.CallHook | None = None, clock: petstore_client.clock.Clock | None = None, default_query_params: collections.abc.Mapping[str, Any] | None = None, *, pet_store_basic: petstore_client.auth.authenticator.Authenticator | None = None, admin_basic: petstore_client.auth.authenticator.Authenticator | None = None, archive_digest: petstore_client.auth.authenticator.Authenticator | None = None, pet_store_bearer: petstore_client.auth.authenticator.Authenticator | None = None, service_token: petstore_client.auth.authenticator.Authenticator | None = None, api_key_header: petstore_client.auth.authenticator.Authenticator | None = None, internal_api_key: petstore_client.auth.authenticator.Authenticator | None = None, api_key_query: petstore_client.auth.authenticator.Authenticator | None = None, session_cookie: petstore_client.auth.authenticator.Authenticator | None = None, api_key: petstore_client.auth.authenticator.Authenticator | None = None, machine_auth: petstore_client.auth.authenticator.Authenticator | None = None, legacy_auth: petstore_client.auth.authenticator.Authenticator | None = None, user_auth: petstore_client.auth.authenticator.Authenticator | None = None, browser_auth: petstore_client.auth.authenticator.Authenticator | None = None, device_auth: petstore_client.auth.authenticator.Authenticator | None = None, adoption_auth: petstore_client.auth.authenticator.Authenticator | None = None, pkce_auth: petstore_client.auth.authenticator.Authenticator | None = None, adoption_client_auth: petstore_client.auth.authenticator.Authenticator | None = None, sso_auth: petstore_client.auth.authenticator.Authenticator | None = None, partner_auth: petstore_client.auth.authenticator.Authenticator | None = None) -> None
 petstore_client.client.Client.classmethod with_authenticator(cls, authenticator: petstore_client.auth.authenticator.Authenticator, transport_options: petstore_client.transport_options.TransportOptions | None = None, pool_manager: Any | None = None, call_hook: petstore_client.call_hook.CallHook | None = None, clock: petstore_client.clock.Clock | None = None, default_query_params: collections.abc.Mapping[str, Any] | None = None) -> petstore_client.client.Client
-petstore_client.client.Client.classmethod with_token(cls, host: str | None = None, access_token: str | None = None, transport_options: petstore_client.transport_options.TransportOptions | None = None, pool_manager: Any | None = None, token_provider: Callable[[], str] | None = None, call_hook: petstore_client.call_hook.CallHook | None = None, clock: petstore_client.clock.Clock | None = None, default_query_params: collections.abc.Mapping[str, Any] | None = None) -> petstore_client.client.Client
+petstore_client.client.Client.classmethod with_token(cls, host: str | None = None, access_token: str | None = None, transport_options: petstore_client.transport_options.TransportOptions | None = None, pool_manager: Any | None = None, token_provider: Callable[[], str | collections.abc.Awaitable[str]] | None = None, call_hook: petstore_client.call_hook.CallHook | None = None, clock: petstore_client.clock.Clock | None = None, default_query_params: collections.abc.Mapping[str, Any] | None = None) -> petstore_client.client.Client
 petstore_client.client.Client.close(self) -> None
 petstore_client.client.Client.request(self, method: str, path: str, query: collections.abc.Mapping[str, Any] | None = None, headers: collections.abc.Mapping[str, str] | None = None, body: Any = None, options: petstore_client.request_options.RequestOptions | None = None) -> petstore_client.api_result.ApiResult[Any]
 petstore_client.client.ClientProtocol.__enter__(self) -> petstore_client.client.ClientProtocol

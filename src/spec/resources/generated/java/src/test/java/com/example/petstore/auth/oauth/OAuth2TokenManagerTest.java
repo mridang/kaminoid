@@ -120,6 +120,39 @@ class OAuth2TokenManagerTest {
   }
 
   @Test
+  @Tag("authoauthtwotokenmgr960")
+  @DisplayName(
+      "a cached token expires by elapsed time, so a step of the wall clock changes nothing")
+  void aCachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() {
+    AtomicInteger requests = new AtomicInteger();
+    FakeClock clock = new FakeClock();
+    OAuth2TokenManager manager = new OAuth2TokenManager();
+    manager.setApiClient(
+        withClock(
+            (method, url, headers, body) -> {
+              requests.incrementAndGet();
+              return new ApiHttpResponse(
+                  200,
+                  "{\"access_token\":\"fresh\",\"expires_in\":60}",
+                  ApiHttpResponse.ResponseHeaders.empty());
+            },
+            clock));
+    Map<String, String> params = Map.of("grant_type", "client_credentials");
+
+    assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+
+    clock.stepWall(Duration.ofHours(1));
+    clock.advanceMonotonic(Duration.ofSeconds(1));
+    assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+    assertEquals(1, requests.get());
+
+    clock.stepWall(Duration.ofHours(-1));
+    clock.advanceMonotonic(Duration.ofSeconds(30));
+    assertEquals("fresh", manager.getAccessToken(TOKEN_URL, params));
+    assertEquals(2, requests.get());
+  }
+
+  @Test
   @Tag("authoauthtwotokenmgr014")
   @DisplayName("extracts access token from response")
   void extractsAccessTokenFromResponse() {
@@ -2029,6 +2062,16 @@ class OAuth2TokenManagerTest {
 
     void advance(Duration duration) {
       now = now.plus(duration);
+      nanos += duration.toNanos();
+    }
+
+    /** Steps the wall clock alone, as an operator or a time service does. */
+    void stepWall(Duration duration) {
+      now = now.plus(duration);
+    }
+
+    /** Lets time pass on the monotonic reading alone. */
+    void advanceMonotonic(Duration duration) {
       nanos += duration.toNanos();
     }
 

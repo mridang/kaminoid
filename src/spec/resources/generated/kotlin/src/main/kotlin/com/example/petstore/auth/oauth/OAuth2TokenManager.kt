@@ -23,7 +23,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.math.floor
-import kotlin.time.Instant
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 
 /**
  * Manages OAuth2 token lifecycle including fetching, caching, and refreshing tokens.
@@ -84,7 +85,7 @@ class OAuth2TokenManager {
      */
     private class CachedToken(
         val accessToken: String,
-        val expiryMs: Long?,
+        val expiry: TimeMark?,
     )
 
     private val cachedToken =
@@ -121,7 +122,7 @@ class OAuth2TokenManager {
     /** What a 2xx token response carried, before it becomes the session. */
     private class TokenResponse(
         val accessToken: String,
-        val expiryMs: Long?,
+        val expiry: TimeMark?,
         val refreshToken: String?,
         /** Null when it carried none, an empty string when its value was not a JSON string. */
         val idToken: String?,
@@ -227,7 +228,7 @@ class OAuth2TokenManager {
             generation++
             refreshToken = token.refreshToken?.expose()
             cachedToken.set(
-                if (accessToken.isEmpty()) null else CachedToken(accessToken, token.expiresAt?.toEpochMilliseconds()),
+                if (accessToken.isEmpty()) null else CachedToken(accessToken, token.expiresAt?.let { clock.markNow() + (it - clock.now()) }),
             )
             exchanged = true
             revoked = false
@@ -298,8 +299,8 @@ class OAuth2TokenManager {
     /** The cached access token, or null when there is none or it is stale. */
     private fun freshToken(): String? {
         val cached = cachedToken.get() ?: return null
-        val expiryMs = cached.expiryMs
-        if (expiryMs != null && clock.now().toEpochMilliseconds() >= expiryMs) return null
+        val expiry = cached.expiry
+        if (expiry != null && expiry.hasPassedNow()) return null
         return cached.accessToken
     }
 
@@ -407,7 +408,7 @@ class OAuth2TokenManager {
                 return
             }
             refreshToken = newRefreshToken.ifEmpty { null }
-            cachedToken.set(CachedToken(response.accessToken, response.expiryMs))
+            cachedToken.set(CachedToken(response.accessToken, response.expiry))
             exchanged = exchanged || byExchange
             revoked = false
         }
@@ -415,7 +416,7 @@ class OAuth2TokenManager {
             OAuth2Token(
                 SecretString(response.accessToken),
                 newRefreshToken.ifEmpty { null }?.let { SecretString(it) },
-                response.expiryMs?.let { Instant.fromEpochMilliseconds(it) },
+                response.expiry?.let { clock.now() - it.elapsedNow() },
                 scopes,
             ),
         )
@@ -602,7 +603,7 @@ class OAuth2TokenManager {
         /* No expires_in: the lifetime is unknown, so the token has no expiry (as in
          * the other SDKs) instead of keeping the previous token's stale one, which
          * would refresh again on the very next call. */
-        var expiryMs: Long? = null
+        var expiry: TimeMark? = null
         if (expiresInElement != null && expiresInElement !is JsonNull) {
             /* RFC 6749 §5.1 says expires_in is a JSON number, but real-world
              * providers (Salesforce, some Apigee deployments) send a quoted
@@ -611,15 +612,15 @@ class OAuth2TokenManager {
              * mark the token as immediately stale so the next call refetches
              * (preferable to caching a token of unknown lifetime forever). */
             val expiresIn = parseLifetime(expiresInElement)
-            expiryMs =
+            expiry =
                 if (expiresIn > 0L) {
                     val bufferSecs = minOf((expiresIn + 1L) / 2L, EXPIRY_SAFETY_MARGIN_SECONDS)
-                    clock.now().toEpochMilliseconds() + (expiresIn - bufferSecs) * 1000L
+                    clock.markNow() + (expiresIn - bufferSecs).seconds
                 } else {
-                    clock.now().toEpochMilliseconds()
+                    clock.markNow()
                 }
         }
-        return TokenResponse(accessTokenElement.content, expiryMs, newRefreshToken, idToken)
+        return TokenResponse(accessTokenElement.content, expiry, newRefreshToken, idToken)
     }
 
     /**

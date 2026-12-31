@@ -196,6 +196,7 @@ authoauthtwoclientcred013 | The token request sends the configured scopes
 authoauthtwoclientcred015 | Token fetch error is surfaced not swallowed
 authoauthtwoclientcred016 | The client credentials token request body uses a fixed parameter order
 authoauthtwoclientcred017 | An empty client id or client secret is refused when the client credentials authenticator is built, and nothing is sent
+authoauthtwoclientcred018 | A client id or client secret that holds CR, LF or NUL is refused when the client credentials authenticator is built, and nothing is sent
 authoauthtwoclientcred950 | The client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication
 authoauthtwodevice700 | requestDeviceAuthorization posts client_id and the scopes, space separated in declared order, form encoded to the device authorization URL and returns the device code, user code, verification URI, complete verification URI, expires_in and interval, with interval 5 when the server omits it
 authoauthtwodevice701 | A device authorization response that is not JSON, not a JSON object, or lacks device_code, user_code or verification_uri fails with the OAuth2 token error and the exact message, and a non-2xx answer with the OAuth2 server error | multi
@@ -291,6 +292,7 @@ authoauthtwotokenmgr956 | A token restored while a token request is in flight is
 authoauthtwotokenmgr957 | A call that waited for a revocation does not refresh with the revoked refresh token
 authoauthtwotokenmgr958 | A revocation with no URL uses the one set on the authenticator, and an argument wins over it
 authoauthtwotokenmgr959 | A revocation with no URL at all is refused before anything is sent and the token is kept
+authoauthtwotokenmgr960 | A cached token expires by the time that has elapsed on the monotonic clock, so a step of the wall clock neither keeps an expired token in use nor expires a fresh one
 authoidc001 | A max-age beyond one year is clamped to one year
 authoidc002 | Builds authorization url from discovery
 authoidc003 | Caches the discovery document for the Cache-Control max-age
@@ -1557,6 +1559,7 @@ langphp971 | A form field that is not valid UTF-8 is refused with the serializat
 langphp972 | The text form of a page shows its item count and status and never its items, cursor or body.
 langphp973 | A number and a boolean sent as text/plain are written in their canonical text.
 langphp974 | Reading an event stream that the caller closed ends it with no more items and raises nothing.
+langphp975 | The default clock is read once from the wall clock and then advanced by the monotonic clock, so it stays near the wall clock and never steps back.
 langpython001 | Operation prose reaches the docstring verbatim.
 langpython002 | Path parameter doc carries the required label.
 langpython003 | Every constructor chains the given cause.
@@ -1816,6 +1819,8 @@ langpython267 | A method that takes a model also takes its dict form, sends the 
 langpython870 | A challenge callback that uses the client it answers for gets the error of the API instead of waiting for itself
 langpython871 | A cancelled run of the challenge callback is no outcome for the calls that wait for it
 langpython872 | HTTP/2 calls that time out do not use up the streams of the calls that follow.
+langpython873 | A token provider may return an awaitable, which the asynchronous header getter awaits.
+langpython874 | An asynchronous token provider is refused by the synchronous header getter with a message that names the asynchronous one.
 langruby001 | The generated YARD documentation shows operation prose without literal escape sequences
 langruby002 | The generated YARD options documentation shows prose without literal escape sequences
 langruby003 | A generated server class built from enum-valued variables resolves its URL from those values
@@ -1926,6 +1931,7 @@ langruby121 | A declared list header reads every line of a repeated header and k
 langruby862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
 langruby870 | A challenge callback that uses the client it answers for gets the error of the API instead of waiting for itself
 langruby871 | A form field that is not valid UTF-8 is refused with the serialization error before the request is sent.
+langruby872 | A call that waits for the token request of another call can be cancelled, and leaves at once instead of when that request ends.
 langrust001 | A body that is already serialized JSON text is sent without being serialized a second time
 langrust002 | Inserting a header replaces an existing header whose name differs only in letter case
 langrust003 | A date-time accepts every accepted ISO-8601 variant on input while only the canonical form is written
@@ -2032,6 +2038,7 @@ langrust115 | A request sent through the transport without options is sent once 
 langrust860 | The replay after a 401 is part of the call: it has the retries that the first send left.
 langrust862 | A nested multipart part keeps the property order, and ends with its closing delimiter and a blank line.
 langrust863 | A NaN or an infinity is refused with the serialization error as a parameter value.
+langrust864 | A token provider returns a future of the token, so the token can be fetched without blocking.
 langswift001 | An API error conforms to the platform error protocol and reports a non-empty description
 langswift002 | An OAuth2 token error's localized description is exactly its message
 langswift003 | A refused loopback connection with no response raises a network error with status zero that keeps the transport error

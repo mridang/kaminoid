@@ -70,7 +70,6 @@ loop exampleHeadings
 loop exampleValues
 loop lastFallbacks
 template csharp/decode_guard.mustache
-template csharp/error_example.mustache
 template csharp/property_equality.mustache
 template csharp/property_hash.mustache
 template csharp/property_describe.mustache

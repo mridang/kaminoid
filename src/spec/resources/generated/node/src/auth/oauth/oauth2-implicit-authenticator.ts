@@ -50,6 +50,13 @@ export class OAuth2ImplicitAuthenticator
     scopes: string[],
   ) {
     super();
+    for (const [credential, value] of [["client id", clientId]]) {
+      if (/[\r\n\0]/.test(value)) {
+        throw new TypeError(
+          `OAuth2 ${credential} must not contain CR, LF, or NUL characters`,
+        );
+      }
+    }
     this.host = host;
     this.clientId = clientId;
     this.authorizationUrl = authorizationUrl;

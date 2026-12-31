@@ -480,9 +480,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
           :get,
           "http://custom.invalid/echo",
           %{},
-          nil,
-          timeout: 100
-        )
+          nil, timeout: 100)
       end
 
     assert error.message == "Request timed out after 100 ms"
@@ -1084,9 +1082,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
         :get,
         "http://custom.invalid/echo",
         %{},
-        nil,
-        deadline: deadline
-      )
+        nil, deadline: deadline)
     end
 
     response =
@@ -2788,9 +2784,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
         :get,
         "http://127.0.0.1:#{port}/slow",
         %{},
-        nil,
-        cancellation_token: token
-      )
+        nil, cancellation_token: token)
     end
 
     assert :gen_tcp.accept(socket, 200) == {:error, :timeout}
@@ -2828,9 +2822,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
             :get,
             "http://api.invalid/slow",
             %{},
-            nil,
-            cancellation_token: token
-          )
+            nil, cancellation_token: token)
         rescue
           error -> error
         end
@@ -2941,9 +2933,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
           :get,
           __MODULE__.RawServer.url(server, "/items"),
           %{},
-          nil,
-          cancellation_token: token
-        )
+          nil, cancellation_token: token)
       end)
 
     wait_for_hits(server)
@@ -4105,9 +4095,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
           :get,
           "http://custom.invalid/echo",
           %{},
-          nil,
-          deadline: past
-        )
+          nil, deadline: past)
       end
 
     assert error.message == "The call timed out before it was sent"

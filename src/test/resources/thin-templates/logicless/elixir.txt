@@ -49,7 +49,6 @@ template elixir/credo_exs.mustache
 template elixir/default_api_client.mustache
 template elixir/dev_dependencies.mustache
 template elixir/editorconfig.mustache
-template elixir/error_example.mustache
 template elixir/errors/api_exception.mustache
 template elixir/errors/bad_gateway_error.mustache
 template elixir/errors/bad_request_error.mustache

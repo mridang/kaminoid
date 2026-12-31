@@ -94,7 +94,7 @@ func makeClient() throws -> Client {
 import PetstoreClient
 
 func makeClient() throws -> Client {
-    let authenticator = OAuth2AuthorizationCodeAuthenticator(
+    let authenticator = try OAuth2AuthorizationCodeAuthenticator(
         host: "https://api.example.com",
         clientID: "client-id",
         clientSecret: "client-secret",
@@ -111,7 +111,7 @@ func makeClient() throws -> Client {
 import PetstoreClient
 
 func makeClient() throws -> Client {
-    let authenticator = OAuth2PasswordAuthenticator(
+    let authenticator = try OAuth2PasswordAuthenticator(
         host: "https://api.example.com",
         clientID: "client-id",
         clientSecret: "client-secret",
@@ -130,7 +130,7 @@ The implicit flow obtains the access token out of band (typically in the browser
 import PetstoreClient
 
 func makeClient() throws -> Client {
-    let authenticator = OAuth2ImplicitAuthenticator(
+    let authenticator = try OAuth2ImplicitAuthenticator(
         host: "https://api.example.com",
         clientID: "client-id",
         authorizationURL: "https://auth.example.com/authorize")
@@ -145,7 +145,7 @@ func makeClient() throws -> Client {
 import PetstoreClient
 
 func makeClient() throws -> Client {
-    let authenticator = OpenIdConnectAuthenticator(
+    let authenticator = try OpenIdConnectAuthenticator(
         host: "https://api.example.com",
         openIDConnectURL: "https://auth.example.com/.well-known/openid-configuration",
         clientID: "client-id",
@@ -281,6 +281,39 @@ struct FakeAuthenticator: Authenticator {
 
 func makeClient() throws -> Client {
     try Client(authenticator: FakeAuthenticator())
+}
+```
+
+Stubbing the transport so that every call receives a canned response:
+
+```swift file
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import PetstoreClient
+
+final class CannedResponse: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: 200, httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("{}".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+func stubbedClient(authenticator: Authenticator) throws -> Client {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [CannedResponse.self]
+    let transport = try TransportOptions.builder()
+        .session(URLSession(configuration: configuration))
+        .build()
+    return try Client(authenticator: authenticator, transportOptions: transport)
 }
 ```
 

@@ -12,12 +12,12 @@ import (
 )
 
 func createImplicitAuthenticator() *oauth.OAuth2ImplicitAuthenticator {
-	return oauth.NewOAuth2ImplicitAuthenticator(
+	return must(oauth.NewOAuth2ImplicitAuthenticator(
 		"https://api.example.com",
 		"my-client-id",
 		"https://auth.example.com/authorize",
 		[]string{"read", "write"},
-	)
+	))
 }
 
 // bhv: authoauthtwoimplicit003
@@ -245,12 +245,12 @@ func TestOAuth2ImplicitAuthenticator_Oauth2ImplicitAuthenticatorAuthorizeUrlEnco
 // bhv: authoauthtwoauthcode004
 func TestOAuth2ImplicitAuthenticator_TheImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde(t *testing.T) {
 	t.Parallel()
-	authObj := oauth.NewOAuth2ImplicitAuthenticator(
+	authObj := must(oauth.NewOAuth2ImplicitAuthenticator(
 		"https://api.example.com",
 		"id~-._*!'()",
 		"https://auth.example.com/authorize",
 		[]string{"s~*!'()"},
-	)
+	))
 
 	url := authObj.BuildAuthorizationURL("st~*!'()")
 

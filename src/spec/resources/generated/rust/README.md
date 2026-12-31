@@ -678,10 +678,11 @@ credential never surfaces on the first request.
 
 To renew a token without rebuilding the client, pass a callback instead:
 `Client::with_token_provider(host, provider, transport_options)` takes an
-`Arc<dyn Fn() -> Result<String, Box<dyn std::error::Error + Send + Sync>> + Send + Sync>`
-(`TokenProvider`) that is called for every request, and `SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN`
-is not read. An error the provider returns fails that request with that same
-error.
+`Arc<dyn Fn() -> TokenFuture + Send + Sync>` (`TokenProvider`), a closure that
+returns a boxed future of the token, so a token can be fetched without blocking.
+It is called for every request, and `SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN` is not read. An error
+the future returns fails that request with that same error. For example:
+`Arc::new(|| Box::pin(async { Ok("a-fresh-token".to_string()) }))`.
 
 The authenticator written for each security scheme in the API does the same for
 its own credentials. Every credential is an `Option<&str>` argument: the value

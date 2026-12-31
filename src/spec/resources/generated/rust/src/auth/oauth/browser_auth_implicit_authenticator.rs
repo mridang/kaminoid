@@ -44,7 +44,7 @@ impl BrowserAuthImplicitAuthenticator {
             client_id,
             "https://auth.example.com/authorize",
             vec!["read".to_string()],
-        )))
+        )?))
     }
 }
 

@@ -54,7 +54,6 @@ template kotlin/default_api_client.mustache
 template kotlin/detekt_yml.mustache
 template kotlin/dev_dependencies.mustache
 template kotlin/editorconfig.mustache
-template kotlin/error_example.mustache
 template kotlin/errors/BadGatewayException.mustache
 template kotlin/errors/BadRequestException.mustache
 template kotlin/errors/ClientException.mustache

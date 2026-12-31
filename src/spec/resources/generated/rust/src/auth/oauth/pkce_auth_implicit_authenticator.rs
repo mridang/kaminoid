@@ -44,7 +44,7 @@ impl PkceAuthImplicitAuthenticator {
             client_id,
             "https://auth.example.com/authorize",
             vec!["pets:read".to_string()],
-        )))
+        )?))
     }
 }
 

@@ -90,14 +90,15 @@ fn new_client() -> Result<Client, ConfigurationException> {
 
 ```rust file
 use petstore::auth::oauth::OAuth2AuthorizationCodeAuthenticator;
+use petstore::ConfigurationException;
 use petstore::Client;
 
-fn new_client() -> Client {
+fn new_client() -> Result<Client, ConfigurationException> {
     let authenticator = OAuth2AuthorizationCodeAuthenticator::new(
         "https://api.example.com", "client-id", "client-secret",
         "https://auth.example.com/authorize", "https://auth.example.com/token",
-        "https://app.example.com/callback", vec![], "");
-    Client::new(Box::new(authenticator), None)
+        "https://app.example.com/callback", vec![], "")?;
+    Ok(Client::new(Box::new(authenticator), None))
 }
 ```
 
@@ -105,13 +106,14 @@ fn new_client() -> Client {
 
 ```rust file
 use petstore::auth::oauth::OAuth2PasswordAuthenticator;
+use petstore::ConfigurationException;
 use petstore::Client;
 
-fn new_client() -> Client {
+fn new_client() -> Result<Client, ConfigurationException> {
     let authenticator = OAuth2PasswordAuthenticator::new(
         "https://api.example.com", "client-id", "client-secret",
-        "https://auth.example.com/token", "username", "password", vec![], "");
-    Client::new(Box::new(authenticator), None)
+        "https://auth.example.com/token", "username", "password", vec![], "")?;
+    Ok(Client::new(Box::new(authenticator), None))
 }
 ```
 
@@ -126,7 +128,7 @@ use petstore::ConfigurationException;
 
 fn new_client() -> Result<Client, ConfigurationException> {
     let authenticator = OAuth2ImplicitAuthenticator::new(
-        "https://api.example.com", "client-id", "https://auth.example.com/authorize", vec![]);
+        "https://api.example.com", "client-id", "https://auth.example.com/authorize", vec![])?;
     authenticator.set_access_token("your-access-token")?;
     Ok(Client::new(Box::new(authenticator), None))
 }
@@ -136,13 +138,14 @@ fn new_client() -> Result<Client, ConfigurationException> {
 
 ```rust file
 use petstore::auth::oauth::OpenIdConnectAuthenticator;
+use petstore::ConfigurationException;
 use petstore::Client;
 
-fn new_client() -> Client {
+fn new_client() -> Result<Client, ConfigurationException> {
     let authenticator = OpenIdConnectAuthenticator::new(
         "https://api.example.com", "https://auth.example.com/.well-known/openid-configuration",
-        "client-id", "client-secret", "https://app.example.com/callback", vec![]);
-    Client::new(Box::new(authenticator), None)
+        "client-id", "client-secret", "https://app.example.com/callback", vec![])?;
+    Ok(Client::new(Box::new(authenticator), None))
 }
 ```
 
@@ -285,6 +288,42 @@ impl Authenticator for FakeAuthenticator {
 
 fn new_test_client() -> Client {
     Client::new(Box::new(FakeAuthenticator), None)
+}
+```
+
+Stubbing the transport so that every call receives a canned response:
+
+```rust file
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use petstore::api::AdoptionsApi;
+use petstore::auth::Authenticator;
+use petstore::configuration::Configuration;
+use petstore::api_client::{ApiClient, RequestBody};
+use petstore::{ApiHttpResponse, ResponseHeaders};
+
+struct StubApiClient;
+
+impl ApiClient for StubApiClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        _headers: &HashMap<String, String>,
+        _body: Option<&RequestBody>,
+    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+        Box::pin(async {
+            let headers = HashMap::from([("content-type".to_string(), "application/json".to_string())]);
+            Ok(ApiHttpResponse::new(200, "{}".to_string(), ResponseHeaders::from(headers)))
+        })
+    }
+}
+
+fn stubbed_api(fake: Arc<dyn Authenticator>) -> AdoptionsApi {
+    AdoptionsApi::new(Arc::new(StubApiClient), Configuration::default(), Some(fake))
 }
 ```
 

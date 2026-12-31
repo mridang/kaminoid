@@ -59,10 +59,10 @@ public class OAuth2TokenManager {
   @Nullable private String accessToken;
 
   /**
-   * The instant until which the token is served from the cache: the expiry minus the safety margin,
-   * or null when the server gave no lifetime.
+   * The monotonic reading, in nanoseconds, until which the token is served from the cache: the
+   * expiry minus the safety margin, or null when the server gave no lifetime.
    */
-  @Nullable private Instant tokenExpiry;
+  @Nullable private Long tokenExpiry;
 
   @Nullable private String refreshToken;
   private boolean exchanged;
@@ -178,7 +178,7 @@ public class OAuth2TokenManager {
       String access = token.accessToken().expose();
       accessToken = access.isEmpty() ? null : access;
       refreshToken = refresh == null ? null : refresh.expose();
-      tokenExpiry = token.expiresAt();
+      tokenExpiry = deadlineOf(token.expiresAt());
       exchanged = true;
       revoked = false;
     } finally {
@@ -231,6 +231,23 @@ public class OAuth2TokenManager {
     }
   }
 
+  /**
+   * The monotonic deadline of a wall-clock expiry, so that a step of the system clock cannot change
+   * when the token expires.
+   */
+  @Nullable
+  private Long deadlineOf(@Nullable Instant wallExpiry) {
+    return wallExpiry == null
+        ? null
+        : clock.nanoTime() + java.time.Duration.between(clock.instant(), wallExpiry).toNanos();
+  }
+
+  /** The wall-clock expiry a monotonic deadline stands for, for a token that is saved or shown. */
+  @Nullable
+  private Instant wallInstantOf(@Nullable Long deadline) {
+    return deadline == null ? null : clock.instant().plusNanos(deadline - clock.nanoTime());
+  }
+
   /** Hands the session to the listener; the caller holds the lock and the token is already kept. */
   private void notifyListener() {
     Consumer<OAuth2Token> listener = tokenListener;
@@ -240,7 +257,7 @@ public class OAuth2TokenManager {
           new OAuth2Token(
               new SecretString(access),
               refreshToken == null ? null : new SecretString(refreshToken),
-              tokenExpiry,
+              wallInstantOf(tokenExpiry),
               scopes));
     }
   }
@@ -377,7 +394,7 @@ public class OAuth2TokenManager {
     lock.lock();
     try {
       requireRunning();
-      if (accessToken != null && (tokenExpiry == null || clock.instant().isBefore(tokenExpiry))) {
+      if (accessToken != null && (tokenExpiry == null || clock.nanoTime() - tokenExpiry < 0L)) {
         return accessToken;
       }
       requestToken(tokenUrl, withHeldRefreshToken(params), extraHeaders, refreshUrl);
@@ -492,7 +509,7 @@ public class OAuth2TokenManager {
     try {
       requireRunning();
       String previousAccessToken = accessToken;
-      Instant previousExpiry = tokenExpiry;
+      Long previousExpiry = tokenExpiry;
       String previousRefreshToken = refreshToken;
       boolean previousExchanged = exchanged;
       accessToken = null;
@@ -656,9 +673,9 @@ public class OAuth2TokenManager {
         long expiresIn = parseExpiresIn(json.get("expires_in"));
         if (expiresIn > 0L) {
           long marginSecs = Math.min(EXPIRY_SAFETY_MARGIN_SECONDS, (expiresIn + 1L) / 2L);
-          this.tokenExpiry = clock.instant().plusSeconds(expiresIn - marginSecs);
+          this.tokenExpiry = clock.nanoTime() + (expiresIn - marginSecs) * 1_000_000_000L;
         } else {
-          this.tokenExpiry = clock.instant();
+          this.tokenExpiry = clock.nanoTime();
         }
       } else {
         /* No lifetime given (RFC 6749 section 5.1 makes expires_in

@@ -222,7 +222,7 @@ class BetterPythonCodegenTest {
         assertTrue(source.contains("resolve_credential(token, 'ACME_TOKEN', 'token')")
                 || source.contains("resolve_credential(token, \"ACME_TOKEN\", \"token\")"), source);
         assertTrue(source.contains("token: Optional[Union[str, SecretString]] = None"), source);
-        assertTrue(source.contains("token_provider: Optional[Callable[[], str]] = None"), source);
+        assertTrue(source.contains("token_provider: Optional[Callable[[], Union[str, Awaitable[str]]]] = None"), source);
     }
 
     @Test

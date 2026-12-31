@@ -1733,7 +1733,7 @@ test('an unusable device authorization response fails with the exact OAuth2 toke
     ['{"device_code":"D","user_code":"U","verification_uri":7}', 'Device authorization response missing or empty verification_uri field'],
 ]);
 
-test('a negative or malformed interval is five seconds and a lifetime of that kind is zero', function (string $expiresIn, string $interval): void {
+test('a malformed interval or lifetime falls back', function (string $expiresIn, string $interval): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(deviceAnswer(200, '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":' . $expiresIn . ',"interval":' . $interval . '}'));
@@ -1905,3 +1905,12 @@ test('the generated device scheme wrapper passes the spec URLs and scopes in dec
     parse_str((string) $client->capturedRequests[0]['body'], $form);
     expect($form['scope'] ?? null)->toBe('pets:read pets:write');
 })->group('authoauthtwodevice706');
+
+test('the default clock stays near the wall clock and never steps back', function (): void {
+    $clock = new \PetstoreClient\SystemClock();
+    $first = $clock->now();
+    $second = $clock->now();
+
+    expect($second >= $first)->toBeTrue();
+    expect(abs((float) $second->format('U.u') - microtime(true)))->toBeLessThan(1.0);
+})->group('langphp975');

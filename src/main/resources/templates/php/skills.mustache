@@ -259,6 +259,39 @@ $fake = new class implements Authenticator {
 $client = new {{clientClassName}}($fake);
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```php file
+use {{invokerPackage}}\ApiClient;
+use {{invokerPackage}}\ApiHttpResponse;
+use {{invokerPackage}}\Auth\Authenticator;
+use {{invokerPackage}}\{{clientClassName}};
+use {{invokerPackage}}\ResponseHeaders;
+
+function stubbedClient(Authenticator $fake): {{clientClassName}}
+{
+    $stub = new class implements ApiClient {
+        /** @param array<string, string> $headers */
+        public function sendRequest(
+            string $method,
+            string $url,
+            array $headers,
+            mixed $body,
+            bool $noRedirect = false,
+            bool $noDefaultHeaders = false,
+        ): ApiHttpResponse {
+            return new ApiHttpResponse(200, '{}', new ResponseHeaders(['Content-Type' => 'application/json']));
+        }
+
+        public function close(): void
+        {
+        }
+    };
+
+    return new {{clientClassName}}($fake, apiClient: $stub);
+}
+```
+
 ## Error Handling
 
 An `ApiException` carries `getRequestMethod()` and `getRequestPath()` (no query string) next to `getStatusCode()`.
@@ -294,7 +327,32 @@ Every failure the SDK raises derives from `{{rootErrorClassName}}`; catching it 
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
 
-{{>error_example}}
+{{#phpSupport.firstGroups}}{{#phpDocs.firstOperations}}```php file
+use {{invokerPackage}}\{{clientClassName}};
+use {{apiPackage}}\Options\{{vendorExtensions.op.optionsClassName}};
+use {{invokerPackage}}\Errors\ApiException;
+use {{invokerPackage}}\Errors\NotFoundException;
+use {{invokerPackage}}\Errors\ClientException;
+use {{invokerPackage}}\Errors\ServerException;
+use {{invokerPackage}}\Errors\{{rootErrorClassName}};
+
+function {{operationId}}OrReport({{clientClassName}} $client{{#phpDocs.firstSignature}}, {{{declaration}}}{{/phpDocs.firstSignature}}): void
+{
+    try {
+        $client->{{clientPropertyName}}->{{operationId}}({{#phpDocs.firstSignature}}{{separator}}${{paramName}}{{/phpDocs.firstSignature}});
+    } catch (NotFoundException $e) {
+        echo "Not found: " . $e->getMessage();
+    } catch (ClientException $e) {
+        echo "Client error " . $e->getStatusCode() . ": " . $e->getMessage();
+    } catch (ServerException $e) {
+        echo "Server error: " . $e->getMessage();
+    } catch (ApiException $e) {
+        echo "API error: " . $e->getMessage();
+    } catch ({{rootErrorClassName}} $e) {
+        echo "SDK error: " . $e->getMessage();
+    }
+}
+```{{/phpDocs.firstOperations}}{{/phpSupport.firstGroups}}
 
 ## Configuration
 

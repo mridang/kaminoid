@@ -619,6 +619,29 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(client.call_count).must_equal 2
   end
 
+  # bhv: authoauthtwotokenmgr960
+  it 'a cached token expires by elapsed time, so a step of the wall clock changes nothing' do
+    clock = FakeClock.new(1000.0)
+    client = FakeTokenClient.new([
+                                   { status: 200, body: { 'access_token' => 'first', 'expires_in' => 60 } },
+                                   { status: 200, body: { 'access_token' => 'second', 'expires_in' => 60 } }
+                                 ], clock: clock)
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    params = { 'grant_type' => 'client_credentials' }
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'first'
+
+    clock.step_wall(3600)
+    clock.advance(1)
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'first'
+    _(client.call_count).must_equal 1
+
+    clock.step_wall(-3600)
+    clock.advance(30)
+    _(manager.get_access_token('https://auth.example.com/token', params)).must_equal 'second'
+    _(client.call_count).must_equal 2
+  end
+
   # bhv: authoauthtwotokenmgr007
   it 'expires in applies one margin capped at half the lifetime' do
     short = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
@@ -1294,6 +1317,33 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     urls << client.last_url
 
     _(urls).must_equal ['https://auth.example.com/revoke', 'https://auth.example.com/other']
+  end
+
+  # bhv: langruby872
+  it 'a call that waits for the token request of another call can be cancelled' do
+    client = HeldRefreshTokenClient.new
+    manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+    manager.api_client = client
+    manager.restore_token(
+      Petstore::Client::Auth::OAuth::OAuth2Token.new(refresh_token: Petstore::Client::SecretString.new('old-refresh'))
+    )
+    params = { 'grant_type' => 'client_credentials' }
+    holder = Thread.new { manager.get_access_token('https://auth.example.com/token', params) }
+    client.arrived.pop
+    token = Petstore::Client::CancellationToken.new
+    waiter = Thread.new do
+      Petstore::Client::CancellationToken.guard(token) { manager.get_access_token('https://auth.example.com/token', params) }
+    rescue Petstore::Client::Errors::CancelledException => e
+      e
+    end
+    Thread.pass until waiter.status == 'sleep'
+
+    token.cancel
+
+    _(waiter.join(5)).wont_be_nil
+    _(waiter.value).must_be_instance_of Petstore::Client::Errors::CancelledException
+    client.release << true
+    holder.join(5)
   end
 
   # bhv: authoauthtwotokenmgr959

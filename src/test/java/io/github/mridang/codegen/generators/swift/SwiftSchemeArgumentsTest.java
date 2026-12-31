@@ -60,15 +60,15 @@ class SwiftSchemeArgumentsTest {
     }
 
     @Test
-    void theInitializerThrowsWhenItValidatesOrTakesAnEnvironmentCredential() {
+    void theInitializerAlwaysThrows() {
         assertEquals(" throws", decide(false, "BasicAuthenticator").get("throwsClause"));
         assertEquals(" throws", decide(true, OAUTH).get("throwsClause"));
-        assertEquals("", decide(false, OAUTH).get("throwsClause"));
+        assertEquals(" throws", decide(false, OAUTH).get("throwsClause"));
     }
 
     @Test
-    void theBaseCallIsTriedOnlyWhenTheInitializerValidates() {
+    void theBaseCallIsAlwaysTried() {
         assertTrue(((String) java.util.Objects.requireNonNull(decide(false, "BasicAuthenticator").get("superInit"))).startsWith("try super.init("));
-        assertTrue(((String) java.util.Objects.requireNonNull(decide(false, OAUTH).get("superInit"))).startsWith("super.init("));
+        assertTrue(((String) java.util.Objects.requireNonNull(decide(false, OAUTH).get("superInit"))).startsWith("try super.init("));
     }
 }

@@ -54,6 +54,21 @@ public class OAuth2ClientCredentialsAuthenticator
                 "OAuth2 client credentials need both a client id and a client secret"
             );
         }
+        foreach (
+            var (credential, value) in new[]
+            {
+                ("client id", clientId),
+                ("client secret", clientSecret.Expose()),
+            }
+        )
+        {
+            if (value.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+            {
+                throw new ArgumentException(
+                    $"OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                );
+            }
+        }
         _host = host;
         _clientId = clientId;
         _clientSecret = clientSecret;

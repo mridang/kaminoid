@@ -52,6 +52,14 @@ open class OAuth2AuthorizationCodeAuthenticator internal constructor(
     internal val tokenManager: OAuth2TokenManager,
 ) : BaseAuthenticator(),
     HttpAwareAuthenticator {
+    init {
+        for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret)) {
+            require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
+                "OAuth2 $credential must not contain CR, LF, or NUL characters"
+            }
+        }
+    }
+
     constructor(
         host: String,
         clientId: String,

@@ -66,7 +66,6 @@ template ruby/constraint_validator.mustache
 template ruby/default_api_client.mustache
 template ruby/dev_dependencies.mustache
 template ruby/editorconfig.mustache
-template ruby/error_example.mustache
 template ruby/errors/api_exception.mustache
 template ruby/errors/bad_gateway_error.mustache
 template ruby/errors/bad_request_error.mustache

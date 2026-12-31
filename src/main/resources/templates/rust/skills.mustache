@@ -95,14 +95,15 @@ fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
 
 ```rust file
 use {{packageName}}::auth::oauth::OAuth2AuthorizationCodeAuthenticator;
+use {{packageName}}::ConfigurationException;
 use {{packageName}}::{{clientClassName}};
 
-fn new_client() -> {{clientClassName}} {
+fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OAuth2AuthorizationCodeAuthenticator::new(
         "https://api.example.com", "client-id", "client-secret",
         "https://auth.example.com/authorize", "https://auth.example.com/token",
-        "https://app.example.com/callback", vec![], "");
-    {{clientClassName}}::new(Box::new(authenticator), None)
+        "https://app.example.com/callback", vec![], "")?;
+    Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
 ```
 
@@ -112,13 +113,14 @@ fn new_client() -> {{clientClassName}} {
 
 ```rust file
 use {{packageName}}::auth::oauth::OAuth2PasswordAuthenticator;
+use {{packageName}}::ConfigurationException;
 use {{packageName}}::{{clientClassName}};
 
-fn new_client() -> {{clientClassName}} {
+fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OAuth2PasswordAuthenticator::new(
         "https://api.example.com", "client-id", "client-secret",
-        "https://auth.example.com/token", "username", "password", vec![], "");
-    {{clientClassName}}::new(Box::new(authenticator), None)
+        "https://auth.example.com/token", "username", "password", vec![], "")?;
+    Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
 ```
 
@@ -135,7 +137,7 @@ use {{packageName}}::ConfigurationException;
 
 fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OAuth2ImplicitAuthenticator::new(
-        "https://api.example.com", "client-id", "https://auth.example.com/authorize", vec![]);
+        "https://api.example.com", "client-id", "https://auth.example.com/authorize", vec![])?;
     authenticator.set_access_token("your-access-token")?;
     Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
@@ -147,13 +149,14 @@ fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
 
 ```rust file
 use {{packageName}}::auth::oauth::OpenIdConnectAuthenticator;
+use {{packageName}}::ConfigurationException;
 use {{packageName}}::{{clientClassName}};
 
-fn new_client() -> {{clientClassName}} {
+fn new_client() -> Result<{{clientClassName}}, ConfigurationException> {
     let authenticator = OpenIdConnectAuthenticator::new(
         "https://api.example.com", "https://auth.example.com/.well-known/openid-configuration",
-        "client-id", "client-secret", "https://app.example.com/callback", vec![]);
-    {{clientClassName}}::new(Box::new(authenticator), None)
+        "client-id", "client-secret", "https://app.example.com/callback", vec![])?;
+    Ok({{clientClassName}}::new(Box::new(authenticator), None))
 }
 ```
 
@@ -272,6 +275,42 @@ fn new_test_client() -> {{clientClassName}} {
 }
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```rust file
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use {{packageName}}::api::AdoptionsApi;
+use {{packageName}}::auth::Authenticator;
+use {{packageName}}::configuration::Configuration;
+use {{packageName}}::api_client::{ApiClient, RequestBody};
+use {{packageName}}::{ApiHttpResponse, ResponseHeaders};
+
+struct StubApiClient;
+
+impl ApiClient for StubApiClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        _headers: &HashMap<String, String>,
+        _body: Option<&RequestBody>,
+    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+        Box::pin(async {
+            let headers = HashMap::from([("content-type".to_string(), "application/json".to_string())]);
+            Ok(ApiHttpResponse::new(200, "{}".to_string(), ResponseHeaders::from(headers)))
+        })
+    }
+}
+
+fn stubbed_api(fake: Arc<dyn Authenticator>) -> AdoptionsApi {
+    AdoptionsApi::new(Arc::new(StubApiClient), Configuration::default(), Some(fake))
+}
+```
+
 ## Error Handling
 
 `ApiException::request_method()` and `request_path()` (also on `ApiErrorFields`, and through `api_error()` on every status wrapper) name the request that failed, without its query string.
@@ -309,7 +348,57 @@ Every failure the SDK produces implements the `{{rootErrorClassName}}` marker tr
 
 Every operation returns `Result<T, {{packageName}}::Error>`. `Error` is a `#[non_exhaustive]` enum with one variant per error above: `Error::NotFound` and the other named statuses, `Error::Client` and `Error::Server` for any other 4xx and 5xx, `Error::Api` for any other status, `Error::Network`, `Error::NetworkTimeout`, `Error::Serialization`, `Error::Configuration` and the OAuth2 errors, one variant per error schema the API declares, and `Error::Other` for anything else, so a `match` ends with a wildcard arm. It implements `std::error::Error`, so `?` works, and `api_error()` returns the `ApiException` of any HTTP failure.
 
-{{>error_example}}
+{{#rustClient.firstGroups}}
+{{#rustClient.firstOperations}}
+```rust file
+{{#vendorExtensions.rust.slotImports}}
+use {{packageName}}::{{{.}}};
+{{/vendorExtensions.rust.slotImports}}
+{{#vendorExtensions.rust.declaredBodyTypes}}
+use {{packageName}}::models::{{{.}}};
+{{/vendorExtensions.rust.declaredBodyTypes}}
+use {{packageName}}::{{clientClassName}};
+use {{packageName}}::Error;
+
+async fn {{operationId}}_or_report(
+    client: &{{clientClassName}},
+{{#vendorExtensions.decided.opSignatureArgs}}
+{{#decidedSlot.slotLines.exampleDeclare}}
+    {{{.}}}
+{{/decidedSlot.slotLines.exampleDeclare}}
+{{/vendorExtensions.decided.opSignatureArgs}}
+{{#vendorExtensions.decided.opSignatureArgs}}
+{{#decidedSlot.slotLines.exampleDeclareServer}}
+    {{{.}}}
+{{/decidedSlot.slotLines.exampleDeclareServer}}
+{{/vendorExtensions.decided.opSignatureArgs}}
+{{#vendorExtensions.decided.opSignatureArgs}}
+{{#decidedSlot.slotLines.exampleDeclareOptions}}
+    {{{.}}}
+{{/decidedSlot.slotLines.exampleDeclareOptions}}
+{{/vendorExtensions.decided.opSignatureArgs}}
+{{#vendorExtensions.rust.contentTypeParameterLines}}
+    {{{.}}}
+{{/vendorExtensions.rust.contentTypeParameterLines}}
+) {
+    match client.{{clientPropertyName}}.{{operationId}}({{#vendorExtensions.decided.opSignatureArgs}}{{{decidedSlot.slotText.exampleForward}}}{{/vendorExtensions.decided.opSignatureArgs}}{{#vendorExtensions.decided.opSignatureArgs}}{{{decidedSlot.slotText.exampleForwardServer}}}{{/vendorExtensions.decided.opSignatureArgs}}{{#vendorExtensions.decided.opSignatureArgs}}{{{decidedSlot.slotText.exampleForwardOptions}}}{{/vendorExtensions.decided.opSignatureArgs}}{{{vendorExtensions.rust.exampleContentTypeArgument}}}).await {
+{{#vendorExtensions.rust.foundArmLines}}
+        {{{.}}}
+{{/vendorExtensions.rust.foundArmLines}}
+{{#vendorExtensions.rust.doneArmLines}}
+        {{{.}}}
+{{/vendorExtensions.rust.doneArmLines}}
+        Err(Error::NotFound(e)) => println!("Not found: {e}"),
+        Err(e) => match e.api_error().map(|api| api.status_code()) {
+            Some(400..=499) => println!("Client error: {e}"),
+            Some(500..=599) => println!("Server error: {e}"),
+            _ => println!("Error: {e}"),
+        },
+    }
+}
+```
+{{/rustClient.firstOperations}}
+{{/rustClient.firstGroups}}
 
 ## Configuration
 

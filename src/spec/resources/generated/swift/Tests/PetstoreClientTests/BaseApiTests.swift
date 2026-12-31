@@ -4230,7 +4230,7 @@ func backchannelSignIn(
     // out unauthenticated.
     let mockClient = MockApiClient()
     let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let auth = OAuth2AuthorizationCodeAuthenticator(
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
       host: "https://example.com",
       clientID: "client-id",
       clientSecret: "client-secret",

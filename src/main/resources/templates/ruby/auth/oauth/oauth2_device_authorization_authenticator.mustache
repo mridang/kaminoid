@@ -53,6 +53,12 @@ module {{moduleName}}
         # @param refresh_url [String, nil] refresh endpoint URL (defaults to token_url)
         def initialize(host, client_id, device_authorization_url, token_url, scopes, refresh_url: nil)
           super()
+          [['client id', client_id]].each do |credential, value|
+            next unless value.to_s.match?(/[\r\n\x00]/)
+
+            raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+          end
+
           @host = host
           @client_id = client_id
           @device_authorization_url = device_authorization_url
