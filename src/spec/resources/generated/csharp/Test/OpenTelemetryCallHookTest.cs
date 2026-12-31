@@ -132,7 +132,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     private static readonly ResponseHeaders NoHeaders = ResponseHeaders.Empty;
 
     [Fact(DisplayName = "the span is named with the spec operation id and has kind client")]
-    [Trait("bhv", "telemetry001")]
     public void TheSpanIsNamedWithTheSpecOperationIdAndHasKindClient()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -147,7 +146,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Fact(
         DisplayName = "a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset"
     )]
-    [Trait("bhv", "telemetry002")]
     public void A2xxResponseSetsTheMethodUrlTemplateServerAddressAndStatusCodeOnTheSpanAndLeavesTheSpanStatusUnset()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -167,7 +165,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Theory(
         DisplayName = "a 4xx or 5xx response sets the error type to the status code and marks the span as an error"
     )]
-    [Trait("bhv", "telemetry003")]
     [InlineData(404)]
     [InlineData(503)]
     public void A4xxOr5xxResponseSetsTheErrorTypeToTheStatusCodeAndMarksTheSpanAsAnError(int status)
@@ -198,7 +195,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Theory(
         DisplayName = "the error type is timeout network error serialization error cancelled or OTHER as matched"
     )]
-    [Trait("bhv", "telemetry004")]
     [InlineData("timeout", "timeout")]
     [InlineData("network_error", "network_error")]
     [InlineData("serialization_error", "serialization_error")]
@@ -219,7 +215,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(DisplayName = "a call with no response sets no status code on the span")]
-    [Trait("bhv", "telemetry005")]
     public void ACallWithNoResponseSetsNoStatusCodeOnTheSpan()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -315,7 +310,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Fact(
         DisplayName = "the span is a child of the callers active span and the traceparent names it as parent"
     )]
-    [Trait("bhv", "telemetry006")]
     public async global::System.Threading.Tasks.Task TheSpanIsAChildOfTheCallersActiveSpanAndTheTraceparentNamesItAsParent()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -337,7 +331,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(DisplayName = "a call retried by the transport records one span and one count")]
-    [Trait("bhv", "telemetry007")]
     public async global::System.Threading.Tasks.Task ACallRetriedByTheTransportRecordsOneSpanAndOneCount()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -352,7 +345,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Fact(
         DisplayName = "the request count is incremented once per call with the same attributes as the span"
     )]
-    [Trait("bhv", "telemetry008")]
     public void TheRequestCountIsIncrementedOncePerCallWithTheSameAttributesAsTheSpan()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -369,7 +361,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Fact(
         DisplayName = "the duration histogram records one value in seconds per call with the spans attributes"
     )]
-    [Trait("bhv", "telemetry009")]
     public void TheDurationHistogramRecordsOneValueInSecondsPerCallWithTheSpansAttributes()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -384,7 +375,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(DisplayName = "the duration histogram records the outcome duration in seconds")]
-    [Trait("bhv", "clock001")]
     public void TheDurationHistogramRecordsTheOutcomeDurationInSeconds()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -398,7 +388,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Fact(
         DisplayName = "the instrumentation scope is named after the published package and carries the SDK version"
     )]
-    [Trait("bhv", "telemetry010")]
     public void TheInstrumentationScopeIsNamedAfterThePublishedPackageAndCarriesTheSDKVersion()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -450,7 +439,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Fact(
         DisplayName = "a propagator handed to the adapter writes the trace headers instead of the global one"
     )]
-    [Trait("bhv", "telemetry040")]
     public void APropagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfTheGlobalOne()
     {
         using var hook = new OpenTelemetryCallHook(null, new MarkerPropagator());
@@ -468,7 +456,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(DisplayName = "the trace headers are written through the globally installed propagator")]
-    [Trait("bhv", "merged262")]
     public void TheTraceHeadersAreWrittenThroughTheGloballyInstalledPropagator()
     {
         DistributedContextPropagator previous = DistributedContextPropagator.Current;
@@ -515,7 +502,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(DisplayName = "a provider handed to the adapter is used instead of the global one")]
-    [Trait("bhv", "telemetry011")]
     public void AProviderHandedToTheAdapterIsUsedInsteadOfTheGlobalOne()
     {
         using var factory = new RecordingMeterFactory();
@@ -532,7 +518,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     [Fact(
         DisplayName = "with no provider configured the adapter does nothing and the call is unchanged"
     )]
-    [Trait("bhv", "telemetry012")]
     public async global::System.Threading.Tasks.Task WithNoProviderConfiguredTheAdapterDoesNothingAndTheCallIsUnchanged()
     {
         _activities.Dispose();
@@ -552,7 +537,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(DisplayName = "the span ends exactly once, also when the call fails")]
-    [Trait("bhv", "telemetry013")]
     public async global::System.Threading.Tasks.Task TheSpanEndsExactlyOnceAlsoWhenTheCallFails()
     {
         using var hook = new OpenTelemetryCallHook();
@@ -579,7 +563,6 @@ public sealed class OpenTelemetryCallHookTest : IDisposable
     }
 
     [Fact(DisplayName = "no attribute carries a query string a header value or a credential")]
-    [Trait("bhv", "telemetry014")]
     public async global::System.Threading.Tasks.Task NoAttributeCarriesAQueryStringAHeaderValueOrACredential()
     {
         using var hook = new OpenTelemetryCallHook();

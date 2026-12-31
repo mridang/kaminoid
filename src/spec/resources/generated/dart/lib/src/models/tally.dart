@@ -45,12 +45,12 @@ class Tally {
         'Cannot serialize Tally: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is Map<String, int> || v is Medication || false)) {
       throw SerializationException(
-        'Cannot serialize Tally: ${v.runtimeType} is not a variant of Tally',
+        'Tally holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {

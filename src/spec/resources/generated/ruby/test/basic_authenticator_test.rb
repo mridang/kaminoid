@@ -15,14 +15,12 @@ require 'petstore_client'
 describe Petstore::Client::Auth::BasicAuthenticator do
   parallelize_me!
 
-  # bhv: authsecret001
   it 'a credential given as a secret is sent as its plain value and never printed' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', Petstore::Client::SecretString.new('s3cret'))
     _(auth.auth_headers['Authorization']).must_equal 'Basic YWxpY2U6czNjcmV0'
     _(auth.inspect).wont_include 's3cret'
   end
 
-  # bhv: authbasic013
   it 'explicit credentials win over the environment' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     auth = Petstore::Client::Auth::BasicAuthenticator.new(
@@ -33,35 +31,30 @@ describe Petstore::Client::Auth::BasicAuthenticator do
     _(auth.auth_headers['Authorization']).must_equal 'Basic YWxpY2U6czNjcmV0'
   end
 
-  # bhv: authbasic011
   it 'valid credentials produce basic header' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret')
     headers = auth.auth_headers
     _(headers['Authorization']).must_equal 'Basic YWxpY2U6czNjcmV0'
   end
 
-  # bhv: auth036
   it 'a Basic authenticator rejects a username containing a colon with an error' do
     _(lambda {
       Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'ali:ce', 's3cret')
     }).must_raise ArgumentError
   end
 
-  # bhv: authbasic009
   it 'rejects username with crlf at construction' do
     _(lambda {
       Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', "alice\r\n", 's3cret')
     }).must_raise ArgumentError
   end
 
-  # bhv: authbasic007
   it 'rejects password with nul at construction' do
     _(lambda {
       Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', "s3c\u0000ret")
     }).must_raise ArgumentError
   end
 
-  # bhv: authbasic008
   it 'rejects username with colon at construction' do
     _(lambda {
       Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'ali:ce', 's3cret')
@@ -71,26 +64,22 @@ describe Petstore::Client::Auth::BasicAuthenticator do
   # The 'rejects password with nul' case above passes a space (" ") rather than
   # an actual NUL byte; this case exercises a real NUL ("\0") in the password.
 
-  # bhv: authbasic004
   it 'non-ASCII credentials are encoded with the UTF-8 character set' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'ünïcødé', 'pässwörd')
     _(auth.auth_headers['Authorization']).must_equal 'Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA=='
   end
 
-  # bhv: langruby019
   it 'ISO 8859 1 basic credentials are transcoded to UTF-8 before they are encoded' do
     latin1 = 'café'.encode(Encoding::ISO_8859_1)
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', latin1, 'pässwörd')
     _(auth.auth_headers['Authorization']).must_equal 'Basic Y2Fmw6k6cMOkc3N3w7ZyZA=='
   end
 
-  # bhv: authbasic018
   it 'a basic password may contain a colon' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 'pa:ss')
     _(auth.auth_headers['Authorization']).must_equal 'Basic YWxpY2U6cGE6c3M='
   end
 
-  # bhv: langruby020
   it 'a refused basic credential names the username or password in its error' do
     # @type var cases: Hash[untyped, String]
     cases = {
@@ -106,7 +95,6 @@ describe Petstore::Client::Auth::BasicAuthenticator do
 
   # authenticator-secret-in-default-string-repr: the default object
   # representation must never leak the stored secret.
-  # bhv: authbasic006
   it 'the string form of the basic scheme masks the password' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret')
     _(auth.inspect).wont_include 's3cret'
@@ -115,13 +103,11 @@ describe Petstore::Client::Auth::BasicAuthenticator do
     _(auth.inspect).must_include 'host='
   end
 
-  # bhv: authbasic010
   it 'the redacted repr shows host and username and masks the password' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret')
     _(auth.inspect).must_equal "#<#{auth.class.name} host=\"https://api.example.com\" username=\"alice\" password=\"***\">"
   end
 
-  # bhv: authbasic005
   it 'the string form of a basic authenticator never contains the password' do
     auth = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', 's3cret')
     _(auth.to_s).wont_include 's3cret'
@@ -139,7 +125,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   parallelize_me!
 
   # authenticator-secret-in-default-string-repr
-  # bhv: authapikey026
   it 'an API key authenticator does not leak its key in its default debug output' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Api-Key', 'super-secret-key', Petstore::Client::Auth::ApiKeyLocation::HEADER
@@ -149,7 +134,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.to_s).wont_include 'super-secret-key'
   end
 
-  # bhv: authbasic001
   it 'basic credentials are read from the environment when none are passed' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     auth = Petstore::Client::Auth::BasicAuthenticator.new(
@@ -159,7 +143,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.auth_headers['Authorization']).must_equal "Basic #{['alice:pw'].pack('m0')}"
   end
 
-  # bhv: authbasic003
   it 'missing or empty credentials fail at construction' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     error = _(-> { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', env: {}) }).must_raise ArgumentError
@@ -167,7 +150,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(error.message).must_equal "Missing Basic auth password: pass it or set the environment variable #{prefix}_PASSWORD"
   end
 
-  # bhv: authbasic012
   it 'an empty variable counts as unset' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     error = _(lambda do
@@ -183,7 +165,6 @@ end
 describe Petstore::Client::Auth::BasicAuthenticator, 'refusal names the offending part' do
   parallelize_me!
 
-  # bhv: errors081
   it 'a credential refused at construction names whether the username or password is wrong' do
     error = assert_raises(ArgumentError) do
       Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', "alice\r\n", 's3cret')
@@ -192,7 +173,6 @@ describe Petstore::Client::Auth::BasicAuthenticator, 'refusal names the offendin
     _(error.message).must_include 'username'
   end
 
-  # bhv: auth024
   it 'each credential field takes its passed value or else its own environment variable' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     env = { "#{prefix}_USERNAME" => 'env-user', "#{prefix}_PASSWORD" => 'env-pass' }
@@ -239,7 +219,6 @@ describe Petstore::Client::Auth::DigestAuthenticator do
       "cnonce=\"#{rfc_cnonce}\", opaque=\"#{rfc_opaque}\""
   end
 
-  # bhv: authdigest700
   it 'the MD5 answer to the RFC 7616 example challenge has the expected response and field order' do
     auth = rfc_digest
 
@@ -249,7 +228,6 @@ describe Petstore::Client::Auth::DigestAuthenticator do
     _(auth.auth_headers).must_equal({})
   end
 
-  # bhv: authdigest701
   it 'the SHA 256 digest answer to the RFC 7616 example challenge has the expected response' do
     auth = rfc_digest
     _(auth.accept_challenge(rfc_challenge('SHA-256'))).must_equal true
@@ -266,7 +244,6 @@ describe Petstore::Client::Auth::DigestAuthenticator do
     end
   end
 
-  # bhv: authdigest704
   it 'a challenge without qop is answered in the RFC 2069 form' do
     auth = rfc_digest
     _(auth.accept_challenge('Basic realm="other", digest realm="r\\"1", nonce="n1"')).must_equal true
@@ -277,7 +254,6 @@ describe Petstore::Client::Auth::DigestAuthenticator do
       .must_equal "Digest username=\"Mufasa\", realm=\"r\\\"1\", nonce=\"n1\", uri=\"/a?b=c\", response=\"#{expected}\""
   end
 
-  # bhv: authdigest705
   it 'a challenge offering only qop auth int or an unknown algorithm is not answered' do
     auth = rfc_digest
 
@@ -286,7 +262,6 @@ describe Petstore::Client::Auth::DigestAuthenticator do
     _(auth.authorization('GET', '/')).must_be_nil
   end
 
-  # bhv: authdigest706
   it 'unusable credentials fail at construction and the password is masked' do
     [
       ['', 'pw', 'Digest username must not be empty'],
@@ -306,7 +281,6 @@ describe Petstore::Client::Auth::DigestAuthenticator do
     _(shown).wont_include 'Circle of Life'
   end
 
-  # bhv: merged244
   it 'malformed basic credentials are rejected when the authenticator is built' do
     error = _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'user:name', 'secret') }.must_raise ArgumentError
     _(error.message).must_include "must not contain ':'"

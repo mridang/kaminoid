@@ -124,6 +124,9 @@ export class ApprovedAdoption {
         );
       }
     }
+    if (this.outcome === null) {
+      throw missingField(this.outcome, "outcome", "outcome is required");
+    }
     if (this.outcome != null && typeof this.outcome !== "string") {
       throw invalidField(
         ["outcome"],

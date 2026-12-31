@@ -763,7 +763,7 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 		}
 
 		/* A deadline spent while the credential was being obtained is a timeout: the
-		 * request never reaches the transport (misc030). The budget is read from
+		 * request never reaches the transport. The budget is read from
 		 * the clock; the context also carries the budget as a real deadline. */
 		if !budgetDeadline.IsZero() && !clk.Now().Before(budgetDeadline) {
 			return "", nil, errors_pkg.NewNetworkTimeoutException("the call timed out before it was sent", context.DeadlineExceeded)
@@ -1023,9 +1023,15 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 				} else {
 					/* Never a stream for a non-2xx: a bounded part of the error
 					 * body is read and the connection closed, and the typed error
-					 * is raised from it as for a buffered call. */
-					response = streamed.ReadBounded(streamErrorBodyLimit)
+					 * is raised from it as for a buffered call. A body that breaks
+					 * keeps the bytes that arrived, and only a cancellation wins
+					 * over the status. */
+					var readErr error
+					response, readErr = streamed.readBounded(streamErrorBodyLimit)
 					streamed = nil
+					if errors.Is(readErr, context.Canceled) || (readErr != nil && errors.Is(streamCtx.Err(), context.Canceled)) {
+						return nil, nil, fmt.Errorf("the call was cancelled: %w", context.Canceled)
+					}
 				}
 			}
 		} else {

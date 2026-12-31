@@ -90,11 +90,11 @@ func (o WorkspaceChannels) MarshalJSON() ([]byte, error) {
 		switch instance.(type) {
 		case []string, bool:
 		default:
-			return nil, fmt.Errorf("%T is not a variant of WorkspaceChannels", instance)
+			return nil, fmt.Errorf("WorkspaceChannels holds a value that is not one of its variants")
 		}
 	}
 	if len(o.matchedInstances) == 0 {
-		return nil, fmt.Errorf("%T is not a variant of WorkspaceChannels", nil)
+		return nil, fmt.Errorf("WorkspaceChannels holds a value that is not one of its variants")
 	}
 	return marshalMerged(o.matchedInstances)
 }

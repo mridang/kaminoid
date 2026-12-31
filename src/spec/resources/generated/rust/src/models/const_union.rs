@@ -43,6 +43,7 @@ impl<'de> serde::Deserialize<'de> for ConstUnion {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let value: serde_json::Value = serde_json::from_str(&text).map_err(D::Error::custom)?;
+        crate::object_serializer::require_object(&value, "ConstUnion").map_err(D::Error::custom)?;
         let found = value.get("object").and_then(|v| v.as_str());
         let discriminator = found.ok_or_else(|| {
             D::Error::custom("Missing discriminator property 'object' in ConstUnion".to_string())

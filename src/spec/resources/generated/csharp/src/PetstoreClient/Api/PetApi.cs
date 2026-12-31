@@ -1398,6 +1398,11 @@ public class PetApi : BaseApi, IPetApi
     /* Checks the arguments of AddPet and describes its call. */
     private ApiOperationCall AddPetCall(Pet pet, AddPetOptions? options)
     {
+        RequireOption(
+            pet,
+            nameof(pet),
+            "Missing the required parameter 'pet' when calling PetApi.AddPet"
+        );
         string path = "/pet";
 
         Dictionary<string, object?> queryParams = [];
@@ -1576,6 +1581,11 @@ public class PetApi : BaseApi, IPetApi
         AddPetLabelOptions? options
     )
     {
+        RequireOption(
+            petLabel,
+            nameof(petLabel),
+            "Missing the required parameter 'petLabel' when calling PetApi.AddPetLabel"
+        );
         string path = "/pet/{petId}/label";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -2164,6 +2174,11 @@ public class PetApi : BaseApi, IPetApi
         AddPetTreatmentOptions? options
     )
     {
+        RequireOption(
+            petTreatment,
+            nameof(petTreatment),
+            "Missing the required parameter 'petTreatment' when calling PetApi.AddPetTreatment"
+        );
         string path = "/pet/{petId}/treatment";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -2973,6 +2988,11 @@ public class PetApi : BaseApi, IPetApi
     /* Checks the arguments of CreateAdoption and describes its call. */
     private ApiOperationCall CreateAdoptionCall(Adoption adoption, CreateAdoptionOptions? options)
     {
+        RequireOption(
+            adoption,
+            nameof(adoption),
+            "Missing the required parameter 'adoption' when calling PetApi.CreateAdoption"
+        );
         string path = "/adoptions";
 
         Dictionary<string, object?> queryParams = [];
@@ -9595,6 +9615,11 @@ public class PetApi : BaseApi, IPetApi
     /* Checks the arguments of PostNote and describes its call. */
     private ApiOperationCall PostNoteCall(PostNoteRequest postNoteRequest, PostNoteOptions? options)
     {
+        RequireOption(
+            postNoteRequest,
+            nameof(postNoteRequest),
+            "Missing the required parameter 'postNoteRequest' when calling PetApi.PostNote"
+        );
         string path = "/notes";
 
         Dictionary<string, object?> queryParams = [];
@@ -9722,6 +9747,11 @@ public class PetApi : BaseApi, IPetApi
         PostNoteXmlOptions? options
     )
     {
+        RequireOption(
+            postNoteRequest,
+            nameof(postNoteRequest),
+            "Missing the required parameter 'postNoteRequest' when calling PetApi.PostNoteXml"
+        );
         string path = "/notes";
 
         Dictionary<string, object?> queryParams = [];
@@ -10074,6 +10104,13 @@ public class PetApi : BaseApi, IPetApi
         RecordPetCatalogEntryOptions? options
     )
     {
+        RequireOption(
+            petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            nameof(
+                petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+            ),
+            "Missing the required parameter 'petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields' when calling PetApi.RecordPetCatalogEntry"
+        );
         string path = "/pet/{petId}/catalog-entries";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -10992,6 +11029,11 @@ public class PetApi : BaseApi, IPetApi
         SetPetAvatarOptions? options
     )
     {
+        RequireOption(
+            setPetAvatarRequest,
+            nameof(setPetAvatarRequest),
+            "Missing the required parameter 'setPetAvatarRequest' when calling PetApi.SetPetAvatar"
+        );
         string path = "/pet/{petId}/avatar";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -11153,6 +11195,11 @@ public class PetApi : BaseApi, IPetApi
         SetPetAvatarJpegOptions? options
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling PetApi.SetPetAvatarJpeg"
+        );
         string path = "/pet/{petId}/avatar";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -11315,6 +11362,11 @@ public class PetApi : BaseApi, IPetApi
         SetPetAvatarPngOptions? options
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling PetApi.SetPetAvatarPng"
+        );
         string path = "/pet/{petId}/avatar";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -11960,6 +12012,11 @@ public class PetApi : BaseApi, IPetApi
     /* Checks the arguments of UpdatePet and describes its call. */
     private ApiOperationCall UpdatePetCall(long petId, Pet pet, UpdatePetOptions? options)
     {
+        RequireOption(
+            pet,
+            nameof(pet),
+            "Missing the required parameter 'pet' when calling PetApi.UpdatePet"
+        );
         string path = "/pet/{petId}";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -12149,6 +12206,11 @@ public class PetApi : BaseApi, IPetApi
         UpdatePetProfileOptions? options
     )
     {
+        RequireOption(
+            petProfileUpdate,
+            nameof(petProfileUpdate),
+            "Missing the required parameter 'petProfileUpdate' when calling PetApi.UpdatePetProfile"
+        );
         string path = "/pet/{petId}/profile";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -12806,6 +12868,11 @@ public class PetApi : BaseApi, IPetApi
         UploadPetDocumentOctetOptions? options
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling PetApi.UploadPetDocumentOctet"
+        );
         string path = "/pet/{petId}/documents";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -13025,6 +13092,11 @@ public class PetApi : BaseApi, IPetApi
         string? requestContentType = null
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling PetApi.UploadPetScan"
+        );
         string path = "/pet/{petId}/scan";
         path = path.Replace(
             "{" + nameof(petId) + "}",

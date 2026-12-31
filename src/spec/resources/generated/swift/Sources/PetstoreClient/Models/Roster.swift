@@ -82,6 +82,8 @@ public struct Roster: Codable, Sendable, Equatable, Hashable {
   }
 }
 
+extension Roster: JSONObjectModel {}
+
 /// A coding key that can represent any string value.
 private struct DynamicCodingKey: CodingKey {
   var stringValue: String

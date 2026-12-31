@@ -146,6 +146,9 @@ export class DossierRecord {
         throw missingField(this.window, "window", "window is required");
       }
     }
+    if (this.window === null) {
+      throw missingField(this.window, "window", "window is required");
+    }
     /* 2.5 — `type: number` (no numeric format, or `format: decimal`) is
      * decoded into a decimal.js Decimal from the number's exact text. */
     if (this.value != null && !Decimal.isDecimal(this.value)) {

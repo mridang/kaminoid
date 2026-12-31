@@ -171,3 +171,5 @@ extension AdoptionResult: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension AdoptionResult: JSONObjectModel {}

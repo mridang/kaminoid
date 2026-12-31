@@ -13,7 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::ApiResult do
-  # bhv: results003
   it 'exposes status code data raw body and headers' do
     result = Petstore::Client::ApiResult.new(
       status_code: 200, data: nil, raw_body: '', headers: {}
@@ -21,7 +20,6 @@ describe Petstore::Client::ApiResult do
     _(result.status_code).must_equal 200
   end
 
-  # bhv: results004
   it 'an API result exposes the deserialized data' do
     data = { 'id' => 1, 'name' => 'Dogs' }
     result = Petstore::Client::ApiResult.new(
@@ -46,7 +44,6 @@ describe Petstore::Client::ApiResult do
     _(result.headers).must_be_empty
   end
 
-  # bhv: results001
   it 'an API result allows null data for an empty response' do
     result = Petstore::Client::ApiResult.new(
       status_code: 204, data: nil, raw_body: '', headers: {}
@@ -54,7 +51,6 @@ describe Petstore::Client::ApiResult do
     _(result.data).must_be_nil
   end
 
-  # bhv: results002
   it 'an API result exposes the response headers it was built with' do
     headers = { 'Content-Type' => 'application/json', 'X-Request-Id' => 'abc123' }
     result = Petstore::Client::ApiResult.new(
@@ -64,7 +60,6 @@ describe Petstore::Client::ApiResult do
     _(result.headers.get('Content-Type')).must_equal 'application/json'
   end
 
-  # bhv: merged108
   it 'an api result cannot be changed after it is built' do
     result = Petstore::Client::ApiResult.new(status_code: 200, data: nil, raw_body: '', headers: {})
     %i[status_code data raw_body headers].each do |field|
@@ -72,7 +67,6 @@ describe Petstore::Client::ApiResult do
     end
   end
 
-  # bhv: results006
   it 'the headers of an API result are a read only copy taken when the result is built' do
     result = Petstore::Client::ApiResult.new(
       status_code: 200, data: nil, raw_body: '', headers: { 'Content-Type' => 'application/json' }
@@ -80,7 +74,6 @@ describe Petstore::Client::ApiResult do
     _(result.headers).must_be :frozen?
   end
 
-  # bhv: merged321
   it 'the response headers list their names lower cased in the order they arrived' do
     headers = Petstore::Client::ResponseHeaders.new('X-Second' => 'b', 'Content-Type' => %w[a b])
 
@@ -88,7 +81,6 @@ describe Petstore::Client::ApiResult do
     _(headers.without('x-second').names).must_equal %w[content-type]
   end
 
-  # bhv: langruby016
   it 'building a result leaves the caller\'s own header map unchanged' do
     headers = { 'Content-Type' => 'application/json' }
     result = Petstore::Client::ApiResult.new(
@@ -98,20 +90,17 @@ describe Petstore::Client::ApiResult do
     _(result.headers).wont_be_same_as headers
   end
 
-  # bhv: merged257
   it 'response header names are lower cased whatever case the server sent' do
     headers = Petstore::Client::ResponseHeaders.new('X-Trace-ID' => 'abc', 'Content-Type' => 'text/plain')
     _(headers.names).must_equal %w[x-trace-id content-type]
   end
 
-  # bhv: merged320
   it 'the response headers give the first value of a header whatever the letter case of its name' do
     headers = Petstore::Client::ResponseHeaders.new('Set-Cookie' => ['a=1', 'b=2'])
     _(headers.get('SET-COOKIE')).must_equal 'a=1'
     _(headers.get('set-cookie')).must_equal 'a=1'
   end
 
-  # bhv: merged322
   it 'the response headers say whether they are empty and give a copy without the named headers' do
     _(Petstore::Client::ResponseHeaders.new({}).empty?).must_equal true
     headers = Petstore::Client::ResponseHeaders.new('X-Keep' => '1', 'X-Drop' => '2')
@@ -120,7 +109,6 @@ describe Petstore::Client::ApiResult do
     _(headers.names).must_equal %w[x-keep x-drop]
   end
 
-  # bhv: merged287
   it 'the header collection matches names without regard to letter case' do
     headers = Petstore::Client::ResponseHeaders.new('X-Ids' => %w[1 2])
     _(headers.get_fields('x-IDS')).must_equal %w[1 2]

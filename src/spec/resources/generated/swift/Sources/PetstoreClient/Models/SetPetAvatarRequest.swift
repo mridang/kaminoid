@@ -62,3 +62,5 @@ public struct SetPetAvatarRequest: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.mimeType), forKey: .mimeType)
   }
 }
+
+extension SetPetAvatarRequest: JSONObjectModel {}

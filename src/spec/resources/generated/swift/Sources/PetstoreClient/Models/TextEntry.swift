@@ -77,3 +77,5 @@ public struct TextEntry: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.text), forKey: .text)
   }
 }
+
+extension TextEntry: JSONObjectModel {}

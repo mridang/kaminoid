@@ -1331,8 +1331,10 @@ public final class PetApi: BaseApi, PetApiProtocol, @unchecked Sendable {
      * request (header injection). A `content:` cookie is a typed value the
      * caller cannot pre-encode, so its JSON text is percent-encoded here. */
     if let options = options, let val = options.apiKey {
-      let apiKeyCookieValue =
-        "\(ValueSerializer.serializeStyled("api_key", value: val, location: "cookie", schemaType: "string", collectionFormat: "", style: "form", explode: true) ?? "")"
+      let apiKeyCookieValue = try ValueSerializer.headerValue(
+        ValueSerializer.serializeStyled(
+          "api_key", value: val, location: "cookie", schemaType: "string", collectionFormat: "",
+          style: "form", explode: true))
       if !BaseApi.isValidCookieValue(apiKeyCookieValue) {
         throw ConfigurationException.invalidArgument(
           "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
@@ -3377,8 +3379,10 @@ public final class PetApi: BaseApi, PetApiProtocol, @unchecked Sendable {
      * another control character from smuggling extra header lines into the
      * request (header injection). A `content:` cookie is a typed value the
      * caller cannot pre-encode, so its JSON text is percent-encoded here. */
-    let sessionCookieValue =
-      "\(ValueSerializer.serializeStyled("session", value: options.session, location: "cookie", schemaType: "string", collectionFormat: "", style: "form", explode: true) ?? "")"
+    let sessionCookieValue = try ValueSerializer.headerValue(
+      ValueSerializer.serializeStyled(
+        "session", value: options.session, location: "cookie", schemaType: "string",
+        collectionFormat: "", style: "form", explode: true))
     if !BaseApi.isValidCookieValue(sessionCookieValue) {
       throw ConfigurationException.invalidArgument(
         "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"

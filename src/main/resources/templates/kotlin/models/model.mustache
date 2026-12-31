@@ -176,7 +176,7 @@ class {{classname}}(
   internal object Serializer : kotlinx.serialization.KSerializer<{{classname}}> {
     override val descriptor =
       kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{classname}}") {
-        annotations = listOf({{invokerPackage}}.UnionWrapper({{#discriminator}}objectOnly = true{{/discriminator}}))
+        annotations = listOf({{invokerPackage}}.UnionWrapper({{{ktUnionWrapperArgs}}}))
       }
 
     @Suppress("UNCHECKED_CAST")
@@ -609,7 +609,7 @@ class {{classname}}(
   internal object Serializer : kotlinx.serialization.KSerializer<{{classname}}> {
     override val descriptor =
       kotlinx.serialization.descriptors.buildClassSerialDescriptor("{{classname}}") {
-        annotations = listOf({{invokerPackage}}.UnionWrapper({{#discriminator}}objectOnly = true{{/discriminator}}))
+        annotations = listOf({{invokerPackage}}.UnionWrapper({{{ktUnionWrapperArgs}}}))
       }
 
     @Suppress("UNCHECKED_CAST")

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.openapitools.codegen.CodegenProperty;
 
 /**
@@ -16,6 +17,8 @@ import org.openapitools.codegen.CodegenProperty;
  * list of booleans has one item when its text is printed and none otherwise.
  */
 public final class RustFieldView {
+
+    private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d+");
 
     private final CodegenProperty property;
     private final DocText docText;
@@ -91,7 +94,7 @@ public final class RustFieldView {
     static String requiredDefaultText(DecidedModel.Field field) {
         final String text = RustTexts.text(field.defaultText());
         final boolean isWholeFloat = List.of("f32", "f64").contains(RustTexts.text(field.typeText()))
-                && text.matches("-?\\d+");
+                && WHOLE_NUMBER.matcher(text).matches();
         return isWholeFloat ? text + ".0" : text;
     }
 

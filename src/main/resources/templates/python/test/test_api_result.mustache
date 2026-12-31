@@ -1,9 +1,15 @@
+from dataclasses import dataclass
 from typing import Any, cast
 import pytest
 
 from {{packageName}}.api_http_response import ResponseHeaders
 from {{packageName}}.api_result import ApiResult
-from {{modelPackage}}.category import Category
+
+
+@dataclass
+class Payload:
+    id: int
+    name: str
 
 
 class TestApiResult:
@@ -27,17 +33,17 @@ class TestApiResult:
         assert result.data == {'id': 2}
 
 
-    def test_an_api_result_exposes_the_deserialized_model_as_its_data(self) -> None:
-        category = Category(id=7, name='rex')
+    def test_an_api_result_exposes_the_deserialized_value_as_its_data(self) -> None:
+        payload = Payload(id=7, name='sample')
 
         result = ApiResult(
-            status_code=201, data=category, raw_body='', headers=ResponseHeaders({'Location': '/resources/7'})
+            status_code=201, data=payload, raw_body='', headers=ResponseHeaders({'Location': '/resources/7'})
         )
 
         assert result.status_code == 201
-        assert result.data is category
+        assert result.data is payload
         assert result.data.id == 7
-        assert result.data.name == 'rex'
+        assert result.data.name == 'sample'
         assert result.headers.get('Location') == '/resources/7'
 
     def test_an_api_result_allows_null_data_for_an_empty_response(self) -> None:

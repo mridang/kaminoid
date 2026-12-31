@@ -20,7 +20,6 @@ import (
 	"time"
 )
 
-// bhv: options055
 func TestRequestOption_ACallMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings(nil)
@@ -32,7 +31,6 @@ func TestRequestOption_ACallMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryL
 	}
 }
 
-// bhv: options053
 func TestRequestOption_PerCallOptionsSuchAsTimeoutRetryLimitAndHeadersTakeEffectOnThatOneCallOnly(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings([]RequestOption{
@@ -58,7 +56,6 @@ func TestRequestOption_PerCallOptionsSuchAsTimeoutRetryLimitAndHeadersTakeEffect
 	}
 }
 
-// bhv: misc052
 func TestRequestOption_WhenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings([]RequestOption{
@@ -79,7 +76,6 @@ func TestRequestOption_WhenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGive
 	}
 }
 
-// bhv: merged073
 func TestRequestOption_AHeaderMapGivenToAnOptionIsCopiedWhenTheOptionIsBuilt(t *testing.T) {
 	t.Parallel()
 	headers := map[string]string{"X-One": "1"}
@@ -95,7 +91,6 @@ func TestRequestOption_AHeaderMapGivenToAnOptionIsCopiedWhenTheOptionIsBuilt(t *
 	}
 }
 
-// bhv: options070
 func TestRequestOption_APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptions(t *testing.T) {
 	t.Parallel()
 	for _, timeout := range []time.Duration{0, -time.Second, time.Microsecond} {
@@ -107,7 +102,6 @@ func TestRequestOption_APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptio
 	}
 }
 
-// bhv: options071
 func TestRequestOption_ANegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamCall(t *testing.T) {
 	t.Parallel()
 	negative := -1
@@ -121,7 +115,6 @@ func TestRequestOption_ANegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamC
 	}
 }
 
-// bhv: merged276
 func TestRequestOption_TheFirstInvalidCallOptionIsTheOneReported(t *testing.T) {
 	t.Parallel()
 	_, err := newCallSettings([]RequestOption{WithMaxRetries(-1), WithTimeout(0)})
@@ -130,7 +123,6 @@ func TestRequestOption_TheFirstInvalidCallOptionIsTheOneReported(t *testing.T) {
 	}
 }
 
-// bhv: merged148
 func TestRequestOption_AnOptionFixedOnTheOperationWinsOverTheSameOptionGivenToACall(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings([]RequestOption{WithMaxRetries(3)}, WithMaxRetries(0))

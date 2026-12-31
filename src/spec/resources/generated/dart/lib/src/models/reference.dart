@@ -81,12 +81,12 @@ class Reference {
         'Cannot serialize Reference: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is int || v is String || false)) {
       throw SerializationException(
-        'Cannot serialize Reference: ${v.runtimeType} is not a variant of Reference',
+        'Reference holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     return _encodeValue(v);
   }
 

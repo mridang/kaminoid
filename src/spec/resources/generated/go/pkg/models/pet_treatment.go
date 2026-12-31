@@ -90,11 +90,11 @@ func (o PetTreatment) MarshalJSON() ([]byte, error) {
 		switch instance.(type) {
 		case Medication, Surgery:
 		default:
-			return nil, fmt.Errorf("%T is not a variant of PetTreatment", instance)
+			return nil, fmt.Errorf("PetTreatment holds a value that is not one of its variants")
 		}
 	}
 	if len(o.matchedInstances) == 0 {
-		return nil, fmt.Errorf("%T is not a variant of PetTreatment", nil)
+		return nil, fmt.Errorf("PetTreatment holds a value that is not one of its variants")
 	}
 	return marshalMerged(o.matchedInstances)
 }

@@ -38,11 +38,13 @@ internal static class ValueSerializer
     /// The serialized value suitable for the given location, or <c>null</c> for query
     /// parameters with a null input value.
     /// </returns>
+    /// <param name="paramName">The parameter name, for the error of a value that has no form.</param>
     public static object? Serialize(
         object? value,
         string location,
         string schemaType,
-        string? collectionFormat = null
+        string? collectionFormat = null,
+        string paramName = ""
     )
     {
         if (value == null)
@@ -52,30 +54,22 @@ internal static class ValueSerializer
 
         if (AsArray(value) is { } list)
         {
+            List<string> items = ItemTexts(paramName, list);
             if (location == "query")
             {
                 return collectionFormat switch
                 {
-                    "multi" => list.Cast<object>().Select(ObjectSerializer.Stringify).ToList(),
-                    "ssv" => string.Join(
-                        " ",
-                        list.Cast<object>().Select(ObjectSerializer.Stringify)
-                    ),
-                    "tsv" => string.Join(
-                        "\t",
-                        list.Cast<object>().Select(ObjectSerializer.Stringify)
-                    ),
-                    "pipes" => string.Join(
-                        "|",
-                        list.Cast<object>().Select(ObjectSerializer.Stringify)
-                    ),
-                    _ => string.Join(",", list.Cast<object>().Select(ObjectSerializer.Stringify)),
+                    "multi" => items,
+                    "ssv" => string.Join(" ", items),
+                    "tsv" => string.Join("\t", items),
+                    "pipes" => string.Join("|", items),
+                    _ => string.Join(",", items),
                 };
             }
 
             if (location == "header")
             {
-                return string.Join(",", list.Cast<object>().Select(ObjectSerializer.Stringify));
+                return string.Join(",", items);
             }
         }
 
@@ -428,7 +422,7 @@ internal static class ValueSerializer
 
         if (AsArray(value) is { } list)
         {
-            List<string> items = [.. list.Cast<object>().Select(ObjectSerializer.Stringify)];
+            List<string> items = ItemTexts(name, list);
             if (items.Count == 0)
             {
                 return "";
@@ -612,7 +606,7 @@ internal static class ValueSerializer
     {
         if (string.IsNullOrEmpty(style))
         {
-            return Serialize(value, location, schemaType, collectionFormat);
+            return Serialize(value, location, schemaType, collectionFormat, paramName);
         }
 
         if (value == null)
@@ -623,7 +617,7 @@ internal static class ValueSerializer
         List<string>? items = null;
         if (AsArray(value) is { } list)
         {
-            items = [.. list.Cast<object>().Select(ObjectSerializer.Stringify)];
+            items = ItemTexts(paramName, list);
         }
 
         /* URL-encoding is applied for path parameters only. */
@@ -689,7 +683,7 @@ internal static class ValueSerializer
                 return enc(ObjectSerializer.Stringify(value));
 
             default:
-                return Serialize(value, location, schemaType, collectionFormat);
+                return Serialize(value, location, schemaType, collectionFormat, paramName);
         }
     }
 
@@ -743,6 +737,51 @@ internal static class ValueSerializer
             || ModelFields(paramName, value) is not null
             ? throw NestedValue(paramName, key)
             : ObjectSerializer.Stringify(value);
+    }
+
+    /* The texts of the items of a list parameter. An item that is an object or a list has no
+     * form in any style, so it is refused under its index; a union counts as the value it holds. */
+    private static List<string> ItemTexts(string paramName, IList list)
+    {
+        List<string> texts = [];
+        foreach (object? item in list)
+        {
+            if (item is not null && IsNested(item))
+            {
+                throw NestedValue(
+                    paramName,
+                    texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                );
+            }
+            texts.Add(ObjectSerializer.Stringify(item));
+        }
+        return texts;
+    }
+
+    /* Whether a value is written as a JSON object or array. */
+    private static bool IsNested(object value)
+    {
+        if (value is System.Text.Json.JsonElement element)
+        {
+            return element.ValueKind
+                is System.Text.Json.JsonValueKind.Object
+                    or System.Text.Json.JsonValueKind.Array;
+        }
+        if (value is IEnumerable and not string and not byte[])
+        {
+            return true;
+        }
+        System.Type type = value.GetType();
+        if (type.IsEnum || type.Namespace != "PetstoreClient.Models")
+        {
+            return false;
+        }
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(
+            FieldSerializer.Serialize(value)
+        );
+        return document.RootElement.ValueKind
+            is System.Text.Json.JsonValueKind.Object
+                or System.Text.Json.JsonValueKind.Array;
     }
 
     /* The error of a parameter value that holds an object or an array, which no style can write (D47). */

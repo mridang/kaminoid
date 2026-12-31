@@ -132,7 +132,7 @@ class TitledMembers(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "TitledMembers has no actualInstance to serialize",
+                        "TitledMembers holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -186,7 +186,7 @@ class TitledMembers(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported TitledMembers variant: ${instance::class.simpleName}",
+                "TitledMembers holds a value that is not one of its variants",
             )
         }
 

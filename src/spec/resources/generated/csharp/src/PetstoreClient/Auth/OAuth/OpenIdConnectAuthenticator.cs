@@ -112,7 +112,9 @@ public partial class OpenIdConnectAuthenticator
         _timeProvider = apiClient.TimeProvider;
     }
 
-    private async global::System.Threading.Tasks.Task<OAuth2AuthorizationCodeAuthenticator> GetDelegateAsync()
+    private async global::System.Threading.Tasks.Task<OAuth2AuthorizationCodeAuthenticator> GetDelegateAsync(
+        CancellationToken cancellationToken
+    )
     {
         if (_delegate is not null && _timeProvider.GetUtcNow() < _discoveryExpiry)
         {
@@ -129,35 +131,26 @@ public partial class OpenIdConnectAuthenticator
         }
 
         /* Concurrent cold callers share one discovery request: the first caller
-           starts it and every other caller awaits the same task. The shared task
-           is cleared once it completes, so a later expiry starts a fresh one. */
+           starts it and every other caller awaits the same task. A caller that is
+           cancelled leaves alone: the request goes on for the others. A task that has
+           completed is replaced, so a later expiry or a failure starts a fresh one. */
         global::System.Threading.Tasks.Task<OAuth2AuthorizationCodeAuthenticator> pending;
         lock (_discoveryLock)
         {
-            /* A caller that arrives after the first discovery finished and cleared
-               the shared task must see its result, not start a second request. */
+            /* A caller that arrives after the first discovery finished must see its
+               result, not start a second request. */
             if (_delegate is not null && _timeProvider.GetUtcNow() < _discoveryExpiry)
             {
                 return _delegate;
             }
 
-            _discovery ??= DiscoverAsync();
+            if (_discovery is null || _discovery.IsCompleted)
+            {
+                _discovery = DiscoverAsync();
+            }
             pending = _discovery;
         }
-        try
-        {
-            return await pending.ConfigureAwait(false);
-        }
-        finally
-        {
-            lock (_discoveryLock)
-            {
-                if (ReferenceEquals(_discovery, pending))
-                {
-                    _discovery = null;
-                }
-            }
-        }
+        return await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async global::System.Threading.Tasks.Task<OAuth2AuthorizationCodeAuthenticator> DiscoverAsync()
@@ -398,7 +391,8 @@ public partial class OpenIdConnectAuthenticator
         string? state = null
     )
     {
-        OAuth2AuthorizationCodeAuthenticator d = await GetDelegateAsync().ConfigureAwait(false);
+        OAuth2AuthorizationCodeAuthenticator d = await GetDelegateAsync(CancellationToken.None)
+            .ConfigureAwait(false);
         Uri url = d.BuildAuthorizationUrl(state);
         /* OpenID Connect Core 3.1.2.1: a fresh nonce binds the id_token to this
          * request; the exchange checks it once. 32 random bytes, base64url. */
@@ -417,7 +411,8 @@ public partial class OpenIdConnectAuthenticator
     /// <param name="code">The authorization code from the callback.</param>
     public async global::System.Threading.Tasks.Task ExchangeCodeAsync(string code)
     {
-        OAuth2AuthorizationCodeAuthenticator d = await GetDelegateAsync().ConfigureAwait(false);
+        OAuth2AuthorizationCodeAuthenticator d = await GetDelegateAsync(CancellationToken.None)
+            .ConfigureAwait(false);
         string? nonce = Interlocked.Exchange(ref _pendingNonce, null);
         string? issuer = _discoveredIssuer;
         await d.ExchangeCodeAsync(code, idToken => ValidateIdToken(idToken, nonce, issuer))
@@ -655,7 +650,8 @@ public partial class OpenIdConnectAuthenticator
         Dictionary<string, string>
     > GetAuthHeadersAsync(CancellationToken cancellationToken)
     {
-        OAuth2AuthorizationCodeAuthenticator d = await GetDelegateAsync().ConfigureAwait(false);
+        OAuth2AuthorizationCodeAuthenticator d = await GetDelegateAsync(cancellationToken)
+            .ConfigureAwait(false);
         return await d.GetAuthHeadersAsync(cancellationToken).ConfigureAwait(false);
     }
 

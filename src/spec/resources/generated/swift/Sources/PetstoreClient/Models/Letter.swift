@@ -86,3 +86,5 @@ public struct Letter: Codable, Sendable, Equatable, Hashable {
     try ObjectSerializer.encodeTupleIfPresent2(self.route, into: &container, forKey: .route)
   }
 }
+
+extension Letter: JSONObjectModel {}

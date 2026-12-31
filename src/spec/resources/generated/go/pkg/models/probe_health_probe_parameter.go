@@ -79,7 +79,7 @@ func (o ProbeHealthProbeParameter) MarshalJSON() ([]byte, error) {
 	case string, int64:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of ProbeHealthProbeParameter", o.value)
+	return nil, fmt.Errorf("ProbeHealthProbeParameter holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

@@ -27,7 +27,6 @@ def _create_authenticator() -> OAuth2ImplicitAuthenticator:
 
 
 class TestOAuth2ImplicitAuthenticator:
-    @pytest.mark.bhv("authoauthtwoimplicit003")
     def test_builds_authorization_url_with_response_type_token(self) -> None:
         auth = _create_authenticator()
 
@@ -40,7 +39,6 @@ class TestOAuth2ImplicitAuthenticator:
         assert parsed.path == "/authorize"
         assert params["response_type"] == ["token"]
 
-    @pytest.mark.bhv("authoauthtwoimplicit002")
     def test_builds_authorization_url_with_client_id(self) -> None:
         auth = _create_authenticator()
 
@@ -50,7 +48,6 @@ class TestOAuth2ImplicitAuthenticator:
 
         assert params["client_id"] == ["my_implicit_client_id"]
 
-    @pytest.mark.bhv("authoauthtwoimplicit004")
     def test_builds_authorization_url_with_scopes(self) -> None:
         auth = _create_authenticator()
 
@@ -60,7 +57,6 @@ class TestOAuth2ImplicitAuthenticator:
 
         assert params["scope"] == ["read write"]
 
-    @pytest.mark.bhv("authoauthtwoauthcode007")
     def test_the_authorization_url_carries_the_state_value(self) -> None:
         auth = _create_authenticator()
 
@@ -70,7 +66,6 @@ class TestOAuth2ImplicitAuthenticator:
 
         assert params["state"] == ["my-state"]
 
-    @pytest.mark.bhv("misc001")
     def test_replacing_the_access_token_while_others_read_headers_is_race_free_and_each_read_sees_one_token(
         self,
     ) -> None:
@@ -102,7 +97,6 @@ class TestOAuth2ImplicitAuthenticator:
         assert set(observed) <= {f"Bearer {value}" for value in values}
         assert auth.get_auth_headers() == {"Authorization": "Bearer second-token"}
 
-    @pytest.mark.bhv("authoauthtwoimplicit007")
     def test_get_auth_headers_returns_bearer_after_set_access_token(self) -> None:
         auth = _create_authenticator()
         auth.set_access_token("implicit-tok")
@@ -111,7 +105,6 @@ class TestOAuth2ImplicitAuthenticator:
 
         assert headers["Authorization"] == "Bearer implicit-tok"
 
-    @pytest.mark.bhv("authoauthtwoimplicit012")
     def test_a_request_fails_when_the_access_token_is_not_set(self) -> None:
         auth = _create_authenticator()
 
@@ -121,7 +114,6 @@ class TestOAuth2ImplicitAuthenticator:
             auth.get_auth_headers()
         assert type(exc_info.value) is RuntimeError
 
-    @pytest.mark.bhv("authoauthtwoimplicit013")
     def test_an_empty_access_token_is_refused(self) -> None:
         auth = _create_authenticator()
         auth.set_access_token("")
@@ -132,13 +124,11 @@ class TestOAuth2ImplicitAuthenticator:
             auth.get_auth_headers()
         assert type(exc_info.value) is RuntimeError
 
-    @pytest.mark.bhv("authoauthtwoauthcode014")
     def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == "https://api.example.com"
 
-    @pytest.mark.bhv("authbasic006")
     def test_the_string_form_of_the_implicit_scheme_masks_the_access_token(
         self,
     ) -> None:
@@ -151,7 +141,6 @@ class TestOAuth2ImplicitAuthenticator:
 
 
 class TestImplicitAuthorizationUrl:
-    @pytest.mark.bhv("auth049")
     def test_the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_percent_encoded_scopes(
         self,
     ) -> None:
@@ -162,7 +151,6 @@ class TestImplicitAuthorizationUrl:
             "&client_id=my_implicit_client_id&scope=read%20write&state=a%20b"
         )
 
-    @pytest.mark.bhv("authoauthtwoauthcode004")
     def test_the_implicit_authorization_url_percent_encodes_reserved_punctuation_and_keeps_tilde(
         self,
     ) -> None:
@@ -181,7 +169,6 @@ class TestImplicitAuthorizationUrl:
             "&scope=a%2Ab%20c%21d&state=s%20t~%281%29"
         )
 
-    @pytest.mark.bhv("authoauthtwoauthcode018")
     def test_omits_an_empty_state_from_the_authorization_url(self) -> None:
         url = _create_authenticator().build_authorization_url(state="")
 
@@ -193,7 +180,6 @@ class TestSetAccessTokenValidation:
         "token",
         ["abc\r\nInjected: yes", "abc\ndef", "abc\x00def", "abc\x7fdef", "töken"],
     )
-    @pytest.mark.bhv("authoauthtwoimplicit014")
     def test_rejects_a_non_ascii_access_token_with_the_rfc_7230_message(
         self, token: str
     ) -> None:
@@ -231,7 +217,6 @@ class TestSetAccessTokenValidation:
             ):
                 auth.get_auth_headers()
 
-    @pytest.mark.bhv("authoauthtwoimplicit016")
     def test_an_implicit_access_token_may_contain_a_tab(self) -> None:
         auth = _create_authenticator()
 
@@ -241,7 +226,6 @@ class TestSetAccessTokenValidation:
 
 
 class TestBrowserAuthWrapper:
-    @pytest.mark.bhv("authoauthtwoimplicit006")
     def test_a_generated_scheme_wrapper_builds_its_authorization_url_from_the_spec(
         self,
     ) -> None:
@@ -259,7 +243,6 @@ class TestBrowserAuthWrapper:
 
 
 class TestImplicitRedactedRepr:
-    @pytest.mark.bhv("authoauthtwoauthcode025")
     def test_the_redacted_repr_shows_the_non_secret_fields(self) -> None:
         auth = _create_authenticator()
         prefix = (

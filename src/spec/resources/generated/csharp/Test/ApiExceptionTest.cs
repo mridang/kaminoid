@@ -18,7 +18,6 @@ namespace Test;
 public class ApiExceptionTest
 {
     [Fact(DisplayName = "exposes status code message body headers error body")]
-    [Trait("bhv", "errors004")]
     public void ExposesStatusCodeMessageBodyHeadersErrorBody()
     {
         var ex = new ApiException(
@@ -43,7 +42,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "when a rendered message truncates a response body it states how many bytes were left out"
     )]
-    [Trait("bhv", "misc280")]
     public void WhenARenderedMessageTruncatesAResponseBodyItStatesHowManyBytesWereLeftOut()
     {
         var ex = new ApiException(500, "boom", null, new string('a', 5000), null);
@@ -61,7 +59,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error with no headers and no body marks a transport failure with no response"
     )]
-    [Trait("bhv", "errors021")]
     public void AnErrorWithNoHeadersAndNoBodyMarksATransportFailureWithNoResponse()
     {
         // apierror-responsebody-headers-nullable-split: null is distinct from an
@@ -76,7 +73,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a typed internal server error is an API error a server error and the branded root"
     )]
-    [Trait("bhv", "errors047")]
     public void ATypedInternalServerErrorIsAnAPIErrorAServerErrorAndTheBrandedRoot()
     {
         var ex = ApiException.FromResponse(500, ResponseHeaders.Empty, "boom");
@@ -88,7 +84,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "a directly built api error keeps its own type name.")]
-    [Trait("bhv", "merged060")]
     public void ADirectlyBuiltApiErrorKeepsItsOwnTypeName()
     {
         var ex = new ApiException(500, "boom");
@@ -98,7 +93,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "an API error carries its status in its string form")]
-    [Trait("bhv", "errors019")]
     public void AnApiErrorCarriesItsStatusInItsStringForm()
     {
         // Message stays the detail message the exception was constructed with;
@@ -120,7 +114,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "response headers render in the error text as compact sorted JSON")]
-    [Trait("bhv", "errors050")]
     public void ResponseHeadersRenderInTheErrorTextAsCompactSortedJSON()
     {
         var ex = new ApiException(
@@ -144,7 +137,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "a problem json error body deserializes into the requested type")]
-    [Trait("bhv", "errors015")]
     public void AProblemJsonErrorBodyDeserializesIntoTheRequestedType()
     {
         var ex = ApiException.FromResponse(
@@ -162,7 +154,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "get typed error body deserializes the body into the given class")]
-    [Trait("bhv", "errors013")]
     public void GetTypedErrorBodyDeserializesTheBodyIntoTheGivenClass()
     {
         // Built through FromResponse, the way a real response reaches a caller:
@@ -183,7 +174,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "from response records the request method and path without the query string"
     )]
-    [Trait("bhv", "errors007")]
     public void FromResponseRecordsTheRequestMethodAndPathWithoutTheQueryString()
     {
         var ex = ApiException.FromResponse(404, ResponseHeaders.Empty, "{}", "GET", "/items/7");
@@ -202,7 +192,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a transport failure keeps the underlying transport error reachable as its cause"
     )]
-    [Trait("bhv", "misc024")]
     public void ATransportFailureKeepsTheUnderlyingTransportErrorReachableAsItsCause()
     {
         var transportError = new InvalidOperationException("connection reset");
@@ -215,7 +204,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a typed operation call fails when the server answers with a client error status"
     )]
-    [Trait("bhv", "misc025")]
     public void ATypedOperationCallFailsWhenTheServerAnswersWithAClientErrorStatus()
     {
         var ex = ApiException.FromResponse(401, ResponseHeaders.Empty, "{\"code\":7}");
@@ -227,7 +215,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "configuration mistakes and wrong call order produce errors that are not API errors"
     )]
-    [Trait("bhv", "misc026")]
     public void ConfigurationMistakesAndWrongCallOrderProduceErrorsThatAreNotAPIErrors()
     {
         var ex = Assert.Throws<ArgumentException>(() => TransportOptions.Builder().MaxRetries(-1));
@@ -282,7 +269,6 @@ public class ApiExceptionTest
     }
 
     [Theory(DisplayName = "every status exception carries the request context")]
-    [Trait("bhv", "errors002")]
     [InlineData(400)]
     [InlineData(401)]
     [InlineData(403)]
@@ -305,7 +291,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a control character in an error body appears escaped in the rendered message"
     )]
-    [Trait("bhv", "errors085")]
     public void AControlCharacterInAnErrorBodyAppearsEscapedInTheRenderedMessage()
     {
         var ex = new ApiException(500, "boom", null, "a\r\nb");
@@ -316,7 +301,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "authorization cookie and challenge headers are masked in the rendered message"
     )]
-    [Trait("bhv", "errors087")]
     public void AuthorizationCookieAndChallengeHeadersAreMaskedInTheRenderedMessage()
     {
         var headers = new Dictionary<string, string>
@@ -334,7 +318,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "the rendered message omits the status header and body sections that are absent or empty"
     )]
-    [Trait("bhv", "errors088")]
     public void TheRenderedMessageOmitsTheStatusHeaderAndBodySectionsThatAreAbsentOrEmpty()
     {
         var ex = new ApiException(500, "down", null, "oops");
@@ -345,7 +328,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error with no message whether null or empty renders a default message text"
     )]
-    [Trait("bhv", "errors089")]
     public void AnErrorWithNoMessageWhetherNullOrEmptyRendersADefaultMessageText()
     {
         var ex = new ApiException(0, "");
@@ -387,7 +369,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error with no response data keeps its body and headers as null rather than empty values"
     )]
-    [Trait("bhv", "errors090")]
     public void AnErrorWithNoResponseDataKeepsItsBodyAndHeadersAsNullRatherThanEmptyValues()
     {
         var ex = ApiException.FromResponse(0, null, null);
@@ -400,7 +381,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "the rendered error message includes the method and path with path parameters substituted"
     )]
-    [Trait("bhv", "errors091")]
     public void TheRenderedErrorMessageIncludesTheMethodAndPathWithPathParametersSubstituted()
     {
         var ex = ApiException.FromResponse(0, null, null, "GET", "/items/7");
@@ -413,7 +393,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error built from a response exposes the decoded error body alongside the raw body"
     )]
-    [Trait("bhv", "errors093")]
     public void AnErrorBuiltFromAResponseExposesTheDecodedErrorBodyAlongsideTheRawBody()
     {
         string body = "﻿{\"code\":1}";
@@ -428,7 +407,6 @@ public class ApiExceptionTest
     [Theory(
         DisplayName = "every SDK error including serialization network and OAuth errors is the root error"
     )]
-    [Trait("bhv", "errors094")]
     [InlineData(400)]
     [InlineData(404)]
     [InlineData(500)]
@@ -449,7 +427,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a typed error for a 4xx or 5xx status is found by its status class family check"
     )]
-    [Trait("bhv", "errors095")]
     public void ATypedErrorForA4xxOr5xxStatusIsFoundByItsStatusClassFamilyCheck()
     {
         var notFound = ApiException.FromResponse(404, ResponseHeaders.Empty, null);
@@ -460,7 +437,6 @@ public class ApiExceptionTest
     }
 
     [Theory(DisplayName = "a status outside a class range is not classified into that class")]
-    [Trait("bhv", "errors096")]
     [InlineData(399)]
     [InlineData(600)]
     public void AStatusOutsideAClassRangeIsNotClassifiedIntoThatClass(int status)
@@ -473,7 +449,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "the request method and path appear on their own line and never carry the query string"
     )]
-    [Trait("bhv", "errors026")]
     public void TheRequestMethodAndPathAppearOnTheirOwnLineAndNeverCarryTheQueryString()
     {
         var ex = ApiException.FromResponse(
@@ -491,7 +466,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "an error built from a response with no request keeps the plain message")]
-    [Trait("bhv", "errors012")]
     public void AnErrorBuiltFromAResponseWithNoRequestKeepsThePlainMessage()
     {
         var ex = ApiException.FromResponse(500, ResponseHeaders.Empty, null);
@@ -502,7 +476,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "a deeply nested error body is refused")]
-    [Trait("bhv", "errors009")]
     public void ADeeplyNestedErrorBodyIsRefused()
     {
         string deep = new string('[', 2000) + new string(']', 2000);
@@ -517,7 +490,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error body within the shared depth limit is parsed and kept as structured data"
     )]
-    [Trait("bhv", "errors073")]
     public void AnErrorBodyWithinTheSharedDepthLimitIsParsedAndKeptAsStructuredData()
     {
         string nested = new string('[', 100) + new string(']', 100);
@@ -528,7 +500,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "an error body that starts with a BOM is parsed")]
-    [Trait("bhv", "errors008")]
     public void AnErrorBodyThatStartsWithABomIsParsed()
     {
         var ex = ApiException.FromResponse(404, ResponseHeaders.Empty, "\uFEFF{\"code\":1}");
@@ -540,7 +511,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error built from a response keeps a scalar JSON body as its error body"
     )]
-    [Trait("bhv", "errors010")]
     public void AnErrorBuiltFromAResponseKeepsAScalarJsonBodyAsItsErrorBody()
     {
         var ex = ApiException.FromResponse(400, ResponseHeaders.Empty, "\"just text\"");
@@ -550,7 +520,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "the typed error body is null for an empty response body")]
-    [Trait("bhv", "errors016")]
     public void TheTypedErrorBodyIsNullForAnEmptyResponseBody()
     {
         var ex = ApiException.FromResponse(404, ResponseHeaders.Empty, "");
@@ -562,7 +531,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "omits empty headers and an empty body")]
-    [Trait("bhv", "errors022")]
     public void OmitsEmptyHeadersAndAnEmptyBody()
     {
         var ex = new ApiException(500, "boom", ResponseHeaders.Empty, "");
@@ -571,7 +539,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "an error with no HTTP response renders its text as the message alone")]
-    [Trait("bhv", "errors074")]
     public void AnErrorWithNoHTTPResponseRendersItsTextAsTheMessageAlone()
     {
         var ex = new ApiException(0, "connection refused", null, null);
@@ -585,7 +552,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "an empty error message renders the default text like a missing one")]
-    [Trait("bhv", "errors064")]
     public void AnEmptyErrorMessageRendersTheDefaultTextLikeAMissingOne()
     {
         var ex = new ApiException(0, "", null, null);
@@ -596,7 +562,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "the typed error body of a malformed JSON body raises a serialization error"
     )]
-    [Trait("bhv", "errors017")]
     public void TheTypedErrorBodyOfAMalformedJsonBodyRaisesASerializationError()
     {
         var ex = ApiException.FromResponse(400, ResponseHeaders.Empty, "{\"id\":\"not-a-number\"}");
@@ -607,7 +572,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a typed view of an error body with a byte order mark decodes the same as without it"
     )]
-    [Trait("bhv", "errors072")]
     public void ATypedViewOfAnErrorBodyWithAByteOrderMarkDecodesTheSameAsWithoutIt()
     {
         var ex = ApiException.FromResponse(
@@ -623,7 +587,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "the typed error body is null when there is no response body")]
-    [Trait("bhv", "errors015")]
     public void GetTypedErrorBodyReturnsNullWhenThereIsNoResponseBody()
     {
         var ex = ApiException.FromResponse(500, ResponseHeaders.Empty, null);
@@ -632,7 +595,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "get typed error body ignores extraneous fields not on the model")]
-    [Trait("bhv", "errors014")]
     public void GetTypedErrorBodyIgnoresExtraneousFieldsNotOnTheModel()
     {
         var ex = ApiException.FromResponse(
@@ -650,7 +612,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a typed client error is caught by a base API error handler and chains to the root"
     )]
-    [Trait("bhv", "errors052")]
     public void ATypedClientErrorIsCaughtByABaseAPIErrorHandlerAndChainsToTheRoot()
     {
         // BadRequest → ClientException → ApiException → OpenAPIException.
@@ -681,7 +642,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "from response leaves the error body null when the body is not json")]
-    [Trait("bhv", "errors005")]
     public void FromResponseLeavesTheErrorBodyNullWhenTheBodyIsNotJson()
     {
         var ex = ApiException.FromResponse(599, ResponseHeaders.Empty, "<html>bad gateway</html>");
@@ -694,7 +654,6 @@ public class ApiExceptionTest
     [Theory(
         DisplayName = "every error lives in the errors package and the package root exports it"
     )]
-    [Trait("bhv", "errors044")]
     [InlineData(typeof(OpenAPIException))]
     [InlineData(typeof(ApiException))]
     [InlineData(typeof(ClientException))]
@@ -732,7 +691,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "each named error pins its own HTTP status code")]
-    [Trait("bhv", "errors053")]
     public void EachNamedErrorPinsItsOwnHTTPStatusCode()
     {
         // The (message, inner) constructor must pin the leaf's status like
@@ -772,7 +730,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "the error text cuts a long response body at 1 KiB and counts the bytes left out"
     )]
-    [Trait("bhv", "errors065")]
     public void TheErrorTextCutsALongResponseBodyAt1KiBAndCountsTheBytesLeftOut()
     {
         var ex = new ApiException(502, "bad gateway", null, new string('a', 3000));
@@ -787,7 +744,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "escapes control characters in the rendered body")]
-    [Trait("bhv", "errors001")]
     public void EscapesControlCharactersInTheRenderedBody()
     {
         var ex = new ApiException(500, "boom", null, "a\r\nforged: line\u0007");
@@ -800,7 +756,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "rendered form masks credential headers")]
-    [Trait("bhv", "errors023")]
     public void RenderedFormMasksCredentialHeaders()
     {
         var ex = new ApiException(
@@ -828,7 +783,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "every set cookie line is masked in the rendered message and both lines are kept"
     )]
-    [Trait("bhv", "errors087")]
     public void EverySetCookieLineIsMaskedInTheRenderedMessageAndBothLinesAreKept()
     {
         var ex = new ApiException(
@@ -880,7 +834,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "every status specific error accepts an optional cause")]
-    [Trait("bhv", "errors003")]
     public void EveryStatusSpecificErrorAcceptsAnOptionalCause()
     {
         var cause = new InvalidOperationException("root cause");
@@ -909,7 +862,6 @@ public class ApiExceptionTest
     }
 
     [Theory(DisplayName = "from response maps every status to its exception")]
-    [Trait("bhv", "errors006")]
     [InlineData(400, typeof(BadRequestException))]
     [InlineData(401, typeof(UnauthorizedException))]
     [InlineData(403, typeof(ForbiddenException))]
@@ -943,7 +895,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error built from a response names the request in its message and fields"
     )]
-    [Trait("bhv", "errors011")]
     public void AnErrorBuiltFromAResponseNamesTheRequestInItsMessageAndFields()
     {
         var ex = ApiException.FromResponse(409, ResponseHeaders.Empty, null, "DELETE", "/orders/9");
@@ -954,7 +905,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "renders the message status headers and body")]
-    [Trait("bhv", "errors024")]
     public void RendersTheMessageStatusHeadersAndBody()
     {
         var ex = new ApiException(
@@ -971,7 +921,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "the typed error body is null for an empty body")]
-    [Trait("bhv", "errors028")]
     public void TheTypedErrorBodyIsNullForAnEmptyBody()
     {
         var ex = ApiException.FromResponse(500, ResponseHeaders.Empty, "");
@@ -980,7 +929,6 @@ public class ApiExceptionTest
     }
 
     [Theory(DisplayName = "an error is retryable exactly for the statuses the client retries")]
-    [Trait("bhv", "errors201")]
     [InlineData(408, true)]
     [InlineData(409, true)]
     [InlineData(429, true)]
@@ -1004,7 +952,6 @@ public class ApiExceptionTest
     }
 
     [Theory(DisplayName = "an error exposes the x request id response header as its request id")]
-    [Trait("bhv", "errors202")]
     [InlineData("X-Request-ID", "abc")]
     [InlineData("x-request-id", "abc")]
     [InlineData("other", null)]
@@ -1026,7 +973,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "the error factory of an operation is chosen by exact status then range then default"
     )]
-    [Trait("bhv", "errors203")]
     public void TheErrorFactoryOfAnOperationIsChosenByExactStatusThenRangeThenDefault()
     {
         var factories = new Dictionary<string, ErrorFactory>
@@ -1067,7 +1013,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "the message of an API error is the words of the server read in one fixed order"
     )]
-    [Trait("bhv", "errors209")]
     public void TheMessageOfAnAPIErrorIsTheWordsOfTheServerReadInOneFixedOrder()
     {
         foreach (
@@ -1100,7 +1045,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "a short line of plain text is the message of its error and markup is not")]
-    [Trait("bhv", "errors210")]
     public void AShortLineOfPlainTextIsTheMessageOfItsErrorAndMarkupIsNot()
     {
         foreach (
@@ -1127,7 +1071,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "a message taken from a response is one line and is cut at a fixed size")]
-    [Trait("bhv", "errors211")]
     public void AMessageTakenFromAResponseIsOneLineAndIsCutAtAFixedSize()
     {
         static string MessageOf(string words) =>
@@ -1144,7 +1087,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error with no words from the server takes the description of its response"
     )]
-    [Trait("bhv", "errors213")]
     public void AnErrorWithNoWordsFromTheServerTakesTheDescriptionOfItsResponse()
     {
         var factories = new Dictionary<string, ErrorFactory>
@@ -1181,7 +1123,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "the member a declared error schema marks as its message is read first")]
-    [Trait("bhv", "errors212")]
     public void TheMemberADeclaredErrorSchemaMarksAsItsMessageIsReadFirst()
     {
         foreach (string title in new[] { "\"other\"", "7" })
@@ -1199,7 +1140,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a body that does not match its declared error schema keeps the raw body and a cause"
     )]
-    [Trait("bhv", "errors204")]
     public void ABodyThatDoesNotMatchItsDeclaredErrorSchemaKeepsTheRawBodyAndACause()
     {
         ApiException ex = UnexpectedFailureException.FromErrorResponse(
@@ -1222,7 +1162,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a declared error schema exception holds no typed body until a body is decoded."
     )]
-    [Trait("bhv", "merged053")]
     public void ADeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded()
     {
         var ex = new UnexpectedFailureException(400, "declared");
@@ -1232,7 +1171,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "status error constructors default the response context to null")]
-    [Trait("bhv", "errors055")]
     public void StatusErrorConstructorsDefaultTheResponseContextToNull()
     {
         var ex = new NotFoundException("missing");
@@ -1244,7 +1182,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "a status at or above 600 yields the base error and not a server error")]
-    [Trait("bhv", "errors056")]
     public void AStatusAtOrAbove600YieldsTheBaseErrorAndNotAServerError()
     {
         var ex = ApiException.FromResponse(600, null, null);
@@ -1256,7 +1193,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "the error factory for an unusable response is not part of the public surface"
     )]
-    [Trait("bhv", "langcsharp056")]
     public void TheErrorFactoryForAnUnusableResponseIsNotPartOfThePublicSurface()
     {
         var factory = typeof(ApiException).GetMethod(
@@ -1270,7 +1206,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a rendered error body cut at its size limit never splits a multi byte character"
     )]
-    [Trait("bhv", "errors075")]
     public void ARenderedErrorBodyCutAtItsSizeLimitNeverSplitsAMultiByteCharacter()
     {
         // The emoji is two UTF-16 units and the 1 KiB cut falls between them.
@@ -1289,7 +1224,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "an error the SDK did not raise is not classified as one of its own even when wrapped"
     )]
-    [Trait("bhv", "errors076")]
     public void AnErrorTheSDKDidNotRaiseIsNotClassifiedAsOneOfItsOwnEvenWhenWrapped()
     {
         var foreign = new InvalidOperationException("boom");
@@ -1304,7 +1238,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "attaching request details to an error keeps the first request and ignores later ones"
     )]
-    [Trait("bhv", "errors079")]
     public void AttachingRequestDetailsKeepsTheFirstCompleteRequestAndIgnoresLaterOnes()
     {
         var ex = new ApiException(500, "boom");
@@ -1320,7 +1253,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a typed HTTP error is caught by a handler for the SDK root error and keeps its status code"
     )]
-    [Trait("bhv", "errors080")]
     public void ATypedHTTPErrorIsCaughtByAHandlerForTheSDKRootErrorAndKeepsItsStatusCode()
     {
         Exception? caught = null;
@@ -1340,7 +1272,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a typed error body that is valid JSON but not an object is refused with a serialization error"
     )]
-    [Trait("bhv", "misc015")]
     public void ATypedErrorBodyThatIsValidJSONButNotAnObjectIsRefusedWithASerializationError()
     {
         var ex = ApiException.FromResponse(400, ResponseHeaders.Empty, "[1,2]");
@@ -1351,7 +1282,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a rendered error body shows a fixed number of characters and states how many were omitted"
     )]
-    [Trait("bhv", "misc016")]
     public void ARenderedErrorBodyShowsAFixedNumberOfCharactersAndStatesHowManyWereOmitted()
     {
         var ex = new ApiException(502, "bad gateway", null, new string('b', 2000));
@@ -1367,7 +1297,6 @@ public class ApiExceptionTest
     [Theory(
         DisplayName = "the rendered error text shows the request line only when the method and path are known"
     )]
-    [Trait("bhv", "misc020")]
     [InlineData("GET", null)]
     [InlineData(null, "/items/7")]
     public void TheRenderedErrorTextShowsTheRequestLineOnlyWhenTheMethodAndPathAreKnown(
@@ -1383,7 +1312,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a server error is an SDK root error whose cause is the API error it wraps"
     )]
-    [Trait("bhv", "misc022")]
     public void AServerErrorIsAnSDKRootErrorWhoseCauseIsTheAPIErrorItWraps()
     {
         var cause = new ApiException(502, "upstream failed", null, "");
@@ -1396,7 +1324,6 @@ public class ApiExceptionTest
     [Theory(
         DisplayName = "a 5xx status with no specific class is a generic server error and any other status is a generic error"
     )]
-    [Trait("bhv", "misc023")]
     [InlineData(507, typeof(ServerException))]
     [InlineData(599, typeof(ServerException))]
     [InlineData(302, typeof(ApiException))]
@@ -1412,7 +1339,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "a boolean error body is kept and a null one is absent.")]
-    [Trait("bhv", "merged009")]
     public void ABooleanErrorBodyIsKeptAndANullOneIsAbsent()
     {
         var flag = ApiException.FromResponse(500, ResponseHeaders.Empty, "true");
@@ -1423,7 +1349,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "an oauth2 authorization code error is a plain error with no source.")]
-    [Trait("bhv", "merged141")]
     public void AnOauth2AuthorizationCodeErrorIsAPlainErrorWithNoSource()
     {
         var error = new OAuth2ServerException(
@@ -1440,7 +1365,6 @@ public class ApiExceptionTest
     [Fact(
         DisplayName = "a typed error body with a field of the wrong type raises a serialization error."
     )]
-    [Trait("bhv", "merged209")]
     public void ATypedErrorBodyWithAFieldOfTheWrongTypeRaisesASerializationError()
     {
         var headers = ResponseHeaders.From(
@@ -1452,7 +1376,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "a wrapper error renders the same text as the api error it wraps.")]
-    [Trait("bhv", "merged223")]
     public void AWrapperErrorRendersTheSameTextAsTheApiErrorItWraps()
     {
         var api = new ApiException(500, "boom", null, null);
@@ -1482,7 +1405,6 @@ public class ApiExceptionTest
     }
 
     [Fact(DisplayName = "error fields cannot be changed after the error is built.")]
-    [Trait("bhv", "merged235")]
     public void ErrorFieldsCannotBeChangedAfterTheErrorIsBuilt()
     {
         var property = typeof(ApiException).GetProperty("StatusCode");

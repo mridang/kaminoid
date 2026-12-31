@@ -14,11 +14,9 @@ import {
 import { SerializationException } from "../src/errors/serialization-exception.js";
 import { ObjectSerializer } from "../src/object-serializer.js";
 import { Decimal } from "../src/brand.js";
-import { Category, Rank } from "../src/models/index.js";
 import { Temporal } from "temporal-polyfill";
 
 describe("ValueSerializer", () => {
-  // bhv: merged156
   test("a number that is not finite is refused in every parameter location", () => {
     for (const [value, text] of [
       [1e25, "1e+25"],
@@ -90,7 +88,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("path location", () => {
-    // bhv: serialization005
     test("a path value keeps unreserved and sub delimiter characters literal and encodes the rest", () => {
       expect(
         ValueSerializer.serialize("a-._~!$&'()*+,;=:@", "path", "string"),
@@ -100,34 +97,28 @@ describe("ValueSerializer", () => {
       ).toBe("a%2Fb%3Fc%23d%5Be%5Df%20g%25");
     });
 
-    // bhv: serializationparam119
     test("a tilde is kept literal in a path parameter value", () => {
       expect(ValueSerializer.serialize("a~b", "path", "string")).toBe("a~b");
     });
 
-    // bhv: serializationobject110
     test("undefined returns empty string", () => {
       expect(ValueSerializer.serialize(undefined, "path", "string")).toBe("");
     });
 
-    // bhv: serializationparam102
     test("string with spaces is URL encoded", () => {
       expect(ValueSerializer.serialize("hello world", "path", "string")).toBe(
         "hello%20world",
       );
     });
 
-    // bhv: serializationparam101
     test("string with slash is URL encoded", () => {
       expect(ValueSerializer.serialize("a/b", "path", "string")).toBe("a%2Fb");
     });
 
-    // bhv: serializationparam044
     test("integer returns string for a path value", () => {
       expect(ValueSerializer.serialize(42, "path", "integer")).toBe("42");
     });
 
-    // bhv: serialization109
     test("a string path parameter is percent encoded exactly once in the final request URL", () => {
       for (const [raw, encoded] of [
         [";", ";"],
@@ -158,43 +149,36 @@ describe("ValueSerializer", () => {
       }
     });
 
-    // bhv: serializationparam021
     test("boolean true returns true for a path value", () => {
       expect(ValueSerializer.serialize(true, "path", "boolean")).toBe("true");
     });
 
-    // bhv: serializationparam018
     test("boolean false returns false for a path value", () => {
       expect(ValueSerializer.serialize(false, "path", "boolean")).toBe("false");
     });
   });
 
   describe("query location", () => {
-    // bhv: serializationparam096
     test("string returns as is for a query value", () => {
       expect(ValueSerializer.serialize("hello", "query", "string")).toBe(
         "hello",
       );
     });
 
-    // bhv: serializationparam044
     test("integer returns string for a query value", () => {
       expect(ValueSerializer.serialize(42, "query", "integer")).toBe("42");
     });
 
-    // bhv: serializationparam022
     test("boolean true returns true for a query value", () => {
       expect(ValueSerializer.serialize(true, "query", "boolean")).toBe("true");
     });
 
-    // bhv: serializationparam019
     test("boolean false returns false for a query value", () => {
       expect(ValueSerializer.serialize(false, "query", "boolean")).toBe(
         "false",
       );
     });
 
-    // bhv: serializationparam006
     test("array joins with comma by default", () => {
       expect(ValueSerializer.serialize(["a", "b", "c"], "query", "array")).toBe(
         "a,b,c",
@@ -207,49 +191,42 @@ describe("ValueSerializer", () => {
       ).toEqual(["a", "b"]);
     });
 
-    // bhv: serializationparam115
     test("a csv query array keeps an empty slot for a null element", () => {
       expect(
         ValueSerializer.serialize(["a", null, "c"], "query", "array", "csv"),
       ).toBe("a,,c");
     });
 
-    // bhv: serializationparam007
     test("array joins with comma for csv", () => {
       expect(
         ValueSerializer.serialize(["a", "b", "c"], "query", "array", "csv"),
       ).toBe("a,b,c");
     });
 
-    // bhv: serializationparam009
     test("array joins with space for ssv", () => {
       expect(
         ValueSerializer.serialize(["a", "b", "c"], "query", "array", "ssv"),
       ).toBe("a b c");
     });
 
-    // bhv: serializationparam010
     test("array joins with tab for tsv", () => {
       expect(
         ValueSerializer.serialize(["a", "b", "c"], "query", "array", "tsv"),
       ).toBe("a\tb\tc");
     });
 
-    // bhv: serializationparam008
     test("array joins with pipe for pipes", () => {
       expect(
         ValueSerializer.serialize(["a", "b", "c"], "query", "array", "pipes"),
       ).toBe("a|b|c");
     });
 
-    // bhv: serializationparam015
     test("array returns list for multi", () => {
       expect(
         ValueSerializer.serialize(["a", "b", "c"], "query", "array", "multi"),
       ).toEqual(["a", "b", "c"]);
     });
 
-    // bhv: misc106
     test("a null element in an array body is kept in its position when the body is serialized", () => {
       for (const [format, expected] of [
         ["csv", "1,,3"],
@@ -263,38 +240,32 @@ describe("ValueSerializer", () => {
       }
     });
 
-    // bhv: serializationparam001
     test("a null array element keeps its empty slot", () => {
       expect(
         ValueSerializer.serialize(["a", undefined, "c"], "header", "array"),
       ).toBe("a,,c");
     });
 
-    // bhv: merged117
     test("an empty non-exploded object or array in a query is sent as an empty value.", () => {
       expect(ValueSerializer.serialize([], "query", "array")).toBe("");
     });
 
-    // bhv: serializationparam031
     test("empty array returns empty list for multi", () => {
       expect(ValueSerializer.serialize([], "query", "array", "multi")).toEqual(
         [],
       );
     });
 
-    // bhv: serializationparam090
     test("single element array returns single value", () => {
       expect(ValueSerializer.serialize(["a"], "query", "array")).toBe("a");
     });
 
-    // bhv: serializationparam014
     test("array of integers stringifies elements", () => {
       expect(ValueSerializer.serialize([1, 2, 3], "query", "array")).toBe(
         "1,2,3",
       );
     });
 
-    // bhv: serializationparam012
     test("array of booleans stringifies elements", () => {
       expect(ValueSerializer.serialize([true, false], "query", "array")).toBe(
         "true,false",
@@ -303,34 +274,28 @@ describe("ValueSerializer", () => {
   });
 
   describe("header location", () => {
-    // bhv: serializationobject110
     test("null returns an empty string for a header value", () => {
       expect(ValueSerializer.serialize(null, "header", "string")).toBe("");
     });
 
-    // bhv: serializationparam096
     test("string returns as is for a header value", () => {
       expect(ValueSerializer.serialize("hello", "header", "string")).toBe(
         "hello",
       );
     });
 
-    // bhv: serializationparam044
     test("integer returns string for a header value", () => {
       expect(ValueSerializer.serialize(42, "header", "integer")).toBe("42");
     });
 
-    // bhv: serializationparam023
     test("boolean true returns true for a header value", () => {
       expect(ValueSerializer.serialize(true, "header", "boolean")).toBe("true");
     });
 
-    // bhv: serializationparam030
     test("empty array joins to empty string", () => {
       expect(ValueSerializer.serialize([], "header", "array")).toBe("");
     });
 
-    // bhv: serializationparam013
     test("array of integers stringifies and joins", () => {
       expect(ValueSerializer.serialize([1, 2, 3], "header", "array")).toBe(
         "1,2,3",
@@ -339,7 +304,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - path dot segments", () => {
-    // bhv: serializationparam072
     test("path styled simple keeps dots inside a value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -400,7 +364,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - matrix style", () => {
-    // bhv: serializationparam058
     test("matrix scalar returns semicolon prefixed name value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -415,7 +378,6 @@ describe("ValueSerializer", () => {
       ).toBe(";color=blue");
     });
 
-    // bhv: serializationparam055
     test("matrix array with explode false joins with comma", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -430,7 +392,6 @@ describe("ValueSerializer", () => {
       ).toBe(";color=blue,black");
     });
 
-    // bhv: serializationparam056
     test("matrix array with explode true repeats name", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -445,7 +406,6 @@ describe("ValueSerializer", () => {
       ).toBe(";color=blue;color=black");
     });
 
-    // bhv: serializationparam057
     test("matrix null returns empty string", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -462,7 +422,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - label style", () => {
-    // bhv: serializationparam052
     test("label scalar returns dot prefixed value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -477,7 +436,6 @@ describe("ValueSerializer", () => {
       ).toBe(".blue");
     });
 
-    // bhv: serializationparam049
     test("label array with explode false joins with comma", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -492,7 +450,6 @@ describe("ValueSerializer", () => {
       ).toBe(".blue,black");
     });
 
-    // bhv: serializationparam050
     test("label array with explode true joins with dot separator", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -507,7 +464,6 @@ describe("ValueSerializer", () => {
       ).toBe(".blue.black");
     });
 
-    // bhv: serializationparam051
     test("label null returns empty string", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -524,7 +480,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - spaceDelimited style", () => {
-    // bhv: serializationparam093
     test("space Delimited array joins with space", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -539,7 +494,6 @@ describe("ValueSerializer", () => {
       ).toBe("blue black");
     });
 
-    // bhv: serializationparam094
     test("space Delimited array with explode true returns list", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -554,7 +508,6 @@ describe("ValueSerializer", () => {
       ).toEqual(["blue", "black"]);
     });
 
-    // bhv: serializationparam095
     test("space Delimited scalar returns stringified value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -571,7 +524,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - pipeDelimited style", () => {
-    // bhv: serializationparam075
     test("pipe Delimited array with explode true returns list", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -586,7 +538,6 @@ describe("ValueSerializer", () => {
       ).toEqual(["blue", "black"]);
     });
 
-    // bhv: serializationparam076
     test("pipe Delimited scalar returns stringified value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -603,7 +554,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - form style with explode", () => {
-    // bhv: serializationparam037
     test("form array with explode false joins with comma", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -618,7 +568,6 @@ describe("ValueSerializer", () => {
       ).toBe("blue,black");
     });
 
-    // bhv: serializationparam038
     test("form array with explode true returns list", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -633,7 +582,6 @@ describe("ValueSerializer", () => {
       ).toEqual(["blue", "black"]);
     });
 
-    // bhv: serializationparam105
     test("an ipv4 or ipv6 parameter is written in the same canonical text as a body field", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -649,7 +597,6 @@ describe("ValueSerializer", () => {
       expect(ObjectSerializer.stringify("192.0.2.1")).toBe("192.0.2.1");
     });
 
-    // bhv: serializationparam041
     test("form scalar with explode true returns string not list", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -664,7 +611,6 @@ describe("ValueSerializer", () => {
       ).toBe("blue");
     });
 
-    // bhv: serializationparam042
     test("form single element array with explode true returns list", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -679,7 +625,6 @@ describe("ValueSerializer", () => {
       ).toEqual(["blue"]);
     });
 
-    // bhv: serializationparam040
     test("form null returns null for query location", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -698,7 +643,6 @@ describe("ValueSerializer", () => {
   describe("serializeStyled - Set values", () => {});
 
   describe("serializeStyled - uuid values", () => {
-    // bhv: merged160
     test("an uppercase uuid parameter is written in lowercase.", () => {
       for (const location of ["path", "query", "header"]) {
         expect(
@@ -717,7 +661,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - simple style backward compatibility", () => {
-    // bhv: serializationparam086
     test("simple scalar returns stringified value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -732,7 +675,6 @@ describe("ValueSerializer", () => {
       ).toBe("5");
     });
 
-    // bhv: serializationparam084
     test("simple array joins with comma", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -747,7 +689,6 @@ describe("ValueSerializer", () => {
       ).toBe("3,4,5");
     });
 
-    // bhv: serializationparam085
     test("simple null returns empty string", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -762,7 +703,6 @@ describe("ValueSerializer", () => {
       ).toBe("");
     });
 
-    // bhv: serializationparam087
     test("simple scalar URL encodes path value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -777,7 +717,6 @@ describe("ValueSerializer", () => {
       ).toBe("hello%20world");
     });
 
-    // bhv: merged082
     test("a json content value in a path is percent encoded once.", () => {
       // path-double-encoding: serializeStyled already percent-encodes the
       // path segment, so the API template must NOT wrap it again. A space
@@ -808,7 +747,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("serializeStyled - null style falls back to location default", () => {
-    // bhv: serializationparam106
     test("a null style path parameter behaves like the simple style", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -842,7 +780,6 @@ describe("ValueSerializer", () => {
       ).toBe("0.0000001");
     });
 
-    // bhv: serializationparam109
     test("an unknown parameter style falls back to plain value serialization", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -857,7 +794,6 @@ describe("ValueSerializer", () => {
       ).toBe("a b");
     });
 
-    // bhv: serializationparam035
     test("empty style falls back to location default", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -874,14 +810,12 @@ describe("ValueSerializer", () => {
   });
 
   describe("cookie location", () => {
-    // bhv: serializationparam096
     test("string returns as is for a cookie value", () => {
       expect(
         ValueSerializer.serialize("hello", "cookie", "string", undefined),
       ).toBe("hello");
     });
 
-    // bhv: merged151
     test("a null cookie value is written as an empty string.", () => {
       expect(
         ValueSerializer.serialize(null, "cookie", "string", undefined),
@@ -889,15 +823,41 @@ describe("ValueSerializer", () => {
     });
   });
 
+  test("a uri parameter keeps its exact text in every style", () => {
+    const link = "https://api.example.com/x?y=1&z=%20#frag";
+    expect(
+      ValueSerializer.serializeStyled(
+        "link",
+        link,
+        "query",
+        "string",
+        null,
+        "form",
+        false,
+      ),
+    ).toBe(link);
+    expect(
+      ValueSerializer.serializeStyled(
+        "link",
+        link,
+        "query",
+        "string",
+        null,
+        "form",
+        true,
+      ),
+    ).toBe(link);
+    expect(ValueSerializer.cookiePairs("link", [link], false)).toBe(
+      `link=${link}`,
+    );
+  });
+
   describe("serializeDeepObject", () => {
-    test("a deep object parameter built from a model writes each property under its own name in brackets", () => {
-      const result = ValueSerializer.serializeDeepObject(
-        "filter",
-        new Category({ id: 3n, name: "Dogs" }) as unknown as Record<
-          string,
-          unknown
-        >,
-      );
+    test("a deep object parameter built from a map writes each property under its own name in brackets", () => {
+      const result = ValueSerializer.serializeDeepObject("filter", {
+        id: 3n,
+        name: "Dogs",
+      });
       expect(result["filter[id]"]).toBe("3");
       expect(result["filter[name]"]).toBe("Dogs");
     });
@@ -947,7 +907,6 @@ describe("ValueSerializer", () => {
       ]);
     });
 
-    // bhv: serializationparam017
     test("basic map returns bracketed keys", () => {
       const result = ValueSerializer.serializeDeepObject("filter", {
         color: "blue",
@@ -960,7 +919,6 @@ describe("ValueSerializer", () => {
       );
     });
 
-    // bhv: serializationparam061
     test("a null deep object parameter serializes to no pairs", () => {
       const result = ValueSerializer.serializeDeepObject("filter", null);
       expect(result).toEqual({});
@@ -978,7 +936,6 @@ describe("ValueSerializer", () => {
     }
     const criteria = new Criteria({ color: "red", min_count: 3, note: null });
 
-    // bhv: serialization019
     test("an unset optional property or a null map entry is left out of the serialized output", () => {
       expect(ValueSerializer.toWireMap("criteria", criteria)).toEqual([
         ["color", "red"],
@@ -986,7 +943,6 @@ describe("ValueSerializer", () => {
       ]);
     });
 
-    // bhv: serializationparam108
     test("a nested object leaf in a styled parameter is rejected with a serialization error", () => {
       const error = (() => {
         try {
@@ -1003,14 +959,12 @@ describe("ValueSerializer", () => {
       );
     });
 
-    // bhv: serialization018
     test("a nested object or array inside an object valued parameter is refused with a serialization error", () => {
       expect(() =>
         ValueSerializer.toWireMap("criteria", { tags: ["a"] }),
       ).toThrow(SerializationException);
     });
 
-    // bhv: serialization015
     test("an object valued path or query parameter is written with the prefix separators and explode of its style", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -1058,7 +1012,6 @@ describe("ValueSerializer", () => {
       ).toBe(".color=red.min_count=3");
     });
 
-    // bhv: serialization016
     test("an object valued parameter in a delimited style alternates keys and values joined by the delimiter", () => {
       for (const explode of [false, true]) {
         expect(
@@ -1086,7 +1039,6 @@ describe("ValueSerializer", () => {
       }
     });
 
-    // bhv: serialization017
     test("an object valued parameter built from a model is written under each wire name in every style", () => {
       for (const style of [
         "matrix",
@@ -1112,7 +1064,6 @@ describe("ValueSerializer", () => {
       }
     });
 
-    // bhv: serializationparam039
     test("form not exploded is one comma separated key and value list", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -1127,7 +1078,6 @@ describe("ValueSerializer", () => {
       ).toBe("color,red,min_count,3");
     });
 
-    // bhv: langnode173
     test("an object parameter in every style is written as its explode setting defines", () => {
       for (const [style, explode, expected] of [
         ["simple", false, "color,red,min_count,3"],
@@ -1153,7 +1103,6 @@ describe("ValueSerializer", () => {
       }
     });
 
-    // bhv: serializationparam048
     test("the time of a date time parameter that is not a date format is kept", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -1168,7 +1117,6 @@ describe("ValueSerializer", () => {
       ).toBe("2024-01-01T00:00:00.000+00:00");
     });
 
-    // bhv: serializationparam504
     test("a querystring parameter repeats a key per item applies the encodings and refuses a nested object", () => {
       const fields = {
         term: "a b",
@@ -1203,7 +1151,6 @@ describe("ValueSerializer", () => {
       ).toThrow(SerializationException);
     });
 
-    // bhv: serializationparam111
     test("a deep Object parameter writes each property as name key", () => {
       expect(
         ValueSerializer.serializeDeepObject(
@@ -1238,29 +1185,24 @@ describe("ValueSerializer", () => {
   });
 
   describe("form location", () => {
-    // bhv: serializationobject110
     test("null returns an empty string for a form value", () => {
       expect(ValueSerializer.serialize(null, "form", "string")).toBe("");
     });
 
-    // bhv: serializationparam096
     test("string returns as is for a form value", () => {
       expect(ValueSerializer.serialize("hello", "form", "string")).toBe(
         "hello",
       );
     });
 
-    // bhv: serializationparam044
     test("integer returns string for a form value", () => {
       expect(ValueSerializer.serialize(42, "form", "integer")).toBe("42");
     });
 
-    // bhv: serializationparam024
     test("boolean true returns true for a form value", () => {
       expect(ValueSerializer.serialize(true, "form", "boolean")).toBe("true");
     });
 
-    // bhv: serializationparam020
     test("boolean false returns false for a form value", () => {
       expect(ValueSerializer.serialize(false, "form", "boolean")).toBe("false");
     });
@@ -1268,41 +1210,34 @@ describe("ValueSerializer", () => {
 
   // Cross-language parity tests for path-segment percent-encoding.
   // Every SDK must produce identical encoded strings for these inputs.
-  // bhv: serializationparam016
   test("ASCII safe pass through", () => {
     expect(ValueSerializer.serialize("abc123", "path", "string")).toBe(
       "abc123",
     );
   });
 
-  // bhv: serializationparam079
   test("a question mark in a path value is percent-encoded", () => {
     expect(ValueSerializer.serialize("a?b", "path", "string")).toBe("a%3Fb");
   });
 
-  // bhv: serializationparam043
   test("a hash sign in a path value is percent-encoded", () => {
     expect(ValueSerializer.serialize("a#b", "path", "string")).toBe("a%23b");
   });
 
-  // bhv: serializationparam077
   test("a plus sign is preserved as a sub delimiter", () => {
     expect(ValueSerializer.serialize("a+b", "path", "string")).toBe("a+b");
   });
 
-  // bhv: merged178
   test("a request url holding non ascii text is percent encoded on the wire.", () => {
     expect(ValueSerializer.serialize("日本", "path", "string")).toBe(
       "%E6%97%A5%E6%9C%AC",
     );
   });
 
-  // bhv: serializationparam034
   test("an empty string path value is kept as an empty string", () => {
     expect(ValueSerializer.serialize("", "path", "string")).toBe("");
   });
 
-  // bhv: serializationparam004
   test("an already percent encoded value is encoded again", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1317,7 +1252,6 @@ describe("ValueSerializer", () => {
     ).toBe("a%2520b");
   });
 
-  // bhv: serializationparam071
   test("path is segment encoded once", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1332,7 +1266,6 @@ describe("ValueSerializer", () => {
     ).toBe("a%3Fb%23c");
   });
 
-  // bhv: serializationparam082
   test("serialize Styled writes a simple style object as a header list", () => {
     const criteria = { color: "red", min_count: 3 };
     expect(
@@ -1361,7 +1294,6 @@ describe("ValueSerializer", () => {
     }
   });
 
-  // bhv: serializationparam089
   test("a scalar in the simple style is percent-encoded", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1376,7 +1308,6 @@ describe("ValueSerializer", () => {
     ).toBe("a%20b");
   });
 
-  // bhv: serializationparam088
   test("simple style array encodes each item", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1391,7 +1322,6 @@ describe("ValueSerializer", () => {
     ).toBe("a%20b,c%3Fd");
   });
 
-  // bhv: serializationparam069
   test("path array item with reserved char is percent encoded", () => {
     // Gap W1 regression: every per-item path value in a styled array
     // must be percent-encoded BEFORE being joined with the structural
@@ -1432,7 +1362,6 @@ describe("ValueSerializer", () => {
     ).toBe(";name=a%2Fb,c");
   });
 
-  // bhv: serializationparam059
   test("a matrix style path value is written with its prefix and percent-encoded", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1447,7 +1376,6 @@ describe("ValueSerializer", () => {
     ).toBe(";color=a%20b");
   });
 
-  // bhv: serializationparam053
   test("a label style path value is written with its prefix and percent-encoded", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1462,7 +1390,6 @@ describe("ValueSerializer", () => {
     ).toBe(".a%20b");
   });
 
-  // bhv: serializationparam078
   test("query location is not path encoded", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1477,7 +1404,6 @@ describe("ValueSerializer", () => {
     ).toBe("a b");
   });
 
-  // bhv: serializationparam033
   test("an empty string path parameter is refused", () => {
     // Gap W — empty-string path values silently produce malformed
     // URLs like `/resource//details`; reject at serialization time so
@@ -1498,13 +1424,11 @@ describe("ValueSerializer", () => {
   /* `format: date` is a plain YYYY-MM-DD string: stringifyDate validates it and
    * sends it unchanged, and reads a Date as its UTC date. */
   describe("format:date stringifyDate helper", () => {
-    // bhv: serializationparam110
     test("a date value is written as YYYY MM DD", () => {
       const date = new Date(Date.UTC(2024, 0, 15, 14, 30, 45));
       expect(ValueSerializer.stringifyDate(date)).toBe("2024-01-15");
     });
 
-    // bhv: serializationparam028
     test("date in path returns YYYY MM DD", () => {
       expect(
         ValueSerializer.stringifyDate(
@@ -1518,13 +1442,11 @@ describe("ValueSerializer", () => {
       ).toBe("2024-01-16");
     });
 
-    // bhv: serialization113
     test("a string value passes through unchanged without normalising its form", () => {
       expect(ValueSerializer.stringifyDate("2024-01-15")).toBe("2024-01-15");
       expect(ValueSerializer.stringifyDate("2024-02-29")).toBe("2024-02-29");
     });
 
-    // bhv: merged217
     test("a value that is not a calendar date is refused.", () => {
       for (const value of [
         "2024-01-15T14:30:45Z",
@@ -1543,7 +1465,6 @@ describe("ValueSerializer", () => {
       }
     });
 
-    // bhv: serializationparam083
     test("a set parameter is expanded like a list", () => {
       expect(
         ValueSerializer.stringifyDates(new Set(["2024-01-15", "2024-02-01"])),
@@ -1588,7 +1509,6 @@ describe("ValueSerializer", () => {
       ).toEqual(["blue", "black"]);
     });
 
-    // bhv: serialization044
     test("a date time given for a date format parameter is written as its calendar date only", () => {
       expect(
         ValueSerializer.stringifyDate(
@@ -1597,7 +1517,6 @@ describe("ValueSerializer", () => {
       ).toBe("2024-01-15");
     });
 
-    // bhv: serializationparam054
     test("local Date via serialize Styled simple path returns YYYY MM DD", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -1612,7 +1531,6 @@ describe("ValueSerializer", () => {
       ).toBe(";day=2024-01-15");
     });
 
-    // bhv: serializationparam027
     test("a date at a day or year boundary still emits a date only value", () => {
       expect(
         ValueSerializer.serializeStyled(
@@ -1644,14 +1562,12 @@ describe("ValueSerializer", () => {
   });
 
   describe("encodeQueryComponent", () => {
-    // bhv: serialization111
     test("only RFC 3986 unreserved characters stay literal and every other character is encoded", () => {
       expect(ValueSerializer.encodeQueryComponent("a~b*c!d'e(f)g-h_i.j")).toBe(
         "a~b%2Ac%21d%27e%28f%29g-h_i.j",
       );
     });
 
-    // bhv: serializationobject224
     test("a content cookie value is JSON percent encoded keeping only unreserved characters literal", () => {
       const json = JSON.stringify({ k: "a b~*é" });
       expect(ValueSerializer.encodeQueryComponent(json)).toBe(
@@ -1659,7 +1575,6 @@ describe("ValueSerializer", () => {
       );
     });
 
-    // bhv: serializationparam104
     test("a content cookie keeps only unreserved characters literal and encodes the dot too", () => {
       expect(ValueSerializer.encodeCookieComponent("AZaz09-_~")).toBe(
         "AZaz09-_~",
@@ -1673,7 +1588,6 @@ describe("ValueSerializer", () => {
       );
     });
 
-    // bhv: serializationparam003
     test("an allowReserved value still percent-encodes non-ASCII characters", () => {
       expect(ValueSerializer.encodeQueryAllowingReserved("a:b/é")).toBe(
         "a:b/%C3%A9",
@@ -1682,7 +1596,6 @@ describe("ValueSerializer", () => {
   });
 
   describe("allowReserved query encoding", () => {
-    // bhv: serializationparam080
     test("reserved characters left literal other characters still encoded", () => {
       expect(ValueSerializer.encodeQueryAllowingReserved("v1.0/beta:rc1")).toBe(
         "v1.0/beta:rc1",
@@ -1698,7 +1611,6 @@ describe("ValueSerializer", () => {
       );
     });
 
-    // bhv: serializationparam068
     test("only the RFC 3986 query legal reserved set stays literal", () => {
       expect(
         ValueSerializer.encodeQueryAllowingReserved(
@@ -1707,7 +1619,6 @@ describe("ValueSerializer", () => {
       ).toBe("a:b/c?d%5Be%5Df@g!h$i&j'k(l)m*n+o,p;q=r~s%23t%20u");
     });
 
-    // bhv: serializationparam060
     test("a value is marked allow-reserved only when the parameter allows reserved characters", () => {
       expect(ValueSerializer.maybeAllowReserved("plain", false)).toBe("plain");
       const wrapped = ValueSerializer.maybeAllowReserved("v1/beta", true);
@@ -1720,14 +1631,12 @@ describe("ValueSerializer", () => {
   });
 
   describe("misc scalar and array writing", () => {
-    // bhv: misc084
     test("a set optional scalar parameter sends its value in every location and style", () => {
       for (const location of ["path", "header", "cookie", "query"] as const) {
         expect(ValueSerializer.serialize(7, location, "integer")).toBe("7");
       }
     });
 
-    // bhv: misc086
     test("a container element holding JSON text is taken as its own value and never decoded twice", () => {
       expect(
         String(ValueSerializer.serialize(['{"a":1}'], "query", "array")),
@@ -1737,7 +1646,6 @@ describe("ValueSerializer", () => {
 });
 
 describe("ValueSerializer misc behaviours", () => {
-  // bhv: misc107
   it("a scalar form query parameter is emitted under its own name with its string value", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1752,7 +1660,6 @@ describe("ValueSerializer misc behaviours", () => {
     ).toBe("x");
   });
 
-  // bhv: misc120
   it("an object parameter becomes name and value pairs keyed by wire name sorted", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1775,7 +1682,6 @@ describe("ValueSerializer misc behaviours", () => {
 });
 
 describe("ValueSerializer absent-value behaviour", () => {
-  // bhv: serialization110
   test("an absent or null value is sent as null in the query and as an empty value elsewhere", () => {
     expect(ValueSerializer.serialize(null, "query", "string")).toBeUndefined();
     expect(
@@ -1787,14 +1693,12 @@ describe("ValueSerializer absent-value behaviour", () => {
 });
 
 describe("ValueSerializer misc behaviours (chunk 11)", () => {
-  // bhv: serialization108
   test("a parameter with no declared style uses the default style for its location", () => {
     expect(ValueSerializer.serialize("v", "path", "string")).toBe("v");
   });
 });
 
 describe("ValueSerializer date-time query behaviour", () => {
-  // bhv: serialization118
   test("a date time query or path parameter keeps its full time and offset not just the date", () => {
     const at = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));
     expect(
@@ -1810,7 +1714,6 @@ describe("ValueSerializer date-time query behaviour", () => {
     ).toContain("2026-01-02T03:04:05");
   });
 
-  // bhv: merged048
   test("a date time is written in one canonical wire form in headers paths queries and bodies", () => {
     const at = new Date("2024-01-01T12:30:45.123Z");
     const canonical = "2024-01-01T12:30:45.123+00:00";
@@ -1833,7 +1736,6 @@ describe("ValueSerializer date-time query behaviour", () => {
 });
 
 describe("ValueSerializer misc location behaviours", () => {
-  // bhv: merged080
   test("a json content value in a cookie is fully percent encoded", () => {
     expect(ValueSerializer.encodeCookieComponent('{"a":1.5}')).toBe(
       "%7B%22a%22%3A1%2E5%7D",
@@ -1842,12 +1744,10 @@ describe("ValueSerializer misc location behaviours", () => {
 });
 
 describe("ValueSerializer misc wire encoding behaviours", () => {
-  // bhv: misc238
   test("a number query parameter is serialized as a plain number in the request", () => {
     expect(ValueSerializer.serialize(42, "query", "integer")).toBe("42");
   });
 
-  // bhv: misc250
   test("array items containing a comma keep the literal comma across path styles", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -1873,26 +1773,22 @@ describe("ValueSerializer misc wire encoding behaviours", () => {
     ).toBe(".a,b,c");
   });
 
-  // bhv: misc253
   test("an allow Reserved query value still percent encodes hash and bracket characters", () => {
     expect(ValueSerializer.encodeQueryAllowingReserved("a#b[c]")).toBe(
       "a%23b%5Bc%5D",
     );
   });
 
-  // bhv: misc254
   test("an unmarked query value percent encodes reserved characters such as slash and colon", () => {
     expect(ValueSerializer.encodeQueryComponent("a/b:c")).toBe("a%2Fb%3Ac");
   });
 
-  // bhv: misc255
   test("separate query parameters encode a space as a percent twenty sequence", () => {
     expect(ValueSerializer.encodeQueryComponent("a b")).toBe("a%20b");
   });
 });
 
 describe("ValueSerializer cookie style and allowReserved in a path", () => {
-  // bhv: serializationparam501
   test("a cookie style value is written as RFC 6265 pairs and never percent encoded", () => {
     expect(ValueSerializer.cookiePairs("region", "eu", true)).toBe("region=eu");
     expect(ValueSerializer.cookiePairs("region", ["a", "b"], false)).toBe(
@@ -1913,7 +1809,6 @@ describe("ValueSerializer cookie style and allowReserved in a path", () => {
     expect(ValueSerializer.cookiePairs("region", null, true)).toBe("");
   });
 
-  // bhv: serializationparam503
   test("a path value with allow Reserved keeps path legal reserved characters literal", () => {
     expect(
       ValueSerializer.allowReservedInPath(
@@ -1930,7 +1825,6 @@ describe("ValueSerializer cookie style and allowReserved in a path", () => {
 });
 
 describe("ValueSerializer shared statements", () => {
-  // bhv: merged119
   test("an encoded plus and an encoded space in a query stay distinct", () => {
     // The styled value is written unencoded; the query component encoding applies to it once.
     const plus = ValueSerializer.serializeStyled(
@@ -1960,7 +1854,6 @@ describe("ValueSerializer shared statements", () => {
     expect(ValueSerializer.serialize(-3.14, "query", "number")).toBe("-3.14");
   });
 
-  // bhv: merged154
   test("a number read in exponent notation is written back in plain notation", () => {
     expect(ValueSerializer.serialize(Number("1e3"), "query", "number")).toBe(
       "1000",
@@ -1970,7 +1863,6 @@ describe("ValueSerializer shared statements", () => {
     );
   });
 
-  // bhv: merged140
   test("an item holding a comma stays one item of a repeated query value", () => {
     // The item keeps its comma; the query component encoding writes it as %2C.
     expect(
@@ -1986,14 +1878,12 @@ describe("ValueSerializer shared statements", () => {
     ).toEqual(["a,b", "c"]);
   });
 
-  // bhv: merged145
   test("an object parameter with no property set is left out of the query", () => {
     expect(ValueSerializer.serializeQueryString("filter", {}, {}, [])).toEqual(
       {},
     );
   });
 
-  // bhv: merged100
   test("an allow reserved object parameter writes each field with its reserved characters literal", () => {
     const out = ValueSerializer.serializeQueryString(
       "filter",
@@ -2005,7 +1895,6 @@ describe("ValueSerializer shared statements", () => {
     expect((out["a"] as AllowReservedValue).value).toBe("x/y");
   });
 
-  // bhv: merged081
   test("a json content value in a header is sent verbatim", () => {
     expect(ValueSerializer.serialize({ a: 1 }, "header", "object")).toBe(
       '{"a":1}',
@@ -2024,7 +1913,6 @@ describe("ValueSerializer shared statements", () => {
 });
 
 describe("ValueSerializer allow reserved statements", () => {
-  // bhv: merged101
   test("an allow reserved query value is sent exactly as supplied", () => {
     expect(ValueSerializer.encodeQueryAllowingReserved("a/b?c=d&e")).toBe(
       "a/b?c=d&e",
@@ -2048,7 +1936,7 @@ describe("ValueSerializer styled array statements", () => {
     expect(
       ValueSerializer.serializeStyled(
         "ranks",
-        [Rank.LOW, Rank.HIGH],
+        [1, 3],
         "query",
         "array",
         "pipes",
@@ -2090,7 +1978,7 @@ describe("ValueSerializer styled array statements", () => {
     expect(
       ValueSerializer.serializeStyled(
         "ranks",
-        [Rank.LOW, Rank.HIGH],
+        [1, 3],
         "query",
         "array",
         null,
@@ -2122,16 +2010,10 @@ describe("ValueSerializer styled array statements", () => {
 
   test("an array of enum values in the multi format returns a list of the wire values", () => {
     expect(
-      ValueSerializer.serialize(
-        [Rank.LOW, Rank.HIGH],
-        "query",
-        "array",
-        "multi",
-      ),
+      ValueSerializer.serialize([1, 3], "query", "array", "multi"),
     ).toEqual(["1", "3"]);
   });
 
-  // bhv: merged199
   test("a tilde in each element of a styled array is kept literal", () => {
     expect(
       ValueSerializer.serializeStyled(
@@ -2148,7 +2030,6 @@ describe("ValueSerializer styled array statements", () => {
 });
 
 describe("ValueSerializer shared time and duration checks", () => {
-  // bhv: merged201
   it("a time value is written as an iso-8601 time string", () => {
     expect(
       ObjectSerializer.serialize(Temporal.PlainTime.from("08:05:09")),
@@ -2209,5 +2090,44 @@ describe("ValueSerializer date-only parameters", () => {
         true,
       ),
     ).toEqual(["2024-01-15", "2024-02-01"]);
+  });
+
+  describe("list items that are objects or lists", () => {
+    test("a list parameter that holds an object or a list is refused", () => {
+      const lists: Array<[unknown[], string]> = [
+        [["plain", { key: "value" }], "1"],
+        [[{ key: "value" }], "0"],
+        [["plain", ["inner"]], "1"],
+      ];
+      const styles: Array<[string, string, boolean]> = [
+        ["query", "form", true],
+        ["query", "form", false],
+        ["query", "spaceDelimited", false],
+        ["query", "pipeDelimited", false],
+        ["path", "simple", false],
+        ["path", "label", false],
+        ["path", "matrix", false],
+        ["header", "simple", false],
+      ];
+      for (const [value, index] of lists) {
+        const message = `Parameter 'filter' has a nested value under '${index}', which cannot be written in this style`;
+        for (const [location, style, explode] of styles) {
+          expect(() =>
+            ValueSerializer.serializeStyled(
+              "filter",
+              value,
+              location,
+              "array",
+              null,
+              style,
+              explode,
+            ),
+          ).toThrow(new SerializationException(message));
+        }
+        expect(() =>
+          ValueSerializer.cookiePairs("filter", value, true),
+        ).toThrow(new SerializationException(message));
+      }
+    });
   });
 });

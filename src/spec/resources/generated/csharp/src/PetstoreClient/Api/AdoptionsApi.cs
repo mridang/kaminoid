@@ -215,6 +215,11 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
     /* Checks the arguments of CreateAdoption and describes its call. */
     private ApiOperationCall CreateAdoptionCall(Adoption adoption, CreateAdoptionOptions? options)
     {
+        RequireOption(
+            adoption,
+            nameof(adoption),
+            "Missing the required parameter 'adoption' when calling AdoptionsApi.CreateAdoption"
+        );
         string path = "/adoptions";
 
         Dictionary<string, object?> queryParams = [];
@@ -935,6 +940,11 @@ public class AdoptionsApi : BaseApi, IAdoptionsApi
         UploadAdoptionContractOptions? options
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling AdoptionsApi.UploadAdoptionContract"
+        );
         string path = "/adoptions/{adoptionId}/contract";
         path = path.Replace(
             "{" + nameof(adoptionId) + "}",

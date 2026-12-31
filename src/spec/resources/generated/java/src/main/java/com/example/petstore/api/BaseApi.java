@@ -1320,16 +1320,18 @@ public abstract class BaseApi {
         headerSelector.selectHeaders(
             call.accepts().toArray(new String[0]), contentType, isMultipart);
     /* Header names are case-insensitive (RFC 9110 section 5.1): a default header spelled in
-     * another case replaces the negotiated one rather than being sent beside it. */
+     * another case replaces the negotiated one rather than being sent beside it. Each set is
+     * read in ascending order of its names, so of two spellings the last sorted one is sent. */
     for (Map.Entry<String, String> defaultHeader :
-        withoutHeaders(config.getDefaultHeaders(), omitted).entrySet()) {
+        new java.util.TreeMap<>(withoutHeaders(config.getDefaultHeaders(), omitted)).entrySet()) {
       headers.keySet().removeIf(name -> name.equalsIgnoreCase(defaultHeader.getKey()));
       headers.put(defaultHeader.getKey(), defaultHeader.getValue());
     }
     /* A per-call header replaces the SDK's own one of the same name in any case, so a caller's
      * Accept picks one of the declared response media types instead of joining the list. */
     if (headerParams != null) {
-      for (Map.Entry<String, String> callHeader : headerParams.entrySet()) {
+      for (Map.Entry<String, String> callHeader :
+          new java.util.TreeMap<>(headerParams).entrySet()) {
         headers.keySet().removeIf(name -> name.equalsIgnoreCase(callHeader.getKey()));
         headers.put(callHeader.getKey(), callHeader.getValue());
       }
@@ -1338,7 +1340,7 @@ public abstract class BaseApi {
     if (effectiveAuth != null) {
       sentAuthHeaders = effectiveAuth.getAuthHeaders();
       /* A deadline spent while the credential was being obtained is a timeout: the
-       * request never reaches the transport (misc030). */
+       * request never reaches the transport. */
       if (timeoutMillis != null
           && apiClient.clock().nanoTime() - callStartNanos >= timeoutMillis * 1_000_000L) {
         throw new com.example.petstore.errors.NetworkTimeoutException(
@@ -1363,7 +1365,8 @@ public abstract class BaseApi {
       }
       /* A header of the caller replaces the one of the authenticator (D21). */
       if (headerParams != null) {
-        for (Map.Entry<String, String> callHeader : headerParams.entrySet()) {
+        for (Map.Entry<String, String> callHeader :
+            new java.util.TreeMap<>(headerParams).entrySet()) {
           headers.keySet().removeIf(name -> name.equalsIgnoreCase(callHeader.getKey()));
           headers.put(callHeader.getKey(), callHeader.getValue());
         }
@@ -1815,10 +1818,10 @@ public abstract class BaseApi {
           if (!isTextResponseContentType(responseContentType)) {
             rawBytes = java.util.Base64.getDecoder().decode(response.body());
           } else if (returnType == byte[].class
-              && headerSelector.isJsonMime(responseContentType)
+              && (responseContentType.isBlank() || headerSelector.isJsonMime(responseContentType))
               && response.body().trim().startsWith("\"")) {
-            /* A top-level `format: byte` value carried as application/json
-             * arrives as a JSON string literal (e.g. "dGVzdA==", quotes
+            /* A top-level `format: byte` value carried as application/json,
+             * or without a content type, arrives as a JSON string literal (e.g. "dGVzdA==", quotes
              * included). The transport leaves JSON bodies as a decoded
              * string, so we must JSON-parse the literal first and then
              * base64-decode the inner string to recover the raw bytes —
@@ -1864,7 +1867,7 @@ public abstract class BaseApi {
           }
           /* A String return type is the body unchanged for a text content type.
            * Under a binary content type the transport's base64 carrier text never
-           * reaches the caller (misc081): the decoded bytes are the string. */
+           * reaches the caller: the decoded bytes are the string. */
           String textBody =
               isTextResponseContentType(responseContentType)
                   ? response.body()
@@ -1878,7 +1881,7 @@ public abstract class BaseApi {
         }
       }
     } catch (SerializationException decodeFailure) {
-      /* errors205: a body that does not decode raises the SerializationException
+      /* A body that does not decode raises the SerializationException
        * of the decode, now carrying the response that held it, so a caller can see
        * the status, the headers, the raw body and the request that drew it. */
       throw new SerializationException(

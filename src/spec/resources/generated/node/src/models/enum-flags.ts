@@ -92,6 +92,9 @@ export class EnumFlags {
         throw missingField(this.flag, "flag", "flag is required");
       }
     }
+    if (this.flag === null) {
+      throw missingField(this.flag, "flag", "flag is required");
+    }
     if (this.name != null && typeof this.name !== "string") {
       throw invalidField(
         ["name"],

@@ -31,7 +31,6 @@ use petstore::SerializationException;
 use petstore::{OAuth2AuthorizationCodeException, OAuth2ServerException, OAuth2TokenException};
 
 #[test]
-/* bhv: errors004 */
 fn exposes_status_code_message_body_headers_error_body() {
     let mut headers = HashMap::new();
     headers.insert("content-type".to_string(), "application/json".to_string());
@@ -61,7 +60,6 @@ fn exposes_status_code_message_body_headers_error_body() {
 }
 
 #[test]
-/* bhv: errors021 */
 fn an_error_with_no_headers_and_no_body_marks_a_transport_failure_with_no_response() {
     // apierror-responsebody-headers-nullable-split: None is distinct from an
     // empty header map / empty body so a pre-response transport failure can
@@ -73,7 +71,6 @@ fn an_error_with_no_headers_and_no_body_marks_a_transport_failure_with_no_respon
 }
 
 #[test]
-/* bhv: errors019 */
 fn an_api_error_carries_its_status_in_its_string_form() {
     let err = ApiException::new(500, "boom".to_string(), None, None);
 
@@ -84,7 +81,6 @@ fn an_api_error_carries_its_status_in_its_string_form() {
 /// The text is the message followed by one labelled line for each piece of
 /// response context that was captured.
 #[test]
-/* bhv: errors024 */
 fn renders_the_message_status_headers_and_body() {
     let mut headers = HashMap::new();
     headers.insert("x-trace".to_string(), "abc".to_string());
@@ -102,7 +98,6 @@ fn renders_the_message_status_headers_and_body() {
 }
 
 #[test]
-/* bhv: errors050 */
 fn response_headers_render_in_the_error_text_as_compact_sorted_json() {
     let mut headers = HashMap::new();
     headers.insert("x-b".to_string(), "2".to_string());
@@ -121,7 +116,6 @@ fn response_headers_render_in_the_error_text_as_compact_sorted_json() {
 }
 
 #[test]
-/* bhv: errors055 */
 fn status_error_constructors_default_the_response_context_to_null() {
     let err = ApiException::new(404, "missing".to_string(), None, None);
 
@@ -130,7 +124,6 @@ fn status_error_constructors_default_the_response_context_to_null() {
 }
 
 #[test]
-/* bhv: errors056 */
 fn a_status_at_or_above_600_yields_the_base_error_and_not_a_server_error() {
     let err =
         ApiException::from_response(600, &petstore::ResponseHeaders::default(), "", None, None);
@@ -143,7 +136,6 @@ fn a_status_at_or_above_600_yields_the_base_error_and_not_a_server_error() {
  * credential-bearing header value; the full body and headers stay on the
  * error's accessors. */
 #[test]
-/* bhv: errors001 */
 fn escapes_control_characters_in_the_rendered_body() {
     let body = format!("{}\r\nforged: line", "a".repeat(1024));
     let err = ApiException::new(500, "boom".to_string(), None, Some(body.clone()));
@@ -175,7 +167,6 @@ fn escapes_control_characters_in_the_rendered_body() {
 }
 
 #[test]
-/* bhv: errors023 */
 fn rendered_form_masks_credential_headers() {
     let mut headers = HashMap::new();
     headers.insert("set-cookie".to_string(), "sid=abc".to_string());
@@ -203,7 +194,6 @@ fn rendered_form_masks_credential_headers() {
 /// An empty header map and an empty body add no lines, a transport failure
 /// (status 0) adds no status line, and an empty message gets the default text.
 #[test]
-/* bhv: errors022 */
 fn omits_empty_headers_and_an_empty_body() {
     let empty = ApiException::new(
         500,
@@ -226,7 +216,6 @@ fn omits_empty_headers_and_an_empty_body() {
 /// An empty message renders the default text, the same as a message that is
 /// not given at all.
 #[test]
-/* bhv: errors064 */
 fn an_empty_error_message_renders_the_default_text_like_a_missing_one() {
     let err = ApiException::new(500, String::new(), None, None);
     assert_eq!(
@@ -236,7 +225,6 @@ fn an_empty_error_message_renders_the_default_text_like_a_missing_one() {
 }
 
 #[test]
-/* bhv: merged184 */
 fn an_errors_message_is_empty_when_no_message_was_given() {
     let err = ApiException::new(500, String::new(), None, None);
     assert!(err.message().is_empty(), "got: {:?}", err.message());
@@ -245,7 +233,6 @@ fn an_errors_message_is_empty_when_no_message_was_given() {
 /// A response body longer than 1 KiB is cut in the error text, which counts the
 /// bytes left out; the full body stays on the error's accessor.
 #[test]
-/* bhv: errors065 */
 fn the_error_text_cuts_a_long_response_body_at_1_kib_and_counts_the_bytes_left_out() {
     let body = "a".repeat(3000);
     let err = ApiException::new(502, "bad gateway".to_string(), None, Some(body.clone()));
@@ -266,7 +253,6 @@ fn the_error_text_cuts_a_long_response_body_at_1_kib_and_counts_the_bytes_left_o
 /// A token endpoint failure renders in one of three forms: the raw body when no
 /// OAuth error code was parsed, the code alone, or the code with its description.
 #[test]
-/* bhv: errors046 */
 fn an_oauth2_server_exception_message_takes_one_of_three_forms_by_which_fields_the_response_carries(
 ) {
     let raw = OAuth2ServerException::new(503, None, None, None, "upstream down".to_string());
@@ -293,7 +279,6 @@ fn an_oauth2_server_exception_message_takes_one_of_three_forms_by_which_fields_t
 
 /// A JSON body that is a scalar rather than an object is still a parsed body.
 #[test]
-/* bhv: errors010 */
 fn an_error_built_from_a_response_keeps_a_scalar_json_body_as_its_error_body() {
     let text = ApiException::new(
         500,
@@ -310,7 +295,6 @@ fn an_error_built_from_a_response_keeps_a_scalar_json_body_as_its_error_body() {
 }
 
 #[test]
-/* bhv: errors013 */
 fn get_typed_error_body_deserializes_the_body_into_the_given_class() {
     let err = ApiException::new(
         400,
@@ -328,7 +312,6 @@ fn get_typed_error_body_deserializes_the_body_into_the_given_class() {
 }
 
 #[test]
-/* bhv: errors015 */
 fn a_problem_json_error_body_deserializes_into_the_requested_type() {
     let err = ApiException::new(500, "oops".to_string(), None, None);
 
@@ -337,7 +320,6 @@ fn a_problem_json_error_body_deserializes_into_the_requested_type() {
 }
 
 #[test]
-/* bhv: errors014 */
 fn get_typed_error_body_ignores_extraneous_fields_not_on_the_model() {
     let err = ApiException::new(
         422,
@@ -355,7 +337,6 @@ fn get_typed_error_body_ignores_extraneous_fields_not_on_the_model() {
 }
 
 #[test]
-/* bhv: errors016 */
 fn the_typed_error_body_is_null_for_an_empty_response_body() {
     let err = ApiException::new(500, "oops".to_string(), None, Some(String::new()));
 
@@ -367,7 +348,6 @@ fn the_typed_error_body_is_null_for_an_empty_response_body() {
 
 /// A status-specific error reports the request method and path it answers, through its wrapper chain.
 #[test]
-/* bhv: errors002 */
 fn every_status_exception_carries_the_request_context() {
     let api = ApiException::new(404, "missing".to_string(), None, None)
         .with_request("GET", "/items/7?token=x");
@@ -399,7 +379,6 @@ fn every_status_exception_carries_the_request_context() {
 
 /// A status-specific error keeps the optional cause it was built with, and reaches it through its source chain.
 #[test]
-/* bhv: errors003 */
 fn every_status_specific_error_accepts_an_optional_cause() {
     let cause: std::sync::Arc<dyn std::error::Error + Send + Sync> =
         std::sync::Arc::new(std::io::Error::other("socket reset"));
@@ -542,7 +521,6 @@ fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_it() {
 
 /// FromResponse puts the method and the path on a Request line of the text, and into the error's fields.
 #[test]
-/* bhv: errors011 */
 fn an_error_built_from_a_response_names_the_request_in_its_message_and_fields() {
     let err = ApiException::from_response(
         409,
@@ -573,7 +551,6 @@ fn nested_array(depth: usize) -> String {
 }
 
 #[test]
-/* bhv: errors073 */
 fn an_error_body_within_the_shared_depth_limit_is_parsed_and_kept_as_structured_data() {
     // serde_json stops at ~128 levels; the shared cap is 1000, as on the
     // success path.
@@ -590,7 +567,6 @@ fn an_error_body_within_the_shared_depth_limit_is_parsed_and_kept_as_structured_
 }
 
 #[test]
-/* bhv: errors009 */
 fn a_deeply_nested_error_body_is_refused() {
     let err = ApiException::new(400, "bad".to_string(), None, Some(nested_array(1001)));
 
@@ -610,7 +586,6 @@ fn a_deeply_nested_error_body_is_refused() {
 /* D15 (F933): a malformed error body is a SerializationException whose message
  * names the parse failure and which keeps the parser error as its source. */
 #[test]
-/* bhv: errors017 */
 fn the_typed_error_body_of_a_malformed_json_body_raises_a_serialization_error() {
     let err = ApiException::new(400, "bad".to_string(), None, Some(r#"{"id":"#.to_string()));
 
@@ -635,7 +610,6 @@ fn the_typed_error_body_of_a_malformed_json_body_raises_a_serialization_error() 
 }
 
 #[test]
-/* bhv: errors008 */
 fn an_error_body_that_starts_with_a_bom_is_parsed() {
     let err = ApiException::new(
         400,
@@ -655,7 +629,6 @@ fn an_error_body_that_starts_with_a_bom_is_parsed() {
 }
 
 #[test]
-/* bhv: errors005 */
 fn from_response_leaves_the_error_body_null_when_the_body_is_not_json() {
     let no_body = ApiException::new(500, "boom".to_string(), None, None);
     assert!(no_body.error_body().is_none());
@@ -697,7 +670,6 @@ fn server_chain(status: u16, message: &str) -> ServerException {
 }
 
 #[test]
-/* bhv: errors052 */
 fn a_typed_client_error_is_caught_by_a_base_api_error_handler_and_chains_to_the_root() {
     let err = client_chain(400, "bad request");
     let branded = assert_is_open_api_error(&err);
@@ -709,10 +681,6 @@ fn a_typed_client_error_is_caught_by_a_base_api_error_handler_and_chains_to_the_
 }
 
 #[test]
-/* bhv: langrust064 */
-/* bhv: langrust065 */
-/* bhv: langrust067 */
-/* bhv: langrust068 */
 fn a_typed_error_is_found_by_its_client_or_server_error_family_check() {
     let typed: Vec<(u16, Box<dyn OpenAPIException>)> = vec![
         (
@@ -753,7 +721,6 @@ fn a_typed_error_is_found_by_its_client_or_server_error_family_check() {
 }
 
 #[test]
-/* bhv: errors047 */
 fn a_typed_internal_server_error_is_an_api_error_a_server_error_and_the_branded_root() {
     let err = InternalServerErrorException::try_from(server_chain(500, "boom"))
         .expect("the status matches");
@@ -769,7 +736,6 @@ fn a_typed_internal_server_error_is_an_api_error_a_server_error_and_the_branded_
 /// `ClientException` or `ServerException` that carries another status is refused and the
 /// wrapped error is handed back unchanged.
 #[test]
-/* bhv: errors053 */
 fn each_named_error_pins_its_own_http_status_code() {
     fn refuses<T: std::fmt::Debug>(
         name: &str,
@@ -837,7 +803,6 @@ fn assert_type_is_open_api_error<T: OpenAPIException>() {}
 /// `OpenAPIException`: `assert_type_is_open_api_error::<OAuth2AuthorizationCodeException>()`
 /// would not compile.
 #[test]
-/* bhv: merged141 */
 fn an_oauth2_authorization_code_error_is_a_plain_error_with_no_source() {
     for err in [
         OAuth2AuthorizationCodeException::CodeNotExchanged,
@@ -850,7 +815,6 @@ fn an_oauth2_authorization_code_error_is_a_plain_error_with_no_source() {
 }
 
 #[test]
-/* bhv: errors020 */
 fn a_network_error_reports_status_zero() {
     let transport = ApiException::new(0, "connection refused".to_string(), None, None);
     let network = NetworkException::try_from(transport).expect("status 0");
@@ -865,7 +829,6 @@ fn a_network_error_reports_status_zero() {
 }
 
 #[test]
-/* bhv: errors045 */
 fn the_oauth2_errors_are_rooted_at_the_branded_base_not_at_api_error() {
     let token = OAuth2TokenException::new("token response missing".to_string());
     let server = OAuth2ServerException::new(
@@ -897,8 +860,6 @@ fn is_a<T: std::error::Error + 'static>(err: &(dyn std::error::Error + 'static))
 type IsExpectedType = fn(&(dyn std::error::Error + 'static)) -> bool;
 
 #[test]
-/* bhv: errors006 */
-/* bhv: langrust078 */
 fn from_response_maps_every_status_to_its_exception() {
     let mut headers = HashMap::new();
     headers.insert("x-request-id".to_string(), "abc".to_string());
@@ -1002,7 +963,6 @@ fn from_response_maps_every_status_to_its_exception() {
 }
 
 #[test]
-/* bhv: misc015 */
 fn a_typed_error_body_that_is_valid_json_but_not_an_object_is_refused_with_a_serialization_error() {
     let err = ApiException::new(400, "bad".to_string(), None, Some("[1,2]".to_string()));
     let failure = err
@@ -1018,7 +978,6 @@ fn a_typed_error_body_that_is_valid_json_but_not_an_object_is_refused_with_a_ser
 }
 
 #[test]
-/* bhv: misc016 */
 fn a_rendered_error_body_shows_a_fixed_number_of_characters_and_states_how_many_were_omitted() {
     let body = "z".repeat(2048);
     let err = ApiException::new(502, "bad gateway".to_string(), None, Some(body.clone()));
@@ -1037,7 +996,6 @@ fn a_rendered_error_body_shows_a_fixed_number_of_characters_and_states_how_many_
 }
 
 #[test]
-/* bhv: misc019 */
 fn a_request_target_shown_in_an_error_is_reduced_to_its_path_without_query_or_fragment() {
     let err = ApiException::from_response(
         404,
@@ -1071,7 +1029,6 @@ fn a_request_target_shown_in_an_error_is_reduced_to_its_path_without_query_or_fr
 }
 
 #[test]
-/* bhv: misc020 */
 fn the_rendered_error_text_shows_the_request_line_only_when_the_method_and_path_are_known() {
     let method_only = ApiException::from_response(
         404,
@@ -1102,8 +1059,6 @@ fn the_rendered_error_text_shows_the_request_line_only_when_the_method_and_path_
 }
 
 #[test]
-/* bhv: misc022 */
-/* bhv: langrust063 */
 fn a_server_error_is_an_sdk_root_error_whose_cause_is_the_api_error_it_wraps() {
     assert_type_is_open_api_error::<InternalServerErrorException>();
     let server_error =
@@ -1130,7 +1085,6 @@ fn a_server_error_is_an_sdk_root_error_whose_cause_is_the_api_error_it_wraps() {
 }
 
 #[test]
-/* bhv: misc023 */
 fn a_5xx_status_with_no_specific_class_is_a_generic_server_error_and_any_other_status_is_a_generic_error(
 ) {
     let server =
@@ -1149,7 +1103,6 @@ fn a_5xx_status_with_no_specific_class_is_a_generic_server_error_and_any_other_s
 }
 
 #[test]
-/* bhv: misc024 */
 fn a_transport_failure_keeps_the_underlying_transport_error_reachable_as_its_cause() {
     let cause = std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "connection refused");
     let err = ApiException::with_source(
@@ -1169,7 +1122,6 @@ fn a_transport_failure_keeps_the_underlying_transport_error_reachable_as_its_cau
 /* F830: the error names the request it belongs to, without the query string, in
  * the message and on the accessors of the root and of every status wrapper. */
 #[test]
-/* bhv: errors007 */
 fn from_response_records_the_request_method_and_path_without_the_query_string() {
     let headers = petstore::ResponseHeaders::default();
     for status in [400u16, 401, 403, 404, 409, 418, 422, 429, 500, 503, 302] {
@@ -1205,7 +1157,6 @@ fn from_response_records_the_request_method_and_path_without_the_query_string() 
 }
 
 #[test]
-/* bhv: errors012 */
 fn an_error_built_from_a_response_with_no_request_keeps_the_plain_message() {
     let err =
         ApiException::from_response(404, &petstore::ResponseHeaders::default(), "", None, None);
@@ -1222,7 +1173,6 @@ fn an_error_built_from_a_response_with_no_request_keeps_the_plain_message() {
 }
 
 #[test]
-/* bhv: errors026 */
 fn the_request_method_and_path_appear_on_their_own_line_and_never_carry_the_query_string() {
     let mut headers = HashMap::new();
     headers.insert("x-trace".to_string(), "abc".to_string());
@@ -1243,7 +1193,6 @@ fn the_request_method_and_path_appear_on_their_own_line_and_never_carry_the_quer
 /// code, headers and body), the same string `ApiException` and `ApiErrorKind` print,
 /// so logging any of them keeps the response body.
 #[test]
-/* bhv: merged223 */
 fn status_error_wrappers_display_the_wrapped_api_error() {
     let mut headers = HashMap::new();
     headers.insert("x-trace".to_string(), "abc".to_string());
@@ -1277,32 +1226,11 @@ fn status_error_wrappers_display_the_wrapped_api_error() {
     }
 }
 
-/// The SKILLS.md error-handling example catches NotFound, Client and Server
-/// and then falls back to any other error, the same arms as the other SDKs.
+/// The SKILLS.md error-handling example has the five arms of the other SDKs, in their order:
+/// NotFound, client, server, any other API error, then the root error, which has no status.
 #[test]
-/* bhv: langrust076 */
-/* bhv: merged269 */
-fn the_error_handling_example_ends_with_the_base_error_arm() {
+fn the_error_handling_example_has_five_arms_and_ends_with_the_root_error() {
     let skills = include_str!("../SKILLS.md");
-    for arm in [
-        "Err(Error::NotFound(e)) =>",
-        "Some(400..=499) => println!(\"Client error: {e}\"),",
-        "Some(500..=599) => println!(\"Server error: {e}\"),",
-        "_ => println!(\"Error: {e}\"),",
-    ] {
-        assert!(
-            skills.contains(arm),
-            "SKILLS.md error example must contain `{arm}`"
-        );
-    }
-    assert!(
-        !skills.contains("Err(Error::NetworkTimeout("),
-        "SKILLS.md error example must not add an arm the other SDKs lack"
-    );
-    assert!(
-        !skills.contains("successors("),
-        "the operation error is matched by variant, so SKILLS.md needs no source-chain walk"
-    );
     let section = &skills[skills
         .find("## Error Handling")
         .expect("SKILLS.md has an error section")..];
@@ -1314,18 +1242,44 @@ fn the_error_handling_example_ends_with_the_base_error_arm() {
         .split_once("```")
         .expect("the example fence is closed")
         .0;
+
+    let labels = [
+        "Not found: ",
+        "Client error ",
+        "Server error: ",
+        "API error",
+        "SDK error: ",
+    ];
+    let mut places = Vec::new();
+    for label in labels {
+        assert_eq!(
+            1,
+            example.matches(label).count(),
+            "the label `{label}` occurs once in: {example}"
+        );
+        places.push(example.find(label));
+    }
+    assert!(places.is_sorted(), "the arms are in order in: {example}");
     let last_arm = example
         .lines()
-        .rfind(|line| line.trim_start().starts_with("Err("))
-        .expect("the example has an error arm");
-    assert!(
-        last_arm.trim_start().starts_with("Err(e) => match"),
-        "the last arm is the base error arm, got: {last_arm}"
+        .rfind(|line| line.contains("=>") && line.contains("println!"));
+    assert_eq!(
+        Some("None => println!(\"SDK error: {e}\"),"),
+        last_arm.map(str::trim)
     );
+    for name in [
+        "SerializationException",
+        "OAuth2ServerException",
+        "OAuth2TokenException",
+    ] {
+        assert!(
+            !example.contains(name),
+            "the example has no arm for {name}: {example}"
+        );
+    }
 }
 
 #[test]
-/* bhv: merged271 */
 fn the_error_handling_example_leaves_no_undefined_variable() {
     let skills = include_str!("../SKILLS.md");
     let section = &skills[skills
@@ -1355,7 +1309,6 @@ fn the_error_handling_example_leaves_no_undefined_variable() {
 }
 
 #[test]
-/* bhv: merged272 */
 fn the_error_handling_example_parses_as_written() {
     let skills = include_str!("../SKILLS.md");
     let section = &skills[skills
@@ -1399,7 +1352,6 @@ fn the_error_handling_example_parses_as_written() {
 /* F1084: the SKILLS.md error section documents the whole tree, not only the
  * ApiException branch. */
 #[test]
-/* bhv: skills001 */
 fn the_skills_guide_names_the_root_error_and_the_error_types_that_are_siblings_of_the_api_error() {
     let skills = include_str!("../SKILLS.md");
     for name in [
@@ -1463,7 +1415,6 @@ fn a_response_status_raises_the_exception_class_declared_for_that_status() {
 }
 
 #[test]
-/* bhv: langrust079 */
 fn a_serialization_error_is_not_an_api_error() {
     let err = Error::from(SerializationException::new("failed".to_string(), None));
 
@@ -1475,7 +1426,6 @@ fn a_serialization_error_is_not_an_api_error() {
 /// Every error type is declared in the errors module, and the crate root
 /// re-exports the same type under its name.
 #[test]
-/* bhv: errors044 */
 fn every_error_lives_in_the_errors_package_and_the_package_root_exports_it() {
     use petstore::errors;
     use std::any::TypeId;
@@ -1525,7 +1475,6 @@ fn every_error_lives_in_the_errors_package_and_the_package_root_exports_it() {
 /* The SKILLS.md Configuration section documents the retries: the setting, the
  * Retry-After header and the disabling value. */
 #[test]
-/* bhv: skills002 */
 fn the_skills_guide_documents_the_retries_in_its_configuration_section() {
     let skills = include_str!("../SKILLS.md");
     let configuration = skills
@@ -1553,8 +1502,6 @@ fn the_skills_guide_documents_the_retries_in_its_configuration_section() {
 }
 
 #[test]
-/* bhv: errors074 */
-/* bhv: langrust075 */
 fn an_error_with_no_http_response_renders_its_text_as_the_message_alone() {
     let err = ApiException::new(0, "connection refused".to_string(), None, None);
     let shown = err.to_string();
@@ -1575,8 +1522,6 @@ fn an_error_with_no_http_response_renders_its_text_as_the_message_alone() {
 }
 
 #[test]
-/* bhv: errors076 */
-/* bhv: langrust094 */
 fn an_error_the_sdk_did_not_raise_is_not_classified_as_one_of_its_own_even_when_wrapped() {
     let wrapped = Error::from(
         Box::new(std::io::Error::other("boom")) as Box<dyn std::error::Error + Send + Sync>
@@ -1645,7 +1590,6 @@ fn an_error_the_sdk_did_not_raise_is_not_classified_as_one_of_its_own_even_when_
 }
 
 #[test]
-/* bhv: errors079 */
 fn attaching_request_details_keeps_the_first_complete_request_and_ignores_later_ones() {
     let first = ApiException::new(500, "boom".to_string(), None, None)
         .with_request("GET", "/first")
@@ -1660,9 +1604,6 @@ fn attaching_request_details_keeps_the_first_complete_request_and_ignores_later_
 }
 
 #[test]
-/* bhv: errors080 */
-/* bhv: langrust062 */
-/* bhv: langrust080 */
 fn a_typed_http_error_is_caught_by_a_handler_for_the_sdk_root_error_and_keeps_its_status_code() {
     let err = Error::from(NotFoundException::try_from(client_chain(404, "gone")).expect("404"));
     let _: &dyn OpenAPIException = &err;
@@ -1684,7 +1625,6 @@ fn a_typed_http_error_is_caught_by_a_handler_for_the_sdk_root_error_and_keeps_it
 /// A typed view of an error body that starts with a byte order mark decodes the same as the same
 /// body without it.
 #[test]
-/* bhv: errors072 */
 fn a_typed_view_of_an_error_body_with_a_byte_order_mark_decodes_the_same_as_without_it() {
     let json = r#"{"code":7,"message":"nope"}"#;
     let with_bom = ApiException::new(
@@ -1713,7 +1653,6 @@ fn a_typed_view_of_an_error_body_with_a_byte_order_mark_decodes_the_same_as_with
 /// A rendered error body cut at its size limit never splits a multi-byte character: the cut moves
 /// back to the last whole character.
 #[test]
-/* bhv: errors075 */
 fn a_rendered_error_body_cut_at_its_size_limit_never_splits_a_multi_byte_character() {
     /* The two-byte character starts at byte 1023, so the 1 KiB cut at byte 1024 falls inside it. */
     let body = format!("{}\u{e9}b", "a".repeat(1023));
@@ -1728,7 +1667,6 @@ fn a_rendered_error_body_cut_at_its_size_limit_never_splits_a_multi_byte_charact
 }
 
 #[test]
-/* bhv: errors201 */
 fn an_error_is_retryable_exactly_for_the_statuses_the_client_retries() {
     for status in [408u16, 409, 429, 500, 502, 503, 504, 599] {
         let err = Error::from(ApiException::from_response(
@@ -1759,7 +1697,6 @@ fn an_error_is_retryable_exactly_for_the_statuses_the_client_retries() {
 }
 
 #[test]
-/* bhv: errors202 */
 fn an_error_exposes_the_x_request_id_response_header_as_its_request_id() {
     let with_header = |name: &str| {
         let mut headers = HashMap::new();
@@ -1838,7 +1775,6 @@ fn labelled_factory(
 }
 
 #[test]
-/* bhv: errors203 */
 fn the_error_factory_of_an_operation_is_chosen_by_exact_status_then_range_then_default() {
     let factories: [(&str, ErrorFactory); 3] = [
         ("404", labelled_factory("exact")),
@@ -1884,7 +1820,6 @@ fn the_error_factory_of_an_operation_is_chosen_by_exact_status_then_range_then_d
     assert!(unmatched.is::<NotFoundException>());
 }
 #[test]
-/* bhv: errors085 */
 fn a_control_character_in_an_error_body_appears_escaped_in_the_rendered_message() {
     let err = ApiException::new(500, "boom".to_string(), None, Some("a\r\nb".to_string()));
     assert_eq!(
@@ -1894,7 +1829,6 @@ fn a_control_character_in_an_error_body_appears_escaped_in_the_rendered_message(
 }
 
 #[test]
-/* bhv: errors087 */
 fn authorization_cookie_and_challenge_headers_are_masked_in_the_rendered_message() {
     let mut headers = HashMap::new();
     headers.insert("authorization".to_string(), "Bearer abc".to_string());
@@ -1918,7 +1852,6 @@ fn authorization_cookie_and_challenge_headers_are_masked_in_the_rendered_message
 }
 
 #[test]
-/* bhv: errors088 */
 fn the_rendered_message_omits_the_status_header_and_body_sections_that_are_absent_or_empty() {
     let empty = ApiException::new(
         500,
@@ -1936,7 +1869,6 @@ fn the_rendered_message_omits_the_status_header_and_body_sections_that_are_absen
 }
 
 #[test]
-/* bhv: errors089 */
 fn an_error_with_no_message_whether_null_or_empty_renders_a_default_message_text() {
     let err = ApiException::new(500, String::new(), None, None);
     assert_eq!(
@@ -1946,7 +1878,6 @@ fn an_error_with_no_message_whether_null_or_empty_renders_a_default_message_text
 }
 
 #[test]
-/* bhv: errors090 */
 fn an_error_with_no_response_data_keeps_its_body_and_headers_as_null_rather_than_empty_values() {
     let err = ApiException::new(0, "no response".to_string(), None, None);
     assert!(
@@ -1960,7 +1891,6 @@ fn an_error_with_no_response_data_keeps_its_body_and_headers_as_null_rather_than
 }
 
 #[test]
-/* bhv: errors091 */
 fn the_rendered_error_message_includes_the_method_and_path_with_path_parameters_substituted() {
     let err = ApiException::from_response(
         0,
@@ -1973,7 +1903,6 @@ fn the_rendered_error_message_includes_the_method_and_path_with_path_parameters_
 }
 
 #[test]
-/* bhv: errors093 */
 fn an_error_built_from_a_response_exposes_the_decoded_error_body_alongside_the_raw_body() {
     let raw = "\u{feff}{\"a\":1}";
     let err = ApiException::new(400, "bad".to_string(), None, Some(raw.to_string()));
@@ -1989,8 +1918,6 @@ fn an_error_built_from_a_response_exposes_the_decoded_error_body_alongside_the_r
 }
 
 #[test]
-/* bhv: errors094 */
-/* bhv: langrust069 */
 fn every_sdk_error_including_serialization_network_and_oauth_errors_is_the_root_error() {
     let api = ApiException::new(500, "boom".to_string(), None, None);
     assert_is_open_api_error(&api);
@@ -2033,15 +1960,12 @@ fn every_sdk_error_including_serialization_network_and_oauth_errors_is_the_root_
 }
 
 #[test]
-/* bhv: errors095 */
 fn a_typed_error_for_a_4xx_or_5xx_status_is_found_by_its_status_class_family_check() {
     let not_found = NotFoundException::try_from(client_chain(404, "gone")).expect("a 404");
     assert_eq!(404, not_found.client_error().api_error().status_code());
 }
 
 #[test]
-/* bhv: errors096 */
-/* bhv: langrust077 */
 fn a_status_outside_a_class_range_is_not_classified_into_that_class() {
     for status in [399u16, 600u16] {
         assert!(
@@ -2078,7 +2002,6 @@ fn a_status_outside_a_class_range_is_not_classified_into_that_class() {
 }
 
 #[test]
-/* bhv: errors098 */
 fn a_ca_certificate_path_that_does_not_exist_fails_construction_naming_the_certificate() {
     let missing = "/definitely/not/here/ca.pem";
     let err = petstore::TransportOptions::builder()
@@ -2118,7 +2041,6 @@ fn message_of_response(status: u16, body: &str) -> String {
 }
 
 #[test]
-/* bhv: errors209 */
 fn the_message_of_an_api_error_is_the_words_of_the_server_read_in_one_fixed_order() {
     for (body, expected) in [
         ("{\"message\":\"first\",\"error_description\":\"second\",\"error\":\"third\",\"detail\":\"fourth\",\"title\":\"fifth\"}", "first"),
@@ -2137,7 +2059,6 @@ fn the_message_of_an_api_error_is_the_words_of_the_server_read_in_one_fixed_orde
 }
 
 #[test]
-/* bhv: errors210 */
 fn a_short_line_of_plain_text_is_the_message_of_its_error_and_markup_is_not() {
     for (body, expected) in [
         ("gone\n", "gone"),
@@ -2156,7 +2077,6 @@ fn a_short_line_of_plain_text_is_the_message_of_its_error_and_markup_is_not() {
 }
 
 #[test]
-/* bhv: errors211 */
 fn a_message_taken_from_a_response_is_one_line_and_is_cut_at_a_fixed_size() {
     let message_of =
         |words: &str| message_of_response(400, &["{\"message\":\"", words, "\"}"].concat());
@@ -2174,7 +2094,6 @@ fn a_message_taken_from_a_response_is_one_line_and_is_cut_at_a_fixed_size() {
 }
 
 #[test]
-/* bhv: errors212 */
 fn the_member_a_declared_error_schema_marks_as_its_message_is_read_first() {
     for title in ["\"other\"", "7"] {
         let body = ["{\"title\":", title, ",\"reason\":\"marked words\"}"].concat();
@@ -2195,7 +2114,6 @@ fn the_member_a_declared_error_schema_marks_as_its_message_is_read_first() {
 }
 
 #[test]
-/* bhv: errors204 */
 fn a_body_that_does_not_match_its_declared_error_schema_keeps_the_raw_body_and_a_cause() {
     use petstore::errors::UnexpectedFailureException;
 
@@ -2232,7 +2150,6 @@ fn a_body_that_does_not_match_its_declared_error_schema_keeps_the_raw_body_and_a
 }
 
 #[test]
-/* bhv: merged053 */
 fn a_declared_error_schema_exception_holds_no_typed_body_until_a_body_is_decoded() {
     use petstore::errors::UnexpectedFailureException;
     use petstore::models::UnexpectedFailure;
@@ -2264,14 +2181,12 @@ fn a_declared_error_schema_exception_holds_no_typed_body_until_a_body_is_decoded
     );
 }
 #[test]
-/* bhv: misc280 */
 fn when_a_rendered_message_truncates_a_response_body_it_states_how_many_bytes_were_left_out() {
     let err = ApiException::new(502, "bad gateway".to_string(), None, Some("a".repeat(3000)));
     assert!(err.to_string().contains("1976 more bytes"), "{}", err);
 }
 
 #[test]
-/* bhv: misc281 */
 fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_that_response() {
     let headers = HashMap::from([("retry-after".to_string(), "5".to_string())]);
     let err = ApiException::from_response(
@@ -2293,7 +2208,6 @@ fn headers_from_a_received_response_are_copied_onto_the_error_raised_for_that_re
 }
 
 #[test]
-/* bhv: misc283 */
 fn the_packages_root_module_re_exports_every_error_type_in_the_error_tree() {
     fn exported<T: OpenAPIException>() {}
     exported::<petstore::ApiException>();
@@ -2329,7 +2243,6 @@ fn the_packages_root_module_re_exports_every_error_type_in_the_error_tree() {
 }
 
 #[test]
-/* bhv: merged009 */
 fn a_boolean_error_body_is_kept_and_a_null_one_is_absent() {
     let kept = petstore::ApiException::new(400, "bad".to_string(), None, Some("false".to_string()));
     let parsed: Option<bool> = kept.typed_error_body().expect("false is a valid body");
@@ -2342,7 +2255,6 @@ fn a_boolean_error_body_is_kept_and_a_null_one_is_absent() {
 }
 
 #[test]
-/* bhv: merged286 */
 fn the_skills_error_handling_example_calls_an_operation_with_real_arguments() {
     let skills = include_str!("../SKILLS.md");
     let call = skills

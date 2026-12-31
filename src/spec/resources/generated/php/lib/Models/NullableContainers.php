@@ -31,6 +31,16 @@ class NullableContainers implements \Ds\Hashable, \Stringable
         'labels',
     ];
 
+    /**
+     * The required properties whose default the constructor builds: an absent key takes the default, and
+     * the serializer refuses an explicit null.
+     *
+     * @var list<string>
+     */
+    protected const array REQUIRED_DEFAULT_PROPERTIES = [
+        'counters',
+    ];
+
     /** @var \Ds\Map<string, string>|null */
     #[SerializedName('labels')]
     public readonly ?\Ds\Map $labels;

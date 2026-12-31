@@ -45,8 +45,9 @@ void main() {
             r'^class (\w+)\s+extends (\w+)',
             multiLine: true,
           ).firstMatch(source);
-          if (declared == null || declared.group(2) == 'BaseAuthenticator')
+          if (declared == null || declared.group(2) == 'BaseAuthenticator') {
             continue;
+          }
           schemes.add(declared.group(1)!);
           expect(bases, contains(declared.group(2)), reason: declared.group(1));
           expect(
@@ -91,23 +92,18 @@ void main() {
     String manifest() =>
         io.File('${Directory.current.path}/pubspec.yaml').readAsStringSync();
 
-    test(
-      'the manifest declares the language version floor it requires',
-      tags: ['merged291'],
-      () {
-        expect(
-          RegExp(
-            r"^\s+sdk: '>=\d+\.\d+\.\d+",
-            multiLine: true,
-          ).hasMatch(manifest()),
-          isTrue,
-        );
-      },
-    );
+    test('the manifest declares the language version floor it requires', () {
+      expect(
+        RegExp(
+          r"^\s+sdk: '>=\d+\.\d+\.\d+",
+          multiLine: true,
+        ).hasMatch(manifest()),
+        isTrue,
+      );
+    });
 
     test(
       'the generated usage notes import only from the published package',
-      tags: ['merged285'],
       () {
         final imports = RegExp(
           r"import '([^']+)';",
@@ -124,44 +120,58 @@ void main() {
       },
     );
 
-    test(
-      'the skills guide names the authenticator seam of the language',
-      tags: ['merged330'],
-      () {
-        expect(skillsGuide(), contains('Authenticator'));
-      },
-    );
-
-    test('the error handling example ends with the base error arm', () {
-      final guide = skillsGuide();
-      final arms = [
-        'on NotFoundException catch (e)',
-        'on ClientException catch (e)',
-        'on ServerException catch (e)',
-        'on ApiException catch (e)',
-        'on OpenAPIException catch (e)',
-      ];
-      var previous = -1;
-      for (final arm in arms) {
-        final at = guide.indexOf(arm);
-        expect(
-          at,
-          greaterThan(previous),
-          reason: 'SKILLS.md error example must contain `$arm` in order',
-        );
-        previous = at;
-      }
-      expect(
-        guide,
-        isNot(contains('on NetworkTimeoutException catch')),
-        reason:
-            'SKILLS.md error example must not add an arm the other SDKs lack',
-      );
+    test('the skills guide names the authenticator seam of the language', () {
+      expect(skillsGuide(), contains('Authenticator'));
     });
 
     test(
+      'the error handling example has five arms and ends with the root error',
+      () {
+        final guide = skillsGuide();
+        final section = guide.substring(guide.indexOf('## Error Handling'));
+        final open = section.indexOf('```dart');
+        final fence = section.substring(
+          open,
+          section.indexOf('\n```', open + 1),
+        );
+        final arms = [
+          ('on NotFoundException catch (e)', 'Not found: '),
+          ('on ClientException catch (e)', 'Client error '),
+          ('on ServerException catch (e)', 'Server error: '),
+          ('on ApiException catch (e)', 'API error'),
+          ('on OpenAPIException catch (e)', 'SDK error: '),
+        ];
+        var previous = -1;
+        for (final (arm, label) in arms) {
+          expect(arm.allMatches(fence), hasLength(1), reason: arm);
+          expect(label.allMatches(fence), hasLength(1), reason: label);
+          final at = fence.indexOf(arm);
+          expect(
+            at,
+            greaterThan(previous),
+            reason: '`$arm` must follow the arm before it',
+          );
+          previous = fence.indexOf(label);
+          expect(
+            previous,
+            greaterThan(at),
+            reason: '`$arm` must print `$label`',
+          );
+        }
+        expect(' catch ('.allMatches(fence), hasLength(arms.length));
+        for (final other in [
+          'SerializationException',
+          'OAuth2ServerException',
+          'OAuth2TokenException',
+          'NetworkTimeoutException',
+        ]) {
+          expect(fence, isNot(contains(other)));
+        }
+      },
+    );
+
+    test(
       'the skills guide types multipart file parameters as the body source',
-      tags: ['merged331'],
       () {
         expect(skillsGuide(), contains('BodySource'));
       },
@@ -169,7 +179,6 @@ void main() {
 
     test(
       'the error handling example defines a function taking the client and the operation.',
-      tags: ['merged268'],
       () {
         final skills = skillsGuide();
         expect(skills, contains('createAdoptionOrReport(Client client'));
@@ -177,24 +186,7 @@ void main() {
     );
 
     test(
-      'the error handling example ends with the base error arm.',
-      tags: ['merged269'],
-      () {
-        final skills = skillsGuide();
-        final apiArm = skills.indexOf('} on ApiException catch (e) {');
-        final baseArm = skills.indexOf(r'} on OpenAPIException catch (e) {');
-        expect(apiArm, greaterThanOrEqualTo(0));
-        expect(baseArm, greaterThan(apiArm));
-        expect(
-          skills.indexOf(r"print('SDK error: $e');", baseArm),
-          greaterThan(baseArm),
-        );
-      },
-    );
-
-    test(
       'the error handling example in the skills guide passes real arguments',
-      tags: ['merged270'],
       () {
         final skills = skillsGuide();
         expect(
@@ -204,39 +196,30 @@ void main() {
       },
     );
 
-    test(
-      'the error handling example leaves no undefined variable.',
-      tags: ['merged271'],
-      () {
-        final skills = skillsGuide();
-        final start = skills.indexOf('createAdoptionOrReport(Client client');
-        expect(start, greaterThanOrEqualTo(0));
-        final body = skills.substring(start, skills.indexOf('\n}', start));
-        final names = RegExp(
-          r'\$\{?(\w+)',
-        ).allMatches(body).map((m) => m.group(1));
-        expect(names, isNotEmpty);
-        expect(names.every((name) => name == 'e'), isTrue);
-      },
-    );
+    test('the error handling example leaves no undefined variable.', () {
+      final skills = skillsGuide();
+      final start = skills.indexOf('createAdoptionOrReport(Client client');
+      expect(start, greaterThanOrEqualTo(0));
+      final body = skills.substring(start, skills.indexOf('\n}', start));
+      final names = RegExp(
+        r'\$\{?(\w+)',
+      ).allMatches(body).map((m) => m.group(1));
+      expect(names, isNotEmpty);
+      expect(names.every((name) => name == 'e'), isTrue);
+    });
 
-    test(
-      'the error handling example parses as written',
-      tags: ['merged272'],
-      () {
-        final skills = skillsGuide();
-        final start = skills.indexOf('createAdoptionOrReport(Client client');
-        expect(start, greaterThanOrEqualTo(0));
-        final body = skills.substring(start, skills.indexOf('\n}', start) + 2);
-        int count(String ch) => ch.allMatches(body).length;
-        expect(count('{'), equals(count('}')));
-        expect(count('('), equals(count(')')));
-      },
-    );
+    test('the error handling example parses as written', () {
+      final skills = skillsGuide();
+      final start = skills.indexOf('createAdoptionOrReport(Client client');
+      expect(start, greaterThanOrEqualTo(0));
+      final body = skills.substring(start, skills.indexOf('\n}', start) + 2);
+      int count(String ch) => ch.allMatches(body).length;
+      expect(count('{'), equals(count('}')));
+      expect(count('('), equals(count(')')));
+    });
 
     test(
       'the generated usage notes show error handling with real arguments',
-      tags: ['merged286'],
       () {
         final skills = skillsGuide();
         expect(skills, contains('on NotFoundException catch (e) {'));
@@ -245,7 +228,7 @@ void main() {
     );
   });
   group('pubspec manifest', () {
-    test('declares a non empty description', tags: ['models002'], () {
+    test('declares a non empty description', () {
       // manifest-description-missing: the published pubspec must carry a
       // description (wired from the spec's appDescription, with a generated
       // fallback) so pub.dev does not show an empty description.
@@ -274,7 +257,6 @@ void main() {
 
     test(
       'the description is written as a quoted scalar in the package metadata',
-      tags: ['langdart045'],
       () {
         final contents = io.File(
           '${Directory.current.path}/pubspec.yaml',
@@ -440,7 +422,6 @@ void main() {
   group('package links', () {
     test(
       'the project link is declared in the package metadata and the readme',
-      tags: ['merged298'],
       () {
         final root = Directory.current.path;
         final pubspec = io.File('$root/pubspec.yaml').readAsStringSync();
@@ -459,7 +440,6 @@ void main() {
     );
     test(
       'the project and issue tracker links are declared in the package metadata and the readme',
-      tags: ['langdart048'],
       () {
         final root = Directory.current.path;
         expect(
@@ -478,7 +458,6 @@ void main() {
     );
     test(
       'the documentation link is declared in the package metadata and the readme',
-      tags: ['langdart049'],
       () {
         final root = Directory.current.path;
         expect(
@@ -491,66 +470,61 @@ void main() {
         );
       },
     );
-    test('the readme names the authors', tags: ['merged312'], () {
+    test('the readme names the authors', () {
       expect(
         io.File('${Directory.current.path}/README.md').readAsStringSync(),
         contains('Authors: Acme Platform Team'),
       );
     });
-    test(
-      'the README names the environment variable of every credential',
-      tags: ['readme001'],
-      () {
-        final readme = io.File(
-          '${Directory.current.path}/README.md',
-        ).readAsStringSync();
-        for (final name in [
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET',
-          'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI',
-        ]) {
-          expect(readme, contains('`$name`'));
-        }
-      },
-    );
+    test('the README names the environment variable of every credential', () {
+      final readme = io.File(
+        '${Directory.current.path}/README.md',
+      ).readAsStringSync();
+      for (final name in [
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET',
+        'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI',
+      ]) {
+        expect(readme, contains('`$name`'));
+      }
+    });
 
     test(
       'the README carries an API information section with the spec metadata',
-      tags: ['metadata001'],
       () {
         final readme = io.File(
           '${Directory.current.path}/README.md',
@@ -561,38 +535,33 @@ void main() {
         }
       },
     );
-    test(
-      'the readme documents the behaviours that most surprise callers',
-      tags: ['merged306'],
-      () {
-        final readme = io.File(
-          '${Directory.current.path}/README.md',
-        ).readAsStringSync();
-        for (final heading in [
-          '### Per-call options',
-          '### Errors',
-          '### Credentials',
-          '### Models',
-          '### Operations with several success responses',
-          '### Response compression',
-          '### Logging',
-          '### Versioning',
-          '### Optional and nullable',
-          '### Unknown enum values and discriminators',
-          '### Response headers',
-          '### Streaming',
-          '### Configuration and transport options',
-        ]) {
-          expect(readme, contains(heading));
-        }
-      },
-    );
+    test('the readme documents the behaviours that most surprise callers', () {
+      final readme = io.File(
+        '${Directory.current.path}/README.md',
+      ).readAsStringSync();
+      for (final heading in [
+        '### Per-call options',
+        '### Errors',
+        '### Credentials',
+        '### Models',
+        '### Operations with several success responses',
+        '### Response compression',
+        '### Logging',
+        '### Versioning',
+        '### Optional and nullable',
+        '### Unknown enum values and discriminators',
+        '### Response headers',
+        '### Streaming',
+        '### Configuration and transport options',
+      ]) {
+        expect(readme, contains(heading));
+      }
+    });
   });
 
   group('dev dependencies', () {
     test(
       'every development dependency the generated tests use is declared in the project manifest',
-      tags: ['merged237'],
       () {
         /* .openapi-generator/DEV-DEPENDENCIES is generator-owned and pubspec.yaml
        * is not, so a client that keep-lists its own manifest can drift from it
@@ -640,7 +609,6 @@ void main() {
   group('SKILLS.md', () {
     test(
       'the skills guide documents the retries in its configuration section',
-      tags: ['skills002'],
       () {
         final skills = io.File(
           '${Directory.current.path}/SKILLS.md',
@@ -656,20 +624,15 @@ void main() {
       },
     );
 
-    test(
-      'the skills guide copies a model with copyWith',
-      tags: ['merged332'],
-      () {
-        final skills = io.File(
-          '${Directory.current.path}/SKILLS.md',
-        ).readAsStringSync();
-        expect(skills, contains('.copyWith('));
-      },
-    );
+    test('the skills guide copies a model with copyWith', () {
+      final skills = io.File(
+        '${Directory.current.path}/SKILLS.md',
+      ).readAsStringSync();
+      expect(skills, contains('.copyWith('));
+    });
 
     test(
       'the skills configuration has the shared subsections in the shared order',
-      tags: ['merged328'],
       () {
         final skills = io.File(
           '${Directory.current.path}/SKILLS.md',
@@ -701,7 +664,6 @@ void main() {
 
     test(
       'the skills guide names the root error and the error types that are siblings of the API error',
-      tags: ['skills001'],
       () {
         final skills = io.File(
           '${Directory.current.path}/SKILLS.md',
@@ -720,33 +682,28 @@ void main() {
   });
 
   group('README.md', () {
-    test(
-      'the README names the builder setter that rejects a SOCKS proxy',
-      tags: ['options044'],
-      () {
-        final readme = io.File(
-          '${Directory.current.path}/README.md',
-        ).readAsStringSync();
-        expect(
-          readme,
-          contains(
-            '`TransportOptionsBuilder.proxy()` accepts only `http://` '
-            'and `https://` URLs.',
-          ),
-        );
-        expect(readme, isNot(contains('`TransportOptions.proxy()`')));
-        expect(
-          () => TransportOptionsBuilder().proxy('socks5://proxy:1080').build(),
-          throwsArgumentError,
-        );
-      },
-    );
+    test('the README names the builder setter that rejects a SOCKS proxy', () {
+      final readme = io.File(
+        '${Directory.current.path}/README.md',
+      ).readAsStringSync();
+      expect(
+        readme,
+        contains(
+          '`TransportOptionsBuilder.proxy()` accepts only `http://` '
+          'and `https://` URLs.',
+        ),
+      );
+      expect(readme, isNot(contains('`TransportOptions.proxy()`')));
+      expect(
+        () => TransportOptionsBuilder().proxy('socks5://proxy:1080').build(),
+        throwsArgumentError,
+      );
+    });
   });
 
   group('file header', () {
     test(
       'file header prints the info description without backslash escaped quotes',
-      tags: ['models006'],
       () {
         /* F1156: the header comment of every generated source file renders the
        * info description; a quote must not reach it as a backslash-quote. */
@@ -778,41 +735,33 @@ void main() {
   });
 
   group('package barrel', () {
-    test(
-      'generated documentation text carries no escaped characters',
-      tags: ['merged242'],
-      () {
-        final barrel = io.File(
-          '${Directory.current.path}/lib/petstore_client.dart',
-        ).readAsLinesSync();
-        final doc = barrel.where((line) => line.startsWith('///')).toList();
-        expect(doc, isNotEmpty);
-        for (final line in doc) {
-          expect(
-            line.contains(r'\"'),
-            isFalse,
-            reason:
-                'library doc line must not carry a backslash-escaped quote: $line',
-          );
-        }
-      },
-    );
-
-    test(
-      'the internal no auth sentinel is hidden from the public API',
-      tags: ['langdart054'],
-      () {
-        final barrel = io.File(
-          '${Directory.current.path}/lib/petstore_client.dart',
-        ).readAsStringSync();
+    test('generated documentation text carries no escaped characters', () {
+      final barrel = io.File(
+        '${Directory.current.path}/lib/petstore_client.dart',
+      ).readAsLinesSync();
+      final doc = barrel.where((line) => line.startsWith('///')).toList();
+      expect(doc, isNotEmpty);
+      for (final line in doc) {
         expect(
-          barrel,
-          contains(
-            "export 'src/auth/authenticator.dart' hide NoAuthAuthenticator, noAuth;",
-          ),
+          line.contains(r'\"'),
+          isFalse,
+          reason:
+              'library doc line must not carry a backslash-escaped quote: $line',
         );
-      },
-    );
+      }
+    });
+
+    test('the internal no auth sentinel is hidden from the public API', () {
+      final barrel = io.File(
+        '${Directory.current.path}/lib/petstore_client.dart',
+      ).readAsStringSync();
+      expect(
+        barrel,
+        contains(
+          "export 'src/auth/authenticator.dart' hide NoAuthAuthenticator, noAuth;",
+        ),
+      );
+    });
 
     test(
       'the internal helper types are hidden from the public documentation',
@@ -850,11 +799,7 @@ void main() {
       () {
         final root = Directory.current.path;
         expect(Directory('$root/test/spec').existsSync(), isTrue);
-        final runnerConfig = io.File('$root/dart_test.yaml').readAsStringSync();
-        expect(
-          runnerConfig,
-          isNot(matches(RegExp(r'^(paths|filename):', multiLine: true))),
-        );
+        expect(io.File('$root/dart_test.yaml').existsSync(), isFalse);
         final makefile = io.File('$root/Makefile').readAsStringSync();
         expect(
           makefile,
@@ -870,10 +815,7 @@ void main() {
         expect(Directory('$root/test/spec').existsSync(), isTrue);
         // `dart test` runs every file under test/ and `dart analyze` checks it
         // unless a config narrows them.
-        expect(
-          io.File('$root/dart_test.yaml').readAsStringSync(),
-          isNot(matches(RegExp(r'^(paths|filename):', multiLine: true))),
-        );
+        expect(io.File('$root/dart_test.yaml').existsSync(), isFalse);
         expect(
           io.File('$root/analysis_options.yaml').readAsStringSync(),
           isNot(contains('exclude:')),
@@ -886,51 +828,43 @@ void main() {
   });
 
   group('Makefile', () {
-    test(
-      'the Makefile has the target names that every SDK shares',
-      tags: ['metadata040'],
-      () {
-        final makefile = io.File(
-          '${Directory.current.path}/Makefile',
-        ).readAsStringSync();
+    test('the Makefile has the target names that every SDK shares', () {
+      final makefile = io.File(
+        '${Directory.current.path}/Makefile',
+      ).readAsStringSync();
 
-        for (final target in [
-          'install',
-          'build',
-          'test',
-          'lint',
-          'format',
-          'analyze',
-          'docs',
-          'clean',
-        ]) {
-          expect(makefile, contains('\n$target:'));
-        }
-      },
-    );
+      for (final target in [
+        'install',
+        'build',
+        'test',
+        'lint',
+        'format',
+        'analyze',
+        'docs',
+        'clean',
+      ]) {
+        expect(makefile, contains('\n$target:'));
+      }
+    });
   });
 
   group('Metadata model', () {
-    test(
-      'a declared property wins over a colliding additional property',
-      tags: ['models010'],
-      () {
-        final metadata = Metadata(
-          createdAt: DateTime.utc(2024, 1, 15, 10, 30),
-          additionalProperties: const {'createdAt': 'x', 'extra': 'y'},
-        );
+    test('a declared property wins over a colliding additional property', () {
+      final metadata = Metadata(
+        createdAt: DateTime.utc(2024, 1, 15, 10, 30),
+        additionalProperties: const {'createdAt': 'x', 'extra': 'y'},
+      );
 
-        final json = jsonEncode(metadata.toJson());
+      final json = jsonEncode(metadata.toJson());
 
-        expect(
-          json,
-          equals('{"createdAt":"2024-01-15T10:30:00.000+00:00","extra":"y"}'),
-        );
+      expect(
+        json,
+        equals('{"createdAt":"2024-01-15T10:30:00.000+00:00","extra":"y"}'),
+      );
 
-        const unset = Metadata(additionalProperties: {'createdAt': 'x'});
-        expect(jsonEncode(unset.toJson()), equals('{}'));
-      },
-    );
+      const unset = Metadata(additionalProperties: {'createdAt': 'x'});
+      expect(jsonEncode(unset.toJson()), equals('{}'));
+    });
 
     test(
       'additional properties given when a model is built are read back unchanged by key',
@@ -957,32 +891,27 @@ void main() {
       },
     );
 
-    test('serialize empty metadata', tags: ['models008'], () {
+    test('serialize empty metadata', () {
       expect(serialize(const Metadata()), equals('{}'));
     });
 
-    test('a model deserializes from its json form', tags: ['merged095'], () {
+    test('a model deserializes from its json form', () {
       final jsonData = '{"createdAt":"2024-01-15T10:30:00+00:00"}';
 
       final parsed = jsonDecode(jsonData) as Map<String, dynamic>;
       expect(parsed['createdAt'], isNotNull);
     });
 
-    test(
-      'an empty JSON object decodes to an empty model',
-      tags: ['models003'],
-      () {
-        final metadata = deserialize<Metadata>('{}', Metadata.fromJson);
+    test('an empty JSON object decodes to an empty model', () {
+      final metadata = deserialize<Metadata>('{}', Metadata.fromJson);
 
-        expect(metadata, isNotNull);
-        expect(metadata!.createdAt, isNull);
-        expect(metadata.additionalProperties, isEmpty);
-      },
-    );
+      expect(metadata, isNotNull);
+      expect(metadata!.createdAt, isNull);
+      expect(metadata.additionalProperties, isEmpty);
+    });
 
     test(
       'a schema named with dots, a hyphen and an accent is one model with a plain name',
-      tags: ['models030'],
       () {
         final model = WarehouseStockEntryCafe.fromJson(
           jsonDecode('{"label":"x"}') as Map<String, dynamic>,
@@ -991,7 +920,7 @@ void main() {
       },
     );
 
-    test('deserializes additional string properties', tags: ['models004'], () {
+    test('deserializes additional string properties', () {
       final metadata = Metadata.fromJson({
         'createdAt': '2024-01-01T00:00:00Z',
         'customField': 'hello',
@@ -1000,27 +929,20 @@ void main() {
       expect(metadata.additionalProperties, equals({'customField': 'hello'}));
     });
 
-    test(
-      'a round trip preserves the additional properties of a model',
-      tags: ['models011'],
-      () {
-        const original = Metadata(
-          additionalProperties: {
-            'customField': 'hello',
-            'anotherField': 'world',
-          },
-        );
+    test('a round trip preserves the additional properties of a model', () {
+      const original = Metadata(
+        additionalProperties: {'customField': 'hello', 'anotherField': 'world'},
+      );
 
-        final restored = Metadata.fromJson(
-          jsonDecode(jsonEncode(original.toJson())) as Map<String, dynamic>,
-        );
+      final restored = Metadata.fromJson(
+        jsonDecode(jsonEncode(original.toJson())) as Map<String, dynamic>,
+      );
 
-        expect(
-          restored.additionalProperties,
-          equals({'customField': 'hello', 'anotherField': 'world'}),
-        );
-      },
-    );
+      expect(
+        restored.additionalProperties,
+        equals({'customField': 'hello', 'anotherField': 'world'}),
+      );
+    });
 
     // -- AdditionalPropertiesRoundTripTests (canonical scenario 5) --
     //
@@ -1030,42 +952,34 @@ void main() {
     // toJson (NOT nested under an "additionalProperties"/"additional_properties"
     // key). This exercises the real Metadata.fromJson / toJson, not raw
     // jsonDecode.
-    test(
-      'undeclared keys are captured into additional properties',
-      tags: ['models001'],
-      () {
-        final source = <String, dynamic>{
-          'createdAt': '2024-01-15T10:30:00+00:00',
-          'customField': 'customValue',
-          'region': 'eu',
-        };
+    test('undeclared keys are captured into additional properties', () {
+      final source = <String, dynamic>{
+        'createdAt': '2024-01-15T10:30:00+00:00',
+        'customField': 'customValue',
+        'region': 'eu',
+      };
 
-        final model = Metadata.fromJson(source);
-        // Declared field is read normally.
-        expect(model.createdAt, isNotNull);
-        // Unknown keys are captured into the additionalProperties map.
-        expect(
-          model.additionalProperties['customField'],
-          equals('customValue'),
-        );
-        expect(model.additionalProperties['region'], equals('eu'));
-        // The capture bucket is NOT itself populated with a declared key.
-        expect(model.additionalProperties.containsKey('createdAt'), isFalse);
+      final model = Metadata.fromJson(source);
+      // Declared field is read normally.
+      expect(model.createdAt, isNotNull);
+      // Unknown keys are captured into the additionalProperties map.
+      expect(model.additionalProperties['customField'], equals('customValue'));
+      expect(model.additionalProperties['region'], equals('eu'));
+      // The capture bucket is NOT itself populated with a declared key.
+      expect(model.additionalProperties.containsKey('createdAt'), isFalse);
 
-        final wire = model.toJson();
-        // Re-serialized at the TOP level, flat — never nested under a bucket key.
-        expect(wire['customField'], equals('customValue'));
-        expect(wire['region'], equals('eu'));
-        expect(wire.containsKey('additionalProperties'), isFalse);
-        expect(wire.containsKey('additional_properties'), isFalse);
-      },
-    );
+      final wire = model.toJson();
+      // Re-serialized at the TOP level, flat — never nested under a bucket key.
+      expect(wire['customField'], equals('customValue'));
+      expect(wire['region'], equals('eu'));
+      expect(wire.containsKey('additionalProperties'), isFalse);
+      expect(wire.containsKey('additional_properties'), isFalse);
+    });
   });
 
   group('Typed additional properties', () {
     test(
       'additional properties with a declared value type are exposed as a string keyed map of it',
-      tags: ['models009'],
       () {
         final Map<String, String> extras = Metadata.fromJson({
           'customField': 'hello',
@@ -1080,7 +994,6 @@ void main() {
 
     test(
       'a pattern properties value schema types the extra properties and a wrong type fails decoding',
-      tags: ['models704'],
       () {
         final Map<String, int> extras = Sensors.fromJson({
           'site': 'north',
@@ -1098,7 +1011,6 @@ void main() {
 
     test(
       'an additional property with the wrong json type fails the decode and extras affect equality',
-      tags: ['models025'],
       () {
         for (final body in [
           {'a': 2.5},
@@ -1120,7 +1032,6 @@ void main() {
 
     test(
       'a typed additional property decodes to its model and undeclared keys survive a round trip',
-      tags: ['models026'],
       () {
         final roster = Roster.fromJson({
           'label': 'l',
@@ -1141,7 +1052,6 @@ void main() {
 
     test(
       'a null additional property value is rejected unless the value schema is nullable',
-      tags: ['models027'],
       () {
         expect(
           () => Counters.fromJson({'a': null}),
@@ -1156,7 +1066,6 @@ void main() {
 
     test(
       'a typed additional property is written back at the top level after the declared properties',
-      tags: ['models028'],
       () {
         final moments = Moments.fromJson({
           'label': 'l',
@@ -1176,7 +1085,6 @@ void main() {
 
     test(
       'reading the undeclared keys returns a copy so changing it leaves the instance unchanged',
-      tags: ['misc145'],
       () {
         final freeform = Freeform.fromJson({'a': 1});
 
@@ -1189,7 +1097,6 @@ void main() {
 
     test(
       'a free-form additionalProperties keeps accepting and returning any JSON value',
-      tags: ['models029'],
       () {
         final freeform = Freeform.fromJson({
           'a': 1,
@@ -1207,69 +1114,59 @@ void main() {
   });
 
   group('Model doc comments', () {
-    test(
-      'no generated model carries a literal example null doc line',
-      tags: ['models007'],
-      () {
-        // L1 regression: when the spec declares no example, the codegen fills
-        // the property example with the literal string `null`, which is truthy
-        // in Mustache. Without a guard, nearly every field would carry a false
-        // `/// Example: `null`` doc line. The model template gates that line so
-        // it is emitted ONLY for a genuine example. Assert NO generated model
-        // file contains the polluting doc text.
-        final modelsDir = Directory('${Directory.current.path}/lib/src/models');
-        expect(
-          modelsDir.existsSync(),
-          isTrue,
-          reason: 'generated models directory must exist',
-        );
+    test('no generated model carries a literal example null doc line', () {
+      // L1 regression: when the spec declares no example, the codegen fills
+      // the property example with the literal string `null`, which is truthy
+      // in Mustache. Without a guard, nearly every field would carry a false
+      // `/// Example: `null`` doc line. The model template gates that line so
+      // it is emitted ONLY for a genuine example. Assert NO generated model
+      // file contains the polluting doc text.
+      final modelsDir = Directory('${Directory.current.path}/lib/src/models');
+      expect(
+        modelsDir.existsSync(),
+        isTrue,
+        reason: 'generated models directory must exist',
+      );
 
-        final offenders = <String>[];
-        for (final entity in modelsDir.listSync()) {
-          if (entity is io.File && entity.path.endsWith('.dart')) {
-            final contents = entity.readAsStringSync();
-            if (contents.contains('Example: `null`')) {
-              offenders.add(entity.path);
-            }
+      final offenders = <String>[];
+      for (final entity in modelsDir.listSync()) {
+        if (entity is io.File && entity.path.endsWith('.dart')) {
+          final contents = entity.readAsStringSync();
+          if (contents.contains('Example: `null`')) {
+            offenders.add(entity.path);
           }
         }
+      }
 
-        expect(
-          offenders,
-          isEmpty,
-          reason: 'these models stamp a false null example: $offenders',
-        );
-      },
-    );
+      expect(
+        offenders,
+        isEmpty,
+        reason: 'these models stamp a false null example: $offenders',
+      );
+    });
 
-    test(
-      'genuine examples declared in the spec are still documented',
-      tags: ['merged243'],
-      () {
-        // The model template emits the example line only when the spec declares
-        // one, so at least one generated model must still carry a real example.
-        final modelsDir = Directory('${Directory.current.path}/lib/src/models');
-        final documented = modelsDir
-            .listSync()
-            .whereType<io.File>()
-            .where((entity) => entity.path.endsWith('.dart'))
-            .where(
-              (entity) => entity.readAsStringSync().contains('/// Example: `'),
-            )
-            .toList();
+    test('genuine examples declared in the spec are still documented', () {
+      // The model template emits the example line only when the spec declares
+      // one, so at least one generated model must still carry a real example.
+      final modelsDir = Directory('${Directory.current.path}/lib/src/models');
+      final documented = modelsDir
+          .listSync()
+          .whereType<io.File>()
+          .where((entity) => entity.path.endsWith('.dart'))
+          .where(
+            (entity) => entity.readAsStringSync().contains('/// Example: `'),
+          )
+          .toList();
 
-        expect(
-          documented,
-          isNotEmpty,
-          reason:
-              'no generated model documents a genuine example from the spec',
-        );
-      },
-    );
+      expect(
+        documented,
+        isNotEmpty,
+        reason: 'no generated model documents a genuine example from the spec',
+      );
+    });
 
     test(
       'operations without a request body do not mention a request content type selector in their docs.',
-      tags: ['merged251'],
       () {
         final source = io.File(
           '${Directory.current.path}/lib/src/api/store_api.dart',
@@ -1288,31 +1185,27 @@ void main() {
   });
 
   group('Metadata serialization', () {
-    test(
-      'additional property re serializes at the top level not nested',
-      tags: ['serializationobject020'],
-      () {
-        final decoded = Metadata.fromJson({'region': 'eu'});
-        expect(decoded.additionalProperties, equals({'region': 'eu'}));
-        expect(decoded.toJson(), equals({'region': 'eu'}));
-        final metadata = Metadata(
-          createdAt: DateTime.utc(2024, 1, 1),
-          additionalProperties: const {'foo': '1'},
-        );
-        final wire = jsonDecode(serialize(metadata)) as Map<String, dynamic>;
-        expect(wire.keys.toList()..sort(), equals(['createdAt', 'foo']));
-        expect(wire, isNot(contains('additionalProperties')));
-        expect(wire, isNot(contains('additional_properties')));
-        expect(
-          jsonDecode(serialize(const Metadata())),
-          isNot(contains('additionalProperties')),
-        );
-      },
-    );
+    test('additional property re serializes at the top level not nested', () {
+      final decoded = Metadata.fromJson({'region': 'eu'});
+      expect(decoded.additionalProperties, equals({'region': 'eu'}));
+      expect(decoded.toJson(), equals({'region': 'eu'}));
+      final metadata = Metadata(
+        createdAt: DateTime.utc(2024, 1, 1),
+        additionalProperties: const {'foo': '1'},
+      );
+      final wire = jsonDecode(serialize(metadata)) as Map<String, dynamic>;
+      expect(wire.keys.toList()..sort(), equals(['createdAt', 'foo']));
+      expect(wire, isNot(contains('additionalProperties')));
+      expect(wire, isNot(contains('additional_properties')));
+      expect(
+        jsonDecode(serialize(const Metadata())),
+        isNot(contains('additionalProperties')),
+      );
+    });
   });
 
   group('Metadata value equality', () {
-    test('equality includes additional properties', tags: ['models005'], () {
+    test('equality includes additional properties', () {
       final first = Freeform(
         additionalProperties: {
           'tags': ['a', 'b'],
@@ -1332,7 +1225,6 @@ void main() {
 
     test(
       'models built from the same values are equal and a nested change makes them unequal',
-      tags: ['equality001'],
       () {
         final first = Freeform(
           label: 'x',
@@ -1376,7 +1268,6 @@ void main() {
 
     test(
       'models decoded from the same JSON are equal and a nested change makes them unequal',
-      tags: ['equality002'],
       () {
         const pet =
             '{"name":"Rex","photoUrls":["a"],"category":{"id":1,"name":"Dogs"},"tags":[{"id":2,"name":"calm"}]}';
@@ -1409,25 +1300,20 @@ void main() {
       },
     );
 
-    test(
-      'models that differ only in a secret field are not equal',
-      tags: ['equality010'],
-      () {
-        const account = '{"username":"u","password":"a"}';
-        Account decode(String json) =>
-            Account.fromJson(jsonDecode(json) as Map<String, dynamic>);
+    test('models that differ only in a secret field are not equal', () {
+      const account = '{"username":"u","password":"a"}';
+      Account decode(String json) =>
+          Account.fromJson(jsonDecode(json) as Map<String, dynamic>);
 
-        expect(decode(account), equals(decode(account)));
-        expect(
-          decode(account),
-          isNot(equals(decode(account.replaceFirst('"a"', '"b"')))),
-        );
-      },
-    );
+      expect(decode(account), equals(decode(account)));
+      expect(
+        decode(account),
+        isNot(equals(decode(account.replaceFirst('"a"', '"b"')))),
+      );
+    });
 
     test(
       'the string form shows the fields and the additional properties map',
-      tags: ['models012'],
       () {
         final metadata = Freeform(
           label: 'x',
@@ -1458,7 +1344,6 @@ void main() {
 
     test(
       'a generated SDK ships a quickstart example that builds a client and calls one operation',
-      tags: ['examples001'],
       () {
         expect(
           quickstart,
@@ -1475,7 +1360,6 @@ void main() {
 
     test(
       'the quickstart reads the host and token from the environment and holds no literal credential',
-      tags: ['examples002'],
       () {
         final readme = rootFile('README.md');
 
@@ -1492,7 +1376,6 @@ void main() {
 
     test(
       'the README usage fence and the quickstart hold the same statements line for line',
-      tags: ['examples003'],
       () {
         final readme = rootFile('README.md');
         final usage = readme.substring(readme.indexOf('\n## Usage\n'));
@@ -1518,7 +1401,6 @@ void main() {
 
     test(
       'every fence in the README and SKILLS tagged with the SDK language declares its kind',
-      tags: ['examples004'],
       () {
         for (final name in ['README.md', 'SKILLS.md']) {
           final fences = dartFences(rootFile(name));
@@ -1536,58 +1418,49 @@ void main() {
       },
     );
 
-    test(
-      'no fence tagged with the SDK language holds a placeholder line',
-      tags: ['examples005'],
-      () {
-        final models = <String>{
-          for (final file in Directory(
-            '${Directory.current.path}/lib/src/models',
-          ).listSync().whereType<io.File>())
+    test('no fence tagged with the SDK language holds a placeholder line', () {
+      final models = <String>{
+        for (final file in Directory(
+          '${Directory.current.path}/lib/src/models',
+        ).listSync().whereType<io.File>())
+          for (final match in RegExp(
+            r'^class (\w+)',
+            multiLine: true,
+          ).allMatches(file.readAsStringSync()))
+            match.group(1)!,
+      };
+      expect(models, isNotEmpty);
+      final found = <String>[];
+      for (final name in ['README.md', 'SKILLS.md']) {
+        for (final fence in dartFences(rootFile(name))) {
+          for (final line in fence.body.split('\n').map((l) => l.trim())) {
+            if (line == '...' ||
+                line == '// ...' ||
+                RegExp(r'(^|[^\w])<[A-Z]\w*>').hasMatch(line)) {
+              found.add('$name: $line');
+            }
             for (final match in RegExp(
-              r'^class (\w+)',
-              multiLine: true,
-            ).allMatches(file.readAsStringSync()))
-              match.group(1)!,
-        };
-        expect(models, isNotEmpty);
-        final found = <String>[];
-        for (final name in ['README.md', 'SKILLS.md']) {
-          for (final fence in dartFences(rootFile(name))) {
-            for (final line in fence.body.split('\n').map((l) => l.trim())) {
-              if (line == '...' ||
-                  line == '// ...' ||
-                  RegExp(r'(^|[^\w])<[A-Z]\w*>').hasMatch(line)) {
+              r'(?<![\w.])([A-Z]\w*)\(',
+            ).allMatches(line)) {
+              if (models.contains(match.group(1))) {
                 found.add('$name: $line');
-              }
-              for (final match in RegExp(
-                r'(?<![\w.])([A-Z]\w*)\(',
-              ).allMatches(line)) {
-                if (models.contains(match.group(1))) {
-                  found.add('$name: $line');
-                }
               }
             }
           }
         }
-        expect(found, isEmpty);
-      },
-    );
+      }
+      expect(found, isEmpty);
+    });
 
-    test(
-      'the makefile carries a dependency audit target',
-      tags: ['merged290'],
-      () {
-        final makefile = io.File(
-          '${Directory.current.path}/Makefile',
-        ).readAsStringSync();
-        expect(makefile, contains('\naudit:'));
-      },
-    );
+    test('the makefile carries a dependency audit target', () {
+      final makefile = io.File(
+        '${Directory.current.path}/Makefile',
+      ).readAsStringSync();
+      expect(makefile, contains('\naudit:'));
+    });
 
     test(
       'the generated model sources are found on disk for documentation checks',
-      tags: ['merged281'],
       () {
         final source = io.File(
           '${Directory.current.path}/lib/src/models/account.dart',
@@ -1599,7 +1472,6 @@ void main() {
 
     test(
       'the SDK makefile has an examples target that builds every file under examples',
-      tags: ['examples006'],
       () {
         final makefile = rootFile('Makefile');
 
@@ -1615,7 +1487,6 @@ void main() {
 
     test(
       'the reference has every operation and a call of each one that is not deprecated',
-      tags: ['examples007'],
       () {
         final operations = RegExp(
           r'^\| `\w+` \| `[A-Z]+ ',
@@ -1634,15 +1505,11 @@ void main() {
     );
   });
   group('round trips of a model', () {
-    test(
-      'a model survives a serialize and decode round trip',
-      tags: ['merged096'],
-      () {
-        final original = Metadata.fromJson({'customField': 'hello'});
+    test('a model survives a serialize and decode round trip', () {
+      final original = Metadata.fromJson({'customField': 'hello'});
 
-        expect(Metadata.fromJson(original.toJson()), equals(original));
-      },
-    );
+      expect(Metadata.fromJson(original.toJson()), equals(original));
+    });
   });
 
   group('the manifest and the skills guide', () {
@@ -1653,20 +1520,15 @@ void main() {
     String readmeText() =>
         io.File('${Directory.current.path}/README.md').readAsStringSync();
 
-    test(
-      'the package manifest declares a valid package name',
-      tags: ['merged295'],
-      () {
-        expect(
-          pubspecText(),
-          matches(RegExp(r'^name: [a-z][a-z0-9_]*$', multiLine: true)),
-        );
-      },
-    );
+    test('the package manifest declares a valid package name', () {
+      expect(
+        pubspecText(),
+        matches(RegExp(r'^name: [a-z][a-z0-9_]*$', multiLine: true)),
+      );
+    });
 
     test(
       'the package manifest declares the metadata that the registry shows',
-      tags: ['merged296'],
       () {
         expect(
           pubspecText(),
@@ -1675,62 +1537,44 @@ void main() {
       },
     );
 
-    test(
-      'the readme and the skills guide use the manifest package name',
-      tags: ['merged302'],
-      () {
-        final name = RegExp(
-          r'^name: (\S+)$',
-          multiLine: true,
-        ).firstMatch(pubspecText())!.group(1)!;
-        expect(readmeText(), contains('- Name: `$name`'));
-        expect(skillsText(), contains(name));
-      },
-    );
+    test('the readme and the skills guide use the manifest package name', () {
+      final name = RegExp(
+        r'^name: (\S+)$',
+        multiLine: true,
+      ).firstMatch(pubspecText())!.group(1)!;
+      expect(readmeText(), contains('- Name: `$name`'));
+      expect(skillsText(), contains(name));
+    });
 
-    test(
-      'the readme and the skills guide describe a graceful close',
-      tags: ['merged300'],
-      () {
-        expect(readmeText(), contains('### Closing the client'));
-        expect(skillsText(), contains('### Closing the client'));
-      },
-    );
+    test('the readme and the skills guide describe a graceful close', () {
+      expect(readmeText(), contains('### Closing the client'));
+      expect(skillsText(), contains('### Closing the client'));
+    });
 
     test(
       'the readme and the skills guide name the credential of each security scheme',
-      tags: ['merged301'],
       () {
         expect(readmeText(), contains('### Credentials per security scheme'));
         expect(skillsText(), contains('### Credentials per security scheme'));
       },
     );
 
-    test(
-      'the skill documents the credential of each security scheme',
-      tags: ['merged326'],
-      () {
-        final skills = skillsText();
-        expect(skills, contains('### Credentials per security scheme'));
-        expect(skills, contains('### Cookie parameters'));
-        expect(skills, contains('### Closing the client'));
-      },
-    );
+    test('the skill documents the credential of each security scheme', () {
+      final skills = skillsText();
+      expect(skills, contains('### Credentials per security scheme'));
+      expect(skills, contains('### Cookie parameters'));
+      expect(skills, contains('### Closing the client'));
+    });
 
     test(
       'the skill documents the environment variable of every credential',
-      tags: ['merged327'],
       () {
         expect(skillsText(), contains('### Credentials from the environment'));
       },
     );
 
-    test(
-      'the skills guide documents every generated server',
-      tags: ['merged329'],
-      () {
-        expect(skillsText(), contains('## Servers'));
-      },
-    );
+    test('the skills guide documents every generated server', () {
+      expect(skillsText(), contains('## Servers'));
+    });
   });
 }

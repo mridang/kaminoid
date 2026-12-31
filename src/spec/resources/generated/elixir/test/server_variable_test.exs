@@ -4,14 +4,12 @@ defmodule PetstoreClient.ServerVariableTest do
   alias PetstoreClient.ServerVariable
 
   describe "ServerVariable struct" do
-    @tag bhv: "servers017"
     test "exposes the default value description and enum values" do
       variable = %ServerVariable{default_value: "prod"}
 
       assert variable.default_value == "prod"
     end
 
-    @tag bhv: "servers015"
     test "a null description is allowed" do
       variable = %ServerVariable{default_value: "v1", description: nil}
 
@@ -19,7 +17,6 @@ defmodule PetstoreClient.ServerVariableTest do
       assert variable.default_value == "v1"
     end
 
-    @tag bhv: "servers016"
     test "empty enum values means any value allowed" do
       variable = %ServerVariable{default_value: "v1"}
 
@@ -27,7 +24,6 @@ defmodule PetstoreClient.ServerVariableTest do
       assert variable.enum_values == []
     end
 
-    @tag bhv: "servers024"
     test "a server variable freezes its enum values so they cannot be mutated" do
       variable = %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}
 
@@ -39,7 +35,6 @@ defmodule PetstoreClient.ServerVariableTest do
   end
 
   describe "equality" do
-    @tag bhv: "servers027"
     test "two server variables built with the same default description and allowed values are equal" do
       first = %ServerVariable{default_value: "prod", description: "env", enum_values: ["prod"]}
       second = %ServerVariable{default_value: "prod", description: "env", enum_values: ["prod"]}

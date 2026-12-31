@@ -276,6 +276,18 @@ collection undescribed
 collection undocumented
 collection unkeyed
 collection untypedExtras
+collection dartModelChecks
+collection filledReads
+collection untypedValues
+collection decimalValues
+collection requiredDefaults
+collection timeValues
+collection nullKeepers
+collection view.objects
+collection view.oneOfs
+collection view.alternativeOfs
+collection view.valueOneOfs
+collection view.valueAnyOfs
 collection urls
 collection valueChecks
 collection values
@@ -577,6 +589,7 @@ collection exNullables
 collection exPlainTypes
 collection exPrefixes
 collection exReadOnlys
+collection exRequiredDefaultedFields
 collection exRequiredNullableFields
 collection exRequiredValueFields
 collection exSecretFields
@@ -1603,6 +1616,7 @@ collection vendorExtensions.py.tupleSlots
 collection vendorExtensions.py.variants
 collection vendorExtensions.typeImports
 collection pySdk.apiKeyHeaderNames
+collection pySdk.digestImports
 collection pySdk.exampleGroups
 collection pySdk.exampleOperations
 collection pySdk.firstErrorSchemas

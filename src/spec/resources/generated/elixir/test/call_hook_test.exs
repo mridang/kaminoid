@@ -58,7 +58,6 @@ defmodule PetstoreClient.CallHookTest do
     end
   end
 
-  @tag bhv: "hooks020"
   test "chained hooks start in order finish their observers in reverse and skip a no op hook" do
     chained =
       PetstoreClient.CallHook.chain([hook(:a), hook(:skipped, %{nothing: true}), hook(:b)])
@@ -78,7 +77,6 @@ defmodule PetstoreClient.CallHookTest do
     assert events() == [finished: :b, finished: :a]
   end
 
-  @tag bhv: "hooks025"
   test "a later hook that refuses the call finishes the observers already started and the caller gets its error" do
     refusal = RuntimeError.exception("refused")
 
@@ -127,7 +125,6 @@ defmodule PetstoreClient.CallHookTest do
                      %PetstoreClient.CallOutcome{status_code: 0, error: {:throw, :boom}}}
   end
 
-  @tag bhv: "hooks024"
   test "a hook sees the headers as edited by the hooks before it" do
     chained = PetstoreClient.CallHook.chain([hook(:a), hook(:b, %{report_headers: true})])
 
@@ -136,7 +133,6 @@ defmodule PetstoreClient.CallHookTest do
     assert_received {:seen, %{"X-Order" => "a"}}
   end
 
-  @tag bhv: "merged069"
   test "a failing observer does not stop the other observers from finishing" do
     chained =
       PetstoreClient.CallHook.chain([hook(:a), hook(:b, %{finish_raises: true}), hook(:c)])
@@ -209,7 +205,6 @@ defmodule PetstoreClient.CallHookTest do
   end
 
   @tag :capture_log
-  @tag bhv: "logging001"
   test "the logging hook writes one debug record with the agreed fields" do
     assert [{:debug, report}] = logged_call()
 
@@ -218,13 +213,11 @@ defmodule PetstoreClient.CallHookTest do
   end
 
   @tag :capture_log
-  @tag bhv: "logging002"
   test "no record of the logging hook holds a query string a header value or a credential" do
     refute inspect(logged_call()) =~ "hidden-value"
   end
 
   @tag :capture_log
-  @tag bhv: "logging003"
   test "the logging hook writes one warning record for a retry" do
     [{level, report}] =
       reports(fn ->
@@ -244,7 +237,6 @@ defmodule PetstoreClient.CallHookTest do
              ["rate_limit", 1, 0.5]
   end
 
-  @tag bhv: "merged018"
   test "a call hook chain returns no observer when no hook returns one." do
     chained =
       PetstoreClient.CallHook.chain([hook(:a, %{nothing: true}), hook(:b, %{nothing: true})])
@@ -271,7 +263,6 @@ defmodule PetstoreClient.CallHookTest do
              PetstoreClient.CallHook.start_one(chained, info(), %{})
   end
 
-  @tag bhv: "merged029"
   test "a chain of no hooks does nothing" do
     {module, hooks} = PetstoreClient.CallHook.chain([])
     headers = %{"X-Base" => "kept"}

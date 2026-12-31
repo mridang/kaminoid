@@ -79,12 +79,12 @@ class TracingConfiguration {
         'Cannot serialize TracingConfiguration: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is String || v is TracingConfiguration2 || false)) {
       throw SerializationException(
-        'Cannot serialize TracingConfiguration: ${v.runtimeType} is not a variant of TracingConfiguration',
+        'TracingConfiguration holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {

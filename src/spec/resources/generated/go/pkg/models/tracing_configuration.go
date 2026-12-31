@@ -79,7 +79,7 @@ func (o TracingConfiguration) MarshalJSON() ([]byte, error) {
 	case string, TracingConfiguration2:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of TracingConfiguration", o.value)
+	return nil, fmt.Errorf("TracingConfiguration holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

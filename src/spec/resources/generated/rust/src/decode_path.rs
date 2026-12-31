@@ -113,7 +113,7 @@ macro_rules! read {
     ($($method:ident($($name:ident: $kind:ty),*))*) => {
         $(
             fn $method<V: Visitor<'de>>(self, $($name: $kind,)* visitor: V) -> Result<V::Value, D::Error> {
-                self.inner.$method($($name,)* Watched { inner: visitor, key: self.key, narrow: false })
+                self.inner.$method($($name,)* Watched { inner: visitor, key: self.key, narrow: false, model: None })
             }
         )*
     };
@@ -148,7 +148,6 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Tracked<'_, D> {
         deserialize_tuple(len: usize)
         deserialize_tuple_struct(name: &'static str, len: usize)
         deserialize_map()
-        deserialize_struct(name: &'static str, fields: &'static [&'static str])
         deserialize_enum(name: &'static str, variants: &'static [&'static str])
         deserialize_identifier()
         deserialize_ignored_any()
@@ -159,7 +158,23 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Tracked<'_, D> {
             inner: visitor,
             key: self.key,
             narrow: true,
+            model: None,
         })
+    }
+
+    fn deserialize_struct<V: Visitor<'de>>(
+        self,
+        name: &'static str,
+        fields: &'static [&'static str],
+        visitor: V,
+    ) -> Result<V::Value, D::Error> {
+        let watched = Watched {
+            inner: visitor,
+            key: self.key,
+            narrow: false,
+            model: Some(name),
+        };
+        self.inner.deserialize_struct(name, fields, watched)
     }
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
@@ -178,6 +193,7 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Tracked<'_, D> {
                 inner: visitor,
                 key: self.key,
                 narrow: false,
+                model: None,
             },
         )
     }
@@ -193,6 +209,8 @@ struct Watched<'k, V> {
     key: Option<&'k mut String>,
     /* Whether the value is a 32-bit float, which a larger number does not fit. */
     narrow: bool,
+    /* The name of the model, when the value is one. */
+    model: Option<&'static str>,
 }
 
 impl<V> Watched<'_, V> {
@@ -290,7 +308,14 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for Watched<'_, V> {
         })
     }
 
+    /* The visitor serde derives for a struct also reads a list, by position; a model is only ever
+     * an object. */
     fn visit_seq<A: SeqAccess<'de>>(self, items: A) -> Result<V::Value, A::Error> {
+        if let Some(model) = self.model {
+            return Err(A::Error::custom(crate::object_serializer::expected_object(
+                model, "array",
+            )));
+        }
         self.inner.visit_seq(Items {
             inner: items,
             index: 0,

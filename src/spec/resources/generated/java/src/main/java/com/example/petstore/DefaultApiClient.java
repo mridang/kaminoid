@@ -201,9 +201,21 @@ public final class DefaultApiClient implements ApiClient {
     return name == null || hasHeader(defaultHeadersWithout(omitDefaultHeaders), name) ? null : name;
   }
 
+  /**
+   * Sets each header of {@code added}, in ascending order of the names, over every spelling that
+   * {@code headers} holds, so one name in two spellings is one header with the last sorted value.
+   */
+  private static void overlayHeaders(Map<String, String> headers, Map<String, String> added) {
+    for (Map.Entry<String, String> entry : new java.util.TreeMap<>(added).entrySet()) {
+      headers.keySet().removeIf(entry.getKey()::equalsIgnoreCase);
+      headers.put(entry.getKey(), entry.getValue());
+    }
+  }
+
   /** A copy of the default headers without those that {@code omitted} names, in any case. */
   private Map<String, String> defaultHeadersWithout(List<String> omitted) {
-    Map<String, String> kept = new HashMap<>(transportOptions.getDefaultHeaders());
+    Map<String, String> kept = new HashMap<>();
+    overlayHeaders(kept, transportOptions.getDefaultHeaders());
     kept.keySet().removeIf(header -> omitted.stream().anyMatch(header::equalsIgnoreCase));
     return kept;
   }
@@ -289,12 +301,12 @@ public final class DefaultApiClient implements ApiClient {
       }
 
       if (transportOptions.getProxy() != null) {
-        URI proxyUri = URI.create(transportOptions.getProxy());
-        int port = proxyUri.getPort();
-        if (port == -1) {
-          port = "https".equals(proxyUri.getScheme()) ? 443 : 80;
-        }
-        builder.proxy(ProxySelector.of(new InetSocketAddress(proxyUri.getHost(), port)));
+        String address = proxyAddress(transportOptions.getProxy());
+        int colon = address.lastIndexOf(':');
+        builder.proxy(
+            ProxySelector.of(
+                new InetSocketAddress(
+                    address.substring(0, colon), Integer.parseInt(address.substring(colon + 1)))));
       } else {
         /* TransportOptions.proxy is the only proxy source. Without a
          * selector HttpClient falls back to ProxySelector.getDefault(),
@@ -378,6 +390,23 @@ public final class DefaultApiClient implements ApiClient {
   }
 
   /**
+   * The address of the proxy the transport connects to, as host and port. A proxy URL without a
+   * port means port 80 for http and 443 for https.
+   */
+  static String proxyAddress(String proxy) {
+    URI uri = URI.create(proxy);
+    int port = uri.getPort();
+    if (port == -1) {
+      port = "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+    return uri.getHost() + ":" + port;
+  }
+
+  /** The start of a PEM block that holds a certificate. */
+  private static final Pattern PEM_CERTIFICATE_BLOCK =
+      Pattern.compile("-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----");
+
+  /**
    * Load every certificate in a PEM/DER file into a fresh trust store, so a bundle holding a root
    * and an intermediate (or two roots during a CA rotation) is trusted in full rather than only its
    * first certificate.
@@ -396,6 +425,13 @@ public final class DefaultApiClient implements ApiClient {
     }
     boolean hasPemBlock =
         new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1).contains("-----BEGIN ");
+    if (hasPemBlock
+        && !PEM_CERTIFICATE_BLOCK
+            .matcher(new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1))
+            .find()) {
+      throw new java.security.cert.CertificateException(
+          "no X.509 certificate found in a PEM block");
+    }
     try {
       certificates = cf.generateCertificates(new java.io.ByteArrayInputStream(bytes));
     } catch (java.security.cert.CertificateException e) {
@@ -1772,8 +1808,7 @@ public final class DefaultApiClient implements ApiClient {
         maxRetriesOverride != null ? maxRetriesOverride : transportOptions.getMaxRetries();
     /* RFC 9110 section 5.1: a caller header replaces a transport default of
      * another letter case; keeping both would send the two values joined. */
-    mergedHeaders.keySet().removeIf(name -> hasHeader(headers, name));
-    mergedHeaders.putAll(headers);
+    overlayHeaders(mergedHeaders, headers);
 
     /* RFC 9110 section 5.1: field names are case-insensitive, so a caller
      * header in any case wins and nothing is injected beside it. */
@@ -2735,14 +2770,47 @@ public final class DefaultApiClient implements ApiClient {
     if (timeout.isEmpty()) {
       return httpClient.send(request, handler);
     }
-    java.util.concurrent.CompletableFuture<HttpResponse<T>> pending =
-        httpClient.sendAsync(request, handler);
+    /* The timeout is counted on the injected clock from before the send, so a clock that moves
+     * while the request starts is not missed; the real wait below is the backstop. */
+    java.util.concurrent.atomic.AtomicBoolean expired =
+        new java.util.concurrent.atomic.AtomicBoolean();
+    java.util.concurrent.atomic.AtomicReference<java.util.concurrent.CompletableFuture<?>> sent =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    Runnable disarm =
+        scheduleIdle(
+            timeout.get(),
+            () -> {
+              expired.set(true);
+              java.util.concurrent.CompletableFuture<?> running = sent.get();
+              if (running != null) {
+                running.cancel(true);
+              }
+            });
+    java.util.concurrent.CompletableFuture<HttpResponse<T>> pending;
+    try {
+      pending = httpClient.sendAsync(request, handler);
+    } catch (RuntimeException notSent) {
+      disarm.run();
+      throw notSent;
+    }
+    sent.set(pending);
+    if (expired.get()) {
+      pending.cancel(true);
+    }
     try {
       return pending.get(timeout.get().toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+    } catch (java.util.concurrent.CancellationException e) {
+      if (expired.get()) {
+        throw new HttpTimeoutException("request timed out");
+      }
+      throw e;
     } catch (java.util.concurrent.TimeoutException e) {
       pending.cancel(true);
       throw new HttpTimeoutException("request timed out");
     } catch (java.util.concurrent.ExecutionException e) {
+      if (expired.get()) {
+        throw new HttpTimeoutException("request timed out");
+      }
       Throwable cause = e.getCause();
       if (cause instanceof IOException io) {
         throw io;
@@ -2757,6 +2825,8 @@ public final class DefaultApiClient implements ApiClient {
     } catch (InterruptedException e) {
       pending.cancel(true);
       throw e;
+    } finally {
+      disarm.run();
     }
   }
 

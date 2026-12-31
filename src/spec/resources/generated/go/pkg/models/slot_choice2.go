@@ -90,11 +90,11 @@ func (o SlotChoice2) MarshalJSON() ([]byte, error) {
 		switch instance.(type) {
 		case SlotChoice, any:
 		default:
-			return nil, fmt.Errorf("%T is not a variant of SlotChoice2", instance)
+			return nil, fmt.Errorf("SlotChoice2 holds a value that is not one of its variants")
 		}
 	}
 	if len(o.matchedInstances) == 0 {
-		return nil, fmt.Errorf("%T is not a variant of SlotChoice2", nil)
+		return nil, fmt.Errorf("SlotChoice2 holds a value that is not one of its variants")
 	}
 	return marshalMerged(o.matchedInstances)
 }

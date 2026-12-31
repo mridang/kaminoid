@@ -22,6 +22,7 @@ import 'clock.dart';
 import 'errors/api_exception.dart';
 import 'errors/response_too_large_exception.dart';
 import 'transport_options.dart';
+import 'value_serializer.dart' show proxyAddress;
 
 export 'abstract_api_client.dart';
 
@@ -134,15 +135,49 @@ class DefaultApiClient extends AbstractApiClient {
           '${e.osError?.message ?? e.message}',
         );
       }
-      try {
-        context.setTrustedCertificatesBytes(bytes);
-      } on TlsException catch (e) {
-        final cause = e.osError?.message ?? e.message;
-        final reason = cause.isEmpty ? 'no PEM blocks found' : cause;
+      /* The reason is the SDK's own before the platform parser runs: a file with
+       * no PEM marker, and a file whose markers hold no CERTIFICATE block, each
+       * say so, whatever the platform would report. */
+      final pem = latin1.decode(bytes);
+      if (!pem.contains('-----BEGIN ')) {
+        throw ArgumentError(
+          'failed to parse CA certificate from "$path": no PEM blocks found',
+        );
+      }
+      if (!pem.contains('-----BEGIN CERTIFICATE-----')) {
+        throw ArgumentError(
+          'failed to parse CA certificate from "$path": '
+          'no X.509 certificate found in a PEM block',
+        );
+      }
+      /* Each block is parsed on its own, because the platform stops at a
+       * damaged one that follows a good one and reports success. One damaged
+       * block refuses the whole file. */
+      for (final start in '-----BEGIN CERTIFICATE-----'.allMatches(pem)) {
+        const end = '-----END CERTIFICATE-----';
+        final next = pem.indexOf('-----BEGIN ', start.end);
+        final stop = pem.indexOf(end, start.end);
+        final String reason;
+        if (stop < 0 || (next >= 0 && next < stop)) {
+          reason = 'a certificate block has no END line';
+        } else {
+          try {
+            SecurityContext(
+              withTrustedRoots: false,
+            ).setTrustedCertificatesBytes(
+              latin1.encode('${pem.substring(start.start, stop)}$end\n'),
+            );
+            continue;
+          } on TlsException catch (e) {
+            final cause = e.osError?.message ?? e.message;
+            reason = cause.isEmpty ? 'a certificate block is damaged' : cause;
+          }
+        }
         throw ArgumentError(
           'failed to parse CA certificate from "$path": $reason',
         );
       }
+      context.setTrustedCertificatesBytes(bytes);
     }
 
     final ioClient = HttpClient(context: context);
@@ -157,7 +192,7 @@ class DefaultApiClient extends AbstractApiClient {
 
     if (options.proxy != null) {
       final proxy = options.proxy!;
-      ioClient.findProxy = (_) => 'PROXY ${proxy.host}:${proxy.port}';
+      ioClient.findProxy = (_) => 'PROXY ${proxyAddress(proxy)}';
       /* Wire basic-auth into dart:io's per-proxy auth store so the
        * underlying HttpClient sends Proxy-Authorization on the CONNECT
        * tunnel (needed for HTTPS through an authenticating proxy).

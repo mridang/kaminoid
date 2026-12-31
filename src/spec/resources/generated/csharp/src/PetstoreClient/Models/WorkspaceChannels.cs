@@ -14,7 +14,7 @@ using System.Text.Json.Serialization;
 namespace PetstoreClient.Models;
 
 [JsonConverter(typeof(WorkspaceChannelsConverter))]
-public record WorkspaceChannels
+public record WorkspaceChannels : global::PetstoreClient.IOpenUnion
 {
     /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals(WorkspaceChannels? other)
@@ -220,7 +220,7 @@ public record WorkspaceChannels
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the WorkspaceChannels union"
+                    "WorkspaceChannels holds a value that is not one of its variants"
                 );
             }
             /* anyOf is inclusive, so emit the union of every retained variant's

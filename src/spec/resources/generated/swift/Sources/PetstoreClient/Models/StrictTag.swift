@@ -83,3 +83,5 @@ public struct StrictTag: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.name), forKey: .name)
   }
 }
+
+extension StrictTag: JSONObjectModel {}

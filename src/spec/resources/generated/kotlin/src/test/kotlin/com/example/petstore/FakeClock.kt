@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlin.time.TimeMark
@@ -98,6 +99,9 @@ internal class FakeClock :
                 val watch =
                     launch {
                         expired.await()
+                        // A test server may move the clock while it answers. Its answer is then already on
+                        // the way and wins, so the outcome does not depend on which thread runs first.
+                        withTimeoutOrNull(500) { worker.join() }
                         worker.cancel()
                     }
                 try {

@@ -70,3 +70,5 @@ public struct DossierClassification: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.template), forKey: .template)
   }
 }
+
+extension DossierClassification: JSONObjectModel {}

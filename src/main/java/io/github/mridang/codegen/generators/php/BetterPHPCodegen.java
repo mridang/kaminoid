@@ -927,6 +927,10 @@ public class BetterPHPCodegen extends AbstractBetterCodegen {
                             "tests/ApiResultTest.mustache",
                             "tests",
                             "ApiResultTest.php");
+            filePlan.add(
+                            "tests/TestableApi.mustache",
+                            "tests",
+                            "TestableApi.php");
         });
 
         filePlan.when(FileCondition.TESTS, () -> {
@@ -973,10 +977,6 @@ public class BetterPHPCodegen extends AbstractBetterCodegen {
                             "tests/CapturingApiClient.mustache",
                             "tests",
                             "CapturingApiClient.php");
-            filePlan.add(
-                            "tests/TestableApi.mustache",
-                            "tests",
-                            "TestableApi.php");
             filePlan.add(
                             "tests/MetadataTest.mustache",
                             "tests",

@@ -11,12 +11,10 @@ package com.example.petstore
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class SecretStringTest {
     @Test
-    @Tag("secretstring001")
     @DisplayName("every default text form prints the placeholder and never the value")
     fun everyDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
         val secret = SecretString("hunter2")
@@ -26,7 +24,6 @@ class SecretStringTest {
     }
 
     @Test
-    @Tag("merged189")
     @DisplayName("a secret held in a nested value prints as the placeholder at any depth")
     fun aSecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
         val secret = SecretString("hunter2")
@@ -35,14 +32,12 @@ class SecretStringTest {
     }
 
     @Test
-    @Tag("secretstring002")
     @DisplayName("only the accessor reveals the value")
     fun onlyTheAccessorRevealsTheValue() {
         assertEquals("hunter2", SecretString("hunter2").expose())
     }
 
     @Test
-    @Tag("secretstring003")
     @DisplayName("a secret is built from a plain string and equality compares the values")
     fun aSecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() {
         val secret = SecretString("hunter2")
@@ -52,7 +47,6 @@ class SecretStringTest {
     }
 
     @Test
-    @Tag("secretstring003")
     @DisplayName("two secrets with the same value are equal")
     fun twoSecretsWithTheSameValueAreEqual() {
         assertEquals(SecretString("a"), SecretString("a"))
@@ -61,7 +55,6 @@ class SecretStringTest {
     }
 
     @Test
-    @Tag("merged293")
     @DisplayName("the native serialisation of a secret is refused so the value is never written")
     fun theNativeSerialisationOfASecretIsRefusedSoTheValueIsNeverWritten() {
         val bytes = java.io.ByteArrayOutputStream()

@@ -26,7 +26,10 @@ public abstract record ConstUnion
         {
             using JsonDocument doc = JsonDocument.ParseValue(ref reader);
             string raw = doc.RootElement.GetRawText();
-            if (doc.RootElement.TryGetProperty("object", out JsonElement disc))
+            if (
+                doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("object", out JsonElement disc)
+            )
             {
                 if (disc.ValueKind == JsonValueKind.Null)
                 {

@@ -32,7 +32,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.util.LinkedList
 import kotlin.time.Duration.Companion.seconds
@@ -105,7 +104,6 @@ class OpenIdConnectAuthenticatorTest {
         )
 
     @Test
-    @Tag("authoidc002")
     @DisplayName("builds authorization url from discovery")
     fun buildsAuthorizationUrlFromDiscovery() {
         val client = FakeApiClient()
@@ -125,7 +123,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoauthcode018")
     @DisplayName("omits an empty state from the authorization url")
     fun omitsAnEmptyStateFromTheAuthorizationUrl() {
         val client = FakeApiClient()
@@ -145,7 +142,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc010")
     @DisplayName("the OpenID Connect authenticator fetches the discovery document")
     fun theOpenidConnectAuthenticatorFetchesTheDiscoveryDocument() {
         val client = FakeApiClient()
@@ -163,7 +159,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc008")
     @DisplayName("does not send the transport default headers to the discovery endpoint")
     fun doesNotSendTheTransportDefaultHeadersToTheDiscoveryEndpoint() {
         val client = FakeApiClient()
@@ -179,7 +174,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc054")
     @DisplayName("discovery follows a redirect and carries none of the transport default headers")
     fun discoveryFollowsARedirectAndCarriesNoneOfTheTransportDefaultHeaders() {
         val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
@@ -208,7 +202,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc055")
     @DisplayName("a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built")
     fun aDiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt() {
         var sent = 0
@@ -236,7 +229,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc033")
     @DisplayName("a failed discovery request reports its method and path in the error")
     fun aFailedDiscoveryRequestReportsItsMethodAndPathInTheError() {
         val client = FakeApiClient()
@@ -251,7 +243,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc017")
     @DisplayName("obtains token after code exchange")
     fun obtainsTokenAfterCodeExchange() {
         val client = FakeApiClient()
@@ -272,7 +263,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc013")
     @DisplayName("get auth headers returns bearer after exchange")
     fun getAuthHeadersReturnsBearerAfterExchange() {
         val client = FakeApiClient()
@@ -312,7 +302,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc027")
     @DisplayName("a discovery response with a non 2xx status raises an error")
     fun aDiscoveryResponseWithANon2xxStatusRaisesAnError() {
         val client = FakeApiClient()
@@ -334,7 +323,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc007")
     @DisplayName("a discovery response with status 404 raises the not found error")
     fun aDiscoveryResponseWithStatus404RaisesTheNotFoundError() {
         val client = FakeApiClient()
@@ -351,7 +339,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc006")
     @DisplayName("discovery transport failure propagates network exception")
     fun discoveryTransportFailurePropagatesNetworkException() {
         // Discovery is an HTTP call like any other: a transport failure from
@@ -380,7 +367,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc016")
     @DisplayName("malformed discovery document raises serialization exception")
     fun malformedDiscoveryDocumentRaisesSerializationException() {
         val client = FakeApiClient()
@@ -397,7 +383,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("misc070")
     @DisplayName("a discovery document that is not a JSON object raises a serialization error without the body")
     fun aDiscoveryDocumentThatIsNotAJSONObjectRaisesASerializationErrorWithoutTheBody() {
         val client = FakeApiClient()
@@ -416,7 +401,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("misc076")
     @DisplayName("a call made during a code exchange reuses the discovered configuration")
     fun aCallMadeDuringACodeExchangeReusesTheDiscoveredConfiguration() {
         val client = FakeApiClient()
@@ -442,7 +426,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("misc078")
     @DisplayName("an Open ID Connect authorization URL carries an S256 PKCE challenge and a nonce")
     fun anOpenIDConnectAuthorizationURLCarriesAnS256PKCEChallengeAndANonce() {
         val client = FakeApiClient()
@@ -458,7 +441,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("serialization103")
     @DisplayName("a body that is not well formed JSON is rejected with an error describing the document")
     fun aBodyThatIsNotWellFormedJSONIsRejectedWithAnErrorDescribingTheDocument() {
         // The parser's own message quotes an excerpt of its input, so neither
@@ -478,7 +460,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc025")
     @DisplayName("a discovery document without an authorization endpoint is refused")
     fun aDiscoveryDocumentWithoutAnAuthorizationEndpointIsRefused() {
         val client = FakeApiClient()
@@ -497,7 +478,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc026")
     @DisplayName("a discovery document without a token endpoint is refused")
     fun aDiscoveryDocumentWithoutATokenEndpointIsRefused() {
         val client = FakeApiClient()
@@ -512,7 +492,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr030")
     @DisplayName("a call without an injected api client raises an error")
     fun aCallWithoutAnInjectedApiClientRaisesAnError() {
         val auth = createAuthenticator()
@@ -523,7 +502,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme008")
     @DisplayName("an empty sso auth credential variable makes construction fail and the error names it")
     fun anEmptySsoAuthCredentialVariableMakesConstructionFailAndTheErrorNamesIt() {
         val saved = CredentialEnvironment.lookup
@@ -547,7 +525,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoauthcode014")
     @DisplayName("the authenticator reports the host it was configured with")
     fun theAuthenticatorReportsTheHostItWasConfiguredWith() {
         val auth = createAuthenticator()
@@ -556,7 +533,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc011")
     @DisplayName("fetches discovery document only once")
     fun fetchesDiscoveryDocumentOnlyOnce() {
         val client = FakeApiClient()
@@ -577,7 +553,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc024")
     @DisplayName("a discovery issuer that does not match the discovery URL is refused")
     fun aDiscoveryIssuerThatDoesNotMatchTheDiscoveryUrlIsRefused() {
         // F859: a document served under one issuer must not name another.
@@ -599,7 +574,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc004")
     @DisplayName("discovery accepts a matching issuer with a trailing slash")
     fun discoveryAcceptsAMatchingIssuerWithATrailingSlash() {
         val client = FakeApiClient()
@@ -615,7 +589,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc005")
     @DisplayName("discovery rejects a clear text endpoint unless it is loopback")
     fun discoveryRejectsAClearTextEndpointUnlessItIsLoopback() {
         for ((tokenEndpoint, accepted) in listOf(
@@ -646,7 +619,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc050")
     @DisplayName("a discovery document without an issuer is rejected")
     fun aDiscoveryDocumentWithoutAnIssuerIsRejected() {
         for (issuer in listOf("", "\"issuer\":null,", "\"issuer\":7,")) {
@@ -666,7 +638,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc051")
     @DisplayName("a clear text discovery url on a host that is not loopback is refused before any request is sent")
     fun aClearTextDiscoveryUrlOnAHostThatIsNotLoopbackIsRefusedBeforeAnyRequestIsSent() {
         for (host in listOf("auth.example.com", "idp.localhost", "127.example.com", "127.0.0.1.example.com", "192.168.1.10")) {
@@ -690,7 +661,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc052")
     @DisplayName("a clear text endpoint is accepted on a loopback host only")
     fun aClearTextEndpointIsAcceptedOnALoopbackHostOnly() {
         val accepted = listOf("localhost", "127.0.0.1", "127.0.0.2", "[::1]")
@@ -715,7 +685,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc053")
     @DisplayName("a max age too long for an integer is read as the one year ceiling")
     fun aMaxAgeTooLongForAnIntegerIsReadAsTheOneYearCeiling() {
         val clock = FakeClock()
@@ -743,7 +712,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc022")
     @DisplayName("the authorization url always requests the openid scope once")
     fun theAuthorizationUrlAlwaysRequestsTheOpenidScopeOnce() {
         for (scopes in listOf(listOf("profile"), listOf("openid", "profile"), listOf("profile", "openid", "openid"))) {
@@ -773,7 +741,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc032")
     @DisplayName("a discovered endpoint that is not https is rejected")
     fun aDiscoveredEndpointThatIsNotHttpsIsRejected() {
         // F859: the token endpoint receives the client secret and the code.
@@ -792,7 +759,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbasic006")
     @DisplayName("the string form of an OpenID Connect authenticator masks the client secret")
     fun redactsSecret() {
         val auth = createAuthenticator()
@@ -804,7 +770,6 @@ class OpenIdConnectAuthenticatorTest {
     private fun discovery(authorizeUrl: String) = """{"issuer":"https://auth.example.com","authorization_endpoint":"$authorizeUrl","token_endpoint":"https://auth.example.com/token"}"""
 
     @Test
-    @Tag("authoidc031")
     @DisplayName("a cached discovery document is fetched again once its max age has elapsed")
     fun aCachedDiscoveryDocumentIsFetchedAgainOnceItsMaxAgeHasElapsed() {
         val client = FakeApiClient()
@@ -823,7 +788,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc021")
     @DisplayName("rediscovery keeps the pkce verifier of the authorization url")
     fun rediscoveryKeepsThePkceVerifierOfTheAuthorizationUrl() {
         val client = FakeApiClient()
@@ -846,7 +810,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc015")
     @DisplayName("invalidate access token keeps the session and the refresh token")
     fun invalidateAccessTokenKeepsTheSessionAndTheRefreshToken() {
         val client = FakeApiClient()
@@ -866,7 +829,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc003")
     @DisplayName("caches the discovery document for the Cache-Control max age")
     fun cachesTheDiscoveryDocumentForTheCacheControlMaxAge() {
         val client = FakeApiClient()
@@ -884,7 +846,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc001")
     @DisplayName("a max age beyond one year is clamped to one year")
     fun aMaxAgeBeyondOneYearIsClampedToOneYear() {
         for (maxAge in listOf("9223372036854775807", "18446744073709551615")) {
@@ -902,7 +863,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth011")
     @DisplayName("a discovery response without a usable max age is cached for the default lifetime")
     fun aDiscoveryResponseWithoutAUsableMaxAgeIsCachedForTheDefaultLifetime() {
         val client = FakeApiClient()
@@ -920,7 +880,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoauthcode025")
     @DisplayName("the redacted repr shows the non secret fields")
     fun theRedactedReprShowsTheNonSecretFields() {
         assertEquals(
@@ -933,7 +892,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc012")
     @DisplayName("generated scheme wrapper discovers from its spec url and sends the open id scope")
     fun generatedSchemeWrapperDiscoversFromItsSpecUrlAndSendsTheOpenIdScope() {
         val client = FakeApiClient()
@@ -959,7 +917,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc020")
     @DisplayName("rediscovery after max age expiry keeps the exchanged session")
     fun rediscoveryAfterMaxAgeExpiryKeepsTheExchangedSession() {
         // The discovery document expires immediately, so the next call fetches it
@@ -980,7 +937,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth029")
     @DisplayName("after the cached discovery document expires later calls use the newly fetched endpoints")
     fun afterTheCachedDiscoveryDocumentExpiresLaterCallsUseTheNewlyFetchedEndpoints() {
         val client = FakeApiClient()
@@ -1002,7 +958,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc009")
     @DisplayName("failed rediscovery keeps the old delegate")
     fun failedRediscoveryKeepsTheOldDelegate() {
         val client = FakeApiClient()
@@ -1069,7 +1024,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc029")
     @DisplayName("concurrent callers on a cold authenticator share one discovery request")
     fun concurrentCallersOnAColdAuthenticatorShareOneDiscoveryRequest() {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -1104,7 +1058,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("misc199")
     @DisplayName("OIDC discovery runs again when the cached document expires or its max age is zero")
     fun oidcDiscoveryRunsAgainWhenTheCachedDocumentExpiresOrItsMaxAgeIsZero() {
         val client = FakeApiClient()
@@ -1118,7 +1071,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("misc201")
     @DisplayName("a failed OIDC discovery request reports its request path without the query string")
     fun aFailedOIDCDiscoveryRequestReportsItsRequestPathWithoutTheQueryString() {
         val client = FakeApiClient()
@@ -1198,7 +1150,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc034")
     @DisplayName("each authorization url carries a fresh nonce")
     fun eachAuthorizationUrlCarriesAFreshNonce() {
         val client = FakeApiClient()
@@ -1214,7 +1165,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc035")
     @DisplayName("an id token with the right nonce issuer audience and a future expiry is accepted")
     fun anIdTokenWithTheRightNonceIssuerAudienceAndAFutureExpiryIsAccepted() {
         val auth = authenticatorReturning { idToken(claims(it, "aud", """["other","my-client-id"]""")) }
@@ -1225,7 +1175,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc036")
     @DisplayName("an id token with a different nonce from the authorization URL is rejected")
     fun anIdTokenWithADifferentNonceFromTheAuthorizationURLIsRejected() {
         val auth = authenticatorReturning { idToken(claims(it, "nonce", "\"replayed\"")) }
@@ -1239,7 +1188,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc037")
     @DisplayName("an id token with a different issuer from the discovered issuer is rejected")
     fun anIdTokenWithADifferentIssuerFromTheDiscoveredIssuerIsRejected() {
         val auth = authenticatorReturning { idToken(claims(it, "iss", "\"https://evil.example.com\"")) }
@@ -1253,7 +1201,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc038")
     @DisplayName("an id token whose audience lacks the client id is rejected with the OAuth2 token error")
     fun anIdTokenWhoseAudienceLacksTheClientIdIsRejectedWithTheOAuth2TokenError() {
         val auth = authenticatorReturning { idToken(claims(it, "aud", "\"other-client\"")) }
@@ -1267,7 +1214,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc039")
     @DisplayName("an id token expired beyond the clock skew is rejected with the OAuth2 token error")
     fun anIdTokenExpiredBeyondTheClockSkewIsRejectedWithTheOAuth2TokenError() {
         val expired =
@@ -1287,7 +1233,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc040")
     @DisplayName("an id token that is not a decodable JWT is rejected with the OAuth2 token error")
     fun anIdTokenThatIsNotADecodableJWTIsRejectedWithTheOAuth2TokenError() {
         val auth = authenticatorReturning { "not-a-jwt" }
@@ -1301,7 +1246,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc041")
     @DisplayName("a rejected id token leaves no session behind")
     fun aRejectedIdTokenLeavesNoSessionBehind() {
         val auth = authenticatorReturning { idToken(claims(it, "nonce", "\"replayed\"")) }
@@ -1313,7 +1257,6 @@ class OpenIdConnectAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoidc950")
     @DisplayName("a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error")
     fun aTokenRestoredBeforeDiscoveryAuthenticatesWithoutACodeExchangeAndAfterItIsRevokedTheAuthenticatorRaisesTheMustExchangeCodeError() =
         runBlocking<Unit> {

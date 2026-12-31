@@ -14,7 +14,6 @@ import { BearerAuthenticator } from "../src/auth/bearer-authenticator.js";
 import { DigestAuthenticator } from "../src/auth/digest-authenticator.js";
 
 describe("BasicAuthenticator", () => {
-  // bhv: authbasic011
   it("valid credentials produce basic header", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
@@ -25,7 +24,6 @@ describe("BasicAuthenticator", () => {
     expect(headers["Authorization"]).toBe("Basic YWxpY2U6czNjcmV0");
   });
 
-  // bhv: authbasic004
   it("non-ASCII credentials are encoded with the UTF-8 character set", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
@@ -37,7 +35,6 @@ describe("BasicAuthenticator", () => {
     });
   });
 
-  // bhv: auth036
   it("a Basic authenticator rejects a username containing a colon with an error", () => {
     expect(
       () =>
@@ -45,7 +42,6 @@ describe("BasicAuthenticator", () => {
     ).toThrow("Basic auth username must not contain ':' (RFC 7617 §2)");
   });
 
-  // bhv: authbasic018
   it("a basic password may contain a colon", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
@@ -57,7 +53,6 @@ describe("BasicAuthenticator", () => {
     });
   });
 
-  // bhv: authbasic020
   it("a basic authenticator masks the password in its debug output", () => {
     class PetStoreBasicAuthenticator extends BasicAuthenticator {}
     const auth = new PetStoreBasicAuthenticator(
@@ -70,7 +65,6 @@ describe("BasicAuthenticator", () => {
     );
   });
 
-  // bhv: errors081
   it("a credential refused at construction names whether the username or password is wrong", () => {
     expect(
       () =>
@@ -82,7 +76,6 @@ describe("BasicAuthenticator", () => {
     ).toThrow(/password/);
   });
 
-  // bhv: authbasic009
   it("rejects username with crlf at construction", () => {
     expect(
       () =>
@@ -94,7 +87,6 @@ describe("BasicAuthenticator", () => {
     ).toThrow(TypeError);
   });
 
-  // bhv: authbasic007
   it("rejects password with nul at construction", () => {
     expect(
       () =>
@@ -102,7 +94,6 @@ describe("BasicAuthenticator", () => {
     ).toThrow(TypeError);
   });
 
-  // bhv: authbasic008
   it("rejects username with colon at construction", () => {
     expect(
       () =>
@@ -110,7 +101,6 @@ describe("BasicAuthenticator", () => {
     ).toThrow(TypeError);
   });
 
-  // bhv: authbasic006
   it("the string form of the basic scheme masks the password", () => {
     // authenticator-secret-in-default-string-repr: the default inspect/JSON
     // representation must never expose the stored password.
@@ -124,7 +114,6 @@ describe("BasicAuthenticator", () => {
     expect(util.inspect(auth)).toContain("***");
   });
 
-  // bhv: authbasic010
   it("the redacted repr shows host and username and masks the password", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
@@ -141,7 +130,6 @@ describe("BasicAuthenticator", () => {
     });
   });
 
-  // bhv: authbasic005
   it("the string form of a basic authenticator never contains the password", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
@@ -172,7 +160,6 @@ describe("BasicAuthenticator", () => {
       restore(secretVariable, savedSecret);
     });
 
-    // bhv: authbasic001
     it("basic credentials are read from the environment when none are passed", () => {
       process.env[userVariable] = "alice";
       process.env[secretVariable] = ["pw", "value"].join("-");
@@ -187,7 +174,6 @@ describe("BasicAuthenticator", () => {
       });
     });
 
-    // bhv: authbasic012
     it("an empty variable counts as unset", () => {
       process.env[userVariable] = "";
       process.env[secretVariable] = "x";
@@ -205,7 +191,6 @@ describe("BasicAuthenticator", () => {
       );
     });
 
-    // bhv: authbasic013
     it("explicit credentials win over the environment", () => {
       process.env[userVariable] = "from-env";
       process.env[secretVariable] = "from-env";
@@ -220,7 +205,6 @@ describe("BasicAuthenticator", () => {
       });
     });
 
-    // bhv: authbasic003
     it("missing or empty credentials fail at construction", () => {
       delete process.env[userVariable];
       process.env[secretVariable] = "x";
@@ -252,7 +236,6 @@ describe("BasicAuthenticator", () => {
       );
     });
 
-    // bhv: misc068
     it("an environment credential that is set but empty counts as unset and an empty value is refused", () => {
       for (const empty of [userVariable, secretVariable]) {
         process.env[userVariable] = "alice";
@@ -297,7 +280,6 @@ describe("DigestAuthenticator", () => {
     `Digest username="Mufasa", realm="${realm}", nonce="${nonce}", uri="/dir/index.html", algorithm=${algorithm}, ` +
     `response="${response}", qop=auth, nc=00000001, cnonce="${cnonce}", opaque="${opaque}"`;
 
-  // bhv: authdigest700
   it("the MD5 answer to the RFC 7616 example challenge has the expected response and field order", () => {
     const auth = mufasa();
     expect(auth.authorization("GET", "/dir/index.html")).toBeNull();
@@ -308,7 +290,6 @@ describe("DigestAuthenticator", () => {
     expect(auth.getAuthHeaders()).toEqual({});
   });
 
-  // bhv: authdigest701
   it("the SHA 256 digest answer to the RFC 7616 example challenge has the expected response", () => {
     for (const [algorithm, response] of [
       [
@@ -329,7 +310,6 @@ describe("DigestAuthenticator", () => {
     }
   });
 
-  // bhv: merged325
   it("the sha256 digest matches the published known answers", () => {
     for (const [algorithm, response] of [
       [
@@ -350,7 +330,6 @@ describe("DigestAuthenticator", () => {
     }
   });
 
-  // bhv: authdigest704
   it("a challenge without qop is answered in the RFC 2069 form", () => {
     const auth = mufasa();
     expect(
@@ -364,7 +343,6 @@ describe("DigestAuthenticator", () => {
     );
   });
 
-  // bhv: authdigest705
   it("a challenge offering only qop auth int or an unknown algorithm is not answered", () => {
     const auth = mufasa();
     expect(
@@ -380,7 +358,6 @@ describe("DigestAuthenticator", () => {
     expect(auth.authorization("GET", "/dir/index.html")).toBeNull();
   });
 
-  // bhv: authdigest706
   it("unusable credentials fail at construction and the password is masked", () => {
     expect(() => new DigestAuthenticator(host, "", secret)).toThrow(
       new TypeError("Digest username must not be empty"),
@@ -408,7 +385,6 @@ describe("DigestAuthenticator", () => {
     expect(JSON.stringify(auth)).not.toContain(secret);
   });
 
-  // bhv: authsecret001
   it("a credential given as a secret is sent as its plain value and never printed", () => {
     const auth = new BasicAuthenticator(
       "https://api.example.com",
@@ -453,7 +429,6 @@ describe("BasicAuthenticator credential checks and printed output", () => {
     }
   });
 
-  // bhv: merged244
   it("malformed basic credentials are rejected when the authenticator is built", () => {
     expect(
       () =>
@@ -496,7 +471,6 @@ describe("BasicAuthenticator credential checks and printed output", () => {
     ).toThrow(TypeError);
   });
 
-  // bhv: merged297
   it("the printed output of each authenticator hides its secret.", () => {
     const basic = new BasicAuthenticator(
       "https://api.example.com",

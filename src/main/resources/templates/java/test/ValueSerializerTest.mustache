@@ -1176,11 +1176,13 @@ class ValueSerializerTest {
     /** A transport that keeps the URL it was asked for. */
     private static final class UrlRecorder implements ApiClient {
         private String url = "";
+        private @Nullable Object body;
 
         @Override
         public ApiHttpResponse sendRequest(
                 String method, String url, Map<String, String> headers, @Nullable Object body) {
             this.url = url;
+            this.body = body;
             return new ApiHttpResponse(200, "{}", ApiHttpResponse.ResponseHeaders.of(Map.of()));
         }
 
@@ -1205,6 +1207,11 @@ class ValueSerializerTest {
         void send(Map<String, Object> query) {
             invokeApi("echoOperation", "GET", "/test/echo", query, new java.util.HashMap<>(), null,
                     new String[] {"application/json"}, "application/json", null, null);
+        }
+
+        void sendForm(Map<String, Object> query, Map<String, Object> form) {
+            invokeApi("echoOperation", "POST", "/items", query, new java.util.HashMap<>(), form,
+                    new String[] {"application/json"}, "application/x-www-form-urlencoded", null, null);
         }
     }
 
@@ -1469,17 +1476,14 @@ class ValueSerializerTest {
         for (String[] row : rows) {
             java.net.URI link = java.net.URI.create(row[0]);
             assertEquals(row[0], ValueSerializer.serializeStyled("link", link, "header", "string", null, "simple", false));
-            {{invokerPackage}}.BaseApiTest.CapturingApiClient client = new {{invokerPackage}}.BaseApiTest.CapturingApiClient();
-            {{invokerPackage}}.BaseApiTest.TestableApi api =
-                    new {{invokerPackage}}.BaseApiTest.TestableApi(client, "http://localhost");
+            UrlRecorder client = new UrlRecorder();
             Map<String, Object> query = new java.util.HashMap<>();
             query.put("link", ValueSerializer.serializeStyled("link", link, "query", "string", null, "form", true));
             Map<String, Object> form = new java.util.HashMap<>();
             form.put("link", ObjectSerializer.toFormValue(link));
-            api.call("POST", "/items", query, new java.util.HashMap<>(), form,
-                    new String[] {"application/json"}, "application/x-www-form-urlencoded", null, null);
-            assertTrue(client.capturedUrl.endsWith("?link=" + row[1]), client.capturedUrl);
-            assertEquals("link=" + row[1], client.capturedBody());
+            new QueryApi(client).sendForm(query, form);
+            assertTrue(client.url.endsWith("?link=" + row[1]), client.url);
+            assertEquals("link=" + row[1], client.body);
         }
     }
 }

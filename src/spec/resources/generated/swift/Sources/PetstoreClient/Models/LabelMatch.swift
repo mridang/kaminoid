@@ -55,3 +55,5 @@ public struct LabelMatch: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.label), forKey: .label)
   }
 }
+
+extension LabelMatch: JSONObjectModel {}

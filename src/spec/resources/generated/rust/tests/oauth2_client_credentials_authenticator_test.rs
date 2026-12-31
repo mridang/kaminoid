@@ -114,7 +114,6 @@ fn create_authenticator() -> OAuth2ClientCredentialsAuthenticator {
 // The token body is written in the canonical key order on every run, whatever
 // the HashMap iteration order.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred016 */
 async fn the_client_credentials_token_request_body_uses_a_fixed_parameter_order() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -131,7 +130,6 @@ async fn the_client_credentials_token_request_body_uses_a_fixed_parameter_order(
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred008 */
 async fn the_access_token_is_returned_as_a_bearer_authorization_header() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok-abc","expires_in":3600}"#, 200);
@@ -145,7 +143,6 @@ async fn the_access_token_is_returned_as_a_bearer_authorization_header() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred012 */
 async fn sends_request_to_token_url() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -160,7 +157,6 @@ async fn sends_request_to_token_url() {
 }
 
 #[test]
-/* bhv: authoauthtwoauthcode014 */
 fn the_authenticator_reports_the_host_it_was_configured_with() {
     let auth = create_authenticator();
     assert_eq!("https://api.example.com", auth.host());
@@ -170,7 +166,6 @@ fn the_authenticator_reports_the_host_it_was_configured_with() {
 /// PROPAGATED via `try_auth_headers`, not swallowed into an empty header map
 /// that sends the request unauthenticated.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred015 */
 async fn token_fetch_error_is_surfaced_not_swallowed() {
     let client = Arc::new(FakeApiClient::new());
     // Token endpoint rejects the request (e.g. invalid_client).
@@ -190,7 +185,6 @@ async fn token_fetch_error_is_surfaced_not_swallowed() {
 /// map (interface conformance), confirming both the error path and the
 /// collapse path exist.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth015 */
 async fn when_the_token_request_fails_the_header_call_returns_headers_with_no_authorization_entry()
 {
     let client = Arc::new(FakeApiClient::new());
@@ -207,7 +201,6 @@ async fn when_the_token_request_fails_the_header_call_returns_headers_with_no_au
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred003 */
 async fn a_fetched_token_is_reused_across_calls() {
     // The token manager caches the access token until expiry, so two
     // consecutive header requests reuse the same token and issue only a single
@@ -236,7 +229,6 @@ async fn a_fetched_token_is_reused_across_calls() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authscopes001 */
 async fn one_token_is_requested_and_cached_per_scope_set() {
     /* Three replies are queued: a fourth token request would panic. */
     let client = Arc::new(FakeApiClient::new());
@@ -286,7 +278,6 @@ async fn one_token_is_requested_and_cached_per_scope_set() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred005 */
 async fn invalidate_access_token_drops_the_cached_token_so_the_next_call_fetches_a_new_one() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -306,7 +297,6 @@ async fn invalidate_access_token_drops_the_cached_token_so_the_next_call_fetches
 /// The request body keeps `-._~` and the alphanumerics literal and
 /// percent-encodes `*`, `!`, `'`, `(` and `)`, the same set as the Basic header.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred006 */
 async fn the_token_request_body_keeps_tilde_literal_and_percent_encodes_reserved_punctuation() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"at","expires_in":3600}"#, 200);
@@ -331,7 +321,6 @@ async fn the_token_request_body_keeps_tilde_literal_and_percent_encodes_reserved
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred002 */
 async fn basic_auth_url_encodes_client_id_and_secret() {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
     // client_id and client_secret MUST be application/x-www-form-
@@ -366,7 +355,6 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
 }
 
 #[test]
-/* bhv: authbasic006 */
 fn the_string_form_of_a_client_credentials_authenticator_masks_the_client_secret() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
@@ -375,7 +363,6 @@ fn the_string_form_of_a_client_credentials_authenticator_masks_the_client_secret
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred009 */
 async fn scheme_wrapper_sends_the_spec_scopes_to_the_spec_token_url() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -432,7 +419,6 @@ async fn the_scheme_wrapper_sends_the_declared_scopes_to_the_declared_token_url(
 }
 
 #[test]
-/* bhv: auth016 */
 fn every_debug_or_repr_form_of_an_authenticator_masks_its_secrets_and_names_its_own_type() {
     let auth = MachineAuthClientCredentialsAuthenticator::new(
         "https://api.example.com",
@@ -453,7 +439,6 @@ fn every_debug_or_repr_form_of_an_authenticator_masks_its_secrets_and_names_its_
 /// The Basic client-auth header keeps `-._~` literal and percent-encodes
 /// everything else, including `*`, `!`, `'`, `(` and `)`.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred001 */
 async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reserved_punctuation() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"at","expires_in":3600}"#, 200);
@@ -478,7 +463,6 @@ async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reser
 
 /// The redacted representation shows every non-secret field.
 #[test]
-/* bhv: authoauthtwoauthcode025 */
 fn the_redacted_repr_shows_the_non_secret_fields() {
     let auth = create_authenticator();
     assert_eq!(
@@ -491,7 +475,6 @@ client_auth_method: Body }",
 
 /// A header call whose token exchange fails returns the error and no headers.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth001 */
 async fn a_synchronous_header_call_on_a_credential_that_needs_an_async_step_raises_an_error() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"error":"invalid_client"}"#, 401);
@@ -509,7 +492,6 @@ async fn a_synchronous_header_call_on_a_credential_that_needs_an_async_step_rais
 
 /// Invalidating the token before any exchange has happened raises nothing and sends no request.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth002 */
 async fn invalidating_the_token_before_any_exchange_raises_nothing_and_sends_no_request() {
     let client = Arc::new(FakeApiClient::new());
     let mut auth = create_authenticator();
@@ -558,7 +540,6 @@ impl ApiClient for StalledApiClient {
 
 /// Cancelling a call drops the token request it started and returns without waiting for the endpoint.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth013 */
 async fn cancelling_a_call_stops_the_token_request_it_started() {
     let dropped = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let mut auth = create_authenticator();
@@ -584,7 +565,6 @@ async fn cancelling_a_call_stops_the_token_request_it_started() {
 
 /// A credential that needs HTTP is given the transport it is injected with and sends its token request through it.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth025 */
 async fn a_credential_that_sends_http_requests_uses_the_clients_transport() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -608,7 +588,6 @@ async fn a_credential_that_sends_http_requests_uses_the_clients_transport() {
 
 /// The client-credentials grant posts to the declared token URL with the grant type and the scopes joined by a plus.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth050 */
 async fn the_client_credentials_grant_posts_the_declared_scopes_joined_by_a_plus_to_the_token_url()
 {
     let client = Arc::new(FakeApiClient::new());
@@ -629,7 +608,6 @@ async fn the_client_credentials_grant_posts_the_declared_scopes_joined_by_a_plus
 
 /// With no token held, the authenticator produces no headers: the infallible call is empty and the fallible one is an error.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth052 */
 async fn an_oauth_authenticator_with_no_token_refuses_to_produce_headers() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"error":"invalid_client"}"#, 401);
@@ -644,7 +622,6 @@ async fn an_oauth_authenticator_with_no_token_refuses_to_produce_headers() {
 
 /// A non-success token response is an OAuth2 server error that carries the status and the response body.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth054 */
 async fn a_non_success_token_response_surfaces_as_an_oauth2_server_error_with_status_and_body() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"error":"invalid_client"}"#, 401);
@@ -693,7 +670,6 @@ async fn a_non_success_token_response_surfaces_as_an_oauth_server_error_with_its
 
 /// A transport failure during the token request reaches the caller with its own message, not a rewrapped one.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth055 */
 async fn a_network_failure_during_a_token_request_reaches_the_caller_unchanged() {
     struct NetworkDownApiClient;
 
@@ -738,7 +714,6 @@ async fn a_network_failure_during_a_token_request_reaches_the_caller_unchanged()
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: misc198 */
 async fn a_new_client_credentials_grant_without_expires_in_clears_the_expiry_of_the_previous_token()
 {
     let client = Arc::new(FakeApiClient::new());
@@ -756,7 +731,6 @@ async fn a_new_client_credentials_grant_without_expires_in_clears_the_expiry_of_
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred950 */
 async fn the_client_credentials_authenticator_sends_its_token_parameters_hands_its_token_to_the_listener_and_revokes_it_with_its_own_client_authentication(
 ) {
     let client = Arc::new(FakeApiClient::new());
@@ -807,7 +781,6 @@ async fn the_client_credentials_authenticator_sends_its_token_parameters_hands_i
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authintegration950 */
 async fn an_error_from_the_token_listener_on_renewal_after_a_401_reaches_the_caller_unchanged() {
     let tokens = std::sync::atomic::AtomicUsize::new(0);
     let server = RawServer::serve(move |conn| {
@@ -847,4 +820,77 @@ async fn an_error_from_the_token_listener_on_renewal_after_a_401_reaches_the_cal
 
     assert_eq!("the disk is full", error.to_string());
     assert_eq!(3, server.hits());
+}
+
+/// A call that waits for the token request of another call is cancelled by its own token: the
+/// other call gets the token and one token request is sent (D202).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_cancelled_while_it_waits_for_a_token_raises_the_cancellation_error() {
+    let (asked, mut grants) = tokio::sync::mpsc::unbounded_channel();
+    let server = RawServer::serve(move |conn| {
+        conn.read_body();
+        let body = if conn.head.starts_with("POST /token ") {
+            let _ = asked.send(());
+            conn.await_release();
+            r#"{"access_token":"tok1","expires_in":3600}"#
+        } else {
+            "{}"
+        };
+        let length = format!("Content-Length: {}", body.len());
+        let _ = conn.head(200, &["Content-Type: application/json", length.as_str()]);
+        let _ = conn.write(body.as_bytes());
+    });
+    let auth = OAuth2ClientCredentialsAuthenticator::new(
+        &server.url(""),
+        "id",
+        "sec",
+        &server.url("/token"),
+        vec![],
+    );
+    let client = Arc::new(petstore::Client::new(Box::new(auth), None));
+
+    let first = {
+        let client = client.clone();
+        tokio::spawn(async move {
+            client
+                .request("GET", "/items", None, None, None, None)
+                .await
+        })
+    };
+    grants
+        .recv()
+        .await
+        .expect("the first call asks for a token");
+    let token = tokio_util::sync::CancellationToken::new();
+    let second = {
+        let client = client.clone();
+        let options = petstore::RequestOptions::new().cancellation_token(token.clone());
+        tokio::spawn(async move {
+            client
+                .request("GET", "/items", None, None, None, Some(options))
+                .await
+        })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!second.is_finished(), "the second call waits for the token");
+    token.cancel();
+
+    let left = tokio::time::timeout(std::time::Duration::from_secs(5), second).await;
+    let failure = left
+        .expect("the call leaves")
+        .expect("the task finishes")
+        .expect_err("the call is cancelled");
+    assert_eq!("The call was cancelled", failure.to_string());
+    assert!(!first.is_finished(), "the endpoint has not answered yet");
+    server.release();
+    let answer = first
+        .await
+        .expect("the task finishes")
+        .expect("the first call gets its token");
+    assert_eq!(200, answer.status_code());
+    assert!(server
+        .heads()
+        .iter()
+        .any(|head| head.to_lowercase().contains("authorization: bearer tok1")));
+    assert!(grants.try_recv().is_err(), "one token request is sent");
 }

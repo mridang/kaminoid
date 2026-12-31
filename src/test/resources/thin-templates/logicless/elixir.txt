@@ -241,6 +241,7 @@ loop exNullables
 loop exPlainTypes
 loop exPrefixes
 loop exReadOnlys
+loop exRequiredDefaultedFields
 loop exRequiredNullableFields
 loop exRequiredValueFields
 loop exSecretFields

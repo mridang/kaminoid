@@ -72,7 +72,8 @@ public class BaseApiTest
         public global::System.Threading.Tasks.Task<ApiResult<ByteStream>> StreamAsync(
             string method,
             string path,
-            IAuthenticator? auth = null
+            IAuthenticator? auth = null,
+            CancellationToken cancellationToken = default
         )
         {
             return InvokeApiForStreamAsync(
@@ -83,7 +84,8 @@ public class BaseApiTest
                 null,
                 ["application/octet-stream"],
                 "application/json",
-                auth
+                auth,
+                cancellationToken: cancellationToken
             );
         }
 
@@ -461,7 +463,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a call whose method is not get, head, options or trace gets one generated idempotency key that every retry, redirect and 401 replay repeats"
     )]
-    [Trait("bhv", "retries066")]
     public async global::System.Threading.Tasks.Task ACallWhoseMethodIsNotGetHeadOptionsOrTraceGetsOneGeneratedIdempotencyKeyThatEveryRetryRedirectAnd401ReplayRepeats()
     {
         var retried = new StepHandler(503, 503, 200);
@@ -487,7 +488,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "an idempotency key the caller sends in the default or per-call headers is kept in any case of its name and repeated on every retry"
     )]
-    [Trait("bhv", "retries067")]
     [InlineData("transport")]
     [InlineData("configuration")]
     [InlineData("call")]
@@ -522,7 +522,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "without the idempotency header option no key is added, a safe method gets none, and each call gets its own key"
     )]
-    [Trait("bhv", "retries068")]
     public async global::System.Threading.Tasks.Task WithoutTheIdempotencyHeaderOptionNoKeyIsAddedASafeMethodGetsNoneAndEachCallGetsItsOwnKey()
     {
         var unset = new StepHandler(503, 200);
@@ -568,7 +567,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the observer is told of each retry before its wait with the attempt the wait the status and the error"
     )]
-    [Trait("bhv", "hooks026")]
     public async global::System.Threading.Tasks.Task TheObserverIsToldOfEachRetryBeforeItsWaitWithTheAttemptTheWaitTheStatusAndTheError()
     {
         var clock = new FakeTimeProvider();
@@ -622,7 +620,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a call that is not retried, a replay after a 401, a redirect, or a retry the time budget refuses gives no retry notification"
     )]
-    [Trait("bhv", "hooks027")]
     public async global::System.Threading.Tasks.Task ACallThatIsNotRetriedAReplayAfterA401ARedirectOrARetryTheTimeBudgetRefusesGivesNoRetryNotification()
     {
         /* The wait a 429 asks for is longer than the whole timeout, so the time budget refuses it. */
@@ -656,7 +653,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an error thrown by a retry notification is swallowed and the call succeeds, and a chain tells each observer in hook order"
     )]
-    [Trait("bhv", "hooks028")]
     public async global::System.Threading.Tasks.Task AnErrorThrownByARetryNotificationIsSwallowedAndTheCallSucceedsAndAChainTellsEachObserverInHookOrder()
     {
         var log = new List<string>();
@@ -738,7 +734,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a 404 or 500 response raises the corresponding error through the API layer"
     )]
-    [Trait("bhv", "misc212")]
     public async global::System.Threading.Tasks.Task A404Or500ResponseRaisesTheCorrespondingErrorThroughTheAPILayer()
     {
         var notFound = new TestableApi(new StatusSequenceApiClient(404), "http://localhost");
@@ -769,7 +764,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a void operation ignores a success body of any kind and returns no data")]
-    [Trait("bhv", "misc209")]
     public async global::System.Threading.Tasks.Task AVoidOperationIgnoresASuccessBodyOfAnyKindAndReturnsNoData()
     {
         var textApi = new TestableApi(
@@ -827,7 +821,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the error carries the method and the path without the query string")]
-    [Trait("bhv", "errors036")]
     public async global::System.Threading.Tasks.Task TheErrorCarriesTheMethodAndThePathWithoutTheQueryString()
     {
         var client = new StatusSequenceApiClient(404);
@@ -854,7 +847,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "every request error including network and timeout failures carries method and path"
     )]
-    [Trait("bhv", "errors092")]
     public async global::System.Threading.Tasks.Task EveryRequestErrorIncludingNetworkAndTimeoutFailuresCarriesMethodAndPath()
     {
         var api = new TestableApi(new TimeoutApiClient(), "http://localhost");
@@ -876,7 +868,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a network failure error carries the request method and path")]
-    [Trait("bhv", "errors057")]
     public async global::System.Threading.Tasks.Task ANetworkFailureErrorCarriesTheRequestMethodAndPath()
     {
         var api = new TestableApi(new RefusedApiClient(), "http://localhost");
@@ -898,7 +889,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an absolute URL in a path bypasses the client base URL")]
-    [Trait("bhv", "errors027")]
     public async global::System.Threading.Tasks.Task AnAbsoluteURLInAPathBypassesTheClientBaseURL()
     {
         var api = new TestableApi(new StatusSequenceApiClient(500), "http://localhost/v2/");
@@ -920,7 +910,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a per-call timeout and max retries reach the transport")]
-    [Trait("bhv", "retries009")]
     public async global::System.Threading.Tasks.Task APerCallTimeoutAndMaxRetriesReachTheTransport()
     {
         var client = new CallOptionsApiClient(200, "{}");
@@ -940,7 +929,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the timeout reaches the transport for this call only")]
-    [Trait("bhv", "transport002")]
     public async global::System.Threading.Tasks.Task TheTimeoutReachesTheTransportForThisCallOnly()
     {
         var client = new CallOptionsApiClient(200, "{}");
@@ -954,7 +942,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a per call header replaces a default header of the same name")]
-    [Trait("bhv", "operations001")]
     public async global::System.Threading.Tasks.Task APerCallHeaderReplacesADefaultHeaderOfTheSameName()
     {
         var client = new CallOptionsApiClient(200, "{}");
@@ -979,7 +966,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the replay after a 401 is part of the same call and keeps its retries")]
-    [Trait("bhv", "merged318")]
     public async global::System.Threading.Tasks.Task TheReplayAfterA401IsPartOfTheSameCallAndKeepsItsRetries()
     {
         var retried = new StepHandler(503, 401, 503, 503, 200);
@@ -1025,7 +1011,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "fresh authentication headers of a replay replace a hook header of the same name"
     )]
-    [Trait("bhv", "hooks007")]
     public async global::System.Threading.Tasks.Task FreshAuthenticationHeadersOfAReplayReplaceAHookHeaderOfTheSameName()
     {
         var hook = new RecordingHook { Edit = headers => headers["Authorization"] = "Bearer hook" };
@@ -1039,7 +1024,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a call that is retried by the transport calls start once and finish once")]
-    [Trait("bhv", "hooks008")]
     public async global::System.Threading.Tasks.Task ACallThatIsRetriedByTheTransportCallsStartOnceAndFinishOnce()
     {
         var hook = new RecordingHook();
@@ -1055,7 +1039,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the plain and the WithHttpInfo variant of an operation call the hook once each"
     )]
-    [Trait("bhv", "hooks009")]
     public async global::System.Threading.Tasks.Task ThePlainAndTheWithHttpInfoVariantOfAnOperationCallTheHookOnceEach()
     {
         var hook = new RecordingHook();
@@ -1076,7 +1059,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "finish gets the status and lower cased response headers with no error on a 2xx"
     )]
-    [Trait("bhv", "hooks011")]
     public async global::System.Threading.Tasks.Task FinishGetsTheStatusAndLowerCasedResponseHeadersWithNoErrorOnA2xx()
     {
         var clock = new FakeTimeProvider();
@@ -1113,7 +1095,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "finish gets the status headers and the same typed API error the caller receives"
     )]
-    [Trait("bhv", "hooks012")]
     public async global::System.Threading.Tasks.Task FinishGetsTheStatusHeadersAndTheSameTypedAPIErrorTheCallerReceives()
     {
         var hook = new RecordingHook();
@@ -1145,7 +1126,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the finish hook gets status 0, no headers and the network error when no response arrived"
     )]
-    [Trait("bhv", "hooks013")]
     public async global::System.Threading.Tasks.Task TheFinishHookGetsStatus0NoHeadersAndTheNetworkErrorWhenNoResponseArrived()
     {
         var hook = new RecordingHook();
@@ -1174,7 +1154,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "finish gets the timeout error when the end to end budget runs out")]
-    [Trait("bhv", "hooks014")]
     public async global::System.Threading.Tasks.Task FinishGetsTheTimeoutErrorWhenTheEndToEndBudgetRunsOut()
     {
         var hook = new RecordingHook();
@@ -1199,7 +1178,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the finish hook gets the cancellation and the call raises it again, never as the timeout error"
     )]
-    [Trait("bhv", "hooks015")]
     public async global::System.Threading.Tasks.Task TheFinishHookGetsTheCancellationAndTheCallRaisesItAgainNeverAsTheTimeoutError()
     {
         var hook = new RecordingHook();
@@ -1226,7 +1204,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "finish gets the serialization error with the status that arrived when decoding fails"
     )]
-    [Trait("bhv", "hooks016")]
     public async global::System.Threading.Tasks.Task FinishGetsTheSerializationErrorWithTheStatusThatArrivedWhenDecodingFails()
     {
         var hook = new RecordingHook();
@@ -1245,7 +1222,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "finish is called when the request body cannot be encoded and nothing is sent"
     )]
-    [Trait("bhv", "hooks017")]
     public async global::System.Threading.Tasks.Task FinishIsCalledWhenTheRequestBodyCannotBeEncodedAndNothingIsSent()
     {
         var hook = new RecordingHook();
@@ -1271,7 +1247,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "finish gets the size of the encoded request body in bytes")]
-    [Trait("bhv", "hooks029")]
     public async global::System.Threading.Tasks.Task FinishGetsTheSizeOfTheEncodedRequestBodyInBytes()
     {
         var hook = new RecordingHook();
@@ -1286,7 +1261,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an error thrown by start reaches the caller unchanged with nothing sent")]
-    [Trait("bhv", "hooks018")]
     public async global::System.Threading.Tasks.Task AnErrorThrownByStartReachesTheCallerUnchangedWithNothingSent()
     {
         var failure = new InvalidOperationException("refused");
@@ -1305,7 +1279,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an error thrown by finish is swallowed and the caller still gets its own result or error"
     )]
-    [Trait("bhv", "hooks019")]
     public async global::System.Threading.Tasks.Task AnErrorThrownByFinishIsSwallowedAndTheCallerStillGetsItsOwnResultOrError()
     {
         var hook = new RecordingHook { ThrowOnFinish = new InvalidOperationException("observer") };
@@ -1321,7 +1294,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the url given to the hook never carries the query string or the fragment")]
-    [Trait("bhv", "hooks021")]
     public async global::System.Threading.Tasks.Task TheUrlGivenToTheHookNeverCarriesTheQueryStringOrTheFragment()
     {
         var hook = new RecordingHook();
@@ -1359,7 +1331,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a cookie parameter carrying a JSON model is fully percent encoded colons and dots included"
     )]
-    [Trait("bhv", "misc233")]
     public void ACookieParameterCarryingAJSONModelIsFullyPercentEncodedColonsAndDotsIncluded()
     {
         var api = new TestableApi("http://localhost");
@@ -1375,7 +1346,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a content cookie value is JSON percent encoded keeping only unreserved characters literal"
     )]
-    [Trait("bhv", "serializationobject224")]
     public void AContentCookieValueIsJSONPercentEncodedKeepingOnlyUnreservedCharactersLiteral()
     {
         var api = new TestableApi("http://localhost");
@@ -1391,7 +1361,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "a value that cannot be serialized raises the serialization error before any output is produced"
     )]
-    [Trait("bhv", "serialization009")]
     [InlineData("path")]
     [InlineData("header")]
     [InlineData("cookie")]
@@ -1442,7 +1411,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an invalid auth cookie fails the call before any request is sent")]
-    [Trait("bhv", "authintegration019")]
     public async global::System.Threading.Tasks.Task AnInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent()
     {
         var client = new CapturingApiClient();
@@ -1601,7 +1569,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a negative idle timeout is refused on the options and for one stream call"
     )]
-    [Trait("bhv", "options071")]
     public async global::System.Threading.Tasks.Task ANegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamCall()
     {
         const string text =
@@ -1742,7 +1709,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a non 2xx streaming call raises the typed error with the status and body never a stream"
     )]
-    [Trait("bhv", "streaming008")]
     public async global::System.Threading.Tasks.Task ANon2xxStreamingCallRaisesTheTypedErrorWithTheStatusAndBodyNeverAStream()
     {
         var client = new ScriptedStreamingClient(
@@ -1770,7 +1736,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a stream call sends the same user agent, request id, trace context and authentication as a buffered call"
     )]
-    [Trait("bhv", "streaming017")]
     public async global::System.Threading.Tasks.Task AStreamCallSendsTheSameUserAgentRequestIdTraceContextAndAuthenticationAsABufferedCall()
     {
         using var listener = RecordAllActivities();
@@ -1846,7 +1811,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a 401 on a streaming call refreshes the OAuth2 token and replays once before the stream returns"
     )]
-    [Trait("bhv", "streaming018")]
     public async global::System.Threading.Tasks.Task A401OnAStreamingCallRefreshesTheOAuth2TokenAndReplaysOnceBeforeTheStreamReturns()
     {
         var client = new ScriptedStreamingClient(
@@ -1885,7 +1849,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a transport without a streaming method fails a stream call as unsupported buffered calls work"
     )]
-    [Trait("bhv", "streaming030")]
     public async global::System.Threading.Tasks.Task ATransportWithoutAStreamingMethodFailsAStreamCallAsUnsupportedBufferedCallsWork()
     {
         var transport = new BufferedOnlyApiClient();
@@ -2003,7 +1966,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a streaming media type gets a stream method and a JSON Lines only operation gets no buffered one"
     )]
-    [Trait("bhv", "streaming028")]
     public void AStreamingMediaTypeGetsAStreamMethodAndAJSONLinesOnlyOperationGetsNoBufferedOne()
     {
         var names = typeof(StoreApi).GetMethods().Select(m => m.Name).ToHashSet();
@@ -2028,7 +1990,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an SSE request sends the event stream Accept header no cache and identity encoding"
     )]
-    [Trait("bhv", "sse006")]
     public async global::System.Threading.Tasks.Task AnSSERequestSendsTheEventStreamAcceptHeaderNoCacheAndIdentityEncoding()
     {
         var client = new EventStreamClient("data: a\n\n", "");
@@ -2072,7 +2033,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an SSE stream sends the initial last event id of the call on its first request"
     )]
-    [Trait("bhv", "sse012")]
     public async global::System.Threading.Tasks.Task AnSSEStreamSendsTheInitialLastEventIdOfTheCallOnItsFirstRequest()
     {
         var client = new EventStreamClient("data: a\n\n", "");
@@ -2090,7 +2050,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an SSE reconnect rebuilds the headers so a refreshed token is the one sent"
     )]
-    [Trait("bhv", "sse013")]
     public async global::System.Threading.Tasks.Task AnSSEReconnectRebuildsTheHeadersSoARefreshedTokenIsTheOneSent()
     {
         var client = new EventStreamClient("data: a\n\n", "");
@@ -2111,7 +2070,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an SSE reconnect sends Last-Event ID only when the last event id is not empty"
     )]
-    [Trait("bhv", "sse020")]
     public async global::System.Threading.Tasks.Task AnSSEReconnectSendsLastEventIDOnlyWhenTheLastEventIdIsNotEmpty()
     {
         var client = new EventStreamClient("data: a\n\n", "id: 5\ndata: b\n\n", "");
@@ -2251,7 +2209,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a failed re authentication leaves the 401 as it is")]
-    [Trait("bhv", "authintegration001")]
     public async global::System.Threading.Tasks.Task AFailedReAuthenticationLeavesThe401AsItIs()
     {
         var client = new StatusSequenceApiClient(401, 200);
@@ -2263,7 +2220,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a per call HTTP aware authenticator is given the APIs client")]
-    [Trait("bhv", "authintegration002")]
     public async global::System.Threading.Tasks.Task APerCallHTTPAwareAuthenticatorIsGivenTheAPIsClient()
     {
         var capturing = new CapturingApiClient();
@@ -2285,7 +2241,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "appends auth cookies to a Cookie header the operation already set")]
-    [Trait("bhv", "authintegration004")]
     public async global::System.Threading.Tasks.Task AppendsAuthCookiesToACookieHeaderTheOperationAlreadySet()
     {
         var auth = new TestAuthenticator(
@@ -2312,7 +2267,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the client authenticator is suppressed on an operation with empty security"
     )]
-    [Trait("bhv", "authintegration005")]
     public async global::System.Threading.Tasks.Task TheClientAuthenticatorIsSuppressedOnAnOperationWithEmptySecurity()
     {
         var client = new CapturingApiClient();
@@ -2356,7 +2310,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an alternative whose requirement names two schemes sends the credentials of both"
     )]
-    [Trait("bhv", "misc074")]
     public async global::System.Threading.Tasks.Task AnAlternativeWhoseRequirementNamesTwoSchemesSendsTheCredentialsOfBoth()
     {
         var client = new CapturingApiClient();
@@ -2394,7 +2347,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "several credential cookies are written in the order of the security requirement and an empty cookie header counts as absent"
     )]
-    [Trait("bhv", "merged259")]
     public async global::System.Threading.Tasks.Task SeveralCredentialCookiesAreWrittenInTheOrderOfTheSecurityRequirementAndAnEmptyCookieHeaderCountsAsAbsent()
     {
         var client = new CapturingApiClient();
@@ -2433,7 +2385,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "falls back to client level authenticator when no per call auth is supplied"
     )]
-    [Trait("bhv", "authintegration009")]
     public async global::System.Threading.Tasks.Task FallsBackToClientLevelAuthenticatorWhenNoPerCallAuthIsSupplied()
     {
         var client = new CapturingApiClient();
@@ -2454,7 +2405,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the headers an authenticator supplies are sent with the call")]
-    [Trait("bhv", "authintegration010")]
     public async global::System.Threading.Tasks.Task TheHeadersAnAuthenticatorSuppliesAreSentWithTheCall()
     {
         var auth = new TestAuthenticator(
@@ -2477,7 +2427,6 @@ public class BaseApiTest
     }
 
     [Theory(DisplayName = "has no per call authenticator on any Options object")]
-    [Trait("bhv", "authintegration011")]
     [InlineData(0, null)]
     [InlineData(-5, null)]
     [InlineData(null, -1)]
@@ -2494,7 +2443,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "inherited security operation applies the configured client authenticator")]
-    [Trait("bhv", "authintegration012")]
     public async global::System.Threading.Tasks.Task InheritedSecurityOperationAppliesTheConfiguredClientAuthenticator()
     {
         var client = new CapturingApiClient();
@@ -2524,7 +2472,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a per call auth option overrides the client level authenticator")]
-    [Trait("bhv", "authintegration013")]
     public async global::System.Threading.Tasks.Task APerCallAuthOptionOverridesTheClientLevelAuthenticator()
     {
         var client = new CapturingApiClient();
@@ -2551,7 +2498,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an operation with empty security suppresses a configured API key authenticator"
     )]
-    [Trait("bhv", "authintegration015")]
     public void AnOperationWithEmptySecuritySuppressesAConfiguredAPIKeyAuthenticator()
     {
         Assert.Same(NoAuth.Instance, NoAuth.Instance);
@@ -2564,7 +2510,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an operation with empty security sends no scheme credential")]
-    [Trait("bhv", "authintegration016")]
     public async global::System.Threading.Tasks.Task AnOperationWithEmptySecuritySendsNoSchemeCredential()
     {
         var client = new CapturingApiClient();
@@ -2662,7 +2607,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "authentication cookies are sent in the Cookie header")]
-    [Trait("bhv", "authintegration017")]
     public async global::System.Threading.Tasks.Task AuthenticationCookiesAreSentInTheCookieHeader()
     {
         var auth = new TestAuthenticator(
@@ -2686,7 +2630,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the typed error body is the raw body deserialized into the requested type"
     )]
-    [Trait("bhv", "errors029")]
     public void TheTypedErrorBodyIsTheRawBodyDeserializedIntoTheRequestedType()
     {
         var ex = new BadRequestException(
@@ -2702,7 +2645,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the typed error body accessor returns null without a response body")]
-    [Trait("bhv", "errors015")]
     public void TheTypedErrorBodyAccessorReturnsNullWithoutAResponseBody()
     {
         var ex = new BadRequestException(
@@ -2715,7 +2657,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an internal server error is a server error")]
-    [Trait("bhv", "errors031")]
     public async global::System.Threading.Tasks.Task AnInternalServerErrorIsAServerError()
     {
         var ex = await Assert.ThrowsAsync<InternalServerErrorException>(() =>
@@ -2736,7 +2677,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an invalid enum value raises an error")]
-    [Trait("bhv", "errors032")]
     public void AnInvalidEnumValueRaisesAnError()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -2751,7 +2691,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a not-found error is a client error and an API error")]
-    [Trait("bhv", "errors033")]
     public async global::System.Threading.Tasks.Task ANotFoundErrorIsAClientErrorAndAnApiError()
     {
         var ex = await Assert.ThrowsAsync<NotFoundException>(() =>
@@ -2772,7 +2711,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a JSON error body is parsed and kept as structured data on the error")]
-    [Trait("bhv", "errors034")]
     public async global::System.Threading.Tasks.Task AJsonErrorBodyIsParsedAndKeptAsStructuredDataOnTheError()
     {
         var ex = await Assert.ThrowsAsync<BadRequestException>(() =>
@@ -2791,7 +2729,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a text plain body for a model return is rejected naming the content type")]
-    [Trait("bhv", "errors035")]
     public async global::System.Threading.Tasks.Task ATextPlainBodyForAModelReturnIsRejectedNamingTheContentType()
     {
         var textApi = new TestableApi(new TextPlainApiClient(), "http://localhost");
@@ -2810,7 +2747,6 @@ public class BaseApiTest
     }
 
     [Theory(DisplayName = "a response status raises the exception class declared for that status")]
-    [Trait("bhv", "errors037")]
     [MemberData(nameof(StatusToException))]
     public async global::System.Threading.Tasks.Task AResponseStatusRaisesTheExceptionClassDeclaredForThatStatus(
         int status,
@@ -2841,7 +2777,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "all headers from selector flow through")]
-    [Trait("bhv", "operations002")]
     public async global::System.Threading.Tasks.Task AllHeadersFromSelectorFlowThrough()
     {
         var client = new CapturingApiClient();
@@ -2862,7 +2797,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an allowEmptyValue query parameter is sent when its value is an empty string"
     )]
-    [Trait("bhv", "operations003")]
     public async global::System.Threading.Tasks.Task AnAllowemptyvalueQueryParameterIsSentWhenItsValueIsAnEmptyString()
     {
         var client = new CapturingApiClient();
@@ -2882,7 +2816,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an explicit Accept header parameter beats the config default and the negotiated Accept"
     )]
-    [Trait("bhv", "operations004")]
     public async global::System.Threading.Tasks.Task AnExplicitAcceptHeaderParameterBeatsTheConfigDefaultAndTheNegotiatedAccept()
     {
         var client = new CapturingApiClient();
@@ -2905,7 +2838,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "API request uses resolved server URL")]
-    [Trait("bhv", "operations005")]
     public void APIRequestUsesResolvedServerURL()
     {
         var config = Configuration
@@ -2919,7 +2851,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the raw body is a string and never null even for an empty body")]
-    [Trait("bhv", "operations006")]
     public async global::System.Threading.Tasks.Task TheRawBodyIsAStringAndNeverNullEvenForAnEmptyBody()
     {
         var client = new CapturingApiClient();
@@ -2941,7 +2872,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a base URL with a trailing slash does not produce a double slash in the request URL"
     )]
-    [Trait("bhv", "operations007")]
     public async global::System.Threading.Tasks.Task ABaseUrlWithATrailingSlashDoesNotProduceADoubleSlashInTheRequestUrl()
     {
         // baseUrl='http://host/' + path='/v1/thing' must produce
@@ -2964,7 +2894,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a default Accept header from the configuration wins over the operation negotiated Accept"
     )]
-    [Trait("bhv", "operations008")]
     public async global::System.Threading.Tasks.Task ADefaultAcceptHeaderFromTheConfigurationWinsOverTheOperationNegotiatedAccept()
     {
         var client = new CapturingApiClient();
@@ -2987,7 +2916,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "default server variables produce correct base URL")]
-    [Trait("bhv", "operations009")]
     public void DefaultServerVariablesProduceCorrectBaseURL()
     {
         var config = Configuration.Builder().Server(Servers.Server1).Build();
@@ -2995,7 +2923,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an empty response body yields a null result")]
-    [Trait("bhv", "operations010")]
     public async global::System.Threading.Tasks.Task AnEmptyResponseBodyYieldsANullResult()
     {
         var client = new BinaryResponseApiClient
@@ -3024,7 +2951,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "empty string body includes content type")]
-    [Trait("bhv", "operations011")]
     public async global::System.Threading.Tasks.Task EmptyStringBodyIncludesContentType()
     {
         var client = new CapturingApiClient();
@@ -3045,7 +2971,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "image png response decoded as bytes")]
-    [Trait("bhv", "operations012")]
     public async global::System.Threading.Tasks.Task ImagePngResponseDecodedAsBytes()
     {
         var client = new BinaryResponseApiClient
@@ -3065,7 +2990,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a POST with a null body sends no Content-Type header")]
-    [Trait("bhv", "operations013")]
     public async global::System.Threading.Tasks.Task APostWithANullBodySendsNoContentTypeHeader()
     {
         var client = new CapturingApiClient();
@@ -3086,7 +3010,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a binary request body is sent as is")]
-    [Trait("bhv", "operations014")]
     public async global::System.Threading.Tasks.Task ABinaryRequestBodyIsSentAsIs()
     {
         var client = new CapturingApiClient();
@@ -3104,7 +3027,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an operation with no return type returns nothing")]
-    [Trait("bhv", "operations015")]
     public async global::System.Threading.Tasks.Task AnOperationWithNoReturnTypeReturnsNothing()
     {
         var result = await Api()
@@ -3121,7 +3043,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a null body sends no request body")]
-    [Trait("bhv", "operations016")]
     public async global::System.Threading.Tasks.Task ANullBodySendsNoRequestBody()
     {
         var client = new CapturingApiClient();
@@ -3139,7 +3060,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a text plain response returns a string")]
-    [Trait("bhv", "operations017")]
     public async global::System.Threading.Tasks.Task ATextPlainResponseReturnsAString()
     {
         var textClient = new TextPlainApiClient();
@@ -3158,7 +3078,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "config default header overrides operation negotiated Accept")]
-    [Trait("bhv", "options001")]
     public async global::System.Threading.Tasks.Task ConfigDefaultHeaderOverridesOperationNegotiatedAccept()
     {
         var client = new CapturingApiClient();
@@ -3181,7 +3100,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "server variable overrides resolve in base URL")]
-    [Trait("bhv", "options003")]
     public void ServerVariableOverridesResolveInBaseURL()
     {
         var config = Configuration
@@ -3195,7 +3113,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a 401 drops the token and replays the request once with fresh headers")]
-    [Trait("bhv", "retries001")]
     public async global::System.Threading.Tasks.Task A401DropsTheTokenAndReplaysTheRequestOnceWithFreshHeaders()
     {
         var client = new StatusSequenceApiClient(401, 200);
@@ -3237,7 +3154,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a 401 replays with the token another call has renewed and drops only the refused one"
     )]
-    [Trait("bhv", "authintegration021")]
     public async global::System.Threading.Tasks.Task A401ReplaysWithTheTokenAnotherCallHasRenewedAndDropsOnlyTheRefusedOne()
     {
         var client = new StatusSequenceApiClient(401, 200);
@@ -3250,7 +3166,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a 401 is not replayed when the authenticator cannot refresh its token")]
-    [Trait("bhv", "retries002")]
     public async global::System.Threading.Tasks.Task A401IsNotReplayedWhenTheAuthenticatorCannotRefreshItsToken()
     {
         var client = new StatusSequenceApiClient(401, 200);
@@ -3262,7 +3177,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a multipart body with a single use file part is not replayed")]
-    [Trait("bhv", "retries006")]
     public async global::System.Threading.Tasks.Task AMultipartBodyWithASingleUseFilePartIsNotReplayed()
     {
         var client = new StatusSequenceApiClient(401, 200);
@@ -3285,7 +3199,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a multipart body of replayable parts is replayed after a 401 response")]
-    [Trait("bhv", "retries006")]
     public async global::System.Threading.Tasks.Task AMultipartBodyOfReplayablePartsIsReplayedAfterA401Response()
     {
         var client = new StatusSequenceApiClient(401, 200);
@@ -3303,7 +3216,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "reports a second 401 as Unauthorized after exactly one replay")]
-    [Trait("bhv", "retries008")]
     public async global::System.Threading.Tasks.Task ReportsASecond401AsUnauthorizedAfterExactlyOneReplay()
     {
         var client = new StatusSequenceApiClient(401);
@@ -3318,7 +3230,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a per call authorization header replaces the authenticators and a 401 to it renews nothing"
     )]
-    [Trait("bhv", "authintegration020")]
     public async global::System.Threading.Tasks.Task APerCallAuthorizationHeaderReplacesTheAuthenticatorsAndA401ToItRenewsNothing()
     {
         var client = new StatusSequenceApiClient(401);
@@ -3385,7 +3296,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a Digest 401 is answered once and a second 401 is returned as is")]
-    [Trait("bhv", "authdigest702")]
     public async global::System.Threading.Tasks.Task ADigest401IsAnsweredOnceAndASecond401IsReturnedAsIs()
     {
         var client = new DigestChallengeApiClient(401, 200);
@@ -3412,7 +3322,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a later request answers the remembered challenge up front with the nonce count incremented"
     )]
-    [Trait("bhv", "authdigest703")]
     public async global::System.Threading.Tasks.Task ALaterRequestAnswersTheRememberedChallengeUpFrontWithTheNonceCountIncremented()
     {
         var client = new DigestChallengeApiClient(401, 200, 200);
@@ -3430,7 +3339,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an allowEmptyValue query parameter is omitted when its value is null")]
-    [Trait("bhv", "serializationwire001")]
     public async global::System.Threading.Tasks.Task AnAllowemptyvalueQueryParameterIsOmittedWhenItsValueIsNull()
     {
         var client = new CapturingApiClient();
@@ -3450,7 +3358,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "query parameters are appended to the request URL after the path")]
-    [Trait("bhv", "serializationwire002")]
     public async global::System.Threading.Tasks.Task QueryParametersAreAppendedToTheRequestUrlAfterThePath()
     {
         var client = new CapturingApiClient();
@@ -3467,7 +3374,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an application json response is parsed to an object")]
-    [Trait("bhv", "serializationwire003")]
     public async global::System.Threading.Tasks.Task AnApplicationJsonResponseIsParsedToAnObject()
     {
         var vendorClient = new VendorJsonApiClient();
@@ -3486,7 +3392,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a JSON response body is deserialized into the declared return type")]
-    [Trait("bhv", "serializationwire004")]
     public async global::System.Threading.Tasks.Task AJsonResponseBodyIsDeserializedIntoTheDeclaredReturnType()
     {
         var result = await Api()
@@ -3507,7 +3412,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "vendor JSON media types such as application problem json are parsed as JSON"
     )]
-    [Trait("bhv", "serializationwire005")]
     public async global::System.Threading.Tasks.Task VendorJSONMediaTypesSuchAsApplicationProblemJsonAreParsedAsJSON()
     {
         var vendorJsonClient = new VendorJsonApiClient();
@@ -3526,7 +3430,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an empty binary response body yields no value")]
-    [Trait("bhv", "serializationwire006")]
     public async global::System.Threading.Tasks.Task AnEmptyBinaryResponseBodyYieldsNoValue()
     {
         var client = new BinaryResponseApiClient
@@ -3548,7 +3451,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an empty content type defaults to application json")]
-    [Trait("bhv", "serializationwire007")]
     public async global::System.Threading.Tasks.Task AnEmptyContentTypeDefaultsToApplicationJson()
     {
         var client = new CapturingApiClient();
@@ -3566,7 +3468,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "empty json object body includes content type")]
-    [Trait("bhv", "serializationwire008")]
     public async global::System.Threading.Tasks.Task EmptyJsonObjectBodyIncludesContentType()
     {
         var client = new CapturingApiClient();
@@ -3591,7 +3492,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an array query parameter is expanded into one pair per element by default"
     )]
-    [Trait("bhv", "serializationwire009")]
     public async global::System.Threading.Tasks.Task AnArrayQueryParameterIsExpandedIntoOnePairPerElementByDefault()
     {
         var client = new CapturingApiClient();
@@ -3615,7 +3515,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "omitting an optional status array sends no status key in the query")]
-    [Trait("bhv", "serializationwire010")]
     public async global::System.Threading.Tasks.Task OmittingAnOptionalStatusArraySendsNoStatusKeyInTheQuery()
     {
         var client = new CapturingApiClient();
@@ -3632,7 +3531,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an optional form field that is null is left out of the form body")]
-    [Trait("bhv", "serializationwire011")]
     public async global::System.Threading.Tasks.Task AnOptionalFormFieldThatIsNullIsLeftOutOfTheFormBody()
     {
         var client = new CapturingApiClient();
@@ -3653,7 +3551,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a form-urlencoded body encodes a space as a plus sign and never as percent twenty"
     )]
-    [Trait("bhv", "serializationwire012")]
     public async global::System.Threading.Tasks.Task AFormUrlencodedBodyEncodesASpaceAsAPlusSignAndNeverAsPercentTwenty()
     {
         // form-urlencoded-space-plus-vs-pct20: application/x-www-form-urlencoded
@@ -3678,7 +3575,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "form urlencoded body keeps a well formed surrogate pair")]
-    [Trait("bhv", "serializationwire013")]
     public async global::System.Threading.Tasks.Task FormUrlencodedBodyKeepsAWellFormedSurrogatePair()
     {
         var client = new CapturingApiClient();
@@ -3774,7 +3670,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "form urlencoded body writes a nested object field as JSON")]
-    [Trait("bhv", "serializationwire014")]
     public async global::System.Threading.Tasks.Task FormUrlencodedBodyWritesANestedObjectFieldAsJson()
     {
         (Dictionary<string, object> Form, string Expected)[] cases =
@@ -3837,7 +3732,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a call with no query parameters sends no query string")]
-    [Trait("bhv", "serializationwire015")]
     public async global::System.Threading.Tasks.Task ACallWithNoQueryParametersSendsNoQueryString()
     {
         var client = new CapturingApiClient();
@@ -3855,7 +3749,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "includes empty value param in query string when value is empty string")]
-    [Trait("bhv", "serializationwire016")]
     public async global::System.Threading.Tasks.Task IncludesEmptyValueParamInQueryStringWhenValueIsEmptyString()
     {
         var client = new CapturingApiClient();
@@ -3872,7 +3765,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "octet stream binary response roundtrips exactly via base64 decode")]
-    [Trait("bhv", "serializationwire017")]
     public async global::System.Threading.Tasks.Task OctetStreamBinaryResponseRoundtripsExactlyViaBase64Decode()
     {
         byte[] original = Enumerable.Range(0, 256).Select(i => (byte)i).ToArray();
@@ -3896,7 +3788,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "octet stream response decoded as base64 bytes")]
-    [Trait("bhv", "serializationwire018")]
     public async global::System.Threading.Tasks.Task OctetStreamResponseDecodedAsBase64Bytes()
     {
         // AP9C is base64 for [0x00, 0xFF, 0x42] — values that would mangle under UTF-8
@@ -3922,7 +3813,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a string result under a binary content type is the decoded body never base64 text"
     )]
-    [Trait("bhv", "misc081")]
     public async global::System.Threading.Tasks.Task AStringResultUnderABinaryContentTypeIsTheDecodedBodyNeverBase64Text()
     {
         var client = new BinaryResponseApiClient
@@ -3987,7 +3877,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "returns raw string for non JSON response")]
-    [Trait("bhv", "serializationwire019")]
     public async global::System.Threading.Tasks.Task ReturnsRawStringForNonJSONResponse()
     {
         var result = await Api()
@@ -4005,7 +3894,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "serializes boolean query params")]
-    [Trait("bhv", "serializationwire020")]
     public async global::System.Threading.Tasks.Task SerializesBooleanQueryParams()
     {
         var client = new CapturingApiClient();
@@ -4023,7 +3911,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "serializes form urlencoded body")]
-    [Trait("bhv", "serializationwire021")]
     public async global::System.Threading.Tasks.Task SerializesFormUrlencodedBody()
     {
         var client = new CapturingApiClient();
@@ -4042,7 +3929,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "serializes JSON body for POST")]
-    [Trait("bhv", "serializationwire022")]
     public async global::System.Threading.Tasks.Task SerializesJSONBodyForPOST()
     {
         var result = await Api()
@@ -4064,7 +3950,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "serializes number query params")]
-    [Trait("bhv", "serializationwire023")]
     public async global::System.Threading.Tasks.Task SerializesNumberQueryParams()
     {
         var client = new CapturingApiClient();
@@ -4089,7 +3974,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an exploded object field named like another query parameter is sent with both pairs in declaration order"
     )]
-    [Trait("bhv", "serializationwire514")]
     public async global::System.Threading.Tasks.Task AnExplodedObjectFieldNamedLikeAnotherQueryParameterIsSentWithBothPairsInDeclarationOrder()
     {
         var client = new CapturingApiClient();
@@ -4134,7 +4018,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "a success body of only white space is decoded and fails and only an empty body is no data"
     )]
-    [Trait("bhv", "serializationwire515")]
     [InlineData("\n")]
     [InlineData(" \t\r\n")]
     [InlineData("")]
@@ -4165,7 +4048,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a text plain body is serialized as text")]
-    [Trait("bhv", "serializationwire024")]
     public async global::System.Threading.Tasks.Task ATextPlainBodyIsSerializedAsText()
     {
         var client = new CapturingApiClient();
@@ -4195,7 +4077,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a plain text body that is not a string is written as its canonical text")]
-    [Trait("bhv", "merged165")]
     public async global::System.Threading.Tasks.Task APlainTextBodyThatIsNotAStringIsWrittenAsItsCanonicalText()
     {
         var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
@@ -4227,7 +4108,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "skips deserialization for non json content type")]
-    [Trait("bhv", "serializationwire025")]
     public async global::System.Threading.Tasks.Task SkipsDeserializationForNonJsonContentType()
     {
         var textClient = new TextPlainApiClient();
@@ -4246,7 +4126,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "proxy URL with embedded basic auth credentials routes through proxy")]
-    [Trait("bhv", "transport001")]
     public async global::System.Threading.Tasks.Task ProxyURLWithEmbeddedBasicAuthCredentialsRoutesThroughProxy()
     {
         var proxyUri = new Uri(_fixture.AuthProxyUrl);
@@ -4267,7 +4146,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an array form field emits repeated keys")]
-    [Trait("bhv", "serializationwire053")]
     public async global::System.Threading.Tasks.Task AnArrayFormFieldEmitsRepeatedKeys()
     {
         var client = new CapturingApiClient();
@@ -4293,7 +4171,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a 418 response raises the generic client error")]
-    [Trait("bhv", "errors048")]
     public async global::System.Threading.Tasks.Task A418ResponseRaisesTheGenericClientError()
     {
         var ex = await Assert.ThrowsAsync<ClientException>(() =>
@@ -4312,7 +4189,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "authenticating proxy refuses a request without credentials")]
-    [Trait("bhv", "transport059")]
     public async global::System.Threading.Tasks.Task AuthenticatingProxyRefusesARequestWithoutCredentials()
     {
         var transport = TransportOptions.Builder().Proxy(_fixture.AuthProxyUrl).Build();
@@ -4329,7 +4205,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a configured client authenticator is applied to a secured operation")]
-    [Trait("bhv", "authintegration018")]
     public async global::System.Threading.Tasks.Task AConfiguredClientAuthenticatorIsAppliedToASecuredOperation()
     {
         var client = new CapturingApiClient();
@@ -4363,7 +4238,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an unexpected content type error names the operation rather than the HTTP verb"
     )]
-    [Trait("bhv", "errors054")]
     public async global::System.Threading.Tasks.Task AnUnexpectedContentTypeErrorNamesTheOperationRatherThanTheHTTPVerb()
     {
         var textApi = new TestableApi(new TextPlainApiClient(), "http://localhost");
@@ -4384,7 +4258,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a request with no body sends no Content-Type header")]
-    [Trait("bhv", "operations131")]
     public async global::System.Threading.Tasks.Task ARequestWithNoBodySendsNoContentTypeHeader()
     {
         var client = new CapturingApiClient();
@@ -4405,7 +4278,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a 401 response surfaces as an unauthorized error")]
-    [Trait("bhv", "errors071")]
     public async global::System.Threading.Tasks.Task A401ResponseSurfacesAsAnUnauthorizedError()
     {
         var ex = await Assert.ThrowsAsync<UnauthorizedException>(() =>
@@ -4425,7 +4297,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a content cookie value is encoded to the shared percent encoded bytes")]
-    [Trait("bhv", "serializationparam118")]
     public void AContentCookieValueIsEncodedToTheSharedPercentEncodedBytes()
     {
         var api = new TestableApi("http://localhost");
@@ -4439,7 +4310,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a form urlencoded body keeps only the unreserved set literal and escapes the rest"
     )]
-    [Trait("bhv", "serializationwire057")]
     public async global::System.Threading.Tasks.Task AFormUrlencodedBodyKeepsOnlyTheUnreservedSetLiteralAndEscapesTheRest()
     {
         var client = new CapturingApiClient();
@@ -4457,7 +4327,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a binary return type gets the raw bytes of a JSON body")]
-    [Trait("bhv", "serializationwire060")]
     public async global::System.Threading.Tasks.Task ABinaryReturnTypeGetsTheRawBytesOfAJSONBody()
     {
         const string json = "{\"id\":7,\"name\":\"photo\"}";
@@ -4478,7 +4347,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a proxy that requires credentials answers 407 when none are sent")]
-    [Trait("bhv", "transport063")]
     public async global::System.Threading.Tasks.Task AProxyThatRequiresCredentialsAnswers407WhenNoneAreSent()
     {
         var transport = TransportOptions.Builder().Proxy(_fixture.AuthProxyUrl).Build();
@@ -4497,7 +4365,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a default header in another case replaces the negotiated one instead of joining it"
     )]
-    [Trait("bhv", "headers030")]
     public async global::System.Threading.Tasks.Task ADefaultHeaderInAnotherCaseReplacesTheNegotiatedOneInsteadOfJoiningIt()
     {
         /* Header names are case-insensitive, so a default spelled "accept" replaces
@@ -4531,7 +4398,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a request with no credential is sent with no Authorization header and is not refused"
     )]
-    [Trait("bhv", "auth021")]
     public async global::System.Threading.Tasks.Task ARequestWithNoCredentialIsSentWithNoAuthorizationHeaderAndIsNotRefused()
     {
         var client = new CapturingApiClient();
@@ -4560,7 +4426,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "a content typed parameter is JSON encoded once then encoded by its location only as needed"
     )]
-    [Trait("bhv", "serialization008")]
     [InlineData("path", "%7B%22a%20b%22:%22c%2Fd%22%7D")]
     [InlineData("header", "{\"a b\":\"c/d\"}")]
     [InlineData("cookie", "%7B%22a%20b%22%3A%22c%2Fd%22%7D")]
@@ -4582,7 +4447,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a decode failure of a response carries the status the headers and the raw body"
     )]
-    [Trait("bhv", "errors205")]
     public async global::System.Threading.Tasks.Task ADecodeFailureOfAResponseCarriesTheStatusTheHeadersAndTheRawBody()
     {
         var api = new TestableApi(new CallOptionsApiClient(200, "[1, 2"), "https://example.test");
@@ -4612,7 +4476,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "without a hook set a call sends the same headers and returns the same result as before"
     )]
-    [Trait("bhv", "hooks001")]
     public async global::System.Threading.Tasks.Task WithoutAHookSetACallSendsTheSameHeadersAndReturnsTheSameResultAsBefore()
     {
         var plain = new ScriptedApiClient(200);
@@ -4632,7 +4495,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a call that names no spec operation falls back to the operation name and request path"
     )]
-    [Trait("bhv", "merged020")]
     public async global::System.Threading.Tasks.Task ACallThatNamesNoSpecOperationFallsBackToTheOperationNameAndRequestPath()
     {
         var hook = new RecordingHook();
@@ -4660,7 +4522,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "start is called once per call with the operation id method and url without its query"
     )]
-    [Trait("bhv", "hooks002")]
     public async global::System.Threading.Tasks.Task StartIsCalledOncePerCallWithTheOperationIdMethodAndURLWithoutItsQuery()
     {
         var hook = new RecordingHook();
@@ -4680,7 +4541,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "the server address is the host without the port and without the brackets of an IPv6 literal"
     )]
-    [Trait("bhv", "hooks003")]
     [InlineData("http://Example.COM:8080/v1", "example.com")]
     [InlineData("http://[::1]:8080", "::1")]
     [InlineData("https://api.example.com", "api.example.com")]
@@ -4697,7 +4557,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "call info reads the host without the userinfo of the base url")]
-    [Trait("bhv", "merged227")]
     public async global::System.Threading.Tasks.Task CallInfoReadsTheHostWithoutTheUserinfoOfTheBaseUrl()
     {
         var hook = new RecordingHook();
@@ -4709,7 +4568,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a header the hook sets reaches the server")]
-    [Trait("bhv", "hooks004")]
     public async global::System.Threading.Tasks.Task AHeaderTheHookSetsReachesTheServer()
     {
         var hook = new RecordingHook { Edit = headers => headers["X-Hook"] = "yes" };
@@ -4724,7 +4582,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "start sees the final header set and can replace one of its headers")]
-    [Trait("bhv", "hooks005")]
     public async global::System.Threading.Tasks.Task StartSeesTheFinalHeaderSetAndCanReplaceOneOfItsHeaders()
     {
         var hook = new RecordingHook { Edit = headers => headers["X-Custom"] = "replaced" };
@@ -4763,7 +4620,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a header set by a hook is sent on every attempt of the call including retries and replays"
     )]
-    [Trait("bhv", "hooks006")]
     public async global::System.Threading.Tasks.Task AHeaderSetByAHookIsSentOnEveryAttemptOfTheCallIncludingRetriesAndReplays()
     {
         var hook = new RecordingHook { Edit = headers => headers["X-Hook"] = "yes" };
@@ -4787,7 +4643,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an operation that inherits document level security sends the clients authenticator"
     )]
-    [Trait("bhv", "auth046")]
     public async global::System.Threading.Tasks.Task AnOperationThatInheritsDocumentLevelSecuritySendsTheClientsAuthenticator()
     {
         var client = new CapturingApiClient();
@@ -4814,7 +4669,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "operations declaring different body types per success status decode each by its own status"
     )]
-    [Trait("bhv", "misc079")]
     public async global::System.Threading.Tasks.Task OperationsDeclaringDifferentBodyTypesPerSuccessStatusDecodeEachByItsOwnStatus()
     {
         var decodedStatuses = new List<int>();
@@ -4842,7 +4696,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a success response is decoded by the decoder for the status code actually received"
     )]
-    [Trait("bhv", "misc114")]
     public async global::System.Threading.Tasks.Task ASuccessResponseIsDecodedByTheDecoderForTheStatusCodeActuallyReceived()
     {
         string? Decode(int status, string body) => status == 202 ? "accepted" : "other";
@@ -4858,7 +4711,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a 401 is replayed once even with retries off when an authenticator can refresh"
     )]
-    [Trait("bhv", "misc159")]
     public async global::System.Threading.Tasks.Task A401IsReplayedOnceEvenWithRetriesOffWhenAnAuthenticatorCanRefresh()
     {
         var client = new StatusSequenceApiClient(401, 200);
@@ -4873,7 +4725,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a date time form field is encoded in canonical form with colons and plus sign escaped"
     )]
-    [Trait("bhv", "misc210")]
     public async global::System.Threading.Tasks.Task ADateTimeFormFieldIsEncodedInCanonicalFormWithColonsAndPlusSignEscaped()
     {
         var client = new CapturingApiClient();
@@ -4897,7 +4748,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an unmarked query value percent encodes reserved characters such as slash and colon"
     )]
-    [Trait("bhv", "misc254")]
     public async global::System.Threading.Tasks.Task AnUnmarkedQueryValuePercentEncodesReservedCharactersSuchAsSlashAndColon()
     {
         var client = new CallOptionsApiClient(200, "{}");
@@ -4917,7 +4767,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "separate query parameters encode a space as a percent twenty sequence")]
-    [Trait("bhv", "misc255")]
     public async global::System.Threading.Tasks.Task SeparateQueryParametersEncodeASpaceAsAPercentTwentySequence()
     {
         var client = new CallOptionsApiClient(200, "{}");
@@ -4939,7 +4788,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "each listed error status from the server raises the SDK API error with that status"
     )]
-    [Trait("bhv", "misc264")]
     [InlineData(400)]
     [InlineData(401)]
     [InlineData(403)]
@@ -4972,7 +4820,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "headers from a received response are copied onto the error raised for that response"
     )]
-    [Trait("bhv", "misc281")]
     public async global::System.Threading.Tasks.Task HeadersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForThatResponse()
     {
         var ex = await Assert.ThrowsAnyAsync<ApiException>(() =>
@@ -4995,7 +4842,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "a typed error status such as 400, 404, 409, 422 or 500 raises that typed error"
     )]
-    [Trait("bhv", "misc284")]
     [MemberData(nameof(StatusToException))]
     public async global::System.Threading.Tasks.Task ATypedErrorStatusSuchAs400404409422Or500RaisesThatTypedError(
         int status,
@@ -5021,7 +4867,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a streamed request body is sent once so after a 401 that invalidates the token it is not replayed"
     )]
-    [Trait("bhv", "retries045")]
     public async global::System.Threading.Tasks.Task AStreamedRequestBodyIsSentOnceSoAfterA401ThatInvalidatesTheTokenItIsNotReplayed()
     {
         var client = new StatusSequenceApiClient(401);
@@ -5179,7 +5024,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "constraint validation is off by default so a body breaking a keyword is sent unchanged"
     )]
-    [Trait("bhv", "models706")]
     public async global::System.Threading.Tasks.Task ConstraintValidationIsOffByDefaultSoABodyBreakingAKeywordIsSentUnchanged()
     {
         var client = new ScriptedApiClient(204);
@@ -5192,7 +5036,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a body that breaks one validation keyword is refused before it is sent")]
-    [Trait("bhv", "models707")]
     public async global::System.Threading.Tasks.Task ABodyThatBreaksOneValidationKeywordIsRefusedBeforeItIsSent()
     {
         foreach (var (_, body, message) in ConstraintViolations)
@@ -5211,7 +5054,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a pattern end anchor means the end of the whole value so a trailing line feed is refused"
     )]
-    [Trait("bhv", "merged162")]
     public async global::System.Threading.Tasks.Task APatternEndAnchorMeansTheEndOfTheWholeValueSoATrailingLineFeedIsRefused()
     {
         var client = new ScriptedApiClient(204);
@@ -5229,7 +5071,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a nan is refused by a numeric bound before the request is sent")]
-    [Trait("bhv", "merged104")]
     public async global::System.Threading.Tasks.Task ANanIsRefusedByANumericBoundBeforeTheRequestIsSent()
     {
         var client = new ScriptedApiClient(204);
@@ -5244,7 +5085,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an integer bound above 2 to the power 53 is compared exactly")]
-    [Trait("bhv", "merged136")]
     public async global::System.Threading.Tasks.Task AnIntegerBoundAbove2ToThePower53IsComparedExactly()
     {
         var client = new ScriptedApiClient(204);
@@ -5274,7 +5114,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a violation inside a held model names its path")]
-    [Trait("bhv", "models708")]
     public async global::System.Threading.Tasks.Task AViolationInsideAHeldModelNamesItsPath()
     {
         var client = new ScriptedApiClient(204);
@@ -5329,7 +5168,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a length counts code points so three astral characters are within a maximum of three characters"
     )]
-    [Trait("bhv", "models707")]
     public async global::System.Threading.Tasks.Task ALengthCountsCodePointsSoThreeAstralCharactersAreWithinTheMaximum()
     {
         var client = new ScriptedApiClient(204);
@@ -5342,7 +5180,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the first item of a list is counted as index zero")]
-    [Trait("bhv", "models708")]
     public async global::System.Threading.Tasks.Task TheFirstItemOfAListIsCountedAsIndexZero()
     {
         var client = new ScriptedApiClient(204);
@@ -5363,7 +5200,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a body within every constraint is sent and null or absent values are not checked"
     )]
-    [Trait("bhv", "models709")]
     public async global::System.Threading.Tasks.Task ABodyWithinEveryConstraintIsSentAndNullOrAbsentValuesAreNotChecked()
     {
         var client = new ScriptedApiClient(204);
@@ -5380,7 +5216,6 @@ public class BaseApiTest
     private static readonly string[] ExpectedHostileValues = ["o'neil", "a&b"];
 
     [Fact(DisplayName = "the third global server keeps its hostile text unchanged")]
-    [Trait("bhv", "servers013")]
     public void TheThirdGlobalServerKeepsItsHostileTextUnchanged()
     {
         ServerConfiguration server = Servers.All[2];
@@ -5440,7 +5275,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "every send carries the number of its attempt which the retry notification reports"
     )]
-    [Trait("bhv", "retries960")]
     public async global::System.Threading.Tasks.Task EverySendCarriesTheNumberOfItsAttemptWhichTheRetryNotificationReports()
     {
         var probe = new RetryProbe("a", []);
@@ -5490,7 +5324,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "without the attempt header no attempt number is sent, and a caller header of that name is kept on every attempt"
     )]
-    [Trait("bhv", "retries961")]
     public async global::System.Threading.Tasks.Task WithoutTheAttemptHeaderNoAttemptNumberIsSentAndACallerHeaderOfThatNameIsKeptOnEveryAttempt()
     {
         using (var server = new RecordingServer(503))
@@ -5520,7 +5353,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a serialised body is sent gzipped only with the option and only when there is one"
     )]
-    [Trait("bhv", "transport960")]
     public async global::System.Threading.Tasks.Task ASerialisedBodyIsSentGzippedOnlyWithTheOptionAndOnlyWhenThereIsOne()
     {
         string note = string.Concat(Enumerable.Repeat("gzip ", 200));
@@ -5583,7 +5415,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a 415 on a compressed body is answered by one send of the plain body")]
-    [Trait("bhv", "transport961")]
     public async global::System.Threading.Tasks.Task A415OnACompressedBodyIsAnsweredByOneSendOfThePlainBody()
     {
         const int refusal = 415;
@@ -5638,7 +5469,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a body source, a multipart body and a call with its own content encoding are not compressed"
     )]
-    [Trait("bhv", "transport962")]
     public async global::System.Threading.Tasks.Task ABodySourceAMultipartBodyAndACallWithItsOwnContentEncodingAreNotCompressed()
     {
         string text = string.Concat(Enumerable.Repeat("plain ", 200));
@@ -5684,7 +5514,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an unnamed file part takes its filename and media type from its body source"
     )]
-    [Trait("bhv", "operations960")]
     public async global::System.Threading.Tasks.Task AnUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySource()
     {
         BodySource source = BodySource.Of(Encoding.UTF8.GetBytes("data"));
@@ -5980,7 +5809,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a challenge header is read the same way by every SDK and a malformed one never fails"
     )]
-    [Trait("bhv", "challenge001")]
     public void AChallengeHeaderIsReadTheSameWayByEverySdkAndAMalformedOneNeverFails()
     {
         (string Header, string Expected)[] cases =
@@ -6062,7 +5890,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "new credentials from the callback are sent once more and kept for later calls"
     )]
-    [Trait("bhv", "challenge002")]
     public async global::System.Threading.Tasks.Task NewCredentialsFromTheCallbackAreSentOnceMoreAndKeptForLaterCalls()
     {
         using var api = new ChallengingApi(request =>
@@ -6098,7 +5925,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a callback that gives nothing leaves the error and sends nothing more")]
-    [Trait("bhv", "challenge003")]
     public async global::System.Threading.Tasks.Task ACallbackThatGivesNothingLeavesTheErrorAndSendsNothingMore()
     {
         using var api = new ChallengingApi(request =>
@@ -6114,7 +5940,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "without a callback a challenge is the error it was before")]
-    [Trait("bhv", "challenge004")]
     public async global::System.Threading.Tasks.Task WithoutACallbackAChallengeIsTheErrorItWasBefore()
     {
         using var api = new ChallengingApi(request =>
@@ -6128,7 +5953,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a second refusal is reported and the callback is not asked again")]
-    [Trait("bhv", "challenge005")]
     public async global::System.Threading.Tasks.Task ASecondRefusalIsReportedAndTheCallbackIsNotAskedAgain()
     {
         using var api = new ChallengingApi(request =>
@@ -6145,7 +5969,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a body that can be sent only once is not sent again and the callback is not asked"
     )]
-    [Trait("bhv", "challenge006")]
     public async global::System.Threading.Tasks.Task ABodyThatCanBeSentOnlyOnceIsNotSentAgainAndTheCallbackIsNotAsked()
     {
         using var api = new ChallengingApi(request =>
@@ -6169,7 +5992,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "concurrent calls that meet one challenge run the callback once and share its answer"
     )]
-    [Trait("bhv", "challenge007")]
     public async global::System.Threading.Tasks.Task ConcurrentCallsThatMeetOneChallengeRunTheCallbackOnceAndShareItsAnswer()
     {
         const int calls = 8;
@@ -6248,7 +6070,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a 403 challenge is answered and a refusal without a challenge is not")]
-    [Trait("bhv", "challenge008")]
     public async global::System.Threading.Tasks.Task A403ChallengeIsAnsweredAndARefusalWithoutAChallengeIsNot()
     {
         int runs = 0;
@@ -6275,7 +6096,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the callback is asked before a token is renewed and the token is renewed when it gives nothing"
     )]
-    [Trait("bhv", "challenge009")]
     public async global::System.Threading.Tasks.Task TheCallbackIsAskedBeforeATokenIsRenewedAndTheTokenIsRenewedWhenItGivesNothing()
     {
         int issued = 0;
@@ -6305,7 +6125,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a streamed call is answered like a buffered one")]
-    [Trait("bhv", "challenge010")]
     public async global::System.Threading.Tasks.Task AStreamedCallIsAnsweredLikeABufferedOne()
     {
         using var api = new ChallengingApi(request =>
@@ -6323,7 +6142,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an error of the callback ends the call and reaches the caller")]
-    [Trait("bhv", "challenge011")]
     public async global::System.Threading.Tasks.Task AnErrorOfTheCallbackEndsTheCallAndReachesTheCaller()
     {
         using var api = new ChallengingApi(request =>
@@ -6376,7 +6194,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the time of the callback does not count against the timeout of the call")]
-    [Trait("bhv", "challenge012")]
     public async global::System.Threading.Tasks.Task TheTimeOfTheCallbackDoesNotCountAgainstTheTimeoutOfTheCall()
     {
         var clock = new FakeTimeProvider();
@@ -6407,7 +6224,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "credentials of the callback that a 401 refuses later are dropped for the authenticators own"
     )]
-    [Trait("bhv", "challenge013")]
     public async global::System.Threading.Tasks.Task CredentialsOfTheCallbackThatA401RefusesLaterAreDroppedForTheAuthenticatorsOwn()
     {
         string accepted = "new";
@@ -6435,7 +6251,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the callback works on a credential of a security scheme that is sent together with another"
     )]
-    [Trait("bhv", "challenge014")]
     public async global::System.Threading.Tasks.Task TheCallbackWorksOnACredentialOfASecuritySchemeThatIsSentTogetherWithAnother()
     {
         using var api = new ChallengingApi(request =>
@@ -6460,7 +6275,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the client for the authorization server posts one form over the transport without its default headers"
     )]
-    [Trait("bhv", "challenge015")]
     public async global::System.Threading.Tasks.Task TheClientForTheAuthorizationServerPostsOneFormOverTheTransportWithoutItsDefaultHeaders()
     {
         using var api = new ChallengingApi(request =>
@@ -6518,7 +6332,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "the step up recipe of the README signs the user in again for more authentication and more scopes"
     )]
-    [Trait("bhv", "challenge016")]
     [InlineData(401, StepUpChallenge, "urn:mfa 300 ")]
     [InlineData(403, MoreScopeChallenge, "  items:read items:write")]
     [InlineData(401, "Bearer error=\"invalid_token\"", null)]
@@ -6601,7 +6414,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the CIBA recipe of the README polls at the pace of the server and sends the call with the new token"
     )]
-    [Trait("bhv", "challenge017")]
     public async global::System.Threading.Tasks.Task TheCibaRecipeOfTheReadmePollsAtThePaceOfTheServerAndSendsTheCallWithTheNewToken()
     {
         var clock = new FakeTimeProvider();
@@ -6636,7 +6448,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the CIBA recipe of the README leaves the error of the API when the user does not answer in time"
     )]
-    [Trait("bhv", "challenge018")]
     public async global::System.Threading.Tasks.Task TheCibaRecipeOfTheReadmeLeavesTheErrorOfTheApiWhenTheUserDoesNotAnswerInTime()
     {
         var clock = new FakeTimeProvider();
@@ -6661,7 +6472,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a header that the call hook changed stays when the call is sent with new credentials"
     )]
-    [Trait("bhv", "challenge020")]
     public async global::System.Threading.Tasks.Task AHeaderThatTheCallHookChangedStaysWhenTheCallIsSentWithNewCredentials()
     {
         using var api = new ChallengingApi(request =>
@@ -6680,7 +6490,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "new credentials that cannot be read leave the error of the API")]
-    [Trait("bhv", "challenge021")]
     public async global::System.Threading.Tasks.Task NewCredentialsThatCannotBeReadLeaveTheErrorOfTheApi()
     {
         using var api = new ChallengingApi(request =>
@@ -6709,7 +6518,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "new credentials replace the answer that a Digest authenticator sent up front"
     )]
-    [Trait("bhv", "challenge022")]
     public async global::System.Threading.Tasks.Task NewCredentialsReplaceTheAnswerThatADigestAuthenticatorSentUpFront()
     {
         var answered = 0;
@@ -6753,7 +6561,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a callback that returns the authenticator itself sends its own credentials with the scopes of the call"
     )]
-    [Trait("bhv", "challenge023")]
     public async global::System.Threading.Tasks.Task ACallbackThatReturnsTheAuthenticatorItselfSendsItsOwnCredentialsWithTheScopesOfTheCall()
     {
         using var api = new ChallengingApi(request =>
@@ -6792,7 +6599,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "new credentials replace a default header of the same name and remove the header of the old ones"
     )]
-    [Trait("bhv", "challenge024")]
     public async global::System.Threading.Tasks.Task NewCredentialsReplaceADefaultHeaderOfTheSameNameAndRemoveTheHeaderOfTheOldOnes()
     {
         using var api = new ChallengingApi(request =>
@@ -6831,7 +6637,6 @@ public class BaseApiTest
     [Theory(
         DisplayName = "the replay takes the headers of new credentials only and a later call their query as well"
     )]
-    [Trait("bhv", "challenge025")]
     [InlineData(ApiKeyLocation.Query)]
     [InlineData(ApiKeyLocation.Cookie)]
     public async global::System.Threading.Tasks.Task TheReplayTakesTheHeadersOfNewCredentialsOnlyAndALaterCallTheirQueryAsWell(
@@ -6864,7 +6669,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a callback that is replaced while it runs gives nothing")]
-    [Trait("bhv", "challenge026")]
     public async global::System.Threading.Tasks.Task ACallbackThatIsReplacedWhileItRunsGivesNothing()
     {
         using var api = new ChallengingApi(request =>
@@ -6887,7 +6691,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "the string form of a challenge names its scheme and error and nothing else"
     )]
-    [Trait("bhv", "challenge019")]
     public void TheStringFormOfAChallengeNamesItsSchemeAndErrorAndNothingElse()
     {
         Assert.Equal(
@@ -6903,7 +6706,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a 401 is replayed once even when the authenticator returns the same headers"
     )]
-    [Trait("bhv", "merged001")]
     public async global::System.Threading.Tasks.Task A401IsReplayedOnceEvenWhenTheAuthenticatorReturnsTheSameHeaders()
     {
         var client = new StatusSequenceApiClient(401, 401, 200);
@@ -6916,7 +6718,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a byte field of a form urlencoded body is written as base64 text")]
-    [Trait("bhv", "merged013")]
     public async global::System.Threading.Tasks.Task AByteFieldOfAFormUrlencodedBodyIsWrittenAsBase64Text()
     {
         var client = new CapturingApiClient();
@@ -6936,7 +6737,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a call cancelled during the token renewal after a 401 ends with the cancellation"
     )]
-    [Trait("bhv", "merged015")]
     public async global::System.Threading.Tasks.Task ACallCancelledDuringTheTokenRenewalAfterA401EndsWithTheCancellation()
     {
         using var cancellation = new CancellationTokenSource();
@@ -6955,7 +6755,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a call cancelled while it waits for the challenge callback stops alone")]
-    [Trait("bhv", "merged016")]
     public async global::System.Threading.Tasks.Task ACallCancelledWhileItWaitsForTheChallengeCallbackStopsAlone()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -6995,7 +6794,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a cancelled run of the challenge callback is no outcome for the calls that wait for it"
     )]
-    [Trait("bhv", "merged027")]
     public async global::System.Threading.Tasks.Task ACancelledRunOfTheChallengeCallbackIsNoOutcomeForTheCallsThatWaitForIt()
     {
         int runs = 0;
@@ -7021,7 +6819,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a form urlencoded body rejects a lone surrogate character")]
-    [Trait("bhv", "merged071")]
     public async global::System.Threading.Tasks.Task AFormUrlencodedBodyRejectsALoneSurrogateCharacter()
     {
         foreach (
@@ -7057,7 +6854,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a json body is sent with its content type header set")]
-    [Trait("bhv", "merged079")]
     public async global::System.Threading.Tasks.Task AJsonBodyIsSentWithItsContentTypeHeaderSet()
     {
         var client = new CapturingApiClient();
@@ -7077,7 +6873,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an anchored pattern refuses a value with a line feed in it.")]
-    [Trait("bhv", "merged103")]
     public async global::System.Threading.Tasks.Task AnAnchoredPatternRefusesAValueWithALineFeedInIt()
     {
         var client = new ScriptedApiClient(204);
@@ -7097,7 +6892,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "an authenticator query parameter replaces the operation parameter of its name"
     )]
-    [Trait("bhv", "merged110")]
     public async global::System.Threading.Tasks.Task AnAuthenticatorQueryParameterReplacesTheOperationParameterOfItsName()
     {
         var client = new CapturingApiClient();
@@ -7125,7 +6919,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "an error thrown by a match handler reaches the caller of match")]
-    [Trait("bhv", "merged121")]
     public async global::System.Threading.Tasks.Task AnErrorThrownByAMatchHandlerReachesTheCallerOfMatch()
     {
         var client = new CapturingApiClient();
@@ -7140,7 +6933,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a per-call cookie header is joined with the cookies of the authenticator")]
-    [Trait("bhv", "merged164")]
     public async global::System.Threading.Tasks.Task APerCallCookieHeaderIsJoinedWithTheCookiesOfTheAuthenticator()
     {
         var client = new CapturingApiClient();
@@ -7163,7 +6955,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "call info cuts the query string and the fragment and reads the host")]
-    [Trait("bhv", "merged226")]
     public async global::System.Threading.Tasks.Task CallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost()
     {
         var client = new CapturingApiClient();
@@ -7186,7 +6977,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "merging header layers replaces every spelling of a header name that differs only by case"
     )]
-    [Trait("bhv", "merged245")]
     public async global::System.Threading.Tasks.Task MergingHeaderLayersReplacesEverySpellingOfAHeaderNameThatDiffersOnlyByCase()
     {
         var client = new CapturingApiClient();
@@ -7205,37 +6995,323 @@ public class BaseApiTest
         Assert.Equal("call", sent.Value);
     }
 
-    [Fact(
-        DisplayName = "a header layer holding two spellings of one name always sends one header with the same value"
-    )]
-    public async global::System.Threading.Tasks.Task AHeaderLayerHoldingTwoSpellingsOfOneNameAlwaysSendsOneHeaderWithTheSameValue()
+    /* Keeps the header lines of every request the real transport sends. */
+    private sealed class HeaderKeepingHandler : HttpMessageHandler
     {
-        var client = new CapturingApiClient();
-        var api = Hooked(client, null);
-        var layer = new Dictionary<string, string>
-        {
-            ["authorization"] = "lower",
-            ["Authorization"] = "upper",
-        };
+        public List<List<KeyValuePair<string, string>>> Requests { get; } = [];
 
-        for (int i = 0; i < 20; i++)
+        protected override global::System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
-            await api.CallAsync<object>("/items/7", extraHeaders: layer);
-
-            var sent = Assert.Single(
-                client.CapturedHeaders,
-                header =>
-                    string.Equals(header.Key, "authorization", StringComparison.OrdinalIgnoreCase)
+            Requests.Add([
+                .. request.Headers.SelectMany(header =>
+                    header.Value.Select(value => new KeyValuePair<string, string>(
+                        header.Key,
+                        value
+                    ))
+                ),
+            ]);
+            return global::System.Threading.Tasks.Task.FromResult(
+                new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+                }
             );
-            Assert.Equal("Authorization", sent.Key);
-            Assert.Equal("upper", sent.Value);
         }
+    }
+
+    [Fact(
+        DisplayName = "two spellings of one header name send one header with the last sorted value"
+    )]
+    public async global::System.Threading.Tasks.Task TwoSpellingsOfOneHeaderNameSendOneHeaderWithTheLastSortedValue()
+    {
+        KeyValuePair<string, string>[] spellings =
+        [
+            new("authorization", "lower"),
+            new("Authorization", "upper"),
+        ];
+        KeyValuePair<string, string>[] many =
+        [
+            .. Enumerable
+                .Range(1, 40)
+                .Select(number => new KeyValuePair<string, string>(
+                    "x-item-"
+                        + number.ToString("00", System.Globalization.CultureInfo.InvariantCulture),
+                    "v"
+                )),
+        ];
+        KeyValuePair<string, string>[][] layers =
+        [
+            spellings,
+            [spellings[1], spellings[0]],
+            [spellings[0], .. many, spellings[1]],
+            [spellings[1], .. many, spellings[0]],
+        ];
+        foreach (KeyValuePair<string, string>[] entries in layers)
+        {
+            foreach (string place in new[] { "call", "configuration", "transport" })
+            {
+                Dictionary<string, string> layer = new(entries);
+                Dictionary<string, string> none = [];
+                var handler = new HeaderKeepingHandler();
+                using var client = new DefaultApiClient(
+                    TransportOptions
+                        .Builder()
+                        .HttpMessageHandler(handler)
+                        .DefaultHeaders(place == "transport" ? layer : none)
+                        .Build()
+                );
+                var api = new HookedApi(
+                    client,
+                    new Configuration("http://localhost", place == "configuration" ? layer : none)
+                );
+                for (int i = 0; i < 20; i++)
+                {
+                    await api.CallAsync<object>(
+                        "/items/7",
+                        extraHeaders: place == "call" ? layer : none
+                    );
+                }
+
+                Assert.Equal(20, handler.Requests.Count);
+                foreach (List<KeyValuePair<string, string>> sent in handler.Requests)
+                {
+                    var kept = Assert.Single(
+                        sent,
+                        header =>
+                            string.Equals(
+                                header.Key,
+                                "authorization",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                    );
+                    Assert.Equal("lower", kept.Value);
+                    Assert.Equal(
+                        entries.Length - 2,
+                        sent.Count(header =>
+                            header.Key.StartsWith("x-item-", StringComparison.Ordinal)
+                        )
+                    );
+                }
+            }
+        }
+    }
+
+    /* A server that answers every request with one status, one content type (none when null) and one body. */
+    private static RawServer Answering(string? contentType, byte[] body)
+    {
+        return RawServer.Serve(
+            async (_, socket, _, _) =>
+            {
+                List<string> headers = ["Content-Length: " + body.Length];
+                if (contentType is not null)
+                {
+                    headers.Add("Content-Type: " + contentType);
+                }
+                await RawServer.HeadAsync(socket, 200, [.. headers]);
+                await RawServer.WriteBytesAsync(socket, body);
+            }
+        );
+    }
+
+    private static async global::System.Threading.Tasks.Task<T?> ReadResultAsync<T>(
+        string? contentType,
+        byte[] body
+    )
+    {
+        using RawServer server = Answering(contentType, body);
+        using var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
+        return await new TestableApi(client, server.Url("")).CallAsync<T>(
+            "GET",
+            "/ping",
+            [],
+            [],
+            null,
+            ["*/*"],
+            "application/json"
+        );
+    }
+
+    [Fact(DisplayName = "a string result is the body text under every non-JSON media type")]
+    public async global::System.Threading.Tasks.Task AStringResultIsTheBodyTextUnderEveryNonJsonMediaType()
+    {
+        foreach (
+            string contentType in new[]
+            {
+                "text/plain",
+                "TEXT/PLAIN",
+                "Text/Plain; charset=UTF-8",
+                "application/xml",
+                "application/vnd.sample+XML",
+                "application/javascript",
+                "application/x-javascript",
+                "application/octet-stream",
+            }
+        )
+        {
+            Assert.Equal(
+                (contentType, "pong"),
+                (contentType, await ReadResultAsync<string>(contentType, "pong"u8.ToArray()))
+            );
+        }
+    }
+
+    [Fact(DisplayName = "a byte result decodes only a JSON string and keeps any other body")]
+    public async global::System.Threading.Tasks.Task AByteResultDecodesOnlyAJsonStringAndKeepsAnyOtherBody()
+    {
+        (string? ContentType, byte[] Body, byte[] Expected)[] rows =
+        [
+            (null, "\"aGk=\""u8.ToArray(), "hi"u8.ToArray()),
+            ("application/json", "\"aGk=\""u8.ToArray(), "hi"u8.ToArray()),
+            ("application/json", "[1,2,3]"u8.ToArray(), "[1,2,3]"u8.ToArray()),
+            ("application/json", "plain text"u8.ToArray(), "plain text"u8.ToArray()),
+            (null, "plain text"u8.ToArray(), "plain text"u8.ToArray()),
+            ("text/plain", "aGk="u8.ToArray(), "aGk="u8.ToArray()),
+            ("application/octet-stream", [0x00, 0xFF, 0x10], [0x00, 0xFF, 0x10]),
+        ];
+        foreach (var (contentType, body, expected) in rows)
+        {
+            Assert.Equal(expected, await ReadResultAsync<byte[]>(contentType, body));
+        }
+        await Assert.ThrowsAsync<SerializationException>(() =>
+            ReadResultAsync<byte[]>("application/json", "\"not base64!\""u8.ToArray())
+        );
+    }
+
+    [Fact(
+        DisplayName = "a text body with an unknown charset is decoded as UTF-8 with replacement characters"
+    )]
+    public async global::System.Threading.Tasks.Task ATextBodyWithAnUnknownCharsetIsDecodedAsUtf8WithReplacementCharacters()
+    {
+        const string contentType = "text/plain; charset=x-unknown-8";
+
+        Assert.Equal(
+            "\ufffdt\ufffd",
+            await ReadResultAsync<string>(contentType, [0xE9, 0x74, 0xE9])
+        );
+        Assert.Equal("\u00e9", await ReadResultAsync<string>(contentType, [0xC3, 0xA9]));
+    }
+
+    [Fact(DisplayName = "a URI in a parameter or form field keeps its exact text")]
+    public async global::System.Threading.Tasks.Task AUriInAParameterOrFormFieldKeepsItsExactText()
+    {
+        Dictionary<string, string> encoded = new()
+        {
+            ["https://example.com"] = "https%3A%2F%2Fexample.com",
+            ["http://Example.COM:80/Path"] = "http%3A%2F%2FExample.COM%3A80%2FPath",
+            ["https://example.com/%7euser"] = "https%3A%2F%2Fexample.com%2F%257euser",
+        };
+        foreach (KeyValuePair<string, string> entry in encoded)
+        {
+            var link = new Uri(entry.Key);
+            var client = new CapturingApiClient();
+            await Hooked(client, null)
+                .CallAsync<object>(
+                    "/items",
+                    new Dictionary<string, object?>
+                    {
+                        ["link"] = ValueSerializer.SerializeStyled(
+                            "link",
+                            link,
+                            "query",
+                            "string",
+                            null,
+                            "form",
+                            true
+                        ),
+                    },
+                    new Dictionary<string, object> { ["link"] = link },
+                    "application/x-www-form-urlencoded",
+                    headerParams: new Dictionary<string, string>
+                    {
+                        ["X-Link"] = (string)
+                            ValueSerializer.SerializeStyled(
+                                "X-Link",
+                                link,
+                                "header",
+                                "string",
+                                null,
+                                "simple",
+                                false
+                            )!,
+                    },
+                    method: "post"
+                );
+
+            Assert.Equal(entry.Key, client.CapturedHeaders["X-Link"]);
+            Assert.EndsWith(
+                "/items?link=" + entry.Value,
+                client.CapturedUrl!.OriginalString,
+                StringComparison.Ordinal
+            );
+            Assert.Equal("link=" + entry.Value, client.CapturedBody);
+        }
+    }
+
+    [Fact(
+        DisplayName = "an error stream that breaks keeps its status and bytes and raises a cancellation"
+    )]
+    public async global::System.Threading.Tasks.Task AnErrorStreamThatBreaksKeepsItsStatusAndBytesAndRaisesACancellation()
+    {
+        string[] head = ["Content-Type: text/plain", "Content-Length: 100", "X-Reply: yes"];
+        using var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
+
+        using RawServer closing = RawServer.Serve(
+            async (_, socket, _, _) =>
+            {
+                await RawServer.HeadAsync(socket, 503, head);
+                await RawServer.WriteAsync(socket, "partial");
+            }
+        );
+        var broken = await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
+            new TestableApi(client, closing.Url("")).StreamAsync("GET", "/items/blob")
+        );
+        Assert.Equal(503, broken.StatusCode);
+        Assert.Equal("partial", broken.ResponseBody);
+        Assert.Equal("yes", broken.ResponseHeaders!.FirstValue("x-reply"));
+
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using RawServer stalling = RawServer.Serve(
+            async (self, socket, _, _) =>
+            {
+                await RawServer.HeadAsync(socket, 503, head);
+                await RawServer.WriteAsync(socket, "partial");
+                sent.TrySetResult();
+                try
+                {
+                    if (await socket.GetStream().ReadAsync(new byte[1]) == 0)
+                    {
+                        self.MarkClientGone();
+                    }
+                }
+                catch (IOException)
+                {
+                    self.MarkClientGone();
+                }
+            }
+        );
+        using var cancellation = new CancellationTokenSource();
+        var call = new TestableApi(client, stalling.Url("")).StreamAsync(
+            "GET",
+            "/items/blob",
+            cancellationToken: cancellation.Token
+        );
+        await sent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        /* Lets the call reach the read of the error body, which is what the cancellation must end. */
+        await global::System.Threading.Tasks.Task.Delay(200);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            call.WaitAsync(TimeSpan.FromSeconds(5))
+        );
+        Assert.True(await stalling.ClientGoneAsync(TimeSpan.FromSeconds(5)));
     }
 
     [Fact(
         DisplayName = "query parameters keep their declared order before those of the authenticator"
     )]
-    [Trait("bhv", "merged255")]
     public async global::System.Threading.Tasks.Task QueryParametersKeepTheirDeclaredOrderBeforeThoseOfTheAuthenticator()
     {
         var client = new CapturingApiClient();
@@ -7261,7 +7337,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "the url template of a request keeps the query written in its path")]
-    [Trait("bhv", "merged339")]
     public async global::System.Threading.Tasks.Task TheUrlTemplateOfARequestKeepsTheQueryWrittenInItsPath()
     {
         var client = new CapturingApiClient();
@@ -7284,7 +7359,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a failed run of the challenge callback is shared by the calls that wait for it"
     )]
-    [Trait("bhv", "merged068")]
     public async global::System.Threading.Tasks.Task AFailedRunOfTheChallengeCallbackIsSharedByTheCallsThatWaitForIt()
     {
         int runs = 0;
@@ -7387,7 +7461,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a call hook can delete a header and the deletion survives a transport retry"
     )]
-    [Trait("bhv", "merged017")]
     public async global::System.Threading.Tasks.Task ACallHookCanDeleteAHeaderAndTheDeletionSurvivesATransportRetry()
     {
         var client = new ScriptedApiClient(503, 200);
@@ -7405,7 +7478,6 @@ public class BaseApiTest
     }
 
     [Fact(DisplayName = "a call started after the client is closed raises the client closed error")]
-    [Trait("bhv", "merged019")]
     public async global::System.Threading.Tasks.Task ACallStartedAfterTheClientIsClosedRaisesTheClientClosedError()
     {
         var client = Keyed(new StepHandler(200));
@@ -7429,7 +7501,6 @@ public class BaseApiTest
     [Fact(
         DisplayName = "a header whose name differs only in letter case replaces the existing header"
     )]
-    [Trait("bhv", "merged078")]
     public async global::System.Threading.Tasks.Task AHeaderWhoseNameDiffersOnlyInLetterCaseReplacesTheExistingHeader()
     {
         var client = new CallOptionsApiClient(200, "{}");

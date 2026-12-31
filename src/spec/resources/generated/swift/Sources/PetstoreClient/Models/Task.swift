@@ -55,3 +55,5 @@ public struct Task: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.title), forKey: .title)
   }
 }
+
+extension Task: JSONObjectModel {}

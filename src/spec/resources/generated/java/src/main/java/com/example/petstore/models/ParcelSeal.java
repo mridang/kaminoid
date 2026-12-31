@@ -48,8 +48,21 @@ public class ParcelSeal {
    *
    * @return the concrete variant instance
    */
-  @JsonValue
   public Object getActualInstance() {
+    return actualInstance;
+  }
+
+  /* The wire value. A union can be built around any value, so what it holds is checked here and a
+   * value of none of the variants is never written. */
+  @JsonValue
+  @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(
+      value = {"UPM_UNCALLED_PRIVATE_METHOD"},
+      justification = "Jackson invokes this method through the JsonValue annotation")
+  private Object jsonValue() {
+    if (actualInstance == null) {
+      throw new com.example.petstore.errors.SerializationException(
+          "ParcelSeal has no instance to serialize");
+    }
     return actualInstance;
   }
 
@@ -132,6 +145,10 @@ public class ParcelSeal {
         throws java.io.IOException {
       com.fasterxml.jackson.databind.JsonNode node = ctxt.readTree(p);
       /* The document tells the variants apart by this property, so its value decides and not the shape. */
+      if (!node.isObject()) {
+        throw com.fasterxml.jackson.databind.exc.MismatchedInputException.from(
+            p, ParcelSeal.class, "Expected a JSON object for ParcelSeal");
+      }
       com.fasterxml.jackson.databind.JsonNode tag = node.get("kind");
       String found = tag == null || tag.isNull() ? null : tag.asText();
       com.fasterxml.jackson.core.type.TypeReference<?> selected =

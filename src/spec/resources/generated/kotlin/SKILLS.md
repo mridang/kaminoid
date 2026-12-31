@@ -368,6 +368,7 @@ import com.example.petstore.errors.ApiException
 import com.example.petstore.errors.ClientException
 import com.example.petstore.errors.NotFoundException
 import com.example.petstore.errors.ServerException
+import com.example.petstore.errors.OpenAPIException
 import com.example.petstore.models.Adoption
 import com.example.petstore.api.options.CreateAdoptionOptions
 
@@ -383,6 +384,8 @@ suspend fun createAdoptionOrReport(client: Client, adoption: Adoption, options: 
         println("Server error: ${e.message}")
     } catch (e: ApiException) {
         println("API error: ${e.message}")
+    } catch (e: OpenAPIException) {
+        println("SDK error: ${e.message}")
     }
 }
 ```

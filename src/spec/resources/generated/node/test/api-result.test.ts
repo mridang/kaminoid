@@ -11,7 +11,6 @@ import { ResponseHeaders } from "../src/response-headers.js";
 import { ApiResult } from "../src/api-result.js";
 
 describe("ApiResult", () => {
-  // bhv: results003
   it("exposes status code data raw body and headers", () => {
     const result: ApiResult<{ id: number }> = {
       statusCode: 200,
@@ -26,7 +25,6 @@ describe("ApiResult", () => {
     expect(result.headers.get("content-type")).toBe("application/json");
   });
 
-  // bhv: results001
   it("an API result allows null data for an empty response", () => {
     // apiresult-rawbody-nullability: the transport always produces a body
     // string (possibly empty), so rawBody is non-null even when data is absent.
@@ -53,7 +51,6 @@ describe("ApiResult", () => {
     expect(result.headers.names()).toEqual([]);
   });
 
-  // bhv: results002
   it("an API result exposes the response headers it was built with", () => {
     const result: ApiResult<unknown> = {
       statusCode: 200,
@@ -69,7 +66,6 @@ describe("ApiResult", () => {
     expect(result.headers.names()).toEqual(["x-request-id", "content-type"]);
   });
 
-  // bhv: results004
   it("an API result exposes the deserialized data", () => {
     const result: ApiResult<{ id: number }> = {
       statusCode: 200,
@@ -97,7 +93,6 @@ describe("ApiResult", () => {
 });
 
 describe("ApiResult misc behaviours", () => {
-  // bhv: merged108
   test("an API result cannot be changed after it is built", () => {
     // apiresult-readonly: the fields are declared readonly, so a write is a
     // compile error. The writes sit in a function that is never called, so the

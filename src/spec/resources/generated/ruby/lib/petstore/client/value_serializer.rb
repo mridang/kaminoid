@@ -329,7 +329,7 @@ module Petstore::Client
       if value.is_a?(Array)
         return '' if value.empty?
 
-        items = value.map { |item| cookie_octets(name, ObjectSerializer.stringify(item)) }
+        items = value.each_with_index.map { |item, index| cookie_octets(name, object_field_text(name, index, item)) }
         return explode ? items.map { |item| "#{name}=#{item}" }.join('; ') : "#{name}=#{items.join(',')}"
       end
       "#{name}=#{cookie_octets(name, ObjectSerializer.stringify(value))}"
@@ -372,6 +372,8 @@ module Petstore::Client
       # passes a DateTime or Time (a DateTime is a Date, so the type check does
       # not stop it).
       value = date_only(value) if ['date', 'date[]'].include?(schema_type)
+      # An item that is an object or a list has no text in any style.
+      value.each_with_index { |item, index| refuse_nested(param_name, index, item) } if value.is_a?(Array)
       # Path parameters are required components of the URL — accepting an
       # empty string would silently produce a malformed URL like
       # `/resource//details`, which most servers route to 404 instead of
@@ -535,15 +537,24 @@ module Petstore::Client
       end
     end
 
+    # Refuses an item of a parameter that is itself an object or a list: a style has
+    # no text for it.
+    #
+    # @raise [Errors::SerializationException] naming the parameter and the item
+    def self.refuse_nested(param_name, key, item)
+      return unless item.is_a?(Hash) || item.is_a?(Array) || item.is_a?(Set) ||
+                    item.respond_to?(:anyof_matched_instances) || item.class.const_defined?(:ATTRIBUTE_MAP)
+
+      raise ::Petstore::Client::Errors::SerializationException.new(
+        "Parameter '#{param_name}' has a nested value under '#{key}', which cannot be written in this style", nil
+      )
+    end
+
     # The text of one object property. A property that is itself an object or
     # an array has no single text form in an object-valued parameter, so it is
     # refused rather than written as a comma list or the Ruby inspect text.
     def self.object_field_text(param_name, key, field)
-      if field.is_a?(Hash) || field.is_a?(Array) || field.class.const_defined?(:ATTRIBUTE_MAP)
-        raise ::Petstore::Client::Errors::SerializationException.new(
-          "Parameter '#{param_name}' has a nested value under '#{key}', which cannot be written in this style", nil
-        )
-      end
+      refuse_nested(param_name, key, field)
       ObjectSerializer.stringify(field)
     end
 
@@ -638,6 +649,6 @@ module Petstore::Client
     end
 
     private_class_method :date_only, :deep_object_items, :serialize_nil, :serialize_array, :serialize_query_array, :write_styled, :encode_item,
-                         :object_fields, :serialize_object, :object_field_text, :cookie_octets
+                         :object_fields, :serialize_object, :object_field_text, :refuse_nested, :cookie_octets
   end
 end

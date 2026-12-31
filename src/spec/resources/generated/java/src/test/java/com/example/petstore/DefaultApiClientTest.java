@@ -26,7 +26,6 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
@@ -39,7 +38,6 @@ class DefaultApiClientTest {
   class TlsVerificationDisabled {
 
     @Test
-    @Tag("transport018")
     @DisplayName("an HTTPS request with certificate verification off is made")
     void anHTTPSRequestWithCertificateVerificationOffIsMade() throws Exception {
       String chasmUrl = ChasmContainer.getHttpsBaseUrl();
@@ -76,25 +74,34 @@ class DefaultApiClientTest {
      */
 
     @Test
-    @Tag("transport025")
     @DisplayName(
         "with certificate verification on an address the certificate does not name is rejected")
     void withCertificateVerificationOnAnAddressTheCertificateDoesNotNameIsRejected()
-        throws ApiException {
-      int httpsPort = java.net.URI.create(ChasmContainer.getHttpsBaseUrl()).getPort();
-      String chasmUrl = "https://127.0.0.1:" + httpsPort;
+        throws Exception {
+      /* The host name is named by the certificate, so the call succeeds and
+       * proves that the CA is trusted. The same server reached by the IP
+       * address it resolves to is refused, because only the name differs. */
+      java.net.URI httpsBase = java.net.URI.create(ChasmContainer.getHttpsBaseUrl());
+      String address = java.net.InetAddress.getByName(httpsBase.getHost()).getHostAddress();
+      String host = address.contains(":") ? "[" + address + "]" : address;
+      String byName = httpsBase.toString();
+      String byAddress = "https://" + host + ":" + httpsBase.getPort();
 
       TransportOptions transport =
-          TransportOptions.builder().verifySsl(true).caCertPath(CA_CERT_PATH).build();
+          TransportOptions.builder().verifySsl(true).caCertPath(CA_CERT_PATH).maxRetries(0).build();
 
       DefaultApiClient client = new DefaultApiClient(transport);
-      assertThrows(
-          com.example.petstore.errors.NetworkException.class,
-          () -> client.sendRequest("GET", chasmUrl + "/test/echo", new HashMap<>(), null));
+      ApiHttpResponse response =
+          client.sendRequest("GET", byName + "/test/echo", new HashMap<>(), null);
+      assertEquals(200, response.statusCode());
+      var refused =
+          assertThrows(
+              com.example.petstore.errors.NetworkException.class,
+              () -> client.sendRequest("GET", byAddress + "/test/echo", new HashMap<>(), null));
+      assertEquals(0, refused.getStatusCode());
     }
 
     @Test
-    @Tag("transport062")
     @DisplayName("with TLS verification disabled a certificate that fails validation is accepted")
     void withTLSVerificationDisabledACertificateThatFailsValidationIsAccepted() throws Exception {
       /* Reach the mock server by its IP address, which the certificate
@@ -121,7 +128,6 @@ class DefaultApiClientTest {
   class CustomCaBundle {
 
     @Test
-    @Tag("transport017")
     @DisplayName("makes HTTPS request with custom CA cert")
     void makesHTTPSRequestWithCustomCACert() throws Exception {
       String chasmUrl = ChasmContainer.getHttpsBaseUrl();
@@ -139,7 +145,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc033")
     @DisplayName(
         "a pinned CA file holding only a root accepts a server that also sends the intermediate")
     void pinnedCaFileHoldingOnlyARootAcceptsAServerThatAlsoSendsTheIntermediate() throws Exception {
@@ -162,7 +167,6 @@ class DefaultApiClientTest {
   class HttpProxy {
 
     @Test
-    @Tag("transport015")
     @DisplayName("makes HTTP request through proxy")
     void makesHTTPRequestThroughProxy() throws ApiException {
       String chasmUrl = ChasmContainer.getInternalHttpUrl();
@@ -185,7 +189,6 @@ class DefaultApiClientTest {
   class AmbientProxySettings {
 
     @Test
-    @Tag("transport009")
     @DisplayName("ignores ambient proxy environment variables when no proxy is configured")
     void ignoresAmbientProxyEnvironmentVariablesWhenNoProxyIsConfigured() throws ApiException {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -238,7 +241,6 @@ class DefaultApiClientTest {
   class HttpProxyWithTls {
 
     @Test
-    @Tag("transport016")
     @DisplayName("an HTTPS request through a proxy with certificate verification off is made")
     void anHTTPSRequestThroughAProxyWithCertificateVerificationOffIsMade() throws ApiException {
       String chasmUrl = ChasmContainer.getInternalHttpsUrl();
@@ -261,7 +263,6 @@ class DefaultApiClientTest {
   class RequestTimeout {
 
     @Test
-    @Tag("transport024")
     @DisplayName("times out on slow endpoint")
     void timesOutOnSlowEndpoint() throws ApiException {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -302,7 +303,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport060")
     @DisplayName("cancelling an in flight call aborts the request without reporting a timeout")
     void cancellingAnInFlightCallAbortsTheRequestWithoutReportingATimeout() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -364,7 +364,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("redirects009")
     @DisplayName("the timeout is one budget for every redirect hop")
     void theTimeoutIsOneBudgetForEveryRedirectHop() {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -379,7 +378,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("redirects002")
     @DisplayName(
         "a redirect chain that completes inside the timeout budget returns its final response.")
     void redirectChainInsideTheBudgetCompletes() {
@@ -400,7 +398,6 @@ class DefaultApiClientTest {
   class ResponseHeaderFixtures {
 
     @Test
-    @Tag("transport097")
     @DisplayName(
         "each Set-Cookie response line stays its own value, in order, and get returns the first")
     void eachSetCookieResponseLineStaysItsOwnValueInOrderAndGetReturnsTheFirst() {
@@ -420,7 +417,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport003")
     @DisplayName(
         "a caller header in any letter case suppresses the injected User-Agent and X Request ID")
     void callerHeaderInAnyLetterCaseSuppressesTheInjectedUserAgentAndXRequestId() {
@@ -440,7 +436,6 @@ class DefaultApiClientTest {
   class UserAgentHeader {
 
     @Test
-    @Tag("transport012")
     @DisplayName("the configured User-Agent header is sent")
     void theConfiguredUserAgentHeaderIsSent() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -462,7 +457,6 @@ class DefaultApiClientTest {
   class RequestIdInjection {
 
     @Test
-    @Tag("transport014")
     @DisplayName("injects X Request ID header with UUID format")
     void injectsXRequestIDHeaderWithUUIDFormat() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -482,7 +476,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport007")
     @DisplayName("generates unique request ids")
     void generatesUniqueRequestIds() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -506,7 +499,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport013")
     @DisplayName("injects request id header")
     void injectsRequestIdHeader() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -528,7 +520,6 @@ class DefaultApiClientTest {
   class DefaultHeaders {
 
     @Test
-    @Tag("transport010")
     @DisplayName("includes transport default headers")
     void includesTransportDefaultHeaders() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -546,7 +537,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("options004")
     @DisplayName("caller headers override transport defaults")
     void callerHeadersOverrideTransportDefaults() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -575,7 +565,6 @@ class DefaultApiClientTest {
       "/test/redirect/malformed-location, malformed",
       "/test/redirect/no-location, no-location"
     })
-    @Tag("redirects010")
     @DisplayName(
         "a 3xx whose Location is absent or unparseable comes back as the redirect response")
     void a3xxWhoseLocationIsAbsentOrUnparseableComesBackAsTheRedirectResponse(
@@ -593,7 +582,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("redirects005")
     @DisplayName("a 303 redirect switches the method to GET and drops the body")
     void a303RedirectSwitchesTheMethodToGetAndDropsTheBody() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -619,7 +607,6 @@ class DefaultApiClientTest {
      * form parts.
      */
     @Test
-    @Tag("retries012")
     @DisplayName("a multipart body is replayed on a 307 redirect")
     void multipartBodyIsReplayedOnA307Redirect() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -655,7 +642,6 @@ class DefaultApiClientTest {
      * (headers, the response read off a pooled connection) would hand one call another call's echo.
      */
     @Test
-    @Tag("transport800")
     @DisplayName(
         "one client shared by 50 concurrent calls returns each call the response to its own"
             + " request")
@@ -712,7 +698,6 @@ class DefaultApiClientTest {
      * returns its own 200.
      */
     @Test
-    @Tag("redirects003")
     @DisplayName("concurrent requests do not share their redirect budget")
     void concurrentRequestsDoNotShareTheirRedirectBudget() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -782,7 +767,6 @@ class DefaultApiClientTest {
      * other.
      */
     @Test
-    @Tag("redirects047")
     @DisplayName(
         "a redirect refusal in one request does not change the outcome of concurrent requests")
     void redirectRefusalInOneRequestDoesNotChangeTheOutcomeOfConcurrentRequests() throws Exception {
@@ -861,7 +845,6 @@ class DefaultApiClientTest {
   @DisplayName("max redirects")
   class MaxRedirects {
     @Test
-    @Tag("redirects006")
     @DisplayName("respects max Redirects limit")
     void respectsMaxRedirectsLimit() throws ApiException {
       TransportOptions transport =
@@ -873,7 +856,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("redirects046")
     @DisplayName(
         "a redirect chain past the configured limit raises a too many redirects error with the 3xx"
             + " status")
@@ -905,7 +887,6 @@ class DefaultApiClientTest {
   @DisplayName("multipart body")
   class MultipartBody {
     @Test
-    @Tag("serializationwire027")
     @DisplayName("sends multipart form data")
     void sendsMultipartFormData() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -949,7 +930,6 @@ class DefaultApiClientTest {
      * test uses a String value so it exercises the non-binary branch.
      */
     @Test
-    @Tag("serializationwire026")
     @DisplayName("multipart field name with crlf rejected on string value")
     void multipartFieldNameWithCrlfRejectedOnStringValue() {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -977,7 +957,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport005")
     @DisplayName("decompresses gzip response")
     void decompressesGzipResponse() throws ApiException {
       DefaultApiClient client = new DefaultApiClient();
@@ -990,7 +969,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport004")
     @DisplayName(
         "a br response is decoded with the SDK codec where available or a registered br decoder")
     void brResponseIsDecodedWithTheSdkCodecWhereAvailableOrARegisteredBrDecoder()
@@ -1005,7 +983,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport006")
     @DisplayName("a zstd response from the fixture server is decompressed")
     void zstdResponseFromTheFixtureServerIsDecompressed() throws ApiException {
       DefaultApiClient client = new DefaultApiClient();
@@ -1096,7 +1073,6 @@ class DefaultApiClientTest {
      * equal and credentials survive the hop.
      */
     @Test
-    @Tag("redirects037")
     @DisplayName(
         "a redirect to the explicit default port of the same origin keeps the Authorization header")
     void redirectToTheExplicitDefaultPortOfTheSameOriginKeepsTheAuthorizationHeader()
@@ -1129,7 +1105,6 @@ class DefaultApiClientTest {
      * schemes — uncommon but legal).
      */
     @Test
-    @Tag("redirects053")
     @DisplayName(
         "Authorization is kept on same-origin redirects and removed when the scheme changes")
     void authorizationIsKeptOnSameOriginRedirectsAndRemovedWhenTheSchemeChanges() throws Exception {
@@ -1185,7 +1160,6 @@ class DefaultApiClientTest {
      * so the exact status matrix is locked.
      */
     @Test
-    @Tag("redirects001")
     @DisplayName(
         "a 302 from https to http with a body is refused because the body is never replayed in"
             + " plain text")
@@ -1222,7 +1196,6 @@ class DefaultApiClientTest {
      * emits the header for us — assert it lands on the wire.
      */
     @Test
-    @Tag("transport019")
     @DisplayName("post with null body sends content length zero")
     void postWithNullBodySendsContentLengthZero() throws Exception {
       String chasmUrl = ChasmContainer.getBaseUrl();
@@ -1243,7 +1216,6 @@ class DefaultApiClientTest {
   class MiscBehaviours {
 
     @Test
-    @Tag("misc266")
     @DisplayName(
         "default headers the caller supplies replace the SDK user agent and request id on the wire")
     void defaultHeadersTheCallerSuppliesReplaceTheSDKUserAgentAndRequestIdOnTheWire()
@@ -1278,7 +1250,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc269")
     @DisplayName(
         "a self signed endpoint is reached when certificate verification is off and rejected when"
             + " on")
@@ -1325,7 +1296,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc270")
     @DisplayName("a missing or invalid ca certificate file is refused when the client is built")
     void missingCaCertificateFileIsRejectedEvenWhenVerificationIsOffNamingTheFile() {
       TransportOptions transport =
@@ -1337,7 +1307,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc271")
     @DisplayName(
         "with no proxy configured the client connects directly even when a proxy variable is set")
     void withNoProxyConfiguredTheClientConnectsDirectlyEvenWhenAProxyVariableIsSet()
@@ -1352,7 +1321,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc273")
     @DisplayName(
         "the request id header carries a UUID v4 when enabled and is omitted when disabled")
     void theRequestIdHeaderCarriesAUUIDV4WhenEnabledAndIsOmittedWhenDisabled() throws Exception {
@@ -1377,7 +1345,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc275")
     @DisplayName("the request is sent with the intended HTTP method and its response is returned")
     void theRequestIsSentWithTheIntendedHTTPMethodAndItsResponseIsReturned() throws Exception {
       DefaultApiClient client = new DefaultApiClient();
@@ -1388,7 +1355,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("misc282")
     @DisplayName(
         "a network failure after the connection drops keeps the transport error as its cause")
     void networkFailureAfterTheConnectionDropsKeepsTheTransportErrorAsItsCause() throws Exception {
@@ -1411,7 +1377,6 @@ class DefaultApiClientTest {
   }
 
   @Test
-  @Tag("misc285")
   @DisplayName(
       "a response with an encoding the SDK cannot decode is refused with the unsupported message")
   void responseWithAnEncodingTheSdkCannotDecodeIsRefusedWithTheUnsupportedMessage()
@@ -1467,7 +1432,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport085")
     @DisplayName(
         "a timeout still raises the network timeout error when an unused cancellation token is"
             + " supplied")
@@ -1483,7 +1447,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport086")
     @DisplayName(
         "a request that exceeds its timeout fails with the network timeout error within the budget")
     void requestThatExceedsItsTimeoutFailsWithTheNetworkTimeoutErrorWithinTheBudget() {
@@ -1501,7 +1464,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport090")
     @DisplayName("response headers repeated on the wire are returned with every value present")
     void responseHeadersRepeatedOnTheWireAreReturnedWithEveryValuePresent() throws Exception {
       ChasmContainer.Mount server =
@@ -1526,7 +1488,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("transport092")
     @DisplayName("a caller supplied HTTP client or connection pool receives the SDKs request")
     void callerSuppliedHttpClientOrConnectionPoolReceivesTheSdksRequest() throws Exception {
       java.util.concurrent.atomic.AtomicInteger hits =
@@ -1559,7 +1520,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("serialization119")
     @DisplayName(
         "a response body decodes with its declared charset and falls back to UTF-8 otherwise")
     void responseBodyDecodesWithItsDeclaredCharsetAndFallsBackToUtf8Otherwise() throws Exception {
@@ -1577,7 +1537,6 @@ class DefaultApiClientTest {
   }
 
   @Test
-  @Tag("misc240")
   @DisplayName("a multipart form upload sends its file part with the file content in the request")
   void multipartFormUploadSendsItsFilePartWithTheFileContentInTheRequest() throws ApiException {
     Map<String, Object> formFields = new HashMap<>();
@@ -1612,7 +1571,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn001")
     @DisplayName("a call to a server that offers HTTP/2 over TLS uses HTTP/2 for the request")
     void callToAServerThatOffersHTTP2OverTLSUsesHTTP2ForTheRequest() throws ApiException {
       try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
@@ -1621,7 +1579,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn002")
     @DisplayName("a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds")
     void callToAServerThatOffersOnlyHTTP11OverTLSUsesHTTP11AndSucceeds() throws ApiException {
       try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
@@ -1630,7 +1587,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn003")
     @DisplayName("a plain http call uses HTTP/1.1 for the request")
     void plainHttpCallUsesHTTP11ForTheRequest() throws ApiException {
       /* The front cannot upgrade a connection, so a server that records the headers shows
@@ -1652,7 +1608,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn004")
     @DisplayName(
         "with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1 for the request")
     void withHttp1OnlySetACallToAServerThatOffersHTTP2UsesHTTP11ForTheRequest()
@@ -1663,7 +1618,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn005")
     @DisplayName("a header of an HTTP/2 response is found by its name in any case")
     void headerOfAnHTTP2ResponseIsFoundByItsNameInAnyCase() throws ApiException {
       try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
@@ -1680,7 +1634,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn007")
     @DisplayName(
         "a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it"
             + " succeeds")
@@ -1708,7 +1661,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn008")
     @DisplayName("cancelling one call over HTTP/2 leaves a call that runs beside it to succeed")
     void cancellingOneCallOverHTTP2LeavesACallThatRunsBesideItToSucceed() throws Exception {
       try (DefaultApiClient client = new DefaultApiClient(pinned().build())) {
@@ -1737,7 +1689,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn014")
     @DisplayName("calls over the concurrent-stream limit of an HTTP/2 connection all succeed")
     void callsOverTheStreamLimitOfAnHTTP2ConnectionAllSucceed() throws Exception {
       try (DefaultApiClient client = new DefaultApiClient(pinned().build());
@@ -1760,7 +1711,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn011")
     @DisplayName("a streamed request body sent over HTTP/2 arrives whole")
     void streamedRequestBodyArrivesWholeOverHTTP2() throws ApiException {
       String payload = "0123456789abcdef".repeat(4096);
@@ -1783,7 +1733,6 @@ class DefaultApiClientTest {
     }
 
     @Test
-    @Tag("alpn012")
     @DisplayName("a call through an HTTP proxy to a server that offers HTTP/2 succeeds")
     void callThroughAnHTTPProxyToAServerThatOffersHTTP2Succeeds() throws ApiException {
       try (DefaultApiClient client =

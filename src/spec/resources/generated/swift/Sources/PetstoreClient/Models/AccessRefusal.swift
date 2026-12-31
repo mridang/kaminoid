@@ -55,3 +55,5 @@ public struct AccessRefusal: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.error), forKey: .error)
   }
 }
+
+extension AccessRefusal: JSONObjectModel {}

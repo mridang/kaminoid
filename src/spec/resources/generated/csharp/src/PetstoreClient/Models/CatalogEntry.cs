@@ -26,7 +26,10 @@ public abstract record CatalogEntry
         {
             using JsonDocument doc = JsonDocument.ParseValue(ref reader);
             string raw = doc.RootElement.GetRawText();
-            if (doc.RootElement.TryGetProperty("type", out JsonElement disc))
+            if (
+                doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("type", out JsonElement disc)
+            )
             {
                 if (disc.ValueKind == JsonValueKind.Null)
                 {

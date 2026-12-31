@@ -106,14 +106,34 @@ public final class ApiStreamResponse: @unchecked Sendable {
   /// raised from it. The body text is decoded for a text content type and is
   /// Base64 text otherwise, as a buffered response is.
   ///
+  /// A read that breaks keeps the bytes that arrived.
+  ///
   /// - Parameter maxBytes: The most bytes to read.
   /// - Returns: The buffered response.
   public func readBounded(maxBytes: Int) async -> ApiHttpResponse {
+    return await collect(maxBytes: maxBytes).response
+  }
+
+  /// As ``readBounded(maxBytes:)`` for the body of an error answer: the typed error of the status carries the
+  /// bytes that arrived, and a cancellation of the call is raised again rather than returned as a response.
+  func readErrorBody(maxBytes: Int) async throws -> ApiHttpResponse {
+    let read = await collect(maxBytes: maxBytes)
+    if read.cancelled || _Concurrency.Task.isCancelled {
+      throw CancellationError()
+    }
+    return read.response
+  }
+
+  private func collect(maxBytes: Int) async -> (response: ApiHttpResponse, cancelled: Bool) {
     var collected = Data()
+    var cancelled = false
     var iterator = body.makeAsyncIterator()
-    while collected.count < maxBytes {
-      guard let chunk = try? await nextChunk(&iterator) else { break }
-      collected.append(chunk.prefix(maxBytes - collected.count))
+    do {
+      while collected.count < maxBytes, let chunk = try await nextChunk(&iterator) {
+        collected.append(chunk.prefix(maxBytes - collected.count))
+      }
+    } catch {
+      cancelled = error is CancellationError
     }
     close()
     let contentType = headers.value(forName: "content-type") ?? ""
@@ -121,7 +141,7 @@ public final class ApiStreamResponse: @unchecked Sendable {
       DefaultApiClient.isTextContentType(contentType)
       ? DefaultApiClient.decodeText(collected, contentType: contentType)
       : collected.base64EncodedString()
-    return ApiHttpResponse(statusCode: statusCode, body: text, headers: headers)
+    return (ApiHttpResponse(statusCode: statusCode, body: text, headers: headers), cancelled)
   }
 }
 

@@ -60,6 +60,13 @@ public record TicketKeyProof : global::System.Text.Json.Serialization.IJsonOnDes
     /// </summary>
     void global::System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
     {
+        if (this.Method is null)
+        {
+            throw global::PetstoreClient.DecodePath.Refuse(
+                "method",
+                "Required property 'method' on TicketKeyProof was null"
+            );
+        }
         if (_signature is null)
         {
             throw global::PetstoreClient.DecodePath.Refuse(

@@ -99,9 +99,9 @@ class Model2faSettingsValueValue {
       );
     }
     for (final v in _values) {
-      if (v is! Map && !(v is Note || v is Tagged || false)) {
+      if (!(v is Note || v is Tagged || false)) {
         throw SerializationException(
-          'Cannot serialize Model2faSettingsValueValue: ${v.runtimeType} is not a variant of Model2faSettingsValueValue',
+          'Model2faSettingsValueValue holds a value that is not one of its variants',
         );
       }
     }

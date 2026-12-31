@@ -33,7 +33,6 @@ public class OAuth2ImplicitAuthenticatorTest
     [Fact(
         DisplayName = "the authorization URL and token request bodies keep one fixed parameter order and encoding"
     )]
-    [Trait("bhv", "auth019")]
     public void TheAuthorizationURLAndTokenRequestBodiesKeepOneFixedParameterOrderAndEncoding()
     {
         var auth = CreateAuthenticator();
@@ -46,7 +45,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "builds authorization url with response type token")]
-    [Trait("bhv", "authoauthtwoimplicit003")]
     public void BuildsAuthorizationUrlWithResponseTypeToken()
     {
         var auth = CreateAuthenticator();
@@ -59,7 +57,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "builds authorization url with client id")]
-    [Trait("bhv", "authoauthtwoimplicit002")]
     public void BuildsAuthorizationUrlWithClientId()
     {
         var auth = CreateAuthenticator();
@@ -70,7 +67,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "builds authorization url with scopes")]
-    [Trait("bhv", "authoauthtwoimplicit004")]
     public void BuildsAuthorizationUrlWithScopes()
     {
         var auth = CreateAuthenticator();
@@ -81,7 +77,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authorization url carries the state value")]
-    [Trait("bhv", "authoauthtwoauthcode007")]
     public void TheAuthorizationUrlCarriesTheStateValue()
     {
         var auth = CreateAuthenticator();
@@ -92,7 +87,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "omits an empty state from the authorization url")]
-    [Trait("bhv", "authoauthtwoauthcode018")]
     public void OmitsAnEmptyStateFromTheAuthorizationUrl()
     {
         var auth = CreateAuthenticator();
@@ -131,7 +125,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "an empty access token is refused")]
-    [Trait("bhv", "authoauthtwoimplicit013")]
     public void AnEmptyAccessTokenIsRefused()
     {
         var auth = CreateAuthenticator();
@@ -142,7 +135,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "get auth headers returns bearer after set access token")]
-    [Trait("bhv", "authoauthtwoimplicit007")]
     public void GetAuthHeadersReturnsBearerAfterSetAccessToken()
     {
         var auth = CreateAuthenticator();
@@ -154,7 +146,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "an OAuth authenticator with no token refuses to produce headers")]
-    [Trait("bhv", "auth052")]
     public async global::System.Threading.Tasks.Task AnOAuthAuthenticatorWithNoTokenRefusesToProduceHeaders()
     {
         var auth = CreateAuthenticator();
@@ -166,7 +157,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "a request fails when the access token is not set")]
-    [Trait("bhv", "authoauthtwoimplicit012")]
     public void ARequestFailsWhenTheAccessTokenIsNotSet()
     {
         var auth = CreateAuthenticator();
@@ -180,7 +170,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authenticator reports the host it was configured with")]
-    [Trait("bhv", "authoauthtwoauthcode014")]
     public void TheAuthenticatorReportsTheHostItWasConfiguredWith()
     {
         var auth = CreateAuthenticator();
@@ -193,7 +182,6 @@ public class OAuth2ImplicitAuthenticatorTest
     /// and the masked placeholder present.
     /// </summary>
     [Fact(DisplayName = "the string form of the implicit scheme masks the access token")]
-    [Trait("bhv", "authbasic006")]
     public void TheStringFormOfTheImplicitSchemeMasksTheAccessToken()
     {
         var auth = CreateAuthenticator();
@@ -204,7 +192,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "the redacted repr shows the non secret fields")]
-    [Trait("bhv", "authoauthtwoauthcode025")]
     public void TheRedactedReprShowsTheNonSecretFields()
     {
         var auth = CreateAuthenticator();
@@ -221,7 +208,6 @@ public class OAuth2ImplicitAuthenticatorTest
     [Fact(
         DisplayName = "the implicit authorization URL percent encodes reserved punctuation and keeps tilde"
     )]
-    [Trait("bhv", "authoauthtwoauthcode004")]
     public void TheImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde()
     {
         var auth = new OAuth2ImplicitAuthenticator(
@@ -239,7 +225,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Theory(DisplayName = "rejects a non ASCII access token with the RFC 7230 message")]
-    [Trait("bhv", "authoauthtwoimplicit014")]
     [InlineData("tok\r\nInjected: yes")]
     [InlineData("tok\n")]
     [InlineData("tok\0")]
@@ -256,7 +241,6 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(DisplayName = "an implicit access token may contain a tab")]
-    [Trait("bhv", "authoauthtwoimplicit016")]
     public void AnImplicitAccessTokenMayContainATab()
     {
         var auth = CreateAuthenticator();

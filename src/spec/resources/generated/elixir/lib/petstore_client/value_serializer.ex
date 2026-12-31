@@ -34,7 +34,8 @@ defmodule PetstoreClient.ValueSerializer do
     * `schema_type` - The OpenAPI schema type (e.g. `"string"`, `"array"`); used
       to resolve a named enum to its declared wire value.
     * `opts` - Keyword list with optional `:collection_format`: `:multi`,
-      `:csv`, `:ssv`, `:tsv` or `:pipes` (only relevant for query parameters).
+      `:csv`, `:ssv`, `:tsv` or `:pipes` (only relevant for query parameters), and
+      `:param_name`, the name an error about the value gives.
 
   ## Returns
 
@@ -45,6 +46,7 @@ defmodule PetstoreClient.ValueSerializer do
   def serialize(value, location, schema_type, opts \\ []) do
     collection_format = Keyword.get(opts, :collection_format)
     value = value |> set_to_list() |> date_only_value(schema_type)
+    refuse_nested_items!(Keyword.get(opts, :param_name, ""), value)
 
     cond do
       is_nil(value) ->
@@ -86,12 +88,13 @@ defmodule PetstoreClient.ValueSerializer do
   defp calendar_date(value), do: value
 
   # An object-valued parameter: a model struct or a map. The temporal structs
-  # and `Decimal` are scalars (they stringify to one value), so they are not objects.
+  # `Decimal` and a secret are scalars (they stringify to one value), so they are not objects.
   defguardp is_object(value)
             when is_map(value) and not is_struct(value, DateTime) and
                    not is_struct(value, NaiveDateTime) and not is_struct(value, Date) and
                    not is_struct(value, Time) and not is_struct(value, Duration) and
-                   not is_struct(value, Decimal)
+                   not is_struct(value, Decimal) and
+                   not is_struct(value, PetstoreClient.SecretString)
 
   # D47: an object-valued parameter is written by its wire names, in
   # declaration order for a model and in key order for a map. An unset property
@@ -128,13 +131,29 @@ defmodule PetstoreClient.ValueSerializer do
     end)
   end
 
-  defp object_leaf!(param_name, key, value) do
+  # An item of a list parameter is one scalar in every style, because no style says how an object or a list
+  # inside a list is written. The key of the error is the zero-based index of the item.
+  @spec refuse_nested_items!(String.t(), term()) :: :ok
+  defp refuse_nested_items!(param_name, items) when is_list(items) do
+    items
+    |> Enum.with_index()
+    |> Enum.each(fn {item, index} -> refuse_nested!(param_name, index, item) end)
+  end
+
+  defp refuse_nested_items!(_param_name, _value), do: :ok
+
+  defp refuse_nested!(param_name, key, value) do
     if is_list(value) or is_object(value) do
       raise PetstoreClient.Errors.SerializationException,
         message:
           "Parameter '#{param_name}' has a nested value under '#{key}', which cannot be written in this style"
     end
 
+    :ok
+  end
+
+  defp object_leaf!(param_name, key, value) do
+    refuse_nested!(param_name, key, value)
     PetstoreClient.ObjectSerializer.stringify(value)
   end
 
@@ -430,6 +449,8 @@ defmodule PetstoreClient.ValueSerializer do
       |> resolve_enum_wire_values(schema_type)
       |> date_only_value(schema_type)
 
+    refuse_nested_items!(name, value)
+
     value
     |> cookie_segments(name, explode)
     |> Enum.map_join("; ", fn {key, text} -> "#{key}=#{text}" end)
@@ -550,12 +571,18 @@ defmodule PetstoreClient.ValueSerializer do
     write_styled(param_name, value, location, schema_type, collection_format, style, explode)
   end
 
-  defp write_styled(_param_name, value, location, schema_type, collection_format, nil, _explode) do
-    serialize(value, location, schema_type, collection_format: collection_format)
+  defp write_styled(param_name, value, location, schema_type, collection_format, nil, _explode) do
+    serialize(value, location, schema_type,
+      collection_format: collection_format,
+      param_name: param_name
+    )
   end
 
-  defp write_styled(_param_name, value, location, schema_type, collection_format, "", _explode) do
-    serialize(value, location, schema_type, collection_format: collection_format)
+  defp write_styled(param_name, value, location, schema_type, collection_format, "", _explode) do
+    serialize(value, location, schema_type,
+      collection_format: collection_format,
+      param_name: param_name
+    )
   end
 
   defp write_styled(param_name, value, location, schema_type, collection_format, style, explode) do
@@ -569,6 +596,8 @@ defmodule PetstoreClient.ValueSerializer do
       |> set_to_list()
       |> resolve_enum_wire_values(schema_type)
       |> date_only_value(schema_type)
+
+    refuse_nested_items!(param_name, value)
 
     case style do
       "matrix" ->
@@ -590,7 +619,10 @@ defmodule PetstoreClient.ValueSerializer do
         serialize_simple(param_name, value, location, explode)
 
       _ ->
-        serialize(value, location, schema_type, collection_format: collection_format)
+        serialize(value, location, schema_type,
+          collection_format: collection_format,
+          param_name: param_name
+        )
     end
   end
 

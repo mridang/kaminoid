@@ -13,12 +13,10 @@ import com.example.petstore.SecretString
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ApiKeyAuthenticatorTest {
     @Test
-    @Tag("authapikey014")
     @DisplayName("a valid header api key is sent in the request headers")
     fun aValidHeaderApiKeyIsSentInTheRequestHeaders() =
         runBlocking {
@@ -34,7 +32,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("authapikey015")
     @DisplayName("a valid query API key is exposed in the query parameters and not in the headers")
     fun aValidQueryApiKeyIsExposedInTheQueryParametersAndNotInTheHeaders() {
         val auth =
@@ -49,7 +46,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey013")
     @DisplayName("a valid cookie API key is added to the request cookies")
     fun aValidCookieApiKeyIsAddedToTheRequestCookies() {
         val auth =
@@ -64,7 +60,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey005")
     @DisplayName("an empty header API key is refused at construction")
     fun anEmptyHeaderApiKeyIsRefusedAtConstruction() {
         val ex =
@@ -80,7 +75,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey006")
     @DisplayName("an empty query API key is refused at construction")
     fun anEmptyQueryApiKeyIsRefusedAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -94,7 +88,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey004")
     @DisplayName("an empty cookie API key is refused at construction")
     fun anEmptyCookieApiKeyIsRefusedAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -108,7 +101,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey017")
     @DisplayName("an API key made only of whitespace is refused at construction")
     fun anApiKeyMadeOnlyOfWhitespaceIsRefusedAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -122,7 +114,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey011")
     @DisplayName("rejects a key made only of ASCII whitespace such as a vertical tab")
     fun rejectsAKeyMadeOnlyOfAsciiWhitespaceSuchAsAVerticalTab() {
         for (blank in listOf("\u000C", "\u000B", " \t\r\n")) {
@@ -149,7 +140,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey003")
     @DisplayName("a CR or LF in a query API key is refused at construction")
     fun aCrOrLfInAQueryApiKeyIsRefusedAtConstruction() {
         val ex =
@@ -165,7 +155,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey002")
     @DisplayName("a CR or LF in a cookie API key is refused at construction")
     fun aCrOrLfInACookieApiKeyIsRefusedAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -179,7 +168,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey018")
     @DisplayName("rejects a CR in a header API key value at construction")
     fun rejectsACrInAHeaderApiKeyValueAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -193,7 +181,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey009")
     @DisplayName("the query location accepts a non-ASCII API key")
     fun theQueryLocationAcceptsANonAsciiApiKey() {
         // The QUERY location is URL-encoded downstream, so it must accept a
@@ -210,7 +197,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey001")
     @DisplayName("a Unicode space is not blank and is a valid query key")
     fun aUnicodeSpaceIsNotBlankAndIsAValidQueryKey() {
         assertEquals(
@@ -225,7 +211,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey008")
     @DisplayName("HEADER location rejects a non ASCII key")
     fun headerLocationRejectsANonAsciiKey() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -243,7 +228,6 @@ class ApiKeyAuthenticatorTest {
      * must be absent and a *** redaction marker present.
      */
     @Test
-    @Tag("authapikey010")
     @DisplayName("the string form of an API key authenticator masks the key")
     fun theStringFormOfAnApiKeyAuthenticatorMasksTheKey() {
         val auth =
@@ -259,7 +243,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey012")
     @DisplayName("the redacted repr shows the non secret fields and masks the key")
     fun theRedactedReprShowsTheNonSecretFieldsAndMasksTheKey() {
         val auth =
@@ -287,7 +270,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("authapikey007")
     @DisplayName("generated scheme wrappers emit their key at their spec location")
     fun generatedSchemeWrappersEmitTheirKeyAtTheirSpecLocation() =
         runBlocking {
@@ -311,7 +293,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("authapikey020")
     @DisplayName("every API key wrapper validates eagerly and redacts the key")
     fun everyAPIKeyWrapperValidatesEagerlyAndRedactsTheKey() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -330,7 +311,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey019")
     @DisplayName("wrappers reject an empty key at construction")
     fun wrappersRejectAnEmptyKeyAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -348,7 +328,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey022")
     @DisplayName("an API key is sent only at its own location and not at the other two")
     fun anAPIKeyIsSentOnlyAtItsOwnLocationAndNotAtTheOtherTwo() =
         runBlocking {
@@ -369,7 +348,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("authapikey023")
     @DisplayName("a cookie key accepts a non ASCII value")
     fun aCookieKeyAcceptsANonASCIIValue() {
         val auth = ApiKeyAuthenticator("https://api.example.com", "SESSION_ID", "clé-é", ApiKeyLocation.COOKIE)
@@ -377,7 +355,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey025")
     @DisplayName("generated API key scheme wrappers mask the key in their debug output")
     fun generatedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput() {
         assertEquals(
@@ -400,7 +377,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey026")
     @DisplayName("an API key authenticator does not leak its key in its default debug output")
     fun anAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput() {
         val secret = "sec" + "ret-" + "key"
@@ -410,7 +386,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme012")
     @DisplayName("the internal api key scheme treats an empty variable as unset and names it")
     fun theInternalApiKeySchemeTreatsAnEmptyVariableAsUnsetAndNamesIt() {
         val ex =
@@ -434,7 +409,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme005")
     @DisplayName("the api key header scheme treats an empty variable as unset and names it")
     fun theApiKeyHeaderSchemeTreatsAnEmptyVariableAsUnsetAndNamesIt() {
         val ex =
@@ -445,7 +419,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme006")
     @DisplayName("an empty environment variable for the api key query scheme counts as unset")
     fun anEmptyEnvironmentVariableForTheApiKeyQuerySchemeCountsAsUnset() {
         val ex =
@@ -456,7 +429,21 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme007")
+    @DisplayName("an api key header authenticator reads a non empty value from its own environment variable")
+    fun anApiKeyHeaderAuthenticatorReadsANonEmptyValueFromItsOwnEnvironmentVariable() {
+        val headers =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY" to "from-env")) {
+                runBlocking { ApiKeyHeaderAuthenticator("https://api.example.com").getAuthHeaders() }
+            }
+        assertEquals("from-env", headers["X-API-Key"])
+        val ex =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY" to "")) {
+                assertThrows(IllegalArgumentException::class.java) { ApiKeyHeaderAuthenticator("https://api.example.com") }
+            }
+        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY"), ex.message)
+    }
+
+    @Test
     @DisplayName("an empty session cookie variable counts as unset and fails naming it")
     fun anEmptySessionCookieVariableCountsAsUnsetAndFailsNamingIt() {
         val ex =
@@ -480,7 +467,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey021")
     @DisplayName("an api key is read from the environment when none is passed and a passed key wins")
     fun anAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins() =
         runBlocking {
@@ -517,11 +503,12 @@ class ApiKeyAuthenticatorTest {
                     location = ApiKeyLocation.QUERY,
                     apiKeyProvider = { "from-provider" },
                 )
+            // The request pipeline fetches the key with getAuthHeaders before it reads getQueryParams.
+            provided.getAuthHeaders()
             assertEquals("from-provider", provided.getQueryParams()["api_key"])
         }
 
     @Test
-    @Tag("misc205")
     @DisplayName("when a credential is found nowhere, the missing-credential error names the variable that should have supplied it")
     fun whenACredentialIsFoundNowhereTheMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
         val ex =
@@ -534,7 +521,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth005")
     @DisplayName("a key from a provider function is obtained again for each request")
     fun aKeyFromAProviderFunctionIsObtainedAgainForEachRequest() =
         runBlocking {
@@ -558,7 +544,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("merged085")
     @DisplayName("a key that a provider function returns is refused when it is unusable")
     fun aKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUnusable() {
         val auth =
@@ -573,7 +558,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme009")
     @DisplayName("a credential passed explicitly wins over its environment variable")
     fun aCredentialPassedExplicitlyWinsOverItsEnvironmentVariable() =
         runBlocking {
@@ -591,7 +575,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("misc060")
     @DisplayName("supplying both an API key and an API key provider is refused")
     fun supplyingBothAnApiKeyAndAnApiKeyProviderIsRefused() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -600,7 +583,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("merged044")
     @DisplayName("a credential given in code is used when the environment variable is empty")
     fun aCredentialGivenInCodeIsUsedWhenTheEnvironmentVariableIsEmpty() =
         runBlocking {
@@ -617,7 +599,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("auth006")
     @DisplayName("an API key in a header is sent under the header name the spec declares")
     fun anApiKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares() =
         runBlocking {
@@ -632,7 +613,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("auth031")
     @DisplayName("an API key sender puts its key in the fixed header name and value exactly on the wire")
     fun anAPIKeySenderPutsItsKeyInTheFixedHeaderNameAndValueExactlyOnTheWire() =
         runBlocking {
@@ -647,7 +627,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("auth032")
     @DisplayName("the session cookie authenticator sends the SESSION ID cookie with exact name and value")
     fun theSessionCookieAuthenticatorSendsTheSESSIONIDCookieWithExactNameAndValue() {
         val auth = SessionCookieAuthenticator("https://api.example.com", "k4")
@@ -655,7 +634,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth033")
     @DisplayName("printing dumping or debugging an authenticator never reveals its secret")
     fun printingDumpingOrDebuggingAnAuthenticatorNeverRevealsItsSecret() {
         val auth =
@@ -669,7 +647,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth034")
     @DisplayName("an API key authenticator rejects an empty or blank key at construction")
     fun anAPIKeyAuthenticatorRejectsAnEmptyOrBlankKeyAtConstruction() {
         for (blank in listOf("", "   ", "\t\n")) {
@@ -680,7 +657,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth035")
     @DisplayName("a header value with a control or non ASCII character is rejected with an error")
     fun aHeaderValueWithAControlOrNonASCIICharacterIsRejectedWithAnError() {
         for (bad in listOf("abc\u0000def", "kéy")) {
@@ -691,7 +667,6 @@ class ApiKeyAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth037")
     @DisplayName("a token or credentials provider is asked again for each request")
     fun aTokenOrCredentialsProviderIsAskedAgainForEachRequest() =
         runBlocking {
@@ -709,7 +684,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("misc057")
     @DisplayName("an API key configured for one location is never sent at another location")
     fun anAPIKeyConfiguredForOneLocationIsNeverSentAtAnotherLocation() =
         runBlocking {
@@ -723,7 +697,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("authsecret001")
     @DisplayName("a credential given as a secret is sent as its plain value and never printed")
     fun aSecretKeyIsSentAsTheSameValue() =
         runBlocking {
@@ -739,7 +712,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @Tag("merged340")
     @DisplayName("two authenticators with equal credentials are never equal")
     fun twoAuthenticatorsWithEqualCredentialsAreNeverEqual() {
         val first = ApiKeyAuthenticator("https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER)

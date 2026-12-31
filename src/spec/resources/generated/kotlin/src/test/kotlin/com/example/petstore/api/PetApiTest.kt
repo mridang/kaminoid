@@ -42,7 +42,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -195,7 +194,6 @@ class PetApiTest {
         )
 
     @Test
-    @Tag("alpn006")
     @DisplayName("an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1 does")
     fun anErrorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCodeAsOverHTTP11Does() {
         val config = Configuration.builder().baseUrl("${ChasmContainer.getHttp2Url()}/alpn/missing").build()
@@ -210,7 +208,6 @@ class PetApiTest {
     }
 
     @Test
-    @Tag("alpn009")
     @DisplayName("a retryable status received over HTTP/2 is retried")
     fun aRetryableStatusReceivedOverHTTP2IsRetried() {
         var retries = 0
@@ -274,7 +271,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc003")
         @DisplayName("an operation whose parameters are all optional runs with no arguments and sends none")
         fun anOperationWhoseParametersAreAllOptionalRunsWithNoArgumentsAndSendsNone() {
             var query = "?"
@@ -289,7 +285,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc006")
         @DisplayName("a bare JSON null response gives no data through the variant that also returns headers")
         fun aBareJSONNullResponseGivesNoDataThroughTheVariantThatAlsoReturnsHeaders() {
             val api = capturingPetApi("null") { _, _ -> }
@@ -301,7 +296,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc007")
         @DisplayName("a missing required path parameter and options object are named and nothing is sent")
         fun aMissingRequiredPathParameterAndOptionsObjectAreNamedAndNothingIsSent() {
             var requests = 0
@@ -334,7 +328,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc008")
         @DisplayName("a supplied required cookie parameter is sent in the Cookie header")
         fun aSuppliedRequiredCookieParameterIsSentInTheCookieHeader() {
             var cookie: String? = null
@@ -356,7 +349,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc009")
         @DisplayName("an operation called without an options object sends none of the per call headers")
         fun anOperationCalledWithoutAnOptionsObjectSendsNoneOfThePerCallHeaders() =
             runBlocking<Unit> {
@@ -391,7 +383,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc012")
         @DisplayName("a call whose required argument is null raises an argument error naming it and nothing is sent")
         fun aCallWhoseRequiredArgumentIsNullRaisesAnArgumentErrorNamingItAndNothingIsSent() {
             var requests = 0
@@ -409,6 +400,18 @@ class PetApiTest {
         }
 
         @Test
+        @DisplayName("a null required request body is refused before anything is sent")
+        fun aNullRequiredRequestBodyIsRefusedBeforeAnythingIsSent() {
+            val client = CapturingApiClient()
+            val api = PetApi(client, Configuration.builder().baseUrl("http://localhost").build())
+
+            val ex = assertThrows(IllegalArgumentException::class.java) { runBlocking { api.addPet(forceNull()) } }
+
+            assertTrue(ex.message.orEmpty().startsWith("Missing the required parameter 'pet' when calling PetApi.addPet"), ex.message)
+            assertEquals("", client.capturedUrl, "no request may be sent")
+        }
+
+        @Test
         @DisplayName("the error of a refused operation call decodes its body into the requested type")
         fun theErrorOfARefusedOperationCallDecodesItsBodyIntoTheRequestedType() {
             val engine =
@@ -421,7 +424,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc019")
         @DisplayName("a request target shown in an error is reduced to its path without query or fragment")
         fun aRequestTargetShownInAnErrorIsReducedToItsPathWithoutQueryOrFragment() {
             val api = statusPetApi(HttpStatusCode.NotFound)
@@ -432,7 +434,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc021")
         @DisplayName("the request path an error reports keeps the base URL path prefix and drops the query")
         fun theRequestPathAnErrorReportsKeepsTheBaseURLPathPrefixAndDropsTheQuery() {
             val api = statusPetApi(HttpStatusCode.NotFound, "http://localhost/v1")
@@ -443,7 +444,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc024")
         @DisplayName("a transport failure keeps the underlying transport error reachable as its cause")
         fun aTransportFailureKeepsTheUnderlyingTransportErrorReachableAsItsCause() {
             val engine = FakeEngine { throw java.io.IOException("refused") }
@@ -460,7 +460,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc025")
         @DisplayName("a typed operation call fails when the server answers with a client error status")
         fun aTypedOperationCallFailsWhenTheServerAnswersWithAClientErrorStatus() {
             val api = statusPetApi(HttpStatusCode.NotFound)
@@ -469,7 +468,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("errors091")
         @DisplayName("the rendered error message includes the method and path with path parameters substituted")
         fun theRenderedErrorMessageIncludesTheMethodAndPathWithPathParametersSubstituted() {
             val engine =
@@ -490,7 +488,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("mocking005")
         @DisplayName("an operation called through the interface sends the same request and returns the same result")
         fun anOperationCalledThroughTheInterfaceSendsTheSameRequestAndReturnsTheSameResult() {
             val viaInterface: com.example.petstore.api.PetApiInterface = api
@@ -504,7 +501,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations022")
         @DisplayName("adding a pet sends the pet and returns the stored pet")
         fun testAddingAPetSendsThePetAndReturnsTheStoredPet() {
             val pet =
@@ -520,7 +516,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations081")
         @DisplayName("adding a pet with a client level authenticator sends its credential")
         fun testAddingAPetWithAClientLevelAuthenticatorSendsItsCredential() {
             // No scheme credential is held: the call falls back to the
@@ -561,7 +556,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations025")
         @DisplayName("add pet with http info returns the full result with its status code")
         fun testAddPetWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val pet =
@@ -578,7 +572,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations047")
         @DisplayName("getting a pet by id returns that pet")
         fun testGettingAPetByIdReturnsThatPet() {
             val result = runBlocking { api.getPetById(1L) }
@@ -589,7 +582,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations048")
         @DisplayName("get pet by id with http info returns the full result with its status code")
         fun testGetPetByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val result = runBlocking { api.getPetByIdWithHttpInfo(1L) }
@@ -600,7 +592,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations087")
         @DisplayName("updating a pet sends the pet and returns the updated pet")
         fun testUpdatingAPetSendsThePetAndReturnsTheUpdatedPet() {
             val pet =
@@ -615,7 +606,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations088")
         @DisplayName("update pet with http info returns the full result with its status code")
         fun testUpdatePetWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val pet =
@@ -631,14 +621,12 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations027")
         @DisplayName("deleting a pet sends the delete request and returns nothing")
         fun testDeletingAPetSendsTheDeleteRequestAndReturnsNothing() {
             assertDoesNotThrow { runBlocking { sharedSchemeApi.deletePet(1L) } }
         }
 
         @Test
-        @Tag("operations031")
         @DisplayName("delete pet with http info returns the full result with its status code")
         fun testDeletePetWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val result = runBlocking { sharedSchemeApi.deletePetWithHttpInfo(1L) }
@@ -648,7 +636,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations039")
         @DisplayName("finding pets by status returns the matching pets")
         fun testFindingPetsByStatusReturnsTheMatchingPets() {
             val result =
@@ -663,7 +650,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations042")
         @DisplayName("find pets by status with http info returns the full result with its status code")
         fun testFindPetsByStatusWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val result =
@@ -678,7 +664,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations053")
         @DisplayName("getting a pet passport returns the passport with its fields")
         fun testGettingAPetPassportReturnsThePassportWithItsFields() {
             val result = runBlocking { api.getPetPassport(1L) }
@@ -691,7 +676,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations054")
         @DisplayName("get pet passport with http info returns the full result with its status code")
         fun testGetPetPassportWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val result = runBlocking { api.getPetPassportWithHttpInfo(1L) }
@@ -701,7 +685,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations070")
         @DisplayName("setting a pet avatar uploads the avatar bytes")
         fun testSettingAPetAvatarUploadsTheAvatarBytes() {
             val imageData = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
@@ -710,7 +693,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("streaming009")
         @DisplayName("a stream exposes the status and the lower cased response headers")
         fun aStreamExposesTheStatusAndTheLowerCasedResponseHeaders() {
             runBlocking { api.getPetAvatar(1L) }.use { stream ->
@@ -727,7 +709,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations090")
         @DisplayName("uploading a pet certificate sends the certificate and returns the result")
         fun testUploadingAPetCertificateSendsTheCertificateAndReturnsTheResult() {
             val fileBytes = byteArrayOf(0x25, 0x50, 0x44, 0x46)
@@ -737,7 +718,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations091")
         @DisplayName("uploading a pet document sends the document and returns the result")
         fun testUploadingAPetDocumentSendsTheDocumentAndReturnsTheResult() {
             val fileBytes = "fake-doc-data".toByteArray()
@@ -753,7 +733,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations023")
         @DisplayName("adding pet photos sends the photos and returns the pet")
         fun testAddingPetPhotosSendsThePhotosAndReturnsThePet() {
             val files = listOf(BodySource.of(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
@@ -761,7 +740,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations035")
         @DisplayName("downloading a pet document returns the document stream")
         fun testDownloadingAPetDocumentReturnsTheDocumentStream() {
             runBlocking { api.downloadPetDocument(1L, 1L) }.use { result ->
@@ -770,7 +748,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations055")
         @DisplayName("getting a pet photo returns the photo bytes")
         fun testGettingAPetPhotoReturnsThePhotoBytes() {
             runBlocking { api.getPetPhoto(1L, 1L) }.use { result ->
@@ -779,7 +756,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations501")
         @DisplayName("a per call Accept header replaces the declared response media types on the wire")
         fun aPerCallAcceptHeaderReplacesTheDeclaredResponseMediaTypesOnTheWire() {
             var accepts: List<String>? = null
@@ -798,7 +774,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations502")
         @DisplayName("a method named for a non primary media type sends only that type in Accept")
         fun aMethodNamedForANonPrimaryMediaTypeSendsOnlyThatTypeInAccept() {
             var accepts: List<String>? = null
@@ -815,7 +790,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations503")
         @DisplayName("a call without a per call Accept sends every declared media type in order")
         fun aCallWithoutAPerCallAcceptSendsEveryDeclaredMediaTypeInOrder() {
             var accept: String? = null
@@ -832,7 +806,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations058")
         @DisplayName("getting a pet tag returns the tag")
         fun testGettingAPetTagReturnsTheTag() {
             val result =
@@ -851,7 +824,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations061")
         @DisplayName("get external pet info uses the per operation server")
         fun testGetExternalPetInfo() {
             // The operation declares its own server. The client below sends
@@ -897,7 +869,6 @@ class PetApiTest {
     @DisplayName("Mock tests")
     inner class MockTests {
         @Test
-        @Tag("operations063")
         @DisplayName("get pet avatar thumbnail rejects malformed base64 with a serialization error")
         fun testGetPetAvatarThumbnailRejectsMalformedBase64WithASerializationError() {
             val engine =
@@ -917,7 +888,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations073")
         @DisplayName("set pet avatar streams raw bytes with declared content type")
         fun testSetPetAvatarStreamsRawBytesWithDeclaredContentType() {
             // setPetAvatar (PUT /pet/{petId}/avatar) takes a type:string
@@ -962,7 +932,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations150")
         @DisplayName("set pet avatar as png sends the image/png variant")
         fun testSetPetAvatarAsPngSendsTheImagePngVariant() {
             var capturedContentType: String? = null
@@ -986,7 +955,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations151")
         @DisplayName("a passport in a second media type with the same schema decodes to the same model")
         fun testAPassportInASecondMediaTypeWithTheSameSchemaDecodesToTheSameModel() {
             val result = runBlocking { sharedApi.getPetPassport(1L) }
@@ -994,7 +962,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations850")
         @DisplayName("upload pet scan sends the chosen type inside the declared media range")
         fun testUploadPetScanSendsTheChosenTypeInsideTheDeclaredMediaRange() {
             // uploadPetScan declares its request body under image/* and its
@@ -1047,7 +1014,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations089")
         @DisplayName("uploading a multipart mock sends the parts and returns the result")
         fun testUploadingAMultipartMockSendsThePartsAndReturnsTheResult() {
             var capturedMethod: String? = null
@@ -1077,7 +1043,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations092")
         @DisplayName("upload pet document octet stream selection sends raw bytes not multipart")
         fun testUploadPetDocumentOctetStreamSelectionSendsRawBytesNotMultipart() {
             // octet-stream-raw-body parity: uploadPetDocument declares TWO request
@@ -1143,7 +1108,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations094")
         @DisplayName("upload pet document default selection still sends a multipart body")
         fun testUploadPetDocumentDefaultSelectionStillSendsAMultipartBody() {
             // Guard against over-correction: with no requestContentType selector,
@@ -1200,7 +1164,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serialization121")
         @DisplayName("a model sent as a multipart part uses its wire property names and the SDK date format")
         fun aModelSentAsAMultipartPartUsesItsWirePropertyNamesAndTheSDKDateFormat() {
             // Cross-cutting multipart parity: addPetPhotos sends a
@@ -1278,7 +1241,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations037")
         @DisplayName("error handling returns a not found error for a missing pet")
         fun testErrorHandlingReturnsANotFoundErrorForAMissingPet() {
             val engine =
@@ -1304,7 +1266,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations038")
         @DisplayName("error handling raises the server error for a failing pet call")
         fun testErrorHandlingRaisesTheServerErrorForAFailingPetCall() {
             val engine =
@@ -1330,7 +1291,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations036")
         @DisplayName("an empty body on an operation that returns a value raises an API error")
         fun testAnEmptyBodyOnAnOperationThatReturnsAValueRaisesAnApiError() {
             // convenience-empty-body-handling: a body-returning operation that
@@ -1362,7 +1322,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations130")
         @DisplayName("a malformed 2xx JSON body propagates the deserialization error")
         fun aMalformed2xxJsonBodyPropagatesTheDeserializationError() {
             val engine =
@@ -1386,7 +1345,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations132")
         @DisplayName("a missing required options object or body names the first required field")
         fun aMissingRequiredOptionsObjectOrBodyNamesTheFirstRequiredField() {
             val config =
@@ -1404,7 +1362,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations136")
         @DisplayName("a bare JSON null body from a model operation raises an API error naming the operation")
         fun aBareJsonNullBodyFromAModelOperationRaisesAnApiErrorNamingTheOperation() {
             val engine =
@@ -1433,7 +1390,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations138")
         @DisplayName("an error response is thrown as the exception class for its status through the typed routes")
         fun anErrorResponseIsThrownAsTheExceptionClassForItsStatusThroughTheTypedRoutes() {
             val table =
@@ -1478,7 +1434,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations147")
         @DisplayName("multipart parts are built and sent in declaration order")
         fun multipartPartsAreBuiltAndSentInDeclarationOrder() {
             var wire = ""
@@ -1501,7 +1456,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations148")
         @DisplayName("an operation uses the first scheme of its security requirement that the client holds")
         fun anOperationUsesTheFirstSchemeOfItsSecurityRequirementThatTheClientHolds() {
             val captured = Captured()
@@ -1521,7 +1475,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations153")
         @DisplayName("an operation with no chosen server is sent to the client base URL")
         fun anOperationWithNoChosenServerIsSentToTheClientBaseUrl() {
             var requested = ""
@@ -1547,7 +1500,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations065")
         @DisplayName("get pet by name sends the required query param on the wire")
         fun testGetPetByNameSendsTheRequiredQueryParamOnTheWire() {
             var capturedQuery: String? = null
@@ -1575,7 +1527,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationparam122")
         @DisplayName("an allow Reserved query value keeps its reserved characters literal on the wire")
         fun testAnAllowReservedQueryValueKeepsItsReservedCharactersLiteralOnTheWire() {
             var capturedQuery: String? = null
@@ -1606,7 +1557,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations157")
         @DisplayName("a null required nullable query parameter is sent as the key with an empty value")
         fun testANullRequiredNullableQueryParameterIsSentAsTheKeyWithAnEmptyValue() {
             var capturedQuery: String? = null
@@ -1634,7 +1584,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations158")
         @DisplayName("every null required nullable query parameter is sent as an empty value in declaration order")
         fun testEveryNullRequiredNullableQueryParameterIsSentAsAnEmptyValueInDeclarationOrder() {
             var capturedQuery: String? = null
@@ -1680,7 +1629,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations159")
         @DisplayName("a non null required nullable query parameter is sent with its value")
         fun testANonNullRequiredNullableQueryParameterIsSentWithItsValue() {
             var capturedQuery: String? = null
@@ -1708,7 +1656,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations066")
         @DisplayName("an allow reserved tag value keeps reserved characters and percent encodes the hash sign")
         fun testAnAllowReservedTagValueKeepsReservedCharactersAndPercentEncodesTheHashSign() {
             var capturedQuery: String? = null
@@ -1763,7 +1710,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations067")
         @DisplayName("get pet tag sends object valued query and header parameters in their styles")
         fun testGetPetTagSendsObjectValuedQueryAndHeaderParametersInTheirStyles() {
             // F1143/D47: form exploded, form not exploded, deepObject and simple header.
@@ -1793,7 +1739,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations021")
         @DisplayName("a digit leading query parameter keeps its wire name")
         fun testADigitLeadingQueryParameterKeepsItsWireName() {
             // F1113: the identifier is n2ndPage, the wire name stays 2ndPage.
@@ -1809,7 +1754,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations057")
         @DisplayName("a call sends the matrix date segment the session cookie and the date array")
         fun testACallSendsTheMatrixDateSegmentTheSessionCookieAndTheDateArray() {
             // F1068: matrix-style format:date path segment, required cookie, date-array query, text/plain.
@@ -1843,7 +1787,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations095")
         @DisplayName("upload pet document sends primitive fields as plain text parts")
         fun testUploadPetDocumentSendsPrimitiveFieldsAsPlainTextParts() {
             // F1125/D36: boolean, integer, date-time and enum parts carry their text form and no Content-Type.
@@ -1880,7 +1823,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations024")
         @DisplayName("add pet treatment sends the chosen any of variant as the body")
         fun testAddPetTreatmentSendsTheChosenAnyOfVariantAsTheBody() {
             // F1142: the anyOf wrapper is the request body of the operation.
@@ -1902,7 +1844,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations059")
         @DisplayName("get pet tag sends byte parameters as standard padded base64 text")
         fun testGetPetTagSendsByteParametersAsStandardPaddedBase64Text() {
             val queries = mutableListOf<String>()
@@ -1938,7 +1879,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations064")
         @DisplayName("get pet by name keeps a name that only contains dots")
         fun testGetPetByNameKeepsANameThatOnlyContainsDots() {
             val paths = mutableListOf<String>()
@@ -1997,7 +1937,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations051")
         @DisplayName("get pet by name rejects a dot segment before dispatch")
         fun getPetByNameRejectsADotSegmentBeforeDispatch() {
             var requests = 0
@@ -2025,7 +1964,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations125")
         @DisplayName("a null required query parameter raises the languages argument error naming the parameter")
         fun testANullRequiredQueryParameterRaisesTheLanguagesArgumentErrorNamingTheParameter() {
             // required-nested-param-validation: `category` is a REQUIRED query
@@ -2056,7 +1994,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations049")
         @DisplayName("get pet by name empty required string query param raises")
         fun testGetPetByNameEmptyRequiredStringQueryParamRaises() {
             // required-nested-param-validation: a REQUIRED string param must be
@@ -2100,7 +2037,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations050")
         @DisplayName("get pet by name refuses an empty required header before sending")
         fun testGetPetByNameRefusesAnEmptyRequiredHeaderBeforeSending() {
             // F1127: the guard covers a required header (getPetByName X-Correlation-Id) and a
@@ -2143,7 +2079,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations079")
         @DisplayName("add pet uses the credential of the scheme the spec requires")
         fun testAddPetUsesTheCredentialOfTheSchemeTheSpecRequires() {
             val captured = Captured()
@@ -2160,7 +2095,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations080")
         @DisplayName("test add pet uses the first declared scheme the client holds a credential for")
         fun testTestAddPetUsesTheFirstDeclaredSchemeTheClientHoldsACredentialFor() {
             val captured = Captured()
@@ -2203,7 +2137,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations020")
         @DisplayName("a credential held for a scheme the operation does not name is never sent")
         fun testACredentialHeldForASchemeTheOperationDoesNotNameIsNeverSent() {
             val captured = Captured()
@@ -2221,7 +2154,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations026")
         @DisplayName("an operation no scheme credential matches uses the client level authenticator")
         fun testAnOperationNoSchemeCredentialMatchesUsesTheClientLevelAuthenticator() {
             val captured = Captured()
@@ -2239,7 +2171,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("authintegration016")
         @DisplayName("an operation with empty security sends no scheme credential")
         fun testAnOperationWithEmptySecuritySendsNoSchemeCredential() {
             var authorization: String? = "unset"
@@ -2266,7 +2197,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations078")
         @DisplayName("add pet uses the client credentials when no scheme credential is held")
         fun testAddPetUsesTheClientCredentialsWhenNoSchemeCredentialIsHeld() {
             // When the client holds no scheme credential, the call falls back to
@@ -2298,7 +2228,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations086")
         @DisplayName("unsecured operation options has no auth field")
         fun testUnsecuredOperationOptionsHasNoAuthField() {
             // There is no per-call scheme override, so no Options object exposes
@@ -2328,7 +2257,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("authintegration011")
         @DisplayName("has no per call authenticator on any Options object")
         fun hasNoPerCallAuthenticatorOnAnyOptionsObject() {
             val optionClasses =
@@ -2343,7 +2271,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options062")
         @DisplayName("an options object reports the values it was built with and unset fields read back as absent")
         fun testAnOptionsObjectReportsTheValuesItWasBuiltWithAndUnsetFieldsReadBackAsAbsent() {
             // Options classes are immutable: every property is a `val` set
@@ -2376,7 +2303,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serialization860")
         @DisplayName("a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded")
         fun aBinaryResultKeepsTheBytesOfAJsonBodyAndOnlyAJsonStringIsBase64Decoded() {
             for (body in listOf("\"dGVzdA==\"", "[1,2,3]", "5", "true", "null")) {
@@ -2391,7 +2317,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations034")
         @DisplayName("downloading a binary mock returns the bytes")
         fun testDownloadingABinaryMockReturnsTheBytes() {
             val engine =
@@ -2415,7 +2340,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations075")
         @DisplayName("a date time form field is serialised in its canonical form")
         fun testADateTimeFormFieldIsSerialisedInItsCanonicalForm() {
             // Parity rules 1/2/3 for application/x-www-form-urlencoded bodies:
@@ -2463,7 +2387,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations156")
         @DisplayName("an operation sends its form encoded body fields in the order the specification declares them")
         fun testAnOperationSendsItsFormEncodedBodyFieldsInTheOrderTheSpecificationDeclaresThem() {
             var capturedBody: String? = null
@@ -2495,7 +2418,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire501")
         @DisplayName("a form field whose encoding sets allow reserved keeps reserved characters literal")
         fun aFormFieldWhoseEncodingSetsAllowReservedKeepsReservedCharactersLiteral() {
             var capturedBody: String? = null
@@ -2525,7 +2447,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire502")
         @DisplayName("a form field whose encoding declares a style is written with that styles separator")
         fun aFormFieldWhoseEncodingDeclaresAStyleIsWrittenWithThatStylesSeparator() {
             var capturedBody: String? = null
@@ -2554,7 +2475,6 @@ class PetApiTest {
             assertEquals("nickname=rex&aliases=a+b%7Cc", capturedBody)
         }
 
-        @Tag("merged124")
         @Test
         @DisplayName("a nested multipart part keeps the property order and ends with its closing delimiter and a blank line")
         fun aNestedMultipartPartKeepsThePropertyOrderAndEndsWithItsDelimiterAndABlankLine() {
@@ -2583,7 +2503,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire503")
         @DisplayName("a multipart part whose encoding declares a content type sends it after its disposition")
         fun aMultipartPartWhoseEncodingDeclaresAContentTypeSendsItAfterItsDisposition() {
             var capturedBody: String? = null
@@ -2627,7 +2546,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire504")
         @DisplayName("a multipart part whose encoding lists several content types is sent with the one the caller picks")
         fun aMultipartPartWhoseEncodingListsSeveralContentTypesIsSentWithTheOneTheCallerPicks() {
             var capturedBody: String? = null
@@ -2664,7 +2582,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire505")
         @DisplayName("a multipart part whose encoding lists several content types sends the SDK default when none is picked")
         fun aMultipartPartWhoseEncodingListsSeveralContentTypesSendsTheSdkDefaultWhenNoneIsPicked() {
             var capturedBody: String? = null
@@ -2698,7 +2615,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire506")
         @DisplayName("a chosen content type outside the declared list is refused and nothing is sent")
         fun aChosenContentTypeOutsideTheDeclaredListIsRefusedAndNothingIsSent() {
             var sent = false
@@ -2732,7 +2648,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire507")
         @DisplayName("a supplied part header with no fixed value is sent on its part after the fixed headers")
         fun aSuppliedPartHeaderWithNoFixedValueIsSentOnItsPartAfterTheFixedHeaders() {
             var capturedBody: String? = null
@@ -2770,7 +2685,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire508")
         @DisplayName("a part header value holding a line break is refused and nothing is sent")
         fun aPartHeaderValueHoldingALineBreakIsRefusedAndNothingIsSent() {
             var sent = false
@@ -2805,7 +2719,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("serializationwire509")
         @DisplayName("a part header the caller does not supply is not sent and the fixed one still is")
         fun aPartHeaderTheCallerDoesNotSupplyIsNotSentAndTheFixedOneStillIs() {
             var capturedBody: String? = null
@@ -2843,7 +2756,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations900")
         @DisplayName("a multipart file part is streamed from a single-use source")
         fun aMultipartFilePartIsStreamedFromASingleUseSource() {
             val payload = ByteArray(3 * 1024 * 1024) { i -> (i * 31 + 7).toByte() }
@@ -2888,7 +2800,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options054")
         @DisplayName("an operation accepts per call request options alongside its other arguments")
         fun testAnOperationAcceptsPerCallRequestOptionsAlongsideItsOtherArguments() {
             var capturedTrace: String? = null
@@ -2915,7 +2826,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations069")
         @DisplayName("date format query and header parameters serialize as YYYY MM DD")
         fun testDateFormatQueryAndHeaderParametersSerializeAsYyyyMmDd() {
             // Case 14: a date-only (`format: date`) value must reach the wire as
@@ -2983,7 +2893,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations019")
         @DisplayName("a date only form field serializes as YYYY MM DD")
         fun aDateOnlyFormFieldSerializesAsYYYYMMDD() {
             var capturedBody: String? = null
@@ -3001,7 +2910,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations040")
         @DisplayName("find pets by status explicit empty status sends status key in query")
         fun findPetsByStatusExplicitEmptyStatusSendsStatusKeyInQuery() {
             var query: io.ktor.http.Parameters? = null
@@ -3013,7 +2921,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations041")
         @DisplayName("find pets by status omitting status sends no status key in query")
         fun findPetsByStatusOmittingStatusSendsNoStatusKeyInQuery() {
             var query: io.ktor.http.Parameters? = null
@@ -3025,7 +2932,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations044")
         @DisplayName("find pets by status sends the deep object filter as bracketed pairs")
         fun findPetsByStatusSendsTheDeepObjectFilterAsBracketedPairs() {
             var query: io.ktor.http.Parameters? = null
@@ -3038,7 +2944,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc083")
         @DisplayName("a raw query given per call is appended after the encoded parameters exactly as written")
         fun aRawQueryGivenPerCallIsAppendedAfterTheEncodedParametersExactlyAsWritten() {
             var query: String? = null
@@ -3052,7 +2957,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options800")
         @DisplayName("a raw query holding a character that is not allowed in a URL query, or an incomplete percent-encoding, is refused before any request with the canonical message")
         fun aRawQueryHoldingACharacterThatIsNotAllowedInAUrlQueryOrAnIncompletePercentEncodingIsRefusedBeforeAnyRequestWithTheCanonicalMessage() {
             var requests = 0
@@ -3069,7 +2973,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options801")
         @DisplayName("a raw query on a call with no query parameters starts the query and an empty one adds nothing")
         fun aRawQueryOnACallWithNoQueryParametersStartsTheQueryAndAnEmptyOneAddsNothing() {
             var query: String? = null
@@ -3083,7 +2986,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options970")
         @DisplayName("the default query parameters are added to every request after the parameters of the call and before its raw query")
         fun theDefaultQueryParametersAreAddedToEveryRequestAfterTheParametersOfTheCallAndBeforeItsRawQuery() {
             val defaults =
@@ -3099,7 +3001,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options971")
         @DisplayName("a default query parameter is left out when the call sends the same name as a parameter or in its raw query")
         fun aDefaultQueryParameterIsLeftOutWhenTheCallSendsTheSameNameAsAParameterOrInItsRawQuery() {
             var query: String? = null
@@ -3119,7 +3020,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options802")
         @DisplayName("a rawBody on a call with a JSON object body is merged after the documented properties in the order of the map, and a key named like a documented property replaces its value in place")
         fun aRawbodyOnACallWithAJsonObjectBodyIsMergedAfterTheDocumentedPropertiesInTheOrderOfTheMapAndAKeyNamedLikeADocumentedPropertyReplacesItsValueInPlace() {
             val bodies = mutableListOf<String>()
@@ -3146,7 +3046,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options803")
         @DisplayName("a rawBody on a call with no request body is the whole JSON body with the content type application/json, and an empty rawBody adds nothing and creates no body")
         fun aRawbodyOnACallWithNoRequestBodyIsTheWholeJsonBodyWithTheContentTypeApplicationJsonAndAnEmptyRawbodyAddsNothingAndCreatesNoBody() {
             val sent = mutableListOf<Pair<String?, String>>()
@@ -3163,7 +3062,7 @@ class PetApiTest {
             assertEquals("""{"b":2,"a":null}""", sent[0].second)
             assertEquals(listOf<Pair<String?, String>>(null to "", null to ""), sent.drop(1))
 
-            // findPetsByStatus is a GET: the body must also reach a real server.
+            // findPetsByStatus is a GET: the SDK refuses a body on GET before anything is sent.
             var received = ""
             val server =
                 com.sun.net.httpserver.HttpServer.create(
@@ -3182,19 +3081,22 @@ class PetApiTest {
             try {
                 val configuration = Configuration.builder().baseUrl("http://127.0.0.1:${server.address.port}").build()
                 DefaultApiClient().use { transport ->
-                    runBlocking {
-                        PetApi(transport, configuration)
-                            .findPetsByStatus(FindPetsByStatusOptions(rawBody = linkedMapOf("b" to 2)))
-                    }
+                    val refusal =
+                        assertThrows(IllegalArgumentException::class.java) {
+                            runBlocking {
+                                PetApi(transport, configuration)
+                                    .findPetsByStatus(FindPetsByStatusOptions(rawBody = linkedMapOf("b" to 2)))
+                            }
+                        }
+                    assertEquals("A GET request cannot carry a body", refusal.message)
                 }
             } finally {
                 server.stop(0)
             }
-            assertEquals("""GET {"b":2}""", received)
+            assertEquals("", received)
         }
 
         @Test
-        @Tag("options804")
         @DisplayName("a rawBody on a call whose request body is not a JSON object is refused before any request with the canonical message")
         fun aRawbodyOnACallWhoseRequestBodyIsNotAJsonObjectIsRefusedBeforeAnyRequestWithTheCanonicalMessage() {
             var requests = 0
@@ -3214,7 +3116,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("options805")
         @DisplayName("a rawBody value of null is sent as JSON null, nested maps and lists keep their shape, and a rawBody given to one call does not change the next call of the client")
         fun aRawbodyValueOfNullIsSentAsJsonNullNestedMapsAndListsKeepTheirShapeAndARawbodyGivenToOneCallDoesNotChangeTheNextCallOfTheClient() {
             val bodies = mutableListOf<String>()
@@ -3231,7 +3132,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations052")
         @DisplayName("an empty required path parameter is refused")
         fun anEmptyRequiredPathParameterIsRefused() {
             var requests = 0
@@ -3259,7 +3159,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations056")
         @DisplayName("get pet summary refuses an empty required cookie before sending")
         fun getPetSummaryRefusesAnEmptyRequiredCookieBeforeSending() {
             var requests = 0
@@ -3314,7 +3213,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations060")
         @DisplayName("get pet tag uses the matrix and label path styles")
         fun getPetTagUsesTheMatrixAndLabelPathStyles() {
             var path: String? = null
@@ -3329,7 +3227,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations077")
         @DisplayName("set pet avatar thumbnail still sends a byte body as a base64 json string")
         fun setPetAvatarThumbnailStillSendsAByteBodyAsABase64JsonString() {
             var capturedBody: String? = null
@@ -3342,7 +3239,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations082")
         @DisplayName("no operation options object offers a per call authenticator")
         fun testNoOperationOptionsObjectOffersAPerCallAuthenticator() {
             for (options in listOf(AddPetOptions::class.java, DeletePetOptions::class.java)) {
@@ -3375,7 +3271,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations043")
         @DisplayName("a date format path parameter serializes as YYYY MM DD")
         fun testADateFormatPathParameterSerializesAsYyyyMmDd() {
             val urls = mutableListOf<String>()
@@ -3387,7 +3282,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations083")
         @DisplayName("the generated staging server variant resolves its variables into the request URL")
         fun testTheGeneratedStagingServerVariantResolvesItsVariablesIntoTheRequestUrl() {
             val urls = mutableListOf<String>()
@@ -3422,7 +3316,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations085")
         @DisplayName("the multi server operation offers a fixed and a templated server")
         fun testTheMultiServerOperationOffersAFixedAndATemplatedServer() {
             assertEquals("https://primary.example.com/v1", PetApi.GetMultiServerPetInfoServer.Primary.getUrl())
@@ -3455,7 +3348,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("misc219")
         @DisplayName("an operation with several servers sends its request to the server chosen for it")
         fun anOperationWithSeveralServersSendsItsRequestToTheServerChosenForIt() {
             val urls = mutableListOf<String>()
@@ -3467,7 +3359,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("servers020")
         @DisplayName("a per operation server variable value outside its enum is rejected")
         fun aPerOperationServerVariableValueOutsideItsEnumIsRejected() {
             assertThrows(IllegalArgumentException::class.java) {
@@ -3476,7 +3367,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations084")
         @DisplayName("the mirror operation server resolves reserved characters raw")
         fun theMirrorOperationServerResolvesReservedCharactersRaw() {
             val mirror =
@@ -3493,7 +3383,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations062")
         @DisplayName("get pet avatar thumbnail decodes a JSON string literal as base64 bytes")
         fun testGetPetAvatarThumbnailDecodesAJsonStringLiteralAsBase64Bytes() {
             // Case 13: a top-level `format: byte` response is a JSON string
@@ -3521,7 +3410,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations029")
         @DisplayName("delete pet cookie param with CRLF fails closed")
         fun testDeletePetCookieParamWithCrlfFailsClosed() {
             // Parity rule 6: an operation cookie param value (the deletePet
@@ -3552,7 +3440,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations030")
         @DisplayName("delete pet sends a legal cookie value raw")
         fun testDeletePetSendsALegalCookieValueRaw() {
             var cookie: String? = null
@@ -3570,7 +3457,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations028")
         @DisplayName("delete pet cookie param with a character outside cookie octet fails before sending")
         fun testDeletePetCookieParamWithACharacterOutsideCookieOctetFailsBeforeSending() {
             var requests = 0
@@ -3593,7 +3479,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations127")
         @DisplayName("a malformed 2xx body fails with a serialization error instead of returning the raw string")
         fun testAMalformed2xxBodyFailsWithASerializationErrorInsteadOfReturningTheRawString() {
             // Parity rule 11: a 2xx response whose body is not valid JSON for the
@@ -3694,7 +3579,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("merged055")
         @DisplayName("a default header that the call leaves out does not hold back the attempt number")
         fun aDefaultHeaderThatTheCallLeavesOutDoesNotHoldBackTheAttemptNumber() =
             runBlocking<Unit> {
@@ -3717,7 +3601,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("options960")
         @DisplayName("a default header named in omit headers is left out of that call and its retries")
         fun aDefaultHeaderNamedInOmitHeadersIsLeftOutOfThatCallAndItsRetriesAndTheNextCallSendsItAgain() =
             runBlocking<Unit> {
@@ -3754,7 +3637,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("options961")
         @DisplayName("omitHeaders keeps a header of the call itself and the credential")
         fun omitHeadersKeepsAHeaderOfTheCallItselfAndTheCredential() =
             runBlocking<Unit> {
@@ -3776,7 +3658,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("options962")
         @DisplayName("a call with a request url is sent there and returns the typed model")
         fun aCallWithARequestUrlIsSentThereAndReturnsTheTypedModel() =
             runBlocking<Unit> {
@@ -3802,7 +3683,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("options963")
         @DisplayName("a call with a request url on another origin goes out without the credential")
         fun aCallWithARequestUrlOnAnotherOriginGoesOutWithoutTheCredential() =
             runBlocking<Unit> {
@@ -3849,7 +3729,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("options964")
         @DisplayName("a request url that is not an absolute http or https url is refused with the canonical message before any request is sent")
         fun aRequestUrlThatIsNotAnAbsoluteHttpOrHttpsUrlIsRefusedWithTheCanonicalMessageBeforeAnyRequestIsSent() {
             PetRecorder().use { server ->
@@ -3866,7 +3745,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations960")
         @DisplayName("a file part takes its filename and media type from its body source")
         fun aFilePartTakesItsFilenameAndMediaTypeFromItsBodySource() =
             runBlocking<Unit> {
@@ -3898,7 +3776,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("operations960")
         @DisplayName("an unnamed file part takes its filename and media type from its body source")
         fun anUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySource() =
             runBlocking<Unit> {
@@ -3936,7 +3813,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("operations961")
         @DisplayName("a filename or a media type with a line break or NUL is refused before any request")
         fun aFilenameOrAMediaTypeWithALineBreakOrNulIsRefusedBeforeAnyRequest() {
             val source = BodySource.of("data".toByteArray())
@@ -3956,7 +3832,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations962")
         @DisplayName("the as request method returns the request of the call and sends nothing")
         fun theAsRequestMethodReturnsTheRequestOfTheCallAndSendsNothing() =
             runBlocking<Unit> {
@@ -4058,7 +3933,6 @@ class PetApiTest {
         }
 
         @Test
-        @Tag("operations963")
         @DisplayName("the printed form of a built request shows its method and url without the query and never a header or the body")
         fun thePrintedFormOfABuiltRequestShowsItsMethodAndUrlWithoutTheQueryAndNeverAHeaderOrTheBody() =
             runBlocking<Unit> {
@@ -4070,7 +3944,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("streaming960")
         @DisplayName("the WithStreamingResponse method returns when the headers arrive with the body unread")
         fun theWithStreamingResponseMethodReturnsWhenTheHeadersArriveWithTheBodyUnread() =
             runBlocking<Unit> {
@@ -4107,7 +3980,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("merged333")
         @DisplayName("the streaming response method asks the server for JSON")
         fun theStreamingResponseMethodAsksTheServerForJSON() =
             runBlocking<Unit> {
@@ -4143,7 +4015,6 @@ class PetApiTest {
             }
 
         @Test
-        @Tag("streaming961")
         @DisplayName("the WithStreamingResponse method raises the typed error of a status outside 2xx")
         fun theWithStreamingResponseMethodRaisesTheTypedErrorOfAStatusOutside2xx() {
             PetRecorder(404).use { server ->
@@ -4196,7 +4067,6 @@ class PetApiTest {
         }
 
     @Test
-    @Tag("mocking003")
     @DisplayName("a hand written fake of a group is accepted wherever the group interface is")
     fun aHandWrittenFakeOfAGroupIsAcceptedWhereverTheGroupInterfaceIs() {
         val fake = FakePetApi()
@@ -4209,7 +4079,6 @@ class PetApiTest {
     }
 
     @Test
-    @Tag("mocking004")
     @DisplayName("a fake raises the SDK typed error from an operation as the real client does")
     fun aFakeRaisesTheSdkTypedErrorFromAnOperationAsTheRealClientDoes() {
         val typed =
@@ -4236,7 +4105,6 @@ class PetApiTest {
     }
 
     @Test
-    @Tag("mocking006")
     @DisplayName("calling an operation without per call options reaches the fake with the options absent")
     fun callingAnOperationWithoutPerCallOptionsReachesTheFakeWithTheOptionsAbsent() {
         val fake = FakePetApi()
@@ -4267,7 +4135,6 @@ class PetApiTest {
     }
 
     @Test
-    @Tag("opmeta001")
     @DisplayName("the call hook is told the tags, summary, deprecation, security and extensions of the operation")
     fun theCallHookIsToldTheTagsSummaryDeprecationSecurityAndExtensionsOfTheOperation() {
         val info = findPetsByStatusInfo()
@@ -4294,7 +4161,6 @@ class PetApiTest {
     }
 
     @Test
-    @Tag("opmeta002")
     @DisplayName("the annotation of an operation method holds what the call hook is told")
     fun theAnnotationOfAnOperationMethodHoldsWhatTheCallHookIsTold() {
         val info = findPetsByStatusInfo()
@@ -4319,7 +4185,6 @@ class PetApiTest {
     }
 
     @Test
-    @Tag("opmeta003")
     @DisplayName("a call hook refuses an operation by its tag and nothing is sent")
     fun aCallHookRefusesAnOperationByItsTagAndNothingIsSent() {
         val sent = mutableListOf<String>()

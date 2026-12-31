@@ -79,7 +79,7 @@ func (o DossierHighlightSubject) MarshalJSON() ([]byte, error) {
 	case DossierLetter, DossierParcel:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of DossierHighlightSubject", o.value)
+	return nil, fmt.Errorf("DossierHighlightSubject holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

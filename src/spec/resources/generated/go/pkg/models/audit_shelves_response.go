@@ -79,7 +79,7 @@ func (o AuditShelvesResponse) MarshalJSON() ([]byte, error) {
 	case []ShelfSlot, map[string]any:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of AuditShelvesResponse", o.value)
+	return nil, fmt.Errorf("AuditShelvesResponse holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

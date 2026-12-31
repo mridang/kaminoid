@@ -27,7 +27,6 @@ import asyncio
 import base64
 import contextlib
 import contextvars
-import gzip
 import re
 import socket
 import ssl
@@ -92,6 +91,9 @@ _CLOSED_MESSAGE = "ApiClient has been closed and can no longer send requests"
 # How often the idle watchdog of a streamed body looks at the clock while a read is armed.
 _WATCHDOG_TICK_SECONDS = 0.05
 
+_GZIP_MAGIC = b"\x1f\x8b"
+"""The first two bytes of a gzip member."""
+
 _DECODE_INPUT_CHUNK = 256
 """Compressed bytes fed to a decoder at a time when it has no output limit of its own."""
 
@@ -105,6 +107,7 @@ class _Exchange(NamedTuple):
     body: Any
     timeout: Optional[float]
     opened: List[OpenedBody]
+    deadline: Optional[float] = None
 
 
 class _Drain(NamedTuple):
@@ -271,14 +274,82 @@ class _CancellableHTTPSConnectionPool(urllib3.connectionpool.HTTPSConnectionPool
     ConnectionCls = _CancellableHTTPSConnection
 
 
-def _network_exception(error: urllib3.exceptions.HTTPError) -> NetworkException:
+class _Deadline(float):
+    """The clock reading a call must end by, with the timeout it was made from for the error text."""
+
+    milliseconds: int
+
+    def __new__(cls, at: float, milliseconds: int) -> "_Deadline":
+        instance = super().__new__(cls, at)
+        instance.milliseconds = milliseconds
+        return instance
+
+    def later(self, seconds: float) -> "_Deadline":
+        """The same budget with ``seconds`` that do not count against it."""
+        return _Deadline(self + seconds, self.milliseconds)
+
+
+def _timed_out(milliseconds: Optional[int]) -> NetworkTimeoutException:
+    """The error of a call that used up its timeout, the same text in every SDK (D402)."""
+    if milliseconds is None:
+        return NetworkTimeoutException(message="Request timed out")
+    return NetworkTimeoutException(message=f"Request timed out after {milliseconds} ms")
+
+
+def _proxy_address(url: str) -> str:
+    """The ``host:port`` a transport dials for a proxy URL, without its user information.
+
+    A URL without a port means the default port of its scheme, 80 for ``http`` and 443 for
+    ``https``, and an IPv6 host keeps its brackets.
+    """
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"
+    port = parts.port or (443 if parts.scheme.lower() == "https" else 80)
+    return f"{host}:{port}"
+
+
+_PEM_CERTIFICATE = re.compile(
+    r"-----BEGIN (?P<label>(?:X509 |TRUSTED )?CERTIFICATE)-----.*?-----END (?P=label)-----",
+    re.DOTALL,
+)
+_PEM_CERTIFICATE_BEGIN = re.compile(r"-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----")
+
+
+def _ca_certificate_fault(text: str) -> Optional[str]:
+    """Why the text of a CA file is refused (D79), or ``None`` when every certificate in it can be read.
+
+    Each block is parsed on its own, because OpenSSL skips a damaged block that stands beside a
+    good one, and a certificate that is silently skipped is a TLS failure later.
+    """
+    if "-----BEGIN " not in text:
+        return "no PEM blocks found"
+    begun = len(_PEM_CERTIFICATE_BEGIN.findall(text))
+    if begun == 0:
+        return "no X.509 certificate found in a PEM block"
+    blocks = [match.group() for match in _PEM_CERTIFICATE.finditer(text)]
+    if len(blocks) != begun:
+        return "a CERTIFICATE block has no END line"
+    for block in blocks:
+        try:
+            ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=block)
+        except (ssl.SSLError, ValueError) as error:
+            return str(error) or "a CERTIFICATE block cannot be read"
+    return None
+
+
+def _network_exception(
+    error: urllib3.exceptions.HTTPError, timeout_ms: Optional[int] = None
+) -> NetworkException:
     """Classify a urllib3 transport failure as a network error or a timeout.
 
     Retries are disabled (``Retry(total=0)``), so a failure before the
     response arrives surfaces as ``MaxRetryError`` wrapping the real cause in
     ``reason``. ``NewConnectionError`` subclasses ``ConnectTimeoutError`` in
     urllib3 2.x, so it is checked first: a refused connection or a failed DNS
-    lookup is a network error, not a timeout.
+    lookup is a network error, not a timeout. A timeout of a call that has a
+    budget of ``timeout_ms`` is that budget running out and says so.
     """
     cause: BaseException = error
     if isinstance(error, urllib3.exceptions.MaxRetryError) and error.reason is not None:
@@ -291,7 +362,11 @@ def _network_exception(error: urllib3.exceptions.HTTPError) -> NetworkException:
     if isinstance(cause, urllib3.exceptions.NewConnectionError):
         return NetworkException(message=message)
     if isinstance(cause, (urllib3.exceptions.TimeoutError, TimeoutError)):
-        return NetworkTimeoutException(message=message)
+        return (
+            NetworkTimeoutException(message=message)
+            if timeout_ms is None
+            else _timed_out(timeout_ms)
+        )
     return NetworkException(message=message)
 
 
@@ -541,9 +616,11 @@ def _merge_headers(headers: Dict[str, str], overrides: Mapping[str, str]) -> Non
 
     Header names are case-insensitive (RFC 9110 section 5.1), so a default
     ``accept`` replaces the selector's ``Accept`` instead of both going on the
-    wire. The override's own spelling is kept.
+    wire. The override's own spelling is kept. The names are taken in ascending
+    order, so of two spellings of one name in ``overrides`` the last sorted one
+    is sent, whatever the order they were added in.
     """
-    for name, value in overrides.items():
+    for name, value in sorted(overrides.items(), key=lambda entry: entry[0]):
         _remove_header(headers, name)
         headers[name] = value
 
@@ -1087,23 +1164,18 @@ class DefaultApiClient:
                 # pinning we must not pretend it succeeded -- validate the
                 # PEM eagerly at construction, even when verify_ssl is False.
                 try:
-                    ctx = ssl.create_default_context()
-                    ctx.load_verify_locations(cafile=transport_options.ca_cert_path)
-                except ssl.SSLError as e:
-                    # D79: a file with no PEM block says so, in the words of every SDK.
-                    with open(transport_options.ca_cert_path, "rb") as handle:
-                        cause = (
-                            str(e)
-                            if b"-----BEGIN " in handle.read()
-                            else "no PEM blocks found"
-                        )
-                    raise ValueError(
-                        f'failed to parse CA certificate from "{transport_options.ca_cert_path}": {cause}'
-                    ) from e
+                    with open(
+                        transport_options.ca_cert_path, encoding="latin-1"
+                    ) as handle:
+                        fault = _ca_certificate_fault(handle.read())
                 except OSError as e:
                     raise ValueError(
                         f'failed to read CA certificate from "{transport_options.ca_cert_path}": {e}'
                     ) from e
+                if fault is not None:
+                    raise ValueError(
+                        f'failed to parse CA certificate from "{transport_options.ca_cert_path}": {fault}'
+                    )
             if not transport_options.verify_ssl:
                 kwargs["cert_reqs"] = "CERT_NONE"
                 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -1137,7 +1209,8 @@ class DefaultApiClient:
                         "proxy-authorization": f"Basic {_proxy_token}"
                     }
                 self._pool_manager = urllib3.ProxyManager(
-                    transport_options.proxy, **kwargs
+                    f"{parsed_proxy.scheme}://{_proxy_address(transport_options.proxy)}",
+                    **kwargs,
                 )
             else:
                 self._pool_manager = urllib3.PoolManager(**kwargs)
@@ -1184,13 +1257,10 @@ class DefaultApiClient:
 
     def _default_headers(self, omitted: Sequence[str]) -> Dict[str, str]:
         """The default headers of the pool manager and of the transport, without the ``omitted`` ones."""
-        return _without_headers(
-            {
-                **dict(self._pool_manager.headers or {}),
-                **self._transport_options.default_headers,
-            },
-            omitted,
-        )
+        merged: Dict[str, str] = {}
+        _merge_headers(merged, dict(self._pool_manager.headers or {}))
+        _merge_headers(merged, self._transport_options.default_headers)
+        return _without_headers(merged, omitted)
 
     def _has_default(self, name: str, omitted: Sequence[str]) -> bool:
         """Whether a default header that the call does not leave out has this name."""
@@ -1334,7 +1404,9 @@ class DefaultApiClient:
         ):
             retries = options.max_retries
         if deadline is None and options.timeout is not None and retries > 0:
-            deadline = self._clock.monotonic() + options.timeout / 1000.0
+            deadline = _Deadline(
+                self._clock.monotonic() + options.timeout / 1000.0, options.timeout
+            )
         attempt = 0
         while True:
             retry_after: Optional[str] = None
@@ -1847,7 +1919,10 @@ class DefaultApiClient:
             deadline = deadline_at
         elif self._transport_options.timeout is not None:
             timeout_seconds = self._transport_options.timeout / 1000.0
-            deadline = self._clock.monotonic() + timeout_seconds
+            deadline = _Deadline(
+                self._clock.monotonic() + timeout_seconds,
+                self._transport_options.timeout,
+            )
 
         # --- Redirects ---
         # Gap BH / Bucket 4.1: urllib3's built-in redirect handling (via
@@ -1870,7 +1945,13 @@ class DefaultApiClient:
         opened: List[OpenedBody] = []
         try:
             response = yield _Exchange(
-                method, url, merged_headers, encoded_body, timeout_seconds, opened
+                method,
+                url,
+                merged_headers,
+                encoded_body,
+                timeout_seconds,
+                opened,
+                deadline,
             )
 
             # no_redirect means "do not follow redirects; return the 3xx
@@ -1895,7 +1976,7 @@ class DefaultApiClient:
             # caught before the network handler below.
             raise ValueError(f"Invalid request URL: {url}: {e}") from e
         except urllib3.exceptions.HTTPError as e:
-            raise _network_exception(e) from e
+            raise _network_exception(e, self._timeout_ms(deadline)) from e
         finally:
             # What the SDK opened for a body source is closed when the send is over; a stream the
             # caller passed to BodySource.once is never one of them.
@@ -1951,9 +2032,7 @@ class DefaultApiClient:
                 remaining = deadline - self._clock.monotonic()
                 if remaining <= 0:
                     DefaultApiClient._abort_response(response)
-                    raise NetworkTimeoutException(
-                        message="Request timed out: the timeout budget was used up while the response body was read"
-                    )
+                    raise _timed_out(self._timeout_ms(deadline))
                 # The read that ends a closed connection closes its socket, so the next
                 # pass finds it gone; there is nothing left to bound then.
                 sock = DefaultApiClient._live_socket(sock)
@@ -1966,6 +2045,25 @@ class DefaultApiClient:
             if limit is not None and total > limit:
                 raise _too_large(response, limit)
             chunks.append(chunk)
+
+    def _own_deadline(self) -> Optional[_Deadline]:
+        """The instant a call that starts now must end by under the timeout of the options."""
+        timeout = self._transport_options.timeout
+        return (
+            None
+            if timeout is None
+            else _Deadline(self._clock.monotonic() + timeout / 1000.0, timeout)
+        )
+
+    def _timeout_ms(self, deadline: Optional[float]) -> Optional[int]:
+        """The timeout behind ``deadline`` in milliseconds, or ``None`` for a call without one."""
+        if deadline is None:
+            return None
+        return (
+            deadline.milliseconds
+            if isinstance(deadline, _Deadline)
+            else self._transport_options.timeout
+        )
 
     @staticmethod
     def _wire_body(body: Any, opened: List[OpenedBody]) -> Any:
@@ -2001,9 +2099,7 @@ class DefaultApiClient:
         # trickles the body cannot hold the call past the budget one socket read at a time.
         deadline = deadline_at
         if deadline is None and self._transport_options.timeout is not None:
-            deadline = (
-                self._clock.monotonic() + self._transport_options.timeout / 1000.0
-            )
+            deadline = self._own_deadline()
         response = self._open(
             method,
             url,
@@ -2026,7 +2122,7 @@ class DefaultApiClient:
                 response, deadline, self._transport_options.max_response_bytes
             )
         except urllib3.exceptions.HTTPError as e:
-            raise _network_exception(e) from e
+            raise _network_exception(e, self._timeout_ms(deadline)) from e
         return self._buffered(response, raw_data)
 
     def _buffered(self, response: Any, raw_data: bytes) -> ApiHttpResponse:
@@ -2065,7 +2161,7 @@ class DefaultApiClient:
         except ApiException:
             raise
         except Exception as e:
-            # gzip.BadGzipFile (OSError), zlib.error, brotli.error, and
+            # ValueError (a truncated gzip body), zlib.error, brotli.error, and
             # zstandard.ZstdError are all direct/indirect subclasses of
             # Exception with no shared codec base, so they are caught here
             # as a group and re-raised as the SDK's uniform ApiException.
@@ -2302,12 +2398,16 @@ class DefaultApiClient:
             if deadline is not None:
                 timeout = deadline - self._clock.monotonic()
                 if timeout <= 0:
-                    raise NetworkTimeoutException(
-                        message="Request timed out: the timeout budget was used up before the redirect was followed"
-                    )
+                    raise _timed_out(self._timeout_ms(deadline))
 
             response = yield _Exchange(
-                next_method, next_url, next_headers, next_body, timeout, opened
+                next_method,
+                next_url,
+                next_headers,
+                next_body,
+                timeout,
+                opened,
+                deadline,
             )
 
             current_url = next_url
@@ -2859,7 +2959,7 @@ class DefaultApiClient:
         if limit is not None and encoding not in ("", "identity"):
             return DefaultApiClient._decompress_capped(data, encoding, limit)
         if encoding in ("gzip", "x-gzip"):
-            return gzip.decompress(data)
+            return DefaultApiClient._gunzip(data)
         if encoding == "deflate":
             return zlib.decompress(data)
         if encoding == "br" and _brotli is not None:
@@ -2881,6 +2981,27 @@ class DefaultApiClient:
         # ApiException carrying the response status (matching csharp/elixir and
         # the documented contract) rather than returning still-encoded bytes.
         raise ValueError(f"Unsupported Content-Encoding '{encoding}'")
+
+    @staticmethod
+    def _gunzip(data: bytes) -> bytes:
+        """The content of every member of a gzip body (RFC 1952 section 2.2).
+
+        Bytes after the last member that do not start another one are ignored.
+
+        Raises:
+            ValueError: If the body ends inside a member.
+        """
+        chunks: List[bytes] = []
+        while True:
+            member = zlib.decompressobj(31)
+            chunks.append(member.decompress(data))
+            if not member.eof:
+                raise ValueError(
+                    "Compressed file ended before the end-of-stream marker was reached"
+                )
+            data = member.unused_data
+            if not data.startswith(_GZIP_MAGIC):
+                return b"".join(chunks)
 
     @staticmethod
     def _decompress_capped(data: bytes, encoding: str, limit: int) -> bytes:
@@ -2925,7 +3046,7 @@ class DefaultApiClient:
                         "Compressed file ended before the end-of-stream marker was reached"
                     )
                 pending = decoder.unused_data if encoding != "deflate" else b""
-                if pending and not pending.strip(b"\x00"):
+                if not pending.startswith(_GZIP_MAGIC):
                     pending = b""
             return b"".join(chunks)
         if encoding == "br" and _brotli is not None:

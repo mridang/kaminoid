@@ -480,7 +480,6 @@ func backchannelSignIn(
       options: .regularExpression) != nil
   }
 
-  // bhv: retries066
   @Test(
     "a call whose method is not get, head, options or trace gets one generated idempotency key that every retry, redirect and 401 replay repeats"
   )
@@ -530,7 +529,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: merged318
   @Test("the replay after a 401 is part of the same call and keeps its retries")
   func testTheReplayAfterA401IsPartOfTheSameCallAndKeepsItsRetries() async throws {
     let retried = try scriptedStatuses([503, 401, 503, 503, 200])
@@ -554,7 +552,6 @@ func backchannelSignIn(
     #expect(server.requests.count == 1)
   }
 
-  // bhv: retries067
   @Test(
     "an idempotency key the caller sends in the default or per-call headers is kept in any case of its name and repeated on every retry"
   )
@@ -598,7 +595,6 @@ func backchannelSignIn(
     #expect(copies(configured) == [1, 1])
   }
 
-  // bhv: retries068
   @Test(
     "without the idempotency header option no key is added, a safe method gets none, and each call gets its own key"
   )
@@ -677,7 +673,6 @@ func backchannelSignIn(
     return server.requests.count
   }
 
-  // bhv: retries971
   @Test(
     "a shouldRetry that answers false stops a retry the SDK would make", arguments: [false, true])
   func testAShouldRetryThatAnswersFalseStopsARetryTheSDKWouldMake(streamed: Bool) async throws {
@@ -685,7 +680,6 @@ func backchannelSignIn(
     #expect(try await sends("GET", 503, streamed: streamed) { _, byDefault in byDefault } == 3)
   }
 
-  // bhv: retries972
   @Test(
     "a shouldRetry that answers true retries a status the SDK would not up to max retries",
     arguments: [false, true])
@@ -696,7 +690,6 @@ func backchannelSignIn(
     #expect(try await sends("POST", 423, streamed: streamed) { _, byDefault in byDefault } == 1)
   }
 
-  // bhv: retries973
   @Test(
     "a shouldRetry is given each failed attempt and the decision of the SDK and is not asked for a success or without a retry left"
   )
@@ -714,7 +707,6 @@ func backchannelSignIn(
     #expect(asked.get() == ["1 503 true", "2 503 true", "1 404 false", "2 404 false"])
   }
 
-  // bhv: retries974
   @Test("a shouldRetry can retry a dropped connection of a POST which the SDK does not retry")
   func testAShouldRetryCanRetryADroppedConnectionOfAPOSTWhichTheSDKDoesNotRetry() async throws {
     let server = try LoopbackServer.mount { _, _ in .dropped }
@@ -733,7 +725,6 @@ func backchannelSignIn(
     #expect(server.requests.count == 2)
   }
 
-  // bhv: hooks026
   @Test(
     "the observer is told of each retry before its wait with the attempt the wait the status and the error"
   )
@@ -770,7 +761,6 @@ func backchannelSignIn(
     #expect(streamLog.lines.get() == ["retry 1", "finish 200"])
   }
 
-  // bhv: hooks027
   @Test(
     "a call that is not retried, a replay after a 401, a redirect, or a retry the time budget refuses gives no retry notification"
   )
@@ -852,7 +842,6 @@ func backchannelSignIn(
     #expect(server.hits == 2)
   }
 
-  // bhv: merged194
   @Test("a streamed retry is refused once the injected clock passes the deadline")
   func testAStreamedRetryIsRefusedOnceTheInjectedClockPassesTheDeadline() async throws {
     let server = try scriptedStatuses([503, 200])
@@ -871,7 +860,6 @@ func backchannelSignIn(
     #expect(log.retries.get().isEmpty)
   }
 
-  // bhv: hooks028
   @Test(
     "an error thrown by a retry notification is swallowed and the call succeeds, and a chain tells each observer in hook order"
   )
@@ -921,7 +909,6 @@ func backchannelSignIn(
     return builder.attemptHeader("X-Attempt-Number")
   }
 
-  // bhv: retries960
   @Test("every send carries the number of its attempt which the retry notification reports")
   func testEverySendCarriesTheNumberOfItsAttemptWhichTheRetryNotificationReports() async throws {
     for streamed in [false, true] {
@@ -961,7 +948,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: retries961
   @Test(
     "without the attempt header no attempt number is sent, and a caller header of that name is kept on every attempt"
   )
@@ -1049,7 +1035,6 @@ func backchannelSignIn(
     #endif
   }
 
-  // bhv: transport960
   @Test("a serialised body is sent gzipped only with the option and only when there is one")
   func testASerialisedBodyIsSentGzippedOnlyWithTheOptionAndOnlyWhenThereIsOne() async throws {
     let text = String(repeating: "gzip ", count: 200)
@@ -1111,7 +1096,6 @@ func backchannelSignIn(
     #expect(GzipEncoder.compress(Data(repeating: 65, count: 100_000)).count < 1000)
   }
 
-  // bhv: transport961
   @Test("a 415 on a compressed body is answered by one send of the plain body")
   func testA415OnACompressedBodyIsAnsweredByOneSendOfThePlainBody() async throws {
     for streamed in [false, true] {
@@ -1149,7 +1133,6 @@ func backchannelSignIn(
     #expect(encodings(replaying) == ["gzip", nil, nil, nil])
   }
 
-  // bhv: transport962
   @Test(
     "a body source, a multipart body and a call with its own content encoding are not compressed")
   func testABodySourceAMultipartBodyAndACallWithItsOwnContentEncodingAreNotCompressed() async throws
@@ -1184,7 +1167,6 @@ func backchannelSignIn(
     #expect(encodings(server).last == "gzip")
   }
 
-  // bhv: options960
   @Test(
     "a hand written transport keeps its own default headers and loses those of the configuration")
   func testAHandWrittenTransportKeepsItsOwnDefaultHeadersAndLosesThoseOfTheConfiguration()
@@ -1213,7 +1195,6 @@ func backchannelSignIn(
 
   // MARK: - Binary response answered with JSON
 
-  // bhv: serialization124
   @Test(
     "a non ASCII multipart filename is sent with an ASCII fallback and an RFC 5987 encoded form")
   func testANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC5987EncodedForm() throws {
@@ -1225,7 +1206,6 @@ func backchannelSignIn(
 
   /* A character outside the BMP is one underscore in the ASCII fallback and
    * its four UTF-8 bytes in filename*. */
-  // bhv: langswift006
   @Test(
     "a filename character outside the basic multilingual plane becomes one underscore in the fallback"
   )
@@ -1253,7 +1233,6 @@ func backchannelSignIn(
       ("png", "application/octet-stream"),
       ("data.zzzunknownext", "application/octet-stream"),
     ])
-  // bhv: serialization120
   func testAMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown(
     filename: String, mime: String
   ) {
@@ -1262,7 +1241,6 @@ func backchannelSignIn(
 
   /* Authenticator cookies go out sorted by name, so two or more are in the
    * same order on every run; a bad name or value is refused. */
-  // bhv: authintegration004
   @Test("appends auth cookies to a Cookie header the operation already set")
   func testAppendsAuthCookiesToACookieHeaderTheOperationAlreadySet() throws {
     let value = try BaseApi.cookieHeaderValue(["b": "2", "c": "3", "a": "1", "d": "4"])
@@ -1270,7 +1248,6 @@ func backchannelSignIn(
   }
 
   @Test(arguments: [["bad name": "x"], ["name": "a;b"]])
-  // bhv: misc191
   func testAnAuthCookieWithACharacterRFC6265ForbidsRaisesAnArgumentErrorNotAnAPIError(
     cookies: [String: String]
   ) {
@@ -1325,7 +1302,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: errors057
   @Test("a network failure error carries the request method and path")
   func testANetworkFailureErrorCarriesTheRequestMethodAndPath() async {
     let config = ConfigurationBuilder().baseURL("https://example.com").build()
@@ -1345,7 +1321,6 @@ func backchannelSignIn(
 
   // MARK: - Error hierarchy
 
-  // bhv: errors033
   @Test("a not-found error is a client error and an API error")
   func testANotFoundErrorIsAClientErrorAndAnAPIError() async throws {
     let mockClient = MockApiClient()
@@ -1365,7 +1340,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: errors031
   @Test("an internal server error is a server error")
   func testAnInternalServerErrorIsAServerError() async throws {
     let mockClient = MockApiClient()
@@ -1386,7 +1360,6 @@ func backchannelSignIn(
 
   // MARK: - JSON response deserialization
 
-  // bhv: serializationwire004
   @Test("a JSON response body is deserialized into the declared return type")
   func testAJsonResponseBodyIsDeserializedIntoTheDeclaredReturnType() async throws {
     let mockClient = MockApiClient()
@@ -1402,7 +1375,6 @@ func backchannelSignIn(
 
   // MARK: - Non-JSON content type skips deserialization
 
-  // bhv: errors035
   @Test("a text plain body for a model return is rejected naming the content type")
   func testATextPlainBodyForAModelReturnIsRejectedNamingTheContentType() async throws {
     let mockClient = MockApiClient()
@@ -1425,7 +1397,6 @@ func backchannelSignIn(
   }
 
   /* The error names the operation, never the HTTP verb, whatever the media type. */
-  // bhv: errors054
   @Test("an unexpected content type error names the operation rather than the HTTP verb")
   func testAnUnexpectedContentTypeErrorNamesTheOperationRatherThanTheHTTPVerb() async throws {
     let mockClient = MockApiClient()
@@ -1447,7 +1418,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: merged261
   @Test("text xml and javascript content types are text while pdf and png are not")
   func testTextXMLAndJavaScriptContentTypesAreTextWhilePDFAndPNGAreNot() {
     #expect(BaseApi.isTextContentType("text/plain; charset=utf-8"))
@@ -1475,7 +1445,6 @@ func backchannelSignIn(
     #expect(!BaseApi.isTextContentType(""))
   }
 
-  // bhv: serializationwire005
   @Test("vendor JSON media types such as application problem json are parsed as JSON")
   func testVendorJSONMediaTypesSuchAsApplicationProblemJsonAreParsedAsJSON() async throws {
     let mockClient = MockApiClient()
@@ -1529,7 +1498,6 @@ func backchannelSignIn(
     override func cookieParams() -> [String: String] { return [:] }
   }
 
-  // bhv: misc061
   @Test(
     "an authenticator that makes a request receives the callers cancellation and context values")
   func testAnAuthenticatorThatMakesARequestReceivesTheCallersCancellationAndContextValues()
@@ -1583,7 +1551,6 @@ func backchannelSignIn(
 
   // MARK: - Auth header injection
 
-  // bhv: authintegration010
   @Test("the headers an authenticator supplies are sent with the call")
   func testTheHeadersAnAuthenticatorSuppliesAreSentWithTheCall() async throws {
     let mockClient = MockApiClient()
@@ -1606,7 +1573,6 @@ func backchannelSignIn(
   // merged OVER the selected headers, so the outgoing request must carry the
   // configured value. Pins parity with java/elixir/python (ruby merged in the
   // reverse order and dropped the caller's default).
-  // bhv: options001
   @Test("config default header overrides operation negotiated Accept")
   func testConfigDefaultHeaderOverridesOperationNegotiatedAccept() async throws {
     let mockClient = MockApiClient()
@@ -1627,7 +1593,6 @@ func backchannelSignIn(
   /* Header names are case-insensitive (RFC 9110 section 5.1): a default
    * header spelled in another case replaces the negotiated one, so exactly
    * one Accept goes out and it is the configured one. */
-  // bhv: headers030
   @Test("a default header in another case replaces the negotiated one instead of joining it")
   func testADefaultHeaderInAnotherCaseReplacesTheNegotiatedOneInsteadOfJoiningIt() async throws {
     let mockClient = MockApiClient()
@@ -1647,7 +1612,6 @@ func backchannelSignIn(
 
   /* An Accept the operation sets itself beats both the configured default
      and the negotiated one. */
-  // bhv: operations008
   @Test("a default Accept header from the configuration wins over the operation negotiated Accept")
   func testADefaultAcceptHeaderFromTheConfigurationWinsOverTheOperationNegotiatedAccept()
     async throws
@@ -1669,7 +1633,6 @@ func backchannelSignIn(
     #expect(mockClient.lastHeaders["Accept"] == "application/xml")
   }
 
-  // bhv: merged245
   @Test("merging header layers replaces every spelling of a header name that differs only by case")
   func testMergingHeaderLayersReplacesEverySpellingOfAHeaderNameThatDiffersOnlyByCase() {
     let merged = BaseApi.mergeHeaders(
@@ -1677,20 +1640,199 @@ func backchannelSignIn(
     #expect(merged == ["accept": "c", "X-Other": "o"])
   }
 
-  // bhv: langswift009
-  @Test(
-    "a header layer holding two spellings of one name always sends one header with the same value")
-  func testAHeaderLayerHoldingTwoSpellingsOfOneNameAlwaysSendsOneHeaderWithTheSameValue() {
-    let layer = ["authorization": "lower", "Authorization": "upper"]
-    for _ in 0..<20 {
-      let merged = BaseApi.mergeHeaders([:], overriding: layer)
-      #expect(merged == ["authorization": "lower"])
+  /* The names of one set are taken in ascending order, so the spelling that sorts last wins in every layer. */
+  @Test("two spellings of one header name send one header with the last sorted value")
+  func testTwoSpellingsOfOneHeaderNameSendOneHeaderWithTheLastSortedValue() async throws {
+    let lower = ("authorization", "lower")
+    let upper = ("Authorization", "upper")
+    let others = (1...40).map { (String(format: "x-item-%02d", $0), "\($0)") }
+    let server = try LoopbackServer.mount { _, _ in .ok() }
+    defer { server.stop() }
+    for set in [
+      [lower, upper], [upper, lower], [lower] + others + [upper], [upper] + others + [lower],
+    ] {
+      for layer in ["call", "configuration", "transport"] {
+        let options = TransportOptionsBuilder().maxRetries(0)
+        let configuration = ConfigurationBuilder().baseURL(server.origin)
+        var headers: [String: String] = [:]
+        for (name, value) in set {
+          switch layer {
+          case "transport": _ = options.defaultHeader(name: name, value: value)
+          case "configuration": _ = configuration.defaultHeader(name: name, value: value)
+          default: headers[name] = value
+          }
+        }
+        let transport = try DefaultApiClient(transportOptions: try options.build())
+        let api = BaseApi(apiClient: transport, config: configuration.build())
+        for _ in 0..<20 {
+          _ = try await api.invokeAPI(call("GET", headers: headers))
+          let sent = try #require(server.requests.last)
+          let values = sent.headers.filter {
+            $0.key.caseInsensitiveCompare("authorization") == .orderedSame
+          }
+          #expect(Array(values.values) == ["lower"], "\(layer) \(set.count)")
+        }
+        transport.close()
+      }
     }
+  }
+
+  /// The parameters of a call that reads its response as `returnType`.
+  private func reading(
+    _ returnType: String, query: OrderedParams<Any?> = [:], headers: [String: String] = [:],
+    body: Any? = nil
+  ) -> BaseApi.InvokeAPIParams {
+    return BaseApi.InvokeAPIParams(
+      method: body == nil ? "GET" : "POST", path: "/items", queryParams: query,
+      headerParams: headers, body: body,
+      accepts: ["application/json"],
+      contentType: body == nil ? "application/json" : "application/x-www-form-urlencoded",
+      returnType: returnType, auth: BaseApi.noAuthSentinel)
+  }
+
+  /* The transport carries a binary body as base64 text, which never reaches the caller. */
+  @Test(
+    "a string result is the body text under every non-JSON media type",
+    arguments: [
+      "text/plain", "TEXT/PLAIN", "Text/Plain; charset=UTF-8", "application/xml",
+      "application/vnd.sample+XML",
+      "application/javascript", "application/x-javascript", "application/octet-stream",
+    ])
+  func testAStringResultIsTheBodyTextUnderEveryNonJSONMediaType(contentType: String) async throws {
+    let server = try LoopbackServer.mount { _, _ in
+      LoopbackResponse(status: 200, headers: ["Content-Type": contentType], body: Data("pong".utf8))
+    }
+    defer { server.stop() }
+    let api = BaseApi(
+      apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build())
+    let result = try await api.invokeAPIForResult(reading("String"), as: String.self)
+    #expect(result.data == "pong")
+  }
+
+  /* Only a JSON string is base64 text; any other body of a byte result is handed over as it arrived. */
+  @Test("a byte result decodes only a JSON string and keeps any other body")
+  func testAByteResultDecodesOnlyAJSONStringAndKeepsAnyOtherBody() async throws {
+    let rows: [(contentType: String?, body: Data, expected: Data?)] = [
+      (nil, Data(#""aGk=""#.utf8), Data("hi".utf8)),
+      ("application/json", Data(#""aGk=""#.utf8), Data("hi".utf8)),
+      ("application/json", Data("[1,2,3]".utf8), Data("[1,2,3]".utf8)),
+      ("application/json", Data("plain text".utf8), Data("plain text".utf8)),
+      (nil, Data("plain text".utf8), Data("plain text".utf8)),
+      ("text/plain", Data("aGk=".utf8), Data("aGk=".utf8)),
+      ("application/octet-stream", Data([0x00, 0xFF, 0x10]), Data([0x00, 0xFF, 0x10])),
+      ("application/json", Data(#""not base64!""#.utf8), nil),
+    ]
+    for (index, row) in rows.enumerated() {
+      let server = try RawServer { connection, _, _ in
+        let length = "Content-Length: \(row.body.count)"
+        if let contentType = row.contentType {
+          connection.head(200, "Content-Type: \(contentType)", length)
+        } else {
+          connection.head(200, length)
+        }
+        connection.send(row.body)
+      }
+      defer { server.stop() }
+      let api = BaseApi(
+        apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build()
+      )
+      guard let expected = row.expected else {
+        await #expect(throws: SerializationException.self, "row \(index)") {
+          _ = try await api.invokeAPIForResult(reading("Data"), as: Data.self)
+        }
+        continue
+      }
+      let result = try await api.invokeAPIForResult(reading("Data"), as: Data.self)
+      #expect(result.data == expected, "row \(index)")
+      /* A result chosen by its status reads bytes by the same rule. */
+      let chosen = try await api.invokeAPIForResult(reading("Data")) {
+        (response: ApiHttpResponse) -> Data? in
+        try BaseApi.decodeBody(response, as: Data.self)
+      }
+      #expect(chosen.data == expected, "row \(index) by status")
+    }
+  }
+
+  /* A URI is sent byte for byte as it was given. */
+  @Test(
+    "a URI in a parameter or form field keeps its exact text",
+    arguments: [
+      ("https://example.com", "https%3A%2F%2Fexample.com"),
+      ("http://Example.COM:80/Path", "http%3A%2F%2FExample.COM%3A80%2FPath"),
+      ("https://example.com/%7euser", "https%3A%2F%2Fexample.com%2F%257euser"),
+    ])
+  func testAURIInAParameterOrFormFieldKeepsItsExactText(text: String, encoded: String) async throws
+  {
+    let server = try LoopbackServer.mount { _, _ in .ok() }
+    defer { server.stop() }
+    let api = BaseApi(
+      apiClient: DefaultApiClient(), config: ConfigurationBuilder().baseURL(server.origin).build())
+    /* A `format: uri` value is a String in this SDK. */
+    func styled(_ name: String, _ location: String, _ style: String) -> Any? {
+      return ValueSerializer.serializeStyled(
+        name, value: text, location: location, schemaType: "string", collectionFormat: "",
+        style: style,
+        explode: false)
+    }
+    var form: OrderedParams<Any> = [:]
+    form["link"] = text
+    _ = try await api.invokeAPI(
+      reading(
+        "Void", query: ["link": styled("link", "query", "form")],
+        headers: ["X-Link": try ValueSerializer.headerValue(styled("X-Link", "header", "simple"))],
+        body: form))
+    let sent = try #require(server.requests.last)
+    #expect(sent.target == "/items?link=\(encoded)")
+    #expect(sent.header("X-Link") == text)
+    #expect(String(decoding: sent.body, as: UTF8.self) == "link=\(encoded)")
+  }
+
+  /* The bytes of an error body that breaks stay on the typed error of its status, and a cancellation while that
+     body is read is raised as the cancellation, never as an API error. */
+  @Test("an error stream that breaks keeps its status and bytes and raises a cancellation")
+  func testAnErrorStreamThatBreaksKeepsItsStatusAndBytesAndRaisesACancellation() async throws {
+    let client = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().maxRetries(0).build())
+    defer { client.close() }
+    func api(_ server: RawServer) -> BaseApi {
+      return BaseApi(
+        apiClient: client, config: ConfigurationBuilder().baseURL(server.origin).build())
+    }
+    let broken = try RawServer { connection, _, _ in
+      connection.head(503, "Content-Type: text/plain", "Content-Length: 100")
+      connection.send("partial")
+    }
+    defer { broken.stop() }
+    let error = await #expect(throws: ServiceUnavailableException.self) {
+      _ = try await api(broken).invokeAPIForStream(reading("ByteStream"))
+    }
+    #expect(error?.statusCode == 503)
+    #expect(error?.responseBody == "partial")
+    #expect(error?.responseHeaders?.value(forName: "content-type") == "text/plain")
+
+    let sent = LockedValue(false)
+    let stalled = try RawServer { connection, _, _ in
+      connection.head(503, "Content-Type: text/plain", "Content-Length: 100")
+      connection.send("partial")
+      sent.set(true)
+      connection.awaitClientClose()
+    }
+    defer { stalled.stop() }
+    let open = api(stalled)
+    let params = reading("ByteStream")
+    let call = _Concurrency.Task { try await open.invokeAPIForStream(params) }
+    while !sent.get() {
+      try await _Concurrency.Task.sleep(for: .milliseconds(10))
+    }
+    try await _Concurrency.Task.sleep(for: .milliseconds(300))
+    call.cancel()
+    let outcome = await call.result
+    #expect(throws: CancellationError.self) { _ = try outcome.get() }
+    #expect(await stalled.waitForClientGone(), "the connection was closed")
   }
 
   /* A scheme credential that makes HTTP calls of its own (OAuth2, OIDC)
    * receives the API's client, as the client-level one does. */
-  // bhv: authintegration002
   @Test("a per call HTTP aware authenticator is given the APIs client")
   func testAPerCallHTTPAwareAuthenticatorIsGivenTheAPIsClient() async throws {
     let mockClient = MockApiClient()
@@ -1707,7 +1849,6 @@ func backchannelSignIn(
 
   /* A 401 for a request that carried a fetched token drops the token, gets a
    * new one and replays the request once. */
-  // bhv: retries001
   @Test("a 401 drops the token and replays the request once with fresh headers")
   func testA401DropsTheTokenAndReplaysTheRequestOnceWithFreshHeaders() async throws {
     let client = ScriptedApiClient(statuses: [401, 200])
@@ -1782,7 +1923,6 @@ func backchannelSignIn(
       auth: nil, operationId: "getItem", urlTemplate: "/items/{id}", timeout: timeout)
   }
 
-  // bhv: challenge001
   @Test("a challenge header is read the same way by every SDK and a malformed one never fails")
   func testAChallengeHeaderIsReadTheSameWayByEverySDKAndAMalformedOneNeverFails() {
     let cases: [(header: String, expected: String)] = [
@@ -1845,7 +1985,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: challenge002
   @Test("new credentials from the callback are sent once more and kept for later calls")
   func testNewCredentialsFromTheCallbackAreSentOnceMoreAndKeptForLaterCalls() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -1875,7 +2014,6 @@ func backchannelSignIn(
       ])
   }
 
-  // bhv: challenge003
   @Test("a callback that gives nothing leaves the error and sends nothing more")
   func testACallbackThatGivesNothingLeavesTheErrorAndSendsNothingMore() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -1892,7 +2030,6 @@ func backchannelSignIn(
     #expect(server.hits == 1)
   }
 
-  // bhv: challenge004
   @Test("without a callback a challenge is the error it was before")
   func testWithoutACallbackAChallengeIsTheErrorItWasBefore() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -1908,7 +2045,6 @@ func backchannelSignIn(
     #expect(server.hits == 1)
   }
 
-  // bhv: challenge005
   @Test("a second refusal is reported and the callback is not asked again")
   func testASecondRefusalIsReportedAndTheCallbackIsNotAskedAgain() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -1923,7 +2059,6 @@ func backchannelSignIn(
     #expect(sent(server, "/items/7") == ["Bearer old", "Bearer new"])
   }
 
-  // bhv: challenge006
   @Test("a body that can be sent only once is not sent again and the callback is not asked")
   func testABodyThatCanBeSentOnlyOnceIsNotSentAgainAndTheCallbackIsNotAsked() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -1942,7 +2077,6 @@ func backchannelSignIn(
     #expect(server.hits == 1)
   }
 
-  // bhv: challenge007
   @Test("concurrent calls that meet one challenge run the callback once and share its answer")
   func testConcurrentCallsThatMeetOneChallengeRunTheCallbackOnceAndShareItsAnswer() async throws {
     let calls = 8
@@ -2010,7 +2144,6 @@ func backchannelSignIn(
     #expect(inner.get() == "refused 401")
   }
 
-  // bhv: challenge008
   @Test("a 403 challenge is answered and a refusal without a challenge is not")
   func testA403ChallengeIsAnsweredAndARefusalWithoutAChallengeIsNot() async throws {
     let runs = LockedValue(0)
@@ -2034,7 +2167,6 @@ func backchannelSignIn(
     #expect(runs.get() == 1)
   }
 
-  // bhv: merged185
   @Test("a retry that shouldRetry forces for a 403 is made before the challenge callback is asked")
   func testARetryThatShouldRetryForcesForA403IsMadeBeforeTheChallengeCallbackIsAsked() async throws
   {
@@ -2050,7 +2182,6 @@ func backchannelSignIn(
     #expect(runs.get() == 0)
   }
 
-  // bhv: challenge009
   @Test(
     "the callback is asked before a token is renewed and the token is renewed when it gives nothing"
   )
@@ -2081,7 +2212,6 @@ func backchannelSignIn(
     #expect(sent(server, "/items/7") == ["Bearer t1", "Bearer t2"])
   }
 
-  // bhv: challenge010
   @Test("a streamed call is answered like a buffered one")
   func testAStreamedCallIsAnsweredLikeABufferedOne() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2097,7 +2227,6 @@ func backchannelSignIn(
     #expect(server.hits == 2)
   }
 
-  // bhv: challenge011
   @Test("an error of the callback ends the call and reaches the caller")
   func testAnErrorOfTheCallbackEndsTheCallAndReachesTheCaller() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2142,7 +2271,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: challenge012
   @Test("the time of the callback does not count against the timeout of the call")
   func testTheTimeOfTheCallbackDoesNotCountAgainstTheTimeoutOfTheCall() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2160,7 +2288,6 @@ func backchannelSignIn(
     #expect(server.hits == 2)
   }
 
-  // bhv: challenge013
   @Test(
     "credentials of the callback that a 401 refuses later are dropped for the authenticators own")
   func testCredentialsOfTheCallbackThatA401RefusesLaterAreDroppedForTheAuthenticatorsOwn()
@@ -2186,7 +2313,6 @@ func backchannelSignIn(
     #expect(sent(server, "/items/7") == ["Bearer old", "Bearer new", "Bearer new", "Bearer old"])
   }
 
-  // bhv: challenge014
   @Test(
     "the callback works on a credential of a security scheme that is sent together with another")
   func testTheCallbackWorksOnACredentialOfASecuritySchemeThatIsSentTogetherWithAnother()
@@ -2210,7 +2336,6 @@ func backchannelSignIn(
     #expect(server.requests.last?.header("X-Api-Key") == "k")
   }
 
-  // bhv: challenge015
   @Test(
     "the client for the authorization server posts one form over the transport without its default headers"
   )
@@ -2252,7 +2377,6 @@ func backchannelSignIn(
     #expect(list == .invalidResponse("The authorization server did not answer with a JSON object"))
   }
 
-  // bhv: challenge016
   @Test(
     "the step up recipe of the README signs the user in again for more authentication and more scopes",
     arguments: [
@@ -2316,7 +2440,6 @@ func backchannelSignIn(
       transportOptions: try TransportOptionsBuilder().timeout(nil).clock(clock).build())
   }
 
-  // bhv: challenge017
   @Test(
     "the CIBA recipe of the README polls at the pace of the server and sends the call with the new token"
   )
@@ -2342,7 +2465,6 @@ func backchannelSignIn(
     #expect(clock.uptime() == .seconds(2 + 2 + 7))
   }
 
-  // bhv: challenge018
   @Test(
     "the CIBA recipe of the README leaves the error of the API when the user does not answer in time"
   )
@@ -2364,7 +2486,6 @@ func backchannelSignIn(
     #expect(sent(server, "/items/7") == ["Bearer old", "Bearer old"])
   }
 
-  // bhv: challenge020
   @Test("a header that the call hook changed stays when the call is sent with new credentials")
   func testAHeaderThatTheCallHookChangedStaysWhenTheCallIsSentWithNewCredentials() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2381,7 +2502,6 @@ func backchannelSignIn(
     #expect(sent(server, "/items/7") == ["Bearer hooked", "Bearer hooked"])
   }
 
-  // bhv: challenge021
   @Test("new credentials that cannot be read leave the error of the API")
   func testNewCredentialsThatCannotBeReadLeaveTheErrorOfTheAPI() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2402,7 +2522,6 @@ func backchannelSignIn(
     #expect(forms(server, "/token").count == 1)
   }
 
-  // bhv: challenge022
   @Test("new credentials replace the answer that a Digest authenticator sent up front")
   func testNewCredentialsReplaceTheAnswerThatADigestAuthenticatorSentUpFront() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2428,7 +2547,6 @@ func backchannelSignIn(
         == ["nil", "Digest", "Digest", "Bearer new"])
   }
 
-  // bhv: merged059
   @Test("a digest authenticator given by the callback answers the nonce it remembers on the replay")
   func testADigestAuthenticatorGivenByTheCallbackAnswersTheNonceItRemembersOnTheReplay()
     async throws
@@ -2454,7 +2572,6 @@ func backchannelSignIn(
     #expect(answers.last?.contains(", nc=00000001, ") == true)
   }
 
-  // bhv: challenge023
   @Test(
     "a callback that returns the authenticator itself sends its own credentials with the scopes of the call"
   )
@@ -2489,7 +2606,6 @@ func backchannelSignIn(
     #expect(forms(server, "/token").count == 1)
   }
 
-  // bhv: challenge024
   @Test(
     "new credentials replace a default header of the same name and remove the header of the old ones"
   )
@@ -2518,7 +2634,6 @@ func backchannelSignIn(
     #expect(sent(server, "/items/7") == ["Bearer old", "nil"])
   }
 
-  // bhv: merged075
   @Test("a header of refused credentials that the new credentials lack is not sent again")
   func testAHeaderOfRefusedCredentialsThatTheNewCredentialsLackIsNotSentAgain() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2540,7 +2655,6 @@ func backchannelSignIn(
     #expect(replay.header("X-Api-Key") == nil)
   }
 
-  // bhv: challenge025
   @Test("the replay takes the headers of new credentials only and a later call their query as well")
   func testTheReplayTakesTheHeadersOfNewCredentialsOnlyAndALaterCallTheirQueryAsWell() async throws
   {
@@ -2564,7 +2678,6 @@ func backchannelSignIn(
         == ["/items/7?key=old", "/items/7?key=old", "/items/7?key=new"])
   }
 
-  // bhv: challenge026
   @Test("a callback that is replaced while it runs gives nothing")
   func testACallbackThatIsReplacedWhileItRunsGivesNothing() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -2582,7 +2695,6 @@ func backchannelSignIn(
     #expect(sent(server, "/items/7") == ["Bearer old"])
   }
 
-  // bhv: challenge019
   @Test("the string form of a challenge names its scheme and error and nothing else")
   func testTheStringFormOfAChallengeNamesItsSchemeAndErrorAndNothingElse() throws {
     let challenge = try #require(AuthenticationChallenge.parse(Self.stepUp).first)
@@ -2647,7 +2759,6 @@ func backchannelSignIn(
 
   /* A request goes without credentials, the 401 with a Digest challenge is
    * answered and the request replayed once, and a second 401 is returned as is. */
-  // bhv: authdigest702
   @Test("a Digest 401 is answered once and a second 401 is returned as is")
   func testADigest401IsAnsweredOnceAndASecond401IsReturnedAsIs() async throws {
     let client = DigestChallengeApiClient(statuses: [401, 200])
@@ -2667,7 +2778,6 @@ func backchannelSignIn(
 
   /* A later request answers the remembered challenge up front, with the
    * nonce count incremented to 00000002. */
-  // bhv: authdigest703
   @Test(
     "a later request answers the remembered challenge up front with the nonce count incremented")
   func testALaterRequestAnswersTheRememberedChallengeUpFrontWithTheNonceCountIncremented()
@@ -2701,7 +2811,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: authintegration021
   @Test("a 401 replays with the token another call has renewed and drops only the refused one")
   func testA401ReplaysWithTheTokenAnotherCallHasRenewedAndDropsOnlyTheRefusedOne() async throws {
     let client = ScriptedApiClient(statuses: [401, 200])
@@ -2715,7 +2824,6 @@ func backchannelSignIn(
     #expect(client.seenAuthorization == ["Bearer t1", "Bearer t2"])
   }
 
-  // bhv: retries008
   @Test("reports a second 401 as Unauthorized after exactly one replay")
   func testReportsASecond401AsUnauthorizedAfterExactlyOneReplay() async throws {
     let client = ScriptedApiClient(statuses: [401, 401, 200])
@@ -2729,7 +2837,6 @@ func backchannelSignIn(
     #expect(client.seenAuthorization.count == 2)
   }
 
-  // bhv: authintegration020
   @Test(
     "a per call authorization header replaces the authenticators and a 401 to it renews nothing")
   func testAPerCallAuthorizationHeaderReplacesTheAuthenticatorsAndA401ToItRenewsNothing()
@@ -2750,7 +2857,6 @@ func backchannelSignIn(
 
   /* When the token cannot be renewed after a 401, the second 401 is the
    * answer and the request is not replayed a third time. */
-  // bhv: authintegration001
   @Test("a failed re authentication leaves the 401 as it is")
   func testAFailedReAuthenticationLeavesThe401AsItIs() async throws {
     let client = ScriptedApiClient(statuses: [401, 401, 200])
@@ -2766,7 +2872,6 @@ func backchannelSignIn(
   }
 
   /* A renewal the caller cancelled is a cancellation, never the 401. */
-  // bhv: merged015
   @Test("a call cancelled during the token renewal after a 401 ends with the cancellation")
   func testACallCancelledDuringTheTokenRenewalAfterA401EndsWithTheCancellation() async throws {
     let client = ScriptedApiClient(statuses: [401, 200])
@@ -2779,7 +2884,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: retries006
   @Test("a multipart body with a single use file part is not replayed")
   func testAMultipartBodyWithASingleUseFilePartIsNotReplayed() async throws {
     let client = ScriptedApiClient(statuses: [401, 200])
@@ -2803,7 +2907,6 @@ func backchannelSignIn(
 
   // MARK: - Call hook
 
-  // bhv: hooks001
   @Test("without a hook set a call sends the same headers and returns the same result as before")
   func testWithoutAHookSetACallSendsTheSameHeadersAndReturnsTheSameResultAsBefore() async throws {
     let plain = ScriptedTransport([.status(200)])
@@ -2819,7 +2922,6 @@ func backchannelSignIn(
     #expect(first.name == "x")
   }
 
-  // bhv: hooks002
   @Test("start is called once per call with the operation id method and url without its query")
   func testStartIsCalledOncePerCallWithTheOperationIdMethodAndURLWithoutItsQuery() async throws {
     let hook = RecordingHook()
@@ -2842,7 +2944,6 @@ func backchannelSignIn(
     ("http://[::1]:8080", "::1"),
     ("http://user:secret@10.0.0.5:9000/base", "10.0.0.5"),
   ])
-  // bhv: hooks003
   func testTheServerAddressIsTheHostWithoutThePortAndWithoutTheBracketsOfAnIpv6Literal(
     baseURL: String, host: String
   ) async throws {
@@ -2854,7 +2955,6 @@ func backchannelSignIn(
     #expect(hook.infos.first?.serverAddress == host)
   }
 
-  // bhv: hooks005
   @Test("start sees the final header set and can replace one of its headers")
   func testStartSeesTheFinalHeaderSetAndCanReplaceOneOfItsHeaders() async throws {
     let hook = RecordingHook()
@@ -2875,7 +2975,6 @@ func backchannelSignIn(
     #expect(transport.sent.first?["Authorization"] == "Replaced")
   }
 
-  // bhv: hooks006
   @Test("a header set by a hook is sent on every attempt of the call including retries and replays")
   func testAHeaderSetByAHookIsSentOnEveryAttemptOfTheCallIncludingRetriesAndReplays() async throws {
     let hook = RecordingHook()
@@ -2890,7 +2989,6 @@ func backchannelSignIn(
     #expect(hook.infos.count == 1)
   }
 
-  // bhv: hooks007
   @Test("fresh authentication headers of a replay replace a hook header of the same name")
   func testFreshAuthenticationHeadersOfAReplayReplaceAHookHeaderOfTheSameName() async throws {
     let hook = RecordingHook()
@@ -2903,7 +3001,6 @@ func backchannelSignIn(
     #expect(transport.sent.map { $0["Authorization"] } == ["Hook-Value", "Bearer t2"])
   }
 
-  // bhv: hooks008
   @Test("a call that is retried by the transport calls start once and finish once")
   func testACallThatIsRetriedByTheTransportCallsStartOnceAndFinishOnce() async throws {
     let hook = RecordingHook()
@@ -2918,7 +3015,6 @@ func backchannelSignIn(
     #expect(hook.outcomes.count == 1)
   }
 
-  // bhv: hooks009
   @Test("the plain and the WithHttpInfo variant of an operation call the hook once each")
   func testThePlainAndTheWithHTTPInfoVariantOfAnOperationCallTheHookOnceEach() async throws {
     let hook = RecordingHook()
@@ -2933,7 +3029,6 @@ func backchannelSignIn(
     #expect(hook.outcomes.count == 2)
   }
 
-  // bhv: hooks010
   @Test("a hook set on the configuration still fires when the caller supplied the transport")
   func testAHookSetOnTheConfigurationStillFiresWhenTheCallerSuppliedTheTransport() async throws {
     let hook = RecordingHook()
@@ -2963,7 +3058,6 @@ func backchannelSignIn(
     #expect(hook.outcomes.count == 2)
   }
 
-  // bhv: clock001
   @Test("a call hook is told the duration measured on the injected clock")
   func testACallHookIsToldTheDurationMeasuredOnTheInjectedClock() async throws {
     let hook = RecordingHook()
@@ -2980,7 +3074,6 @@ func backchannelSignIn(
     #expect((hook.infos.first?.clock as? ManualClock) === clock)
   }
 
-  // bhv: hooks011
   @Test("finish gets the status and lower cased response headers with no error on a 2xx")
   func testFinishGetsTheStatusAndLowerCasedResponseHeadersWithNoErrorOnA2xx() async throws {
     let hook = RecordingHook()
@@ -2999,7 +3092,6 @@ func backchannelSignIn(
     #expect(outcome.error == nil)
   }
 
-  // bhv: hooks012
   @Test("finish gets the status headers and the same typed API error the caller receives")
   func testFinishGetsTheStatusHeadersAndTheSameTypedAPIErrorTheCallerReceives() async throws {
     let hook = RecordingHook()
@@ -3017,7 +3109,6 @@ func backchannelSignIn(
     #expect(hook.outcomes.count == 1)
   }
 
-  // bhv: hooks013
   @Test("the finish hook gets status 0, no headers and the network error when no response arrived")
   func testTheFinishHookGetsStatus0NoHeadersAndTheNetworkErrorWhenNoResponseArrived() async throws {
     let hook = RecordingHook()
@@ -3037,7 +3128,6 @@ func backchannelSignIn(
     #expect((outcome.error as? NetworkException) === failure)
   }
 
-  // bhv: hooks014
   @Test("finish gets the timeout error when the end to end budget runs out")
   func testFinishGetsTheTimeoutErrorWhenTheEndToEndBudgetRunsOut() async throws {
     let hook = RecordingHook()
@@ -3053,7 +3143,6 @@ func backchannelSignIn(
     #expect(!(outcome.error is CancellationError))
   }
 
-  // bhv: hooks015
   @Test(
     "the finish hook gets the cancellation and the call raises it again, never as the timeout error"
   )
@@ -3074,7 +3163,6 @@ func backchannelSignIn(
     #expect(outcome.headers == nil)
   }
 
-  // bhv: hooks016
   @Test("finish gets the serialization error with the status that arrived when decoding fails")
   func testFinishGetsTheSerializationErrorWithTheStatusThatArrivedWhenDecodingFails() async throws {
     let hook = RecordingHook()
@@ -3091,7 +3179,6 @@ func backchannelSignIn(
     #expect(outcome.error is SerializationException)
   }
 
-  // bhv: hooks017
   @Test("finish is called when the request body cannot be encoded and nothing is sent")
   func testFinishIsCalledWhenTheRequestBodyCannotBeEncodedAndNothingIsSent() async throws {
     let hook = RecordingHook()
@@ -3113,7 +3200,6 @@ func backchannelSignIn(
     #expect(transport.sent.isEmpty)
   }
 
-  // bhv: hooks029
   @Test("finish gets the size of the encoded request body in bytes")
   func testFinishGetsTheSizeOfTheEncodedRequestBodyInBytes() async throws {
     let hook = RecordingHook()
@@ -3129,7 +3215,6 @@ func backchannelSignIn(
     #expect(hook.outcomes.first?.requestBodySize == 10)
   }
 
-  // bhv: hooks018
   @Test("an error thrown by start reaches the caller unchanged with nothing sent")
   func testAnErrorThrownByStartReachesTheCallerUnchangedWithNothingSent() async throws {
     let hook = RecordingHook()
@@ -3144,7 +3229,6 @@ func backchannelSignIn(
     #expect(hook.outcomes.isEmpty)
   }
 
-  // bhv: hooks019
   @Test("an error thrown by finish is swallowed and the caller still gets its own result or error")
   func testAnErrorThrownByFinishIsSwallowedAndTheCallerStillGetsItsOwnResultOrError() async throws {
     let hook = RecordingHook()
@@ -3161,7 +3245,6 @@ func backchannelSignIn(
     #expect(hook.outcomes.count == 2)
   }
 
-  // bhv: hooks021
   @Test("the url given to the hook never carries the query string or the fragment")
   func testTheUrlGivenToTheHookNeverCarriesTheQueryStringOrTheFragment() async throws {
     let hook = RecordingHook()
@@ -3178,7 +3261,6 @@ func backchannelSignIn(
 
   // MARK: - Nil body
 
-  // bhv: serializationobject183
   @Test("a request with no body is answered with a 200 status response")
   func testARequestWithNoBodyIsAnsweredWithA200StatusResponse() async throws {
     let mockClient = MockApiClient()
@@ -3194,7 +3276,6 @@ func backchannelSignIn(
 
   // MARK: - Header flow-through
 
-  // bhv: operations002
   @Test("all headers from selector flow through")
   func testAllHeadersFromSelectorFlowThrough() async throws {
     let mockClient = MockApiClient()
@@ -3210,7 +3291,6 @@ func backchannelSignIn(
       mockClient.lastHeaders["Content-Type"] != nil, "Expected Content-Type header from selector")
   }
 
-  // bhv: serializationwire007
   @Test("an empty content type defaults to application json")
   func testAnEmptyContentTypeDefaultsToApplicationJson() async throws {
     let mockClient = MockApiClient()
@@ -3230,7 +3310,6 @@ func backchannelSignIn(
 
   // MARK: - Body serialization
 
-  // bhv: serializationwire022
   @Test("serializes JSON body for POST")
   func testSerializesJSONBodyForPOST() async throws {
     let mockClient = MockApiClient()
@@ -3254,7 +3333,6 @@ func backchannelSignIn(
     #expect(try BaseApi.serializeBody(body, contentType: "application/json", rawBody: true) == body)
   }
 
-  // bhv: serializationwire024
   @Test("a text plain body is serialized as text")
   func testATextPlainBodyIsSerializedAsText() {
     let result = try? BaseApi.serializeBody("hello world", contentType: "text/plain")
@@ -3265,7 +3343,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: merged165
   @Test("a plain text body that is not a string is written as its canonical text")
   func testAPlainTextBodyThatIsNotAStringIsWrittenAsItsCanonicalText() throws {
     let number = try BaseApi.serializeBody(42, contentType: "text/plain").map {
@@ -3278,7 +3355,6 @@ func backchannelSignIn(
     #expect(flag == "true")
   }
 
-  // bhv: serializationwire515
   @Test(
     "a success body of only white space is decoded and fails and only an empty body is no data",
     arguments: ["\n", " \t\r\n", ""])
@@ -3299,7 +3375,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: operations016
   @Test("a null body sends no request body")
   func testANullBodySendsNoRequestBody() async throws {
     #expect((try? BaseApi.serializeBody(nil, contentType: "application/json")) == nil)
@@ -3313,7 +3388,6 @@ func backchannelSignIn(
     #expect(mockClient.lastHeaders["Content-Type"] == nil)
   }
 
-  // bhv: merged025
   @Test("a call with a null body and an order still sends the json body")
   func testACallWithANullBodyAndAnOrderStillSendsTheJsonBody() async throws {
     let mockClient = MockApiClient()
@@ -3326,7 +3400,6 @@ func backchannelSignIn(
     #expect(mockClient.lastHeaders["Content-Type"] == "application/json")
   }
 
-  // bhv: serializationwire021
   @Test("serializes form urlencoded body")
   func testSerializesFormUrlencodedBody() {
     // Pass a [String: Any] dict directly — BaseApi.serializeBody expects a dictionary
@@ -3350,7 +3423,6 @@ func backchannelSignIn(
   // bodies must encode a space as '+' (WHATWG/HTML form-encoding), not
   // '%20', matching the 9-SDK majority. A literal '+' in the value must be
   // percent-encoded to %2B so the two are unambiguous on the wire.
-  // bhv: serializationwire012
   @Test("a form-urlencoded body encodes a space as a plus sign and never as percent twenty")
   func testAFormUrlencodedBodyEncodesASpaceAsAPlusSignAndNeverAsPercentTwenty() {
     let params: [String: Any] = ["q": "a b c"]
@@ -3360,7 +3432,6 @@ func backchannelSignIn(
     #expect(str == "q=a+b+c")
   }
 
-  // bhv: serializationwire014
   @Test("form urlencoded body writes a nested object field as JSON")
   func testFormUrlencodedBodyWritesANestedObjectFieldAsJSON() throws {
     let part = ValueSerializer.EncodedPart(
@@ -3380,7 +3451,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: merged013
   @Test("a byte field of a form urlencoded body is written as base64 text")
   func testAByteFieldOfAFormUrlencodedBodyIsWrittenAsBase64Text() throws {
     let params: [String: Any] = ["thumb": Data("hi".utf8)]
@@ -3388,7 +3458,6 @@ func backchannelSignIn(
     #expect(result.flatMap { String(data: $0, encoding: .utf8) } == "thumb=aGk%3D")
   }
 
-  // bhv: serialization007
   @Test("a literal plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes")
   func testALiteralPlusSignIsSentAs2BAndNonASCIITextAsPercentEncodedUTF8Bytes() async throws {
     let params: [String: Any] = ["q": "a+b"]
@@ -3411,7 +3480,6 @@ func backchannelSignIn(
 
   // MARK: - URL trailing-slash collapse
 
-  // bhv: operations007
   @Test("a base URL with a trailing slash does not produce a double slash in the request URL")
   func testABaseURLWithATrailingSlashDoesNotProduceADoubleSlashInTheRequestURL() async throws {
     // baseUrl='http://host/' + path='/pet/1' must produce
@@ -3428,7 +3496,6 @@ func backchannelSignIn(
 
   // MARK: - Cookie injection via authenticator
 
-  // bhv: authintegration017
   @Test("authentication cookies are sent in the Cookie header")
   func testAuthenticationCookiesAreSentInTheCookieHeader() async throws {
     let mockClient = MockApiClient()
@@ -3446,7 +3513,6 @@ func backchannelSignIn(
   }
 
   /* A per-call Cookie header is joined with the cookies of the authenticator, not substituted for them. */
-  // bhv: merged164
   @Test("a per call cookie header is joined with the cookies of the authenticator")
   func testAPerCallCookieHeaderIsJoinedWithTheCookiesOfTheAuthenticator() async throws {
     let mockClient = MockApiClient()
@@ -3464,7 +3530,6 @@ func backchannelSignIn(
   }
 
   /* A Cookie header that is empty is no cookie: the credential cookie is not written after a separator. */
-  // bhv: merged116
   @Test("an empty cookie header counts as absent before the credential cookies")
   func testAnEmptyCookieHeaderCountsAsAbsentBeforeTheCredentialCookies() async throws {
     let mockClient = MockApiClient()
@@ -3481,7 +3546,6 @@ func backchannelSignIn(
 
   /* An authenticator cookie holding characters RFC 6265 forbids is a caller
    * mistake: ConfigurationException.invalidArgument before any request is sent. */
-  // bhv: authintegration019
   @Test("an invalid auth cookie fails the call before any request is sent")
   func testAnInvalidAuthCookieFailsTheCallBeforeAnyRequestIsSent() async throws {
     let mockClient = MockApiClient()
@@ -3525,7 +3589,6 @@ func backchannelSignIn(
     #expect(client.calls == 0, "transport must NOT be called")
   }
 
-  // bhv: models706
   @Test("constraint validation is off by default so a body breaking a keyword is sent unchanged")
   func testConstraintValidationIsOffByDefaultSoABodyBreakingAKeywordIsSentUnchanged() async throws {
     let mockClient = MockApiClient()
@@ -3557,14 +3620,12 @@ func backchannelSignIn(
       "Invalid request body: limits must have at most 2 properties"
     ),
   ])
-  // bhv: models707
   func testABodyThatBreaksOneValidationKeywordIsRefusedBeforeItIsSent(
     allowance: Allowance, message: String
   ) async {
     await expectConstraintRefused(MockApiClient(), allowance, message)
   }
 
-  // bhv: models708
   @Test("the first item of a list is counted as index zero")
   func testTheFirstItemOfAListIsCountedAsIndexZero() async {
     await expectConstraintRefused(
@@ -3587,7 +3648,6 @@ func backchannelSignIn(
     ),
   ])
 
-  // bhv: models708
   func testAViolationInsideAHeldModelNamesItsPath(allowance: Allowance, message: String) async {
     await expectConstraintRefused(MockApiClient(), allowance, message)
   }
@@ -3598,7 +3658,6 @@ func backchannelSignIn(
       tier: AllowanceTier(level: 0, name: "abc"), parts: [AllowanceTier(level: 1)]),
     Allowance(),
   ])
-  // bhv: models709
   func testABodyWithinEveryConstraintIsSentAndNullOrAbsentValuesAreNotChecked(allowance: Allowance)
     async throws
   {
@@ -3612,14 +3671,12 @@ func backchannelSignIn(
     (Allowance(label: "abc\n"), "Invalid request body: label must match the pattern ^[a-z]+$"),
     (Allowance(label: "ab\nde"), "Invalid request body: label must match the pattern ^[a-z]+$"),
   ])
-  // bhv: merged162
   func testAPatternEndAnchorMeansTheEndOfTheWholeValueSoATrailingLineFeedIsRefused(
     allowance: Allowance, message: String
   ) async {
     await expectConstraintRefused(MockApiClient(), allowance, message)
   }
 
-  // bhv: merged104
   @Test("a nan is refused by a numeric bound before the request is sent")
   func testANaNIsRefusedByANumericBoundBeforeTheRequestIsSent() async {
     await expectConstraintRefused(
@@ -3627,7 +3684,6 @@ func backchannelSignIn(
       "Invalid request body: ratio must be greater than 0")
   }
 
-  // bhv: merged136
   @Test("an integer bound above 2 to the power 53 is compared exactly")
   func testAnIntegerBoundAbove2To53IsComparedExactly() {
     let bound: Int64 = 9_007_199_254_740_993
@@ -3641,7 +3697,6 @@ func backchannelSignIn(
     #expect(!minimum.holds(.integer(bound - 1)))
   }
 
-  // bhv: merged155
   @Test("a number that is not finite breaks every numeric constraint keyword")
   func testANumberThatIsNotFiniteBreaksEveryNumericConstraintKeyword() {
     let checks = [
@@ -3658,7 +3713,6 @@ func backchannelSignIn(
 
   // MARK: - Query parameter serialization
 
-  // bhv: serializationwire002
   @Test("query parameters are appended to the request URL after the path")
   func testQueryParametersAreAppendedToTheRequestUrlAfterThePath() async throws {
     let mockClient = MockApiClient()
@@ -3672,7 +3726,6 @@ func backchannelSignIn(
     #expect(mockClient.lastURL == "https://example.com/pet/findByStatus?status=available")
   }
 
-  // bhv: serializationwire015
   @Test("a call with no query parameters sends no query string")
   func testACallWithNoQueryParametersSendsNoQueryString() async throws {
     let mockClient = MockApiClient()
@@ -3687,7 +3740,6 @@ func backchannelSignIn(
       "expected URL without query string, got: \(mockClient.lastURL)")
   }
 
-  // bhv: serializationwire001
   @Test("an allowEmptyValue query parameter is omitted when its value is null")
   func testAnAllowemptyvalueQueryParameterIsOmittedWhenItsValueIsNull() async throws {
     let mockClient = MockApiClient()
@@ -3702,7 +3754,6 @@ func backchannelSignIn(
       "expected URL without status param when options is nil, got: \(mockClient.lastURL)")
   }
 
-  // bhv: options002
   @Test("options with no value leave out the allowEmptyValue parameter")
   func testOptionsWithNoValueLeaveOutTheAllowEmptyValueParameter() async throws {
     let mockClient = MockApiClient()
@@ -3721,7 +3772,6 @@ func backchannelSignIn(
       "expected URL without status= when allowEmptyValue param is nil, got: \(mockClient.lastURL)")
   }
 
-  // bhv: serializationwire016
   @Test("includes empty value param in query string when value is empty string")
   func testIncludesEmptyValueParamInQueryStringWhenValueIsEmptyString() async throws {
     let mockClient = MockApiClient()
@@ -3738,7 +3788,6 @@ func backchannelSignIn(
     )
   }
 
-  // bhv: operations003
   @Test("an allowEmptyValue query parameter is sent when its value is an empty string")
   func testAnAllowEmptyValueQueryParameterIsSentWhenItsValueIsAnEmptyString() async throws {
     let mockClient = MockApiClient()
@@ -3752,7 +3801,6 @@ func backchannelSignIn(
       "an empty-string allowEmptyValue param must be sent, got: \(mockClient.lastURL)")
   }
 
-  // bhv: operations004
   @Test("an explicit Accept header parameter beats the config default and the negotiated Accept")
   func testAnExplicitAcceptHeaderParameterBeatsTheConfigDefaultAndTheNegotiatedAccept() async throws
   {
@@ -3775,7 +3823,6 @@ func backchannelSignIn(
 
   // MARK: - Server variable overrides
 
-  // bhv: options003
   @Test("server variable overrides resolve in base URL")
   func testServerVariableOverridesResolveInBaseURL() throws {
     let config = try ConfigurationBuilder()
@@ -3784,7 +3831,6 @@ func backchannelSignIn(
     #expect(config.baseURL == "https://staging.example.com/api/v3")
   }
 
-  // bhv: operations009
   @Test("default server variables produce correct base URL")
   func testDefaultServerVariablesProduceCorrectBaseURL() throws {
     let config = try ConfigurationBuilder()
@@ -3795,7 +3841,6 @@ func backchannelSignIn(
 
   /* An operation whose path is already an absolute URL (a per-operation
      server) is sent to that URL, and the client base URL is not prepended. */
-  // bhv: errors027
   @Test("an absolute URL in a path bypasses the client base URL")
   func testAnAbsoluteURLInAPathBypassesTheClientBaseURL() async throws {
     let mockClient = MockApiClient()
@@ -3811,7 +3856,6 @@ func backchannelSignIn(
     #expect(mockClient.lastURL == "https://other.example.org/v2/items")
   }
 
-  // bhv: operations005
   @Test("API request uses resolved server URL")
   func testAPIRequestUsesResolvedServerURL() throws {
     let config = try ConfigurationBuilder()
@@ -3822,7 +3866,6 @@ func backchannelSignIn(
       "expected base URL to start with https://staging.example.com, got: \(config.baseURL)")
   }
 
-  // bhv: errors032
   @Test("an invalid enum value raises an error")
   func testAnInvalidEnumValueRaisesAnError() {
     #expect(throws: (any Error).self) {
@@ -3834,7 +3877,6 @@ func backchannelSignIn(
 
   /* The third global server carries quotes, an ampersand, a dollar sign and
      an interpolation opener in its text; all of it round-trips unchanged. */
-  // bhv: servers013
   @Test("the third global server keeps its hostile text unchanged")
   func testTheThirdGlobalServerKeepsItsHostileTextUnchanged() throws {
     let server = Servers.server2
@@ -3850,7 +3892,6 @@ func backchannelSignIn(
 
   // MARK: - Query serialization
 
-  // bhv: serializationwire009
   @Test("an array query parameter is expanded into one pair per element by default")
   func testAnArrayQueryParameterIsExpandedIntoOnePairPerElementByDefault() async throws {
     let mockClient = MockApiClient()
@@ -3874,7 +3915,6 @@ func backchannelSignIn(
       "expected URL to contain blue, got: \(mockClient.lastURL)")
   }
 
-  // bhv: serializationwire020
   @Test("serializes boolean query params")
   func testSerializesBooleanQueryParams() async throws {
     let mockClient = MockApiClient()
@@ -3890,7 +3930,6 @@ func backchannelSignIn(
       "expected URL to contain status=true, got: \(mockClient.lastURL)")
   }
 
-  // bhv: serializationwire023
   @Test("serializes number query params")
   func testSerializesNumberQueryParams() async throws {
     let mockClient = MockApiClient()
@@ -3910,7 +3949,6 @@ func backchannelSignIn(
   // A value wrapped in AllowReservedValue (OAS allowReserved: true) keeps RFC
   // 3986 reserved characters literal, but a space is illegal in a URL and is
   // still percent-encoded to %20.
-  // bhv: serializationparam002
   @Test("allow reserved leaves reserved chars literal but still encodes others")
   func testAllowReservedLeavesReservedCharsLiteralButStillEncodesOthers() {
     let reserved = BaseApi.buildQueryString(
@@ -3928,7 +3966,6 @@ func backchannelSignIn(
 
   // An exploded object-valued parameter with allowReserved keeps the reserved characters of each field
   // literal and still writes one pair per field under the field's own name.
-  // bhv: merged100
   @Test("an allow reserved object parameter writes each field with its reserved characters literal")
   func testAnAllowReservedObjectParameterWritesEachFieldWithItsReservedCharactersLiteral() {
     let object = ValueSerializer.ObjectParameter(
@@ -3941,7 +3978,6 @@ func backchannelSignIn(
   }
 
   // A field of an exploded object and a parameter of the same name are two pairs, each where it is declared.
-  // bhv: serializationwire514
   @Test(
     "an exploded object field named like another query parameter is sent with both pairs in declaration order"
   )
@@ -3956,7 +3992,6 @@ func backchannelSignIn(
 
   // Non-ASCII characters are percent-encoded even when the parameter allows
   // reserved characters; only the reserved set stays literal.
-  // bhv: serializationparam003
   @Test("an allowReserved value still percent-encodes non-ASCII characters")
   func testAnAllowreservedValueStillPercentEncodesNonAsciiCharacters() {
     let encoded = BaseApi.buildQueryString(
@@ -3966,7 +4001,6 @@ func backchannelSignIn(
 
   // Without the marker (allowReserved: false / absent) reserved characters
   // are still percent-encoded exactly as before.
-  // bhv: serializationparam107
   @Test("a query value keeps only unreserved characters literal and percent encodes sub delimiters")
   func testAQueryValueKeepsOnlyUnreservedCharactersLiteralAndPercentEncodesSubDelimiters() {
     let encoded = BaseApi.buildQueryString(["k": "a~b*c!d'e(f)g h"])
@@ -3975,7 +4009,6 @@ func backchannelSignIn(
       "only A-Za-z0-9-._~ stays literal in a query value, got: \(encoded)")
   }
 
-  // bhv: serialization006
   @Test(
     "query names and values percent encode reserved and space characters so a value cannot add a parameter"
   )
@@ -3990,7 +4023,6 @@ func backchannelSignIn(
 
   /* Query pairs, form fields and multipart parts are written in the order
      the spec declares them, not in a per-process random hash order. */
-  // bhv: operations155
   @Test("an operation sends its query parameters in the order the specification declares them")
   func testAnOperationSendsItsQueryParametersInTheOrderTheSpecificationDeclaresThem() {
     var params: OrderedParams<Any?> = [:]
@@ -4003,7 +4035,6 @@ func backchannelSignIn(
   }
 
   /* A form-encoded body writes each date-time, number, integer and boolean in its canonical wire text. */
-  // bhv: serialization040
   @Test("a form encoded body writes date times durations numbers and booleans in canonical text")
   func testAFormEncodedBodyWritesDateTimesDurationsNumbersAndBooleansInCanonicalText() throws {
     var fields: OrderedParams<Any> = [:]
@@ -4026,7 +4057,6 @@ func backchannelSignIn(
     #expect(String(data: body ?? Data(), encoding: .utf8) == "nickname=rex&subscribed=true")
   }
 
-  // bhv: serializationwire013
   @Test("form urlencoded body keeps a well formed surrogate pair")
   func testFormUrlencodedBodyKeepsAWellFormedSurrogatePair() throws {
     var fields: OrderedParams<Any> = [:]
@@ -4041,7 +4071,6 @@ func backchannelSignIn(
   }
 
   /* A form-urlencoded body keeps only the unreserved set literal and escapes the rest. */
-  // bhv: serializationwire057
   @Test("a form urlencoded body keeps only the unreserved set literal and escapes the rest")
   func testAFormUrlencodedBodyKeepsOnlyTheUnreservedSetLiteralAndEscapesTheRest() throws {
     var fields: OrderedParams<Any> = [:]
@@ -4051,7 +4080,6 @@ func backchannelSignIn(
   }
 
   /* A binary return type gets the raw bytes of a JSON body, never a parsed value. */
-  // bhv: serializationwire060
   @Test("a binary return type gets the raw bytes of a JSON body")
   func testABinaryReturnTypeGetsTheRawBytesOfAJSONBody() async throws {
     let json = "{\"method\":\"GET\"}"
@@ -4070,7 +4098,6 @@ func backchannelSignIn(
   }
 
   /* A string result whose response arrives under a binary content type is the decoded body, never the transport's base64 text. */
-  // bhv: misc081
   @Test("a string result under a binary content type is the decoded body never base64 text")
   func testAStringResultUnderABinaryContentTypeIsTheDecodedBodyNeverBase64Text() async throws {
     let mockClient = MockApiClient()
@@ -4088,14 +4115,12 @@ func backchannelSignIn(
   }
 
   /* A duration fraction is never trimmed below three digits, so 1.5 seconds is written 1.500s and never 1.5s. */
-  // bhv: misc256
   @Test("a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s")
   func testADurationFractionIsNeverTrimmedBelowThreeDigitsSo15SecondsIs1500s() throws {
     #expect(try ObjectSerializer.encodeDuration(.milliseconds(1500)) == "1.500s")
     #expect(try ObjectSerializer.encodeDuration(.milliseconds(1100)) == "1.100s")
   }
 
-  // bhv: operations147
   @Test("multipart parts are built and sent in declaration order")
   func testMultipartPartsAreBuiltAndSentInDeclarationOrder() throws {
     var fields: OrderedParams<Any> = [:]
@@ -4112,7 +4137,6 @@ func backchannelSignIn(
 
   // MARK: - Returns nil for void operations
 
-  // bhv: operations015
   @Test("an operation with no return type returns nothing")
   func testAnOperationWithNoReturnTypeReturnsNothing() async throws {
     let mockClient = MockApiClient()
@@ -4130,7 +4154,6 @@ func backchannelSignIn(
 
   // MARK: - BinaryResponseTests
 
-  // bhv: serializationwire018
   @Test("octet stream response decoded as base64 bytes")
   func testOctetStreamResponseDecodedAsBase64Bytes() async throws {
     /* Include 0x00 (would terminate C-strings) and 0xFF (invalid UTF-8 start byte)
@@ -4150,7 +4173,6 @@ func backchannelSignIn(
   }
 
   /* Every byte value survives the base64 round trip unchanged. */
-  // bhv: serializationwire017
   @Test("octet stream binary response roundtrips exactly via base64 decode")
   func testOctetStreamBinaryResponseRoundtripsExactlyViaBase64Decode() async throws {
     let original: [UInt8] = (0...255).map { UInt8($0) }
@@ -4166,7 +4188,6 @@ func backchannelSignIn(
   }
 
   /* A text/plain answer is returned as the raw string, not parsed. */
-  // bhv: serializationwire019
   @Test("returns raw string for non JSON response")
   func testReturnsRawStringForNonJSONResponse() async throws {
     let mockClient = MockApiClient()
@@ -4182,7 +4203,6 @@ func backchannelSignIn(
   }
 
   /* A text/plain body that looks like JSON is not deserialized: it stays text. */
-  // bhv: serializationwire025
   @Test("skips deserialization for non json content type")
   func testSkipsDeserializationForNonJsonContentType() async throws {
     let mockClient = MockApiClient()
@@ -4197,7 +4217,6 @@ func backchannelSignIn(
     #expect(summary == "{\"ok\":true}")
   }
 
-  // bhv: operations012
   @Test("image png response decoded as bytes")
   func testImagePngResponseDecodedAsBytes() async throws {
     let original: [UInt8] = [
@@ -4216,7 +4235,6 @@ func backchannelSignIn(
     #expect([UInt8](decoded) == original, "image/png roundtrip must preserve bytes exactly")
   }
 
-  // bhv: serializationwire003
   @Test("an application json response is parsed to an object")
   func testAnApplicationJsonResponseIsParsedToAnObject() async throws {
     let mockClient = MockApiClient()
@@ -4229,7 +4247,6 @@ func backchannelSignIn(
     #expect(result.data != nil, "data should be parsed for application/json response")
   }
 
-  // bhv: operations010
   @Test("an empty response body yields a null result")
   func testAnEmptyResponseBodyYieldsANullResult() async throws {
     let mockClient = MockApiClient()
@@ -4243,7 +4260,6 @@ func backchannelSignIn(
     #expect(result.rawBody.isEmpty, "rawBody should be empty when response body is empty")
   }
 
-  // bhv: operations006
   @Test("the raw body is a string and never null even for an empty body")
   func testTheRawBodyIsAStringAndNeverNullEvenForAnEmptyBody() async throws {
     let mockClient = MockApiClient()
@@ -4259,7 +4275,6 @@ func backchannelSignIn(
 
   // MARK: - NullBodyContentTypeTests
 
-  // bhv: operations013
   @Test("a POST with a null body sends no Content-Type header")
   func testAPostWithANullBodySendsNoContentTypeHeader() async throws {
     let mockClient = MockApiClient()
@@ -4274,7 +4289,6 @@ func backchannelSignIn(
       "body should be nil for GET request with no body")
   }
 
-  // bhv: operations011
   @Test("empty string body includes content type")
   func testEmptyStringBodyIncludesContentType() async throws {
     let mockClient = MockApiClient()
@@ -4292,7 +4306,6 @@ func backchannelSignIn(
 
   // MARK: - Auth optional fallback
 
-  // bhv: authintegration009
   @Test("falls back to client level authenticator when no per call auth is supplied")
   func testFallsBackToClientLevelAuthenticatorWhenNoPerCallAuthIsSupplied() async throws {
     let mockClient = MockApiClient()
@@ -4307,7 +4320,6 @@ func backchannelSignIn(
       "Client-level authenticator should be applied when op-level auth is omitted")
   }
 
-  // bhv: errors037
   @Test("a response status raises the exception class declared for that status")
   func testAResponseStatusRaisesTheExceptionClassDeclaredForThatStatus() async throws {
     let cases: [(Int, ApiException.Type)] = [
@@ -4335,7 +4347,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: authoauthtwoauthcode027
   @Test("a call with an authorization code that was never exchanged fails before it is sent")
   func testACallWithAnAuthorizationCodeThatWasNeverExchangedFailsBeforeItIsSent() async throws {
     // An authorization-code authenticator whose code was never exchanged
@@ -4376,7 +4387,6 @@ func backchannelSignIn(
     return mockClient.lastHeaders
   }
 
-  // bhv: authintegration007
   @Test("each operation sends the credential of its own scheme")
   func testEachOperationSendsTheCredentialOfItsOwnScheme() async throws {
     let headers = try await addPetHeaders(schemes: [
@@ -4399,7 +4409,6 @@ func backchannelSignIn(
   }
 
   /* A requirement that names two schemes together sends both credentials. */
-  // bhv: misc074
   @Test("an alternative whose requirement names two schemes sends the credentials of both")
   func testAnAlternativeWhoseRequirementNamesTwoSchemesSendsTheCredentialsOfBoth() async throws {
     let mockClient = MockApiClient()
@@ -4432,7 +4441,6 @@ func backchannelSignIn(
   }
 
   /* A declared multipart content type other than form-data reaches the transport with its subtype kept. */
-  // bhv: misc178
   @Test("a declared multipart content type other than form data reaches the transport unchanged")
   func testADeclaredMultipartContentTypeOtherThanFormDataReachesTheTransportUnchanged() async throws
   {
@@ -4441,7 +4449,6 @@ func backchannelSignIn(
   }
 
   /* A caller-supplied stream used as a multipart part is read into the body and never closed. */
-  // bhv: misc098
   @Test(
     "a caller stream used as a multipart part is read into the body and never closed by the SDK")
   func testACallerStreamUsedAsAMultipartPartIsReadIntoTheBodyAndNeverClosedByTheSDK() async throws {
@@ -4454,7 +4461,6 @@ func backchannelSignIn(
   }
 
   /* A multipart file whose source can no longer be read fails the call instead of sending an empty payload. */
-  // bhv: misc101
   @Test("a body or multipart file that can no longer be read fails the call not sending empty")
   func testABodyOrMultipartFileThatCanNoLongerBeReadFailsTheCallNotSendingEmpty() throws {
     let missing = URL(fileURLWithPath: "/nonexistent-dir/source.bin")
@@ -4468,7 +4474,6 @@ func backchannelSignIn(
   }
 
   /* The properties of a nested multipart part are written in the order the object is written: a model's declaration order. */
-  // bhv: merged124
   @Test(
     "a nested multipart part keeps the property order and ends with its closing delimiter and a blank line"
   )
@@ -4496,7 +4501,6 @@ func backchannelSignIn(
   }
 
   /* An authenticator passed for one call overrides the client-level one. */
-  // bhv: authintegration013
   @Test("a per call auth option overrides the client level authenticator")
   func testAPerCallAuthOptionOverridesTheClientLevelAuthenticator() async throws {
     let mockClient = MockApiClient()
@@ -4516,7 +4520,6 @@ func backchannelSignIn(
     #expect(mockClient.lastHeaders["Authorization"] == "Bearer per-call")
   }
 
-  // bhv: authintegration014
   @Test("resolves the credential of the first listed scheme the client holds")
   func testResolvesTheCredentialOfTheFirstListedSchemeTheClientHolds() async throws {
     let headers = try await addPetHeaders(schemes: [
@@ -4527,7 +4530,6 @@ func backchannelSignIn(
     #expect(headers["Authorization"] == nil)
   }
 
-  // bhv: operations020
   @Test("a credential held for a scheme the operation does not name is never sent")
   func testACredentialHeldForASchemeTheOperationDoesNotNameIsNeverSent() async throws {
     let headers = try await addPetHeaders(schemes: [
@@ -4537,7 +4539,6 @@ func backchannelSignIn(
     #expect(headers["X-API-Key"] == nil)
   }
 
-  // bhv: authintegration003
   @Test("a scheme credential wins over the client authenticator which is the fallback")
   func testASchemeCredentialWinsOverTheClientAuthenticatorWhichIsTheFallback() async throws {
     let headers = try await addPetHeaders(
@@ -4546,7 +4547,6 @@ func backchannelSignIn(
     #expect(headers["Authorization"] == "Bearer scheme-level")
   }
 
-  // bhv: authintegration008
   @Test("a call with no scheme credential falls back to the client level authenticator")
   func testACallWithNoSchemeCredentialFallsBackToTheClientLevelAuthenticator() async throws {
     let headers = try await addPetHeaders(
@@ -4555,7 +4555,6 @@ func backchannelSignIn(
     #expect(headers["Authorization"] == "Bearer client-level")
   }
 
-  // bhv: operations026
   @Test("an operation no scheme credential matches uses the client level authenticator")
   func testAnOperationNoSchemeCredentialMatchesUsesTheClientLevelAuthenticator() async throws {
     let headers = try await addPetHeaders(
@@ -4566,7 +4565,6 @@ func backchannelSignIn(
 
   /* An inherited-security operation takes its schemes from the global
    * requirement, so the credential of a global scheme reaches it. */
-  // bhv: authintegration012
   @Test("inherited security operation applies the configured client authenticator")
   func testInheritedSecurityOperationAppliesTheConfiguredClientAuthenticator() async throws {
     let mockClient = MockApiClient()
@@ -4585,7 +4583,6 @@ func backchannelSignIn(
 
   /* An operation declared `security: []` sends no credential, whatever the
    * client holds. */
-  // bhv: authintegration016
   @Test("an operation with empty security sends no scheme credential")
   func testAnOperationWithEmptySecuritySendsNoSchemeCredential() async throws {
     let mockClient = MockApiClient()
@@ -4603,7 +4600,6 @@ func backchannelSignIn(
 
   /* There is no per-call scheme override: an Options object carries the
    * timeout, headers, retry limit, retry decision, raw query, raw body and the operation's parameters only. */
-  // bhv: authintegration011
   @Test("has no per call authenticator on any Options object")
   func testHasNoPerCallAuthenticatorOnAnyOptionsObject() {
     let labels = Mirror(reflecting: AddPetOptions()).children.compactMap { $0.label }
@@ -4625,7 +4621,6 @@ func backchannelSignIn(
    * assert the credential landed in the outbound headers. This is the
    * regression guard for the Elixir bug where a configured authenticator
    * was silently dropped. */
-  // bhv: authintegration018
   @Test("a configured client authenticator is applied to a secured operation")
   func testAConfiguredClientAuthenticatorIsAppliedToASecuredOperation() async throws {
     let mockClient = MockApiClient()
@@ -4645,7 +4640,6 @@ func backchannelSignIn(
       "the configured client authenticator must reach the outbound request")
   }
 
-  // bhv: authintegration006
   @Test("configured bearer authenticator is applied to a secured operation")
   func testConfiguredBearerAuthenticatorIsAppliedToASecuredOperation() async throws {
     let mockClient = MockApiClient()
@@ -4660,7 +4654,6 @@ func backchannelSignIn(
       "Configured Bearer authenticator must reach the outbound request")
   }
 
-  // bhv: operations081
   @Test("adding a pet with a client level authenticator sends its credential")
   func testAddingAPetWithAClientLevelAuthenticatorSendsItsCredential() async throws {
     let mockClient = MockApiClient()
@@ -4690,7 +4683,6 @@ func backchannelSignIn(
    * operation: its generated method passes the no-auth sentinel, which
    * BaseApi resolves to "no auth applied" rather than falling back to the
    * client authenticator. */
-  // bhv: authintegration005
   @Test("the client authenticator is suppressed on an operation with empty security")
   func testTheClientAuthenticatorIsSuppressedOnAnOperationWithEmptySecurity() async throws {
     let mockClient = MockApiClient()
@@ -4733,7 +4725,6 @@ func backchannelSignIn(
    * and BaseApi falls back to the client-level authenticator. A configured
    * client credential MUST reach the wire — the regression that silently
    * dropped auth on every inherited-security operation. */
-  // bhv: authintegration015
   @Test("an operation with empty security suppresses a configured API key authenticator")
   func testAnOperationWithEmptySecuritySuppressesAConfiguredAPIKeyAuthenticator() async throws {
     let mockClient = MockApiClient()
@@ -4756,7 +4747,6 @@ func backchannelSignIn(
 
   // MARK: - WithHTTPInfo result shape
 
-  // bhv: operations018
   @Test("the with http info variant returns a result with status data headers and raw body")
   func testTheWithHttpInfoVariantReturnsAResultWithStatusDataHeadersAndRawBody() async throws {
     let mockClient = MockApiClient()
@@ -4777,7 +4767,6 @@ func backchannelSignIn(
 
   // MARK: - getTypedErrorBody
 
-  // bhv: errors029
   @Test("the typed error body is the raw body deserialized into the requested type")
   func testTheTypedErrorBodyIsTheRawBodyDeserializedIntoTheRequestedType() throws {
     let err = ApiException.fromResponse(
@@ -4787,7 +4776,6 @@ func backchannelSignIn(
     #expect(typed?.name == "Dogs")
   }
 
-  // bhv: langswift904
   @Test("the error of a refused operation call decodes its body into the requested type")
   func testTheErrorOfARefusedOperationCallDecodesItsBodyIntoTheRequestedType() async throws {
     let mockClient = MockApiClient()
@@ -4807,7 +4795,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: errors028
   @Test("the typed error body is null for an empty body")
   func testTheTypedErrorBodyIsNullForAnEmptyBody() {
     struct Empty: Codable, Sendable {}
@@ -4819,7 +4806,6 @@ func backchannelSignIn(
 
   // MARK: - Codable null/extras behaviour (#13, #14)
 
-  // bhv: serializationwire011
   @Test("an optional form field that is null is left out of the form body")
   func testAnOptionalFormFieldThatIsNullIsLeftOutOfTheFormBody() throws {
     /* Swift Codable's encodeIfPresent omits nil Optional fields on encode,
@@ -4842,7 +4828,6 @@ func backchannelSignIn(
   /// Apple platforms only: URLSession on Linux has no
   /// `connectionProxyDictionary`, so the SDK refuses a proxy there (see
   /// ``ConfigurationException/invalidProxy(_:)``).
-  // bhv: transport001
   @Test("proxy URL with embedded basic auth credentials routes through proxy")
   func testProxyURLWithEmbeddedBasicAuthCredentialsRoutesThroughProxy() throws {
     let proxyURL = "http://alice:s3cret@proxy.example.com:3129"
@@ -4851,7 +4836,6 @@ func backchannelSignIn(
     #expect(opts.proxy?.password == "s3cret")
   }
 
-  // bhv: serializationwire008
   @Test("empty json object body includes content type")
   func testEmptyJsonObjectBodyIncludesContentType() async throws {
     let mockClient = MockApiClient()
@@ -4879,7 +4863,6 @@ func backchannelSignIn(
     XMLSafeArgument("CRLF injected", "abc\r\nInjected: yes"),
     XMLSafeArgument("NUL in cookie", "abc\u{0000}def"),
   ])
-  // bhv: operations029
   func testDeletePetCookieParamWithCRLFFailsClosed(value: XMLSafeArgument) async throws {
     let mockClient = MockApiClient()
     let config = ConfigurationBuilder().baseURL("https://example.com").build()
@@ -4923,7 +4906,6 @@ func backchannelSignIn(
 
   // A clean cookie value passes the guard and the request is dispatched,
   // guarding that the RFC-6265 check does not reject legitimate values.
-  // bhv: operations014
   @Test("a binary request body is sent as is")
   func testABinaryRequestBodyIsSentAsIs() async throws {
     let mockClient = MockApiClient()
@@ -4944,7 +4926,6 @@ func backchannelSignIn(
   // SerializationException, surfaced through the throwing call) rather than
   // swallowing it and returning the raw string. invokeAPIForResult routes the
   // body through ObjectSerializer.deserialize, which throws on malformed JSON.
-  // bhv: serialization103
   @Test("a body that is not well formed JSON is rejected with an error describing the document")
   func testABodyThatIsNotWellFormedJSONIsRejectedWithAnErrorDescribingTheDocument() async throws {
     let mockClient = MockApiClient()
@@ -4970,7 +4951,6 @@ func backchannelSignIn(
 
   /* Every primitive is a plain text part in its canonical stringify form
    * with no part Content-Type; only a model is an application/json part. */
-  // bhv: serialization127
   @Test("primitive multipart parts are sent as plain text and only model parts are sent as JSON")
   func testPrimitiveMultipartPartsAreSentAsPlainTextAndOnlyModelPartsAreSentAsJSON() throws {
     let parser = ISO8601DateFormatter()
@@ -5019,7 +4999,6 @@ func backchannelSignIn(
   // MARK: - Request context on errors
 
   /* A failure answered by the server names the request made through the API. */
-  // bhv: errors091
   @Test("the rendered error message includes the method and path with path parameters substituted")
   func testTheRenderedErrorMessageIncludesTheMethodAndPathWithPathParametersSubstituted()
     async throws
@@ -5041,7 +5020,6 @@ func backchannelSignIn(
   }
 
   /* The query string never reaches the error, so a key sent in it stays out of logs. */
-  // bhv: errors036
   @Test("the error carries the method and the path without the query string")
   func testTheErrorCarriesTheMethodAndThePathWithoutTheQueryString() async throws {
     let mockClient = MockApiClient()
@@ -5066,7 +5044,6 @@ func backchannelSignIn(
 
   /* A response body that cannot be decoded raises an error that still holds what the server
    * sent and the request that drew it, without the query string. */
-  // bhv: errors205
   @Test("a decode failure of a response carries the status the headers and the raw body")
   func testADecodeFailureOfAResponseCarriesTheStatusTheHeadersAndTheRawBody() async throws {
     let mockClient = MockApiClient()
@@ -5095,7 +5072,6 @@ func backchannelSignIn(
   }
 
   /* A failure that arrived without a response names the request too. */
-  // bhv: errors092
   @Test("every request error including network and timeout failures carries method and path")
   func testEveryRequestErrorIncludingNetworkAndTimeoutFailuresCarriesMethodAndPath() async throws {
     let config = ConfigurationBuilder().baseURL("https://example.com").build()
@@ -5116,7 +5092,6 @@ func backchannelSignIn(
 
   /* Per-call headers go on last: they replace a header of the same name from the
    * authenticator, whatever its casing, and add the others. */
-  // bhv: operations001
   @Test("a per call header replaces a default header of the same name")
   func testAPerCallHeaderReplacesADefaultHeaderOfTheSameName() async throws {
     let mockClient = MockApiClient()
@@ -5157,7 +5132,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: clock002
   @Test(
     "a call whose credential fetch moves the injected clock past its timeout fails before it is sent"
   )
@@ -5181,7 +5155,6 @@ func backchannelSignIn(
     #expect(server.requests.isEmpty)
   }
 
-  // bhv: misc030
   @Test("a request whose deadline has already passed raises a timeout error and sends nothing")
   func testARequestWhoseDeadlineHasAlreadyPassedRaisesATimeoutErrorAndSendsNothing()
     async throws
@@ -5198,7 +5171,6 @@ func backchannelSignIn(
     #expect(mockClient.calls == 0)
   }
 
-  // bhv: retries009
   @Test("a per-call timeout and max retries reach the transport")
   func testAPerCallTimeoutAndMaxRetriesReachTheTransport() async throws {
     let mockClient = MockApiClient()
@@ -5214,7 +5186,6 @@ func backchannelSignIn(
 
   /* An operation with no query, header, form or cookie parameter and no security
    * still takes an options struct, so it has a slot for per-call settings. */
-  // bhv: operations096
   @Test("an operation without parameters or security takes per call headers")
   func testAnOperationWithoutParametersOrSecurityTakesPerCallHeaders() async throws {
     let mockClient = MockApiClient()
@@ -5227,7 +5198,6 @@ func backchannelSignIn(
   }
 
   /* A per-call timeout or retry count that is not valid is refused with an argument error, and nothing is sent. */
-  // bhv: misc055
   @Test("an invalid per call timeout retry count or header set is refused with an argument error")
   func testAnInvalidPerCallTimeoutRetryCountOrHeaderSetIsRefusedWithAnArgumentError() async throws {
     let mockClient = MockApiClient()
@@ -5243,7 +5213,6 @@ func backchannelSignIn(
     #expect(mockClient.lastURL.isEmpty)
   }
 
-  // bhv: options056
   @Test("a per call timeout of zero or less or a negative retry count is refused before sending")
   func testAPerCallTimeoutOfZeroOrLessOrANegativeRetryCountIsRefusedBeforeSending() async throws {
     let mockClient = MockApiClient()
@@ -5259,7 +5228,6 @@ func backchannelSignIn(
     #expect(mockClient.lastURL.isEmpty)
   }
 
-  // bhv: merged276
   @Test(
     "when a per call timeout and a retry count are both invalid the timeout is the error reported")
   func testWhenAPerCallTimeoutAndARetryCountAreBothInvalidTheTimeoutIsTheErrorReported()
@@ -5278,7 +5246,6 @@ func backchannelSignIn(
   // MARK: - Several success responses
 
   /* The body is decoded as the schema of the status that arrived. */
-  // bhv: operations120
   @Test("reserve stock decodes a 201 body as the new receipt")
   func testReserveStockDecodesA201BodyAsTheNewReceipt() async throws {
     let mockClient = MockApiClient()
@@ -5301,7 +5268,6 @@ func backchannelSignIn(
   }
 
   /* A 201 body that happens to fit the 200 schema is still read as the 201 schema. */
-  // bhv: unions036
   @Test(
     "the response status selects which declared variant decodes a response and a misfit is refused")
   func testTheResponseStatusSelectsWhichDeclaredVariantDecodesAResponseAndAMisfitIsRefused()
@@ -5318,7 +5284,6 @@ func backchannelSignIn(
     }
   }
 
-  // bhv: langswift012
   @Test("a success response with an empty body returns no data for any success status")
   func testASuccessResponseWithAnEmptyBodyReturnsNoDataForAnySuccessStatus() async throws {
     let mockClient = MockApiClient()
@@ -5335,7 +5300,6 @@ func backchannelSignIn(
   // MARK: - Behaviour catalogue: status, body and query serialization
 
   /* A 201 body that matches neither the 201 schema nor any other is refused. */
-  // bhv: operations154
   @Test("a response body is checked only against the schema of its own status code")
   func testAResponseBodyIsCheckedOnlyAgainstTheSchemaOfItsOwnStatusCode() async throws {
     let mockClient = MockApiClient()
@@ -5350,7 +5314,6 @@ func backchannelSignIn(
   }
 
   /* A JSON body is sent with exactly the content type the caller declared, not a charset variant. */
-  // bhv: serialization010
   @Test("a body is sent with exactly the content type the caller declared with no charset added")
   func testABodyIsSentWithExactlyTheContentTypeTheCallerDeclaredWithNoCharsetAdded() async throws {
     let mockClient = MockApiClient()
@@ -5364,7 +5327,6 @@ func backchannelSignIn(
   }
 
   /* A value that cannot be encoded raises the serialization error and nothing is produced. */
-  // bhv: serialization009
   @Test(
     "a value that cannot be serialized raises the serialization error before any output is produced"
   )
@@ -5375,7 +5337,6 @@ func backchannelSignIn(
   }
 
   /* An empty query value is left out, as an unset one is, and other entries are kept. */
-  // bhv: serialization014
   @Test("a query parameter whose value is empty or unset produces no query entry at all")
   func testAQueryParameterWhoseValueIsEmptyOrUnsetProducesNoQueryEntryAtAll() {
     var empty: OrderedParams<Any?> = [:]
@@ -5393,7 +5354,6 @@ func backchannelSignIn(
   // MARK: - Behaviour catalogue: per-call options
 
   /* Per-call headers apply to the one call they are passed to, not the next call. */
-  // bhv: options053
   @Test(
     "per call options such as timeout retry limit and headers take effect on that one call only")
   func testPerCallOptionsSuchAsTimeoutRetryLimitAndHeadersTakeEffectOnThatOneCallOnly() async throws
@@ -5409,7 +5369,6 @@ func backchannelSignIn(
   }
 
   /* An operation with arguments takes its per-call options alongside them. */
-  // bhv: options054
   @Test("an operation accepts per call request options alongside its other arguments")
   func testAnOperationAcceptsPerCallRequestOptionsAlongsideItsOtherArguments() async throws {
     let mockClient = MockApiClient()
@@ -5424,7 +5383,6 @@ func backchannelSignIn(
   }
 
   /* A call made without per-call options sends none of the headers an earlier call carried. */
-  // bhv: options055
   @Test("a call made without per call options keeps the client timeout retry limit and headers")
   func testACallMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders() async throws {
     let mockClient = MockApiClient()
@@ -5438,7 +5396,6 @@ func backchannelSignIn(
   }
 
   /* A per-call timeout is refused with the text the transport options use. */
-  // bhv: options070
   @Test("a per call timeout is refused with the message of the transport options")
   func testAPerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptions() async throws {
     for timeout in [-1, 0] {
@@ -5459,7 +5416,6 @@ func backchannelSignIn(
   // MARK: - Behaviour catalogue: Accept header and retry refusal
 
   /* The Accept header lists media types without quality weights. */
-  // bhv: headers032
   @Test("the Accept header lists media types without quality weights")
   func testTheAcceptHeaderListsMediaTypesWithoutQualityWeights() async throws {
     let mockClient = MockApiClient()
@@ -5472,7 +5428,6 @@ func backchannelSignIn(
   }
 
   /* A 401 with no authenticator able to supply fresh credentials is returned after one request. */
-  // bhv: retries043
   @Test("an unauthorized response is returned after one request when no authenticator can refresh")
   func testAnUnauthorizedResponseIsReturnedAfterOneRequestWhenNoAuthenticatorCanRefresh()
     async throws
@@ -5506,14 +5461,12 @@ func backchannelSignIn(
   }
 
   /* A cookie value the caller has already percent-encoded is written as given, with no second encoding. */
-  // bhv: misc123
   @Test("a cookie value already percent encoded by the caller reaches the wire unchanged")
   func testACookieValueAlreadyPercentEncodedByTheCallerReachesTheWireUnchanged() throws {
     #expect(try BaseApi.cookieHeaderValue(["api_key": "a%20b"]) == "api_key=a%20b")
   }
 
   /* A 401 response is replayed once even with retries turned off, when the authenticator can supply fresh credentials. */
-  // bhv: misc159
   @Test("a 401 is replayed once even with retries off when an authenticator can refresh")
   func testA401IsReplayedOnceEvenWithRetriesOffWhenAnAuthenticatorCanRefresh() async throws {
     let client = ScriptedApiClient(statuses: [401, 200])
@@ -5528,14 +5481,12 @@ func backchannelSignIn(
   }
 
   /* A required cookie parameter is sent in the Cookie header with its value. */
-  // bhv: misc176
   @Test("a required cookie parameter is sent in the Cookie header with its value")
   func testARequiredCookieParameterIsSentInTheCookieHeaderWithItsValue() throws {
     #expect(try BaseApi.cookieHeaderValue(["session": "abc"]) == "session=abc")
   }
 
   /* An auth cookie made only of legal cookie octets is sent exactly as given. */
-  // bhv: misc192
   @Test("an auth cookie made only of legal cookie octets is sent exactly as given")
   func testAnAuthCookieMadeOnlyOfLegalCookieOctetsIsSentExactlyAsGiven() throws {
     let value = "a1!#$%&'()*+-./:<=>?@[]^_`{|}~"
@@ -5543,7 +5494,6 @@ func backchannelSignIn(
   }
 
   /* An operation whose body is form-urlencoded sends the application/x-www-form-urlencoded Content-Type. */
-  // bhv: misc179
   @Test("an operation with a form urlencoded body sends the form urlencoded Content-Type")
   func testAnOperationWithAFormUrlencodedBodySendsTheFormUrlencodedContentType() async throws {
     let transport = ScriptedTransport([.status(200)])
@@ -5558,7 +5508,6 @@ func backchannelSignIn(
   }
 
   /* The API-key query wrapper joins its key with an ampersand when the path already carries a query. */
-  // bhv: merged263
   @Test(
     "the api key query wrapper joins its key with an ampersand when the path already has a query")
   func testTheAPIKeyQueryWrapperJoinsItsKeyWithAnAmpersandWhenThePathAlreadyHasAQuery() async throws
@@ -5576,7 +5525,6 @@ func backchannelSignIn(
   }
 
   /* An operation whose named schemes the client does not hold is served by the client's default authenticator. */
-  // bhv: misc197
   @Test(
     "an operation whose schemes the client does not hold is served by the default authenticator")
   func testAnOperationWhoseSchemesTheClientDoesNotHoldIsServedByTheDefaultAuthenticator()
@@ -5591,7 +5539,6 @@ func backchannelSignIn(
   }
 
   /* A text body sent without a declared content type goes out with the JSON media type and no parameters. */
-  // bhv: misc202
   @Test("a text body sent with no declared content type goes out as JSON with no parameters")
   func testATextBodySentWithNoDeclaredContentTypeGoesOutAsJSONWithNoParameters() async throws {
     let transport = ScriptedTransport([.status(200)])
@@ -5606,7 +5553,6 @@ func backchannelSignIn(
   }
 
   /* A void operation ignores a success body that is plain text, and returns no data. */
-  // bhv: misc209
   @Test("a void operation ignores a success body of any kind and returns no data")
   func testAVoidOperationIgnoresASuccessBodyOfAnyKindAndReturnsNoData() async throws {
     do {
@@ -5637,7 +5583,6 @@ func backchannelSignIn(
   }
 
   /* A date-time form field is encoded in canonical form, with its colons and plus sign percent-escaped. */
-  // bhv: misc210
   @Test("a date time form field is encoded in canonical form with colons and plus sign escaped")
   func testADateTimeFormFieldIsEncodedInCanonicalFormWithColonsAndPlusSignEscaped() {
     let params: [String: Any] = ["at": "2024-01-02T03:04:05+02:00"]
@@ -5648,7 +5593,6 @@ func backchannelSignIn(
   }
 
   /* A multipart field name containing a carriage return, line feed or NUL is rejected before any request is sent, and a double quote is backslash-escaped. */
-  // bhv: serialization123
   @Test(
     "a multipart name with a carriage return line feed or NUL is refused and a quote is escaped")
   func testAMultipartNameWithACarriageReturnLineFeedOrNULIsRefusedAndAQuoteIsEscaped() throws {
@@ -5664,7 +5608,6 @@ func backchannelSignIn(
   }
 
   /* Form-urlencoded keys and values percent-encode reserved characters, and a literal plus sign is sent as %2B. */
-  // bhv: serialization125
   @Test(
     "form keys and values percent encode reserved characters and a literal plus sign is encoded")
   func testFormKeysAndValuesPercentEncodeReservedCharactersAndALiteralPlusSignIsEncoded() throws {
@@ -5676,7 +5619,6 @@ func backchannelSignIn(
   }
 
   /* A non-ASCII multipart field name is preserved as UTF-8 in the part header. */
-  // bhv: serialization126
   @Test("a non ASCII multipart field name is preserved as UTF-8 in the part header")
   func testANonASCIIMultipartFieldNameIsPreservedAsUTF8InThePartHeader() throws {
     let data = try BaseApi.buildMultipartBody(["名前": "x"], boundary: "b")
@@ -5686,7 +5628,6 @@ func backchannelSignIn(
   }
 
   /* A model sent as a multipart part is serialized with its wire property names. */
-  // bhv: serialization121
   @Test("a model sent as a multipart part uses its wire property names and the SDK date format")
   func testAModelSentAsAMultipartPartUsesItsWirePropertyNamesAndTheSDKDateFormat() throws {
     let data = try BaseApi.buildMultipartBody(["meta": Freeform(label: "x")], boundary: "b")
@@ -5767,7 +5708,6 @@ func backchannelSignIn(
   }
 
   /* A status that is not 2xx on a stream call raises the typed error with the error body, bounded, and returns no stream. */
-  // bhv: streaming008
   @Test("a non 2xx streaming call raises the typed error with the status and body never a stream")
   func testANon2xxStreamingCallRaisesTheTypedErrorWithTheStatusAndBodyNeverAStream() async throws {
     let client = ScriptedStreamingClient(
@@ -5789,7 +5729,6 @@ func backchannelSignIn(
   }
 
   /* A stream call sends the user agent, request id, trace context and authentication a buffered call sends. */
-  // bhv: streaming017
   @Test(
     "a stream call sends the same user agent, request id, trace context and authentication as a buffered call"
   )
@@ -5828,7 +5767,6 @@ func backchannelSignIn(
   }
 
   /* A 401 on a stream call authenticated by a renewable token drops the token, replays once, and returns the replayed stream. */
-  // bhv: streaming018
   @Test(
     "a 401 on a streaming call refreshes the OAuth2 token and replays once before the stream returns"
   )
@@ -5937,7 +5875,6 @@ func backchannelSignIn(
     return headers.keys.filter { $0.caseInsensitiveCompare(name) == .orderedSame }.count
   }
 
-  // bhv: options071
   @Test("a negative idle timeout is refused on the options and for one stream call")
   func testANegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamCall() async throws {
     let refused = ConfigurationException.invalidIdleTimeout(-1)
@@ -5954,7 +5891,6 @@ func backchannelSignIn(
   }
 
   /* An SSE request sends Accept text/event-stream, Cache-Control no-cache and identity encoding unless the caller set them. */
-  // bhv: sse006
   @Test("an SSE request sends the event stream Accept header no cache and identity encoding")
   func testAnSSERequestSendsTheEventStreamAcceptHeaderNoCacheAndIdentityEncoding() async throws {
     let client = ScriptedEventClient(["data: a\n\n", ""])
@@ -5975,7 +5911,6 @@ func backchannelSignIn(
   }
 
   /* An SSE stream sends the initial last event id of the call on its first request. */
-  // bhv: sse012
   @Test("an SSE stream sends the initial last event id of the call on its first request")
   func testAnSSEStreamSendsTheInitialLastEventIdOfTheCallOnItsFirstRequest() async throws {
     let client = ScriptedEventClient(["data: a\n\n", ""])
@@ -5985,7 +5920,6 @@ func backchannelSignIn(
   }
 
   /* An SSE reconnect rebuilds the headers so a refreshed token is the one sent. */
-  // bhv: sse013
   @Test("an SSE reconnect rebuilds the headers so a refreshed token is the one sent")
   func testAnSSEReconnectRebuildsTheHeadersSoARefreshedTokenIsTheOneSent() async throws {
     let client = ScriptedEventClient(["data: a\n\n", ""])
@@ -5996,7 +5930,6 @@ func backchannelSignIn(
   }
 
   /* An SSE reconnect sends Last-Event-ID only when the last event id is not empty. */
-  // bhv: sse020
   @Test("an SSE reconnect sends Last-Event ID only when the last event id is not empty")
   func testAnSSEReconnectSendsLastEventIDOnlyWhenTheLastEventIdIsNotEmpty() async throws {
     let client = ScriptedEventClient(["data: a\n\n", "id: 5\ndata: b\n\n", ""])
@@ -6009,7 +5942,6 @@ func backchannelSignIn(
   }
 
   /* A transport that does not implement sendStreaming fails a stream call naming itself, and its buffered calls keep working. */
-  // bhv: streaming030
   @Test(
     "a transport without a streaming method fails a stream call as unsupported buffered calls work")
   func testATransportWithoutAStreamingMethodFailsAStreamCallAsUnsupportedBufferedCallsWork()
@@ -6029,7 +5961,6 @@ func backchannelSignIn(
     #expect(transport.sentURL.hasSuffix("/items/1"), "the buffered call still works")
   }
 
-  // bhv: merged016
   @Test("a call that is cancelled while it waits for the challenge callback stops alone")
   func testACallThatIsCancelledWhileItWaitsForTheChallengeCallbackStopsAlone() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -6058,7 +5989,6 @@ func backchannelSignIn(
     #expect(started.get() == 1, "the cancelled call does not start a second run of the callback")
   }
 
-  // bhv: merged027
   @Test("a cancelled run of the challenge callback is no outcome for the calls that wait for it")
   func testACancelledRunOfTheChallengeCallbackIsNoOutcomeForTheCallsThatWaitForIt() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -6090,7 +6020,6 @@ func backchannelSignIn(
     #expect(runs.get() == 2)
   }
 
-  // bhv: merged031
   @Test("a challenge callback that uses the client it answers for gets the error of the api")
   func testAChallengeCallbackThatUsesTheClientItAnswersForGetsTheErrorOfTheAPI() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -6161,7 +6090,6 @@ extension TraceContextUtilTests {
     return mockClient.lastHeaders
   }
 
-  // bhv: merged262
   @Test("the adapter writes trace headers through the globally installed propagator")
   func testTheTraceHeadersAreWrittenByThePropagatorTheApplicationConfigured() async throws {
     TraceContextUtil.propagator = { headers in
@@ -6173,7 +6101,6 @@ extension TraceContextUtilTests {
     #expect(headers["traceparent"] == nil)
   }
 
-  // bhv: tracing013
   @Test("an operation sends the traceparent of the span active in the callers context")
   func testAnOperationSendsTheTraceparentOfTheSpanActiveInTheCallersContext() async throws {
     Self.installCallerScopeHook()
@@ -6182,7 +6109,6 @@ extension TraceContextUtilTests {
     #expect(headers["traceparent"] == Self.traceSpanA)
   }
 
-  // bhv: tracing014
   @Test(
     "the span still reaches the traceparent when headers are built before credentials are waited on"
   )
@@ -6195,7 +6121,6 @@ extension TraceContextUtilTests {
     #expect(headers["traceparent"] == Self.traceSpanA)
   }
 
-  // bhv: tracing015
   @Test("concurrent operations each send the traceparent of their own callers span")
   func testConcurrentOperationsEachSendTheTraceparentOfTheirOwnCallersSpan() async throws {
     Self.installCallerScopeHook()
@@ -6207,7 +6132,6 @@ extension TraceContextUtilTests {
     #expect(secondHeaders["traceparent"] == Self.traceSpanB)
   }
 
-  // bhv: tracing016
   @Test("an operation called with no active span sends no traceparent even with a propagator set")
   func testAnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet() async throws
   {
@@ -6276,7 +6200,6 @@ extension BaseApiTests {
     }
   }
 
-  // bhv: merged001
   @Test(
     "an authenticator that returns the same headers after a 401 is still replayed once and a second 401 stays"
   )
@@ -6296,7 +6219,6 @@ extension BaseApiTests {
     #expect(client.seenAuthorization == ["Bearer same", "Bearer same"])
   }
 
-  // bhv: merged002
   @Test("a 401 is replayed only for an authenticator that can drop its token")
   func testA401IsReplayedOnlyForAnAuthenticatorThatCanDropItsToken() async throws {
     let client = ScriptedApiClient(statuses: [401, 200])
@@ -6311,7 +6233,6 @@ extension BaseApiTests {
     #expect(client.seenAuthorization == ["Bearer fixed"])
   }
 
-  // bhv: merged017
   @Test("a call hook can delete a header and the deletion survives a transport retry")
   func testACallHookCanDeleteAHeaderAndTheDeletionSurvivesATransportRetry() async throws {
     let server = try scriptedStatuses([503, 200])
@@ -6328,7 +6249,6 @@ extension BaseApiTests {
 }
 
 extension BaseApiTests {
-  // bhv: merged055
   @Test("a default header that the call leaves out does not hold back the attempt number")
   func testADefaultHeaderThatTheCallLeavesOutDoesNotHoldBackTheAttemptNumber() async throws {
     let server = try scriptedStatuses([503, 200])
@@ -6340,7 +6260,6 @@ extension BaseApiTests {
     #expect(attempts(server) == ["1", "2"])
   }
 
-  // bhv: merged068
   @Test("a failed run of the challenge callback is shared by the calls that wait for it")
   func testAFailedRunOfTheChallengeCallbackIsSharedByTheCallsThatWaitForIt() async throws {
     let server = try LoopbackServer.mount { request, _ in
@@ -6365,7 +6284,6 @@ extension BaseApiTests {
     #expect(runs.get() == 1)
   }
 
-  // bhv: merged073
   @Test("a header map given to an option is copied when the option is built.")
   func testAHeaderMapGivenToAnOptionIsCopiedWhenTheOptionIsBuilt() {
     var headers: [String: String] = ["X-Keep": "one"]
@@ -6375,7 +6293,6 @@ extension BaseApiTests {
     #expect(params.requestHeaders == ["X-Keep": "one"])
   }
 
-  // bhv: merged110
   @Test("an authenticator query parameter replaces the operation parameter of its name")
   func testAnAuthenticatorQueryParameterReplacesTheOperationParameterOfItsName() async throws {
     let server = try LoopbackServer.mount { _, _ in LoopbackResponse.ok("{\"ok\":true}") }
@@ -6393,7 +6310,6 @@ extension BaseApiTests {
     #expect(!target.contains("page=op"))
   }
 
-  // bhv: merged196
   @Test("a string result is decoded from a json body")
   func testAStringResultIsDecodedFromAJsonBody() async throws {
     let client = MockApiClient()
@@ -6405,7 +6321,6 @@ extension BaseApiTests {
     #expect(result.data == "hello")
   }
 
-  // bhv: merged255
   @Test("query parameters keep their declared order before those of the authenticator")
   func testQueryParametersKeepTheirDeclaredOrderBeforeThoseOfTheAuthenticator() async throws {
     let server = try LoopbackServer.mount { _, _ in LoopbackResponse.ok("{\"ok\":true}") }
@@ -6422,7 +6337,6 @@ extension BaseApiTests {
     #expect(target == "/items?zeta=op&alpha=op&omega=auth")
   }
 
-  // bhv: merged187
   @Test("a scheme slot sends whatever authenticator the client holds for it")
   func testASchemeSlotSendsWhateverAuthenticatorTheClientHoldsForIt() async throws {
     let api = BaseApi(
@@ -6451,7 +6365,6 @@ extension BaseApiTests {
     }
   }
 
-  // bhv: merged046
   @Test("a custom authenticator receives the scopes of an operation")
   func testACustomAuthenticatorReceivesTheScopesOfAnOperation() async throws {
     let api = BaseApi(
@@ -6480,7 +6393,6 @@ extension BaseApiTests {
     }
   }
 
-  // bhv: merged170
   @Test("a query key from a provider function is obtained once per call")
   func testAQueryKeyFromAProviderFunctionIsObtainedOncePerCall() async throws {
     let server = try LoopbackServer.mount { _, _ in LoopbackResponse.ok("{\"ok\":true}") }

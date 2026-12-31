@@ -34,7 +34,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -46,7 +45,6 @@ import org.junit.jupiter.api.parallel.Isolated;
 class TraceContextUtilTest {
 
   @Test
-  @Tag("tracing003")
   @DisplayName("empty headers do not cause exception")
   void emptyHeadersDoNotCauseException() {
     GlobalOpenTelemetry.resetForTest();
@@ -60,7 +58,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing001")
   @DisplayName("does not inject traceparent without OTel")
   void doesNotInjectTraceparentWithoutOTel() {
     GlobalOpenTelemetry.resetForTest();
@@ -74,7 +71,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing002")
   @DisplayName("does not inject tracestate without OTel")
   void doesNotInjectTracestateWithoutOTel() {
     GlobalOpenTelemetry.resetForTest();
@@ -88,7 +84,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing010")
   @DisplayName("adding trace context preserves the Authorization header")
   void addingTraceContextPreservesTheAuthorizationHeader() {
     GlobalOpenTelemetry.resetForTest();
@@ -103,7 +98,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing012")
   @DisplayName("preserves X Request ID header")
   void preservesXRequestIDHeader() {
     GlobalOpenTelemetry.resetForTest();
@@ -118,7 +112,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing009")
   @DisplayName("adding trace context preserves all existing headers")
   void addingTraceContextPreservesAllExistingHeaders() {
     GlobalOpenTelemetry.resetForTest();
@@ -138,7 +131,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("misc002")
   @DisplayName(
       "a trace propagator the caller registers injects trace context and keeps existing headers")
   void tracePropagatorTheCallerRegistersInjectsTraceContextAndKeepsExistingHeaders() {
@@ -248,7 +240,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing006")
   @DisplayName("injects traceparent when a span is active")
   void injectsTraceparentWhenASpanIsActive() {
     withTracing(
@@ -267,7 +258,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing005")
   @DisplayName("includes tracestate when present on the active span")
   void includesTracestateWhenPresentOnTheActiveSpan() {
     withTracing(
@@ -286,7 +276,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing008")
   @DisplayName("omits tracestate when empty on the active span")
   void omitsTracestateWhenEmptyOnTheActiveSpan() {
     withTracing(
@@ -299,7 +288,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing004")
   @DisplayName("formats trace flags correctly on the active span")
   void formatsTraceFlagsCorrectlyOnTheActiveSpan() {
     withTracing(

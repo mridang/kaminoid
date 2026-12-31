@@ -1382,6 +1382,11 @@ public class StoreApi : BaseApi, IStoreApi
     /* Checks the arguments of CreateAccount and describes its call. */
     private ApiOperationCall CreateAccountCall(Account account, CreateAccountOptions? options)
     {
+        RequireOption(
+            account,
+            nameof(account),
+            "Missing the required parameter 'account' when calling StoreApi.CreateAccount"
+        );
         string path = "/store/account";
 
         Dictionary<string, object?> queryParams = [];
@@ -6890,6 +6895,11 @@ public class StoreApi : BaseApi, IStoreApi
                 nameof(memoId)
             );
         }
+        RequireOption(
+            memo,
+            nameof(memo),
+            "Missing the required parameter 'memo' when calling StoreApi.PatchMemo"
+        );
         string path = "/store/memos/{memoId}/revisions";
         path = path.Replace(
             "{" + nameof(memoId) + "}",
@@ -7847,6 +7857,11 @@ public class StoreApi : BaseApi, IStoreApi
         SubmitAllowanceOptions? options
     )
     {
+        RequireOption(
+            allowance,
+            nameof(allowance),
+            "Missing the required parameter 'allowance' when calling StoreApi.SubmitAllowance"
+        );
         string path = "/store/allowance";
 
         Dictionary<string, object?> queryParams = [];
@@ -8015,6 +8030,11 @@ public class StoreApi : BaseApi, IStoreApi
         SubmitTicketOptions? options
     )
     {
+        RequireOption(
+            submitTicket,
+            nameof(submitTicket),
+            "Missing the required parameter 'submitTicket' when calling StoreApi.SubmitTicket"
+        );
         string path = "/store/tickets";
 
         Dictionary<string, object?> queryParams = [];

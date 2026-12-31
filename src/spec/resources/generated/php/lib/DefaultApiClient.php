@@ -55,8 +55,8 @@ class DefaultApiClient extends AbstractApiClient
     /** The wait between two looks at a silent body, through the client's sleeper (the watchdog tick). */
     private const float STREAM_POLL_SECONDS = 0.05;
 
-    /** @var HttpClientInterface The underlying Symfony HTTP client. */
-    private readonly HttpClientInterface $client;
+    /** @var HttpClientInterface|null The underlying Symfony HTTP client, null once {@see close()} released it. */
+    private ?HttpClientInterface $client;
 
     /**
      * Create a client with default transport settings.
@@ -70,6 +70,75 @@ class DefaultApiClient extends AbstractApiClient
     ) {
         parent::__construct($transportOptions);
         $this->client = $this->createHttpClient();
+    }
+
+    /**
+     * The underlying HTTP client. A call that was already running when {@see close()} released it
+     * may still send, so it gets a new one.
+     */
+    private function httpClient(): HttpClientInterface
+    {
+        return $this->client ??= $this->createHttpClient();
+    }
+
+    /**
+     * The cause a CA file is refused for, or null when every certificate block in it parses.
+     * A file with no PEM marker says `no PEM blocks found`; a file with a marker is checked block by
+     * block, so one damaged certificate refuses the whole file and the cause is openssl's own text.
+     */
+    private function caFailure(string $pem): ?string
+    {
+        if (!str_contains($pem, '-----BEGIN ')) {
+            return 'no PEM blocks found';
+        }
+        preg_match_all('/-----BEGIN ([A-Z0-9 ]+)-----.*?-----END \1-----/s', $pem, $blocks, PREG_SET_ORDER);
+        if (count($blocks) !== substr_count($pem, '-----BEGIN ')) {
+            return 'a PEM block has no matching END line';
+        }
+        $certificates = 0;
+        foreach ($blocks as $block) {
+            if (!in_array($block[1], ['CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE'], true)) {
+                continue;
+            }
+            $certificates++;
+            /* The error queue may still hold the text of an older failure. */
+            while (openssl_error_string() !== false) {
+            }
+            if (@openssl_x509_read($block[0]) === false) {
+                return openssl_error_string() ?: 'the certificate does not parse';
+            }
+        }
+
+        return $certificates === 0 ? 'no X.509 certificate found in a PEM block' : null;
+    }
+
+    /**
+     * Gives a proxy URL that has no port the default port of its scheme (80 for http, 443 for
+     * https), keeping its user information and the brackets of an IPv6 host. Any other URL is
+     * returned as it was given.
+     */
+    private function proxyWithDefaultPort(string $proxy): string
+    {
+        $parts = parse_url($proxy);
+        if ($parts === false || !isset($parts['scheme'], $parts['host']) || isset($parts['port'])) {
+            return $proxy;
+        }
+        $userInfo = isset($parts['user'])
+            ? $parts['user'] . (isset($parts['pass']) ? ':' . $parts['pass'] : '') . '@'
+            : '';
+
+        return $parts['scheme'] . '://' . $userInfo . $this->proxyAddress($proxy) . ($parts['path'] ?? '');
+    }
+
+    /**
+     * The host and the explicit port of the proxy that the transport connects to.
+     */
+    private function proxyAddress(string $proxy): string
+    {
+        $parts = parse_url($proxy);
+        $defaultPort = strtolower($parts['scheme'] ?? '') === 'https' ? 443 : 80;
+
+        return ($parts['host'] ?? '') . ':' . ($parts['port'] ?? $defaultPort);
     }
 
     /**
@@ -107,12 +176,10 @@ class DefaultApiClient extends AbstractApiClient
              * escaping: a framework error handler would turn it into an
              * \ErrorException and the caller would never see the documented
              * \InvalidArgumentException below. */
-            if (@openssl_x509_read($pem) === false) {
+            $caFailure = $this->caFailure($pem);
+            if ($caFailure !== null) {
                 throw new \InvalidArgumentException(
-                    sprintf(
-                        'failed to parse CA certificate from "%s": no PEM blocks found',
-                        $configuredCa
-                    )
+                    sprintf('failed to parse CA certificate from "%s": %s', $configuredCa, $caFailure)
                 );
             }
             /* The CA is only a trust anchor when peers are verified. */
@@ -136,7 +203,10 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         if ($this->transportOptions->proxy !== null) {
-            $options['proxy'] = $this->transportOptions->proxy;
+            $options['proxy'] = $this->proxyWithDefaultPort($this->transportOptions->proxy);
+            /* The configured proxy is used for every request, so no_proxy from the
+             * environment is cleared and cannot make Symfony skip it. */
+            $options['no_proxy'] = '';
         } else {
             /* D74: TransportOptions::proxy is the only proxy source. Symfony
              * falls back to the http_proxy, https_proxy, all_proxy and
@@ -282,7 +352,7 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         try {
-            $response = $this->client->request($method, $url, $options);
+            $response = $this->httpClient()->request($method, $url, $options);
             $statusCode = $response->getStatusCode();
             $rawHeaders = $response->getHeaders(false);
             $responseBody = $limit === null
@@ -292,8 +362,7 @@ class DefaultApiClient extends AbstractApiClient
             return new RawHttpResponse($statusCode, $responseBody, $rawHeaders);
         } catch (TimeoutExceptionInterface $e) {
             $this->throwIfCancelledBy($cancellation, $e);
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            throw new NetworkTimeoutException("API Request timed out: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+            throw $this->timedOut($this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         } catch (TransportExceptionInterface $e) {
             $this->throwIfCancelledBy($cancellation, $e);
             /* Only the inactivity timer throws Symfony's timeout type. Blowing
@@ -302,8 +371,7 @@ class DefaultApiClient extends AbstractApiClient
              * NetworkException or NetworkTimeoutException depending on which
              * timer fired first. Classify that message as the timeout it is. */
             if (preg_match('/max duration|timed? ?out/i', $e->getMessage()) === 1) {
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
-                throw new NetworkTimeoutException("API Request timed out: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+                throw $this->timedOut($this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
             }
 
             /* Connection refused, DNS, TLS handshake, reset: no HTTP response. */
@@ -347,7 +415,7 @@ class DefaultApiClient extends AbstractApiClient
             throw self::responseTooLarge($statusCode, $rawHeaders, $limit);
         }
         $body = '';
-        foreach ($this->client->stream($response) as $chunk) {
+        foreach ($this->httpClient()->stream($response) as $chunk) {
             $data = $chunk->getContent();
             if (strlen($body) + strlen($data) > $limit) {
                 $response->cancel();
@@ -401,25 +469,23 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         try {
-            $response = $this->client->request($method, $url, $options);
+            $response = $this->httpClient()->request($method, $url, $options);
             $statusCode = $response->getStatusCode();
             $rawHeaders = $response->getHeaders(false);
         } catch (TimeoutExceptionInterface $e) {
             $this->throwIfCancelledBy($cancellation, $e);
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            throw new NetworkTimeoutException("API Request timed out: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+            throw $this->timedOut($this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         } catch (TransportExceptionInterface $e) {
             $this->throwIfCancelledBy($cancellation, $e);
             if (preg_match('/max duration|timed? ?out/i', $e->getMessage()) === 1) {
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
-                throw new NetworkTimeoutException("API Request timed out: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+                throw $this->timedOut($this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
             }
 
             /* phpcs:ignore Generic.Files.LineLength.TooLong */
             throw new NetworkException("API Request failed: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         }
 
-        $client = $this->client;
+        $client = $this->httpClient();
         $path = $this->redactUrlQuery($url, $url);
         $chunks = null;
         $started = false;
@@ -578,6 +644,9 @@ class DefaultApiClient extends AbstractApiClient
         if ($this->client instanceof \Symfony\Contracts\Service\ResetInterface) {
             $this->client->reset();
         }
+        /* reset() leaves the kept-alive connections open: they belong to the cURL handle of the
+         * client, which is freed with it. */
+        $this->client = null;
         /* Gap T-D4: flip the closed flag so a subsequent sendRequest()
          * surfaces an SDK-typed ApiException. Idempotent — safe to call
          * close() repeatedly. */

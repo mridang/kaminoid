@@ -221,6 +221,9 @@ pub struct RequestOptions {
     /// `BaseApi`) sets it, so the transport gives each request only what is
     /// left of the budget. `None` lets the transport start its own timeout.
     pub deadline: Option<std::time::Instant>,
+    /// The end-to-end timeout that `deadline` was made from, which the text of the
+    /// timeout error names. `None` is the timeout of the transport.
+    pub timeout: Option<std::time::Duration>,
     /// The longest a stream's body may stay silent between two reads, for this
     /// request only: `Some(Duration::ZERO)` disables the idle timeout and `None`
     /// keeps the transport's. Only a streaming call reads it.
@@ -251,6 +254,12 @@ impl RequestOptions {
     /// Sets the end-to-end deadline shared by the requests of one call.
     pub fn deadline(mut self, value: Option<std::time::Instant>) -> Self {
         self.deadline = value;
+        self
+    }
+
+    /// Sets the end-to-end timeout that the deadline was made from.
+    pub fn timeout(mut self, value: Option<std::time::Duration>) -> Self {
+        self.timeout = value;
         self
     }
 
@@ -412,6 +421,13 @@ pub trait ApiClient: Send + Sync {
         std::sync::Arc::new(SystemClock)
     }
 
+    /// The client-level cancellation token of the transport options, which
+    /// cancels every call the client makes. The default is `None`;
+    /// `DefaultApiClient` returns `TransportOptions::cancellation_token`.
+    fn client_cancellation_token(&self) -> Option<tokio_util::sync::CancellationToken> {
+        None
+    }
+
     /// Whether a retry backoff takes up to 25% off its delay. The default is
     /// `true`; `DefaultApiClient` returns `TransportOptions::jitter`.
     fn jitter(&self) -> bool {
@@ -479,6 +495,21 @@ pub(crate) fn insert_header(headers: &mut HashMap<String, String>, name: String,
     headers.insert(name, value);
 }
 
+/// The entries of one header set in ascending order of name (code unit order,
+/// so the same in every run and every SDK). When a set holds two spellings of
+/// one name, the one that sorts last is the one that is sent.
+pub(crate) fn in_name_order<'a, I>(entries: I) -> Vec<(String, String)>
+where
+    I: IntoIterator<Item = (&'a String, &'a String)>,
+{
+    let mut sorted: Vec<(String, String)> = entries
+        .into_iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    sorted.sort_by(|a, b| a.0.cmp(&b.0));
+    sorted
+}
+
 /// Removes every entry of `headers` whose name matches `name` under ASCII
 /// case-folding.
 pub(crate) fn remove_header(headers: &mut HashMap<String, String>, name: &str) {
@@ -502,7 +533,6 @@ mod tests {
     use crate::api_http_response::ResponseHeaders;
 
     #[test]
-    /* bhv: misc182 */
     fn removing_a_header_matches_its_name_in_any_letter_case_so_every_spelling_of_it_is_removed() {
         let mut headers = HashMap::new();
         headers.insert("content-type".to_string(), "application/json".to_string());
@@ -544,7 +574,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: lifecycle038 */
     fn a_caller_transport_with_no_close_operation_is_valid_and_closing_repeatedly_succeeds() {
         let client = MinimalClient;
 

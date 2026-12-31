@@ -109,6 +109,8 @@ kotlin {
                 implementation("io.ktor:ktor-client-cio:3.5.0")
                 implementation("io.ktor:ktor-client-okhttp:3.5.0")
                 implementation("com.squareup.okhttp3:okhttp:5.3.2")
+                // The byte streams of OkHttp, which the SDK wraps to keep the start of a broken body.
+                implementation("com.squareup.okio:okio:3.17.0")
                 // Optional: the trace util reaches OpenTelemetry via GlobalOpenTelemetry
                 // and catches LinkageError when it is absent, so compileOnly lets a
                 // consumer omit it (matching the java SDK). The br/zstd codecs need no

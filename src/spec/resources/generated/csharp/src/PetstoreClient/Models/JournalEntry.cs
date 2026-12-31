@@ -223,7 +223,7 @@ public record JournalEntry
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the JournalEntry union"
+                    "JournalEntry holds a value that is not one of its variants"
                 );
             }
             /* anyOf is inclusive, so emit the union of every retained variant's

@@ -45,14 +45,18 @@ final class ValueSerializer
      * @param string      $schemaType       the OpenAPI schema type (e.g. 'string', 'integer', 'array')
      * @param string|null $collectionFormat the collection format for
      *                                       array values ('csv', 'ssv', 'tsv', 'pipes', 'multi')
+     * @param string      $paramName        the parameter name, for the message of a refused item
      *
      * @return string|array<int, string>|null the serialized value
+     *
+     * @throws SerializationException when an item of a list is a nested object, map or list
      */
     public static function serialize(
         mixed $value,
         string $location,
         string $schemaType,
         ?string $collectionFormat = null,
+        string $paramName = 'value',
     ): string|array|null {
         $value = self::expandCollection($value);
 
@@ -79,6 +83,9 @@ final class ValueSerializer
         $stringifier = self::stringifierFor($schemaType);
 
         if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                self::assertScalarLeaf($paramName, $item, (string) $key);
+            }
             if ($location === 'query') {
                 $items = array_map($stringifier, $value);
 
@@ -346,7 +353,7 @@ final class ValueSerializer
         if (is_array($value)) {
             $items = [];
             foreach ($value as $key => $item) {
-                self::assertScalarLeaf($name, $item, (string) $key, false);
+                self::assertScalarLeaf($name, $item, (string) $key);
                 $items[] = self::assertCookieOctets($name, ObjectSerializer::stringify($item));
             }
             if ($items === []) {
@@ -407,7 +414,8 @@ final class ValueSerializer
 
     /**
      * Expands a `\Ds\Set` or `\Ds\Sequence` (a `uniqueItems` array parameter) into a
-     * plain array so it serializes exactly like any other array parameter.
+     * plain array so it serializes exactly like any other array parameter, and
+     * takes the scalar out of a union wrapper, alone or as an item.
      * Every other value passes through untouched.
      *
      * @param mixed $value the raw parameter value
@@ -416,10 +424,27 @@ final class ValueSerializer
     private static function expandCollection(mixed $value): mixed
     {
         if ($value instanceof \Ds\Set || $value instanceof \Ds\Sequence) {
-            return $value->toArray();
+            $value = $value->toArray();
+        }
+        if (is_array($value)) {
+            return array_map(self::unwrapScalarUnion(...), $value);
         }
 
-        return $value;
+        return self::unwrapScalarUnion($value);
+    }
+
+    /**
+     * The scalar that a oneOf or anyOf wrapper holds, so that it is written like the scalar itself. A
+     * wrapper that holds an object or a list, and every other value, passes through untouched.
+     */
+    private static function unwrapScalarUnion(mixed $value): mixed
+    {
+        if (!is_object($value) || !method_exists($value, 'getActualInstance')) {
+            return $value;
+        }
+        $wire = ObjectSerializer::unionWireValue($value);
+
+        return is_scalar($wire) ? $wire : $value;
     }
 
     /**
@@ -491,7 +516,7 @@ final class ValueSerializer
         bool $explode
     ): string|array|null {
         if ($style === null || $style === '') {
-            return self::serialize($value, $location, $schemaType, $collectionFormat);
+            return self::serialize($value, $location, $schemaType, $collectionFormat, $paramName);
         }
 
         if ($value === null) {
@@ -505,7 +530,7 @@ final class ValueSerializer
         $isMap = $value instanceof \Ds\Map || (is_array($value) && $value !== [] && !array_is_list($value));
         if ((is_array($value) || is_object($value)) && ($isMap || (is_object($value) && self::isObjectValue($value)))) {
             return self::serializeObjectStyled($paramName, $value, $location, $style, $explode)
-                ?? self::serialize($value, $location, $schemaType, $collectionFormat);
+                ?? self::serialize($value, $location, $schemaType, $collectionFormat, $paramName);
         }
 
         $stringifier = self::stringifierFor($schemaType);
@@ -520,9 +545,8 @@ final class ValueSerializer
          * serialize differently (e.g. form+explode: 'blue' vs ['blue']). */
         $isList = is_array($value);
         if ($isList) {
-            $objectValued = !array_is_list($value);
             foreach ($value as $key => $item) {
-                self::assertScalarLeaf($paramName, $item, (string) $key, $objectValued);
+                self::assertScalarLeaf($paramName, $item, (string) $key);
             }
         }
 
@@ -558,7 +582,7 @@ final class ValueSerializer
             'spaceDelimited' => $isList ? ($explode ? $items : implode(' ', $items)) : $scalar,
             'pipeDelimited' => $isList ? ($explode ? $items : implode('|', $items)) : $scalar,
             'simple' => $isList ? implode(',', $items) : $scalar,
-            default => self::serialize($value, $location, $schemaType, $collectionFormat),
+            default => self::serialize($value, $location, $schemaType, $collectionFormat, $paramName),
         };
     }
 
@@ -669,7 +693,7 @@ final class ValueSerializer
             if ($item === null) {
                 continue;
             }
-            self::assertScalarLeaf($paramName, $item, (string) $key, true);
+            self::assertScalarLeaf($paramName, $item, (string) $key);
             $map[(string) $key] = ObjectSerializer::stringify($item);
         }
 
@@ -820,19 +844,17 @@ final class ValueSerializer
     }
 
     /**
-     * Refuses a nested object or map as a leaf of a styled or deepObject
-     * parameter, and a list as a property of an object-valued one. No OAS
-     * style writes either, so it would otherwise reach the wire as a JSON
-     * blob. An enum, a date or a stringable is a scalar leaf and is written
-     * as before.
+     * Refuses an object, a map or a list as an item of a list parameter or as an entry of an
+     * object-valued one. No OAS style writes a nested value, so it would otherwise reach the wire as a
+     * JSON blob. An enum, a date or a stringable is a scalar leaf and is written as before.
      *
      * @throws SerializationException when the leaf is a nested object, map or list
      */
-    private static function assertScalarLeaf(string $paramName, mixed $leaf, string $key, bool $objectValued): void
+    private static function assertScalarLeaf(string $paramName, mixed $leaf, string $key): void
     {
-        $nested = (is_array($leaf) && ($objectValued || !array_is_list($leaf)))
-            || (is_object($leaf) && self::isObjectValue($leaf))
-            || ($objectValued && $leaf instanceof \Ds\Collection);
+        $nested = is_array($leaf)
+            || $leaf instanceof \Ds\Collection
+            || (is_object($leaf) && self::isObjectValue($leaf));
         if ($nested) {
             throw new SerializationException(
                 "Parameter '$paramName' has a nested value under '$key', which cannot be written in this style"

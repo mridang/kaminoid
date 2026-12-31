@@ -73,3 +73,5 @@ public struct Quota: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.roles), forKey: .roles)
   }
 }
+
+extension Quota: JSONObjectModel {}

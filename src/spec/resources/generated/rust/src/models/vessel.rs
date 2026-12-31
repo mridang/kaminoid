@@ -43,6 +43,7 @@ impl<'de> serde::Deserialize<'de> for Vessel {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let value: serde_json::Value = serde_json::from_str(&text).map_err(D::Error::custom)?;
+        crate::object_serializer::require_object(&value, "Vessel").map_err(D::Error::custom)?;
         let found = value.get("vesselType").and_then(|v| v.as_str());
         let discriminator = found.ok_or_else(|| {
             D::Error::custom("Missing discriminator property 'vesselType' in Vessel".to_string())

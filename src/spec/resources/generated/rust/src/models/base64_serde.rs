@@ -182,14 +182,12 @@ mod tests {
     /* A map of byte arrays is written in ascending key order, so the body
      * bytes are the same in every process. */
     #[test]
-    /* bhv: merged091 */
     fn a_map_whose_values_are_byte_arrays_is_written_with_its_keys_in_ascending_order() {
         let json = serde_json::to_string(&Bare { blobs: blobs() }).expect("serializes");
         assert_eq!(expected(), json);
     }
 
     #[test]
-    /* bhv: langrust012 */
     fn an_optional_map_of_byte_arrays_is_written_with_its_keys_in_ascending_order() {
         let json = serde_json::to_string(&Optional {
             blobs: Some(blobs()),
@@ -201,7 +199,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: merged092 */
     fn a_map_whose_values_are_byte_arrays_round_trips_to_equal_values() {
         let json = serde_json::to_string(&Bare { blobs: blobs() }).expect("serializes");
         let back: Bare = serde_json::from_str(&json).expect("deserializes");

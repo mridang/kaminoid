@@ -14,7 +14,7 @@ using System.Text.Json.Serialization;
 namespace PetstoreClient.Models;
 
 [JsonConverter(typeof(Model2faSettingsValueValueConverter))]
-public record Model2faSettingsValueValue
+public record Model2faSettingsValueValue : global::PetstoreClient.IOpenUnion
 {
     /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals(Model2faSettingsValueValue? other)
@@ -218,7 +218,7 @@ public record Model2faSettingsValueValue
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the Model2faSettingsValueValue union"
+                    "Model2faSettingsValueValue holds a value that is not one of its variants"
                 );
             }
             /* anyOf is inclusive, so emit the union of every retained variant's

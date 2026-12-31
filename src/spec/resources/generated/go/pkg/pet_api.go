@@ -1362,12 +1362,16 @@ func (a *PetApi) AddPetWithHTTPInfo(ctx context.Context, pet Pet, options *opts.
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -1381,15 +1385,6 @@ func (a *PetApi) AddPetWithHTTPInfo(ctx context.Context, pet Pet, options *opts.
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -1425,6 +1420,9 @@ func (a *PetApi) addPetParams(ctx context.Context, pet Pet, options *opts.AddPet
 	settings, err := newCallSettings(callOptions)
 	if err != nil {
 		return nil, err
+	}
+	if err := requireBody("pet", pet); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.AddPet", err)
 	}
 
 	path := "/pet"
@@ -1562,6 +1560,9 @@ func (a *PetApi) addPetLabelParams(ctx context.Context, petId int64, petLabel Pe
 		return nil, err
 	}
 	if err := requirePathParam("petId", petId); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.AddPetLabel", err)
+	}
+	if err := requireBody("petLabel", petLabel); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.AddPetLabel", err)
 	}
 
@@ -1829,12 +1830,16 @@ func (a *PetApi) AddPetPhotosWithHTTPInfo(ctx context.Context, petId int64, opti
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -1848,15 +1853,6 @@ func (a *PetApi) AddPetPhotosWithHTTPInfo(ctx context.Context, petId int64, opti
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -2047,12 +2043,16 @@ func (a *PetApi) AddPetTreatmentWithHTTPInfo(ctx context.Context, petId int64, p
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -2066,15 +2066,6 @@ func (a *PetApi) AddPetTreatmentWithHTTPInfo(ctx context.Context, petId int64, p
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -2112,6 +2103,9 @@ func (a *PetApi) addPetTreatmentParams(ctx context.Context, petId int64, petTrea
 		return nil, err
 	}
 	if err := requirePathParam("petId", petId); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.AddPetTreatment", err)
+	}
+	if err := requireBody("petTreatment", petTreatment); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.AddPetTreatment", err)
 	}
 
@@ -2381,12 +2375,16 @@ func (a *PetApi) AttachPetFilesWithHTTPInfo(ctx context.Context, petId int64, op
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -2400,15 +2398,6 @@ func (a *PetApi) AttachPetFilesWithHTTPInfo(ctx context.Context, petId int64, op
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -2599,12 +2588,16 @@ func (a *PetApi) AttachPetImageWithHTTPInfo(ctx context.Context, petId int64, op
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -2618,15 +2611,6 @@ func (a *PetApi) AttachPetImageWithHTTPInfo(ctx context.Context, petId int64, op
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -2829,12 +2813,16 @@ func (a *PetApi) CreateAdoptionWithHTTPInfo(ctx context.Context, adoption Adopti
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -2848,15 +2836,6 @@ func (a *PetApi) CreateAdoptionWithHTTPInfo(ctx context.Context, adoption Adopti
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -2892,6 +2871,9 @@ func (a *PetApi) createAdoptionParams(ctx context.Context, adoption Adoption, op
 	settings, err := newCallSettings(callOptions)
 	if err != nil {
 		return nil, err
+	}
+	if err := requireBody("adoption", adoption); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.CreateAdoption", err)
 	}
 
 	path := "/adoptions"
@@ -3324,12 +3306,16 @@ func (a *PetApi) FindPetsBornOnWithHTTPInfo(ctx context.Context, bornOn civil.Da
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -3343,15 +3329,6 @@ func (a *PetApi) FindPetsBornOnWithHTTPInfo(ctx context.Context, bornOn civil.Da
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -3544,12 +3521,16 @@ func (a *PetApi) FindPetsByStatusWithHTTPInfo(ctx context.Context, options *opts
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -3563,15 +3544,6 @@ func (a *PetApi) FindPetsByStatusWithHTTPInfo(ctx context.Context, options *opts
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -3795,12 +3767,16 @@ func (a *PetApi) GetExternalPetInfoWithHTTPInfo(ctx context.Context, petId int64
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -3814,15 +3790,6 @@ func (a *PetApi) GetExternalPetInfoWithHTTPInfo(ctx context.Context, petId int64
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -4005,12 +3972,16 @@ func (a *PetApi) GetMultiServerPetInfoWithHTTPInfo(ctx context.Context, petId in
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -4024,15 +3995,6 @@ func (a *PetApi) GetMultiServerPetInfoWithHTTPInfo(ctx context.Context, petId in
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -4358,12 +4320,16 @@ func (a *PetApi) GetPetAvatarThumbnailWithHTTPInfo(ctx context.Context, petId in
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -4377,15 +4343,6 @@ func (a *PetApi) GetPetAvatarThumbnailWithHTTPInfo(ctx context.Context, petId in
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -4584,12 +4541,16 @@ func (a *PetApi) GetPetByIdWithHTTPInfo(ctx context.Context, petId int64, server
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -4603,15 +4564,6 @@ func (a *PetApi) GetPetByIdWithHTTPInfo(ctx context.Context, petId int64, server
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -4804,12 +4756,16 @@ func (a *PetApi) GetPetByNameWithHTTPInfo(ctx context.Context, name string, opti
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -4823,15 +4779,6 @@ func (a *PetApi) GetPetByNameWithHTTPInfo(ctx context.Context, name string, opti
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -5034,12 +4981,16 @@ func (a *PetApi) GetPetByNoteWithHTTPInfo(ctx context.Context, options *opts.Get
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -5053,15 +5004,6 @@ func (a *PetApi) GetPetByNoteWithHTTPInfo(ctx context.Context, options *opts.Get
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -5266,12 +5208,16 @@ func (a *PetApi) GetPetPassportWithHTTPInfo(ctx context.Context, petId int64, ca
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -5285,15 +5231,6 @@ func (a *PetApi) GetPetPassportWithHTTPInfo(ctx context.Context, petId int64, ca
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -5939,12 +5876,16 @@ func (a *PetApi) GetPetSummaryWithHTTPInfo(ctx context.Context, petId int64, asO
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -5958,15 +5899,6 @@ func (a *PetApi) GetPetSummaryWithHTTPInfo(ctx context.Context, petId int64, asO
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -6198,12 +6130,16 @@ func (a *PetApi) GetPetTagWithHTTPInfo(ctx context.Context, petId int64, tagName
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -6217,15 +6153,6 @@ func (a *PetApi) GetPetTagWithHTTPInfo(ctx context.Context, petId int64, tagName
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -6511,12 +6438,16 @@ func (a *PetApi) GetStagingPetInfoWithHTTPInfo(ctx context.Context, petId int64,
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -6530,15 +6461,6 @@ func (a *PetApi) GetStagingPetInfoWithHTTPInfo(ctx context.Context, petId int64,
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -6721,12 +6643,16 @@ func (a *PetApi) ListPetArchiveWithHTTPInfo(ctx context.Context, options *opts.L
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -6740,15 +6666,6 @@ func (a *PetApi) ListPetArchiveWithHTTPInfo(ctx context.Context, options *opts.L
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -6920,12 +6837,16 @@ func (a *PetApi) ListPetCatalogWithHTTPInfo(ctx context.Context, options *opts.L
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -6939,15 +6860,6 @@ func (a *PetApi) ListPetCatalogWithHTTPInfo(ctx context.Context, options *opts.L
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -7173,12 +7085,16 @@ func (a *PetApi) ListPetEventsWithHTTPInfo(ctx context.Context, options *opts.Li
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -7192,15 +7108,6 @@ func (a *PetApi) ListPetEventsWithHTTPInfo(ctx context.Context, options *opts.Li
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -7416,12 +7323,16 @@ func (a *PetApi) fetchListPetFeedPage(ctx context.Context, options *opts.ListPet
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -7435,15 +7346,6 @@ func (a *PetApi) fetchListPetFeedPage(ctx context.Context, options *opts.ListPet
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -7640,12 +7542,16 @@ func (a *PetApi) ListPetMatchesWithHTTPInfo(ctx context.Context, options *opts.L
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -7659,15 +7565,6 @@ func (a *PetApi) ListPetMatchesWithHTTPInfo(ctx context.Context, options *opts.L
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -7846,12 +7743,16 @@ func (a *PetApi) fetchListPetNextUrlPage(ctx context.Context, options *opts.List
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -7865,15 +7766,6 @@ func (a *PetApi) fetchListPetNextUrlPage(ctx context.Context, options *opts.List
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -8080,12 +7972,16 @@ func (a *PetApi) ListPetNotesWithHTTPInfo(ctx context.Context, options *opts.Lis
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -8099,15 +7995,6 @@ func (a *PetApi) ListPetNotesWithHTTPInfo(ctx context.Context, options *opts.Lis
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -8318,12 +8205,16 @@ func (a *PetApi) ListPetOffsetsWithHTTPInfo(ctx context.Context, options *opts.L
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -8337,15 +8228,6 @@ func (a *PetApi) ListPetOffsetsWithHTTPInfo(ctx context.Context, options *opts.L
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -8560,12 +8442,16 @@ func (a *PetApi) ListPetPageNumbersWithHTTPInfo(ctx context.Context, options *op
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -8579,15 +8465,6 @@ func (a *PetApi) ListPetPageNumbersWithHTTPInfo(ctx context.Context, options *op
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -8803,12 +8680,16 @@ func (a *PetApi) ListPetsAfterWithHTTPInfo(ctx context.Context, options *opts.Li
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -8822,15 +8703,6 @@ func (a *PetApi) ListPetsAfterWithHTTPInfo(ctx context.Context, options *opts.Li
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -9048,6 +8920,9 @@ func (a *PetApi) postNoteParams(ctx context.Context, postNoteRequest PostNoteReq
 	if err != nil {
 		return nil, err
 	}
+	if err := requireBody("postNoteRequest", postNoteRequest); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.PostNote", err)
+	}
 
 	path := "/notes"
 
@@ -9149,6 +9024,9 @@ func (a *PetApi) postNoteXmlParams(ctx context.Context, postNoteRequest PostNote
 	settings, err := newCallSettings(callOptions)
 	if err != nil {
 		return nil, err
+	}
+	if err := requireBody("postNoteRequest", postNoteRequest); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.PostNoteXml", err)
 	}
 
 	path := "/notes"
@@ -9261,12 +9139,16 @@ func (a *PetApi) ReadPetAsMachineWithHTTPInfo(ctx context.Context, petId int64, 
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -9280,15 +9162,6 @@ func (a *PetApi) ReadPetAsMachineWithHTTPInfo(ctx context.Context, petId int64, 
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -9470,6 +9343,9 @@ func (a *PetApi) recordPetCatalogEntryParams(ctx context.Context, petId int64, p
 		return nil, err
 	}
 	if err := requirePathParam("petId", petId); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.RecordPetCatalogEntry", err)
+	}
+	if err := requireBody("petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields", petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.RecordPetCatalogEntry", err)
 	}
 
@@ -9893,12 +9769,16 @@ func (a *PetApi) SearchPetsByOwnerWithHTTPInfo(ctx context.Context, options *opt
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "GET", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -9912,15 +9792,6 @@ func (a *PetApi) SearchPetsByOwnerWithHTTPInfo(ctx context.Context, options *opt
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "GET", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "GET", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -10182,6 +10053,9 @@ func (a *PetApi) setPetAvatarParams(ctx context.Context, petId int64, setPetAvat
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatar", err)
 	}
+	if err := requireBody("setPetAvatarRequest", setPetAvatarRequest); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatar", err)
+	}
 
 	path := "/pet/{petId}/avatar"
 	/* Path params route through serializeStyled so OAS path styles
@@ -10308,6 +10182,9 @@ func (a *PetApi) setPetAvatarJpegParams(ctx context.Context, petId int64, body *
 		return nil, err
 	}
 	if err := requirePathParam("petId", petId); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatarJpeg", err)
+	}
+	if err := requireBody("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatarJpeg", err)
 	}
 
@@ -10437,6 +10314,9 @@ func (a *PetApi) setPetAvatarPngParams(ctx context.Context, petId int64, body *B
 		return nil, err
 	}
 	if err := requirePathParam("petId", petId); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatarPng", err)
+	}
+	if err := requireBody("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatarPng", err)
 	}
 
@@ -10693,12 +10573,16 @@ func (a *PetApi) SetPetPreferencesWithHTTPInfo(ctx context.Context, petId int64,
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -10712,15 +10596,6 @@ func (a *PetApi) SetPetPreferencesWithHTTPInfo(ctx context.Context, petId int64,
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -10963,12 +10838,16 @@ func (a *PetApi) UpdatePetWithHTTPInfo(ctx context.Context, petId int64, pet Pet
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "PUT", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -10982,15 +10861,6 @@ func (a *PetApi) UpdatePetWithHTTPInfo(ctx context.Context, petId int64, pet Pet
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "PUT", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "PUT", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -11028,6 +10898,9 @@ func (a *PetApi) updatePetParams(ctx context.Context, petId int64, pet Pet, call
 		return nil, err
 	}
 	if err := requirePathParam("petId", petId); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.UpdatePet", err)
+	}
+	if err := requireBody("pet", pet); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UpdatePet", err)
 	}
 
@@ -11176,6 +11049,9 @@ func (a *PetApi) updatePetProfileParams(ctx context.Context, petId int64, petPro
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UpdatePetProfile", err)
 	}
+	if err := requireBody("petProfileUpdate", petProfileUpdate); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.UpdatePetProfile", err)
+	}
 
 	path := "/pet/{petId}/profile"
 	/* Path params route through serializeStyled so OAS path styles
@@ -11298,12 +11174,16 @@ func (a *PetApi) UploadPetCertificateWithHTTPInfo(ctx context.Context, petId int
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -11317,15 +11197,6 @@ func (a *PetApi) UploadPetCertificateWithHTTPInfo(ctx context.Context, petId int
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -11521,12 +11392,16 @@ func (a *PetApi) UploadPetDocumentWithHTTPInfo(ctx context.Context, petId int64,
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -11540,15 +11415,6 @@ func (a *PetApi) UploadPetDocumentWithHTTPInfo(ctx context.Context, petId int64,
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -11761,12 +11627,16 @@ func (a *PetApi) UploadPetDocumentOctetWithHTTPInfo(ctx context.Context, petId i
 	if response.Body != "" {
 		respContentType := response.Headers.Get("content-type")
 		isJSON := respContentType == "" || newHeaderSelector().isJSONMIME(respContentType)
-		if isJSON {
-			if bytesPtr, isBytes := any(&data).(*[]byte); isBytes && looksLikeJSONDocument(response.Body) {
-				/* A binary operation answered with a JSON document (content
-				 * negotiation): the caller gets its raw bytes. */
-				*bytesPtr = []byte(response.Body)
-			} else if isJSONNull([]byte(response.Body)) {
+		if bytesPtr, isBytes := any(&data).(*[]byte); isBytes {
+			/* A byte result: a JSON string is base64, and every other body is handed
+			 * over as the bytes that arrived. */
+			decoded, decErr := decodeByteResult(response.Body, respContentType)
+			if decErr != nil {
+				return nil, attachResponseContext(decErr, response, "POST", params.path)
+			}
+			*bytesPtr = decoded
+		} else if isJSON {
+			if isJSONNull([]byte(response.Body)) {
 				/* A bare JSON null is an absent body, not a value to decode: decoding
 				 * it would fabricate a default-valued model (or trip the model's
 				 * required-field check). Leave dataPtr nil so the convenience method
@@ -11780,15 +11650,6 @@ func (a *PetApi) UploadPetDocumentOctetWithHTTPInfo(ctx context.Context, petId i
 			} else if err := deserialize([]byte(response.Body), &data); err != nil {
 				return nil, attachResponseContext(err, response, "POST", params.path)
 			}
-		} else if bytesPtr, ok := any(&data).(*[]byte); ok {
-			/* Binary return type: the transport base64-encoded the body so it
-			 * could be carried in ApiHttpResponse.Body (a string); decode it back
-			 * to the original raw bytes for the caller. */
-			decoded, decErr := decodeBinaryResponse(response.Body)
-			if decErr != nil {
-				return nil, attachResponseContext(decErr, response, "POST", params.path)
-			}
-			*bytesPtr = decoded
 		} else if strPtr, ok := any(&data).(*string); ok && newHeaderSelector().isTextMIME(respContentType) {
 			/* A string return type with a text-class Content-Type (for example
 			 * text/plain): the transport kept the text as-is, so hand it back
@@ -11826,6 +11687,9 @@ func (a *PetApi) uploadPetDocumentOctetParams(ctx context.Context, petId int64, 
 		return nil, err
 	}
 	if err := requirePathParam("petId", petId); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.UploadPetDocumentOctet", err)
+	}
+	if err := requireBody("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UploadPetDocumentOctet", err)
 	}
 
@@ -11986,6 +11850,9 @@ func (a *PetApi) uploadPetScanParams(ctx context.Context, petId int64, body *Bod
 		return nil, err
 	}
 	if err := requirePathParam("petId", petId); err != nil {
+		return nil, fmt.Errorf("%w when calling PetApi.UploadPetScan", err)
+	}
+	if err := requireBody("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UploadPetScan", err)
 	}
 

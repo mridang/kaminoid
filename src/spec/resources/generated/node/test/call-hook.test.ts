@@ -37,7 +37,6 @@ const outcome: CallOutcome = {
 };
 
 describe("chain", () => {
-  // bhv: hooks020
   test("chained hooks start in order finish their observers in reverse and skip a no op hook", () => {
     const order: string[] = [];
     const named = (name: string): CallHook => ({
@@ -65,7 +64,6 @@ describe("chain", () => {
     ]);
   });
 
-  // bhv: hooks025
   test("a later hook that refuses the call finishes the observers already started and the caller gets its error", () => {
     const order: string[] = [];
     const told: CallOutcome[] = [];
@@ -100,7 +98,6 @@ describe("chain", () => {
     expect(told[0]!.duration.total("milliseconds")).toBe(0);
   });
 
-  // bhv: hooks024
   test("a hook sees the headers as edited by the hooks before it", () => {
     const first: CallHook = {
       start: (_info, headers) => void (headers["X-Step"] = "one"),
@@ -115,7 +112,6 @@ describe("chain", () => {
     expect(seen).toBe("one");
   });
 
-  // bhv: merged069
   test("a failing observer does not stop the other observers from finishing", () => {
     const finished: string[] = [];
     const failing: CallHook = {
@@ -141,7 +137,6 @@ describe("chain", () => {
     expect(typeof hook.start).toBe("function");
   });
 
-  // bhv: merged029
   test("a chain of no hooks does nothing", () => {
     const headers: Record<string, string> = { Accept: "application/json" };
     const observer = chain().start(info, headers);
@@ -200,7 +195,6 @@ describe("createLoggingCallHook", () => {
     return records;
   };
 
-  // bhv: logging001
   test("the logging hook writes one debug record with the agreed fields", () => {
     expect(
       logged().map(([level, fields]) => [level, Object.keys(fields).join(",")]),
@@ -212,12 +206,10 @@ describe("createLoggingCallHook", () => {
     ]);
   });
 
-  // bhv: logging002
   test("no record of the logging hook holds a query string a header value or a credential", () => {
     expect(JSON.stringify(logged())).not.toContain("hidden-value");
   });
 
-  // bhv: logging003
   test("the logging hook writes one warning record for a retry", () => {
     const { logger, records } = recordingLogger();
 

@@ -22,7 +22,6 @@ import (
 	"testing"
 )
 
-// bhv: misc170
 func TestTlsFailure_EveryTLSAndCertificateFailureIsRecognisedEvenWhenWrapped(t *testing.T) {
 	t.Parallel()
 	failures := map[string]error{
@@ -40,7 +39,6 @@ func TestTlsFailure_EveryTLSAndCertificateFailureIsRecognisedEvenWhenWrapped(t *
 	}
 }
 
-// bhv: misc170
 func TestTlsFailure_OtherFailuresAreNotTlsOrCertificateFailures(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{io.EOF, errors.New("connection refused"), fmt.Errorf("send: %w", io.ErrUnexpectedEOF)} {

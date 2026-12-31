@@ -99,3 +99,5 @@ public struct Category: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.type), forKey: .type)
   }
 }
+
+extension Category: JSONObjectModel {}

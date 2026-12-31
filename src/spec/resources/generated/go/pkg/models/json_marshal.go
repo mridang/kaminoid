@@ -339,6 +339,18 @@ func withoutDeclaredKeys[V any](extras map[string]V, declared ...string) map[str
 	return result
 }
 
+// notAnObjectError refuses a JSON value that is not an object where a model is
+// expected (D402). It names the type of the value and never shows the value,
+// because a payload can hold personal data.
+type notAnObjectError struct {
+	model string
+	kind  string
+}
+
+func (e notAnObjectError) Error() string {
+	return "Expected a JSON object for " + e.model + ", got " + e.kind
+}
+
 // readObject reads data as one JSON object with encoding/json and returns its
 // members by key. Keys match the declared wire names exactly: a key that
 // differs only in letter case is a different key, and a key that appears twice
@@ -347,7 +359,7 @@ func withoutDeclaredKeys[V any](extras map[string]V, declared ...string) map[str
 // refused, naming the model.
 func readObject(data []byte, model string) (map[string]json.RawMessage, error) {
 	if kind := jsonKindName(data); kind != "" {
-		return nil, fmt.Errorf("cannot unmarshal a JSON %s into %s: expected an object", kind, model)
+		return nil, notAnObjectError{model: model, kind: kind}
 	}
 	var members map[string]json.RawMessage
 	if err := json.Unmarshal(data, &members); err != nil {
@@ -601,6 +613,42 @@ func checkUuid(key string, value []byte) error {
 	}
 	if !canonicalUuid.MatchString(text) {
 		return fmt.Errorf("field %q is not a canonical UUID: %q", key, text)
+	}
+	return nil
+}
+
+// partialTime matches a time of day: HH:MM:SS in range, with an optional fraction.
+var partialTime = regexp.MustCompile(`^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?$`)
+
+// checkTimeOfDay rejects a format:time value under key that is not HH:MM:SS with
+// an optional fraction (D81). Every string of a list or map of times is checked
+// the same way; a null or a value of another JSON type is left to the decode.
+func checkTimeOfDay(key string, value []byte) error {
+	var decoded any
+	if json.Unmarshal(value, &decoded) != nil {
+		return nil
+	}
+	return checkTimeOfDayValue(key, decoded)
+}
+
+func checkTimeOfDayValue(key string, value any) error {
+	switch v := value.(type) {
+	case string:
+		if !partialTime.MatchString(v) {
+			return fmt.Errorf("field %q is not a time of day (HH:MM:SS[.fff]): %q", key, v)
+		}
+	case []any:
+		for i, item := range v {
+			if err := checkTimeOfDayValue(key, item); err != nil {
+				return decodepath.AtIndex(err, i)
+			}
+		}
+	case map[string]any:
+		for _, name := range decodepath.SortedNames(v) {
+			if err := checkTimeOfDayValue(key, v[name]); err != nil {
+				return decodepath.AtName(err, name)
+			}
+		}
 	}
 	return nil
 }

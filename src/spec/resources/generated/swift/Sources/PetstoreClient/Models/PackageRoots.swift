@@ -108,3 +108,5 @@ public struct PackageRoots: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.uiControl), forKey: .uiControl)
   }
 }
+
+extension PackageRoots: JSONObjectModel {}

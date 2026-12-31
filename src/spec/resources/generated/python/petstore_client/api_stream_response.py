@@ -73,6 +73,9 @@ class ApiStreamResponse:
                     break
                 chunks.append(chunk)
                 total += len(chunk)
+        except RuntimeError:
+            # The call was cancelled or the client was closed, which is not a failure of the body.
+            raise
         except Exception:
             # What arrived before the failure is still worth showing.
             pass
@@ -93,6 +96,9 @@ class ApiStreamResponse:
                     break
                 chunks.append(chunk)
                 total += len(chunk)
+        except RuntimeError:
+            # The call was cancelled or the client was closed, which is not a failure of the body.
+            raise
         except Exception:
             # What arrived before the failure is still worth showing.
             pass

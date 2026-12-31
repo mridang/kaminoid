@@ -961,7 +961,13 @@ fn validate_ca_pem(pem: &[u8]) -> Result<(), String> {
         rest = &after[end + PEM_CERTIFICATE_END.len()..];
     }
     if blocks == 0 {
-        return Err("no PEM blocks found".to_string());
+        /* A file with a PEM marker but no certificate block says so, with the
+         * SDK's own reason, before the platform parser is asked. */
+        return Err(if text.contains("-----BEGIN ") {
+            "no X.509 certificate found in a PEM block".to_string()
+        } else {
+            "no PEM blocks found".to_string()
+        });
     }
     Ok(())
 }

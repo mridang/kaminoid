@@ -20,7 +20,6 @@ import Testing
 @Suite final class ApiKeyAuthenticatorTests {
 
   /* Two authenticators built from the same credentials are separate instances, and neither is the other. */
-  // bhv: merged340
   @Test("two authenticators with equal credentials are never equal")
   func testTwoAuthenticatorsWithEqualCredentialsAreNeverEqual() throws {
     let first = try ApiKeyAuthenticator(
@@ -32,7 +31,6 @@ import Testing
   }
 
   /* A key supplied through a provider function is obtained again for each request, whichever location it is sent in. */
-  // bhv: auth005
   @Test("a key from a provider function is obtained again for each request")
   func testAKeyFromAProviderFunctionIsObtainedAgainForEachRequest() async throws {
     final class Counter: @unchecked Sendable {
@@ -66,7 +64,21 @@ import Testing
     #expect(cookie.cookieParams() == ["SESSION": "key2"])
   }
 
-  // bhv: merged179
+  @Test("an api key header authenticator reads a non empty value from its own environment variable")
+  func testAnApiKeyHeaderAuthenticatorReadsANonEmptyValueFromItsOwnEnvironmentVariable()
+    async throws
+  {
+    let auth = try ApiKeyAuthenticator.fromEnvironment(
+      host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: nil, location: .header,
+      environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY": "env-key"])
+    #expect(await auth.authHeaders() == ["X-API-Key": "env-key"])
+    #expect(throws: ConfigurationException.self) {
+      _ = try ApiKeyAuthenticator.fromEnvironment(
+        host: "https://api.example.com", keyParamName: "X-API-Key", apiKey: nil, location: .header,
+        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY": ""])
+    }
+  }
+
   @Test("a resolved credential does not follow later changes to the environment")
   func testAResolvedCredentialDoesNotFollowLaterChangesToTheEnvironment() async throws {
     var env = ["SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY": "env-key"]
@@ -91,7 +103,6 @@ import Testing
     #expect(await auth.authHeaders() == ["X-Api-Key": "from-env"])
   }
 
-  // bhv: authapikey014
   @Test("a valid header api key is sent in the request headers")
   func testAValidHeaderApiKeyIsSentInTheRequestHeaders() async throws {
     let auth = try ApiKeyAuthenticator(
@@ -104,7 +115,6 @@ import Testing
     #expect(headers["X-API-Key"] == "abc123")
   }
 
-  // bhv: authapikey013
   @Test("a valid cookie API key is added to the request cookies")
   func testAValidCookieApiKeyIsAddedToTheRequestCookies() throws {
     let auth = try ApiKeyAuthenticator(
@@ -119,7 +129,6 @@ import Testing
   /* authenticator-secret-in-default-string-repr: the default string
    * representation must never expose the stored API key and must show the
    * `***` redaction marker. */
-  // bhv: authapikey010
   @Test("the string form of an API key authenticator masks the key")
   func testTheStringFormOfAnApiKeyAuthenticatorMasksTheKey() async throws {
     let auth = try ApiKeyAuthenticator(
@@ -137,7 +146,6 @@ import Testing
   /* dump(_:) and Mirror(reflecting:) walk the stored properties, private ones
    * included, so the redacted description is not enough: the reflection
    * must hide the secret too. */
-  // bhv: auth033
   @Test("printing dumping or debugging an authenticator never reveals its secret")
   func testPrintingDumpingOrDebuggingAnAuthenticatorNeverRevealsItsSecret() async throws {
     let auth = try ApiKeyAuthenticator(
@@ -159,7 +167,6 @@ import Testing
     ("abc\n", ApiKeyLocation.cookie),
     ("kéy", ApiKeyLocation.header),
   ])
-  // bhv: authapikey018
   func testRejectsACRInAHeaderAPIKeyValueAtConstruction(apiKey: String, location: ApiKeyLocation) {
     let error = #expect(throws: ConfigurationException.self) {
       _ = try ApiKeyAuthenticator(
@@ -211,7 +218,6 @@ import Testing
       "API key for header 'X-API-Key' must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)"
     ),
   ])
-  // bhv: auth012
   func testEachRejectedCredentialRaisesAMessageThatStatesWhyItWasRefused(
     apiKey: XMLSafeArgument, location: ApiKeyLocation, message: String
   ) {
@@ -225,7 +231,6 @@ import Testing
   /* The printable-ASCII rule is for header values only: a query or cookie
    * value may carry any other character. */
   @Test(arguments: [ApiKeyLocation.query, ApiKeyLocation.cookie])
-  // bhv: authapikey009
   func testTheQueryLocationAcceptsANonASCIIAPIKey(location: ApiKeyLocation) throws {
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com", keyParamName: "k", apiKey: "kéy", location: location)
@@ -235,7 +240,6 @@ import Testing
 
   /* Only ASCII whitespace counts as blank: a Unicode space is a valid key. */
   @Test(arguments: ["\u{A0}", "\u{2003}"])
-  // bhv: authapikey001
   func testAUnicodeSpaceIsNotBlankAndIsAValidQueryKey(key: String) throws {
     let auth = try ApiKeyAuthenticator(
       host: "https://api.example.com", keyParamName: "k", apiKey: key, location: .query)
@@ -243,7 +247,6 @@ import Testing
   }
 
   /* The key is emitted at its own location and nowhere else. */
-  // bhv: authapikey022
   @Test("an API key is sent only at its own location and not at the other two")
   func testAnAPIKeyIsSentOnlyAtItsOwnLocationAndNotAtTheOtherTwo() async throws {
     let cases: [(ApiKeyLocation, [String: String], [String: String], [String: String])] = [
@@ -261,7 +264,6 @@ import Testing
   }
 
   /* A cookie key accepts a non-ASCII value and emits it unchanged. */
-  // bhv: authapikey023
   @Test("a cookie key accepts a non ASCII value")
   func testACookieKeyAcceptsANonASCIIValue() throws {
     let auth = try ApiKeyAuthenticator(
@@ -282,7 +284,6 @@ import Testing
     ("ApiKeyQuery", "api_key", ApiKeyLocation.query),
     ("SessionCookie", "SESSION_ID", ApiKeyLocation.cookie),
   ])
-  // bhv: authapikey007
   func testGeneratedSchemeWrappersEmitTheirKeyAtTheirSpecLocation(
     scheme: String, name: String, location: ApiKeyLocation
   ) async throws {
@@ -311,7 +312,6 @@ import Testing
     ("ApiKeyQuery", "api_key"),
     ("SessionCookie", "SESSION_ID"),
   ])
-  // bhv: authapikey019
   func testWrappersRejectAnEmptyKeyAtConstruction(scheme: String, name: String) {
     #expect(
       throws: ConfigurationException.invalidArgument(
@@ -323,7 +323,6 @@ import Testing
 
   /* Every API-key wrapper refuses an empty key when it is built and never shows the key in its description. */
   @Test(arguments: ["ApiKeyHeader", "InternalApiKey", "ApiKeyQuery", "SessionCookie"])
-  // bhv: authapikey020
   func testEveryAPIKeyWrapperValidatesEagerlyAndRedactsTheKey(scheme: String) throws {
     #expect(throws: ConfigurationException.self) {
       _ = try Self.schemeWrapper(scheme, apiKey: "")
@@ -334,14 +333,12 @@ import Testing
 
   /* Every API-key wrapper keeps the key out of its debug output. */
   @Test(arguments: ["ApiKeyHeader", "InternalApiKey", "ApiKeyQuery", "SessionCookie"])
-  // bhv: authapikey025
   func testGeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput(scheme: String) throws {
     let auth = try Self.schemeWrapper(scheme, apiKey: "debug-key-value")
     #expect(!String(reflecting: auth).contains("debug-key-value"))
   }
 
   /* The first API-key scheme reads its key from the environment when none is passed, and a passed key wins. */
-  // bhv: authapikey021
   @Test("an API key is read from the environment when none is passed and a passed key wins")
   func
     testApiKeyHeaderAuthenticatorAnAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins()
@@ -385,7 +382,6 @@ import Testing
     }
   }
 
-  // bhv: authapikey002
   @Test("a CR or LF in a cookie API key is refused at construction")
   func testACROrLFInACookieAPIKeyIsRefusedAtConstruction() {
     #expect(
@@ -398,7 +394,6 @@ import Testing
     }
   }
 
-  // bhv: authapikey003
   @Test("a CR or LF in a query API key is refused at construction")
   func testACROrLFInAQueryAPIKeyIsRefusedAtConstruction() {
     #expect(
@@ -411,7 +406,6 @@ import Testing
     }
   }
 
-  // bhv: authapikey004
   @Test("an empty cookie API key is refused at construction")
   func testAnEmptyCookieAPIKeyIsRefusedAtConstruction() {
     #expect(
@@ -423,7 +417,6 @@ import Testing
     }
   }
 
-  // bhv: authapikey005
   @Test("an empty header API key is refused at construction")
   func testAnEmptyHeaderAPIKeyIsRefusedAtConstruction() {
     #expect(
@@ -435,7 +428,6 @@ import Testing
     }
   }
 
-  // bhv: authapikey006
   @Test("an empty query API key is refused at construction")
   func testAnEmptyQueryAPIKeyIsRefusedAtConstruction() {
     #expect(
@@ -447,7 +439,6 @@ import Testing
     }
   }
 
-  // bhv: authapikey008
   @Test("HEADER location rejects a non ASCII key")
   func testHEADERLocationRejectsANonASCIIKey() {
     #expect(
@@ -461,7 +452,6 @@ import Testing
     }
   }
 
-  // bhv: authapikey011
   @Test("rejects a key made only of ASCII whitespace such as a vertical tab")
   func testRejectsAKeyMadeOnlyOfASCIIWhitespaceSuchAsAVerticalTab() {
     #expect(
@@ -475,7 +465,6 @@ import Testing
   }
 
   /* An API key authenticator never shows its key in its default debug output. */
-  // bhv: authapikey026
   @Test("an API key authenticator does not leak its key in its default debug output")
   func testAnAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput() throws {
     let auth = try ApiKeyAuthenticator(
@@ -485,7 +474,6 @@ import Testing
     #expect(!String(describing: auth).contains("default-debug-value"))
   }
 
-  // bhv: authapikey012
   @Test("the redacted repr shows the non secret fields and masks the key")
   func testTheRedactedReprShowsTheNonSecretFieldsAndMasksTheKey() throws {
     let auth = try ApiKeyAuthenticator(
@@ -502,7 +490,6 @@ import Testing
     )
   }
 
-  // bhv: authapikey015
   @Test("a valid query API key is exposed in the query parameters and not in the headers")
   func testAValidQueryApiKeyIsExposedInTheQueryParametersAndNotInTheHeaders() throws {
     let auth = try ApiKeyAuthenticator(
@@ -510,7 +497,6 @@ import Testing
     #expect(auth.queryParams() == ["api_key": "abc123"])
   }
 
-  // bhv: authapikey017
   @Test("an API key made only of whitespace is refused at construction")
   func testAnAPIKeyMadeOnlyOfWhitespaceIsRefusedAtConstruction() {
     #expect(
@@ -524,7 +510,6 @@ import Testing
   }
 
   /* An API key sent in a header appears under the header name the spec declares. */
-  // bhv: auth006
   @Test("an API key in a header is sent under the header name the spec declares")
   func testAnAPIKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares() async throws {
     let auth = try ApiKeyAuthenticator(
@@ -537,7 +522,6 @@ import Testing
   // MARK: - Behaviour catalogue: API key placement and redaction
 
   /* A secret passed to an authenticator never appears in its description or dump. */
-  // bhv: auth018
   @Test("a secret passed to an authenticator never appears in a stack trace error message or dump")
   func testASecretPassedToAnAuthenticatorNeverAppearsInAStackTraceErrorMessageOrDump() throws {
     let auth = try ApiKeyAuthenticator(
@@ -548,7 +532,6 @@ import Testing
   }
 
   /* A header key is sent under its fixed name with its value unchanged. */
-  // bhv: auth031
   @Test("an API key sender puts its key in the fixed header name and value exactly on the wire")
   func testAnAPIKeySenderPutsItsKeyInTheFixedHeaderNameAndValueExactlyOnTheWire() async throws {
     let auth = try ApiKeyAuthenticator(
@@ -560,7 +543,6 @@ import Testing
   }
 
   /* An API key configured for the header location is never sent as a query or cookie value. */
-  // bhv: misc057
   @Test("an API key configured for one location is never sent at another location")
   func testAnAPIKeyConfiguredForOneLocationIsNeverSentAtAnotherLocation() async throws {
     let auth = try ApiKeyAuthenticator(
@@ -572,7 +554,6 @@ import Testing
   }
 
   /* A session cookie is sent as SESSION_ID with its value unchanged, and nowhere else. */
-  // bhv: auth032
   @Test("the session cookie authenticator sends the SESSION ID cookie with exact name and value")
   func testTheSessionCookieAuthenticatorSendsTheSESSIONIDCookieWithExactNameAndValue() async throws
   {
@@ -585,7 +566,6 @@ import Testing
 
   /* A blank key is refused at construction at every location, with an error. */
   @Test(arguments: [ApiKeyLocation.header, ApiKeyLocation.query, ApiKeyLocation.cookie])
-  // bhv: auth034
   func testAnAPIKeyAuthenticatorRejectsAnEmptyOrBlankKeyAtConstruction(location: ApiKeyLocation) {
     #expect(throws: ConfigurationException.self) {
       _ = try ApiKeyAuthenticator(
@@ -600,7 +580,6 @@ import Testing
     (XMLSafeArgument("CR in value", "a\rb"), ApiKeyLocation.query),
     (XMLSafeArgument("non-ASCII value", "k\u{E9}y"), ApiKeyLocation.header),
   ])
-  // bhv: auth035
   func testAHeaderValueWithAControlOrNonASCIICharacterIsRejectedWithAnError(
     apiKey: XMLSafeArgument, location: ApiKeyLocation
   ) {
@@ -612,7 +591,6 @@ import Testing
   }
 
   /* A credential is sent using the security scheme the operation declares, such as an API key header rather than bearer. */
-  // bhv: misc221
   @Test(
     "a credential is sent with the security scheme the operation declares such as an API key header"
   )
@@ -630,7 +608,6 @@ import Testing
     #expect(headers["Authorization"] == nil)
   }
 
-  // bhv: authsecret001
   @Test("a credential given as a secret is sent as its plain value and never printed")
   func testASecretKeyIsSentAsItsValueAndNeverPrinted() async throws {
     let auth = try ApiKeyAuthenticator(

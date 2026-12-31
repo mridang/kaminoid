@@ -18,7 +18,6 @@ import Testing
 
 @Suite final class TransportOptionsTests {
 
-  // bhv: retries069
   @Test(
     "an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built"
   )
@@ -43,7 +42,6 @@ import Testing
     }
   }
 
-  // bhv: retries962
   @Test("an attempt header is off by default and a name that is not a valid header name is refused")
   func testAnAttemptHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefused() throws {
     let off = try TransportOptionsBuilder().build()
@@ -69,7 +67,6 @@ import Testing
     }
   }
 
-  // bhv: misc135
   @Test("a cancellation handle given to the builder is stored on the built configuration")
   func testACancellationHandleGivenToTheBuilderIsStoredOnTheBuiltConfiguration() throws {
     let token = CancellationToken()
@@ -78,28 +75,24 @@ import Testing
       try TransportOptionsBuilder().cancellationToken(token).build().cancellationToken === token)
   }
 
-  // bhv: options043
   @Test("the verifySsl option defaults to true")
   func testTheVerifysslOptionDefaultsToTrue() throws {
     let opts = try TransportOptionsBuilder().build()
     #expect(opts.verifySsl)
   }
 
-  // bhv: options038
   @Test("the timeout defaults to 60 seconds")
   func testTheTimeoutDefaultsTo60Seconds() throws {
     let opts = try TransportOptionsBuilder().build()
     #expect(opts.timeout == 60000)
   }
 
-  // bhv: options020
   @Test("the followRedirects option defaults to true")
   func testTheFollowredirectsOptionDefaultsToTrue() throws {
     let opts = try TransportOptionsBuilder().build()
     #expect(opts.followRedirects)
   }
 
-  // bhv: options041
   @Test("user Agent defaults to non empty string")
   func testUserAgentDefaultsToNonEmptyString() throws {
     let opts = try TransportOptionsBuilder().build()
@@ -107,14 +100,12 @@ import Testing
   }
 
   /* D22: the default is '<registry name>/<version> (<language>)'. */
-  // bhv: options042
   @Test("user Agent defaults to the published artifact name version and language")
   func testUserAgentDefaultsToThePublishedArtifactNameVersionAndLanguage() throws {
     let opts = try TransportOptionsBuilder().build()
     #expect(opts.userAgent == "PetstoreClient/2.4.1 (swift)")
   }
 
-  // bhv: options940
   @Test("the version constant is the version the default user agent names")
   func testTheVersionConstantIsTheVersionTheDefaultUserAgentNames() throws {
     #expect(Client.version == "2.4.1")
@@ -122,34 +113,29 @@ import Testing
     #expect(opts.userAgent == "PetstoreClient/\(Client.version) (swift)")
   }
 
-  // bhv: options019
   @Test("default Headers defaults to empty map")
   func testDefaultHeadersDefaultsToEmptyMap() throws {
     let opts = try TransportOptionsBuilder().build()
     #expect(opts.defaultHeaders.isEmpty)
   }
 
-  // bhv: options022
   @Test("inject request ID defaults to false")
   func testInjectRequestIdDefaultsToFalse() throws {
     let opts = try TransportOptionsBuilder().build()
     #expect(!(opts.injectRequestID))
   }
 
-  // bhv: options026
   @Test("the retry limit defaults to two retries")
   func testTheRetryLimitDefaultsToTwoRetries() throws {
     #expect(try TransportOptionsBuilder().build().maxRetries == 2)
   }
 
-  // bhv: options027
   @Test("max Retries is set by the builder and by the constructor 0 disabling retries")
   func testMaxRetriesIsSetByTheBuilderAndByTheConstructor0DisablingRetries() throws {
     #expect(try TransportOptionsBuilder().maxRetries(5).build().maxRetries == 5)
     #expect(try TransportOptionsBuilder().maxRetries(0).build().maxRetries == 0)
   }
 
-  // bhv: options007
   @Test("a negative max Retries is rejected")
   func testANegativeMaxRetriesIsRejected() throws {
     #expect(
@@ -160,7 +146,6 @@ import Testing
     }
   }
 
-  // bhv: options045
   @Test("a negative max Redirects is rejected at configuration")
   func testANegativeMaxRedirectsIsRejectedAtConfiguration() throws {
     #expect(
@@ -171,7 +156,6 @@ import Testing
     }
   }
 
-  // bhv: options051
   @Test("a proxy URL with a scheme other than http or https is rejected")
   func testAProxyURLWithASchemeOtherThanHttpOrHttpsIsRejected() throws {
     let error = #expect(throws: ConfigurationException.self) {
@@ -181,7 +165,6 @@ import Testing
   }
 
   /* Transport options are only built through the builder, which rejects a proxy that is not http or https. */
-  // bhv: options046
   @Test("constructing transport options directly with a non http proxy scheme is rejected")
   func testConstructingTransportOptionsDirectlyWithANonHttpProxySchemeIsRejected() {
     #expect(throws: ConfigurationException.self) {
@@ -189,7 +172,6 @@ import Testing
     }
   }
 
-  // bhv: options058
   @Test(
     "an injected HTTP client is none unless supplied and a supplied one is kept as the same instance"
   )
@@ -206,7 +188,6 @@ import Testing
   }
 
   /* A supplied session is refused with the SDK's own TLS settings. */
-  // bhv: lifecycle024
   @Test("a supplied HTTP client conflicts with sdk proxy and tls settings")
   func testASuppliedHTTPClientConflictsWithSdkProxyAndTlsSettings() throws {
     let builder = TransportOptionsBuilder().session(URLSession(configuration: .ephemeral))
@@ -222,7 +203,6 @@ import Testing
   }
 
   /* Each setting the session owns is refused with one text; a redirect setting is not a conflict. */
-  // bhv: lifecycle041
   @Test("supplying your own HTTP client with SDK proxy or TLS settings is a conflict")
   func testSupplyingYourOwnHTTPClientWithSDKProxyOrTLSSettingsIsAConflict() throws {
     let session = URLSession(configuration: .ephemeral)
@@ -247,7 +227,6 @@ import Testing
   /* A supplied session cannot be combined with the SDK's own proxy or TLS
      settings: build() fails fast. */
 
-  // bhv: config010
   @Test("the builder carries every field that is set onto the built object")
   func testTheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject() throws {
     let opts = try TransportOptionsBuilder()
@@ -274,7 +253,6 @@ import Testing
     #expect(opts.injectRequestID)
   }
 
-  // bhv: options021
   @Test("the followRedirects option defaults to true with a null maxRedirects")
   func testTheFollowredirectsOptionDefaultsToTrueWithANullMaxredirects() throws {
     let opts = try TransportOptionsBuilder()
@@ -285,7 +263,6 @@ import Testing
     #expect(opts.maxRedirects == nil)
   }
 
-  // bhv: options024
   @Test("an invalid proxy URL is refused")
   func testAnInvalidProxyURLIsRefused() throws {
     #expect(throws: ConfigurationException.invalidProxy("Invalid proxy URL: not a valid url")) {
@@ -295,7 +272,6 @@ import Testing
 
   /* The proxy URL is validated when the options are built, not when the
    * setter runs, so the setter never throws. */
-  // bhv: options013
   @Test("an invalid proxy URL is rejected at build not in the setter")
   func testAnInvalidProxyURLIsRejectedAtBuildNotInTheSetter() {
     let builder = TransportOptionsBuilder().proxy("ftp://proxy.example.com:21")
@@ -319,7 +295,6 @@ import Testing
     ("http://", "Invalid proxy URL (missing host): http://"),
     ("http:///only-a-path", "Invalid proxy URL (missing host): http:///only-a-path"),
   ])
-  // bhv: options011
   func testAProxyURLWithNoHostIsRejected(url: String, message: String) throws {
     #expect(throws: ConfigurationException.invalidProxy(message)) {
       try TransportOptionsBuilder().proxy(url).build()
@@ -328,7 +303,6 @@ import Testing
 
   /* A proxy without a scheme is refused, whichever way the platform parses
    * it, and the message names the offending text. */
-  // bhv: options031
   @Test("a proxy URL is rejected with the canonical message")
   func testAProxyURLIsRejectedWithTheCanonicalMessage() throws {
     let error = #expect(throws: ConfigurationException.self) {
@@ -351,7 +325,6 @@ import Testing
       "Invalid proxy URL (must use http or https scheme): ftp://***@proxy.example.com:21"
     ),
   ])
-  // bhv: options008
   func testAProxyURLErrorNeverCarriesTheUserInfo(url: String, message: String) throws {
     let error = #expect(throws: ConfigurationException.self) {
       try TransportOptionsBuilder().proxy(url).build()
@@ -362,7 +335,6 @@ import Testing
   }
 
   /* A URL written into the message keeps its scheme, host, port and path, and drops its query string, userinfo and fragment. */
-  // bhv: errors077
   @Test("proxy error keeps only scheme host port and path")
   func testProxyErrorKeepsOnlySchemeHostPortAndPath() throws {
     let error = #expect(throws: ConfigurationException.self) {
@@ -380,7 +352,6 @@ import Testing
   /* D77: the timeout is nil or a positive number of milliseconds; zero and
    * negative values are refused when the options are built. */
   @Test(arguments: [0, -1, -5000])
-  // bhv: options033
   func testRejectsANonPositiveTimeoutWithTheCanonicalMessage(timeout: Int) throws {
     let error = #expect(throws: ConfigurationException.self) {
       try TransportOptionsBuilder().timeout(timeout).build()
@@ -392,7 +363,6 @@ import Testing
   }
 
   /* maxResponseBytes is off by default, keeps a positive value, and refuses zero and a negative value with the canonical message. */
-  // bhv: options069
   @Test("the maximum response size is off by default and refuses zero or a negative value")
   func testTheMaximumResponseSizeIsOffByDefaultAndRefusesZeroOrANegativeValue() throws {
     #expect(try TransportOptionsBuilder().build().maxResponseBytes == nil)
@@ -411,7 +381,6 @@ import Testing
   }
 
   /* A content decoder name that is not an HTTP token, or is identity, is refused with the canonical message. */
-  // bhv: transport802
   @Test("a decoder registered under a non token name or under identity is refused naming the name")
   func testADecoderRegisteredUnderANonTokenNameOrUnderIdentityIsRefusedNamingTheName() throws {
     for name in ["", "x reverse", "x,reverse", "identity", "Identity"] {
@@ -426,7 +395,6 @@ import Testing
     }
   }
 
-  // bhv: options014
   @Test("an upper case proxy scheme is accepted")
   func testAnUpperCaseProxySchemeIsAccepted() throws {
     let opts = try TransportOptionsBuilder().proxy("HTTP://proxy.example.com:8080").build()
@@ -436,7 +404,6 @@ import Testing
 
   /* An IPv6 literal host is accepted bracketed, and an unterminated one is
    * refused. */
-  // bhv: options009
   @Test("a proxy URL with an IPv6 literal host is accepted and kept verbatim")
   func testAProxyURLWithAnIPv6LiteralHostIsAcceptedAndKeptVerbatim() throws {
     let opts = try TransportOptionsBuilder().proxy("http://[::1]:3128").build()
@@ -445,7 +412,6 @@ import Testing
   }
 
   @Test(arguments: ["http://[::1:3128", "http://user@[::1:3128"])
-  // bhv: options010
   func testAProxyURLWithAnUnterminatedIPv6LiteralIsRejected(url: String) {
     #expect(throws: ConfigurationException.self) {
       _ = try TransportOptionsBuilder().proxy(url).build()
@@ -454,7 +420,6 @@ import Testing
 
   /* The README names the real setter, `TransportOptionsBuilder.proxy(_:)`,
      and not another language's accessor. */
-  // bhv: options044
   @Test("the README names the builder setter that rejects a SOCKS proxy")
   func testTheREADMENamesTheBuilderSetterThatRejectsASOCKSProxy() throws {
     let readme = try String(
@@ -468,7 +433,6 @@ import Testing
     #expect(!(readme.contains("`TransportOptions.proxy()`")))
   }
 
-  // bhv: options030
   @Test("null proxy url is accepted")
   func testNullProxyUrlIsAccepted() throws {
     let opts = try TransportOptionsBuilder()
@@ -478,7 +442,6 @@ import Testing
     #expect(opts.proxy == nil)
   }
 
-  // bhv: options015
   @Test("builder methods return same instance")
   func testBuilderMethodsReturnSameInstance() throws {
     let opts = try TransportOptionsBuilder()
@@ -491,7 +454,6 @@ import Testing
     #expect(opts.timeout == 10000)
   }
 
-  // bhv: options012
   @Test("accumulates headers from default Header calls")
   func testAccumulatesHeadersFromDefaultHeaderCalls() throws {
     let opts = try TransportOptionsBuilder()
@@ -504,7 +466,6 @@ import Testing
     #expect(opts.defaultHeaders["X-Second"] == "two")
   }
 
-  // bhv: options028
   @Test("merges headers from default Headers call")
   func testMergesHeadersFromDefaultHeadersCall() throws {
     let opts = try TransportOptionsBuilder()
@@ -521,7 +482,6 @@ import Testing
     #expect(opts.defaultHeaders["X-Third"] == "three")
   }
 
-  // bhv: options029
   @Test("modifying source map does not affect built options")
   func testModifyingSourceMapDoesNotAffectBuiltOptions() throws {
     let opts = try TransportOptionsBuilder()
@@ -536,7 +496,6 @@ import Testing
       "Modifying returned headers should not affect the transport options")
   }
 
-  // bhv: config006
   @Test("two objects built from one builder are separate instances")
   func testTwoObjectsBuiltFromOneBuilderAreSeparateInstances() throws {
     let builder = TransportOptionsBuilder()
@@ -550,7 +509,6 @@ import Testing
 
   // TimeoutConfigTests
 
-  // bhv: options040
   @Test("timeout field is named exactly timeout")
   func testTimeoutFieldIsNamedExactlyTimeout() throws {
     // Verify via the property that the field is named 'timeout'
@@ -569,7 +527,6 @@ import Testing
     #expect(client.callLimits.timeout == 2500)
   }
 
-  // bhv: options037
   @Test("timeout can be explicitly disabled")
   func testTimeoutCanBeExplicitlyDisabled() throws {
     // Passing nil explicitly disables the timeout (no end-to-end deadline).
@@ -579,7 +536,6 @@ import Testing
 
   // ProxyConfigTests
 
-  // bhv: options035
   @Test("setting proxy URL is preserved on read back")
   func testSettingProxyURLIsPreservedOnReadBack() throws {
     let opts = try TransportOptionsBuilder()
@@ -591,7 +547,6 @@ import Testing
 
   /* Inspecting the options hides the proxy password and a credential-bearing
    * default header; the rest of the text stays readable. */
-  // bhv: options023
   @Test("inspect masks the proxy password and sensitive default headers")
   func testInspectMasksTheProxyPasswordAndSensitiveDefaultHeaders() throws {
     let password = "pass" + "-" + "value"
@@ -608,7 +563,6 @@ import Testing
   }
 
   #if os(Linux)
-    // bhv: transport080
     @Test("a proxy setting the client cannot apply fails construction rather than being dropped")
     func testAProxySettingTheClientCannotApplyFailsConstructionRatherThanBeingDropped() throws {
       // On Linux, URLSession does not support proxy configuration.
@@ -625,7 +579,6 @@ import Testing
       }
     }
   #else
-    // bhv: options034
     @Test("setting proxy is supported on all platforms")
     func testSettingProxyIsSupportedOnAllPlatforms() throws {
       // Proxy configuration must not throw on Apple platforms.
@@ -638,7 +591,6 @@ import Testing
   // MARK: - Behaviour catalogue: transport option defaults and printable form
 
   /* The static builder entry point carries the values set on it and the direct build's defaults. */
-  // bhv: options060
   @Test(
     "the transport options builder entry point carries the values set on it and the same defaults")
   func testTheTransportOptionsBuilderEntryPointCarriesTheValuesSetOnItAndTheSameDefaults() throws {
@@ -651,7 +603,6 @@ import Testing
   }
 
   /* A user agent is kept as given, and setting it to none sends no User-Agent header. */
-  // bhv: options061
   @Test(
     "a user agent set on transport options is kept as given and none sends no User-Agent header")
   func testAUserAgentSetOnTransportOptionsIsKeptAsGivenAndNoneSendsNoUserAgentHeader() throws {
@@ -662,7 +613,6 @@ import Testing
   }
 
   /* The printable form shows the configured maximum number of retries. */
-  // bhv: options064
   @Test("the printable form of transport options shows the configured maximum number of retries")
   func testThePrintableFormOfTransportOptionsShowsTheConfiguredMaximumNumberOfRetries() throws {
     let opts = try TransportOptionsBuilder().maxRetries(5).build()
@@ -670,7 +620,6 @@ import Testing
   }
 
   /* The printable form shows a proxy URL with no credentials exactly as configured. */
-  // bhv: options066
   @Test(
     "the printable transport options show a proxy URL with no credentials exactly as configured")
   func testThePrintableTransportOptionsShowAProxyURLWithNoCredentialsExactlyAsConfigured() throws {
@@ -680,13 +629,18 @@ import Testing
 
   @Test("the printable form of transport options omits the cancellation handle")
   func testThePrintableFormOfTransportOptionsOmitsTheCancellationHandle() throws {
-    let options = try TransportOptionsBuilder().cancellationToken(CancellationToken()).build()
-    #expect(!options.description.contains("cancellationToken"))
-    #expect(!options.description.contains("CancellationToken"))
+    for builder in [
+      TransportOptionsBuilder().cancellationToken(CancellationToken()), TransportOptionsBuilder(),
+    ] {
+      let options = try builder.build()
+      for text in [options.description, String(reflecting: options)] {
+        #expect(!text.lowercased().contains("cancellation"))
+        #expect(text.lowercased().contains("timeout"))
+      }
+    }
   }
 
   /* A user name with no password is the credential, so the printable form masks it. */
-  // bhv: merged168
   @Test("a proxy user name that stands alone is masked in the printable transport options")
   func testAProxyUserNameThatStandsAloneIsMaskedInThePrintableTransportOptions() throws {
     let token = "tok" + "3n"
@@ -696,7 +650,6 @@ import Testing
   }
 
   /* A valid proxy URL is kept on directly built options, and no proxy leaves it unset. */
-  // bhv: options067
   @Test("transport options built with a valid proxy URL keep it and with no proxy it is unset")
   func testTransportOptionsBuiltWithAValidProxyURLKeepItAndWithNoProxyItIsUnset() throws {
     let proxied = try TransportOptionsBuilder().proxy("http://proxy.example.com:8080").build()
@@ -705,7 +658,6 @@ import Testing
   }
 
   /* A caller HTTP session cannot be combined with a transport setting the session cannot take; the build refuses it. */
-  // bhv: misc034
   @Test("supplying both a caller HTTP client and a caller transport is refused at construction")
   func testSupplyingBothACallerHTTPClientAndACallerTransportIsRefusedAtConstruction() {
     #expect(throws: ConfigurationException.self) {
@@ -717,7 +669,6 @@ import Testing
   }
 
   /* Disabled TLS verification with a caller session is refused at build, and the error names the setting. */
-  // bhv: misc042
   @Test("a custom HTTP connection with TLS verification disabled is refused when options are built")
   func testACustomHTTPConnectionWithTLSVerificationDisabledIsRefusedWhenOptionsAreBuilt() {
     let error = #expect(throws: ConfigurationException.self) {
@@ -734,7 +685,6 @@ import Testing
   }
 
   /* A zero timeout is refused when the options are built, with a configuration error rather than a request error. */
-  // bhv: misc134
   @Test("a zero timeout is refused when the configuration is built with an argument error")
   func testAZeroTimeoutIsRefusedWhenTheConfigurationIsBuiltWithAnArgumentError() {
     #expect(throws: ConfigurationException.self) {
@@ -744,7 +694,6 @@ import Testing
 }
 
 extension TransportOptionsTests {
-  // bhv: merged266
   @Test("the cancellation handle is unset when none is supplied")
   func testTheCancellationHandleIsUnsetWhenNoneIsSupplied() throws {
     let options = try TransportOptionsBuilder().build()

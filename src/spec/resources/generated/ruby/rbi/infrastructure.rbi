@@ -1341,6 +1341,22 @@ module Petstore::Client
     WAIT_SLICE_S = T.let(T.unsafe(nil), Float)
     SINK_KEY = T.let(T.unsafe(nil), Symbol)
 
+    class GzipMemberInflater
+      MAGIC = T.let(T.unsafe(nil), String)
+
+      sig { params(arg0: T::Boolean).void }
+      def initialize(arg0); end
+
+      sig { params(arg0: String).returns(String) }
+      def inflate(arg0); end
+
+      sig { returns(T::Boolean) }
+      def finished?; end
+
+      sig { void }
+      def close; end
+    end
+
     sig { returns(T.nilable(Integer)) }
     attr_reader :status
 
@@ -2480,6 +2496,8 @@ module Petstore::Client
     sig { params(arg0: T.untyped, arg1: String).returns(T.untyped) }
     def self.encode_oneof_body(arg0, arg1); end
 
+    SCALAR_TYPES = T.let(T.unsafe(nil), T::Array[String])
+
     sig { params(arg0: String, symbolize_names: T::Boolean, decimal: T::Boolean).returns(T.untyped) }
     def self.parse_json(arg0, symbolize_names: T.unsafe(nil), decimal: T.unsafe(nil)); end
 
@@ -2524,6 +2542,9 @@ module Petstore::Client
 
     sig { params(arg0: String).returns(T::Boolean) }
     def self.model_type?(arg0); end
+
+    sig { params(arg0: T.untyped).returns(String) }
+    def self.json_type_name(arg0); end
 
     sig { params(arg0: T.untyped, arg1: String).returns(T.untyped) }
     def self.convert_to_type(arg0, arg1); end

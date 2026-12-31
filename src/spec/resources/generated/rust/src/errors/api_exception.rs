@@ -1090,7 +1090,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: errors213 */
     fn an_error_with_no_words_from_the_server_takes_the_description_of_its_response() {
         let factories: &[(&str, ErrorFactory)] =
             &[("404", |status, headers, body, method, path| {

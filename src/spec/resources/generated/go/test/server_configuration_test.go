@@ -20,7 +20,6 @@ import (
 	apierrors "petstore/pkg/errors"
 )
 
-// bhv: servers010
 func TestServerConfiguration_SubstitutesVariablesWithTheirDefaultValues(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -41,7 +40,6 @@ func TestServerConfiguration_SubstitutesVariablesWithTheirDefaultValues(t *testi
 	}
 }
 
-// bhv: servers001
 func TestServerConfiguration_APartialOverrideKeepsTheOtherVariablesDefaults(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -62,7 +60,6 @@ func TestServerConfiguration_APartialOverrideKeepsTheOtherVariablesDefaults(t *t
 	}
 }
 
-// bhv: servers008
 func TestServerConfiguration_RejectsOverrideValueOutsideTheVariableEnum(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -83,7 +80,6 @@ func TestServerConfiguration_RejectsOverrideValueOutsideTheVariableEnum(t *testi
 	}
 }
 
-// bhv: servers014
 func TestServerConfiguration_VariableWithoutAnEnumAcceptsAnyOverride(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -105,7 +101,6 @@ func TestServerConfiguration_VariableWithoutAnEnumAcceptsAnyOverride(t *testing.
 
 // A template with no variables is returned as it is, whatever overrides are
 // passed.
-// bhv: servers011
 func TestServerConfiguration_TemplateWithoutVariablesIsReturnedUnchanged(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration("https://api.example.com/v1", "", nil)
@@ -123,7 +118,6 @@ func TestServerConfiguration_TemplateWithoutVariablesIsReturnedUnchanged(t *test
 
 // A default that is itself outside the enum is rejected even with no override,
 // so a mis-declared spec cannot resolve to a URL its own enum forbids.
-// bhv: servers004
 func TestServerConfiguration_DefaultValueOutsideTheEnumIsRejected(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -140,7 +134,6 @@ func TestServerConfiguration_DefaultValueOutsideTheEnumIsRejected(t *testing.T) 
 }
 
 // The rejection names the offending value, the variable and every allowed value.
-// bhv: servers501
 func TestServerConfiguration_AServerKeepsTheNameItWasBuiltWithAndAServerBuiltWithoutANameHasNone(t *testing.T) {
 	t.Parallel()
 	named := petstore.NewNamedServerConfiguration("primary", "https://api.example.com", "", nil)
@@ -162,7 +155,6 @@ func TestServerConfiguration_AServerWithoutADescriptionIsAllowed(t *testing.T) {
 	}
 }
 
-// bhv: servers502
 func TestServerConfiguration_LookingUpAServerByANameThatNoServerHasFailsListingTheKnownNames(t *testing.T) {
 	t.Parallel()
 	server, err := petstore.ServerByName("missing")
@@ -178,7 +170,6 @@ func TestServerConfiguration_LookingUpAServerByANameThatNoServerHasFailsListingT
 // The third global server carries hostile text in its description and variable:
 // quotes, an ampersand, a dollar sign, a hash-brace and a comment-closing
 // sequence all come back unchanged.
-// bhv: servers013
 func TestServerConfiguration_TheThirdGlobalServerKeepsItsHostileTextUnchanged(t *testing.T) {
 	t.Parallel()
 	server := petstore.AllServers[2]
@@ -208,7 +199,6 @@ func TestServerConfiguration_TheThirdGlobalServerKeepsItsHostileTextUnchanged(t 
 }
 
 // A variable that appears twice in the template is replaced at both places.
-// bhv: servers002
 func TestServerConfiguration_AVariableRepeatedInTheTemplateIsReplacedEverywhere(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -229,7 +219,6 @@ func TestServerConfiguration_AVariableRepeatedInTheTemplateIsReplacedEverywhere(
 }
 
 // An override that is one of the variable's enum values is accepted.
-// bhv: servers003
 func TestServerConfiguration_AcceptsAnOverrideValueThatIsInTheVariableEnum(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -251,7 +240,6 @@ func TestServerConfiguration_AcceptsAnOverrideValueThatIsInTheVariableEnum(t *te
 
 // A value that contains a placeholder name is substituted literally, and the
 // placeholder it introduces is not expanded again.
-// bhv: servers005
 func TestServerConfiguration_DoesNotExpandAPlaceholderThatASubstitutedValueIntroduces(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -273,7 +261,6 @@ func TestServerConfiguration_DoesNotExpandAPlaceholderThatASubstitutedValueIntro
 }
 
 // A placeholder with no declared variable is left in the URL and is not an error.
-// bhv: servers007
 func TestServerConfiguration_LeavesAnUnknownPlaceholderInTheTemplateUntouched(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -294,7 +281,6 @@ func TestServerConfiguration_LeavesAnUnknownPlaceholderInTheTemplateUntouched(t 
 }
 
 // An empty enum list means the variable accepts any value.
-// bhv: servers016
 func TestServerConfiguration_EmptyEnumValuesMeansAnyValueAllowed(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -314,7 +300,6 @@ func TestServerConfiguration_EmptyEnumValuesMeansAnyValueAllowed(t *testing.T) {
 	}
 }
 
-// bhv: servers020
 func TestServerConfiguration_APerOperationServerVariableValueOutsideItsEnumIsRejected(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -329,7 +314,6 @@ func TestServerConfiguration_APerOperationServerVariableValueOutsideItsEnumIsRej
 	}
 }
 
-// bhv: servers021
 func TestServerConfiguration_AServerURLWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -356,7 +340,6 @@ func TestServerConfiguration_AServerURLWithSpecialCharactersInItsDefaultsAndEnum
 	}
 }
 
-// bhv: servers023
 func TestServerConfiguration_AServerVariableValueContainingReplacementPatternsIsSubstitutedLiterally(t *testing.T) {
 	t.Parallel()
 	value := `$&-$1-${name}-\0`
@@ -378,7 +361,6 @@ func TestServerConfiguration_AServerVariableValueContainingReplacementPatternsIs
 
 // The generated server and its variables cannot be changed through the values
 // handed out: a changed copy has no effect on the next read.
-// bhv: servers028
 func TestServerConfiguration_TheGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation(t *testing.T) {
 	t.Parallel()
 	vars := petstore.Server1.Variables()
@@ -397,7 +379,6 @@ func TestServerConfiguration_TheGeneratedServerListAndItsVariablesCannotBeChange
 	}
 }
 
-// bhv: servers025
 func TestServerConfiguration_ChangingTheVariablesMapAServerConfigurationWasBuiltFromDoesNotChangeIt(t *testing.T) {
 	t.Parallel()
 	variables := map[string]petstore.ServerVariable{
@@ -410,7 +391,6 @@ func TestServerConfiguration_ChangingTheVariablesMapAServerConfigurationWasBuilt
 	}
 }
 
-// bhv: servers026
 func TestServerVariable_ChangingTheAllowedValuesAServerVariableWasBuiltFromDoesNotChangeThem(t *testing.T) {
 	t.Parallel()
 	enum := []string{"prod", "dev"}
@@ -421,7 +401,6 @@ func TestServerVariable_ChangingTheAllowedValuesAServerVariableWasBuiltFromDoesN
 	}
 }
 
-// bhv: servers027
 func TestServerVariable_TwoServerVariablesBuiltWithTheSameDefaultDescriptionAndAllowedValuesAreEqual(t *testing.T) {
 	t.Parallel()
 	first := petstore.NewServerVariable("prod", "environment", []string{"prod", "dev"})
@@ -431,7 +410,6 @@ func TestServerVariable_TwoServerVariablesBuiltWithTheSameDefaultDescriptionAndA
 	}
 }
 
-// bhv: misc297
 func TestServerConfiguration_ServerURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt(t *testing.T) {
 	t.Parallel()
 	got, err := petstore.Server1.URL(map[string]string{"environment": "staging", "version": "v2"})
@@ -443,7 +421,6 @@ func TestServerConfiguration_ServerURLTemplateVariablesAreReplacedWithTheSupplie
 	}
 }
 
-// bhv: misc154
 func TestServerConfiguration_EditingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -470,7 +447,6 @@ func TestServerConfiguration_EditingTheVariablesMapFromAServerConfigurationDoesN
 	}
 }
 
-// bhv: misc156
 func TestServerConfiguration_TheListOfAllGeneratedServersKeepsTheOrderInWhichTheyAreDeclared(t *testing.T) {
 	t.Parallel()
 	if len(petstore.AllServers) < 3 || petstore.AllServers[1] != petstore.Server1 || petstore.AllServers[2] != petstore.Server2 {
@@ -478,7 +454,6 @@ func TestServerConfiguration_TheListOfAllGeneratedServersKeepsTheOrderInWhichThe
 	}
 }
 
-// bhv: misc157
 func TestServerConfiguration_AServerBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsURL(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -498,7 +473,6 @@ func TestServerConfiguration_AServerBuiltWithExplicitVariableValuesResolvesThose
 	}
 }
 
-// bhv: misc158
 func TestServerConfiguration_AServerBuiltWithAFixedURLReportsExactlyThatURLUnchanged(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration("https://example.com/api/v1", "", map[string]petstore.ServerVariable{})
@@ -509,7 +483,6 @@ func TestServerConfiguration_AServerBuiltWithAFixedURLReportsExactlyThatURLUncha
 }
 
 // A variable with no override uses its default value in the URL.
-// bhv: misc258
 func TestServerConfiguration_WhenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -527,7 +500,6 @@ func TestServerConfiguration_WhenNoOverrideIsSuppliedForAVariableItsDefaultValue
 }
 
 // A value containing backslash sequences is inserted into the URL exactly as given.
-// bhv: misc261
 func TestServerConfiguration_AValueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -544,7 +516,6 @@ func TestServerConfiguration_AValueContainingBackslashSequencesIsInsertedIntoThe
 	}
 }
 
-// bhv: merged219
 func TestServerConfiguration_AVariableDefaultValueDrivesTheSubstitutedServerURL(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration("https://{region}.example.com", "", map[string]petstore.ServerVariable{

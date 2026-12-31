@@ -68,7 +68,6 @@ func TestStoreApi_AnAPIGroupCanBeConstructedWithNoArguments(t *testing.T) {
 
 // F1128: createAccount sends the write-only password, keeps the read-only id
 // of the response, and carries no credential of its own.
-// bhv: operations098
 func TestStoreApi_CreateAccountSendsTheWriteOnlyPasswordAndDecodesTheReadOnlyId(t *testing.T) {
 	t.Parallel()
 	var gotBody, gotMethod, gotPath, gotAuth string
@@ -102,7 +101,6 @@ func TestStoreApi_CreateAccountSendsTheWriteOnlyPasswordAndDecodesTheReadOnlyId(
 
 // F1161: the typed status routes of the mock answer getOrderById with each
 // status, and the matching status-specific error class is chosen.
-// bhv: operations110
 func TestStoreApi_GetOrderByIdPicksTheStatusSpecificErrorClassForEachTypedStatusRoute(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -133,7 +131,6 @@ func TestStoreApi_GetOrderByIdPicksTheStatusSpecificErrorClassForEachTypedStatus
 }
 
 // F1069: a uuid path parameter reaches the path in its canonical lowercase form.
-// bhv: operations124
 func TestStoreApi_TestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath(t *testing.T) {
 	t.Parallel()
 	var gotPath string
@@ -158,7 +155,6 @@ func TestStoreApi_TestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath(t *testi
 	}
 }
 
-// bhv: operations117
 func TestStoreApi_PlacingAnOrderReturnsThePlacedOrder(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
@@ -174,7 +170,6 @@ func TestStoreApi_PlacingAnOrderReturnsThePlacedOrder(t *testing.T) {
 	}
 }
 
-// bhv: operations119
 func TestStoreApi_PlaceOrderWithHttpInfoReturnsTheFullResultWithItsStatusCode(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
@@ -199,7 +194,6 @@ func TestStoreApi_PlaceOrderWithHttpInfoReturnsTheFullResultWithItsStatusCode(t 
 	}
 }
 
-// bhv: operations104
 func TestStoreApi_GettingAnOrderByIdReturnsThatOrder(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
@@ -213,7 +207,6 @@ func TestStoreApi_GettingAnOrderByIdReturnsThatOrder(t *testing.T) {
 	}
 }
 
-// bhv: operations105
 func TestStoreApi_GetOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
@@ -230,7 +223,6 @@ func TestStoreApi_GetOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode(
 	}
 }
 
-// bhv: operations099
 func TestStoreApi_DeletingAnOrderSendsTheDeleteRequest(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
@@ -241,7 +233,6 @@ func TestStoreApi_DeletingAnOrderSendsTheDeleteRequest(t *testing.T) {
 	}
 }
 
-// bhv: operations102
 func TestStoreApi_GettingTheInventoryReturnsTheCountsByStatus(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
@@ -255,7 +246,6 @@ func TestStoreApi_GettingTheInventoryReturnsTheCountsByStatus(t *testing.T) {
 	}
 }
 
-// bhv: operations103
 func TestStoreApi_GetInventoryWithHttpInfoReturnsTheFullResultWithItsStatusCode(t *testing.T) {
 	t.Parallel()
 	api := newStoreApiForIntegration(t)
@@ -275,7 +265,6 @@ func TestStoreApi_GetInventoryWithHttpInfoReturnsTheFullResultWithItsStatusCode(
 	}
 }
 
-// bhv: operations106
 func TestStoreApi_GettingAnOrderThatIsNotFoundRaisesTheNotFoundError(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -299,7 +288,6 @@ func TestStoreApi_GettingAnOrderThatIsNotFoundRaisesTheNotFoundError(t *testing.
 	}
 }
 
-// bhv: operations118
 func TestStoreApi_PlacingAnOrderThatFailsWithAServerErrorRaisesTheServerError(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -328,7 +316,6 @@ func TestStoreApi_PlacingAnOrderThatFailsWithAServerErrorRaisesTheServerError(t 
 // leaves are typed Category instances, not raw maps. The static type of the
 // result already guarantees this in Go; this asserts the values decode and the
 // typed fields are populated end-to-end through the operation.
-// bhv: operations101
 func TestStoreApi_GetGroupedCategoriesDeserializesNestedLeavesToTypedModels(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -369,7 +356,6 @@ func TestStoreApi_GetGroupedCategoriesDeserializesNestedLeavesToTypedModels(t *t
 	}
 }
 
-// bhv: operations100
 func TestStoreApi_DeletingAnOrderThatIsNotFoundRaisesTheNotFoundError(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -405,7 +391,6 @@ func jsonStoreServer(t *testing.T, body string, seen func(*http.Request)) *mount
 // A named-enum ($ref) parameter reaches the wire as its declared value in the
 // path, in the query and in a header, never as a Go-specific rendering of the
 // type.
-// bhv: operations122
 func TestStoreApi_GetBySwatchSendsTheEnumWireValueInThePathQueryAndHeader(t *testing.T) {
 	t.Parallel()
 	var path, query, header string
@@ -440,7 +425,6 @@ func TestStoreApi_GetBySwatchSendsTheEnumWireValueInThePathQueryAndHeader(t *tes
 }
 
 // The optional enum parameters are left off the wire when they are not set.
-// bhv: operations107
 func TestStoreApi_GetBySwatchOmitsTheOptionalQueryParameterAndHeaderWhenTheyAreNotSet(t *testing.T) {
 	t.Parallel()
 	var query, header string
@@ -462,7 +446,6 @@ func TestStoreApi_GetBySwatchOmitsTheOptionalQueryParameterAndHeaderWhenTheyAreN
 }
 
 // An array of integer arrays decodes into nested int32 slices.
-// bhv: operations109
 func TestStoreApi_GetMatrixDecodesAnArrayOfIntegerArrays(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `[[1,2],[3,4]]`, func(*http.Request) {})
@@ -504,7 +487,6 @@ func TestStoreApi_ANestedArrayResponseWithAnElementOfTheWrongTypeRaisesASerializ
 	}
 }
 
-// bhv: merged180
 func TestStoreApi_AnArrayResponseWithAnElementOfTheWrongTypeRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `[[1,"x"]]`, func(*http.Request) {})
@@ -517,7 +499,6 @@ func TestStoreApi_AnArrayResponseWithAnElementOfTheWrongTypeRaisesASerialization
 }
 
 // A bare enum response decodes into its typed member.
-// bhv: operations113
 func TestStoreApi_GetSwatchDecodesABareEnum(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `"green"`, func(*http.Request) {})
@@ -531,7 +512,6 @@ func TestStoreApi_GetSwatchDecodesABareEnum(t *testing.T) {
 }
 
 // Enum leaves inside an array of maps decode into typed Swatch values.
-// bhv: operations114
 func TestStoreApi_GetSwatchGroupsDecodesEnumLeavesIntoSwatch(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `[{"warm":"red"},{"cool":"blue"}]`, func(*http.Request) {})
@@ -545,7 +525,6 @@ func TestStoreApi_GetSwatchGroupsDecodesEnumLeavesIntoSwatch(t *testing.T) {
 }
 
 // Date-time leaves inside an array of maps decode into DateTime values.
-// bhv: operations115
 func TestStoreApi_GetTimestampGroupsDecodesDateTimeLeavesIntoDate(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `[{"created":"2024-01-02T03:04:05.000Z"}]`, func(*http.Request) {})
@@ -562,7 +541,6 @@ func TestStoreApi_GetTimestampGroupsDecodesDateTimeLeavesIntoDate(t *testing.T) 
 }
 
 // A self-recursive model decodes into typed nodes, each holding its child.
-// bhv: operations116
 func TestStoreApi_GetTreeDecodesTheSelfRecursiveModel(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"value":"root","child":{"value":"leaf"}}`, func(*http.Request) {})
@@ -577,7 +555,6 @@ func TestStoreApi_GetTreeDecodesTheSelfRecursiveModel(t *testing.T) {
 
 // A model that refers back to the one that contains it decodes through the
 // operation without recursing forever.
-// bhv: operations108
 func TestStoreApi_GetDepartmentDecodesTheMutuallyRecursiveModels(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"name":"eng","lead":{"name":"ada","department":{"name":"inner"}}}`, func(*http.Request) {})
@@ -595,7 +572,6 @@ func TestStoreApi_GetDepartmentDecodesTheMutuallyRecursiveModels(t *testing.T) {
 }
 
 // A field the server leaves out takes its schema default.
-// bhv: operations123
 func TestStoreApi_TestGetDefaultsAppliesTheSchemaDefaultsToMissingFields(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"retries":5}`, func(*http.Request) {})
@@ -618,7 +594,6 @@ func TestStoreApi_TestGetDefaultsAppliesTheSchemaDefaultsToMissingFields(t *test
 // A model with schema defaults decodes through the operation: the values the
 // server sent win, an explicit null stays null, and an absent key takes its
 // declared default.
-// bhv: merged130
 func TestStoreApi_AnExplicitNullFromTheServerIsKeptOverTheSchemaDefault(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"retries":5,"mode":"high","label":null,"swatch":"blue","ceiling":9000000001}`, func(*http.Request) {})
@@ -649,7 +624,6 @@ func TestStoreApi_AnExplicitNullFromTheServerIsKeptOverTheSchemaDefault(t *testi
 
 // F827: an operation with no parameter and no security has no options struct,
 // and still takes the per-call options like every other operation.
-// bhv: operations096
 func TestStoreApi_AnOperationWithoutParametersOrSecurityTakesPerCallHeaders(t *testing.T) {
 	t.Parallel()
 	var sent string
@@ -666,7 +640,6 @@ func TestStoreApi_AnOperationWithoutParametersOrSecurityTakesPerCallHeaders(t *t
 
 // A content-typed query value is JSON-encoded exactly once: the raw query holds the
 // encoded JSON, never an encoding of an encoding.
-// bhv: serialization008
 func TestStoreApi_AContentTypedParameterIsJSONEncodedOnceThenEncodedByItsLocationOnlyAsNeeded(t *testing.T) {
 	t.Parallel()
 	var rawQuery string
@@ -694,7 +667,6 @@ func TestStoreApi_AContentTypedParameterIsJSONEncodedOnceThenEncodedByItsLocatio
 
 // A content-encoded value that fails serialization in one field raises the error
 // before any request, even when the other fields are valid.
-// bhv: serialization009
 func TestStoreApi_AValueThatCannotBeSerializedRaisesTheSerializationErrorBeforeAnyOutputIsProduced(t *testing.T) {
 	t.Parallel()
 	requests := 0
@@ -732,7 +704,6 @@ func TestStoreApi_AnOperationWithNoParametersIsCalledWithoutAnyArgument(t *testi
 }
 
 // An optional date-time query parameter is sent in the canonical date-time form.
-// bhv: operations112
 func TestStoreApi_GetStockItemDecodesTheIntEnumAndTheNestedArrays(t *testing.T) {
 	t.Parallel()
 	var query string
@@ -751,7 +722,6 @@ func TestStoreApi_GetStockItemDecodesTheIntEnumAndTheNestedArrays(t *testing.T) 
 
 // A content-encoded query value goes through the body serializer: compact
 // JSON with '/', '<' and non-ASCII left unescaped, then percent-encoded.
-// bhv: operations097
 func TestStoreApi_ContentJsonQueryParamIsTheObjectSerializerOutput(t *testing.T) {
 	t.Parallel()
 	var query string
@@ -771,7 +741,6 @@ func TestStoreApi_ContentJsonQueryParamIsTheObjectSerializerOutput(t *testing.T)
 
 // A content-encoded query value that cannot be serialized is a
 // *SerializationException and no request is sent.
-// bhv: operations128
 func TestStoreApi_AContentQueryParameterThatCannotBeSerializedRaisesASerializationErrorSendingNothing(t *testing.T) {
 	t.Parallel()
 	requests := 0
@@ -797,7 +766,6 @@ func TestStoreApi_AContentQueryParameterThatCannotBeSerializedRaisesASerializati
 // An operation with several success responses decodes the body as the schema of
 // the status the server answered with, never by guessing from its shape: this
 // body fits both schemas, and the status alone says which one it is.
-// bhv: operations120
 func TestStoreApi_ReserveStockDecodesA201BodyAsTheNewReceipt(t *testing.T) {
 	t.Parallel()
 	const both = `{"reservationId":31,"quantity":4,"receiptCode":"rcpt-77","expiresAt":"2030-01-01T00:00:00.000+00:00"}`
@@ -821,7 +789,6 @@ func TestStoreApi_ReserveStockDecodesA201BodyAsTheNewReceipt(t *testing.T) {
 	}
 }
 
-// bhv: operations129
 func TestStoreApi_A200ResponseFromReserveStockDecodesAsTheExistingReservation(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"reservationId":31,"quantity":4}`, func(*http.Request) {})
@@ -842,7 +809,6 @@ func TestStoreApi_A200ResponseFromReserveStockDecodesAsTheExistingReservation(t 
 // A response body is checked only against the schema of its own status code: a 200
 // body that fits only the 201 schema, and a 201 body that fits only the 200 schema,
 // are both refused.
-// bhv: operations154
 func TestStoreApi_AResponseBodyIsCheckedOnlyAgainstTheSchemaOfItsOwnStatusCode(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -869,7 +835,6 @@ func TestStoreApi_AResponseBodyIsCheckedOnlyAgainstTheSchemaOfItsOwnStatusCode(t
 
 // The status code, not the shape of the body, selects the variant: this body fits
 // the receipt schema but not the reservation schema, so a 200 is refused.
-// bhv: unions036
 func TestStoreApi_TheResponseStatusSelectsWhichDeclaredVariantDecodesAResponseAndAMisfitIsRefused(t *testing.T) {
 	t.Parallel()
 	server := jsonStoreServer(t, `{"receiptCode":"rcpt-77","expiresAt":"2030-01-01T00:00:00.000+00:00"}`, func(*http.Request) {})
@@ -881,7 +846,6 @@ func TestStoreApi_TheResponseStatusSelectsWhichDeclaredVariantDecodesAResponseAn
 	}
 }
 
-// bhv: operations139
 func TestStoreApi_ATimeQueryParameterKeepsItsFractionalSecondsWhenNonZero(t *testing.T) {
 	t.Parallel()
 	var query string
@@ -899,7 +863,6 @@ func TestStoreApi_ATimeQueryParameterKeepsItsFractionalSecondsWhenNonZero(t *tes
 }
 
 // A 201 body is decoded as the new receipt, because the status is what selects the schema.
-// bhv: misc114
 func TestStoreApi_ASuccessResponseIsDecodedByTheDecoderForTheStatusCodeActuallyReceived(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -918,7 +881,6 @@ func TestStoreApi_ASuccessResponseIsDecodedByTheDecoderForTheStatusCodeActuallyR
 }
 
 // A date-time inside a JSON query parameter keeps its wire date-time form.
-// bhv: misc211
 func TestStoreApi_ADateTimeInsideAJSONQueryParameterKeepsItsWireDateTimeForm(t *testing.T) {
 	t.Parallel()
 	var query string
@@ -940,7 +902,6 @@ func TestStoreApi_ADateTimeInsideAJSONQueryParameterKeepsItsWireDateTimeForm(t *
 }
 
 // An unserializable query content value raises a serialization error before any request is sent.
-// bhv: misc214
 func TestStoreApi_AnUnserializableQueryContentValueRaisesASerializationErrorBeforeAnyRequest(t *testing.T) {
 	t.Parallel()
 	requests := 0
@@ -1007,7 +968,6 @@ func newMemoRecordingClient(t *testing.T, rt *memoRecordingRoundTripper) *petsto
 }
 
 // An operation under a path item that declares its own servers is sent to the server chosen from them.
-// bhv: servers031
 func TestStoreApi_AnOperationUnderAPathItemWithItsOwnServersIsSentToAServerChosenFromThem(t *testing.T) {
 	t.Parallel()
 	rt := newMemoRecordingRoundTripper()
@@ -1022,7 +982,6 @@ func TestStoreApi_AnOperationUnderAPathItemWithItsOwnServersIsSentToAServerChose
 }
 
 // The typed response headers read each declared header in its declared type, whatever the case of its name, and leave an absent one nil.
-// bhv: headers501
 func TestStoreApi_TypedResponseHeadersReadEachDeclaredHeaderInItsTypeLeavingAbsentOnesEmpty(t *testing.T) {
 	t.Parallel()
 	headers, err := options.NewGetMemoResponseHeadersFrom(petstore.NewResponseHeaders(map[string][]string{"x-revision": {"7"}, "X-LABELS": {"a, b"}}))
@@ -1041,7 +1000,6 @@ func TestStoreApi_TypedResponseHeadersReadEachDeclaredHeaderInItsTypeLeavingAbse
 }
 
 // A declared response header whose value does not parse as its type is a SerializationException naming the header.
-// bhv: headers502
 func TestStoreApi_AResponseHeaderThatDoesNotParseAsItsDeclaredTypeRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	_, err := options.NewGetMemoResponseHeadersFrom(petstore.NewResponseHeaders(map[string][]string{"x-revision": {"seven"}}))
@@ -1055,7 +1013,6 @@ func TestStoreApi_AResponseHeaderThatDoesNotParseAsItsDeclaredTypeRaisesASeriali
 }
 
 // A date-time response header is read into models.DateTime, the SDK's date-time type.
-// bhv: headers800
 func TestStoreApi_ADateTimeResponseHeaderIsReadIntoTheDateTimeType(t *testing.T) {
 	t.Parallel()
 	headers, err := options.NewGetMemoResponseHeadersFrom(petstore.NewResponseHeaders(map[string][]string{"x-expires-at": {"2024-05-06T07:08:09.123+02:00"}}))
@@ -1068,7 +1025,6 @@ func TestStoreApi_ADateTimeResponseHeaderIsReadIntoTheDateTimeType(t *testing.T)
 }
 
 // A date-time response header that is not RFC 3339 is a SerializationException naming the header.
-// bhv: headers801
 func TestStoreApi_ADateTimeResponseHeaderThatIsNotRfc3339RaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	_, err := options.NewGetMemoResponseHeadersFrom(petstore.NewResponseHeaders(map[string][]string{"x-expires-at": {"soon"}}))
@@ -1082,7 +1038,6 @@ func TestStoreApi_ADateTimeResponseHeaderThatIsNotRfc3339RaisesASerializationErr
 }
 
 // The typed headers of a 404 response read each declared header in its declared type, and leave an absent one nil.
-// bhv: headers802
 func TestStoreApi_AHeaderDeclaredOnA404ResponseIsReadInItsDeclaredTypeWhateverTheCaseOfItsNameAndAnAbsentOneStaysEmpty(t *testing.T) {
 	t.Parallel()
 	headers, err := options.NewGetMemo404ResponseHeadersFrom(petstore.NewResponseHeaders(map[string][]string{"x-request-id": {"r1"}, "RETRY-AFTER": {"7"}}))
@@ -1105,7 +1060,6 @@ func TestStoreApi_AHeaderDeclaredOnA404ResponseIsReadInItsDeclaredTypeWhateverTh
 }
 
 // The typed headers of a 5XX response read each declared header in its declared type, and leave an absent one nil.
-// bhv: headers803
 func TestStoreApi_AHeaderDeclaredOnA5XXResponseIsReadInItsDeclaredTypeAndAnAbsentOneStaysEmpty(t *testing.T) {
 	t.Parallel()
 	headers, err := options.NewGetMemoServerResponseHeadersFrom(petstore.NewResponseHeaders(map[string][]string{"X-Trace-Id": {"t1"}}))
@@ -1125,7 +1079,6 @@ func TestStoreApi_AHeaderDeclaredOnA5XXResponseIsReadInItsDeclaredTypeAndAnAbsen
 }
 
 // A PATCH, HEAD, OPTIONS or TRACE operation is sent with its own HTTP method.
-// bhv: operations166
 func TestStoreApi_APATCHHEADOPTIONSOrTRACEOperationIsSentWithItsOwnHTTPMethod(t *testing.T) {
 	t.Parallel()
 	rt := newMemoRecordingRoundTripper()
@@ -1154,7 +1107,6 @@ func TestStoreApi_APATCHHEADOPTIONSOrTRACEOperationIsSentWithItsOwnHTTPMethod(t 
 	}
 }
 
-// bhv: streaming028
 func TestStoreApi_AStreamingMediaTypeGetsAStreamMethodAndAJSONLinesOnlyOperationGetsNoBufferedOne(t *testing.T) {
 	t.Parallel()
 	api := reflect.TypeOf((*petstore.StoreApiInterface)(nil)).Elem()
@@ -1191,7 +1143,6 @@ func newUnavailableStoreApi(t *testing.T) (*petstore.StoreApi, *atomic.Int32) {
 }
 
 // An operation whose document turns retries off is sent once, whatever max retries and shouldRetry say.
-// bhv: retries976
 func TestStoreApi_AnOperationWhoseDocumentTurnsRetriesOffIsSentOnceWhateverMaxRetriesAndShouldRetrySay(t *testing.T) {
 	t.Parallel()
 	api, hits := newUnavailableStoreApi(t)
@@ -1205,7 +1156,6 @@ func TestStoreApi_AnOperationWhoseDocumentTurnsRetriesOffIsSentOnceWhateverMaxRe
 	}
 }
 
-// bhv: merged176
 func TestStoreApi_ARequestSentWithoutOptionsToAnOperationWhoseDocumentTurnsRetriesOffIsSentOnce(t *testing.T) {
 	t.Parallel()
 	api, hits := newUnavailableStoreApi(t)
@@ -1219,7 +1169,6 @@ func TestStoreApi_ARequestSentWithoutOptionsToAnOperationWhoseDocumentTurnsRetri
 }
 
 // The shouldRetry of the per-call options decides for that call only.
-// bhv: retries977
 func TestStoreApi_TheShouldRetryOfThePerCallOptionsDecidesForThatCallOnly(t *testing.T) {
 	t.Parallel()
 	api, hits := newUnavailableStoreApi(t)

@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
@@ -52,7 +51,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred016")
   @DisplayName("the client credentials token request body uses a fixed parameter order")
   void theClientCredentialsTokenRequestBodyUsesAFixedParameterOrder() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -76,7 +74,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred009")
   @DisplayName("scheme wrapper sends the spec scopes to the spec token url")
   void schemeWrapperSendsTheSpecScopesToTheSpecTokenUrl() {
     AtomicReference<String> capturedUrl = new AtomicReference<>();
@@ -129,7 +126,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred001")
   @DisplayName(
       "basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
   void basicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation() {
@@ -183,7 +179,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred006")
   @DisplayName(
       "the token request body keeps tilde literal and percent encodes reserved punctuation")
   void theTokenRequestBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() {
@@ -211,7 +206,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred008")
   @DisplayName("the access token is returned as a bearer authorization header")
   void theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
     ApiClient client =
@@ -230,7 +224,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred012")
   @DisplayName("sends request to token url")
   void sendsRequestToTokenUrl() {
     AtomicReference<String> capturedUrl = new AtomicReference<>();
@@ -252,7 +245,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode014")
   @DisplayName("the authenticator reports the host it was configured with")
   void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
@@ -261,7 +253,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred015")
   @DisplayName("token fetch error is surfaced not swallowed")
   void tokenFetchErrorIsSurfacedNotSwallowed() {
     // oauth-cc-authheaders-error-swallow: a failed client-credentials token
@@ -280,7 +271,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscopes001")
   @DisplayName("one token is requested and cached per scope set")
   void oneTokenIsRequestedAndCachedPerScopeSet() {
     List<String> sent = new java.util.ArrayList<>();
@@ -325,7 +315,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred003")
   @DisplayName("a fetched token is reused across calls")
   void fetchedTokenIsReusedAcrossCalls() {
     // The token manager caches the access token until expiry, so two
@@ -354,7 +343,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred002")
   @DisplayName("basic auth url encodes client id and secret")
   void basicAuthUrlEncodesClientIdAndSecret() {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -402,7 +390,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
    * absent and a {@code ***} redaction marker present.
    */
   @Test
-  @Tag("authoauthtwoauthcode025")
   @DisplayName("the redacted repr shows the non secret fields")
   void theRedactedReprShowsTheNonSecretFields() {
     OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
@@ -414,7 +401,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic006")
   @DisplayName("the string form of a client credentials authenticator masks the client secret")
   void redactsSecret() {
     OAuth2ClientCredentialsAuthenticator auth = createAuthenticator();
@@ -430,7 +416,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred005")
   @DisplayName("invalidate access token drops the cached token so the next call fetches a new one")
   void invalidateAccessTokenDropsTheCachedTokenSoTheNextCallFetchesANewOne() {
     java.util.concurrent.atomic.AtomicInteger posts =
@@ -472,7 +457,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("langjava066")
   @DisplayName("a scheme reads its own credential variables from the environment")
   void aSchemeReadsItsOwnCredentialVariablesFromTheEnvironment() {
     MachineAuthClientCredentialsAuthenticator auth =
@@ -487,7 +471,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme013")
   @DisplayName(
       "an empty environment variable for the client credentials scheme counts as unset and fails"
           + " naming it")
@@ -530,7 +513,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth050")
   @DisplayName(
       "the client credentials grant posts the declared scopes joined by a plus to the token URL")
   void theClientCredentialsGrantPostsTheDeclaredScopesJoinedByAPlusToTheTokenURL() {
@@ -556,7 +538,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth054")
   @DisplayName(
       "a non success token response surfaces as an OAuth2 server error with status and body")
   void nonSuccessTokenResponseSurfacesAsAnOauth2ServerErrorWithStatusAndBody() {
@@ -595,7 +576,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth055")
   @DisplayName("a network failure during a token request reaches the caller unchanged")
   void networkFailureDuringATokenRequestReachesTheCallerUnchanged() {
     java.io.IOException reset = new java.io.IOException("connection reset");
@@ -615,7 +595,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authsecret001")
   @DisplayName("a credential given as a secret is sent as its plain value and never printed")
   void secretClientSecretIsSentAsItsValueAndNeverPrinted() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -643,7 +622,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred950")
   @DisplayName(
       "the client credentials authenticator sends its token parameters, hands its token to the"
           + " listener and revokes it with its own client authentication")
@@ -687,7 +665,6 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
-  @Tag("authintegration950")
   @DisplayName(
       "an error from the token listener on renewal after a 401 reaches the caller unchanged")
   void anErrorFromTheTokenListenerOnRenewalAfterA401ReachesTheCallerUnchanged() throws Exception {

@@ -59,7 +59,7 @@ test('chained hooks start in order finish their observers in reverse and skip a 
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($log->getArrayCopy())->toBe(['start:a', 'start:b', 'start:silent', 'start:c', 'finish:c', 'finish:b', 'finish:a']);
-})->group('hooks020');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a later hook that refuses the call finishes the observers already started and the caller gets its error', function (): void {
@@ -88,7 +88,7 @@ test('a chain of hooks that observe nothing returns no observer', function (): v
     $observer = CallHookChain::chain(new RecordingCallHook(observe: false))->start(chainTestInfo(), $headers);
 
     expect($observer)->toBeNull();
-})->group('merged018');
+});
 
 test('a hook sees the headers as edited by the hooks before it', function (): void {
     $addOne = new RecordingCallHook(edit: static fn (array $headers): array => $headers + ['X-One' => '1']);
@@ -99,7 +99,7 @@ test('a hook sees the headers as edited by the hooks before it', function (): vo
 
     expect($headers)->toBe(['X-Base' => 'b', 'X-One' => '1', 'X-Two' => '2']);
     expect($addTwo->headersSeen[0])->toBe(['X-Base' => 'b', 'X-One' => '1']);
-})->group('hooks024');
+});
 
 /**
  * A PSR-3 logger that adds the level and the context of each record to a list.
@@ -156,11 +156,11 @@ test('the logging hook writes one debug record with the agreed fields', function
     expect($records[0][0])->toBe('debug');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(implode(',', array_keys($records[0][1])))->toBe('operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id');
-})->group('logging001');
+});
 
 test('no record of the logging hook holds a query string a header value or a credential', function (): void {
     expect(json_encode(loggedCall(), JSON_THROW_ON_ERROR))->not->toContain('hidden-value');
-})->group('logging002');
+});
 
 test('the logging hook writes one warning record for a retry', function (): void {
     /** @var \ArrayObject<int, array{mixed, array<mixed>}> $records */
@@ -174,7 +174,7 @@ test('the logging hook writes one warning record for a retry', function (): void
     expect($level)->toBe('warning');
     expect([$context['retry.reason'], $context['retry.attempt'], $context['retry.delay']])
         ->toBe(['rate_limit', 1, 0.5]);
-})->group('logging003');
+});
 
 test('a chain of no hooks does nothing', function (): void {
     $headers = [];
@@ -183,7 +183,7 @@ test('a chain of no hooks does nothing', function (): void {
 
     expect($observer)->toBeNull();
     expect($headers)->toBe([]);
-})->group('merged029');
+});
 
 test('a failing observer does not stop the other observers from finishing', function (): void {
     /** @var \ArrayObject<int, string> $log */
@@ -198,4 +198,4 @@ test('a failing observer does not stop the other observers from finishing', func
 
     expect($log->getArrayCopy())->toContain('finish:c');
     expect($log->getArrayCopy())->toContain('finish:a');
-})->group('merged069');
+});

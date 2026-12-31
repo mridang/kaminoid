@@ -72,3 +72,5 @@ public struct ConstChildB: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.object), forKey: .object)
   }
 }
+
+extension ConstChildB: JSONObjectModel {}

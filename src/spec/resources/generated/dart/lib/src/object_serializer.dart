@@ -104,6 +104,17 @@ String _placeOf(Object error) {
   return ' (at $text)';
 }
 
+const String _kDecodeFailureStart = 'Failed to deserialize JSON: ';
+
+/// The JSON type word of a decoded value, for the messages of a decode failure.
+String jsonTypeName(Object? value) {
+  if (value is List) return 'array';
+  if (value is String) return 'string';
+  if (value is num) return 'number';
+  if (value is bool) return 'boolean';
+  return 'null';
+}
+
 /// Throws [error], raised while a body was decoded, as the
 /// [SerializationException] the caller sees, which ends with the path of the
 /// failing value.
@@ -115,10 +126,11 @@ Never _failDecode(Object error, StackTrace trace) {
       error,
     );
   }
+  final text = error.message.startsWith(_kDecodeFailureStart)
+      ? error.message
+      : '$_kDecodeFailureStart${error.message}';
   Error.throwWithStackTrace(
-    place.isEmpty
-        ? error
-        : SerializationException('${error.message}$place', error.cause),
+    SerializationException('$text$place', error.cause),
     trace,
   );
 }
@@ -515,7 +527,17 @@ String serialize(Object? object) {
       (match) => match[1]!,
     );
   } catch (e) {
-    throw SerializationException('Failed to serialize object to JSON: $e', e);
+    /* jsonEncode wraps an error of a toJson() once per level: the error the SDK
+     * raised itself, such as a union that names itself, is the one to report. */
+    Object? cause = e;
+    while (cause is JsonUnsupportedObjectError) {
+      cause = cause.cause;
+    }
+    final reason = cause is SerializationException ? cause.message : '$e';
+    throw SerializationException(
+      'Failed to serialize object to JSON: $reason',
+      e,
+    );
   }
 }
 
@@ -691,16 +713,16 @@ T? deserialize<T>(String data, T Function(Map<String, dynamic>) fromJson) {
     return null;
   }
 
+  final decoded = parseJson(data);
+  if (decoded == null) {
+    return null;
+  }
   try {
-    final decoded = parseJson(data);
-    if (decoded == null) {
-      return null;
-    }
     if (decoded is Map<String, dynamic>) {
       return fromJson(decoded);
     }
     throw SerializationException(
-      'Expected JSON object, got ${decoded.runtimeType}',
+      'Expected a JSON object for $T, got ${jsonTypeName(decoded)}',
     );
   } catch (e, s) {
     _failDecode(e, s);
@@ -720,8 +742,8 @@ List<T>? deserializeList<T>(
     return null;
   }
 
+  final decoded = parseJson(data);
   try {
-    final decoded = parseJson(data);
     if (decoded is List) {
       return decoded.indexed
           .map(
@@ -733,7 +755,7 @@ List<T>? deserializeList<T>(
           .toList();
     }
     throw SerializationException(
-      'Expected JSON array, got ${decoded.runtimeType}',
+      'Expected a JSON array, got ${jsonTypeName(decoded)}',
     );
   } catch (e, s) {
     _failDecode(e, s);
@@ -890,8 +912,9 @@ Map<String, T>? deserializeMapFromJson<T>(
   if (data.isEmpty) {
     return null;
   }
+  final decoded = parseJson(data);
   try {
-    return deserializeMap(parseJson(data), deserializeValue);
+    return deserializeMap(decoded, deserializeValue);
   } catch (e, s) {
     _failDecode(e, s);
   }
@@ -913,8 +936,9 @@ List<T>? deserializeArrayFromJson<T>(
   if (data.isEmpty) {
     return null;
   }
+  final decoded = parseJson(data);
   try {
-    return deserializeArray(parseJson(data), deserializeElement);
+    return deserializeArray(decoded, deserializeElement);
   } catch (e, s) {
     _failDecode(e, s);
   }
@@ -1002,6 +1026,22 @@ bool _dateTimeFieldsInRange(RegExpMatch match) {
   final offset = match[9];
   if (offset == null) return true;
   return int.parse(match[10]!) <= 23 && int.parse(match[11]!) <= 59;
+}
+
+final RegExp _timeOfDay = RegExp(
+  r'^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?$',
+);
+
+/// Validates a `format: time` value.
+///
+/// Only `HH:MM:SS` with an optional fraction and every field in range is
+/// accepted, and it is returned exactly as given. Any other text raises a
+/// [SerializationException].
+String parseTime(String text) {
+  if (!_timeOfDay.hasMatch(text)) {
+    throw SerializationException('Invalid time of day: $text');
+  }
+  return text;
 }
 
 final RegExp _base64Standard = RegExp(

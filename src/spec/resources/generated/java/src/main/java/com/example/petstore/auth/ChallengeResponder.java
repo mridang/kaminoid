@@ -156,7 +156,7 @@ public final class ChallengeResponder {
     try {
       running.lockInterruptibly();
     } catch (InterruptedException interrupted) {
-      throw cancelled();
+      throw cancelled(interrupted);
     }
     try {
       ChallengeCallback current;
@@ -179,7 +179,7 @@ public final class ChallengeResponder {
       try {
         return remember(asked, setting, current.onChallenge(challenge, call, authServer), null);
       } catch (InterruptedException interrupted) {
-        throw cancelled();
+        throw cancelled(interrupted);
       } catch (CancellationException cancelled) {
         /* The caller of this one call gave up, which answers nothing for the others. */
         throw cancelled;
@@ -192,9 +192,11 @@ public final class ChallengeResponder {
     }
   }
 
-  private static CancellationException cancelled() {
+  private static CancellationException cancelled(InterruptedException interrupted) {
     Thread.currentThread().interrupt();
-    return new CancellationException("The challenge callback was interrupted");
+    CancellationException cancelled = new CancellationException("The call was cancelled");
+    cancelled.initCause(interrupted);
+    return cancelled;
   }
 
   /* Keeps how a run ended, and tells whether there are new credentials. A run of a callback that was

@@ -55,3 +55,5 @@ public struct Environment: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.region), forKey: .region)
   }
 }
+
+extension Environment: JSONObjectModel {}

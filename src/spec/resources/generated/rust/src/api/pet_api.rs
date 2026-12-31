@@ -6027,7 +6027,7 @@ impl PetApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.days {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = object_serializer::stringify_items("days", val)?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "days",
@@ -6311,7 +6311,7 @@ impl PetApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.colors {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = object_serializer::stringify_items("colors", val)?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "colors",
@@ -6326,7 +6326,7 @@ impl PetApi {
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.sizes {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = object_serializer::stringify_items("sizes", val)?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "sizes",
@@ -9971,7 +9971,7 @@ self.record_pet_catalog_entry_prepared_call(
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.tags {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = object_serializer::stringify_items("tags", val)?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "tags",
@@ -9986,7 +9986,7 @@ self.record_pet_catalog_entry_prepared_call(
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.ids {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = object_serializer::stringify_items("ids", val)?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "ids",
@@ -10001,7 +10001,7 @@ self.record_pet_catalog_entry_prepared_call(
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.owners {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = object_serializer::stringify_items("owners", val)?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "owners",
@@ -10938,7 +10938,7 @@ self.record_pet_catalog_entry_prepared_call(
             }
             if let Some(ref val) = opts.aliases {
                 /* D165: styled like a query parameter, see the required branch. */
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = object_serializer::stringify_items("aliases", val)?;
                 for (k, v) in value_serializer::styled_form_pairs(
                     "aliases",
                     val,

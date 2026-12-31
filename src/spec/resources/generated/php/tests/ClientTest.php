@@ -36,7 +36,7 @@ test('a client can be built with an authenticator alone', function (): void {
     $client = new Client($this->authenticator);
 
     expect($client)->toBeInstanceOf(Client::class);
-})->group('lifecycle012');
+});
 
 test('a client can be built with an authenticator and null transport options', function (): void {
     // A null transport must fall back to the default builder output, so
@@ -44,7 +44,7 @@ test('a client can be built with an authenticator and null transport options', f
     $client = new Client($this->authenticator);
 
     expect($client)->toBeInstanceOf(Client::class);
-})->group('lifecycle010');
+});
 
 test('a bearer authenticator refuses an empty token', function (): void {
     // An empty / whitespace-only token would emit "Authorization: Bearer "
@@ -53,7 +53,7 @@ test('a bearer authenticator refuses an empty token', function (): void {
         ->toThrow(\InvalidArgumentException::class);
     expect(fn () => new BearerAuthenticator('/api/v3', '   '))
         ->toThrow(\InvalidArgumentException::class);
-})->group('lifecycle005');
+});
 
 test('an API key in header mode rejects CRLF and non-ASCII characters', function (): void {
     // RFC 7230 §3.2.6 — header field-value is HTAB / SP / VCHAR.
@@ -64,13 +64,13 @@ test('an API key in header mode rejects CRLF and non-ASCII characters', function
         ->toThrow(\InvalidArgumentException::class);
     expect(fn () => new ApiKeyAuthenticator('/api/v3', 'X-Api-Key', 'kéy', ApiKeyLocation::HEADER))
         ->toThrow(\InvalidArgumentException::class);
-})->group('lifecycle002');
+});
 
 test('the API key authenticator in query mode accepts non-ASCII characters', function (): void {
     // Non-header locations accept arbitrary chars.
     $auth = new ApiKeyAuthenticator('/api/v3', 'api_key', 'kéy', ApiKeyLocation::QUERY);
     expect($auth->getQueryParams())->toBe(['api_key' => 'kéy']);
-})->group('lifecycle003');
+});
 
 test('the client exposes every API group', function (): void {
     $client = new Client($this->authenticator);
@@ -83,7 +83,7 @@ test('the client exposes every API group', function (): void {
     expect($client->problems)->toBeInstanceOf(\PetstoreClient\Api\ProblemsApi::class);
     expect($client->store)->toBeInstanceOf(\PetstoreClient\Api\StoreApi::class);
     expect($client->tasks)->toBeInstanceOf(\PetstoreClient\Api\TasksApi::class);
-})->group('lifecycle001');
+});
 
 test('client sub accessors use short group names', function (): void {
     $client = new Client($this->authenticator);
@@ -104,7 +104,7 @@ test('client sub accessors use short group names', function (): void {
     expect('store')->not->toEndWith('Api');
     expect(array_keys(get_object_vars($client)))->toContain('tasks');
     expect('tasks')->not->toEndWith('Api');
-})->group('merged231');
+});
 
 test('an injected transport is shared by every api group of a client', function (): void {
     // A custom ApiClient passed to the facade must be the exact instance every
@@ -145,7 +145,7 @@ test('an injected transport is shared by every api group of a client', function 
     expect($property->getValue($client->store))->toBe($stub);
     $property = (new \ReflectionClass(\PetstoreClient\Api\TasksApi::class))->getProperty('apiClient');
     expect($property->getValue($client->tasks))->toBe($stub);
-})->group('merged134');
+});
 
 test('a client built with a token provider asks it for the token', function (): void {
     /* The facade's withToken() takes a static string; a rotating token goes
@@ -170,7 +170,7 @@ test('a client built with a token provider asks it for the token', function (): 
     }
 
     expect($seen)->toBe(['Bearer one', 'Bearer two']);
-})->group('lifecycle017');
+});
 
 test('close on a client with a supplied transport leaves that transport usable', function (): void {
     $stub = new class implements ApiClient {
@@ -204,7 +204,7 @@ test('close on a client with a supplied transport leaves that transport usable',
     $stub->sendRequest('GET', 'http://example.com/ping', [], null);
     expect($stub->closes)->toBe(0);
     expect($stub->sent)->toBe(1);
-})->group('lifecycle007');
+});
 
 test('fails when the client is built with no token and no variable', function (): void {
     $client = new Client($this->authenticator);
@@ -251,7 +251,7 @@ test('fails when the client is built with no token and no variable', function ()
     assert($transport instanceof ApiClient);
     expect(fn () => $transport->sendRequest('GET', 'http://example.com/ping', [], null))
         ->toThrow(\LogicException::class, 'closed');
-})->group('lifecycle013');
+});
 
 /**
  * A transport that counts how often it was asked to send and to close.
@@ -314,7 +314,7 @@ test('closing the client cancels open streams and the next read raises the close
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): mixed => $open->invoke($api, 'GET', '/items/events', [], [], null, ['application/octet-stream'], null))
         ->toThrow(\LogicException::class, 'ApiClient has been closed and can no longer send requests');
-})->group('streaming021');
+});
 
 test('closing a client never closes a transport the caller supplied', function (): void {
     [$transport, $counts] = newRecordingTransport();
@@ -323,7 +323,7 @@ test('closing a client never closes a transport the caller supplied', function (
     $client->close();
 
     expect($counts->closes)->toBe(0);
-})->group('lifecycle009');
+});
 
 test('a client that has not been closed still sends its requests', function (): void {
     [$transport, $counts] = newRecordingTransport();
@@ -333,12 +333,12 @@ test('a client that has not been closed still sends its requests', function (): 
     $method = new \ReflectionMethod($api, 'invokeApiForResult');
     $method->invoke($api, 'GET', '/ping', [], [], null, ['application/json'], null, null);
     expect($counts->sent)->toBe(1);
-})->group('merged035');
+});
 
 test('a client built with no credential at all is refused', function (): void {
     expect(fn () => new Client())
         ->toThrow(\InvalidArgumentException::class, 'at least one security scheme');
-})->group('lifecycle026');
+});
 
 test('a client constructor takes the credential of each scheme.', function (): void {
     $credential = new BearerAuthenticator('/api/v3', 'scheme-token');
@@ -346,7 +346,7 @@ test('a client constructor takes the credential of each scheme.', function (): v
 
     $property = (new \ReflectionClass(\PetstoreClient\Api\BaseApi::class))->getProperty('schemeAuthenticators');
     expect($property->getValue($client->adoptions))->toBe(['petStoreBasic' => $credential]);
-})->group('lifecycle015');
+});
 
 test('a caller supplied HTTP client is the one every request is sent through unchanged', function (): void {
     $factory = new Psr17Factory();
@@ -391,7 +391,7 @@ test('a caller supplied HTTP client is the one every request is sent through unc
         }
     }
     expect($stub->requests)->toHaveCount(count($clients));
-})->group('transport081');
+});
 
 test('a supplied HTTP client conflicts with sdk proxy and tls settings', function (TransportOptions $options): void {
     $factory = new Psr17Factory();
@@ -399,7 +399,7 @@ test('a supplied HTTP client conflicts with sdk proxy and tls settings', functio
 
     expect(fn () => Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class, 'do not combine it with');
-})->group('lifecycle024')->with([
+})->with([
     'proxy' => [fn () => TransportOptions::builder()->proxy('http://proxy:3128')->build()],
     'ca bundle' => [fn () => TransportOptions::builder()->caCertPath('/tmp/ca.pem')->build()],
     'tls verification off' => [fn () => TransportOptions::builder()->verifySsl(false)->build()],
@@ -412,7 +412,7 @@ test('turning off certificate verification fails at construction on a client tha
 
     expect(fn () => Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class, 'do not combine it with');
-})->group('transport079');
+});
 
 test('a proxy setting the client cannot apply fails construction rather than being dropped', function (): void {
     $factory = new Psr17Factory();
@@ -421,7 +421,7 @@ test('a proxy setting the client cannot apply fails construction rather than bei
 
     expect(fn () => Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class);
-})->group('transport080');
+});
 
 /**
  * A transport that records the URL and the headers of the last request it was asked to send.
@@ -476,7 +476,7 @@ test('an explicit host and token win over the environment', function (): void {
     } finally {
         putenv($previous === false ? $name : $name . '=' . $previous);
     }
-})->group('lifecycle028');
+});
 
 test('the base URL comes from the default authenticator then the first scheme credential', function (): void {
     $default = new BearerAuthenticator('https://default.example.com', 'tok');
@@ -488,7 +488,7 @@ test('the base URL comes from the default authenticator then the first scheme cr
     $property = (new \ReflectionClass(\PetstoreClient\Api\BaseApi::class))->getProperty('config');
     expect($property->getValue($withDefault->adoptions))->toHaveProperty('baseUrl', 'https://default.example.com');
     expect($property->getValue($schemeOnly->adoptions))->toHaveProperty('baseUrl', 'https://scheme.example.com');
-})->group('lifecycle030');
+});
 
 test('a credential that sends HTTP requests uses the clients transport', function (): void {
     $transport = new class implements ApiClient {
@@ -525,7 +525,7 @@ test('a credential that sends HTTP requests uses the clients transport', functio
 
     expect($credential->getAuthHeaders())->toBe(['Authorization' => 'Bearer token-1']);
     expect($transport->sent)->toBe(1);
-})->group('auth025');
+});
 
 test('a caller transport with no close operation is valid and closing repeatedly succeeds', function (): void {
     $psr18 = new StubPsr18Client(
@@ -540,7 +540,7 @@ test('a caller transport with no close operation is valid and closing repeatedly
     $transport->sendRequest('GET', 'http://example.com/ping', [], null);
 
     expect($psr18->requests)->toHaveCount(1);
-})->group('lifecycle038');
+});
 
 test('a client with no host or an empty token is refused at construction', function (): void {
     expect(fn () => Client::withToken('', 'valid-token'))
@@ -549,7 +549,7 @@ test('a client with no host or an empty token is refused at construction', funct
         ->toThrow(\InvalidArgumentException::class);
     expect(Client::withToken('/api/v3', 'valid-token'))
         ->toBeInstanceOf(Client::class);
-})->group('lifecycle039');
+});
 
 test('leaving the languages scoped disposal construct closes the client and its transport', function (): void {
     $client = new Client($this->authenticator);
@@ -560,7 +560,7 @@ test('leaving the languages scoped disposal construct closes the client and its 
     unset($client);
     expect(fn () => $transport->sendRequest('GET', 'http://example.com/ping', [], null))
         ->toThrow(\LogicException::class, 'closed');
-})->group('lifecycle040');
+});
 
 test('every API group has an interface listing its operations and the with http info variants', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -706,7 +706,7 @@ test('every API group has an interface listing its operations and the with http 
     expect((new \ReflectionClass(\PetstoreClient\Api\TasksApi::class))->implementsInterface(\PetstoreClient\Api\TasksApiInterface::class))->toBeTrue();
     $tasksListed = get_class_methods(\PetstoreClient\Api\TasksApiInterface::class);
     expect($tasksListed)->toContain('getCurrentTask')->toContain('getCurrentTaskWithHttpInfo');
-})->group('mocking001');
+});
 
 /**
  * @param class-string $class
@@ -742,7 +742,7 @@ test('the group interface lists exactly the public operations of the group class
         ->toBe(declaredPublicMethodNames(\PetstoreClient\Api\StoreApi::class));
     expect(declaredPublicMethodNames(\PetstoreClient\Api\TasksApiInterface::class))
         ->toBe(declaredPublicMethodNames(\PetstoreClient\Api\TasksApi::class));
-})->group('mocking002');
+});
 
 test('the top level client interface exposes every group as its group interface plus close', function (): void {
     $client = new Client($this->authenticator);
@@ -784,7 +784,7 @@ test('the top level client interface exposes every group as its group interface 
     $client->close();
 
     expect(fn () => $client->pet->getPetById(1))->toThrow(\LogicException::class, 'closed');
-})->group('mocking007');
+});
 
 test('a fake client built from fake groups never opens a connection and closing it does not fail', function (): void {
     $fake = new class implements \PetstoreClient\ClientInterface {
@@ -848,7 +848,7 @@ test('a fake client built from fake groups never opens a connection and closing 
     $fake->close();
 
     expect($fake->closed)->toBe(2);
-})->group('mocking008');
+});
 
 test('the call hook reaches every API group of the client', function (): void {
     $hook = new RecordingCallHook();
@@ -887,7 +887,7 @@ test('the call hook reaches every API group of the client', function (): void {
         }
     }
     expect($configs)->not->toBe([]);
-})->group('hooks023');
+});
 
 test('closing the SDK client does not close an HTTP client or session the caller supplied', function (): void {
     [$transport, $counts] = newRecordingTransport();
@@ -897,7 +897,7 @@ test('closing the SDK client does not close an HTTP client or session the caller
     expect(fn () => $transport->sendRequest('GET', 'http://example.com/ping', [], null))
         ->not->toThrow(\LogicException::class);
     expect($counts->closes)->toBe(0);
-})->group('lifecycle045');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('supplying your own HTTP client with SDK proxy or TLS settings is a conflict', function (TransportOptions $options): void {
@@ -913,7 +913,7 @@ test('supplying your own HTTP client with SDK proxy or TLS settings is a conflic
     $redirects = TransportOptions::builder()->followRedirects(false)->maxRedirects(3)->build();
     expect(Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $redirects))
         ->toBeInstanceOf(Client::class);
-})->group('lifecycle041')->with([
+})->with([
     'proxy' => [TransportOptions::builder()->proxy('http://proxy:3128')->build()],
     'ca bundle' => [TransportOptions::builder()->caCertPath('/tmp/ca.pem')->build()],
     'tls verification off' => [TransportOptions::builder()->verifySsl(false)->build()],
@@ -928,7 +928,7 @@ test('http1Only combined with a caller-supplied HTTP client is refused at constr
             \InvalidArgumentException::class,
             'A supplied ClientInterface owns its protocol settings; do not combine it with http1Only'
         );
-})->group('alpn013');
+});
 
 test('a custom HTTP connection with TLS verification disabled is refused when options are built', function (): void {
     $factory = new Psr17Factory();
@@ -937,21 +937,21 @@ test('a custom HTTP connection with TLS verification disabled is refused when op
 
     expect(fn () => Client::withHttpClient($this->authenticator, $stub, $factory, $factory, $options))
         ->toThrow(\InvalidArgumentException::class, 'verifySsl');
-})->group('misc042');
+});
 
 test('a client reports itself as closed only after close has been called on it', function (): void {
     $client = new Client($this->authenticator);
     expect($client->isClosed())->toBeFalse();
     $client->close();
     expect($client->isClosed())->toBeTrue();
-})->group('misc188');
+});
 
 test('calling close on a client that is already closed does nothing and raises no error', function (): void {
     $client = new Client($this->authenticator);
     $client->close();
     $client->close();
     expect($client->isClosed())->toBeTrue();
-})->group('misc203');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a client built without a required host or token fails at once with a missing credential error', function (): void {
@@ -964,7 +964,7 @@ test('a client built without a required host or token fails at once with a missi
     } finally {
         putenv($previous === false ? $name : $name . '=' . $previous);
     }
-})->group('misc204');
+});
 
 test('each API group of a client holds the default and scheme credentials it was built with', function (): void {
     $default = new BearerAuthenticator('https://default.example.com', 'tok');
@@ -976,7 +976,7 @@ test('each API group of a client holds the default and scheme credentials it was
 
     expect($authenticator->getValue($client->adoptions))->toBe($default);
     expect(array_values((array) $schemes->getValue($client->adoptions)))->toBe([$scheme]);
-})->group('misc072');
+});
 
 test('the client provides a generated wrapper class for every security scheme the spec declares', function (): void {
     expect(class_exists(\PetstoreClient\Auth\PetStoreBasicAuthenticator::class))->toBeTrue();
@@ -1000,7 +1000,7 @@ test('the client provides a generated wrapper class for every security scheme th
     expect(class_exists(\PetstoreClient\Auth\OAuth\AdoptionClientAuthClientCredentialsAuthenticator::class))->toBeTrue();
     expect(class_exists(\PetstoreClient\Auth\OAuth\SsoAuthAuthenticator::class))->toBeTrue();
     expect(class_exists(\PetstoreClient\Auth\OAuth\PartnerAuthClientCredentialsAuthenticator::class))->toBeTrue();
-})->group('misc073');
+});
 
 test('no two security schemes share a credential environment variable', function (): void {
     $names = [];
@@ -1048,7 +1048,7 @@ test('no two security schemes share a credential environment variable', function
 
     expect($strings)->toBe($names);
     expect(array_unique($strings))->toBe($strings);
-})->group('merged248');
+});
 
 test('each security scheme credential is optional and is passed only by its name', function (): void {
     $parameters = [];
@@ -1070,7 +1070,7 @@ test('a credential keyed to a scheme the API does not declare is refused when th
 
     expect(fn () => (new \ReflectionClass(Client::class))->newInstanceArgs(['undeclaredScheme' => $credential]))
         ->toThrow(\Error::class, 'undeclaredScheme');
-})->group('misc075');
+});
 
 test('a caller supplied HTTP client or connection pool receives the SDKs request', function (): void {
     $factory = new Psr17Factory();
@@ -1115,7 +1115,7 @@ test('a caller supplied HTTP client or connection pool receives the SDKs request
         }
     }
     expect($stub->requests)->toHaveCount(count($clients));
-})->group('transport092');
+});
 
 test('the third global server keeps its hostile text unchanged', function (): void {
     $server = Servers::all()[2];
@@ -1126,14 +1126,14 @@ test('the third global server keeps its hostile text unchanged', function (): vo
     expect($tenant->defaultValue)->toBe('o\'neil');
     expect($tenant->description)->toBe('Tenant\'s "id"');
     expect($tenant->enumValues)->toBe(['o\'neil', 'a&b']);
-})->group('servers013');
+});
 
 test('a server URL with special characters in its defaults and enum values resolves them raw', function (): void {
     $server = Servers::all()[2];
 
     expect($server->getUrl())->toBe('https://o\'neil.example.com/api');
     expect($server->getUrl(['tenant' => 'a&b']))->toBe('https://a&b.example.com/api');
-})->group('servers021');
+});
 
 test('the generated server list and its variables cannot be changed after creation', function (): void {
     $server = Servers::all()[2];
@@ -1147,13 +1147,13 @@ test('the generated server list and its variables cannot be changed after creati
         $variables['tenant'] = new ServerVariable(defaultValue: 'x');
         (new \ReflectionProperty(ServerConfiguration::class, 'variables'))->setValue($server, $variables);
     })->toThrow(\Error::class);
-})->group('servers028');
+});
 
 test('the version constant is the version the default user agent names', function (): void {
     expect(Client::VERSION)->toMatch('/^\d+\.\d+/');
     expect((string) TransportOptions::builder()->build()->userAgent)->toContain('/' . Client::VERSION . ' ');
     expect((string) (new TransportOptions())->userAgent)->toContain('/' . Client::VERSION . ' ');
-})->group('options940');
+});
 
 /** A raw server that reads the body of every request and answers it with a JSON object. */
 function requestEchoServer(): RawServer
@@ -1189,7 +1189,7 @@ test('the request method sends the method, the path under the base URL and the h
     expect($result->headers->getFirstHeader('x-revision'))->toBe('r9');
     expect($result->rawBody)->toBe('{"id":7,"tags":["a","b"],"owner":null}');
     expect($result->data)->toBe(['id' => 7, 'tags' => ['a', 'b'], 'owner' => null]);
-})->group('options806');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body', function (): void {
@@ -1205,7 +1205,7 @@ test('the request method sends a body as JSON with the content type application/
     expect($server->body(1))->toBe('{"name":"x","none":null,"list":[1,2]}');
     expect($server->header('Content-Type', 1))->toBeNull();
     expect($server->body(2))->toBe('');
-})->group('options807');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header', function (): void {
@@ -1233,7 +1233,7 @@ test('the request method applies the authenticator, the default headers and the 
         expect($server->header('X-Default', $attempt))->toBe('kept');
         expect($server->header('X-Wins', $attempt))->toBe('call');
     }
-})->group('options808');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises', function (): void {
@@ -1263,7 +1263,7 @@ test('the request method raises the typed error of the status for a non-2xx answ
     expect($documented)->not->toBeNull();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($documented instanceof \PetstoreClient\Errors\ApiException ? $documented::class : null)->toBe(NotFoundException::class);
-})->group('options809');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message', function (): void {
@@ -1277,7 +1277,7 @@ test('the request method refuses an unknown HTTP method and a path that neither 
     expect(fn () => $client->request('GET', 'ftp://example.com/items'))
         ->toThrow(\InvalidArgumentException::class, "The path must start with '/' or be an absolute URL");
     expect($transport->capturedUrl)->toBe('');
-})->group('options810');
+});
 
 test('the request method sends the default query parameters and lets its own query win', function (): void {
     $transport = new CapturingApiClient();
@@ -1293,7 +1293,7 @@ test('the request method sends the default query parameters and lets its own que
 
     $client->request('GET', 'https://other.example.com/y');
     expect($transport->capturedUrl)->toBe('https://other.example.com/y?tenant=one&version=2');
-})->group('options972');
+});
 
 test('every named client factory passes the default query parameters on', function (): void {
     $transport = new CapturingApiClient();
@@ -1312,7 +1312,7 @@ test('every named client factory passes the default query parameters on', functi
         $client->request('GET', '/x');
         expect($transport->capturedUrl)->toBe('https://api.example.com/x?tenant=one');
     }
-})->group('merged239');
+});
 
 test('every client factory passes the call hook on to the client it builds', function (): void {
     $hook = new RecordingCallHook();
@@ -1363,7 +1363,7 @@ test('every client factory passes the call hook on to the client it builds', fun
             }
         }
     }
-})->group('merged236');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method reports the call to the call hook with the operation id request and the path as the URL template', function (): void {
@@ -1376,7 +1376,7 @@ test('the request method reports the call to the call hook with the operation id
     expect($hook->infos[0]->operationId)->toBe('request');
     expect($hook->infos[0]->urlTemplate)->toBe('/preview/items/7');
     expect($hook->infos[0]->method)->toBe('GET');
-})->group('options811');
+});
 
 test('the url template of a request keeps the query written in its path', function (): void {
     $hook = new RecordingCallHook();
@@ -1386,7 +1386,7 @@ test('the url template of a request keeps the query written in its path', functi
 
     expect($hook->infos)->toHaveCount(1);
     expect($hook->infos[0]->urlTemplate)->toBe('/preview/items?limit=2');
-})->group('merged339');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error', function (): void {
@@ -1414,7 +1414,7 @@ test('the request method ends a call that was cancelled before or during the req
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => $client->request('GET', '/items', null, null, null, new RequestOptions(timeout: 300, maxRetries: 0)))
         ->toThrow(NetworkTimeoutException::class);
-})->group('options812');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand', function (): void {
@@ -1427,7 +1427,7 @@ test('the request method sends an absolute URL as it is, and a path with a query
 
     expect(explode(' ', $server->heads()[0])[1])->toBe('/other?a=1&b=2');
     expect(explode(' ', $server->heads()[1])[1])->toBe('/p?a=1&b=2');
-})->group('options813');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information', function (): void {
@@ -1449,7 +1449,7 @@ test('the request method sends an absolute url on another origin without the cli
     foreach ($server->heads() as $head) {
         expect($head)->not->toContain('Bearer test-token');
     }
-})->group('options950');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other', function (): void {
@@ -1467,7 +1467,7 @@ test('the request method sends the credential of the client to an absolute URL o
     expect($other->hits())->toBe(2);
     expect($other->header('Authorization', 0))->toBe('Bearer test-token');
     expect($other->header('Authorization', 1))->toBeNull();
-})->group('options951');
+});
 
 test('a client built without a call hook has none on any api group', function (): void {
     $client = new Client($this->authenticator);
@@ -1504,7 +1504,7 @@ test('a client built without a call hook has none on any api group', function ()
             expect($config->getCallHook())->toBeNull();
         }
     }
-})->group('merged032');
+});
 
 test('the generated docs show how to stub the transport in tests', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
@@ -1517,14 +1517,14 @@ test('the generated docs show how to stub the transport in tests', function (): 
         ->toContain('a test double')
         ->toContain('in `Psr18ApiClient` and pass it to the client facade');
     expect(substr($readme, (int) $testing, 800))->toContain('a hand-written fake: no mocking library, no network.');
-})->group('merged280');
+});
 
 test('the generated readme documents schema constraints and cancellation', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect($readme)->toContain('### Schema constraints');
     expect($readme)->toContain('### Cancellation');
-})->group('merged282');
+});
 
 test('the makefile test target also runs the hand written spec directory', function (): void {
     $phpunit = (string) file_get_contents(__DIR__ . '/../phpunit.xml');
@@ -1592,40 +1592,40 @@ test('the generated usage notes import only from the published package', functio
     foreach ($matches[1] as $import) {
         expect(str_starts_with($import, 'PetstoreClient\\') || str_starts_with($import, 'Psr\\'))->toBeTrue();
     }
-})->group('merged285');
+});
 
 test('the generated usage notes show error handling with real arguments', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect(preg_match('/catch \(\w+ \$\w+\)/', $readme))->toBe(1);
     expect($readme)->not->toContain('...)');
-})->group('merged286');
+});
 
 test('the generated docs cancel through the per call option only', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect($readme)->toContain('Options(cancellationToken: $token));');
     expect($readme)->not->toContain('Options()->cancellationToken(');
-})->group('merged279');
+});
 
 test('the readme names the request context that errors carry', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect($readme)->toContain('getRequestMethod()');
     expect($readme)->toContain('getRequestPath()');
-})->group('merged313');
+});
 
 test('the skill documents the credential of each security scheme.', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
     expect($skills)->toContain('### Credentials per security scheme');
-})->group('merged326');
+});
 
 test('the error handling example defines a function taking the client and the operation.', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
     expect(preg_match('/function \w+\(Client \$client, [^)]*\$adoption/', $skills))->toBe(1);
-})->group('merged268');
+});
 
 test('the error handling example ends with the base error arm.', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
@@ -1634,7 +1634,7 @@ test('the error handling example ends with the base error arm.', function (): vo
 
     expect(preg_match_all('/catch \((\w+) \$e\)/', $section, $arms))->toBeGreaterThan(0);
     expect(end($arms[1]))->toBe('OpenAPIException');
-})->group('merged269');
+});
 
 test('an invalid per call timeout retry count or header set is refused with an argument error', function (): void {
     foreach ([0, -5] as $timeout) {
@@ -1653,7 +1653,7 @@ test('text xml and javascript content types are text while pdf and png are not',
     foreach (['application/pdf', 'image/png'] as $binary) {
         expect(\PetstoreClient\ByteStream::isTextMediaType($binary))->toBeFalse();
     }
-})->group('merged261');
+});
 
 test('the error handling example in the skills guide passes real arguments', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
@@ -1670,7 +1670,7 @@ test('the error handling example in the skills guide passes real arguments', fun
     foreach ($arguments as $argument) {
         expect($argument)->toMatch('/^\$\w+$/');
     }
-})->group('merged270');
+});
 
 test('the error handling example leaves no undefined variable.', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
@@ -1685,7 +1685,7 @@ test('the error handling example leaves no undefined variable.', function (): vo
     preg_match_all('/catch \(\w+ \$(\w+)\)/', $fence[1], $caught);
     $declared = array_merge($parameters[1], $caught[1]);
     expect(array_values(array_diff($used[1], $declared)))->toBe([]);
-})->group('merged271');
+});
 
 test('the error handling example parses as written.', function (): void {
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
@@ -1698,7 +1698,7 @@ test('the error handling example parses as written.', function (): void {
     exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($file) . ' 2>&1', $output, $status);
     unlink($file);
     expect($status)->toBe(0);
-})->group('merged272');
+});
 
 test('the generated server list cannot be changed after creation', function (): void {
     $servers = Servers::all();
@@ -1708,4 +1708,311 @@ test('the generated server list cannot be changed after creation', function (): 
     unset($edited[0]);
 
     expect(Servers::all())->toEqual($servers);
+});
+
+test('the request method keeps null members and strings of its body as given', function (): void {
+    $body = ['a' => null, 'b' => ['c' => null, 'd' => 1], 'e' => [null, 1], 'f' => '12'];
+    $text = '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"}';
+    $rows = [[$body, $text]];
+    /* A string under the wire name of a decimal property stays a string. */
+    foreach (
+        [
+        \PetstoreClient\Models\AccessRefusal::class,
+        \PetstoreClient\Models\AccessRefusalError::class,
+        \PetstoreClient\Models\Account::class,
+        \PetstoreClient\Models\AcknowledgeNoticeRequest::class,
+        \PetstoreClient\Models\Adoption::class,
+        \PetstoreClient\Models\AdoptionOutcome::class,
+        \PetstoreClient\Models\AdoptionResult::class,
+        \PetstoreClient\Models\AliasContainers::class,
+        \PetstoreClient\Models\AliasOfUnion::class,
+        \PetstoreClient\Models\Allowance::class,
+        \PetstoreClient\Models\AllowanceBadge::class,
+        \PetstoreClient\Models\AllowanceTier::class,
+        \PetstoreClient\Models\ApiResponse::class,
+        \PetstoreClient\Models\AppendPetNoteRequest::class,
+        \PetstoreClient\Models\ApprovedAdoption::class,
+        \PetstoreClient\Models\Audit::class,
+        \PetstoreClient\Models\AuditShelvesResponse::class,
+        \PetstoreClient\Models\Availability::class,
+        \PetstoreClient\Models\BinaryVault::class,
+        \PetstoreClient\Models\Blobs::class,
+        \PetstoreClient\Models\Boat::class,
+        \PetstoreClient\Models\Bucket::class,
+        \PetstoreClient\Models\Car::class,
+        \PetstoreClient\Models\CatalogEntry::class,
+        \PetstoreClient\Models\CatalogEntryBase::class,
+        \PetstoreClient\Models\Category::class,
+        \PetstoreClient\Models\Circle::class,
+        \PetstoreClient\Models\ClientErrorModel::class,
+        \PetstoreClient\Models\Color::class,
+        \PetstoreClient\Models\ConflictErrorModel::class,
+        \PetstoreClient\Models\ConstChildA::class,
+        \PetstoreClient\Models\ConstChildB::class,
+        \PetstoreClient\Models\ConstUnion::class,
+        \PetstoreClient\Models\CountShelvesResponse::class,
+        \PetstoreClient\Models\Counters::class,
+        \PetstoreClient\Models\Coverage::class,
+        \PetstoreClient\Models\CrewRoster::class,
+        \PetstoreClient\Models\DayRestriction::class,
+        \PetstoreClient\Models\DecimalContainers::class,
+        \PetstoreClient\Models\DefaultedUnionHolder::class,
+        \PetstoreClient\Models\Defaults::class,
+        \PetstoreClient\Models\DefaultsMeasure::class,
+        \PetstoreClient\Models\Department::class,
+        \PetstoreClient\Models\DocumentShapes::class,
+        \PetstoreClient\Models\DossierClassification::class,
+        \PetstoreClient\Models\DossierEither::class,
+        \PetstoreClient\Models\DossierEnvelope::class,
+        \PetstoreClient\Models\DossierFormType::class,
+        \PetstoreClient\Models\DossierHighlight::class,
+        \PetstoreClient\Models\DossierHighlightSubject::class,
+        \PetstoreClient\Models\DossierLetter::class,
+        \PetstoreClient\Models\DossierLifetime::class,
+        \PetstoreClient\Models\DossierMode::class,
+        \PetstoreClient\Models\DossierOrigin::class,
+        \PetstoreClient\Models\DossierParcel::class,
+        \PetstoreClient\Models\DossierRecord::class,
+        \PetstoreClient\Models\DossierRemainder::class,
+        \PetstoreClient\Models\DossierSeconds::class,
+        \PetstoreClient\Models\DossierSigner::class,
+        \PetstoreClient\Models\DossierStanding::class,
+        \PetstoreClient\Models\DossierStep::class,
+        \PetstoreClient\Models\DossierStepGate::class,
+        \PetstoreClient\Models\DossierStepKind::class,
+        \PetstoreClient\Models\DossierTag::class,
+        \PetstoreClient\Models\DossierVerdict::class,
+        \PetstoreClient\Models\DryFood::class,
+        \PetstoreClient\Models\EdgeCases::class,
+        \PetstoreClient\Models\Employee::class,
+        \PetstoreClient\Models\EnumFlags::class,
+        \PetstoreClient\Models\Environment::class,
+        \PetstoreClient\Models\EpisodeEntry::class,
+        \PetstoreClient\Models\Error::class,
+        \PetstoreClient\Models\ExportShelvesResponse::class,
+        \PetstoreClient\Models\File::class,
+        \PetstoreClient\Models\File2::class,
+        \PetstoreClient\Models\FormatDefaults::class,
+        \PetstoreClient\Models\Freeform::class,
+        \PetstoreClient\Models\FulfilmentState::class,
+        \PetstoreClient\Models\GetStagingPetInfoServerModel::class,
+        \PetstoreClient\Models\GetWorkspaceWindowParameter::class,
+        \PetstoreClient\Models\IPAM::class,
+        \PetstoreClient\Models\IdOrCode::class,
+        \PetstoreClient\Models\JournalEntry::class,
+        \PetstoreClient\Models\Label::class,
+        \PetstoreClient\Models\LabelFilter::class,
+        \PetstoreClient\Models\LabelMatch::class,
+        \PetstoreClient\Models\LabelNot::class,
+        \PetstoreClient\Models\LabelOrNote::class,
+        \PetstoreClient\Models\Ledger::class,
+        \PetstoreClient\Models\Letter::class,
+        \PetstoreClient\Models\LinesEntry::class,
+        \PetstoreClient\Models\LooseListing::class,
+        \PetstoreClient\Models\Measurement::class,
+        \PetstoreClient\Models\Medication::class,
+        \PetstoreClient\Models\MemberNotFound::class,
+        \PetstoreClient\Models\Memo::class,
+        \PetstoreClient\Models\Metadata::class,
+        \PetstoreClient\Models\Model2faSettingsValueValue::class,
+        \PetstoreClient\Models\ModelDefault::class,
+        \PetstoreClient\Models\Moments::class,
+        \PetstoreClient\Models\NativeValues::class,
+        \PetstoreClient\Models\NestedMapHolder::class,
+        \PetstoreClient\Models\Network::class,
+        \PetstoreClient\Models\NotImplemented::class,
+        \PetstoreClient\Models\Note::class,
+        \PetstoreClient\Models\NoticeAcknowledgement::class,
+        \PetstoreClient\Models\NullableBalance::class,
+        \PetstoreClient\Models\NullableContainers::class,
+        \PetstoreClient\Models\NumberChoice::class,
+        \PetstoreClient\Models\Order::class,
+        \PetstoreClient\Models\PackageRoots::class,
+        \PetstoreClient\Models\Packet::class,
+        \PetstoreClient\Models\Parcel::class,
+        \PetstoreClient\Models\ParcelList::class,
+        \PetstoreClient\Models\ParcelListParcelsItem::class,
+        \PetstoreClient\Models\ParcelSeal::class,
+        \PetstoreClient\Models\ParcelSealKeyed::class,
+        \PetstoreClient\Models\Pet::class,
+        \PetstoreClient\Models\PetAfterPage::class,
+        \PetstoreClient\Models\PetArchivePage::class,
+        \PetstoreClient\Models\PetCatalogPage::class,
+        \PetstoreClient\Models\PetCriteria::class,
+        \PetstoreClient\Models\PetEventPage::class,
+        \PetstoreClient\Models\PetFood::class,
+        \PetstoreClient\Models\PetFoodType::class,
+        \PetstoreClient\Models\PetHousingUpdate::class,
+        \PetstoreClient\Models\PetKeeperUpdate::class,
+        \PetstoreClient\Models\PetKennelUpdate::class,
+        \PetstoreClient\Models\PetLabel::class,
+        \PetstoreClient\Models\PetMatchPage::class,
+        \PetstoreClient\Models\PetNextUrlPage::class,
+        \PetstoreClient\Models\PetNotePage::class,
+        \PetstoreClient\Models\PetOffsetPage::class,
+        \PetstoreClient\Models\PetPageNumberPage::class,
+        \PetstoreClient\Models\PetPassport::class,
+        \PetstoreClient\Models\PetProfileUpdate::class,
+        \PetstoreClient\Models\PetStoreCatalogEntryBatchOfRevisionHistoryEntries::class,
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        \PetstoreClient\Models\PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields::class,
+        \PetstoreClient\Models\PetTreatUpdate::class,
+        \PetstoreClient\Models\PetTreatment::class,
+        \PetstoreClient\Models\PetWithOwner::class,
+        \PetstoreClient\Models\Phase2::class,
+        \PetstoreClient\Models\PhaseHolder::class,
+        \PetstoreClient\Models\Photo::class,
+        \PetstoreClient\Models\PhotoMetadata::class,
+        \PetstoreClient\Models\PhotoMetadataLocation::class,
+        \PetstoreClient\Models\PlanShelvesRequest::class,
+        \PetstoreClient\Models\Platform::class,
+        \PetstoreClient\Models\PortExposure::class,
+        \PetstoreClient\Models\PostNoteRequest::class,
+        \PetstoreClient\Models\PriceBounds::class,
+        \PetstoreClient\Models\Priority::class,
+        \PetstoreClient\Models\ProbeHealthProbeParameter::class,
+        \PetstoreClient\Models\ProjectNotFound::class,
+        \PetstoreClient\Models\Quota::class,
+        \PetstoreClient\Models\QuotaRolesValue::class,
+        \PetstoreClient\Models\Range::class,
+        \PetstoreClient\Models\Rank::class,
+        \PetstoreClient\Models\Reading::class,
+        \PetstoreClient\Models\ReadingInlineLevel::class,
+        \PetstoreClient\Models\ReadingLevel::class,
+        \PetstoreClient\Models\ReadingShape::class,
+        \PetstoreClient\Models\Reference::class,
+        \PetstoreClient\Models\RegisterPetWebhookRequest::class,
+        \PetstoreClient\Models\RejectedAdoption::class,
+        \PetstoreClient\Models\RejectedRequest::class,
+        \PetstoreClient\Models\RequiredNullable::class,
+        \PetstoreClient\Models\Reservation::class,
+        \PetstoreClient\Models\ReservationReceipt::class,
+        \PetstoreClient\Models\ReserveStockResponse::class,
+        \PetstoreClient\Models\ReservedWordFields::class,
+        \PetstoreClient\Models\ReservedWordRequired::class,
+        \PetstoreClient\Models\ResponseTooLarge::class,
+        \PetstoreClient\Models\Result::class,
+        \PetstoreClient\Models\RetentionLength::class,
+        \PetstoreClient\Models\Roster::class,
+        \PetstoreClient\Models\Runtime::class,
+        \PetstoreClient\Models\Sensors::class,
+        \PetstoreClient\Models\Separator::class,
+        \PetstoreClient\Models\SetPetAvatarRequest::class,
+        \PetstoreClient\Models\SetPetAvatarThumbnailRequest::class,
+        \PetstoreClient\Models\SetPetPreferencesRequest::class,
+        \PetstoreClient\Models\Shape::class,
+        \PetstoreClient\Models\ShelfCounts::class,
+        \PetstoreClient\Models\ShelfLabel::class,
+        \PetstoreClient\Models\ShelfSlot::class,
+        \PetstoreClient\Models\Ship::class,
+        \PetstoreClient\Models\Shipment::class,
+        \PetstoreClient\Models\Slot::class,
+        \PetstoreClient\Models\SlotChoice::class,
+        \PetstoreClient\Models\SlotChoice2::class,
+        \PetstoreClient\Models\Sparse::class,
+        \PetstoreClient\Models\Square::class,
+        \PetstoreClient\Models\Stage::class,
+        \PetstoreClient\Models\StampBase::class,
+        \PetstoreClient\Models\StampedRecord::class,
+        \PetstoreClient\Models\StateConflict::class,
+        \PetstoreClient\Models\StockItem::class,
+        \PetstoreClient\Models\StrictTag::class,
+        \PetstoreClient\Models\SubmitTicket::class,
+        \PetstoreClient\Models\SubmitTicketOptionsModel::class,
+        \PetstoreClient\Models\Subscription::class,
+        \PetstoreClient\Models\Surgery::class,
+        \PetstoreClient\Models\Swatch::class,
+        \PetstoreClient\Models\Tag::class,
+        \PetstoreClient\Models\Tagged::class,
+        \PetstoreClient\Models\Tally::class,
+        \PetstoreClient\Models\Task::class,
+        \PetstoreClient\Models\TextChoice::class,
+        \PetstoreClient\Models\TextEntry::class,
+        \PetstoreClient\Models\Thread::class,
+        \PetstoreClient\Models\TicketKeyProof::class,
+        \PetstoreClient\Models\TicketMood::class,
+        \PetstoreClient\Models\TicketProof::class,
+        \PetstoreClient\Models\TicketSettings::class,
+        \PetstoreClient\Models\TicketSettingsPace::class,
+        \PetstoreClient\Models\TicketTempo::class,
+        \PetstoreClient\Models\Tier::class,
+        \PetstoreClient\Models\TitledDiscriminatedMembers::class,
+        \PetstoreClient\Models\TitledMembers::class,
+        \PetstoreClient\Models\Token::class,
+        \PetstoreClient\Models\TracingConfiguration::class,
+        \PetstoreClient\Models\TracingConfiguration2::class,
+        \PetstoreClient\Models\TrackEntry::class,
+        \PetstoreClient\Models\TreatmentChoice::class,
+        \PetstoreClient\Models\TreatmentRecord::class,
+        \PetstoreClient\Models\TreeNode::class,
+        \PetstoreClient\Models\Truck::class,
+        \PetstoreClient\Models\UnexpectedFailure::class,
+        \PetstoreClient\Models\UniqueRanking::class,
+        \PetstoreClient\Models\UniqueRosters::class,
+        \PetstoreClient\Models\UpstreamFailure::class,
+        \PetstoreClient\Models\Vehicle::class,
+        \PetstoreClient\Models\Vessel::class,
+        \PetstoreClient\Models\WarehouseStockEntryCafe::class,
+        \PetstoreClient\Models\WeeklyRestriction::class,
+        \PetstoreClient\Models\WetFood::class,
+        \PetstoreClient\Models\WireNameShapes::class,
+        \PetstoreClient\Models\Workspace::class,
+        \PetstoreClient\Models\WorkspaceChannels::class,
+        \PetstoreClient\Models\Wrapper::class,
+        \PetstoreClient\Models\WrapperInner::class,
+        ] as $class
+    ) {
+        foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            if (ltrim((string) $property->getType(), '?') === \Brick\Math\BigDecimal::class) {
+                $named = $body + [\PetstoreClient\ObjectSerializer::wireNameOf($property) => '12'];
+                ksort($named, SORT_STRING);
+                $rows[1] ??= [$named, (string) json_encode($named)];
+            }
+        }
+    }
+
+    foreach ($rows as [$given, $expected]) {
+        $server = requestEchoServer();
+        $client = new Client(new BearerAuthenticator($server->url(''), 'test-token'));
+        $client->request('POST', '/items', null, null, $given);
+
+        expect($server->hits())->toBe(1);
+        expect($server->header('Content-Type'))->toBe('application/json');
+        expect($server->body())->toBe($expected);
+        expect(\PetstoreClient\ObjectSerializer::serialize($given))->toBe($expected);
+    }
+});
+
+test('the error handling example has five arms and ends with the root error', function (): void {
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
+    $start = strpos($skills, "\n## Error Handling\n");
+    assert(is_int($start));
+    expect(preg_match('/^```php[^\n]*\n(.*?)^```$/ms', substr($skills, $start), $fence))->toBe(1);
+    $example = $fence[1] ?? '';
+
+    $position = -1;
+    foreach (['Not found: ', 'Client error ', 'Server error: ', 'API error', 'SDK error: '] as $label) {
+        expect(substr_count($example, $label))->toBe(1, $label);
+        $found = (int) strpos($example, $label);
+        expect($found)->toBeGreaterThan($position, $label);
+        $position = $found;
+    }
+    preg_match_all('/catch \((\w+) \$\w+\)/', $example, $arms);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($arms[1])->toBe(['NotFoundException', 'ClientException', 'ServerException', 'ApiException', 'OpenAPIException']);
+    foreach (['SerializationException', 'OAuth2ServerException', 'OAuth2TokenException'] as $sibling) {
+        expect($example)->not->toContain($sibling);
+    }
+});
+
+test('the internal helper types are hidden from the public documentation', function (): void {
+    foreach (
+        [
+        \PetstoreClient\HeaderSelector::class,
+        \PetstoreClient\ValueSerializer::class,
+        \PetstoreClient\EventStream::class,
+        ] as $helper
+    ) {
+        expect((string) (new \ReflectionClass($helper))->getDocComment())->toContain('@internal');
+    }
 });

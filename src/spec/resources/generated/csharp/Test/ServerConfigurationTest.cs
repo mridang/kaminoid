@@ -19,7 +19,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "a templated server url resolves from the default of each variable when no overrides are given"
     )]
-    [Trait("bhv", "misc278")]
     public void ATemplatedServerUrlResolvesFromTheDefaultOfEachVariableWhenNoOverridesAreGiven()
     {
         var server = new ServerConfiguration(
@@ -44,7 +43,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "substitutes variables with their default values")]
-    [Trait("bhv", "servers010")]
     public void SubstitutesVariablesWithTheirDefaultValues()
     {
         var server = new ServerConfiguration(
@@ -61,7 +59,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "a partial override keeps the other variables defaults")]
-    [Trait("bhv", "servers001")]
     public void APartialOverrideKeepsTheOtherVariablesDefaults()
     {
         var server = new ServerConfiguration(
@@ -80,7 +77,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "rejects override value outside the variable enum")]
-    [Trait("bhv", "servers008")]
     public void RejectsOverrideValueOutsideTheVariableEnum()
     {
         var server = new ServerConfiguration(
@@ -104,7 +100,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "a server keeps the name it was built with and a server built without a name has none"
     )]
-    [Trait("bhv", "servers501")]
     public void AServerKeepsTheNameItWasBuiltWithAndAServerBuiltWithoutANameHasNone()
     {
         var named = new ServerConfiguration("https://api.example.com", null, null, "primary");
@@ -117,7 +112,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "looking up a server by a name that no server has fails listing the known names"
     )]
-    [Trait("bhv", "servers502")]
     public void LookingUpAServerByANameThatNoServerHasFailsListingTheKnownNames()
     {
         var ex = Assert.Throws<ArgumentException>(() => Servers.ByName("missing"));
@@ -126,7 +120,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "default value outside the enum is rejected")]
-    [Trait("bhv", "servers004")]
     public void DefaultValueOutsideTheEnumIsRejected()
     {
         var server = new ServerConfiguration(
@@ -148,7 +141,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "accepts an override value that is in the variable enum")]
-    [Trait("bhv", "servers003")]
     public void AcceptsAnOverrideValueThatIsInTheVariableEnum()
     {
         var server = new ServerConfiguration(
@@ -167,7 +159,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "variable without an enum accepts any override")]
-    [Trait("bhv", "servers014")]
     public void VariableWithoutAnEnumAcceptsAnyOverride()
     {
         var server = new ServerConfiguration(
@@ -183,7 +174,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "template without variables is returned unchanged")]
-    [Trait("bhv", "servers011")]
     public void TemplateWithoutVariablesIsReturnedUnchanged()
     {
         var server = new ServerConfiguration(
@@ -202,7 +192,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "server URL template variables are replaced with the supplied values when the URL is built"
     )]
-    [Trait("bhv", "misc297")]
     public void ServerURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt()
     {
         var server = new ServerConfiguration(
@@ -231,7 +220,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "when no override is supplied for a variable its default value is used in the URL"
     )]
-    [Trait("bhv", "misc258")]
     public void WhenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL()
     {
         var server = new ServerConfiguration(
@@ -250,7 +238,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "passing null for an enum variable is rejected with an error instead of being substituted"
     )]
-    [Trait("bhv", "misc260")]
     public void PassingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted()
     {
         var server = new ServerConfiguration(
@@ -270,7 +257,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "a value containing backslash sequences is inserted into the URL exactly as given"
     )]
-    [Trait("bhv", "misc261")]
     public void AValueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven()
     {
         var server = new ServerConfiguration(
@@ -286,7 +272,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "a variable repeated in the template is replaced everywhere")]
-    [Trait("bhv", "servers002")]
     public void AVariableRepeatedInTheTemplateIsReplacedEverywhere()
     {
         var server = new ServerConfiguration(
@@ -305,7 +290,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "does not expand a placeholder that a substituted value introduces")]
-    [Trait("bhv", "servers005")]
     public void DoesNotExpandAPlaceholderThatASubstitutedValueIntroduces()
     {
         var server = new ServerConfiguration(
@@ -322,7 +306,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "leaves an unknown placeholder in the template untouched")]
-    [Trait("bhv", "servers007")]
     public void LeavesAnUnknownPlaceholderInTheTemplateUntouched()
     {
         var server = new ServerConfiguration(
@@ -337,7 +320,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "changing the variables map a server configuration was built from does not change it"
     )]
-    [Trait("bhv", "servers025")]
     public void ChangingTheVariablesMapAServerConfigurationWasBuiltFromDoesNotChangeIt()
     {
         var variables = new Dictionary<string, ServerVariable>
@@ -354,7 +336,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "a per operation server variable value outside its enum is rejected")]
-    [Trait("bhv", "servers020")]
     public void APerOperationServerVariableValueOutsideItsEnumIsRejected()
     {
         var server = new ServerConfiguration(
@@ -374,7 +355,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "a server URL with special characters in its defaults and enum values resolves them raw"
     )]
-    [Trait("bhv", "servers021")]
     public void AServerURLWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw()
     {
         var server = new ServerConfiguration(
@@ -396,7 +376,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "a server variable value containing replacement patterns is substituted literally"
     )]
-    [Trait("bhv", "servers023")]
     public void AServerVariableValueContainingReplacementPatternsIsSubstitutedLiterally()
     {
         var server = new ServerConfiguration(
@@ -412,7 +391,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "a null set of server variable overrides is refused when the URL is built")]
-    [Trait("bhv", "langcsharp070")]
     public void ANullSetOfServerVariableOverridesIsRefusedWhenTheURLIsBuilt()
     {
         var server = new ServerConfiguration(
@@ -435,7 +413,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "the generated server list and its variables cannot be changed after creation"
     )]
-    [Trait("bhv", "servers028")]
     public void TheGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation()
     {
         var servers = Assert.IsAssignableFrom<IList<ServerConfiguration>>(Servers.All);
@@ -461,7 +438,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "a collection passed into a model is copied so later source changes do not reach it"
     )]
-    [Trait("bhv", "misc139")]
     public void ACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt()
     {
         var source = new Dictionary<string, ServerVariable>
@@ -480,7 +456,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "editing the variables map from a server configuration does not change the configuration"
     )]
-    [Trait("bhv", "misc154")]
     public void EditingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration()
     {
         var server = new ServerConfiguration(
@@ -501,7 +476,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "the list of all generated servers keeps the order in which they are declared"
     )]
-    [Trait("bhv", "misc156")]
     public void TheListOfAllGeneratedServersKeepsTheOrderInWhichTheyAreDeclared()
     {
         Assert.Same(Servers.Server0, Servers.All[0]);
@@ -512,7 +486,6 @@ public class ServerConfigurationTest
     [Fact(
         DisplayName = "a server built with explicit variable values resolves those values into its URL"
     )]
-    [Trait("bhv", "misc157")]
     public void AServerBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsURL()
     {
         var server = new ServerConfiguration(
@@ -532,7 +505,6 @@ public class ServerConfigurationTest
     }
 
     [Fact(DisplayName = "a server built with a fixed URL reports exactly that URL unchanged")]
-    [Trait("bhv", "misc158")]
     public void AServerBuiltWithAFixedURLReportsExactlyThatURLUnchanged()
     {
         var server = new ServerConfiguration("https://fixed.example.com/v1/items");

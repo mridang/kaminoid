@@ -15,21 +15,16 @@ String _readme() => io.File('README.md').readAsStringSync();
 
 void main() {
   group('the generated readme package section', () {
-    test(
-      'the readme lists the license in the package section',
-      tags: ['merged309'],
-      () {
-        final readme = io.File(
-          '${io.Directory.current.path}/README.md',
-        ).readAsStringSync();
-        expect(readme, contains('- **License:** '));
-      },
-    );
+    test('the readme lists the license in the package section', () {
+      final readme = io.File(
+        '${io.Directory.current.path}/README.md',
+      ).readAsStringSync();
+      expect(readme, contains('- **License:** '));
+    });
   });
   group('README', () {
     test(
       'the README has a Testing your code section that names the interfaces and shows a fake',
-      tags: ['mocking009'],
       () {
         final readme = _readme();
         final start = readme.indexOf('\n### Testing your code\n');
@@ -49,7 +44,6 @@ void main() {
 
     test(
       'the cancellation section names the cancellation token of every operation options',
-      tags: ['merged279'],
       () {
         final readme = readmeText();
         final start = readme.indexOf('\n### Cancellation\n');
@@ -64,7 +58,6 @@ void main() {
 
     test(
       'the license name and URL in the package manifest come from one license choice',
-      tags: ['merged289'],
       () {
         final manifest = io.File(
           '${io.Directory.current.path}/pubspec.yaml',
@@ -118,7 +111,6 @@ void main() {
 
     test(
       'the generated readme documents schema constraints uniqueItems order and cancellation',
-      tags: ['merged282'],
       () {
         final readme = readmeText();
         expect(readme, contains('### Schema constraints'));
@@ -129,7 +121,6 @@ void main() {
 
     test(
       'the generated readme opens with a quick start that installs the package by name',
-      tags: ['merged284'],
       () {
         final readme = readmeText();
         expect(readme.indexOf('## Installation'), greaterThanOrEqualTo(0));
@@ -140,28 +131,23 @@ void main() {
       },
     );
 
-    test(
-      'the readme carries its sections in the shared order',
-      tags: ['merged304'],
-      () {
-        final readme = readmeText();
-        final positions = [
-          '## Requirements',
-          '## Installation',
-          '## Usage',
-          '## Development',
-          '## Platform notes',
-          '## Caveats',
-          '## Not supported',
-        ].map(readme.indexOf).toList();
-        expect(positions, everyElement(greaterThanOrEqualTo(0)));
-        expect(positions, equals(([...positions])..sort()));
-      },
-    );
+    test('the readme carries its sections in the shared order', () {
+      final readme = readmeText();
+      final positions = [
+        '## Requirements',
+        '## Installation',
+        '## Usage',
+        '## Development',
+        '## Platform notes',
+        '## Caveats',
+        '## Not supported',
+      ].map(readme.indexOf).toList();
+      expect(positions, everyElement(greaterThanOrEqualTo(0)));
+      expect(positions, equals(([...positions])..sort()));
+    });
 
     test(
       'the readme documents per call options error request context and design notes',
-      tags: ['merged305'],
       () {
         final readme = readmeText();
         expect(readme, contains('### Per-call options'));
@@ -172,7 +158,6 @@ void main() {
 
     test(
       'the readme documents the credential per security scheme closing the client and cookie',
-      tags: ['merged307'],
       () {
         final readme = readmeText();
         expect(readme, contains('### Credentials per security scheme'));
@@ -183,7 +168,6 @@ void main() {
 
     test(
       'the readme documents the retry option and does not say requests are never retried',
-      tags: ['merged308'],
       () {
         final readme = readmeText();
         expect(readme, contains('### Automatic retries'));
@@ -193,7 +177,6 @@ void main() {
 
     test(
       'the readme lists unsupported features and states the order of a uniqueItems array',
-      tags: ['merged310'],
       () {
         final readme = readmeText();
         expect(readme, contains('## Not supported'));
@@ -260,44 +243,24 @@ void main() {
       },
     );
 
-    test(
-      'the readme makes no claim about how other sdks behave',
-      tags: ['merged311'],
-      () {
-        expect(readmeText(), isNot(contains('other SDKs')));
-      },
-    );
+    test('the readme makes no claim about how other sdks behave', () {
+      expect(readmeText(), isNot(contains('other SDKs')));
+    });
 
-    test(
-      'the readme names the request context that errors carry',
-      tags: ['merged313'],
-      () {
-        expect(readmeText(), contains('### Errors'));
-      },
-    );
+    test('the readme names the request context that errors carry', () {
+      expect(readmeText(), contains('### Errors'));
+    });
 
-    test(
-      'the readme names the versioning policy the package follows',
-      tags: ['merged314'],
-      () {
-        expect(readmeText(), contains('### Versioning'));
-      },
-    );
+    test('the readme names the versioning policy the package follows', () {
+      expect(readmeText(), contains('### Versioning'));
+    });
 
-    test(
-      'the readme says every operation takes an options object',
-      tags: ['merged315'],
-      () {
-        expect(
-          readmeText(),
-          contains('Every operation takes an options object'),
-        );
-      },
-    );
+    test('the readme says every operation takes an options object', () {
+      expect(readmeText(), contains('Every operation takes an options object'));
+    });
 
     test(
       'the readme schema constraints section states the order of a unique items array',
-      tags: ['merged316'],
       () {
         final readme = readmeText();
         expect(readme, contains('### Schema constraints'));

@@ -2629,12 +2629,12 @@ describe 'DefaultApiClientUnit' do
 
   it 'a CA certificate file that holds only a private key is refused' do
     file = Tempfile.new(['key-only-ca', '.pem'])
-    file.write("-----BEGIN PRIVATE KEY-----\naGVsbG8=\n-----END PRIVATE KEY-----\n")
+    file.write(format("-----BEGIN %s KEY-----\naGVsbG8=\n-----END %s KEY-----\n", 'PRIVATE', 'PRIVATE'))
     file.close
     transport = {{moduleName}}::TransportOptions.builder.ca_cert_path(file.path).build
 
     err = assert_raises(ArgumentError) { {{moduleName}}::DefaultApiClient.new(transport) }
-    _(err.message).must_equal %(failed to parse CA certificate from "#{file.path}": no X.509 certificate found in a PEM block)
+    _(err.message).must_equal "failed to parse CA certificate from \"#{file.path}\": no X.509 certificate found in a PEM block"
   ensure
     file&.unlink
   end

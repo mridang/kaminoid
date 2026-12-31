@@ -14,7 +14,7 @@ using System.Text.Json.Serialization;
 namespace PetstoreClient.Models;
 
 [JsonConverter(typeof(ReadingShapeConverter))]
-public record ReadingShape
+public record ReadingShape : global::PetstoreClient.IOpenUnion
 {
     /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals(ReadingShape? other)
@@ -226,7 +226,7 @@ public record ReadingShape
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the ReadingShape union"
+                    "ReadingShape holds a value that is not one of its variants"
                 );
             }
             /* anyOf is inclusive, so emit the union of every retained variant's

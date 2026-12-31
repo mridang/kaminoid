@@ -65,3 +65,5 @@ public struct TicketKeyProof: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.signature), forKey: .signature)
   }
 }
+
+extension TicketKeyProof: JSONObjectModel {}

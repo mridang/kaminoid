@@ -324,16 +324,71 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   @impl PetstoreClient.Auth.Authenticator
   def auth_headers(%__MODULE__{} = self), do: auth_headers(self, [])
 
-  # The context of the call (`:cancellation_token`, its cancellation token) reaches the
-  # token request of the delegate.
+  # The context of the call (`:cancellation_token`, its cancellation token) ends its wait for the
+  # discovery and reaches the token request of the delegate.
   @impl PetstoreClient.Auth.Authenticator
   def auth_headers(%__MODULE__{} = self, context) do
-    self = resolve_delegate(self)
+    self = resolve_for_call(self, Keyword.get(context, :cancellation_token))
 
     PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(
       self.delegate,
       context
     )
+  end
+
+  # `resolve_delegate/1` for a call with a cancellation token. The discovery belongs to every call that waits for
+  # it, so it runs in a process of its own: a call that is cancelled stops waiting, and the discovery goes on,
+  # fills the cache and releases the lock for the others.
+  defp resolve_for_call(self, nil), do: resolve_delegate(self)
+
+  defp resolve_for_call(self, token) do
+    :ok = PetstoreClient.CancellationToken.check!([token])
+    caller = self()
+    ref = make_ref()
+
+    {_pid, monitor} =
+      spawn_monitor(fn ->
+        answer =
+          try do
+            {:ok, resolve_delegate(self)}
+          rescue
+            error -> {:raise, error, __STACKTRACE__}
+          end
+
+        send(caller, {ref, answer})
+      end)
+
+    await_delegate(ref, monitor, token)
+  end
+
+  defp await_delegate(ref, monitor, token) do
+    receive do
+      {^ref, answer} ->
+        Process.demonitor(monitor, [:flush])
+
+        case answer do
+          {:ok, resolved} -> resolved
+          {:raise, error, stacktrace} -> reraise error, stacktrace
+        end
+
+      {:DOWN, ^monitor, :process, _pid, reason} ->
+        exit(reason)
+    after
+      10 ->
+        if PetstoreClient.CancellationToken.cancelled?(token) do
+          Process.demonitor(monitor, [:flush])
+          # An answer that came at the same moment does not stay in the mailbox of the caller.
+          receive do
+            {^ref, _answer} -> :ok
+          after
+            0 -> :ok
+          end
+
+          raise PetstoreClient.Errors.CancelledException
+        end
+
+        await_delegate(ref, monitor, token)
+    end
   end
 
   # A copy of the authenticator that was never handed the ApiClient (the caller's,

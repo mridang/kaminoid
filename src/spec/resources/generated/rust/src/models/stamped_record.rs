@@ -41,13 +41,19 @@ impl<'de> serde::Deserialize<'de> for StampedRecordObjectEnum {
     }
 }
 
+/// Serde default for the required `object` field: a payload that leaves out
+/// `object` takes the default of the schema. An explicit `null` is refused.
+fn default_object() -> StampedRecordObjectEnum {
+    StampedRecordObjectEnum::Stamp
+}
+
 /// StampedRecord is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub struct StampedRecord {
     /// Example: `stamp-1`
     #[serde(rename = "id", skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    #[serde(rename = "object")]
+    #[serde(rename = "object", default = "default_object")]
     pub object: StampedRecordObjectEnum,
 }
 

@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -314,7 +313,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination001")
   @DisplayName("a paged operation reads no page until the first item or page is requested")
   void pagedOperationReadsNoPageUntilTheFirstItemOrPageIsRequested() {
     try (PagedServer server = catalogServer(2, 2)) {
@@ -331,7 +329,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination002")
   @DisplayName(
       "a token cursor operation yields every item of every page in order sending each next cursor")
   void tokenCursorOperationYieldsEveryItemOfEveryPageInOrderSendingEachNextCursor() {
@@ -344,7 +341,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination003")
   @DisplayName("the next request is sent only when the consumer asks for more items")
   void theNextRequestIsSentOnlyWhenTheConsumerAsksForMoreItems() {
     try (PagedServer server = catalogServer(3, 2)) {
@@ -359,7 +355,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination960")
   @DisplayName(
       "a request url on a pages method is the first page only, and the next pages are requested as"
           + " the document says")
@@ -393,7 +388,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination007")
   @DisplayName("a Link header operation follows rel next and ends when it is absent")
   void linkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent() {
     try (PagedServer server = sameOriginFeed(3)) {
@@ -404,7 +398,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination008")
   @DisplayName("a Link next URL on another origin is refused and no credentials are sent to it")
   void linkNextUrlOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt() {
     try (PagedServer elsewhere =
@@ -437,7 +430,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination009")
   @DisplayName(
       "an empty page with a next cursor continues and an absent null or empty cursor ends"
           + " iteration")
@@ -457,7 +449,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination010")
   @DisplayName(
       "pages yield one page per response with its items status headers body and next cursor")
   void pagesYieldOnePagePerResponseWithItsItemsStatusHeadersBodyAndNextCursor() {
@@ -486,7 +477,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("merged336")
   @DisplayName(
       "the text form of a page shows its item count and status and never its items or body")
   void theTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody() {
@@ -503,7 +493,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination011")
   @DisplayName(
       "the cursor passed to the paged method is the starting position and the first request sends"
           + " it")
@@ -520,7 +509,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination012")
   @DisplayName("resuming with the next cursor of a page continues with the following page")
   void resumingWithTheNextCursorOfAPageContinuesWithTheFollowingPage() {
     try (PagedServer server = catalogServer(3, 1)) {
@@ -540,7 +528,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination013")
   @DisplayName(
       "every other parameter including the page size is repeated unchanged on each page request")
   void everyOtherParameterIncludingThePageSizeIsRepeatedUnchangedOnEachPageRequest() {
@@ -561,7 +548,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination014")
   @DisplayName(
       "a repeated cursor or an offset that does not advance raises a pagination error not a loop")
   void repeatedCursorOrAnOffsetThatDoesNotAdvanceRaisesAPaginationErrorNotALoop() {
@@ -582,7 +568,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination015")
   @DisplayName(
       "an error on a later page is raised after the earlier items are delivered and ends iteration")
   void anErrorOnALaterPageIsRaisedAfterTheEarlierItemsAreDeliveredAndEndsIteration() {
@@ -605,7 +590,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination016")
   @DisplayName("a 503 on the second page is retried under the retry rules and iteration continues")
   void a503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues() {
     try (PagedServer server =
@@ -621,7 +605,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination017")
   @DisplayName("the per call timeout headers and retry count apply to each page request")
   void thePerCallTimeoutHeadersAndRetryCountApplyToEachPageRequest() {
     try (PagedServer server =
@@ -658,7 +641,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination018")
   @DisplayName("stopping early sends no further request and leaves nothing to close")
   void stoppingEarlySendsNoFurtherRequestAndLeavesNothingToClose() {
     try (PagedServer server = catalogServer(3, 2)) {
@@ -671,7 +653,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination019")
   @DisplayName("cancelling mid iteration aborts the in flight page request and is not a timeout")
   void cancellingMidIterationAbortsTheInFlightPageRequestAndIsNotATimeout() throws Exception {
     try (PagedServer server =
@@ -713,7 +694,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination020")
   @DisplayName("iterating a second time starts again from the starting position")
   void iteratingASecondTimeStartsAgainFromTheStartingPosition() {
     try (PagedServer server = catalogServer(2, 2)) {
@@ -728,7 +708,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination021")
   @DisplayName(
       "a page that does not decode fails with a serialization error after the earlier items")
   void pageThatDoesNotDecodeFailsWithASerializationErrorAfterTheEarlierItems() {
@@ -749,7 +728,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination022")
   @DisplayName("a refreshed credential is used for the next page")
   void refreshedCredentialIsUsedForTheNextPage() {
     try (PagedServer server = catalogServer(3, 1)) {
@@ -780,7 +758,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination023")
   @DisplayName("an error from a Link driven page request carries the path without the query")
   void anErrorFromALinkDrivenPageRequestCarriesThePathWithoutTheQuery() {
     try (PagedServer server =
@@ -804,7 +781,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination024")
   @DisplayName(
       "an operation with two candidate cursors, two array properties, a non-GET method or several"
           + " 2xx bodies gets no paged method")
@@ -835,7 +811,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination025")
   @DisplayName("a paged method has the same parameters in the same order as the base method")
   void pagedMethodHasTheSameParametersInTheSameOrderAsTheBaseMethod() {
     for (java.lang.reflect.Method pages : PetApi.class.getMethods()) {
@@ -860,7 +835,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination026")
   @DisplayName(
       "the generator option overrides inference and can switch an operation or the feature off")
   void theGeneratorOptionOverridesInferenceAndCanSwitchAnOperationOrTheFeatureOff() {
@@ -875,7 +849,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination027")
   @DisplayName("headers and options given to the paged method are sent on every page request")
   void headersAndOptionsGivenToThePagedMethodAreSentOnEveryPageRequest() {
     try (PagedServer server = sameOriginFeed(3)) {
@@ -894,7 +867,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination028")
   @DisplayName(
       "the next pages cursor comes from the accepted response never from a retried attempt")
   void theNextPagesCursorComesFromTheAcceptedResponseNeverFromARetriedAttempt() {
@@ -915,7 +887,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination030")
   @DisplayName(
       "a vendor extension on an operation is read as a hint and the override option wins over it")
   void vendorExtensionOnAnOperationIsReadAsAHintAndTheOverrideOptionWinsOverIt() {
@@ -926,7 +897,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination031")
   @DisplayName(
       "a repeated cursor failure is a pagination error and is not a network error or an API error")
   void repeatedCursorFailureIsAPaginationErrorAndIsNotANetworkErrorOrAnApiError() {
@@ -950,7 +920,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination004")
   @DisplayName(
       "an offset and limit operation advances the offset by the items received and ends on an empty"
           + " page")
@@ -963,7 +932,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination005")
   @DisplayName("a page number operation starts at the supplied page and increments it")
   void pageNumberOperationStartsAtTheSuppliedPageAndIncrementsIt() {
     try (PagedServer server = pageNumberServer()) {
@@ -974,7 +942,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination006")
   @DisplayName("an id cursor operation ends when has more is false")
   void anIdCursorOperationEndsWhenHasMoreIsFalse() {
     try (PagedServer server = afterServer()) {
@@ -986,7 +953,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination029")
   @DisplayName("a next URL in the body is followed and a next URL on another origin is refused")
   void nextUrlInTheBodyIsFollowedAndANextUrlOnAnotherOriginIsRefused() {
     try (PagedServer server = nextUrlServer(3)) {
@@ -1025,7 +991,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination033")
   @DisplayName(
       "a Link header on several lines is read whole and a rel next on the second line is followed")
   void linkHeaderOnSeveralLinesIsReadWholeAndARelNextOnTheSecondLineIsFollowed() {
@@ -1054,7 +1019,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("merged317")
   @DisplayName("the relations of a link are split on any white space")
   void theRelationsOfALinkAreSplitOnAnyWhiteSpace() {
     List<String> asked = new java.util.ArrayList<>();
@@ -1080,7 +1044,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination035")
   @DisplayName("white space around a next link is trimmed, line breaks included")
   void whiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded() {
     List<String> asked = new java.util.ArrayList<>();
@@ -1101,7 +1064,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination034")
   @DisplayName("an empty or blank next URL in the body ends the list after one request")
   void anEmptyOrBlankNextUrlInTheBodyEndsTheListAfterOneRequest() {
     for (String next : List.of("", "  ")) {
@@ -1123,7 +1085,6 @@ class PaginatorTest {
   }
 
   @Test
-  @Tag("pagination032")
   @DisplayName("an operation that is streamed is never also given a paged method")
   void anOperationThatIsStreamedIsNeverAlsoGivenAPagedMethod() {
     for (java.lang.reflect.Method method : StoreApi.class.getMethods()) {

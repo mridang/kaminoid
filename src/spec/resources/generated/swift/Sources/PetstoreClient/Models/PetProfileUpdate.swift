@@ -219,6 +219,8 @@ public struct PetProfileUpdate: Codable, Sendable, Equatable, Hashable {
   }
 }
 
+extension PetProfileUpdate: JSONObjectModel {}
+
 /* A `format: password` property never reaches a log: reflection, print and
    dump show it as ***. The wire form is unchanged. */
 extension PetProfileUpdate: CustomReflectable {

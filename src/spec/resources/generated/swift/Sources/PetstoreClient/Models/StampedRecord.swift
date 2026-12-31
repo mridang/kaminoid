@@ -79,3 +79,5 @@ public struct StampedRecord: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.object), forKey: .object)
   }
 }
+
+extension StampedRecord: JSONObjectModel {}

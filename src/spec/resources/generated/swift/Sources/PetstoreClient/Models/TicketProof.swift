@@ -171,3 +171,5 @@ extension TicketProof: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension TicketProof: JSONObjectModel {}

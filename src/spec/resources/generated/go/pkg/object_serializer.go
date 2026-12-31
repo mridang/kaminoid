@@ -197,20 +197,38 @@ func unescapeLineSeparators(data []byte) []byte {
 	return out
 }
 
-// isJSONNull reports whether data is exactly the JSON literal null, ignoring
-// surrounding whitespace and a leading UTF-8 byte order mark.
-// looksLikeJSONDocument reports whether body is a JSON document other than a
-// string: an object, an array, a number, a boolean or null. Only a string holds
-// the base64 text of a byte slice; an operation that returns bytes hands over
-// any other JSON document as the bytes that arrived.
-func looksLikeJSONDocument(body string) bool {
-	trimmed := strings.TrimLeft(body, " \t\r\n")
-	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
-		return true
-	}
-	return !strings.HasPrefix(trimmed, "\"") && json.Valid([]byte(trimmed))
+// holdsNoJSONString reports whether body starts with something other than the
+// quote of a JSON string, white space and a byte order mark aside. Only a string
+// holds the base64 text of a byte slice; an operation that returns bytes hands
+// over any other body, JSON or not, as the bytes that arrived (D1063).
+func holdsNoJSONString(body string) bool {
+	trimmed := strings.TrimLeft(strings.TrimPrefix(body, "\uFEFF"), " \t\r\n")
+	return trimmed != "" && trimmed[0] != '"'
 }
 
+// decodeByteResult returns the bytes of a response body for an operation that
+// returns bytes. Under a JSON Content-Type, or none, a JSON string is strict
+// base64 and any other body is kept as it arrived. Under another text type the
+// bytes are those of the text, and under a binary type the transport carried the
+// body as base64 text, which is decoded.
+func decodeByteResult(body, contentType string) ([]byte, error) {
+	switch {
+	case contentType == "" || newHeaderSelector().isJSONMIME(contentType):
+		if holdsNoJSONString(body) {
+			return []byte(body), nil
+		}
+		var decoded []byte
+		err := deserialize([]byte(body), &decoded)
+		return decoded, err
+	case isTextContentType(contentType):
+		return []byte(body), nil
+	default:
+		return decodeBinaryResponse(body)
+	}
+}
+
+// isJSONNull reports whether data is exactly the JSON literal null, ignoring
+// surrounding whitespace and a leading UTF-8 byte order mark.
 func isJSONNull(data []byte) bool {
 	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 	return string(bytes.TrimSpace(data)) == "null"

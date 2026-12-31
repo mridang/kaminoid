@@ -77,3 +77,5 @@ public struct StockItem: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.matrix), forKey: .matrix)
   }
 }
+
+extension StockItem: JSONObjectModel {}

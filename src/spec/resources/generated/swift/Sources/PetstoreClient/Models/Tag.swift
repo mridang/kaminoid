@@ -61,3 +61,5 @@ public struct Tag: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.name), forKey: .name)
   }
 }
+
+extension Tag: JSONObjectModel {}

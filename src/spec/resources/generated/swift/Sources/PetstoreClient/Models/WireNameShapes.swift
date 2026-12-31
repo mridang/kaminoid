@@ -79,3 +79,5 @@ public struct WireNameShapes: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.code), forKey: .code)
   }
 }
+
+extension WireNameShapes: JSONObjectModel {}

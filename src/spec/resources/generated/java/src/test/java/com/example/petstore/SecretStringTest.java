@@ -19,13 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class SecretStringTest {
 
   @Test
-  @Tag("secretstring001")
   @DisplayName("every default text form prints the placeholder and never the value")
   void everyDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
     SecretString secret = new SecretString("hunter2");
@@ -36,14 +34,12 @@ class SecretStringTest {
   }
 
   @Test
-  @Tag("secretstring002")
   @DisplayName("only the accessor reveals the value")
   void onlyTheAccessorRevealsTheValue() {
     assertEquals("hunter2", new SecretString("hunter2").expose());
   }
 
   @Test
-  @Tag("secretstring003")
   @DisplayName("the serializer writes the plain string and reads it back as a secret")
   void theSerializerWritesThePlainStringAndReadsItBackAsASecret() throws Exception {
     ObjectSerializer serializer = new ObjectSerializer();
@@ -61,7 +57,6 @@ class SecretStringTest {
   }
 
   @Test
-  @Tag("secretstring003")
   @DisplayName("two secrets with the same value are equal")
   void twoSecretsWithTheSameValueAreEqual() {
     assertEquals(new SecretString("a"), new SecretString("a"));
@@ -70,7 +65,6 @@ class SecretStringTest {
   }
 
   @Test
-  @Tag("merged293")
   @DisplayName("the native serialisation of a secret is refused so the value is never written")
   void theNativeSerialisationOfASecretIsRefusedSoTheValueIsNeverWritten() throws Exception {
     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();

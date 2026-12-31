@@ -139,3 +139,5 @@ public struct NativeValues: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.contact), forKey: .contact)
   }
 }
+
+extension NativeValues: JSONObjectModel {}

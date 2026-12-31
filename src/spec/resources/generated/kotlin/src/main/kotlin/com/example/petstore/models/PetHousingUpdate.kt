@@ -35,7 +35,7 @@ sealed interface PetHousingUpdate {
     object Serializer : kotlinx.serialization.KSerializer<PetHousingUpdate> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("PetHousingUpdate") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         override fun serialize(
@@ -66,7 +66,9 @@ sealed interface PetHousingUpdate {
             val obj =
                 element as? kotlinx.serialization.json.JsonObject
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for PetHousingUpdate but found ${element::class.simpleName}",
+                        "Expected a JSON object for PetHousingUpdate, got " +
+                            com.example.petstore.ObjectSerializer
+                                .jsonTypeOf(element),
                     )
             val discriminator =
                 (

@@ -56,7 +56,7 @@ public final class BrowserAuthImplicitAuthenticator extends OAuth2ImplicitAuthen
   }
 
   /* A credential comes from the caller first, then from its environment variable (empty counts as
-   * unset); an explicit empty value is refused and never replaced by the environment (auth023);
+   * unset); an explicit empty value is refused and never replaced by the environment;
    * a credential found nowhere is refused. */
   private static String resolveCredential(
       @Nullable String explicit, String field, String envName, Map<String, String> environment) {

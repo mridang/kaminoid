@@ -80,12 +80,12 @@ class ReserveStockResponse {
         'Cannot serialize ReserveStockResponse: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is Reservation || v is ReservationReceipt || false)) {
       throw SerializationException(
-        'Cannot serialize ReserveStockResponse: ${v.runtimeType} is not a variant of ReserveStockResponse',
+        'ReserveStockResponse holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {

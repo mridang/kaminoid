@@ -201,7 +201,6 @@ import Testing
   }
 
   /* A paged operation reads no page until the first item or page is requested. */
-  // bhv: pagination001
   @Test("a paged operation reads no page until the first item or page is requested")
   func testAPagedOperationReadsNoPageUntilTheFirstItemOrPageIsRequested() async throws {
     let server = try catalogServer(2, 2)
@@ -219,7 +218,6 @@ import Testing
   }
 
   /* A token-cursor operation yields every item of every page in order and sends the next page's cursor. */
-  // bhv: pagination002
   @Test(
     "a token cursor operation yields every item of every page in order sending each next cursor")
   func testATokenCursorOperationYieldsEveryItemOfEveryPageInOrderSendingEachNextCursor()
@@ -234,7 +232,6 @@ import Testing
   }
 
   /* The next request is sent only when the consumer asks for more items. */
-  // bhv: pagination003
   @Test("the next request is sent only when the consumer asks for more items")
   func testTheNextRequestIsSentOnlyWhenTheConsumerAsksForMoreItems() async throws {
     let server = try catalogServer(3, 2)
@@ -249,7 +246,6 @@ import Testing
   }
 
   /* An offset-and-limit operation advances the offset by the items received and ends on an empty page. */
-  // bhv: pagination004
   @Test(
     "an offset and limit operation advances the offset by the items received and ends on an empty page"
   )
@@ -266,7 +262,6 @@ import Testing
   }
 
   /* A page-number operation starts at the supplied page and increments it. */
-  // bhv: pagination005
   @Test("a page number operation starts at the supplied page and increments it")
   func testAPageNumberOperationStartsAtTheSuppliedPageAndIncrementsIt() async throws {
     let server = try pageNumberServer()
@@ -279,7 +274,6 @@ import Testing
   }
 
   /* An id-cursor operation ends when has_more is false. */
-  // bhv: pagination006
   @Test("an id cursor operation ends when has more is false")
   func testAnIdCursorOperationEndsWhenHasMoreIsFalse() async throws {
     let server = try afterServer()
@@ -293,7 +287,6 @@ import Testing
   }
 
   /* A Link-header operation follows rel=next and ends when it is absent. */
-  // bhv: pagination007
   @Test("a Link header operation follows rel next and ends when it is absent")
   func testALinkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent() async throws {
     let server = try feedServer(3)
@@ -307,7 +300,6 @@ import Testing
   }
 
   /* A Link next URL on another origin is refused and no credentials are sent to it. */
-  // bhv: pagination008
   @Test("a Link next URL on another origin is refused and no credentials are sent to it")
   func testALinkNextURLOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt() async throws {
     let elsewhere = try pagedServer(ownOrigin: true) { _, _ in .ok("[\(self.pagedPet("stolen"))]") }
@@ -328,7 +320,6 @@ import Testing
   }
 
   /* An empty page with a next cursor continues and an absent, null or empty cursor ends. */
-  // bhv: pagination009
   @Test(
     "an empty page with a next cursor continues and an absent null or empty cursor ends iteration")
   func testAnEmptyPageWithANextCursorContinuesAndAnAbsentNullOrEmptyCursorEndsIteration()
@@ -349,7 +340,6 @@ import Testing
   }
 
   /* Pages yields one page per response with its items, status, headers, decoded body and next cursor. */
-  // bhv: pagination010
   @Test("pages yield one page per response with its items status headers body and next cursor")
   func testPagesYieldOnePagePerResponseWithItsItemsStatusHeadersBodyAndNextCursor() async throws {
     let server = try pagedServer { request, _ in
@@ -373,7 +363,6 @@ import Testing
   }
 
   /* The cursor passed to the paged method is the starting position and the first request sends it. */
-  // bhv: pagination011
   @Test(
     "the cursor passed to the paged method is the starting position and the first request sends it")
   func testTheCursorPassedToThePagedMethodIsTheStartingPositionAndTheFirstRequestSendsIt()
@@ -389,7 +378,6 @@ import Testing
   }
 
   /* Resuming with the next cursor of a page continues with the following page. */
-  // bhv: pagination012
   @Test("resuming with the next cursor of a page continues with the following page")
   func testResumingWithTheNextCursorOfAPageContinuesWithTheFollowingPage() async throws {
     let server = try catalogServer(3, 1)
@@ -406,7 +394,6 @@ import Testing
   }
 
   /* Every other parameter, including the page size, is repeated unchanged on each page request. */
-  // bhv: pagination013
   @Test("every other parameter including the page size is repeated unchanged on each page request")
   func testEveryOtherParameterIncludingThePageSizeIsRepeatedUnchangedOnEachPageRequest()
     async throws
@@ -427,7 +414,6 @@ import Testing
   }
 
   /* A cursor equal to the one just sent, or an offset that did not advance, raises a PaginationException instead of looping. */
-  // bhv: pagination014
   @Test("a repeated cursor or an offset that does not advance raises a pagination error not a loop")
   func testARepeatedCursorOrAnOffsetThatDoesNotAdvanceRaisesAPaginationErrorNotALoop() async throws
   {
@@ -446,7 +432,6 @@ import Testing
   }
 
   /* An error on a later page is raised after the earlier pages' items were delivered and ends iteration. */
-  // bhv: pagination015
   @Test(
     "an error on a later page is raised after the earlier items are delivered and ends iteration")
   func testAnErrorOnALaterPageIsRaisedAfterTheEarlierItemsAreDeliveredAndEndsIteration()
@@ -466,7 +451,6 @@ import Testing
   }
 
   /* A 503 on the second page is retried under the retry rules and iteration continues. */
-  // bhv: pagination016
   @Test("a 503 on the second page is retried under the retry rules and iteration continues")
   func testA503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues() async throws {
     let server = try pagedServer { _, number in
@@ -482,7 +466,6 @@ import Testing
   }
 
   /* The per-call timeout, headers and retry count apply to each page request. */
-  // bhv: pagination017
   @Test("the per call timeout headers and retry count apply to each page request")
   func testThePerCallTimeoutHeadersAndRetryCountApplyToEachPageRequest() async throws {
     let server = try pagedServer { _, number in
@@ -519,7 +502,6 @@ import Testing
   }
 
   /* Stopping early sends no further request and leaves nothing to close. */
-  // bhv: pagination018
   @Test("stopping early sends no further request and leaves nothing to close")
   func testStoppingEarlySendsNoFurtherRequestAndLeavesNothingToClose() async throws {
     let server = try catalogServer(3, 2)
@@ -538,7 +520,6 @@ import Testing
   }
 
   /* Cancelling mid-iteration aborts the in-flight page request and is not reported as a timeout. */
-  // bhv: pagination019
   @Test("cancelling mid iteration aborts the in flight page request and is not a timeout")
   func testCancellingMidIterationAbortsTheInFlightPageRequestAndIsNotATimeout() async throws {
     let server = try RawServer { connection, hit, head in
@@ -577,7 +558,6 @@ import Testing
   }
 
   /* Iterating a second time starts again from the starting position. */
-  // bhv: pagination020
   @Test("iterating a second time starts again from the starting position")
   func testIteratingASecondTimeStartsAgainFromTheStartingPosition() async throws {
     let server = try catalogServer(2, 2)
@@ -591,7 +571,6 @@ import Testing
   }
 
   /* A page that does not decode on a later page fails with the serialization error after the earlier items were delivered. */
-  // bhv: pagination021
   @Test("a page that does not decode fails with a serialization error after the earlier items")
   func testAPageThatDoesNotDecodeFailsWithASerializationErrorAfterTheEarlierItems() async throws {
     let server = try pagedServer { _, number in
@@ -607,7 +586,6 @@ import Testing
   }
 
   /* A refreshed credential is used for the next page. */
-  // bhv: pagination022
   @Test("a refreshed credential is used for the next page")
   func testARefreshedCredentialIsUsedForTheNextPage() async throws {
     let server = try catalogServer(3, 1)
@@ -620,7 +598,6 @@ import Testing
   }
 
   /* An error from a Link-driven page request carries the path without the query. */
-  // bhv: pagination023
   @Test("an error from a Link driven page request carries the path without the query")
   func testAnErrorFromALinkDrivenPageRequestCarriesThePathWithoutTheQuery() async throws {
     let server = try pagedServer(ownOrigin: true) { request, _ in
@@ -638,7 +615,6 @@ import Testing
   }
 
   /* An operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method. */
-  // bhv: pagination024
   @Test(
     "an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method"
   )
@@ -668,7 +644,6 @@ import Testing
   }
 
   /* A paged method has the same parameters in the same order as the base method and the base method is unchanged. */
-  // bhv: pagination025
   @Test("a paged method has the same parameters in the same order as the base method")
   func testAPagedMethodHasTheSameParametersInTheSameOrderAsTheBaseMethod() async throws {
     let server = try pagedServer { request, _ in
@@ -693,7 +668,6 @@ import Testing
   }
 
   /* The generator option overrides inference and can switch an operation or the whole feature off. */
-  // bhv: pagination026
   @Test("the generator option overrides inference and can switch an operation or the feature off")
   func testTheGeneratorOptionOverridesInferenceAndCanSwitchAnOperationOrTheFeatureOff() async throws
   {
@@ -716,7 +690,6 @@ import Testing
   }
 
   /* Headers and options given to the paged method are sent on every page request. */
-  // bhv: pagination027
   @Test("headers and options given to the paged method are sent on every page request")
   func testHeadersAndOptionsGivenToThePagedMethodAreSentOnEveryPageRequest() async throws {
     let server = try feedServer(3)
@@ -733,7 +706,6 @@ import Testing
   }
 
   /* The cursor for the next page is taken from the accepted response, never from a retried attempt. */
-  // bhv: pagination028
   @Test("the next pages cursor comes from the accepted response never from a retried attempt")
   func testTheNextPagesCursorComesFromTheAcceptedResponseNeverFromARetriedAttempt() async throws {
     let server = try pagedServer { request, number in
@@ -749,7 +721,6 @@ import Testing
     #expect(paramsSeen(server, "cursor") == [nil, nil, "c1"])
   }
 
-  // bhv: pagination033
   @Test(
     "a Link header on several lines is read whole and a rel next on the second line is followed")
   func testALinkHeaderOnSeveralLinesIsReadWholeAndARelNextOnTheSecondLineIsFollowed() async throws {
@@ -769,7 +740,6 @@ import Testing
     #expect(items == ["first", "http://localhost/items?page=2"])
   }
 
-  // bhv: pagination034
   @Test(
     "an empty or blank next URL in the body ends the list after one request", arguments: ["", "  "])
   func testAnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(next: String) async throws {
@@ -786,7 +756,6 @@ import Testing
     #expect(items == ["first"])
   }
 
-  // bhv: pagination035
   @Test("white space around a next link is trimmed, line breaks included")
   func testWhiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded() async throws {
     let pages: Paginator<String, Void> = Paginator<String, Void>.ofNextUrl(
@@ -806,7 +775,6 @@ import Testing
   }
 
   /* A next URL in the body is followed, and a next URL on another origin is refused and nothing is sent to it. */
-  // bhv: pagination029
   @Test("a next URL in the body is followed and a next URL on another origin is refused")
   func testANextURLInTheBodyIsFollowedAndANextURLOnAnotherOriginIsRefused() async throws {
     let server = try nextUrlServer(3)
@@ -833,7 +801,6 @@ import Testing
   }
 
   /* A vendor extension on an operation is read as a hint, and the override option wins over it. */
-  // bhv: pagination030
   @Test("a vendor extension on an operation is read as a hint and the override option wins over it")
   func testAVendorExtensionOnAnOperationIsReadAsAHintAndTheOverrideOptionWinsOverIt() async throws {
     let server = try pagedServer { request, _ in
@@ -850,7 +817,6 @@ import Testing
   }
 
   /* The repeated-cursor failure is a PaginationException and is not a network error or an API error. */
-  // bhv: pagination031
   @Test(
     "a repeated cursor failure is a pagination error and is not a network error or an API error")
   func testARepeatedCursorFailureIsAPaginationErrorAndIsNotANetworkErrorOrAnAPIError() async throws
@@ -874,7 +840,6 @@ import Testing
   }
 
   /* An operation that is streamed is never also given a paged method. */
-  // bhv: pagination032
   @Test("an operation that is streamed is never also given a paged method")
   func testAnOperationThatIsStreamedIsNeverAlsoGivenAPagedMethod() throws {
     let source = try apiSource("StoreApi.swift")
@@ -882,7 +847,6 @@ import Testing
     #expect(source.contains("exportOrdersStream("))
   }
 
-  // bhv: pagination960
   @Test(
     "a request url on a pages method is the first page only, and the next pages are requested as the document says"
   )
@@ -938,7 +902,6 @@ import Testing
     #expect(links.requests.last?.header("Authorization")?.hasPrefix("Bearer n") == true)
   }
 
-  // bhv: merged317
   @Test("the relations of a link are split on any white space")
   func testTheRelationsOfALinkAreSplitOnAnyWhiteSpace() {
     let header = "<https://example.com/a>; rel=\"next\tlast\nprev  first\""
@@ -949,7 +912,6 @@ import Testing
       ])
   }
 
-  // bhv: merged336
   @Test("the text form of a page shows its item count and status and never its items or body")
   func testTheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody() {
     let page = Page<String, String>(

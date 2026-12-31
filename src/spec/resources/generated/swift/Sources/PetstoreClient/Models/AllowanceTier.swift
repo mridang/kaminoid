@@ -96,3 +96,5 @@ public struct AllowanceTier: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.extras), forKey: .extras)
   }
 }
+
+extension AllowanceTier: JSONObjectModel {}

@@ -97,9 +97,9 @@ class TreatmentRecord {
       );
     }
     for (final v in _values) {
-      if (v is! Map && !(v is Surgery || v is Medication || false)) {
+      if (!(v is Surgery || v is Medication || false)) {
         throw SerializationException(
-          'Cannot serialize TreatmentRecord: ${v.runtimeType} is not a variant of TreatmentRecord',
+          'TreatmentRecord holds a value that is not one of its variants',
         );
       }
     }

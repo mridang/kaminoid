@@ -143,7 +143,6 @@ void main() {
   group('OpenTelemetryCallHook recipe', () {
     test(
       'the span is named with the spec operation id and has kind client',
-      tags: ['telemetry001'],
       () async {
         final setup = _Setup();
 
@@ -157,7 +156,6 @@ void main() {
 
     test(
       'a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset',
-      tags: ['telemetry002'],
       () async {
         final setup = _Setup();
 
@@ -178,7 +176,6 @@ void main() {
 
     test(
       'a 4xx or 5xx response sets the error type to the status code and marks the span as an error',
-      tags: ['telemetry003'],
       () async {
         final setup = _Setup(status: 404);
 
@@ -194,7 +191,6 @@ void main() {
 
     test(
       'the error type is timeout network error serialization error cancelled or OTHER as matched',
-      tags: ['telemetry004'],
       () {
         final setup = _Setup();
         final errors = <Object, String>{
@@ -218,29 +214,24 @@ void main() {
       },
     );
 
-    test(
-      'a call with no response sets no status code on the span',
-      tags: ['telemetry005'],
-      () {
-        final setup = _Setup();
+    test('a call with no response sets no status code on the span', () {
+      final setup = _Setup();
 
-        setup.finishWith(
-          CallOutcome(
-            statusCode: 0,
-            headers: null,
-            error: const NetworkException(message: 'refused'),
-          ),
-        );
+      setup.finishWith(
+        CallOutcome(
+          statusCode: 0,
+          headers: null,
+          error: const NetworkException(message: 'refused'),
+        ),
+      );
 
-        final span = setup.exporter.spans.single;
-        expect(span.attributes.get('http.response.status_code'), isNull);
-        expect(span.status.code, equals(otel.StatusCode.error));
-      },
-    );
+      final span = setup.exporter.spans.single;
+      expect(span.attributes.get('http.response.status_code'), isNull);
+      expect(span.status.code, equals(otel.StatusCode.error));
+    });
 
     test(
       'the span is a child of the callers active span and the traceparent names it as parent',
-      tags: ['telemetry006'],
       () async {
         final setup = _Setup();
         final parent = setup.tracer.startSpan('caller');
@@ -276,7 +267,6 @@ void main() {
 
     test(
       'a call retried by the transport records one span and one count',
-      tags: ['telemetry007'],
       () async {
         final setup = _Setup(statuses: [503, 503, 200]);
 
@@ -290,7 +280,6 @@ void main() {
 
     test(
       'the request count is incremented once per call with the same attributes as the span',
-      tags: ['telemetry008'],
       () async {
         final setup = _Setup();
 
@@ -322,7 +311,6 @@ void main() {
 
     test(
       'the duration histogram records one value in seconds per call with the spans attributes',
-      tags: ['telemetry009'],
       () async {
         final setup = _Setup();
 
@@ -364,7 +352,6 @@ void main() {
 
     test(
       'the instrumentation scope is named after the published package and carries the SDK version',
-      tags: ['telemetry010'],
       () async {
         final setup = _Setup();
 
@@ -378,7 +365,6 @@ void main() {
 
     test(
       'a provider handed to the adapter is used instead of the global one',
-      tags: ['telemetry011'],
       () async {
         final setup = _Setup();
 
@@ -393,7 +379,6 @@ void main() {
 
     test(
       'a propagator handed to the adapter writes the trace headers instead of the global one',
-      tags: ['telemetry040'],
       () {
         final setup = _Setup();
         final hook = OpenTelemetryCallHook(
@@ -427,7 +412,6 @@ void main() {
 
     test(
       'with no provider configured the adapter does nothing and the call is unchanged',
-      tags: ['telemetry012'],
       () async {
         final sent = <Map<String, String>>[];
         final api = _Api(
@@ -450,25 +434,20 @@ void main() {
       },
     );
 
-    test(
-      'the span ends exactly once, also when the call fails',
-      tags: ['telemetry013'],
-      () async {
-        final setup = _Setup(status: 500, maxRetries: 0);
+    test('the span ends exactly once, also when the call fails', () async {
+      final setup = _Setup(status: 500, maxRetries: 0);
 
-        await expectLater(
-          setup.call(),
-          throwsA(isA<InternalServerErrorException>()),
-        );
+      await expectLater(
+        setup.call(),
+        throwsA(isA<InternalServerErrorException>()),
+      );
 
-        expect(setup.exporter.spans, hasLength(1));
-        expect(setup.exporter.spans.single.endTime, isNotNull);
-      },
-    );
+      expect(setup.exporter.spans, hasLength(1));
+      expect(setup.exporter.spans.single.endTime, isNotNull);
+    });
 
     test(
       'no attribute carries a query string a header value or a credential',
-      tags: ['telemetry014'],
       () async {
         final setup = _Setup();
 

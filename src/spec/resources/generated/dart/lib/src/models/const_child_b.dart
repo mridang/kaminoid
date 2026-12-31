@@ -41,20 +41,19 @@ class ConstChildB {
 
   /// Creates a [ConstChildB] from a JSON map.
   factory ConstChildB.fromJson(Map<String, dynamic> json) {
-    /* DIVERGENCE #10 — a REQUIRED, non-nullable field must be present and
-       non-null on the wire. An absent key reads as null in Dart, so this
-       single guard covers both the missing and explicitly-null cases. We
-       raise the SDK's own SerializationException (not an incidental cast/TypeError)
-       so callers see a uniform, catchable wire-shape failure. */
-    if (json['object'] == null) {
+    /* A required property with a default takes the default when its key is
+       absent; an explicit null is still rejected. */
+    if (json.containsKey('object') && json['object'] == null) {
       throw missingField(json, 'object', 'ConstChildB');
     }
     try {
       return ConstChildB(
-        object: decodeAt(
-          'object',
-          () => ConstChildBObjectEnum.fromJson(json['object'] as String),
-        ),
+        object: json.containsKey('object')
+            ? decodeAt(
+                'object',
+                () => ConstChildBObjectEnum.fromJson(json['object'] as String),
+              )
+            : ConstChildBObjectEnum.otherItem,
       );
     } on TypeError catch (e) {
       throw invalidValue('ConstChildB', e);

@@ -202,19 +202,56 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       throw ConfigurationException.invalidCACertificate(
         "failed to read CA certificate from \"\(path)\": \(error.localizedDescription)")
     }
-    let certificates = parseCaCertificates(certData)
-    #if canImport(Security)
-      let parsed =
-        !certificates.isEmpty
-        && certificates.allSatisfy { SecCertificateCreateWithData(nil, $0 as CFData) != nil }
-    #else
-      let parsed = !certificates.isEmpty
-    #endif
-    guard parsed else {
+    if let reason = caCertificateFailure(certData) {
       throw ConfigurationException.invalidCACertificate(
-        "failed to parse CA certificate from \"\(path)\": no PEM blocks found"
+        "failed to parse CA certificate from \"\(path)\": \(reason)"
       )
     }
+  }
+
+  /// Returns the reason a CA file cannot be used, or nil when every block of it is a certificate. A file with a
+  /// `-----BEGIN ` marker is judged block by block, so one damaged block refuses the whole file:
+  /// a block that does not decode, or that is not an X.509 certificate, has its own reason, and a marker without
+  /// a certificate block gives `no X.509 certificate found in a PEM block`. A file without any marker is a DER
+  /// certificate or says `no PEM blocks found`.
+  static func caCertificateFailure(_ data: Data) -> String? {
+    let begin = "-----BEGIN CERTIFICATE-----"
+    let end = "-----END CERTIFICATE-----"
+    let text = String(decoding: data, as: UTF8.self)
+    guard text.contains("-----BEGIN ") else {
+      guard data.first == 0x30 else { return "no PEM blocks found" }
+      #if canImport(Security)
+        return SecCertificateCreateWithData(nil, data as CFData) == nil
+          ? "the DER data is not an X.509 certificate" : nil
+      #else
+        return nil
+      #endif
+    }
+    var blocks = 0
+    var cursor = text.startIndex
+    while let open = text.range(of: "-----BEGIN ", range: cursor..<text.endIndex) {
+      guard text[open.upperBound...].hasPrefix("CERTIFICATE-----") else {
+        cursor = open.upperBound
+        continue
+      }
+      blocks += 1
+      guard let close = text.range(of: end, range: open.lowerBound..<text.endIndex) else {
+        return "no X.509 certificate found in a PEM block"
+      }
+      let body = String(
+        text[text.index(open.lowerBound, offsetBy: begin.count)..<close.lowerBound]
+          .filter { !$0.isWhitespace })
+      guard let der = Data(base64Encoded: body), !der.isEmpty else {
+        return "a PEM block of the CA file is not valid base64"
+      }
+      #if canImport(Security)
+        if SecCertificateCreateWithData(nil, der as CFData) == nil {
+          return "a PEM block of the CA file is not an X.509 certificate"
+        }
+      #endif
+      cursor = close.upperBound
+    }
+    return blocks == 0 ? "no X.509 certificate found in a PEM block" : nil
   }
 
   /// Splits the contents of a CA certificate file into DER certificates.
@@ -228,7 +265,8 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   static func parseCaCertificates(_ data: Data) -> [Data] {
     let begin = "-----BEGIN CERTIFICATE-----"
     let end = "-----END CERTIFICATE-----"
-    guard let text = String(data: data, encoding: .utf8), text.contains(begin) else {
+    let text = String(decoding: data, as: UTF8.self)
+    guard text.contains(begin) else {
       return data.first == 0x30 ? [data] : []
     }
     var certificates: [Data] = []
@@ -265,7 +303,11 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   /// carry status 0 and keep the `URLError` as ``ApiException/underlyingError``.
   /// The request target in the message is reduced to its path (see
   /// ``transportMessage(_:requestURL:)``).
-  static func transportError(_ urlError: URLError, requestURL: URL? = nil) -> Error {
+  ///
+  /// With `timeout`, the limit of the whole call in seconds, a timeout has the text every SDK gives it.
+  static func transportError(
+    _ urlError: URLError, requestURL: URL? = nil, timeout: TimeInterval? = nil
+  ) -> Error {
     if urlError.code == .cancelled && _Concurrency.Task.isCancelled {
       return CancellationError()
     }
@@ -273,7 +315,8 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     if urlError.code == .timedOut {
       return NetworkTimeoutException(
         statusCode: 0,
-        message: message,
+        message: timeout.map { "Request timed out after \(Int(($0 * 1000).rounded())) ms" }
+          ?? message,
         underlyingError: urlError
       )
     }
@@ -560,7 +603,8 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       send: { current, sent, remaining in
         try await self.openStreamOnce(
           method: method, url: url, headers: current, body: sent, budget: remaining,
-          idle: idle, acceptCompression: acceptCompression, omitHeaders: controls.omitHeaders)
+          total: total, idle: idle, acceptCompression: acceptCompression,
+          omitHeaders: controls.omitHeaders)
       })
   }
 
@@ -568,20 +612,23 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   /// returns once the final response headers are in.
   private func openStreamOnce(
     method: String, url: String, headers: [String: String], body: Any?,
-    budget: TimeInterval?, idle: TimeInterval?, acceptCompression: Bool, omitHeaders: [String]
+    budget: TimeInterval?, total: TimeInterval?, idle: TimeInterval?, acceptCompression: Bool,
+    omitHeaders: [String]
   ) async throws -> ApiStreamResponse {
     return try await DefaultApiClient.sending(body) {
       try await openStreamAttempt(
-        method: method, url: url, headers: headers, body: body, budget: budget, idle: idle,
+        method: method, url: url, headers: headers, body: body, budget: budget, total: total,
+        idle: idle,
         acceptCompression: acceptCompression, omitHeaders: omitHeaders)
     }
   }
 
   private func openStreamAttempt(
     method: String, url: String, headers: [String: String], body: Any?,
-    budget: TimeInterval?, idle: TimeInterval?, acceptCompression: Bool, omitHeaders: [String]
+    budget: TimeInterval?, total: TimeInterval?, idle: TimeInterval?, acceptCompression: Bool,
+    omitHeaders: [String]
   ) async throws -> ApiStreamResponse {
-    let (request, _, streamed) = try buildRequest(
+    let (request, callerManagedEncoding, streamed) = try buildRequest(
       method: method, url: url, headers: headers, body: body, noRedirect: false,
       sendDefaultHeaders: true, omitHeaders: omitHeaders, streaming: true,
       acceptCompression: acceptCompression,
@@ -679,7 +726,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       }
     } catch let urlError as URLError {
       transfer.abort(nil)
-      throw DefaultApiClient.transportError(urlError, requestURL: request.url)
+      throw DefaultApiClient.transportError(urlError, requestURL: request.url, timeout: total)
     } catch let cancellation as CancellationError {
       transfer.abort(nil)
       throw cancellation
@@ -698,7 +745,15 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       transfer.abort(nil)
       throw DefaultApiClient.closedError
     }
-    let responseHeaders = DefaultApiClient.lowercasedHeaders(of: http)
+    var responseHeaders = DefaultApiClient.lowercasedHeaders(of: http)
+    /* URLSession decoded the stream of a call that asked for compression, so the coding and the
+       length of the headers no longer describe the body. */
+    if !callerManagedEncoding,
+      let coding = responseHeaders.value(forName: "content-encoding")?.lowercased(),
+      ["gzip", "x-gzip", "deflate"].contains(coding.trimmingCharacters(in: .whitespaces))
+    {
+      responseHeaders = responseHeaders.removing(["content-encoding", "content-length"])
+    }
     transfer.commit()
     return ApiStreamResponse(
       statusCode: http.statusCode, headers: responseHeaders, body: transfer.takeStream(),
@@ -818,7 +873,9 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       let retry = RetryInfo(
         attempt: attempt + 1, delay: .seconds(delay),
         statusCode: response.map(statusCode) ?? 0, error: failure)
-      let fits = remaining.map { delay < $0 } ?? true
+      /* The budget left is measured now, after the attempt, not when it started. */
+      let left = total.map { $0 - (clock.uptime().timeInterval - started) }
+      let fits = left.map { delay < $0 } ?? true
       if !fits || !(decision?(retry, byDefault) ?? true) {
         if let response = response { return response }
         throw failure ?? CancellationError()
@@ -1231,7 +1288,9 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     } catch let tooLarge as ResponseTooLargeException {
       throw tooLarge
     } catch let urlError as URLError {
-      throw DefaultApiClient.transportError(urlError, requestURL: request.url)
+      throw DefaultApiClient.transportError(
+        urlError, requestURL: request.url,
+        timeout: perCallTimeout ?? transportOptions.timeout.map { TimeInterval($0) / 1000.0 })
     } catch let cancellation as CancellationError {
       throw cancellation
     } catch {
@@ -1357,6 +1416,14 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       }
     }
 
+    /* A body that was decoded here or by URLSession no longer has the coding or the length
+       that the headers describe, on Apple platforms and on Linux alike. */
+    if !callerManagedEncoding, !data.isEmpty,
+      ["gzip", "x-gzip", "deflate"].contains(residualEncoding)
+    {
+      returnedHeaders = returnedHeaders.removing(["content-encoding", "content-length"])
+    }
+
     let contentType = respHeaders.value(forName: "content-type") ?? ""
     let responseBody: String
     if DefaultApiClient.isTextContentType(contentType) {
@@ -1403,10 +1470,12 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
      * another origin, the discovery GET) keeps the API's default headers
      * out of the request. The no-redirect switch alone does not, since a
      * request that only refuses redirects is still an API request. */
-    var merged = BaseApi.mergeHeaders(
+    let defaults =
       sendDefaultHeaders
-        ? BaseApi.withoutHeaders(transportOptions.defaultHeaders, omitHeaders) : [:],
-      overriding: headers)
+      ? BaseApi.withoutHeaders(transportOptions.defaultHeaders, omitHeaders) : [:]
+    /* The defaults are a layer of their own, so two spellings of a name in them are one header too. */
+    var merged = BaseApi.mergeHeaders(
+      BaseApi.mergeHeaders([:], overriding: defaults), overriding: headers)
     /* Header names are case-insensitive (RFC 9110 section 5.1): a caller
      * header in any case wins and nothing is injected beside it. */
     func hasHeader(_ name: String) -> Bool {
@@ -1652,7 +1721,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
   /// support extended encoding.
   /// Builds the `Content-Disposition` header of a file part. An operation and
   /// a request with form parts passed to the client write the same header.
-  static func buildContentDisposition(name: String, filename: String) throws -> String {
+  static func buildContentDisposition(name: String?, filename: String) throws -> String {
     try BaseApi.buildContentDisposition(name: name, filename: filename)
   }
 
@@ -1906,6 +1975,14 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
           if let limit = limit, output.count > limit {
             overflowed = true
             return nil
+          }
+          /* RFC 1952 section 2.2: a body may hold several gzip members, and the next one starts at the unused
+             bytes. Bytes after the last member that do not start with the gzip magic are ignored. */
+          if status == Z_STREAM_END, stream.avail_in >= 2, let next = stream.next_in,
+            next[0] == 0x1F, next[1] == 0x8B
+          {
+            inflateReset(&stream)
+            status = Z_OK
           }
         } while status == Z_OK
         return status == Z_STREAM_END ? nil : status
@@ -3183,6 +3260,10 @@ final class BoundedBody: NSObject, URLSessionDataDelegate, @unchecked Sendable {
       if tooLong { exceeded = true }
     }
     completionHandler(tooLong ? .cancel : .allow)
+    /* Foundation on Linux does not end a task for a `.cancel` disposition on its own: the
+     * body is then never delivered and the call waits for its timeout. Cancelling the task
+     * here ends it at the headers, as the body path does. */
+    if tooLong { dataTask.cancel() }
   }
 
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {

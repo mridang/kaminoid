@@ -295,7 +295,6 @@ func nextUrlServer(t *testing.T, pages int) *pagedServer {
 	return self
 }
 
-// bhv: pagination001
 func TestPaginator_APagedOperationReadsNoPageUntilTheFirstItemOrPageIsRequested(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 2, 2)
@@ -318,7 +317,6 @@ func TestPaginator_APagedOperationReadsNoPageUntilTheFirstItemOrPageIsRequested(
 	}
 }
 
-// bhv: pagination002
 func TestPaginator_ATokenCursorOperationYieldsEveryItemOfEveryPageInOrderSendingEachNextCursor(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 2)
@@ -329,7 +327,6 @@ func TestPaginator_ATokenCursorOperationYieldsEveryItemOfEveryPageInOrderSending
 	wantParams(t, server.params("cursor"), "", "c1", "c2")
 }
 
-// bhv: pagination003
 func TestPaginator_TheNextRequestIsSentOnlyWhenTheConsumerAsksForMoreItems(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 2)
@@ -352,7 +349,6 @@ func TestPaginator_TheNextRequestIsSentOnlyWhenTheConsumerAsksForMoreItems(t *te
 	}
 }
 
-// bhv: pagination004
 func TestPaginator_AnOffsetAndLimitOperationAdvancesTheOffsetByTheItemsReceivedAndEndsOnAnEmptyPage(t *testing.T) {
 	t.Parallel()
 	server := offsetServer(t)
@@ -363,7 +359,6 @@ func TestPaginator_AnOffsetAndLimitOperationAdvancesTheOffsetByTheItemsReceivedA
 	wantParams(t, server.params("offset"), "", "2", "4", "5")
 }
 
-// bhv: pagination005
 func TestPaginator_APageNumberOperationStartsAtTheSuppliedPageAndIncrementsIt(t *testing.T) {
 	t.Parallel()
 	server := pageNumberServer(t)
@@ -374,7 +369,6 @@ func TestPaginator_APageNumberOperationStartsAtTheSuppliedPageAndIncrementsIt(t 
 	wantParams(t, server.params("page"), "", "2", "3", "4")
 }
 
-// bhv: pagination006
 func TestPaginator_AnIdCursorOperationEndsWhenHasMoreIsFalse(t *testing.T) {
 	t.Parallel()
 	server := afterServer(t)
@@ -388,7 +382,6 @@ func TestPaginator_AnIdCursorOperationEndsWhenHasMoreIsFalse(t *testing.T) {
 	}
 }
 
-// bhv: pagination007
 func TestPaginator_ALinkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent(t *testing.T) {
 	t.Parallel()
 	server := sameOriginFeed(t, 3)
@@ -402,7 +395,6 @@ func TestPaginator_ALinkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent(t *te
 	}
 }
 
-// bhv: pagination008
 func TestPaginator_ALinkNextURLOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt(t *testing.T) {
 	t.Parallel()
 	elsewhere := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -433,7 +425,6 @@ func TestPaginator_ALinkNextURLOnAnotherOriginIsRefusedAndNoCredentialsAreSentTo
 	}
 }
 
-// bhv: pagination009
 func TestPaginator_AnEmptyPageWithANextCursorContinuesAndAnAbsentNullOrEmptyCursorEndsIteration(t *testing.T) {
 	t.Parallel()
 	for _, end := range []string{"", `,"next_cursor":null`, `,"next_cursor":""`} {
@@ -453,7 +444,6 @@ func TestPaginator_AnEmptyPageWithANextCursorContinuesAndAnAbsentNullOrEmptyCurs
 	}
 }
 
-// bhv: pagination010
 func TestPaginator_PagesYieldOnePagePerResponseWithItsItemsStatusHeadersBodyAndNextCursor(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -489,7 +479,6 @@ func TestPaginator_PagesYieldOnePagePerResponseWithItsItemsStatusHeadersBodyAndN
 	}
 }
 
-// bhv: pagination011
 func TestPaginator_TheCursorPassedToThePagedMethodIsTheStartingPositionAndTheFirstRequestSendsIt(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 1)
@@ -503,7 +492,6 @@ func TestPaginator_TheCursorPassedToThePagedMethodIsTheStartingPositionAndTheFir
 	}
 }
 
-// bhv: pagination012
 func TestPaginator_ResumingWithTheNextCursorOfAPageContinuesWithTheFollowingPage(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 1)
@@ -525,7 +513,6 @@ func TestPaginator_ResumingWithTheNextCursorOfAPageContinuesWithTheFollowingPage
 	wantNames(t, names, err, "p1-0", "p2-0")
 }
 
-// bhv: pagination013
 func TestPaginator_EveryOtherParameterIncludingThePageSizeIsRepeatedUnchangedOnEachPageRequest(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 1)
@@ -546,7 +533,6 @@ func TestPaginator_EveryOtherParameterIncludingThePageSizeIsRepeatedUnchangedOnE
 	wantParams(t, server.params("cursor"), "", "c1", "c2")
 }
 
-// bhv: pagination014
 func TestPaginator_ARepeatedCursorOrAnOffsetThatDoesNotAdvanceRaisesAPaginationErrorNotALoop(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -570,7 +556,6 @@ func TestPaginator_ARepeatedCursorOrAnOffsetThatDoesNotAdvanceRaisesAPaginationE
 	}
 }
 
-// bhv: pagination015
 func TestPaginator_AnErrorOnALaterPageIsRaisedAfterTheEarlierItemsAreDeliveredAndEndsIteration(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -600,7 +585,6 @@ func TestPaginator_AnErrorOnALaterPageIsRaisedAfterTheEarlierItemsAreDeliveredAn
 	}
 }
 
-// bhv: pagination016
 func TestPaginator_A503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -620,7 +604,6 @@ func TestPaginator_A503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationCon
 	wantParams(t, server.params("cursor"), "", "c1", "c1")
 }
 
-// bhv: pagination017
 func TestPaginator_ThePerCallTimeoutHeadersAndRetryCountApplyToEachPageRequest(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -664,7 +647,6 @@ func TestPaginator_ThePerCallTimeoutHeadersAndRetryCountApplyToEachPageRequest(t
 	}
 }
 
-// bhv: pagination018
 func TestPaginator_StoppingEarlySendsNoFurtherRequestAndLeavesNothingToClose(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 2)
@@ -697,7 +679,6 @@ func TestPaginator_StoppingEarlySendsNoFurtherRequestAndLeavesNothingToClose(t *
 	}
 }
 
-// bhv: pagination019
 func TestPaginator_CancellingMidIterationAbortsTheInFlightPageRequestAndIsNotATimeout(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -737,7 +718,6 @@ func TestPaginator_CancellingMidIterationAbortsTheInFlightPageRequestAndIsNotATi
 	}
 }
 
-// bhv: pagination020
 func TestPaginator_IteratingASecondTimeStartsAgainFromTheStartingPosition(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 2, 2)
@@ -751,7 +731,6 @@ func TestPaginator_IteratingASecondTimeStartsAgainFromTheStartingPosition(t *tes
 	wantParams(t, server.params("cursor"), "", "c1", "", "c1")
 }
 
-// bhv: pagination021
 func TestPaginator_APageThatDoesNotDecodeFailsWithASerializationErrorAfterTheEarlierItems(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -787,7 +766,6 @@ func (r *tokenIssuer) AuthHeaders() map[string]string {
 func (r *tokenIssuer) QueryParams() map[string]string  { return nil }
 func (r *tokenIssuer) CookieParams() map[string]string { return nil }
 
-// bhv: pagination022
 func TestPaginator_ARefreshedCredentialIsUsedForTheNextPage(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 1)
@@ -804,7 +782,6 @@ func TestPaginator_ARefreshedCredentialIsUsedForTheNextPage(t *testing.T) {
 	}
 }
 
-// bhv: pagination023
 func TestPaginator_AnErrorFromALinkDrivenPageRequestCarriesThePathWithoutTheQuery(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -838,7 +815,6 @@ func pagesMethods(typ reflect.Type) []string {
 	return names
 }
 
-// bhv: pagination024
 func TestPaginator_AnOperationWithTwoCandidateCursorsTwoArrayPropertiesANonGETMethodOrSeveral2xxBodiesGetsNoPagedMethod(t *testing.T) {
 	t.Parallel()
 	api := reflect.TypeOf(&PetApi{})
@@ -853,7 +829,6 @@ func TestPaginator_AnOperationWithTwoCandidateCursorsTwoArrayPropertiesANonGETMe
 	}
 }
 
-// bhv: pagination025
 func TestPaginator_APagedMethodHasTheSameParametersInTheSameOrderAsTheBaseMethod(t *testing.T) {
 	t.Parallel()
 	for _, typ := range []reflect.Type{reflect.TypeOf(&PetApi{}), reflect.TypeOf((*PetApiInterface)(nil)).Elem()} {
@@ -879,7 +854,6 @@ func TestPaginator_APagedMethodHasTheSameParametersInTheSameOrderAsTheBaseMethod
 	}
 }
 
-// bhv: pagination026
 func TestPaginator_TheGeneratorOptionOverridesInferenceAndCanSwitchAnOperationOrTheFeatureOff(t *testing.T) {
 	t.Parallel()
 	api := reflect.TypeOf(&PetApi{})
@@ -895,7 +869,6 @@ func TestPaginator_TheGeneratorOptionOverridesInferenceAndCanSwitchAnOperationOr
 	}
 }
 
-// bhv: pagination027
 func TestPaginator_HeadersAndOptionsGivenToThePagedMethodAreSentOnEveryPageRequest(t *testing.T) {
 	t.Parallel()
 	server := sameOriginFeed(t, 3)
@@ -915,7 +888,6 @@ func TestPaginator_HeadersAndOptionsGivenToThePagedMethodAreSentOnEveryPageReque
 	}
 }
 
-// bhv: pagination028
 func TestPaginator_TheNextPagesCursorComesFromTheAcceptedResponseNeverFromARetriedAttempt(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -935,7 +907,6 @@ func TestPaginator_TheNextPagesCursorComesFromTheAcceptedResponseNeverFromARetri
 	wantParams(t, server.params("cursor"), "", "", "c1")
 }
 
-// bhv: pagination029
 func TestPaginator_ANextURLInTheBodyIsFollowedAndANextURLOnAnotherOriginIsRefused(t *testing.T) {
 	t.Parallel()
 	server := nextUrlServer(t, 3)
@@ -970,7 +941,6 @@ func TestPaginator_ANextURLInTheBodyIsFollowedAndANextURLOnAnotherOriginIsRefuse
 	}
 }
 
-// bhv: pagination030
 func TestPaginator_AVendorExtensionOnAnOperationIsReadAsAHintAndTheOverrideOptionWinsOverIt(t *testing.T) {
 	t.Parallel()
 	api := reflect.TypeOf(&PetApi{})
@@ -984,7 +954,6 @@ func TestPaginator_AVendorExtensionOnAnOperationIsReadAsAHintAndTheOverrideOptio
 }
 
 // White space around a next link is trimmed, line breaks included, before the link is followed.
-// bhv: pagination035
 func TestPaginator_WhiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded(t *testing.T) {
 	t.Parallel()
 	var asked []string
@@ -1016,7 +985,6 @@ func TestPaginator_WhiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded(t *testi
 	}
 }
 
-// bhv: pagination031
 func TestPaginator_ARepeatedCursorFailureIsAPaginationErrorAndIsNotANetworkErrorOrAnAPIError(t *testing.T) {
 	t.Parallel()
 	server := servePaged(t, func(r pagedRequest, n int) pagedReply {
@@ -1037,7 +1005,6 @@ func TestPaginator_ARepeatedCursorFailureIsAPaginationErrorAndIsNotANetworkError
 	}
 }
 
-// bhv: pagination032
 func TestPaginator_AnOperationThatIsStreamedIsNeverAlsoGivenAPagedMethod(t *testing.T) {
 	t.Parallel()
 	store := reflect.TypeOf(&StoreApi{})
@@ -1050,7 +1017,6 @@ func TestPaginator_AnOperationThatIsStreamedIsNeverAlsoGivenAPagedMethod(t *test
 	}
 }
 
-// bhv: pagination960
 func TestPaginator_ARequestUrlOnAPagesMethodIsTheFirstPageOnlyAndTheNextPagesAreRequestedAsTheDocumentSays(t *testing.T) {
 	t.Parallel()
 	server := catalogServer(t, 3, 1)

@@ -18,7 +18,6 @@ public class ConfigurationTest
     [Fact(
         DisplayName = "the default configuration and builder both use the base URL declared in the specification"
     )]
-    [Trait("bhv", "misc276")]
     public void TheDefaultConfigurationAndBuilderBothUseTheBaseURLDeclaredInTheSpecification()
     {
         Assert.Equal("/api/v3", Configuration.DefaultConfiguration().BaseUrl);
@@ -28,7 +27,6 @@ public class ConfigurationTest
     [Fact(
         DisplayName = "changing the headers returned from a configuration does not change the headers it holds"
     )]
-    [Trait("bhv", "misc279")]
     public void ChangingTheHeadersReturnedFromAConfigurationDoesNotChangeTheHeadersItHolds()
     {
         var config = Configuration.Builder().DefaultHeader("X-Trace", "abc").Build();
@@ -43,7 +41,6 @@ public class ConfigurationTest
     [Fact(
         DisplayName = "a default constructed or built configuration uses the base URL from the spec"
     )]
-    [Trait("bhv", "config018")]
     public void ADefaultConstructedOrBuiltConfigurationUsesTheBaseURLFromTheSpec()
     {
         var config = new Configuration();
@@ -53,7 +50,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "a configuration built with no settings has the documented defaults")]
-    [Trait("bhv", "config005")]
     public void AConfigurationBuiltWithNoSettingsHasTheDocumentedDefaults()
     {
         var config = Configuration.Builder().Build();
@@ -65,7 +61,6 @@ public class ConfigurationTest
     [Fact(
         DisplayName = "the configurations debug text shows the base URL and the non sensitive default headers"
     )]
-    [Trait("bhv", "misc136")]
     public void TheConfigurationsDebugTextShowsTheBaseURLAndTheNonSensitiveDefaultHeaders()
     {
         var config = Configuration
@@ -88,7 +83,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "the builder stores the call hook on the configuration it builds")]
-    [Trait("bhv", "merged264")]
     public void TheBuilderStoresTheCallHookOnTheConfigurationItBuilds()
     {
         var hook = new NoopHook();
@@ -112,7 +106,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "the string form of a configuration does not print the call hook")]
-    [Trait("bhv", "hooks022")]
     public void TheStringFormOfAConfigurationDoesNotPrintTheCallHook()
     {
         var config = Configuration.Builder().CallHook(new NoopHook()).Build();
@@ -121,7 +114,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "builder returns configuration builder instance")]
-    [Trait("bhv", "config007")]
     public void BuilderReturnsConfigurationBuilderInstance()
     {
         var builder = Configuration.Builder();
@@ -130,7 +122,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "the base URL that is set is read back")]
-    [Trait("bhv", "config011")]
     public void TheBaseUrlThatIsSetIsReadBack()
     {
         var config = Configuration.Builder().BaseUrl("https://custom.example.com").Build();
@@ -139,7 +130,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "builder sets single default header")]
-    [Trait("bhv", "config013")]
     public void BuilderSetsSingleDefaultHeader()
     {
         var config = Configuration
@@ -152,7 +142,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "builder sets multiple default headers")]
-    [Trait("bhv", "config012")]
     public void BuilderSetsMultipleDefaultHeaders()
     {
         var config = Configuration
@@ -172,7 +161,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "builder accumulates headers")]
-    [Trait("bhv", "config002")]
     public void BuilderAccumulatesHeaders()
     {
         var config = Configuration
@@ -189,7 +177,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "inspect masks sensitive default headers")]
-    [Trait("bhv", "config015")]
     public void InspectMasksSensitiveDefaultHeaders()
     {
         string bearer = "tok-" + "marker";
@@ -209,7 +196,6 @@ public class ConfigurationTest
     [Fact(
         DisplayName = "the text form of a configuration masks a default query parameter whose name is sensitive"
     )]
-    [Trait("bhv", "options973")]
     public void TheTextFormOfAConfigurationMasksADefaultQueryParameterWhoseNameIsSensitive()
     {
         string text = Configuration
@@ -229,7 +215,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "the builder carries every field that is set onto the built object")]
-    [Trait("bhv", "config010")]
     public void TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject()
     {
         var config = Configuration
@@ -248,7 +233,6 @@ public class ConfigurationTest
     [Fact(
         DisplayName = "a configuration built through the builder returns the base URL set on the builder"
     )]
-    [Trait("bhv", "config026")]
     public void AConfigurationBuiltThroughTheBuilderReturnsTheBaseURLSetOnTheBuilder()
     {
         var config = Configuration.Builder().BaseUrl("https://builder.example.com").Build();
@@ -259,7 +243,6 @@ public class ConfigurationTest
     [Fact(
         DisplayName = "a configuration builder chain sets the base URL and default headers in one configuration"
     )]
-    [Trait("bhv", "config020")]
     public void AConfigurationBuilderChainSetsTheBaseURLAndDefaultHeadersInOneConfiguration()
     {
         var config = Configuration
@@ -276,7 +259,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "builder server resolves url")]
-    [Trait("bhv", "config008")]
     public void BuilderServerResolvesUrl()
     {
         var server = new ServerConfiguration(
@@ -295,7 +277,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "builder server with variable overrides")]
-    [Trait("bhv", "config009")]
     public void BuilderServerWithVariableOverrides()
     {
         var server = new ServerConfiguration(
@@ -320,7 +301,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "two objects built from one builder are separate instances")]
-    [Trait("bhv", "config006")]
     public void TwoObjectsBuiltFromOneBuilderAreSeparateInstances()
     {
         var builder = Configuration.Builder().BaseUrl("https://example.com");
@@ -332,7 +312,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "a base URL set on the builder takes precedence over a chosen server")]
-    [Trait("bhv", "config001")]
     public void ABaseUrlSetOnTheBuilderTakesPrecedenceOverAChosenServer()
     {
         var server = new ServerConfiguration(
@@ -351,7 +330,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "the default configuration factory returns the spec base URL")]
-    [Trait("bhv", "config019")]
     public void TheDefaultConfigurationFactoryReturnsTheSpecBaseURL()
     {
         var config = Configuration.DefaultConfiguration();
@@ -362,7 +340,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "default configuration is stateless")]
-    [Trait("bhv", "config014")]
     public void DefaultConfigurationIsStateless()
     {
         // There is no settable process-wide default: every call hands back a
@@ -377,7 +354,6 @@ public class ConfigurationTest
     [Fact(
         DisplayName = "no process wide default configuration exists so each lookup returns a fresh configuration"
     )]
-    [Trait("bhv", "config024")]
     public void NoProcessWideDefaultConfigurationExistsSoEachLookupReturnsAFreshConfiguration()
     {
         var settable = typeof(Configuration)
@@ -390,7 +366,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "mutating the returned default headers does not change the configuration")]
-    [Trait("bhv", "config022")]
     public void MutatingTheReturnedDefaultHeadersDoesNotChangeTheConfiguration()
     {
         var config = Configuration.Builder().DefaultHeader("X-Test", "value").Build();
@@ -404,7 +379,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "every builder setter returns the same builder so calls chain")]
-    [Trait("bhv", "config003")]
     public void EveryBuilderSetterReturnsTheSameBuilderSoCallsChain()
     {
         var builder = Configuration.Builder();
@@ -425,7 +399,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "a configuration has no call hook until one is set")]
-    [Trait("bhv", "merged038")]
     public void AConfigurationHasNoCallHookUntilOneIsSet()
     {
         Assert.Null(Configuration.Builder().Build().CallHook);
@@ -433,7 +406,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "passing null to the builder clears the call hook")]
-    [Trait("bhv", "merged253")]
     public void PassingNullToTheBuilderClearsTheCallHook()
     {
         var config = Configuration.Builder().CallHook(new NoopHook()).CallHook(null).Build();
@@ -442,7 +414,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "the last base url set on the builder wins")]
-    [Trait("bhv", "merged288")]
     public void TheLastBaseUrlSetOnTheBuilderWins()
     {
         var config = Configuration
@@ -455,7 +426,6 @@ public class ConfigurationTest
     }
 
     [Fact(DisplayName = "changing a builder after build leaves the built object unchanged")]
-    [Trait("bhv", "merged229")]
     public void ChangingABuilderAfterBuildLeavesTheBuiltObjectUnchanged()
     {
         var builder = Configuration

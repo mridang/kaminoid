@@ -327,6 +327,11 @@ public class NoticesApi : BaseApi, INoticesApi
         string? requestContentType = null
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling NoticesApi.AttachNoticeImage"
+        );
         string path = "/notices/attachment";
 
         Dictionary<string, object?> queryParams = [];

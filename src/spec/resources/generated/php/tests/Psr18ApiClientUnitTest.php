@@ -64,7 +64,7 @@ test('injected http client receives the request with sdk defaults applied', func
     newPsr18Client($stub, $transport)->sendRequest('GET', 'http://example.com/test', [], null);
 
     expect($stub->requests[1]->getHeaderLine('X-Custom'))->toBe('custom-value');
-})->group('langphp014');
+});
 
 test('a json body is sent with its content type header set', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, 'ok'));
@@ -80,7 +80,7 @@ test('a json body is sent with its content type header set', function (): void {
     expect($response->statusCode)->toBe(200);
     expect((string) $stub->requests[0]->getBody())->toBe('{"key":"value"}');
     expect($stub->requests[0]->getHeaderLine('Content-Type'))->toBe('application/json');
-})->group('merged079');
+});
 
 test('response header names are lower cased whatever case the server sent', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, 'ok', ['X-Test-Header' => 'test-value']));
@@ -89,7 +89,7 @@ test('response header names are lower cased whatever case the server sent', func
     $response = $client->sendRequest('GET', 'http://example.com/echo', [], null);
 
     expect($response->headers->getFirstHeader('x-test-header'))->toBe('test-value');
-})->group('merged257');
+});
 
 test('response headers repeated on the wire are returned with every value present', function (): void {
     $factory = new Psr17Factory();
@@ -102,7 +102,7 @@ test('response headers repeated on the wire are returned with every value presen
     $result = $client->sendRequest('GET', 'http://example.com/multi-header', [], null);
 
     expect($result->headers->getHeader('x-custom-value'))->toBe(['val1', 'val2']);
-})->group('transport090');
+});
 
 test('sends an empty User-Agent header when the option is the empty string', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -112,7 +112,7 @@ test('sends an empty User-Agent header when the option is the empty string', fun
     $client->sendRequest('GET', 'http://example.com/test', [], null);
 
     expect($stub->requests[0]->getHeaderLine('User-Agent'))->toBe('MyApp/1.0');
-})->group('transport052');
+});
 
 test('the request id header carries a UUID v4 when enabled and is omitted when disabled', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -123,7 +123,7 @@ test('the request id header carries a UUID v4 when enabled and is omitted when d
 
     expect($stub->requests[0]->getHeaderLine('X-Request-ID'))
         ->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-})->group('misc273');
+});
 
 test('default headers the caller supplies replace the SDK user agent and request id on the wire', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -133,7 +133,7 @@ test('default headers the caller supplies replace the SDK user agent and request
     $client->sendRequest('GET', 'http://example.com/test', ['X-Request-ID' => 'caller-id'], null);
 
     expect($stub->requests[0]->getHeaderLine('X-Request-ID'))->toBe('caller-id');
-})->group('misc266');
+});
 
 test('lets a caller header replace a default of another case', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -143,7 +143,7 @@ test('lets a caller header replace a default of another case', function (): void
     $client->sendRequest('GET', 'http://example.com/test', ['Accept' => 'application/json'], null);
 
     expect($stub->requests[0]->getHeaderLine('Accept'))->toBe('application/json');
-})->group('transport047');
+});
 
 test('a response body with no declared charset is decoded with the UTF-8 encoding', function (): void {
     $stub = new StubPsr18Client(
@@ -154,7 +154,7 @@ test('a response body with no declared charset is decoded with the UTF-8 encodin
     $response = $client->sendRequest('GET', 'http://example.com/iso', [], null);
 
     expect($response->body)->toBe("\xC3\xA9"); // UTF-8 'é'
-})->group('serializationwire034');
+});
 
 test('credential default headers are not sent to another origin after a redirect', function (): void {
     $stub = new StubPsr18Client(
@@ -167,7 +167,7 @@ test('credential default headers are not sent to another origin after a redirect
     $client->sendRequest('GET', 'https://api.example.com/start', [], null);
 
     expect($stub->requests[1]->hasHeader('X-Api-Key'))->toBeFalse();
-})->group('misc224');
+});
 
 test('a 307 is returned verbatim when redirects are turned off for the call', function (): void {
     $stub = new StubPsr18Client(
@@ -179,7 +179,7 @@ test('a 307 is returned verbatim when redirects are turned off for the call', fu
     $response = $client->sendRequest('POST', 'https://auth.example.com/token', [], 'grant_type=x', noRedirect: true);
 
     expect($response->statusCode)->toBe(302);
-})->group('redirects021');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a relative redirect location is resolved against the request url', function (string $location, string $expected): void {
@@ -193,7 +193,7 @@ test('a relative redirect location is resolved against the request url', functio
     $client->sendRequest('GET', 'https://h/v1/items/1?x=1', [], null);
 
     expect((string) $stub->requests[1]->getUri())->toBe($expected);
-})->group('merged174')->with([
+})->with([
     'query only' => ['?page=2', 'https://h/v1/items/1?page=2'],
     'parent segment' => ['../owners/9', 'https://h/v1/owners/9'],
     'current segment' => ['./a', 'https://h/v1/items/a'],
@@ -212,7 +212,7 @@ test('a body is replayed across an https to https redirect because no security i
     $client->sendRequest('POST', 'https://api.example.com/secret', [], 'sensitive=payload');
 
     expect((string) $stub->requests[1]->getBody())->toBe('sensitive=payload');
-})->group('retries016');
+});
 
 test('a redirect rewrites the method only as RFC 9110 section 15 4 allows', function (
     int $status,
@@ -231,7 +231,7 @@ test('a redirect rewrites the method only as RFC 9110 section 15 4 allows', func
 
     expect($stub->requests[1]->getMethod())->toBe($expectedMethod);
     expect((string) $stub->requests[1]->getBody())->toBe($expectedBody);
-})->group('redirects029')->with([
+})->with([
     '301 post becomes get' => [301, 'POST', 'GET', ''],
     '302 post becomes get' => [302, 'POST', 'GET', ''],
     '301 put keeps method and body' => [301, 'PUT', 'PUT', 'payload'],
@@ -255,7 +255,7 @@ test('a HEAD request redirected with a 303 is followed as HEAD rather than conve
     $client->sendRequest('HEAD', 'https://api.example.com/start', [], null);
 
     expect($stub->requests[1]->getMethod())->toBe('HEAD');
-})->group('misc126');
+});
 
 test('a body is not replayed across a redirect from https to http', function (): void {
     $stub = new StubPsr18Client(
@@ -266,7 +266,7 @@ test('a body is not replayed across a redirect from https to http', function ():
 
     expect(fn (): mixed => $client->sendRequest('PUT', 'https://api.example.com/secret', [], 'k=v'))
         ->toThrow(ApiException::class);
-})->group('merged007');
+});
 
 test('exceeding the redirect limit raises an API error', function (): void {
     $loop = [];
@@ -281,7 +281,7 @@ test('exceeding the redirect limit raises an API error', function (): void {
             expect($e::class)->toBe(ApiException::class);
             expect($e->getCode())->toBe(302);
         });
-})->group('redirects026');
+});
 
 test('the timeout budget starts afresh for every call', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'), psr18Response(200, '{}'));
@@ -290,7 +290,7 @@ test('the timeout budget starts afresh for every call', function (): void {
     expect($client->sendRequest('GET', 'http://example.com/a', [], null)->statusCode)->toBe(200);
     usleep(450000);
     expect($client->sendRequest('GET', 'http://example.com/b', [], null)->statusCode)->toBe(200);
-})->group('retries019');
+});
 
 test('a redirect to a scheme other than http or https is refused with an error', function (): void {
     $stub = new StubPsr18Client(
@@ -304,7 +304,7 @@ test('a redirect to a scheme other than http or https is refused with an error',
             expect($e::class)->toBe(ApiException::class);
             expect($e->getCode())->toBe(302);
         });
-})->group('redirects055');
+});
 
 test('after close a new request fails with a closed client error and never reaches the network', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, 'ok'));
@@ -315,7 +315,7 @@ test('after close a new request fails with a closed client error and never reach
         ->toThrow(function (\Exception $e): void {
             expect($e::class)->toBe(\LogicException::class);
         });
-})->group('lifecycle043');
+});
 
 test('a transport failure raises the sdk network error', function (): void {
     // The stub throws a PSR-18 ClientExceptionInterface once it runs out of
@@ -330,7 +330,7 @@ test('a transport failure raises the sdk network error', function (): void {
         expect($e->getStatusCode())->toBe(0);
         expect($e->getPrevious())->toBeInstanceOf(ClientExceptionInterface::class);
     }
-})->group('merged207');
+});
 
 test('a connect deadline raises a network timeout error', function (): void {
     // Symfony's Psr18Client wraps its TimeoutException in a PSR-18
@@ -349,7 +349,7 @@ test('a connect deadline raises a network timeout error', function (): void {
 
     expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/slow', [], null))
         ->toThrow(\PetstoreClient\Errors\NetworkTimeoutException::class);
-})->group('transport031');
+});
 
 test('a body or multipart file that can no longer be read fails the call not sending empty', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -363,7 +363,7 @@ test('a body or multipart file that can no longer be read fails the call not sen
     expect(fn (): mixed => $client->sendRequest('POST', 'http://example.com/upload', [], ['file' => $file]))
         ->toThrow(\InvalidArgumentException::class, 'Failed to read multipart file');
     expect($stub->requests)->toBe([]);
-})->group('misc101');
+});
 
 test('close never closes a caller supplied http client', function (): void {
     $stream = fopen('php://temp', 'w+');
@@ -379,7 +379,7 @@ test('close never closes a caller supplied http client', function (): void {
     if (is_resource($stream)) {
         fclose($stream);
     }
-})->group('lifecycle020');
+});
 
 test('a non ASCII multipart field name is preserved as UTF-8 in the part header', function (): void {
     $fieldName = 'caféMénù';
@@ -390,7 +390,7 @@ test('a non ASCII multipart field name is preserved as UTF-8 in the part header'
 
     $sent = (string) $stub->requests[0]->getBody();
     expect($sent)->toContain('name="' . $fieldName . '"');
-})->group('serialization126');
+});
 
 test('primitive multipart parts are sent as plain text and only model parts are sent as JSON', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -422,7 +422,7 @@ test('primitive multipart parts are sent as plain text and only model parts are 
     expect($sent)->toContain("name=\"id\"\r\n\r\ne621e1f8-c36c-495a-93fc-0c247a3e6e5f\r\n");
     expect($sent)->toContain("name=\"model\"\r\nContent-Type: application/json\r\n\r\n{\"isEnabled\":true}\r\n");
     expect(substr_count($sent, 'Content-Type:'))->toBe(1);
-})->group('serialization127');
+});
 
 /*
  * Cross-language multipart parity: a multipart/form-data body that carries a
@@ -466,7 +466,7 @@ test('multipart model part uses wire property names and date time format', funct
     /* The date-time carries the SDK's RFC 3339 wire format with sub-second
      * precision (DateTime::RFC3339_EXTENDED). */
     expect($sent)->toContain('"recordedAt":"2020-01-02T03:04:05.123+00:00"');
-})->group('serializationwire045');
+});
 
 test('an allow reserved query value is sent exactly as supplied', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
@@ -476,7 +476,7 @@ test('an allow reserved query value is sent exactly as supplied', function (): v
     $client->sendRequest('GET', 'http://example.com/echo?' . $query, [], null);
 
     expect($stub->requests[0]->getUri()->getQuery())->toBe("revision=v1.0/beta:rc1%5Bx%5D'y");
-})->group('merged101');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a redirect chain past the configured limit raises a too many redirects error with the 3xx status', function (): void {
@@ -492,7 +492,7 @@ test('a redirect chain past the configured limit raises a too many redirects err
 
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toBe('arrived');
-})->group('redirects046');
+});
 
 test('a redirect refusal in one request does not change the outcome of concurrent requests', function (): void {
     $refused = new StubPsr18Client(
@@ -509,7 +509,7 @@ test('a redirect refusal in one request does not change the outcome of concurren
     $response = newPsr18Client($ok, $transport)->sendRequest('GET', 'https://api.example.com/start', [], null);
 
     expect($response->body)->toBe('second');
-})->group('redirects047');
+});
 
 test('a 307 or 308 repeats the request with the same method and body and redirects are followed', function (): void {
     $stub = new StubPsr18Client(
@@ -523,7 +523,7 @@ test('a 307 or 308 repeats the request with the same method and body and redirec
 
     expect($stub->requests[1]->getMethod())->toBe('POST');
     expect((string) $stub->requests[1]->getBody())->toBe('payload');
-})->group('redirects049');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('for 301, 302, 303, 307 and 308 redirects the follow up method and body match the RFC', function (int $status, string $expected): void {
@@ -536,7 +536,7 @@ test('for 301, 302, 303, 307 and 308 redirects the follow up method and body mat
     $client->sendRequest('POST', 'https://api.example.com/start', [], 'payload');
 
     expect($stub->requests[1]->getMethod())->toBe($expected);
-})->group('redirects050')->with([
+})->with([
     '301 becomes get' => [301, 'GET'],
     '302 becomes get' => [302, 'GET'],
     '303 becomes get' => [303, 'GET'],
@@ -555,7 +555,7 @@ test('a 301 or 302 turns a POST follow-up into a GET with no body, and other met
     $client->sendRequest($method, 'https://api.example.com/start', [], null);
 
     expect($stub->requests[1]->getMethod())->toBe($expected);
-})->group('redirects048')->with([
+})->with([
     'post becomes get' => ['POST', 'GET'],
     'put is kept' => ['PUT', 'PUT'],
     'patch is kept' => ['PATCH', 'PATCH'],
@@ -584,7 +584,7 @@ test('a redirect to a different origin removes authorization cookie and secret h
     expect($stub->requests[1]->hasHeader('Cookie'))->toBeFalse();
     expect($stub->requests[1]->hasHeader('X-Api-Token'))->toBeFalse();
     expect($stub->requests[1]->hasHeader('X-Trace'))->toBeTrue();
-})->group('redirects052');
+});
 
 test('Authorization is kept on same-origin redirects and removed when the scheme changes', function (): void {
     $same = new StubPsr18Client(
@@ -602,7 +602,7 @@ test('Authorization is kept on same-origin redirects and removed when the scheme
     newPsr18Client($downgrade, TransportOptions::builder()->followRedirects(true)->build())
         ->sendRequest('GET', 'https://api.example.com/start', ['Authorization' => 'Bearer secret'], null);
     expect($downgrade->requests[1]->hasHeader('Authorization'))->toBeFalse();
-})->group('redirects053');
+});
 
 test('a session the caller supplies still has the SDKs redirect rules applied', function (): void {
     $stub = new StubPsr18Client(
@@ -616,7 +616,7 @@ test('a session the caller supplies still has the SDKs redirect rules applied', 
 
     expect($response->statusCode)->toBe(200);
     expect($stub->requests)->toHaveCount(2);
-})->group('misc131');
+});
 
 test('a caller supplied HTTP clients own default headers are sent on the wire with each request', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'), psr18Response(200, '{}'));
@@ -641,4 +641,4 @@ test('a caller supplied HTTP clients own default headers are sent on the wire wi
         expect($request->getHeaderLine('X-Caller-Default'))->toBe('on');
         expect($request->hasHeader('X-Sdk'))->toBeTrue();
     }
-})->group('misc267');
+});

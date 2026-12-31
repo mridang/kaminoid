@@ -202,6 +202,7 @@ template python/models/model.mustache
 loop deviceAuthorizationSchemes
 loop errorSchemas
 loop pySdk.apiKeyHeaderNames
+loop pySdk.digestImports
 loop pySdk.exampleGroups
 loop pySdk.exampleOperations
 loop pySdk.firstErrorSchemas

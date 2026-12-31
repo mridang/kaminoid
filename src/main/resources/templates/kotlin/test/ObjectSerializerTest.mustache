@@ -5230,7 +5230,7 @@ class ObjectSerializerTest {
 {{#roundTripModels}}
             RoundTripModel(
                 "{{classname}}",
-                {{#hasDiscriminator}}true{{/hasDiscriminator}}{{^hasDiscriminator}}{{isObject}} && !isWrapper(RoundTrip{{classname}}::class.java){{/hasDiscriminator}},
+                {{{ktObjectOnly}}},
                 samples.getValue("{{classname}}"),
                 { kotlinx.serialization.serializer<RoundTrip{{classname}}>().descriptor },
             ) { json: String ->

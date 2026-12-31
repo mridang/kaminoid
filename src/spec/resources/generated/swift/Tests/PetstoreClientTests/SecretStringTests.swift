@@ -14,7 +14,6 @@ import Testing
 
 @Suite final class SecretStringTests {
 
-  // bhv: secretstring003
   @Test("a null value is refused")
   func testANullValueIsRefused() throws {
     #expect(throws: (any Error).self) {
@@ -22,14 +21,12 @@ import Testing
     }
   }
 
-  // bhv: secretstring003
   @Test("a secret is built from a plain string and equality compares the values")
   func testASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() throws {
     #expect(SecretString("abc") == SecretString("abc"))
     #expect(SecretString("abc") != SecretString("abd"))
   }
 
-  // bhv: secretstring003
   @Test("a copy keeps the value")
   func testACopyKeepsTheValue() throws {
     let value = SecretString("hunter2")
@@ -37,13 +34,11 @@ import Testing
     #expect(copy.expose() == "hunter2")
   }
 
-  // bhv: secretstring003
   @Test("two secrets with the same value are equal")
   func testTwoSecretsWithTheSameValueAreEqual() throws {
     #expect(SecretString("same") == SecretString("same"))
   }
 
-  // bhv: secretstring003
   @Test("the serializer writes the plain string and reads it back as a secret")
   func testTheSerializerWritesThePlainStringAndReadsItBackAsASecret() throws {
     let json = try ObjectSerializer.serialize(["token": SecretString("abc")])
@@ -52,7 +47,6 @@ import Testing
     #expect(read == SecretString("abc"))
   }
 
-  // bhv: secretstring001
   @Test("every default text form prints the placeholder and never the value")
   func testEveryDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
     let value = SecretString("hunter2")
@@ -63,7 +57,6 @@ import Testing
     #expect(!dumped.contains("hunter2"))
   }
 
-  // bhv: merged189
   @Test("a secret held in a nested value prints as the placeholder at any depth")
   func testASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
     let value = [["inner": [SecretString("hunter2")]]]
@@ -74,13 +67,11 @@ import Testing
     #expect(!dumped.contains("hunter2"))
   }
 
-  // bhv: secretstring002
   @Test("only the accessor reveals the value")
   func testOnlyTheAccessorRevealsTheValue() {
     #expect(SecretString("hunter2").expose() == "hunter2")
   }
 
-  // bhv: secretstring003
   @Test("a json string is read and written as a secret and equality compares the values")
   func testAJsonStringIsReadAndWrittenAsASecretAndEqualityComparesTheValues() throws {
     let decoded = try JSONDecoder().decode([SecretString].self, from: Data("[\"abc\"]".utf8))

@@ -55,3 +55,5 @@ public struct LooseListing: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.members), forKey: .members)
   }
 }
+
+extension LooseListing: JSONObjectModel {}

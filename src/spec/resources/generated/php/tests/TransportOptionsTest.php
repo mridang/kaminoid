@@ -10,7 +10,7 @@ test('the transport options builder entry point carries the values set on it and
 
     expect($built->timeout)->toBe(2500);
     expect(TransportOptions::builder()->build())->toEqual(new TransportOptions());
-})->group('options060');
+});
 
 test('an options object reports the values it was built with and unset fields read back as absent', function (): void {
     $options = TransportOptions::builder()->timeout(2500)->maxRetries(4)->build();
@@ -21,13 +21,13 @@ test('an options object reports the values it was built with and unset fields re
     expect($options->caCertPath)->toBeNull();
     expect($options->maxRedirects)->toBeNull();
     expect($options->defaultHeaders)->toBe([]);
-})->group('options062');
+});
 
 test('the printable transport options show a proxy URL with no credentials exactly as configured', function (): void {
     $options = TransportOptions::builder()->proxy('http://proxy.example.com:8080')->build();
 
     expect(print_r($options, true))->toContain('http://proxy.example.com:8080');
-})->group('options066');
+});
 
 test('a cancellation handle given to the builder is stored on the built configuration', function (): void {
     $token = new CancellationToken();
@@ -37,34 +37,34 @@ test('a cancellation handle given to the builder is stored on the built configur
     expect($options->cancellationToken)->toBe($token);
     expect(TransportOptions::builder()->build()->cancellationToken)->toBeNull();
     expect($options->__debugInfo())->not->toHaveKey('cancellationToken');
-})->group('misc135');
+});
 
 test('the verifySsl option defaults to true', function (): void {
     $opts = TransportOptions::builder()->build();
     expect($opts->verifySsl)->toBeTrue();
-})->group('options043');
+});
 
 test('the timeout defaults to 60 seconds', function (): void {
     // Per fix #27: default request timeout is 60000ms (60 seconds).
     $opts = TransportOptions::builder()->build();
     expect($opts->timeout)->toBe(60000);
-})->group('options038');
+});
 
 test('timeout can be explicitly disabled', function (): void {
     $opts = TransportOptions::builder()->timeout(null)->build();
     expect($opts->timeout)->toBeNull();
-})->group('options037');
+});
 
 test('the followRedirects option defaults to true', function (): void {
     $opts = TransportOptions::builder()->build();
     expect($opts->followRedirects)->toBeTrue();
-})->group('options020');
+});
 
 test('user Agent defaults to non empty string', function (): void {
     $opts = TransportOptions::builder()->build();
     expect($opts->userAgent)->not->toBeNull();
     expect($opts->userAgent)->not->toBeEmpty();
-})->group('options041');
+});
 
 test('user Agent defaults to the published artifact name version and language', function (): void {
     $raw = file_get_contents(__DIR__ . '/../composer.json');
@@ -73,17 +73,17 @@ test('user Agent defaults to the published artifact name version and language', 
     $package = substr($composer['name'], (int) strpos($composer['name'], '/') + 1);
     $opts = TransportOptions::builder()->build();
     expect($opts->userAgent)->toBe($package . '/' . $composer['version'] . ' (php)');
-})->group('options042');
+});
 
 test('default Headers defaults to empty map', function (): void {
     $opts = TransportOptions::builder()->build();
     expect($opts->defaultHeaders)->toBe([]);
-})->group('options019');
+});
 
 test('inject request ID defaults to false', function (): void {
     $opts = TransportOptions::builder()->build();
     expect($opts->injectRequestId)->toBeFalse();
-})->group('options022');
+});
 
 test('the builder carries every field that is set onto the built object', function (): void {
     $opts = TransportOptions::builder()
@@ -109,7 +109,7 @@ test('the builder carries every field that is set onto the built object', functi
     expect($opts->userAgent)->toBe('TestAgent/1.0');
     expect($opts->defaultHeaders)->toBe(['X-Custom' => 'value']);
     expect($opts->injectRequestId)->toBeTrue();
-})->group('config010');
+});
 
 test('the followRedirects option defaults to true with a null maxRedirects', function (): void {
     $opts = TransportOptions::builder()
@@ -118,24 +118,24 @@ test('the followRedirects option defaults to true with a null maxRedirects', fun
 
     expect($opts->followRedirects)->toBeTrue();
     expect($opts->maxRedirects)->toBeNull();
-})->group('options021');
+});
 
 test('rejects a non positive timeout with the canonical message', function (): void {
     expect(fn () => TransportOptions::builder()->timeout(-1)->build())
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid timeout: must be a positive number of milliseconds (got -1)');
-})->group('options033');
+});
 
 test('a proxy URL is rejected with the canonical message', function (): void {
     expect(fn () => TransportOptions::builder()->timeout(0)->build())
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid timeout: must be a positive number of milliseconds (got 0)');
-})->group('options031');
+});
 
 test('a negative max Redirects is rejected at configuration', function (): void {
     expect(fn () => TransportOptions::builder()->maxRedirects(-1)->build())
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxRedirects: must be a non-negative integer (got -1)');
-})->group('options045');
+});
 
 test('an invalid proxy URL is refused', function (): void {
     // A bad proxy URL is a configuration mistake, not an SDK error.
@@ -149,12 +149,12 @@ test('an invalid proxy URL is refused', function (): void {
     assert($caught instanceof \Throwable);
     expect($caught::class)->toBe(\InvalidArgumentException::class);
     expect($caught)->not->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
-})->group('options024');
+});
 
 test('null proxy url is accepted', function (): void {
     $opts = TransportOptions::builder()->proxy(null)->build();
     expect($opts->proxy)->toBeNull();
-})->group('options030');
+});
 
 test('builder methods return same instance', function (): void {
     $builder = TransportOptions::builder();
@@ -169,7 +169,7 @@ test('builder methods return same instance', function (): void {
     expect($builder->defaultHeader('X-Key', 'val'))->toBe($builder);
     expect($builder->defaultHeaders([]))->toBe($builder);
     expect($builder->injectRequestId(false))->toBe($builder);
-})->group('options015');
+});
 
 test('accumulates headers from default Header calls', function (): void {
     $opts = TransportOptions::builder()
@@ -180,7 +180,7 @@ test('accumulates headers from default Header calls', function (): void {
     expect($opts->defaultHeaders)->toHaveCount(2);
     expect($opts->defaultHeaders['X-First'])->toBe('one');
     expect($opts->defaultHeaders['X-Second'])->toBe('two');
-})->group('options012');
+});
 
 test('merges headers from default Headers call', function (): void {
     $opts = TransportOptions::builder()
@@ -192,7 +192,7 @@ test('merges headers from default Headers call', function (): void {
     expect($opts->defaultHeaders['X-First'])->toBe('one');
     expect($opts->defaultHeaders['X-Second'])->toBe('two');
     expect($opts->defaultHeaders['X-Third'])->toBe('three');
-})->group('options028');
+});
 
 test('modifying source map does not affect built options', function (): void {
     $headers = ['X-Original' => 'original'];
@@ -208,7 +208,7 @@ test('modifying source map does not affect built options', function (): void {
     expect($opts->defaultHeaders)->toHaveCount(1);
     expect($opts->defaultHeaders['X-Original'])->toBe('original');
     expect($opts->defaultHeaders)->not->toHaveKey('X-Added');
-})->group('options029');
+});
 
 test('two objects built from one builder are separate instances', function (): void {
     $builder = TransportOptions::builder()->verifySsl(false);
@@ -217,7 +217,7 @@ test('two objects built from one builder are separate instances', function (): v
 
     expect($second->verifySsl)->toBe($first->verifySsl);
     expect($second)->not->toBe($first);
-})->group('config006');
+});
 
 // TimeoutConfigTests
 
@@ -226,7 +226,7 @@ test('timeout field is named exactly timeout', function (): void {
     $opts = TransportOptions::builder()->timeout(1000)->build();
     expect($opts->timeout)->not->toBeNull();
     expect($opts->timeout)->toBe(1000);
-})->group('options040');
+});
 
 // ProxyConfigTests
 
@@ -235,7 +235,7 @@ test('setting proxy URL is preserved on read back', function (): void {
         ->proxy('http://proxy.example.com:8080')
         ->build();
     expect($opts->proxy)->toBe('http://proxy.example.com:8080');
-})->group('options035');
+});
 
 test('setting proxy is supported on all platforms', function (): void {
     // Proxy configuration must not throw on any platform.
@@ -243,31 +243,31 @@ test('setting proxy is supported on all platforms', function (): void {
         ->proxy('http://proxy.example.com:8080')
         ->build();
     expect($opts->proxy)->toBe('http://proxy.example.com:8080');
-})->group('options034');
+});
 
 test('a proxy URL carrying credentials is accepted', function (): void {
     $proxy = 'http://' . implode(':', ['svc', 'opaque']) . '@proxy.example.com:8080';
     $opts = TransportOptions::builder()->proxy($proxy)->build();
 
     expect($opts->proxy)->toBe($proxy);
-})->group('options052');
+});
 
 test('an upper case proxy scheme is accepted', function (): void {
     $opts = TransportOptions::builder()->proxy('HTTP://proxy:3128')->build();
     expect($opts->proxy)->toBe('HTTP://proxy:3128');
-})->group('options014');
+});
 
 test('a proxy URL with a scheme other than http or https is rejected', function (): void {
     expect(fn () => TransportOptions::builder()->proxy('ftp://proxy:21')->build())
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL (must use http or https scheme): ftp://proxy:21');
-})->group('options051');
+});
 
 test('constructing transport options directly with a non http proxy scheme is rejected', function (): void {
     expect(fn () => new TransportOptions(proxy: 'socks5://proxy:1080'))
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL (must use http or https scheme): socks5://proxy:1080');
-})->group('options046');
+});
 
 test('a proxy URL error never carries the user info', function (string $proxy, string $expected): void {
     expect(fn () => new TransportOptions(proxy: $proxy))
@@ -275,7 +275,7 @@ test('a proxy URL error never carries the user info', function (string $proxy, s
             expect($e->getMessage())->toBe($expected);
             expect($e->getMessage())->not->toContain('s3cret');
         });
-})->group('options008')->with([
+})->with([
     'unsupported scheme' => [
         'socks5://svc:s3cret@proxy:1080',
         'Invalid proxy URL (must use http or https scheme): socks5://***@proxy:1080',
@@ -289,12 +289,12 @@ test('a proxy URL error never carries the user info', function (string $proxy, s
 test('transport options built with a valid proxy URL keep it and with no proxy it is unset', function (): void {
     expect((new TransportOptions(proxy: 'https://proxy:3128'))->proxy)->toBe('https://proxy:3128');
     expect((new TransportOptions())->proxy)->toBeNull();
-})->group('options067');
+});
 
 test('a proxy URL with no host is rejected', function (string $proxy): void {
     expect(fn () => new TransportOptions(proxy: $proxy))
         ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL');
-})->group('options011')->with([
+})->with([
     'scheme only' => ['http://'],
     'empty string' => [''],
     'host and port without a scheme' => ['proxy.example.com:3128'],
@@ -302,7 +302,7 @@ test('a proxy URL with no host is rejected', function (string $proxy): void {
 
 test('a proxy URL with an IPv6 literal host is accepted and kept verbatim', function (string $proxy): void {
     expect((new TransportOptions(proxy: $proxy))->proxy)->toBe($proxy);
-})->group('options009')->with([
+})->with([
     'loopback' => ['http://[::1]:3128'],
     'without a port' => ['https://[2001:db8::1]'],
     'with userinfo' => ['http://user:pw@[::1]:3128'],
@@ -311,7 +311,7 @@ test('a proxy URL with an IPv6 literal host is accepted and kept verbatim', func
 test('a proxy URL with an unterminated IPv6 literal is rejected', function (string $proxy): void {
     expect(fn () => new TransportOptions(proxy: $proxy))
         ->toThrow(\InvalidArgumentException::class, 'Invalid proxy URL');
-})->group('options010')->with([
+})->with([
     'no closing bracket' => ['http://[::1:3128'],
     'bracket only' => ['http://['],
 ]);
@@ -332,16 +332,16 @@ test('inspect masks the proxy password and sensitive default headers', function 
     expect($dump)->toContain('http://user:***@proxy.example.com:8080');
     expect($dump)->toContain('visible');
     expect($opts->proxy)->toBe('http://user:s3cr3t@proxy.example.com:8080');
-})->group('options023');
+});
 
 test('the retry limit defaults to two retries', function (): void {
     expect(TransportOptions::builder()->build()->maxRetries)->toBe(2);
     expect((new TransportOptions())->maxRetries)->toBe(2);
-})->group('options026');
+});
 
 test('max Retries is set by the builder and by the constructor 0 disabling retries', function (int $retries): void {
     expect(TransportOptions::builder()->maxRetries($retries)->build()->maxRetries)->toBe($retries);
-})->group('options027')->with([0, 1, 5]);
+})->with([0, 1, 5]);
 
 test('a negative idle timeout is refused on the options and for one stream call', function (): void {
     $text = 'Invalid idleTimeout: must be a non-negative number of milliseconds (got -1)';
@@ -349,23 +349,23 @@ test('a negative idle timeout is refused on the options and for one stream call'
         ->toThrow(\InvalidArgumentException::class, $text);
     expect(fn () => new \PetstoreClient\StreamOptions(idleTimeout: -1))
         ->toThrow(\InvalidArgumentException::class, $text);
-})->group('options071');
+});
 
 test('a negative max Retries is rejected', function (): void {
     expect(fn () => new TransportOptions(maxRetries: -1))
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries: must be a non-negative integer (got -1)');
     expect(fn () => TransportOptions::builder()->maxRetries(-1)->build())
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries');
-})->group('options007');
+});
 
 test('the printable form of transport options shows the configured maximum number of retries', function (): void {
     expect(print_r(TransportOptions::builder()->maxRetries(4)->build(), true))->toContain('[maxRetries] => 4');
-})->group('options064');
+});
 
 test('an invalid proxy URL is rejected at build not in the setter', function (): void {
     $builder = TransportOptions::builder()->proxy('not-a-url');
     expect(fn () => $builder->build())->toThrow(\InvalidArgumentException::class);
-})->group('options013');
+});
 
 test('configuration mistakes and wrong call order produce errors that are not API errors', function (): void {
     try {
@@ -375,16 +375,16 @@ test('configuration mistakes and wrong call order produce errors that are not AP
         expect($e)->toBeInstanceOf(\InvalidArgumentException::class);
         expect($e)->not->toBeInstanceOf(\PetstoreClient\Errors\ApiException::class);
     }
-})->group('misc026');
+});
 
 test('an operation refuses an option it cannot apply rather than ignoring it', function (): void {
     expect(fn () => callWithArray(TransportOptions::builder(), 'noSuchOption', [1]))->toThrow(\Error::class);
-})->group('misc051');
+});
 
 test('clearing the proxy with no value removes a proxy set earlier and an empty string is refused', function (): void {
     $opts = TransportOptions::builder()->proxy('http://proxy.example.com:8080')->proxy(null)->build();
     expect($opts->proxy)->toBeNull();
-})->group('misc056');
+});
 
 test('credential bearing header names are recognised in any letter case others are not', function (): void {
     $options = TransportOptions::builder()
@@ -398,13 +398,13 @@ test('credential bearing header names are recognised in any letter case others a
     expect($printed)->not->toContain('hidden-one');
     expect($printed)->not->toContain('hidden-two');
     expect($printed)->toContain('text/plain');
-})->group('misc175');
+});
 
 test('a zero timeout is refused when the configuration is built with an argument error', function (): void {
     expect(fn () => TransportOptions::builder()->timeout(0)->build())
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid timeout: must be a positive number of milliseconds (got 0)');
-})->group('misc134');
+});
 
 test('the maximum response size is off by default and refuses zero or a negative value', function (): void {
     expect(TransportOptions::builder()->build()->maxResponseBytes)->toBeNull();
@@ -417,7 +417,7 @@ test('the maximum response size is off by default and refuses zero or a negative
     expect(fn () => TransportOptions::builder()->maxResponseBytes(-5)->build())
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxResponseBytes: must be a positive number of bytes (got -5)');
-})->group('options069');
+});
 
 test('a decoder registered under a non token name or under identity is refused naming the name', function (): void {
     foreach (['', 'x reverse', 'x,reverse', 'identity', 'Identity'] as $name) {
@@ -431,7 +431,7 @@ test('a decoder registered under a non token name or under identity is refused n
             );
         }
     }
-})->group('transport802');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built', function (): void {
@@ -446,7 +446,7 @@ test('an idempotency header is off by default, and a name that is not a valid he
         );
         expect(fn () => new TransportOptions(idempotencyHeader: $name))->toThrow(\InvalidArgumentException::class);
     }
-})->group('retries069');
+});
 
 test('an attempt header is off by default and a name that is not a valid header name is refused', function (): void {
     $off = TransportOptions::builder()->build();
@@ -464,7 +464,7 @@ test('an attempt header is off by default and a name that is not a valid header 
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         expect(fn () => new TransportOptions(attemptHeader: $name))->toThrow(\InvalidArgumentException::class, $message);
     }
-})->group('retries962');
+});
 
 test('a header map given to an option is copied when the option is built', function (): void {
     $headers = ['X-One' => '1'];
@@ -473,7 +473,7 @@ test('a header map given to an option is copied when the option is built', funct
     $headers['X-Two'] = '2';
 
     expect($builder->build()->defaultHeaders)->toBe(['X-One' => '1']);
-})->group('merged073');
+});
 
 test('changing a builder after build leaves the object it built unchanged', function (): void {
     $builder = \PetstoreClient\TransportOptions::builder()->maxRetries(2);
@@ -482,7 +482,7 @@ test('changing a builder after build leaves the object it built unchanged', func
     $builder->maxRetries(5);
 
     expect($built->maxRetries)->toBe(2);
-})->group('merged229');
+});
 
 test('a compress requests setting that is not a boolean is refused with a message naming it', function (): void {
     /** @var bool $yes the string a caller without static analysis would pass */
@@ -490,7 +490,7 @@ test('a compress requests setting that is not a boolean is refused with a messag
 
     expect(fn () => TransportOptions::builder()->compressRequests($yes))
         ->toThrow(\TypeError::class, 'compressRequests');
-})->group('merged037');
+});
 
 test('the first invalid option in a builder chain is the one reported', function (): void {
     /** @var bool $yes the string a caller without static analysis would pass */
@@ -498,7 +498,7 @@ test('the first invalid option in a builder chain is the one reported', function
 
     expect(fn () => TransportOptions::builder()->compressRequests($yes)->timeout(-1))
         ->toThrow(\TypeError::class, 'compressRequests');
-})->group('merged276');
+});
 
 test('the public cancellation token exposes only cancel and a cancelled flag', function (): void {
     $class = new \ReflectionClass(CancellationToken::class);
@@ -510,16 +510,22 @@ test('the public cancellation token exposes only cancel and a cancelled flag', f
 
     expect($methods)->toBe(['cancel', 'isCancelled']);
     expect($class->getProperties(\ReflectionProperty::IS_PUBLIC))->toBe([]);
-})->group('merged299');
+});
 
 test('the cancellation handle is unset when none is supplied.', function (): void {
     $opts = TransportOptions::builder()->build();
     expect($opts->cancellationToken)->toBeNull();
-})->group('merged266');
+});
 
 test('the printable form of transport options omits the cancellation handle', function (): void {
-    $options = TransportOptions::builder()->cancellationToken(new CancellationToken())->build();
-
-    expect($options->__debugInfo())->not->toHaveKey('cancellationToken');
-    expect(print_r($options, true))->not->toContain('cancellationToken');
+    foreach (
+        [
+        TransportOptions::builder()->cancellationToken(new CancellationToken())->build(),
+        TransportOptions::builder()->build(),
+        ] as $options
+    ) {
+        expect($options->__debugInfo())->not->toHaveKey('cancellationToken');
+        expect(stripos(print_r($options, true), 'cancellation'))->toBeFalse();
+        expect(print_r($options, true))->toContain('timeout');
+    }
 });

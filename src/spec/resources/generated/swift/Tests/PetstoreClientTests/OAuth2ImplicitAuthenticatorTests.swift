@@ -27,7 +27,6 @@ import Testing
 
   /* The token is set from the redirect callback while requests read it from
      other threads; every read sees a complete token, never a torn one. */
-  // bhv: auth030
   @Test("token state set and read from several threads never shows a value that was not set")
   func testTokenStateSetAndReadFromSeveralThreadsNeverShowsAValueThatWasNotSet() async throws {
     let auth = createAuthenticator()
@@ -52,7 +51,6 @@ import Testing
     #expect(headers.allSatisfy { $0.hasPrefix("Bearer token-") })
   }
 
-  // bhv: authoauthtwoimplicit003
   @Test("builds authorization url with response type token")
   func testBuildsAuthorizationUrlWithResponseTypeToken() throws {
     let auth = createAuthenticator()
@@ -63,7 +61,6 @@ import Testing
     #expect(url.hasPrefix("https://auth.example.com/authorize?"))
   }
 
-  // bhv: authoauthtwoimplicit002
   @Test("builds authorization url with client id")
   func testBuildsAuthorizationUrlWithClientId() throws {
     let auth = createAuthenticator()
@@ -73,7 +70,6 @@ import Testing
     #expect(url.contains("client_id=my-client-id"))
   }
 
-  // bhv: authoauthtwoimplicit004
   @Test("builds authorization url with scopes")
   func testBuildsAuthorizationUrlWithScopes() throws {
     let auth = createAuthenticator()
@@ -87,7 +83,6 @@ import Testing
   }
 
   /* The implicit flow builds an exact authorize URL with response_type token and percent-encoded scopes. */
-  // bhv: auth049
   @Test(
     "the implicit flow builds an exact authorize URL with response type token and percent encoded scopes"
   )
@@ -104,7 +99,6 @@ import Testing
     )
   }
 
-  // bhv: authoauthtwoauthcode007
   @Test("the authorization url carries the state value")
   func testTheAuthorizationURLCarriesTheStateValue() throws {
     let auth = createAuthenticator()
@@ -116,7 +110,6 @@ import Testing
 
   /* RFC 3986 unreserved set: the tilde stays literal, while * ! ' ( ) are
    * percent-encoded in the client id and the state alike. */
-  // bhv: authoauthtwoauthcode004
   @Test("the implicit authorization URL percent encodes reserved punctuation and keeps tilde")
   func testTheImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde() throws {
     let auth = OAuth2ImplicitAuthenticator(
@@ -132,7 +125,6 @@ import Testing
   }
 
   /* An empty state is left out of the authorize URL altogether. */
-  // bhv: authoauthtwoauthcode018
   @Test("omits an empty state from the authorization url")
   func testOmitsAnEmptyStateFromTheAuthorizationUrl() throws {
     let auth = createAuthenticator()
@@ -142,7 +134,6 @@ import Testing
     #expect(!url.contains("state"))
   }
 
-  // bhv: authoauthtwoimplicit007
   @Test("get auth headers returns bearer after set access token")
   func testGetAuthHeadersReturnsBearerAfterSetAccessToken() async throws {
     let auth = createAuthenticator()
@@ -153,7 +144,6 @@ import Testing
     #expect(headers["Authorization"] == "Bearer implicit-tok")
   }
 
-  // bhv: authoauthtwoimplicit016
   @Test("an implicit access token may contain a tab")
   func testAnImplicitAccessTokenMayContainATab() async throws {
     let auth = createAuthenticator()
@@ -181,7 +171,6 @@ import Testing
 
   /* A request made before setAccessToken is a wrong call order: authHeaders
    * throws ConfigurationException.invalidState, never a trap. */
-  // bhv: authoauthtwoimplicit012
   @Test("a request fails when the access token is not set")
   func testARequestFailsWhenTheAccessTokenIsNotSet() async {
     let auth = createAuthenticator()
@@ -202,7 +191,6 @@ import Testing
     XMLSafeArgument("CRLF injected", "tok\r\nInjected: yes"), XMLSafeArgument("non-ASCII", "ñoño"),
     XMLSafeArgument("NUL", "tok\u{0}"),
   ])
-  // bhv: authoauthtwoimplicit013
   func testAnEmptyAccessTokenIsRefused(token: XMLSafeArgument) async {
     let auth = createAuthenticator()
     let error = #expect(throws: ConfigurationException.self) {
@@ -219,7 +207,6 @@ import Testing
   }
 
   /* A non-ASCII access token is refused with the RFC 7230 message. */
-  // bhv: authoauthtwoimplicit014
   @Test("rejects a non ASCII access token with the RFC 7230 message")
   func testRejectsANonASCIIAccessTokenWithTheRFC7230Message() {
     let auth = createAuthenticator()
@@ -235,7 +222,6 @@ import Testing
       message == "Access token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
   }
 
-  // bhv: authoauthtwoauthcode014
   @Test("the authenticator reports the host it was configured with")
   func testTheAuthenticatorReportsTheHostItWasConfiguredWith() {
     let auth = createAuthenticator()
@@ -243,7 +229,6 @@ import Testing
     #expect(auth.host() == "https://api.example.com")
   }
 
-  // bhv: authbasic006
   @Test("the string form of the implicit scheme masks the access token")
   func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
     let auth = createAuthenticator()
@@ -263,7 +248,6 @@ import Testing
 
   /* The implicit securityScheme's wrapper carries the spec's authorization
    * URL and scopes. */
-  // bhv: authoauthtwoimplicit006
   @Test("a generated scheme wrapper builds its authorization url from the spec")
   func testAGeneratedSchemeWrapperBuildsItsAuthorizationUrlFromTheSpec() throws {
     let auth = try BrowserAuthImplicitAuthenticator(
@@ -279,7 +263,6 @@ import Testing
     #expect(items.first { $0.name == "client_id" }?.value == "cid")
   }
 
-  // bhv: authoauthtwoauthcode025
   @Test("the redacted repr shows the non secret fields")
   func testTheRedactedReprShowsTheNonSecretFields() {
     let auth = OAuth2ImplicitAuthenticator(
@@ -291,7 +274,6 @@ import Testing
   // MARK: - Behaviour catalogue: replacing the token under concurrent reads
 
   /* Replacing the token while others read the headers is race-free: each read gets one complete token that was set. */
-  // bhv: misc001
   @Test(
     "replacing the access token while others read headers is race free and each read sees one token"
   )

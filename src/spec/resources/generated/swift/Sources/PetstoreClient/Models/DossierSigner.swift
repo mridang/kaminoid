@@ -55,3 +55,5 @@ public struct DossierSigner: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.initials), forKey: .initials)
   }
 }
+
+extension DossierSigner: JSONObjectModel {}

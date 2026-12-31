@@ -751,6 +751,19 @@ module Petstore::Client
       conn.close if conn.respond_to?(:close)
     end
 
+    # The headers of one set, each name once: the entries are taken in ascending
+    # order of their names, and a later entry replaces every spelling of the same
+    # name already held (RFC 9110 section 5.1).
+    def fold_headers(entries)
+      # @type var folded: Hash[String, String]
+      folded = {}
+      entries.sort_by { |name, _value| name.to_s }.each do |name, value|
+        folded.delete_if { |held, _value| held.to_s.casecmp?(name.to_s) }
+        folded[name] = value
+      end
+      folded
+    end
+
     # One attempt: merge the headers, send the request (following redirects)
     # and return the Faraday response, or raise the SDK's network error.
     def transmit(method, url, headers, body, no_redirect, deadline, defaults, timeout_ms, stream = nil)
@@ -758,7 +771,7 @@ module Petstore::Client
       url = url.to_s.gsub(/[^\x00-\x7F]/) { |char| char.bytes.map { |byte| format('%%%02X', byte) }.join }
       # Field names are case-insensitive (RFC 9110 section 5.1): a caller's
       # header replaces a default of the same name whatever its casing.
-      merged = defaults.reject { |name, _v| header?(headers, name.to_s) }.merge(headers)
+      merged = fold_headers(defaults.reject { |name, _v| header?(headers, name.to_s) }.merge(headers).to_a)
       # RFC 9110 §5.1: field names are case-insensitive, so a caller's
       # `user-agent` or `x-request-id` (any casing, even empty) wins and
       # nothing is injected alongside it.
@@ -868,7 +881,7 @@ module Petstore::Client
             # drops the body and is allowed. The empty body substituted for a
             # bodyless POST/PUT/PATCH (the Content-Length: 0 workaround above)
             # is not a body either, so it is followed like the other SDKs do.
-            # misc124: a 301 or 302 is refused across the downgrade whenever the
+            # A 301 or 302 is refused across the downgrade whenever the
             # original request carried a body, even though the follow-up drops it.
             replays_body = !rewrite_to_get && !next_body.nil? && !next_body.to_s.empty?
             body_sent = !current_body.nil? && !current_body.to_s.empty?
@@ -1043,7 +1056,7 @@ module Petstore::Client
     end
 
     # Whether an error, or any error it wraps or was raised from, is an OpenSSL
-    # or Faraday SSL error (misc170).
+    # or Faraday SSL error.
     def tls_failure?(error)
       seen = error
       while seen
@@ -1210,12 +1223,10 @@ module Petstore::Client
       when '', 'identity'
         yield body
       when 'gzip', 'x-gzip', 'deflate'
-        inflater = Zlib::Inflate.new(encoding == 'deflate' ? Zlib::MAX_WBITS : Zlib::MAX_WBITS + 16)
+        inflater = StreamBody::GzipMemberInflater.new(encoding != 'deflate')
         begin
-          each_input_slice(body) do |input|
-            yield inflater.inflate(input)
-            break if inflater.finished?
-          end
+          each_input_slice(body) { |input| yield inflater.inflate(input) }
+          raise Zlib::BufError, 'the compressed body ended before its end marker' unless inflater.finished?
         ensure
           inflater.close
         end
@@ -1364,17 +1375,28 @@ module Petstore::Client
       return if ca_cert_path.nil?
 
       begin
-        pem = File.read(ca_cert_path)
+        pem = File.binread(ca_cert_path)
       rescue SystemCallError => e
         raise ArgumentError, %(failed to read CA certificate from "#{ca_cert_path}": #{e.message})
       end
 
-      begin
-        OpenSSL::X509::Certificate.new(pem)
-      rescue OpenSSL::X509::CertificateError => e
-        cause = pem.include?('-----BEGIN ') ? e.message : 'no PEM blocks found'
-        raise ArgumentError, %(failed to parse CA certificate from "#{ca_cert_path}": #{cause})
-      end
+      cause = ca_cert_fault(pem)
+      raise ArgumentError, %(failed to parse CA certificate from "#{ca_cert_path}": #{cause}) if cause
+    end
+
+    # Why the bytes of a CA file cannot be used, or nil when they can. A file with
+    # no PEM marker is a DER certificate or has no PEM blocks. In a PEM file every
+    # certificate block is parsed, each from its marker up to the next one, so a
+    # damaged or cut off block is found beside a good one too.
+    def ca_cert_fault(bytes)
+      marked = bytes.include?('-----BEGIN ')
+      blocks = marked ? bytes.split(/(?=-----BEGIN CERTIFICATE-----)/n).select { |part| part.start_with?('-----BEGIN CERTIFICATE-----') } : [bytes]
+      return 'no X.509 certificate found in a PEM block' if blocks.empty?
+
+      blocks.each { |block| OpenSSL::X509::Certificate.new(block) }
+      nil
+    rescue OpenSSL::X509::CertificateError => e
+      marked ? e.message : 'no PEM blocks found'
     end
 
     def text_content_type?(content_type)
@@ -1406,7 +1428,7 @@ module Petstore::Client
       bytes = body.dup.force_encoding(encoding)
       bytes.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
     rescue EncodingError
-      body.dup.force_encoding(Encoding::UTF_8)
+      body.dup.force_encoding(Encoding::UTF_8).scrub
     end
 
     # Return true when the raw body begins with a UTF-16 byte-order mark
@@ -1471,10 +1493,8 @@ module Petstore::Client
       return registered.call(body) if registered
 
       case encoding&.downcase
-      when 'gzip', 'x-gzip'
-        Zlib::GzipReader.new(StringIO.new(body)).read
-      when 'deflate'
-        Zlib::Inflate.inflate(body)
+      when 'gzip', 'x-gzip', 'deflate'
+        inflate_body(body, encoding.to_s.downcase != 'deflate')
       when 'br'
         defined?(Brotli) ? Brotli.inflate(body) : raise('Received a br-encoded response but the br gem is unavailable')
       when 'zstd'
@@ -1488,6 +1508,17 @@ module Petstore::Client
         # contract) rather than returning the body still encoded.
         raise "Unsupported Content-Encoding '#{encoding}'"
       end
+    end
+
+    # Decodes a whole gzip or deflate body; a gzip body may hold several members.
+    def inflate_body(body, gzip)
+      inflater = StreamBody::GzipMemberInflater.new(gzip)
+      output = inflater.inflate(body)
+      raise Zlib::BufError, 'the compressed body ended before its end marker' unless inflater.finished?
+
+      output
+    ensure
+      inflater&.close
     end
 
     # Decodes a whole zstd body through the streaming decoder. +Zstd.decompress+

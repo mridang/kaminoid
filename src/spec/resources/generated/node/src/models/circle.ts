@@ -93,6 +93,9 @@ export class Circle extends Shape {
         throw missingField(this.radius, "radius", "radius is required");
       }
     }
+    if (this.shapeType === null) {
+      throw missingField(this.shapeType, "shapeType", "shapeType is required");
+    }
     if (this.shapeType != null && typeof this.shapeType !== "string") {
       throw invalidField(
         ["shapeType"],

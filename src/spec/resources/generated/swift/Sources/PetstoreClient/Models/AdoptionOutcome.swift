@@ -55,3 +55,5 @@ public struct AdoptionOutcome: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.result), forKey: .result)
   }
 }
+
+extension AdoptionOutcome: JSONObjectModel {}

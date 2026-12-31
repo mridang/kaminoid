@@ -101,8 +101,7 @@ public class DossierEnvelope {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "DossierEnvelope holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "DossierEnvelope holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

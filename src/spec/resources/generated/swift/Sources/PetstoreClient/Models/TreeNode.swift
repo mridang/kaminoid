@@ -60,3 +60,5 @@ public struct TreeNode: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.child), forKey: .child)
   }
 }
+
+extension TreeNode: JSONObjectModel {}

@@ -122,3 +122,5 @@ extension PetHousingUpdate: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension PetHousingUpdate: JSONObjectModel {}

@@ -65,3 +65,5 @@ public struct PortExposure: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.marker), forKey: .marker)
   }
 }
+
+extension PortExposure: JSONObjectModel {}

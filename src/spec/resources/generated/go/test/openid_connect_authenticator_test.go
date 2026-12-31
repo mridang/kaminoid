@@ -94,7 +94,6 @@ func openIdConnectAuthenticatorAt(discoveryURL string) *oauth.OpenIdConnectAuthe
 
 // The client hands the authenticator its own transport, so discovery follows
 // the retry settings.
-// bhv: authoidc055
 func TestOpenIdConnectAuthenticator_ADiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -133,7 +132,6 @@ func TestOpenIdConnectAuthenticator_ADiscoveryRequestAnsweredWithA503IsSentAgain
 
 // A max-age beyond one year is clamped, so the document is still reused as
 // cacheable instead of being refetched on every call.
-// bhv: authoidc001
 func TestOpenIdConnectAuthenticator_AMaxAgeBeyondOneYearIsClampedToOneYear(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -154,7 +152,6 @@ func TestOpenIdConnectAuthenticator_AMaxAgeBeyondOneYearIsClampedToOneYear(t *te
 }
 
 // The issuer may differ from the discovery URL only by a trailing slash.
-// bhv: authoidc004
 func TestOpenIdConnectAuthenticator_DiscoveryAcceptsAMatchingIssuerWithATrailingSlash(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -169,7 +166,6 @@ func TestOpenIdConnectAuthenticator_DiscoveryAcceptsAMatchingIssuerWithATrailing
 }
 
 // An empty state is left out of the authorization URL.
-// bhv: authoauthtwoauthcode018
 func TestOpenIdConnectAuthenticator_OmitsAnEmptyStateFromTheAuthorizationUrl(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -187,7 +183,6 @@ func TestOpenIdConnectAuthenticator_OmitsAnEmptyStateFromTheAuthorizationUrl(t *
 	}
 }
 
-// bhv: authoidc002
 func TestOpenIdConnectAuthenticator_BuildsAuthorizationUrlFromDiscovery(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
@@ -220,7 +215,6 @@ func TestOpenIdConnectAuthenticator_BuildsAuthorizationUrlFromDiscovery(t *testi
 
 // D05: the authorization request always asks for openid, first and once,
 // whatever scopes the caller passes.
-// bhv: authoidc022
 func TestOpenIdConnectAuthenticator_TheAuthorizationUrlAlwaysRequestsTheOpenidScopeOnce(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -257,7 +251,6 @@ func TestOpenIdConnectAuthenticator_TheAuthorizationUrlAlwaysRequestsTheOpenidSc
 	}
 }
 
-// bhv: authoidc010
 func TestOpenIdConnectAuthenticator_TheOpenIDConnectAuthenticatorFetchesTheDiscoveryDocument(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
@@ -282,7 +275,6 @@ func TestOpenIdConnectAuthenticator_TheOpenIDConnectAuthenticatorFetchesTheDisco
 	}
 }
 
-// bhv: authoidc017
 func TestOpenIdConnectAuthenticator_ObtainsTokenAfterCodeExchange(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
@@ -310,7 +302,6 @@ func TestOpenIdConnectAuthenticator_ObtainsTokenAfterCodeExchange(t *testing.T) 
 	}
 }
 
-// bhv: authoidc013
 func TestOpenIdConnectAuthenticator_TheAuthHeadersCarryTheBearerTokenAfterACodeExchange(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
@@ -339,7 +330,6 @@ func TestOpenIdConnectAuthenticator_TheAuthHeadersCarryTheBearerTokenAfterACodeE
 	}
 }
 
-// bhv: authoauthtwotokenmgr030
 func TestOpenIdConnectAuthenticator_ACallWithoutAnInjectedApiClientRaisesAnError(t *testing.T) {
 	t.Parallel()
 	authObj := createOpenIdConnectAuthenticator()
@@ -358,7 +348,6 @@ func TestOpenIdConnectAuthenticator_ACallWithoutAnInjectedApiClientRaisesAnError
 // *SerializationException, a transport failure is returned unchanged as the
 // *NetworkException / *NetworkTimeoutException it already is, and AuthHeadersOrError
 // surfaces the same error instead of sending the request unauthenticated.
-// bhv: authoidc016
 func TestOpenIdConnectAuthenticator_MalformedDiscoveryDocumentRaisesSerializationException(t *testing.T) {
 	t.Parallel()
 	malformed := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -373,7 +362,6 @@ func TestOpenIdConnectAuthenticator_MalformedDiscoveryDocumentRaisesSerializatio
 	}
 }
 
-// bhv: authoidc006
 func TestOpenIdConnectAuthenticator_DiscoveryTransportFailurePropagatesNetworkException(t *testing.T) {
 	t.Parallel()
 	timeout := apierrors.NewNetworkTimeoutException("request timed out", errors.New("deadline exceeded"))
@@ -404,7 +392,6 @@ func TestOpenIdConnectAuthenticator_DiscoveryTransportFailurePropagatesNetworkEx
 // oauth-oidc-missing-endpoint-guard: a discovery document missing
 // authorization_endpoint or token_endpoint must produce an error rather than a
 // delegate built with empty endpoint URLs.
-// bhv: authoidc025
 func TestOpenIdConnectAuthenticator_ADiscoveryDocumentWithoutAnAuthorizationEndpointIsRefused(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
@@ -428,7 +415,6 @@ func TestOpenIdConnectAuthenticator_ADiscoveryDocumentWithoutAnAuthorizationEndp
 	}
 }
 
-// bhv: authoidc026
 func TestOpenIdConnectAuthenticator_ADiscoveryDocumentWithoutATokenEndpointIsRefused(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
@@ -455,7 +441,6 @@ func TestOpenIdConnectAuthenticator_ADiscoveryDocumentWithoutATokenEndpointIsRef
 // OIDC Discovery 1.0 section 4.3: a document whose issuer is not the URL it was
 // fetched from is refused, as is one without an issuer; one with a matching
 // issuer (trailing slash aside) is accepted.
-// bhv: authoidc024
 func TestOpenIdConnectAuthenticator_ADiscoveryIssuerThatDoesNotMatchTheDiscoveryURLIsRefused(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -492,7 +477,6 @@ func TestOpenIdConnectAuthenticator_ADiscoveryIssuerThatDoesNotMatchTheDiscovery
 }
 
 // The issuer is a required member of the discovery document.
-// bhv: authoidc050
 func TestOpenIdConnectAuthenticator_ADiscoveryDocumentWithoutAnIssuerIsRejected(t *testing.T) {
 	t.Parallel()
 	for _, issuer := range []string{``, `"issuer":null,`, `"issuer":7,`} {
@@ -512,7 +496,6 @@ func TestOpenIdConnectAuthenticator_ADiscoveryDocumentWithoutAnIssuerIsRejected(
 
 // The document names the endpoints that receive the client secret, so it is only
 // fetched over https or from a loopback host.
-// bhv: authoidc051
 func TestOpenIdConnectAuthenticator_AClearTextDiscoveryUrlOnAHostThatIsNotLoopbackIsRefusedBeforeAnyRequestIsSent(t *testing.T) {
 	t.Parallel()
 	for _, host := range []string{"auth.example.com", "idp.localhost", "127.example.com", "127.0.0.1.example.com", "192.168.1.10"} {
@@ -539,7 +522,6 @@ func TestOpenIdConnectAuthenticator_AClearTextDiscoveryUrlOnAHostThatIsNotLoopba
 }
 
 // The loopback hosts are localhost, the addresses of 127.0.0.0/8 and ::1.
-// bhv: authoidc052
 func TestOpenIdConnectAuthenticator_AClearTextEndpointIsAcceptedOnALoopbackHostOnly(t *testing.T) {
 	t.Parallel()
 	cases := map[string]bool{
@@ -582,7 +564,6 @@ type clockedDiscoveryClient struct {
 func (c *clockedDiscoveryClient) Clock() petstore.Clock { return c.clock }
 
 // A max-age past the range of an integer is beyond the ceiling, not a missing one.
-// bhv: authoidc053
 func TestOpenIdConnectAuthenticator_AMaxAgeTooLongForAnIntegerIsReadAsTheOneYearCeiling(t *testing.T) {
 	t.Parallel()
 	recorded := &recordingTokenClient{responses: []fakeResponse{
@@ -609,7 +590,6 @@ func TestOpenIdConnectAuthenticator_AMaxAgeTooLongForAnIntegerIsReadAsTheOneYear
 
 // The code and the client secret travel to the discovered endpoints: clear text
 // is refused unless the host is loopback.
-// bhv: authoidc005
 func TestOpenIdConnectAuthenticator_DiscoveryRejectsAClearTextEndpointUnlessItIsLoopback(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -649,7 +629,6 @@ func TestOpenIdConnectAuthenticator_DiscoveryRejectsAClearTextEndpointUnlessItIs
 
 // Once a one-second max-age has elapsed the document is fetched again. The
 // authenticator is polled until the second request is seen, bounded by a deadline.
-// bhv: authoidc031
 func TestOpenIdConnectAuthenticator_ACachedDiscoveryDocumentIsFetchedAgainOnceItsMaxAgeHasElapsed(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -675,7 +654,6 @@ func TestOpenIdConnectAuthenticator_ACachedDiscoveryDocumentIsFetchedAgainOnceIt
 
 // Once the cached discovery document has expired, the endpoints come from the newly
 // fetched document.
-// bhv: auth029
 func TestOpenIdConnectAuthenticator_AfterTheCachedDiscoveryDocumentExpiresLaterCallsUseTheNewlyFetchedEndpoints(t *testing.T) {
 	t.Parallel()
 	moved := fakeResponse{
@@ -711,7 +689,6 @@ func TestOpenIdConnectAuthenticator_AfterTheCachedDiscoveryDocumentExpiresLaterC
 }
 
 // A discovered authorization endpoint on plain http, not loopback, is refused.
-// bhv: authoidc032
 func TestOpenIdConnectAuthenticator_ADiscoveredEndpointThatIsNotHttpsIsRejected(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -731,7 +708,6 @@ func TestOpenIdConnectAuthenticator_ADiscoveredEndpointThatIsNotHttpsIsRejected(
 }
 
 // A failed discovery request reports the method and the path it was sent to.
-// bhv: authoidc033
 func TestOpenIdConnectAuthenticator_AFailedDiscoveryRequestReportsItsMethodAndPathInTheError(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -755,7 +731,6 @@ func TestOpenIdConnectAuthenticator_AFailedDiscoveryRequestReportsItsMethodAndPa
 
 // oauth-oidc-discovery-no-status-check: a non-2xx discovery response must
 // surface as a status error, not a misleading JSON-parse failure.
-// bhv: authoidc027
 func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithANon2xxStatusRaisesAnError(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
@@ -779,7 +754,6 @@ func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithANon2xxStatusRaisesAnE
 	}
 }
 
-// bhv: authoidc007
 func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithStatus404RaisesTheNotFoundError(t *testing.T) {
 	t.Parallel()
 	notFound := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -794,7 +768,6 @@ func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithStatus404RaisesTheNotF
 	}
 }
 
-// bhv: authoauthtwoauthcode014
 func TestOpenIdConnectAuthenticator_TheAuthenticatorReportsTheHostItWasConfiguredWith(t *testing.T) {
 	t.Parallel()
 	authObj := createOpenIdConnectAuthenticator()
@@ -804,7 +777,6 @@ func TestOpenIdConnectAuthenticator_TheAuthenticatorReportsTheHostItWasConfigure
 	}
 }
 
-// bhv: authbasic006
 func TestOpenIdConnectAuthenticator_TheStringFormOfAnOpenIDConnectAuthenticatorMasksTheClientSecret(t *testing.T) {
 	t.Parallel()
 	authObj := createOpenIdConnectAuthenticator()
@@ -818,7 +790,6 @@ func TestOpenIdConnectAuthenticator_TheStringFormOfAnOpenIDConnectAuthenticatorM
 	}
 }
 
-// bhv: authoidc011
 func TestOpenIdConnectAuthenticator_FetchesDiscoveryDocumentOnlyOnce(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{
@@ -869,7 +840,6 @@ func (c *gatedOIDCClient) SendRequestWithOptions(method, url string, headers map
 
 // Callers that arrive while a cold authenticator is still fetching its discovery
 // document wait for that one fetch, so the document is requested once.
-// bhv: authoidc029
 func TestOpenIdConnectAuthenticator_ConcurrentCallersOnAColdAuthenticatorShareOneDiscoveryRequest(t *testing.T) {
 	t.Parallel()
 	client := &gatedOIDCClient{entered: make(chan struct{}), gate: make(chan struct{})}
@@ -906,7 +876,6 @@ func TestOpenIdConnectAuthenticator_ConcurrentCallersOnAColdAuthenticatorShareOn
 // A discovery request that hangs holds only the call that made it: a waiting call
 // leaves when its own context ends, and the session is read and changed without
 // waiting for the discovery endpoint.
-// bhv: langgo140
 func TestOpenIdConnectAuthenticator_ACallWaitingForDiscoveryLeavesWhenItsOwnCancellationFires(t *testing.T) {
 	t.Parallel()
 	client := &gatedOIDCClient{entered: make(chan struct{}), gate: make(chan struct{})}
@@ -919,6 +888,24 @@ func TestOpenIdConnectAuthenticator_ACallWaitingForDiscoveryLeavesWhenItsOwnCanc
 		held <- err
 	}()
 	<-client.entered
+
+	waiting, leave := context.WithCancel(context.Background())
+	defer leave()
+	left := make(chan error, 1)
+	go func() {
+		_, err := authObj.AuthHeadersOrErrorContext(waiting)
+		left <- err
+	}()
+	time.Sleep(50 * time.Millisecond)
+	leave()
+	select {
+	case err := <-left:
+		if !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "the call was cancelled") {
+			t.Errorf("expected the cancellation of the waiting call, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a cancelled call waited for the discovery request of another one")
+	}
 
 	done := make(chan struct{})
 	go func() {
@@ -970,7 +957,6 @@ func oidcDiscoveryResponse(cacheControl string) fakeResponse {
 
 // Cache-Control: max-age bounds how long the discovery document is reused, and
 // without the header the document is kept for the RFC 8414 default of a day.
-// bhv: authoidc003
 func TestOpenIdConnectAuthenticator_CachesTheDiscoveryDocumentForTheCacheControlMaxAge(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -1006,7 +992,6 @@ func TestOpenIdConnectAuthenticator_CachesTheDiscoveryDocumentForTheCacheControl
 // Rediscovery refreshes the endpoints only: a token already obtained keeps being
 // used after the cached document expires, instead of the authenticator
 // forgetting the exchange and sending requests without credentials.
-// bhv: authoidc020
 func TestOpenIdConnectAuthenticator_RediscoveryAfterMaxAgeExpiryKeepsTheExchangedSession(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -1038,7 +1023,6 @@ func TestOpenIdConnectAuthenticator_RediscoveryAfterMaxAgeExpiryKeepsTheExchange
 // F858: rediscovery rebuilds the delegate between the authorize URL and the code
 // exchange; the PKCE verifier of the pending login must survive it, and the
 // URL carries a nonce.
-// bhv: authoidc021
 func TestOpenIdConnectAuthenticator_RediscoveryKeepsThePkceVerifierOfTheAuthorizationUrl(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -1080,7 +1064,6 @@ func TestOpenIdConnectAuthenticator_RediscoveryKeepsThePkceVerifierOfTheAuthoriz
 }
 
 // A call made during a code exchange, or after a dropped one, reuses the discovered configuration and sees the code as not yet exchanged.
-// bhv: misc076
 func TestOpenIdConnectAuthenticator_ACallMadeDuringACodeExchangeReusesTheDiscoveredConfiguration(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -1105,7 +1088,6 @@ func TestOpenIdConnectAuthenticator_ACallMadeDuringACodeExchangeReusesTheDiscove
 // A failed rediscovery keeps the previous delegate: the cached endpoints and the
 // exchanged token still work, so the call succeeds instead of failing with the
 // discovery error. The first discovery has no fallback and fails.
-// bhv: authoidc009
 func TestOpenIdConnectAuthenticator_FailedRediscoveryKeepsTheOldDelegate(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -1141,7 +1123,6 @@ func TestOpenIdConnectAuthenticator_FailedRediscoveryKeepsTheOldDelegate(t *test
 
 // The per-scheme wrapper discovers from the OpenID Connect URL its security
 // scheme declares.
-// bhv: authoidc012
 func TestOpenIdConnectAuthenticator_GeneratedSchemeWrapperDiscoversFromItsSpecUrlAndSendsTheOpenIdScope(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{oidcDiscoveryResponse("")}}
@@ -1162,7 +1143,6 @@ func TestOpenIdConnectAuthenticator_GeneratedSchemeWrapperDiscoversFromItsSpecUr
 }
 
 // The printed form shows the non-secret fields and masks only the secret.
-// bhv: authoauthtwoauthcode025
 func TestOpenIdConnectAuthenticator_TheRedactedReprShowsTheNonSecretFields(t *testing.T) {
 	t.Parallel()
 	repr := createOpenIdConnectAuthenticator().String()
@@ -1181,7 +1161,6 @@ func TestOpenIdConnectAuthenticator_TheRedactedReprShowsTheNonSecretFields(t *te
 
 // F855: InvalidateAccessToken reaches the delegate that holds the session, keeps
 // its refresh token, and makes no discovery request of its own.
-// bhv: authoidc015
 func TestOpenIdConnectAuthenticator_InvalidateAccessTokenKeepsTheSessionAndTheRefreshToken(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -1210,7 +1189,6 @@ func TestOpenIdConnectAuthenticator_InvalidateAccessTokenKeepsTheSessionAndTheRe
 }
 
 // The discovery document is cached for the default lifetime when its response has no max-age, so a second use does not fetch it again.
-// bhv: auth011
 func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithoutAUsableMaxAgeIsCachedForTheDefaultLifetime(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -1244,7 +1222,6 @@ func (discoveryOnlyClient) SendRequestWithOptions(method, url string, headers ma
 }
 
 // An OpenID Connect authorization URL carries an S256 PKCE challenge and a nonce.
-// bhv: misc078
 func TestOpenIdConnectAuthenticator_AnOpenIDConnectAuthorizationURLCarriesAnS256PKCEChallengeAndANonce(t *testing.T) {
 	t.Parallel()
 	authObj := oauth.NewOpenIdConnectAuthenticator("https://issuer.example.com", "https://issuer.example.com/.well-known/openid-configuration", "my-client-id", "my-client-secret", "https://app.example.com/cb", []string{"read"})
@@ -1258,7 +1235,6 @@ func TestOpenIdConnectAuthenticator_AnOpenIDConnectAuthorizationURLCarriesAnS256
 	}
 }
 
-// bhv: misc070
 func TestOpenIdConnectAuthenticator_ADiscoveryDocumentThatIsNotAJSONObjectRaisesASerializationErrorWithoutTheBody(t *testing.T) {
 	t.Parallel()
 	for body, want := range map[string]string{
@@ -1294,7 +1270,6 @@ func assertDiscoveryRefused(t *testing.T, body, want string) {
 	}
 }
 
-// bhv: misc199
 func TestOpenIdConnectAuthenticator_OIDCDiscoveryRunsAgainWhenTheCachedDocumentExpiresOrItsMaxAgeIsZero(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -1314,7 +1289,6 @@ func TestOpenIdConnectAuthenticator_OIDCDiscoveryRunsAgainWhenTheCachedDocumentE
 	}
 }
 
-// bhv: misc201
 func TestOpenIdConnectAuthenticator_AFailedOIDCDiscoveryRequestReportsItsRequestPathWithoutTheQueryString(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -1402,7 +1376,6 @@ func requireOAuth2TokenException(t *testing.T, err error, message string) {
 	}
 }
 
-// bhv: authoidc034
 func TestOpenIdConnectAuthenticator_EachAuthorizationUrlCarriesAFreshNonce(t *testing.T) {
 	t.Parallel()
 	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
@@ -1432,7 +1405,6 @@ func TestOpenIdConnectAuthenticator_EachAuthorizationUrlCarriesAFreshNonce(t *te
 	}
 }
 
-// bhv: authoidc035
 func TestOpenIdConnectAuthenticator_AnIdTokenWithTheRightNonceIssuerAudienceAndAFutureExpiryIsAccepted(t *testing.T) {
 	t.Parallel()
 	authObj := oidcAuthenticatorReturning(t, func(nonce string) string {
@@ -1451,7 +1423,6 @@ func TestOpenIdConnectAuthenticator_AnIdTokenWithTheRightNonceIssuerAudienceAndA
 	}
 }
 
-// bhv: authoidc036
 func TestOpenIdConnectAuthenticator_AnIdTokenWithADifferentNonceFromTheAuthorizationURLIsRejected(t *testing.T) {
 	t.Parallel()
 	authObj := oidcAuthenticatorReturning(t, func(nonce string) string {
@@ -1461,7 +1432,6 @@ func TestOpenIdConnectAuthenticator_AnIdTokenWithADifferentNonceFromTheAuthoriza
 	requireOAuth2TokenException(t, authObj.ExchangeCode("oidc-code"), "The id_token nonce does not match the authorization request")
 }
 
-// bhv: authoidc037
 func TestOpenIdConnectAuthenticator_AnIdTokenWithADifferentIssuerFromTheDiscoveredIssuerIsRejected(t *testing.T) {
 	t.Parallel()
 	authObj := oidcAuthenticatorReturning(t, func(nonce string) string {
@@ -1471,7 +1441,6 @@ func TestOpenIdConnectAuthenticator_AnIdTokenWithADifferentIssuerFromTheDiscover
 	requireOAuth2TokenException(t, authObj.ExchangeCode("oidc-code"), "The id_token issuer does not match the discovered issuer")
 }
 
-// bhv: authoidc038
 func TestOpenIdConnectAuthenticator_AnIdTokenWhoseAudienceLacksTheClientIdIsRejectedWithTheOAuth2TokenError(t *testing.T) {
 	t.Parallel()
 	authObj := oidcAuthenticatorReturning(t, func(nonce string) string {
@@ -1481,7 +1450,6 @@ func TestOpenIdConnectAuthenticator_AnIdTokenWhoseAudienceLacksTheClientIdIsReje
 	requireOAuth2TokenException(t, authObj.ExchangeCode("oidc-code"), "The id_token audience does not contain the client id")
 }
 
-// bhv: authoidc039
 func TestOpenIdConnectAuthenticator_AnIdTokenExpiredBeyondTheClockSkewIsRejectedWithTheOAuth2TokenError(t *testing.T) {
 	t.Parallel()
 	authObj := oidcAuthenticatorReturning(t, func(nonce string) string {
@@ -1491,7 +1459,6 @@ func TestOpenIdConnectAuthenticator_AnIdTokenExpiredBeyondTheClockSkewIsRejected
 	requireOAuth2TokenException(t, authObj.ExchangeCode("oidc-code"), "The id_token has expired")
 }
 
-// bhv: authoidc040
 func TestOpenIdConnectAuthenticator_AnIdTokenThatIsNotADecodableJWTIsRejectedWithTheOAuth2TokenError(t *testing.T) {
 	t.Parallel()
 	authObj := oidcAuthenticatorReturning(t, func(string) string { return "not-a-jwt" })
@@ -1499,7 +1466,6 @@ func TestOpenIdConnectAuthenticator_AnIdTokenThatIsNotADecodableJWTIsRejectedWit
 	requireOAuth2TokenException(t, authObj.ExchangeCode("oidc-code"), "The id_token is malformed")
 }
 
-// bhv: authoidc041
 func TestOpenIdConnectAuthenticator_ARejectedIdTokenLeavesNoSessionBehind(t *testing.T) {
 	t.Parallel()
 	authObj := oidcAuthenticatorReturning(t, func(nonce string) string {
@@ -1515,7 +1481,6 @@ func TestOpenIdConnectAuthenticator_ARejectedIdTokenLeavesNoSessionBehind(t *tes
 }
 
 // A discovery request that is redirected to the same origin carries none of the transport default headers, on the request or on the redirect.
-// bhv: authoidc054
 func TestOpenIdConnectAuthenticator_DiscoveryFollowsARedirectAndCarriesNoneOfTheTransportDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	seen := make(chan http.Header, 4)
@@ -1560,7 +1525,6 @@ func TestOpenIdConnectAuthenticator_DiscoveryFollowsARedirectAndCarriesNoneOfThe
 	}
 }
 
-// bhv: authoidc008
 func TestOpenIdConnectAuthenticator_DoesNotSendTheTransportDefaultHeadersToTheDiscoveryEndpoint(t *testing.T) {
 	t.Parallel()
 	seen := make(chan http.Header, 1)
@@ -1605,7 +1569,6 @@ func TestOpenIdConnectAuthenticator_DoesNotSendTheTransportDefaultHeadersToTheDi
 }
 
 // A token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange.
-// bhv: authoidc950
 func TestOpenIdConnectAuthenticator_ATokenRestoredBeforeDiscoveryAuthenticatesWithoutACodeExchangeAndAfterItIsRevokedTheAuthenticatorRaisesTheMustExchangeCodeError(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{

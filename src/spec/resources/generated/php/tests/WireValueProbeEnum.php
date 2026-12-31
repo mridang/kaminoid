@@ -12,4 +12,5 @@ namespace PetstoreClient\Test;
 enum WireValueProbeEnum: string
 {
     case Open = 'open-wire';
+    case Shut = 'shut-wire';
 }

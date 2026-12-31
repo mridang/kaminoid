@@ -139,8 +139,8 @@ _STRICT_LEAF_ADAPTERS: dict[str, TypeAdapter[Any]] = {
 _UUID_LEAF: Any = CanonicalUuid
 _UUID_ADAPTER: TypeAdapter[Any] = TypeAdapter(CanonicalUuid)
 # Text and timestamp leaves whose array elements and map values keep a null in its own
-# position on decode (catalogue serialization065). Numbers and booleans refuse it, as they
-# do in a map and in a nested list (serializationobject122), so a list and a map agree.
+# position on decode. Numbers and booleans refuse it, as they
+# do in a map and in a nested list, so a list and a map agree.
 _NULLABLE_LEAF_TYPES: tuple[Any, ...] = (
     str,
     StrictStr,
@@ -222,11 +222,18 @@ def _in_wire_order(value: Any) -> Any:
     value is copied, and any other is returned as it is.
 
     A union at any depth that holds nothing, or a value that is none of its
-    variants, is refused on the way.
+    variants, is refused on the way, and so is a number that is not finite,
+    which pydantic would write as ``null`` in a free-form value (D86).
     """
+    if (isinstance(value, float) and not math.isfinite(value)) or (
+        isinstance(value, decimal.Decimal) and not value.is_finite()
+    ):
+        raise ValueError(f"{value} is not representable as a finite JSON number")
     if isinstance(value, (set, frozenset)):
         strings = all(isinstance(item, str) for item in value)
         numbers = all(isinstance(item, (int, float, decimal.Decimal)) for item in value)
+        for item in value:
+            _in_wire_order(item)
         return _SortedSet(value) if strings or numbers else value
     if isinstance(value, BaseModel):
         if hasattr(value, "actual_instance"):
@@ -379,6 +386,17 @@ def _path_note(path: _Path) -> str:
             escaped = segment.replace("\\", "\\\\").replace('"', '\\"')
             text += f'["{escaped}"]'
     return f" (at {text})"
+
+
+def _json_type(value: Any) -> Optional[str]:
+    """The JSON type of a decoded value that is not an object, or ``None`` for any other value."""
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    return "array" if isinstance(value, list) else None
 
 
 def _is_union(klass: Any) -> bool:
@@ -822,7 +840,7 @@ class ObjectSerializer:
         The typed-adapter path already rejects a ``null`` element, so the
         element-wise path of a nested container (``List[List[Int32]]``)
         must too, instead of letting ``null`` through untouched.
-        A timestamp keeps its null, as a text element does (serialization065).
+        A timestamp keeps its null, as a text element does.
         A failure leaves its path in ``trail``, which starts with ``segment``.
         """
         try:
@@ -938,6 +956,14 @@ class ObjectSerializer:
             )
 
         if isinstance(klass, type) and issubclass(klass, BaseModel):
+            found = _json_type(data)
+            if found is not None and (
+                not _is_union(klass) or hasattr(klass, "get_discriminator_value")
+            ):
+                # Refused before pydantic sees it: its message shows the payload, which may hold personal data.
+                raise ValueError(
+                    f"Expected a JSON object for {klass.__name__}, got {found}"
+                )
             if _is_union(klass):
                 return self._deserialize_composed(data, klass, trail)
             # The wire carries only the declared property names. Models also

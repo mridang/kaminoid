@@ -98,12 +98,12 @@ class DefaultsMeasure {
         'Cannot serialize DefaultsMeasure: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is String || v is int || false)) {
       throw SerializationException(
-        'Cannot serialize DefaultsMeasure: ${v.runtimeType} is not a variant of DefaultsMeasure',
+        'DefaultsMeasure holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     return _encodeValue(v);
   }
 

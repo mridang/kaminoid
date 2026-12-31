@@ -34,7 +34,6 @@ import (
 
 // A model's externalDocs description reaches its doc comment as written, with no
 // HTML entity in place of the quote, apostrophe, ampersand or angle brackets.
-// bhv: serializationobject227
 func TestModel_AModelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntities(t *testing.T) {
 	t.Parallel()
 	path := "../pkg/models/account.go"
@@ -56,7 +55,6 @@ func TestModel_AModelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntit
 	t.Fatalf("no type declared in %s", path)
 }
 
-// bhv: merged056
 func TestModel_ADeprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote(t *testing.T) {
 	t.Parallel()
 	path := "../pkg/models/pet.go"
@@ -86,7 +84,6 @@ func TestModel_ADeprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote(t *te
 }
 
 /* An integer enum member is PascalCase like every other enum member. */
-// bhv: models021
 func TestModel_EachMemberOfAnIntegerBackedEnumCarriesItsDeclaredNumberAsItsValue(t *testing.T) {
 	t.Parallel()
 	if models.PriorityNumber1 != 1 || models.PriorityNumber2 != 2 || models.PriorityNumber3 != 3 {
@@ -96,7 +93,6 @@ func TestModel_EachMemberOfAnIntegerBackedEnumCarriesItsDeclaredNumberAsItsValue
 
 // F866: a default written next to a $ref initialises the property, both when the
 // model is built and when a payload leaves the key out.
-// bhv: serializationobject001
 func TestModel_AReferencePropertyWithASiblingDefaultStartsAtThatDefault(t *testing.T) {
 	t.Parallel()
 	item := models.NewStockItem(models.PriorityNumber1)
@@ -105,7 +101,6 @@ func TestModel_AReferencePropertyWithASiblingDefaultStartsAtThatDefault(t *testi
 	}
 }
 
-// bhv: serializationobject050
 func TestModel_DecodingAPayloadWithoutThePropertyGivesTheDefault(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
@@ -117,7 +112,6 @@ func TestModel_DecodingAPayloadWithoutThePropertyGivesTheDefault(t *testing.T) {
 	}
 }
 
-// bhv: merged216
 func TestModel_AValueSentInThePayloadReplacesTheSchemaDefault(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
@@ -131,7 +125,6 @@ func TestModel_AValueSentInThePayloadReplacesTheSchemaDefault(t *testing.T) {
 
 // F316: building a model never validates; an unknown enum value is accepted at
 // construction and rejected loudly only when a payload is decoded.
-// bhv: serializationobject029
 func TestModel_BuildingAModelNeverValidatesTheValuesItIsGiven(t *testing.T) {
 	t.Parallel()
 	unknown := models.Availability("not-a-member")
@@ -142,7 +135,6 @@ func TestModel_BuildingAModelNeverValidatesTheValuesItIsGiven(t *testing.T) {
 }
 
 // Copying a model never validates the values it is given.
-// bhv: misc105
 func TestModel_CopyingAModelNeverValidatesTheValuesItIsGiven(t *testing.T) {
 	t.Parallel()
 	copied := models.NewStockItem(models.Priority(1)).WithAvailability(models.Availability("not-a-member")).WithAvailability(models.Availability(""))
@@ -151,7 +143,6 @@ func TestModel_CopyingAModelNeverValidatesTheValuesItIsGiven(t *testing.T) {
 	}
 }
 
-// bhv: serializationobject182
 func TestModel_DeserializingAnUnknownEnumValueFailsWithASerializationError(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
@@ -164,7 +155,6 @@ func TestModel_DeserializingAnUnknownEnumValueFailsWithASerializationError(t *te
 }
 
 // The text form of an enum member is exactly its declared wire value.
-// bhv: serialization001
 func TestModel_TheTextFormOfAnEnumMemberIsExactlyItsDeclaredWireValue(t *testing.T) {
 	t.Parallel()
 	if got := models.AvailabilityOclock.String(); got != "o'clock" {
@@ -179,7 +169,6 @@ func TestModel_TheTextFormOfAnEnumMemberIsExactlyItsDeclaredWireValue(t *testing
 }
 
 // An enum member held by a model is written with its exact wire string, casing included.
-// bhv: serialization002
 func TestModel_AnEnumMemberHeldByAModelIsWrittenAsItsExactDeclaredWireString(t *testing.T) {
 	t.Parallel()
 	item := models.NewStockItem(models.PriorityNumber1).WithAvailability(models.AvailabilityAvailable)
@@ -193,7 +182,6 @@ func TestModel_AnEnumMemberHeldByAModelIsWrittenAsItsExactDeclaredWireString(t *
 }
 
 // A wire value that an enum declares decodes to the member carrying exactly that value.
-// bhv: serialization003
 func TestModel_AWireValueAnEnumDeclaresDecodesToTheMemberCarryingExactlyThatValue(t *testing.T) {
 	t.Parallel()
 	for wire, want := range map[string]models.Availability{
@@ -248,7 +236,6 @@ func TestModel_EnumsOfTheSameNameOnTwoModelsEachListTheirOwnMembers(t *testing.T
 
 // A generated enum lists its declared members, maps each to its wire value and
 // refuses any value outside them.
-// bhv: serialization004
 func TestModel_AGeneratedEnumListsItsMembersMapsEachToItsWireValueAndRefusesOtherValues(t *testing.T) {
 	t.Parallel()
 	members := models.AllAvailabilityValues()
@@ -276,7 +263,6 @@ func TestModel_AGeneratedEnumListsItsMembersMapsEachToItsWireValueAndRefusesOthe
 }
 
 // Models whose decimal fields hold numerically equal values compare equal.
-// bhv: models018
 func TestModel_ModelsWhoseDecimalFieldsAreNumericallyEqualCompareEqualWhateverTheirTrailingZeros(t *testing.T) {
 	t.Parallel()
 	priced := func(price string) *models.DryFood {
@@ -299,7 +285,6 @@ func TestModel_ModelsWhoseDecimalFieldsAreNumericallyEqualCompareEqualWhateverTh
 	}
 }
 
-// bhv: merged188
 func TestModel_ASecretHeldByANestedModelIsMaskedAtAnyDepth(t *testing.T) {
 	t.Parallel()
 	var held any = models.NewAccount("ann").WithPassword(secret.NewSecretString("hunter2"))
@@ -314,7 +299,6 @@ func TestModel_ASecretHeldByANestedModelIsMaskedAtAnyDepth(t *testing.T) {
 }
 
 // A generated model whose schema allows undeclared properties reports that it does.
-// bhv: models022
 func TestModel_AGeneratedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatItDoes(t *testing.T) {
 	t.Parallel()
 	if _, ok := reflect.TypeOf(models.Metadata{}).FieldByName("AdditionalProperties"); !ok {
@@ -326,7 +310,6 @@ func TestModel_AGeneratedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatIt
 }
 
 // Model keys are written in the order the schema declares them, never sorted.
-// bhv: serialization011
 func TestModel_QueryParametersAndModelKeysAreWrittenInTheOrderGivenByTheCallerOrSchema(t *testing.T) {
 	t.Parallel()
 	item := models.NewStockItem(models.PriorityNumber1).WithAvailability(models.AvailabilitySold)
@@ -343,7 +326,6 @@ func TestModel_QueryParametersAndModelKeysAreWrittenInTheOrderGivenByTheCallerOr
 
 // format: password is masked in the model's string form, and the wire form still
 // carries the real value. The receiver keeps the real value too.
-// bhv: serializationobject007
 func TestModel_APasswordFormatPropertyIsMaskedInToStringAndKeptOnTheWire(t *testing.T) {
 	t.Parallel()
 	password := secret.NewSecretString("hunter2")
@@ -367,7 +349,6 @@ func TestModel_APasswordFormatPropertyIsMaskedInToStringAndKeptOnTheWire(t *test
 }
 
 // A model's string form shows the contents of its list, map and byte fields rather than their addresses.
-// bhv: misc113
 func TestModel_AModelsStringFormShowsTheContentsOfItsListMapAndByteFields(t *testing.T) {
 	t.Parallel()
 	seal := []byte{0x01, 0x02, 0x03}
@@ -387,7 +368,6 @@ func TestModel_AModelsStringFormShowsTheContentsOfItsListMapAndByteFields(t *tes
 }
 
 // Building a model in code never validates it: values are kept as given and nothing is raised.
-// bhv: serialization068
 func TestModel_BuildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven(t *testing.T) {
 	t.Parallel()
 	empty := models.StockItem{}
@@ -414,7 +394,6 @@ func TestModel_BuildingAModelInCodeKeepsItsOtherValuesUnchangedWhenOneValueHasAW
 }
 
 // A JSON null is accepted where a field is optional and decodes to nil instead of failing.
-// bhv: serialization070
 func TestModel_AJSONNullIsAcceptedWhereAFieldIsOptionalOrNullableAndDecodesToNull(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
@@ -427,7 +406,6 @@ func TestModel_AJSONNullIsAcceptedWhereAFieldIsOptionalOrNullableAndDecodesToNul
 }
 
 // Keys the model does not declare are skipped without error, whether one or several, scalar or nested.
-// bhv: serialization072
 func TestModel_KeysTheModelDoesNotDeclareAreSkippedWithoutErrorAtAnyDepthAndInAnyNumber(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
@@ -441,7 +419,6 @@ func TestModel_KeysTheModelDoesNotDeclareAreSkippedWithoutErrorAtAnyDepthAndInAn
 }
 
 // A required field that is missing or null fails decoding with an error naming that field.
-// bhv: serialization073
 func TestModel_ARequiredFieldThatIsMissingOrNullFailsDecodingWithAnErrorNamingThatField(t *testing.T) {
 	t.Parallel()
 	for _, payload := range []string{`{"id":1}`, `{"id":1,"username":null}`} {
@@ -459,7 +436,6 @@ func TestModel_ARequiredFieldThatIsMissingOrNullFailsDecodingWithAnErrorNamingTh
 }
 
 // Nested arrays serialize back to the same nested shape they were decoded from.
-// bhv: serialization074
 func TestModel_NestedArraysSerializeBackToTheSameNestedShapeTheyWereDecodedFrom(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
@@ -476,7 +452,6 @@ func TestModel_NestedArraysSerializeBackToTheSameNestedShapeTheyWereDecodedFrom(
 }
 
 // An enum value decodes from its wire casing to the matching member.
-// bhv: serialization075
 func TestModel_AnEnumValueDecodesFromItsWireCasingToTheMatchingMember(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
@@ -490,7 +465,6 @@ func TestModel_AnEnumValueDecodesFromItsWireCasingToTheMatchingMember(t *testing
 
 // Copying a model with named changes returns a new instance with only those fields changed, leaves
 // the original untouched, and keeps unnamed fields and additional properties.
-// bhv: serialization079
 func TestModel_CopyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFieldsChanged(t *testing.T) {
 	t.Parallel()
 	original := models.Metadata{AdditionalProperties: map[string]string{"owner": "team-a"}}
@@ -511,7 +485,6 @@ func TestModel_CopyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFiel
 
 // Two models built from the same values are equal, and a change in any nested value makes them unequal.
 // Models of two different types cannot be passed to each other's Equal, so the compiler rejects that call.
-// bhv: equality001
 func TestModelEqual_ModelsBuiltFromTheSameValuesAreEqualAndANestedChangeMakesThemUnequal(t *testing.T) {
 	t.Parallel()
 	build := func() models.Pet {
@@ -572,7 +545,6 @@ func TestModelEqual_ModelsBuiltFromTheSameValuesAreEqualAndANestedChangeMakesThe
 }
 
 // Equality reaches a nested model, a list element and a map value, and comparing with nil returns false.
-// bhv: equality002
 func TestModelEqual_ModelsDecodedFromTheSameJSONAreEqualAndANestedChangeMakesThemUnequal(t *testing.T) {
 	t.Parallel()
 	pet := `{"name":"Rex","photoUrls":["a"],"category":{"id":1,"name":"Dogs"},"tags":[{"id":2,"name":"calm"}]}`
@@ -613,7 +585,6 @@ func TestModelEqual_ModelsDecodedFromTheSameJSONAreEqualAndANestedChangeMakesThe
 	}
 }
 
-// bhv: equality010
 func TestModelEqual_ModelsThatDifferOnlyInASecretFieldAreNotEqual(t *testing.T) {
 	t.Parallel()
 	account := `{"username":"u","password":"a"}`
@@ -632,7 +603,6 @@ func TestModelEqual_ModelsThatDifferOnlyInASecretFieldAreNotEqual(t *testing.T) 
 	}
 }
 
-// bhv: misc093
 func TestModel_AdditionalPropertiesWithNumericNamesAreWrittenAsMembersBesideTheNamedFields(t *testing.T) {
 	t.Parallel()
 	meta := models.Metadata{AdditionalProperties: map[string]string{"404": "missing", "7": "seven"}}
@@ -649,7 +619,6 @@ func TestModel_AdditionalPropertiesWithNumericNamesAreWrittenAsMembersBesideTheN
 	}
 }
 
-// bhv: misc137
 func TestModel_AGeneratedEnumListsItsDeclaredValuesAndReportsWhetherAValueIsOneOfThem(t *testing.T) {
 	t.Parallel()
 	for _, member := range models.AllAvailabilityValues() {
@@ -676,7 +645,6 @@ func TestModel_AGeneratedEnumListsItsDeclaredValuesAndReportsWhetherAValueIsOneO
 	}
 }
 
-// bhv: misc138
 func TestModel_ConvertingAnEnumMemberToTextYieldsItsWireValue(t *testing.T) {
 	t.Parallel()
 	if got := models.AvailabilityOclock.String(); got != "o'clock" {
@@ -684,7 +652,6 @@ func TestModel_ConvertingAnEnumMemberToTextYieldsItsWireValue(t *testing.T) {
 	}
 }
 
-// bhv: misc139
 func TestModel_ACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt(t *testing.T) {
 	t.Parallel()
 	source := map[string]string{"owner": "team-a"}
@@ -696,7 +663,6 @@ func TestModel_ACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReach
 	}
 }
 
-// bhv: misc140
 func TestModel_BuildingAModelWithoutARequiredPropertyFailsWithAnErrorNamingIt(t *testing.T) {
 	t.Parallel()
 	var account models.Account
@@ -706,7 +672,6 @@ func TestModel_BuildingAModelWithoutARequiredPropertyFailsWithAnErrorNamingIt(t 
 	}
 }
 
-// bhv: misc141
 func TestModel_AModelBuiltWithoutAValueForAPropertyWithASchemaDefaultHoldsThatDefault(t *testing.T) {
 	t.Parallel()
 	item := models.NewStockItem(models.PriorityNumber1)
@@ -715,7 +680,6 @@ func TestModel_AModelBuiltWithoutAValueForAPropertyWithASchemaDefaultHoldsThatDe
 	}
 }
 
-// bhv: misc142
 func TestModel_ValuesStoredInAdditionalPropertiesAreReturnedUnchangedWhenReadBackByKey(t *testing.T) {
 	t.Parallel()
 	item := models.Metadata{}.WithAdditionalProperties(map[string]string{"owner": "team-a", "tier": "gold"})
@@ -724,7 +688,6 @@ func TestModel_ValuesStoredInAdditionalPropertiesAreReturnedUnchangedWhenReadBac
 	}
 }
 
-// bhv: misc143
 func TestModel_AModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual(t *testing.T) {
 	t.Parallel()
 	item := models.Metadata{}.WithAdditionalProperties(map[string]string{"owner": "team-a", "tier": "gold"})
@@ -737,7 +700,6 @@ func TestModel_AModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyCom
 	}
 }
 
-// bhv: misc144
 func TestModel_ValidatingAModelRefusesAStringGivenForANumericField(t *testing.T) {
 	t.Parallel()
 	var item models.StockItem
@@ -746,7 +708,6 @@ func TestModel_ValidatingAModelRefusesAStringGivenForANumericField(t *testing.T)
 	}
 }
 
-// bhv: misc146
 func TestModel_CopyingAModelWithNoChangesYieldsANewInstanceThatComparesEqualToTheOriginal(t *testing.T) {
 	t.Parallel()
 	original := models.NewStockItem(models.PriorityNumber1)
@@ -756,7 +717,6 @@ func TestModel_CopyingAModelWithNoChangesYieldsANewInstanceThatComparesEqualToTh
 	}
 }
 
-// bhv: misc147
 func TestModel_ACopyOfAModelHoldsTheSameNestedObjectAsTheOriginalRatherThanADuplicate(t *testing.T) {
 	t.Parallel()
 	parent := models.TreeNode{}.WithValue("root").WithChild(models.TreeNode{}.WithValue("leaf"))
@@ -766,7 +726,6 @@ func TestModel_ACopyOfAModelHoldsTheSameNestedObjectAsTheOriginalRatherThanADupl
 	}
 }
 
-// bhv: misc148
 func TestModel_ACopyOfAModelSerializesToTheSameWireFormWithItsChangesApplied(t *testing.T) {
 	t.Parallel()
 	item := models.NewStockItem(models.PriorityNumber1).WithAvailability(models.AvailabilitySold)
@@ -784,7 +743,6 @@ func TestModel_ACopyOfAModelSerializesToTheSameWireFormWithItsChangesApplied(t *
 	}
 }
 
-// bhv: misc150
 func TestModel_ModelsWithEqualFieldValuesCompareEqualAndModelsWhoseFieldsDifferDoNot(t *testing.T) {
 	t.Parallel()
 	first := models.NewStockItem(models.PriorityNumber1)
@@ -798,7 +756,6 @@ func TestModel_ModelsWithEqualFieldValuesCompareEqualAndModelsWhoseFieldsDifferD
 	}
 }
 
-// bhv: misc151
 func TestModel_AModelHoldingAMapComparesEqualToAnotherWhenTheMapsHoldTheSameEntries(t *testing.T) {
 	t.Parallel()
 	first := models.Metadata{}.WithAdditionalProperties(map[string]string{"a": "1", "b": "2"})
@@ -813,7 +770,6 @@ func TestModel_AModelHoldingAMapComparesEqualToAnotherWhenTheMapsHoldTheSameEntr
 }
 
 // Reading the undeclared keys returns a copy, so changing it leaves the instance unchanged.
-// bhv: misc145
 func TestModel_ReadingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstanceUnchanged(t *testing.T) {
 	t.Parallel()
 	meta := models.Metadata{AdditionalProperties: map[string]string{"owner": "team-a"}}
@@ -829,7 +785,6 @@ func TestModel_ReadingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstance
 }
 
 // The zero value of a Nullable is unset and holds no value (D289).
-// bhv: merged150
 func TestNullable_ZeroValueIsUnsetAndHoldsNothing(t *testing.T) {
 	t.Parallel()
 	var field models.Nullable[string]
@@ -842,7 +797,6 @@ func TestNullable_ZeroValueIsUnsetAndHoldsNothing(t *testing.T) {
 }
 
 // Ptr returns a copy, so changing it leaves the field as it was.
-// bhv: merged256
 func TestNullable_ReadingANullableValueGivesACopyThatCannotChangeTheField(t *testing.T) {
 	t.Parallel()
 	field := models.NewNullable("x")
@@ -853,7 +807,6 @@ func TestNullable_ReadingANullableValueGivesACopyThatCannotChangeTheField(t *tes
 }
 
 // A JSON null is read as null, not as unset.
-// bhv: models716
 func TestNullable_AJSONNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault(t *testing.T) {
 	t.Parallel()
 	var field models.Nullable[int]
@@ -866,7 +819,6 @@ func TestNullable_AJSONNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefaul
 }
 
 // A key that is not in the JSON leaves the field unset, so the default applies.
-// bhv: langgo137
 func TestNullable_APatchBodyReadsAnAbsentKeyANullAndAValueAsThreeStatesAndWritesEachBack(t *testing.T) {
 	t.Parallel()
 	var holder struct {
@@ -881,7 +833,6 @@ func TestNullable_APatchBodyReadsAnAbsentKeyANullAndAValueAsThreeStatesAndWrites
 }
 
 // A JSON value is read as the value of the field.
-// bhv: models718
 func TestNullable_AJsonValueDecodesToANullablePropertyThatHoldsThatValueAndEncodesBackUnchanged(t *testing.T) {
 	t.Parallel()
 	var field models.Nullable[string]
@@ -904,7 +855,6 @@ func TestNullable_AJsonValueDecodesToANullablePropertyThatHoldsThatValueAndEncod
 	}
 }
 
-// bhv: merged036
 func TestModel_ACollectionPassedIntoAModelKeepsTheSameInstanceItWasGiven(t *testing.T) {
 	t.Parallel()
 	photoUrls := []string{"a", "b"}
@@ -914,7 +864,6 @@ func TestModel_ACollectionPassedIntoAModelKeepsTheSameInstanceItWasGiven(t *test
 	}
 }
 
-// bhv: merged096
 func TestModel_AModelSurvivesASerializeAndDecodeRoundTrip(t *testing.T) {
 	t.Parallel()
 	m := models.NewMetadata().WithAdditionalProperties(map[string]string{"owner": "ana"})
@@ -928,7 +877,6 @@ func TestModel_AModelSurvivesASerializeAndDecodeRoundTrip(t *testing.T) {
 	}
 }
 
-// bhv: merged093
 func TestModel_AMissingDiscriminatorAndAnUnknownDiscriminatorValueAreEachRefusedWithOneMessageNamingTheModel(t *testing.T) {
 	t.Parallel()
 	var missing models.AdoptionResult
@@ -941,16 +889,14 @@ func TestModel_AMissingDiscriminatorAndAnUnknownDiscriminatorValueAreEachRefused
 	}
 }
 
-// bhv: merged212
 func TestModel_AUnionThatHoldsNoInstanceIsRefusedWhenSerializedWithAnErrorNamingTheUnion(t *testing.T) {
 	t.Parallel()
 	_, err := json.Marshal(models.AdoptionResult{})
-	if err == nil || !strings.HasSuffix(err.Error(), "<nil> is not a variant of AdoptionResult") {
+	if err == nil || !strings.HasSuffix(err.Error(), "AdoptionResult holds a value that is not one of its variants") {
 		t.Errorf("expected the error to name AdoptionResult, got %v", err)
 	}
 }
 
-// bhv: merged163
 func TestModel_APayloadMatchingNoVariantIsReportedAsNoMatchWithoutRaising(t *testing.T) {
 	t.Parallel()
 	var r models.AuditShelvesResponse
@@ -959,7 +905,6 @@ func TestModel_APayloadMatchingNoVariantIsReportedAsNoMatchWithoutRaising(t *tes
 	}
 }
 
-// bhv: merged213
 func TestModel_AUniqueItemsArrayDecodesIntoASet(t *testing.T) {
 	t.Parallel()
 	var s models.Set[string]
@@ -972,7 +917,6 @@ func TestModel_AUniqueItemsArrayDecodesIntoASet(t *testing.T) {
 	}
 }
 
-// bhv: merged218
 func TestModel_AValueTheCallerSetsReplacesTheSchemaDefaultWhenWritten(t *testing.T) {
 	t.Parallel()
 	retries := int32(7)
@@ -988,7 +932,6 @@ func TestModel_AValueTheCallerSetsReplacesTheSchemaDefaultWhenWritten(t *testing
 
 // A genuine example that the spec declares on a property is still documented on
 // the generated field: the Thumbnail example of Pet passport is written as a doc line.
-// bhv: merged243
 func TestModel_GenuineSpecExamplesDeclaredInTheSpecAreStillDocumented(t *testing.T) {
 	t.Parallel()
 	source := readSourceFile(t, "../pkg/models/pet_passport.go")

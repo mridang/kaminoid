@@ -74,3 +74,5 @@ public struct Boat: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.oarCount), forKey: .oarCount)
   }
 }
+
+extension Boat: JSONObjectModel {}

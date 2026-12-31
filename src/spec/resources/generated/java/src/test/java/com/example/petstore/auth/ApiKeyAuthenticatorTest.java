@@ -19,13 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.example.petstore.SecretString;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class ApiKeyAuthenticatorTest {
 
   @Test
-  @Tag("authapikey014")
   @DisplayName("a valid header api key is sent in the request headers")
   void validHeaderApiKeyIsSentInTheRequestHeaders() {
     ApiKeyAuthenticator auth =
@@ -36,7 +34,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey013")
   @DisplayName("a valid cookie API key is added to the request cookies")
   void validCookieApiKeyIsAddedToTheRequestCookies() {
     ApiKeyAuthenticator auth =
@@ -48,7 +45,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc057")
   @DisplayName("an API key configured for one location is never sent at another location")
   void anAPIKeyConfiguredForOneLocationIsNeverSentAtAnotherLocation() {
     ApiKeyAuthenticator header =
@@ -63,7 +59,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey022")
   @DisplayName("an API key is sent only at its own location and not at the other two")
   void anAPIKeyIsSentOnlyAtItsOwnLocationAndNotAtTheOtherTwo() {
     ApiKeyAuthenticator header =
@@ -80,7 +75,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey008")
   @DisplayName("HEADER location rejects a non ASCII key")
   void headerLocationRejectsANonASCIIKey() {
     IllegalArgumentException ex =
@@ -96,7 +90,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey009")
   @DisplayName("the query location accepts a non-ASCII API key")
   void theQueryLocationAcceptsANonAsciiApiKey() {
     ApiKeyAuthenticator query =
@@ -110,7 +103,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey005")
   @DisplayName("an empty header API key is refused at construction")
   void anEmptyHeaderApiKeyIsRefusedAtConstruction() {
     IllegalArgumentException ex =
@@ -125,7 +117,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey006")
   @DisplayName("an empty query API key is refused at construction")
   void anEmptyQueryApiKeyIsRefusedAtConstruction() {
     assertThrows(
@@ -136,7 +127,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey004")
   @DisplayName("an empty cookie API key is refused at construction")
   void anEmptyCookieApiKeyIsRefusedAtConstruction() {
     assertThrows(
@@ -147,7 +137,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey017")
   @DisplayName("an API key made only of whitespace is refused at construction")
   void anApiKeyMadeOnlyOfWhitespaceIsRefusedAtConstruction() {
     assertThrows(
@@ -158,7 +147,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("merged045")
   @DisplayName(
       "a key made only of control characters reports as empty not as a control character failure")
   void credentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty() {
@@ -176,7 +164,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth005")
   @DisplayName("a key from a provider function is obtained again for each request")
   void keyFromAProviderFunctionIsObtainedAgainForEachRequest() {
     int[] calls = {0};
@@ -202,7 +189,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey001")
   @DisplayName("a Unicode space is not blank and is a valid query key")
   void unicodeSpaceIsNotBlankAndIsAValidQueryKey() {
     for (String key : new String[] {"\u00a0", "\u2003"}) {
@@ -213,7 +199,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth006")
   @DisplayName("an API key in a header is sent under the header name the spec declares")
   void anAPIKeyInAHeaderIsSentUnderTheHeaderNameTheSpecDeclares() {
     ApiKeyAuthenticator auth =
@@ -223,7 +208,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth016")
   @DisplayName(
       "every debug or repr form of an authenticator masks its secrets and names its own type")
   void everyDebugOrReprFormOfAnAuthenticatorMasksItsSecretsAndNamesItsOwnType() {
@@ -236,7 +220,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth009")
   @DisplayName("an empty or control character key or token is refused however it is supplied")
   void anEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied() {
     IllegalArgumentException ex =
@@ -251,7 +234,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey003")
   @DisplayName("a CR or LF in a query API key is refused at construction")
   void crOrLfInAQueryApiKeyIsRefusedAtConstruction() {
     IllegalArgumentException ex =
@@ -266,7 +248,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey002")
   @DisplayName("a CR or LF in a cookie API key is refused at construction")
   void crOrLfInACookieApiKeyIsRefusedAtConstruction() {
     assertThrows(
@@ -277,7 +258,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey018")
   @DisplayName("rejects a CR in a header API key value at construction")
   void rejectsACRInAHeaderAPIKeyValueAtConstruction() {
     assertThrows(
@@ -292,7 +272,6 @@ class ApiKeyAuthenticatorTest {
    * and a {@code ***} redaction marker present.
    */
   @Test
-  @Tag("authapikey010")
   @DisplayName("the string form of an API key authenticator masks the key")
   void theStringFormOfAnApiKeyAuthenticatorMasksTheKey() {
     ApiKeyAuthenticator auth =
@@ -304,7 +283,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey015")
   @DisplayName("a valid query API key is exposed in the query parameters and not in the headers")
   void validQueryApiKeyIsExposedInTheQueryParametersAndNotInTheHeaders() {
     ApiKeyAuthenticator auth =
@@ -315,7 +293,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey011")
   @DisplayName("rejects a key made only of ASCII whitespace such as a vertical tab")
   void rejectsAKeyMadeOnlyOfASCIIWhitespaceSuchAsAVerticalTab() {
     assertThrows(
@@ -326,7 +303,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey023")
   @DisplayName("a cookie key accepts a non ASCII value")
   void cookieKeyAcceptsANonAsciiValue() {
     ApiKeyAuthenticator auth =
@@ -337,7 +313,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey026")
   @DisplayName("an API key authenticator does not leak its key in its default debug output")
   void anAPIKeyAuthenticatorDoesNotLeakItsKeyInItsDefaultDebugOutput() {
     ApiKeyAuthenticator auth =
@@ -347,7 +322,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authapikey012")
   @DisplayName("the redacted repr shows the non secret fields and masks the key")
   void theRedactedReprShowsTheNonSecretFieldsAndMasksTheKey() {
     String repr =
@@ -365,7 +339,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth031")
   @DisplayName(
       "an API key sender puts its key in the fixed header name and value exactly on the wire")
   void anAPIKeySenderPutsItsKeyInTheFixedHeaderNameAndValueExactlyOnTheWire() {
@@ -378,7 +351,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth032")
   @DisplayName(
       "the session cookie authenticator sends the SESSION ID cookie with exact name and value")
   void theSessionCookieAuthenticatorSendsTheSESSIONIDCookieWithExactNameAndValue() {
@@ -390,7 +362,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth033")
   @DisplayName("printing dumping or debugging an authenticator never reveals its secret")
   void printingDumpingOrDebuggingAnAuthenticatorNeverRevealsItsSecret() {
     ApiKeyAuthenticator auth =
@@ -401,7 +372,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth034")
   @DisplayName("an API key authenticator rejects an empty or blank key at construction")
   void anAPIKeyAuthenticatorRejectsAnEmptyOrBlankKeyAtConstruction() {
     for (String blank : new String[] {"", " ", "\t"}) {
@@ -414,7 +384,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc192")
   @DisplayName("an auth cookie made only of legal cookie octets is sent exactly as given")
   void anAuthCookieMadeOnlyOfLegalCookieOctetsIsSentExactlyAsGiven() {
     String value = "abc!#$%&'()*+-./:<=>?@[]^_`{|}~";
@@ -424,7 +393,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("authsecret001")
   @DisplayName("a credential given as a secret is sent as its plain value and never printed")
   void secretKeyIsSentAsTheSameValue() {
     ApiKeyAuthenticator auth =
@@ -438,7 +406,6 @@ class ApiKeyAuthenticatorTest {
   }
 
   @Test
-  @Tag("merged340")
   @DisplayName("two authenticators with equal credentials are never equal")
   void twoAuthenticatorsWithEqualCredentialsAreNeverEqual() {
     ApiKeyAuthenticator first =

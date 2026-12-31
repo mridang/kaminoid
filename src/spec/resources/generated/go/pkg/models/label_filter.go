@@ -79,7 +79,7 @@ func (o LabelFilter) MarshalJSON() ([]byte, error) {
 	case LabelMatch, LabelNot:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of LabelFilter", o.value)
+	return nil, fmt.Errorf("LabelFilter holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

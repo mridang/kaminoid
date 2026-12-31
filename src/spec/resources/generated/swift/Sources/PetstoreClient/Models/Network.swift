@@ -55,3 +55,5 @@ public struct Network: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.name), forKey: .name)
   }
 }
+
+extension Network: JSONObjectModel {}

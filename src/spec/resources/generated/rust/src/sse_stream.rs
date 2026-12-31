@@ -694,7 +694,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse001 */
     async fn an_sse_stream_yields_the_id_event_data_and_retry_of_each_event_with_message_as_default(
     ) {
         let mut parser = SseParser::new(1024, "");
@@ -741,7 +740,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: streaming005 */
     async fn a_line_or_event_longer_than_the_limit_raises_a_serialization_error_and_ends_the_stream(
     ) {
         let source = ByteStream::new(
@@ -797,7 +795,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse005 */
     async fn an_sse_data_payload_that_does_not_decode_raises_a_serialization_error_and_ends_the_stream(
     ) {
         let (opener, _) = script(vec![Connection::Text(
@@ -836,7 +833,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: sse008 */
     fn an_sse_reconnect_waits_the_server_retry_value_else_a_delay_that_doubles_up_to_a_cap() {
         let second = Duration::from_secs(1);
         assert_eq!(
@@ -872,7 +868,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse009 */
     async fn an_sse_get_stream_stops_after_five_consecutive_failed_reconnects_by_default_and_raises_the_last_failure(
     ) {
         let (opener, ids) = script(vec![Connection::Text("")]);
@@ -888,7 +883,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse010 */
     async fn an_sse_reconnect_counter_resets_after_an_event_is_received() {
         let (opener, _) = script(vec![
             Connection::Text("data: a\n\n"),
@@ -913,7 +907,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse011 */
     async fn an_sse_stream_does_not_reconnect_after_a_204_a_4xx_status_or_a_response_that_is_not_text_event_stream(
     ) {
         let (none, ids) = script(vec![Connection::NoContent]);
@@ -956,7 +949,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse030 */
     async fn a_max_reconnects_below_minus_one_is_refused_before_any_request_is_sent() {
         for value in [-2, -5] {
             let (opener, ids) = script(vec![Connection::Text("data: a\n\n")]);
@@ -987,7 +979,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse032 */
     async fn a_max_event_bytes_of_zero_or_below_is_refused_before_any_request_is_sent() {
         for value in [0_usize] {
             let (opener, ids) = script(vec![Connection::Text("data: a\n\n")]);
@@ -1052,7 +1043,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse033 */
     async fn an_event_stream_reconnect_reads_the_retry_after_header_by_the_same_grammar() {
         let rows: [(fn() -> Failure, u64); 3] = [
             (|| busy("1.5"), 1501),
@@ -1089,7 +1079,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse016 */
     async fn an_sse_request_with_a_body_is_reconnected_only_when_reconnect_is_on_never_a_single_use_body(
     ) {
         let (off, ids) = script(vec![
@@ -1164,7 +1153,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse017 */
     async fn an_sse_event_with_an_id_and_no_data_is_not_dispatched_but_updates_the_last_event_id() {
         let (opener, ids) = script(vec![
             Connection::Text("data: a\nid: 1\n\nid: 2\n\n"),
@@ -1182,7 +1170,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse021 */
     async fn the_configured_sse_terminator_ends_the_stream_and_is_not_delivered() {
         let (opener, _) = script(vec![Connection::Text(
             "data: a\n\ndata: [DONE]\n\ndata: b\n\n",
@@ -1213,7 +1200,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: sse022 */
     async fn an_sse_error_event_raises_the_api_error_with_the_status_and_data_and_is_not_reconnected(
     ) {
         let (opener, ids) = script(vec![
@@ -1245,7 +1231,6 @@ mod tests {
         assert!(stream.next().await.is_none());
     }
     #[tokio::test]
-    /* bhv: merged127 */
     async fn an_event_stream_exposes_the_id_of_the_last_event_it_read() {
         let (opener, _) = script(vec![
             Connection::Text("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n"),
@@ -1269,7 +1254,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: merged128 */
     async fn an_event_stream_read_after_it_was_closed_ends_with_no_items() {
         let (opener, ids) = script(vec![Connection::Text("data: a\n\ndata: b\n\n")]);
         let mut stream = sse(opener, fast()).await;
@@ -1294,7 +1278,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: merged335 */
     fn the_text_form_of_an_event_shows_its_name_and_id_and_never_its_data() {
         let event = ServerSentEvent::new(
             Some("7".to_string()),
@@ -1309,7 +1292,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: merged337 */
     async fn the_text_form_of_a_stream_counts_the_items_it_has_delivered() {
         let bytes = |text: &'static str| {
             ByteStream::new(
@@ -1365,7 +1347,6 @@ mod tests {
         );
     }
 
-    /* bhv: streaming047 */
     #[tokio::test]
     async fn closing_an_sse_stream_ends_a_read_that_is_in_progress() {
         let (opener, _) = script(vec![Connection::Text("data: a\n\ndata: b\n\n")]);

@@ -56,3 +56,5 @@ public struct PriceBounds: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.amount), forKey: .amount)
   }
 }
+
+extension PriceBounds: JSONObjectModel {}

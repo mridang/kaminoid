@@ -61,7 +61,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "invalidate access token keeps the refresh token and refreshes with it")]
-    [Trait("bhv", "authoauthtwopassword004")]
     public async global::System.Threading.Tasks.Task InvalidateAccessTokenKeepsTheRefreshTokenAndRefreshesWithIt()
     {
         var client = new FakeApiClient();
@@ -85,7 +84,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "the access token is returned as a bearer authorization header")]
-    [Trait("bhv", "authoauthtwoclientcred008")]
     public async global::System.Threading.Tasks.Task TheAccessTokenIsReturnedAsABearerAuthorizationHeader()
     {
         var client = new FakeApiClient();
@@ -102,7 +100,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "uses refresh token on subsequent calls")]
-    [Trait("bhv", "authoauthtwopassword019")]
     public async global::System.Threading.Tasks.Task UsesRefreshTokenOnSubsequentCalls()
     {
         var client = new FakeApiClient();
@@ -122,7 +119,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "the first grant goes to token url and the refresh grant to refresh url")]
-    [Trait("bhv", "authoauthtwopassword017")]
     public async global::System.Threading.Tasks.Task TheFirstGrantGoesToTokenUrlAndTheRefreshGrantToRefreshUrl()
     {
         var client = new FakeApiClient();
@@ -150,7 +146,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authenticator reports the host it was configured with")]
-    [Trait("bhv", "authoauthtwoauthcode014")]
     public void TheAuthenticatorReportsTheHostItWasConfiguredWith()
     {
         var auth = CreateAuthenticator();
@@ -159,7 +154,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "basic auth url encodes client id and secret")]
-    [Trait("bhv", "authoauthtwoclientcred002")]
     public async global::System.Threading.Tasks.Task BasicAuthUrlEncodesClientIdAndSecret()
     {
         // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -203,7 +197,6 @@ public class OAuth2PasswordAuthenticatorTest
     [Fact(
         DisplayName = "the string form of the password scheme masks the client secret and the password"
     )]
-    [Trait("bhv", "authbasic006")]
     public void TheStringFormOfThePasswordSchemeMasksTheClientSecretAndThePassword()
     {
         var auth = CreateAuthenticator();
@@ -246,7 +239,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "the redacted repr shows the non secret fields")]
-    [Trait("bhv", "authoauthtwoauthcode025")]
     public void TheRedactedReprShowsTheNonSecretFields()
     {
         string repr = CreateAuthenticator().ToString();
@@ -262,7 +254,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "sends scopes with spaces as plus in the token body")]
-    [Trait("bhv", "authoauthtwopassword015")]
     public async global::System.Threading.Tasks.Task SendsScopesWithSpacesAsPlusInTheTokenBody()
     {
         var client = new FakeApiClient();
@@ -278,7 +269,6 @@ public class OAuth2PasswordAuthenticatorTest
     [Fact(
         DisplayName = "the password token body keeps tilde literal and percent encodes reserved punctuation"
     )]
-    [Trait("bhv", "authoauthtwoclientcred006")]
     public async global::System.Threading.Tasks.Task ThePasswordTokenBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation()
     {
         var client = new FakeApiClient();
@@ -307,7 +297,6 @@ public class OAuth2PasswordAuthenticatorTest
     [Fact(
         DisplayName = "basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation"
     )]
-    [Trait("bhv", "authoauthtwoclientcred001")]
     public async global::System.Threading.Tasks.Task BasicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation()
     {
         var client = new FakeApiClient();
@@ -336,7 +325,6 @@ public class OAuth2PasswordAuthenticatorTest
     [Fact(
         DisplayName = "the password refresh grant goes to the refresh URL and falls back to the token URL"
     )]
-    [Trait("bhv", "authoauthtwopassword006")]
     public async global::System.Threading.Tasks.Task ThePasswordRefreshGrantGoesToTheRefreshURLAndFallsBackToTheTokenURL()
     {
         var client = new FakeApiClient();
@@ -353,7 +341,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "refresh in body mode carries the client credentials")]
-    [Trait("bhv", "authoauthtwopassword009")]
     public async global::System.Threading.Tasks.Task RefreshInBodyModeCarriesTheClientCredentials()
     {
         var client = new FakeApiClient();
@@ -382,7 +369,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "refresh in basic mode carries the basic header and no client id")]
-    [Trait("bhv", "authoauthtwopassword008")]
     public async global::System.Threading.Tasks.Task RefreshInBasicModeCarriesTheBasicHeaderAndNoClientId()
     {
         var client = new FakeApiClient();
@@ -415,7 +401,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "rejected refresh re runs the password grant")]
-    [Trait("bhv", "authoauthtwopassword010")]
     public async global::System.Threading.Tasks.Task RejectedRefreshReRunsThePasswordGrant()
     {
         var client = new FakeApiClient();
@@ -447,7 +432,6 @@ public class OAuth2PasswordAuthenticatorTest
     }
 
     [Fact(DisplayName = "the password grant token request body uses a fixed parameter order")]
-    [Trait("bhv", "authoauthtwopassword021")]
     public async global::System.Threading.Tasks.Task ThePasswordGrantTokenRequestBodyUsesAFixedParameterOrder()
     {
         var client = new FakeApiClient();
@@ -467,7 +451,6 @@ public class OAuth2PasswordAuthenticatorTest
     [Fact(
         DisplayName = "the password wrapper sends the first grant to the token URL and refreshes at its URL"
     )]
-    [Trait("bhv", "authoauthtwopassword022")]
     public async global::System.Threading.Tasks.Task ThePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL()
     {
         var client = new FakeApiClient();
@@ -495,7 +478,6 @@ public class OAuth2PasswordAuthenticatorTest
     [Fact(
         DisplayName = "the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication"
     )]
-    [Trait("bhv", "authoauthtwopassword950")]
     public async global::System.Threading.Tasks.Task ThePasswordAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication()
     {
         var client = new FakeApiClient();
@@ -533,7 +515,6 @@ public class OAuth2PasswordAuthenticatorTest
     [Fact(
         DisplayName = "a password scheme authenticator keeps its credentials and the endpoint URLs declared"
     )]
-    [Trait("bhv", "merged186")]
     public async global::System.Threading.Tasks.Task APasswordSchemeAuthenticatorKeepsItsCredentialsAndTheEndpointUrlsDeclared()
     {
         var client = new FakeApiClient();

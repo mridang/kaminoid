@@ -153,8 +153,7 @@ public class Model2faSettingsValueValue {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "Model2faSettingsValueValue holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "Model2faSettingsValueValue holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

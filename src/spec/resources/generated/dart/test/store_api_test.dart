@@ -184,7 +184,6 @@ void main() {
 
     test(
       'a streaming media type gets a stream method and a JSON Lines only operation gets no buffered one',
-      tags: ['streaming028'],
       () {
         final api = _newStoreApiForIntegration();
         final dynamic untyped = api;
@@ -214,7 +213,6 @@ void main() {
 
     test(
       'a binary success body beside a JSON one is the bytes member of the union',
-      tags: ['serialization861'],
       () async {
         var calls = 0;
         final serverUrl = await mount((request) {
@@ -246,7 +244,6 @@ void main() {
 
     test(
       'an alternative whose requirement names two schemes sends the credentials of both',
-      tags: ['misc074'],
       () async {
         final received = <String, String>{};
         final serverUrl = await mount((request) {
@@ -287,7 +284,6 @@ void main() {
 
     test(
       'a query array with unique items is sent as one key value pair per item',
-      tags: ['langdart004'],
       () async {
         String? query;
         final serverUrl = await mount((request) {
@@ -315,7 +311,6 @@ void main() {
 
     test(
       'search store sends the content header x filter as the object serializer JSON',
-      tags: ['operations121'],
       () async {
         String? header;
         final serverUrl = await mount((request) {
@@ -336,37 +331,27 @@ void main() {
       },
     );
 
-    test(
-      'content json query param is the object serializer output',
-      tags: ['operations097'],
-      () async {
-        String? query;
-        final serverUrl = await mount((request) {
-          query = request.uri.query;
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('[]')
-            ..close();
-        });
+    test('content json query param is the object serializer output', () async {
+      String? query;
+      final serverUrl = await mount((request) {
+        query = request.uri.query;
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('[]')
+          ..close();
+      });
 
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = StoreApi(apiClient: DefaultApiClient(), config: config);
+      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+      final api = StoreApi(apiClient: DefaultApiClient(), config: config);
 
-        await api.searchStore(
-          SearchStoreOptions(q: PhotoMetadata(caption: 'x')),
-        );
+      await api.searchStore(SearchStoreOptions(q: PhotoMetadata(caption: 'x')));
 
-        expect(
-          Uri.decodeQueryComponent(query ?? ''),
-          contains('"caption":"x"'),
-        );
-      },
-    );
+      expect(Uri.decodeQueryComponent(query ?? ''), contains('"caption":"x"'));
+    });
 
     test(
       'a content query parameter that cannot be serialized raises a serialization error sending nothing',
-      tags: ['operations128'],
       () async {
         var requests = 0;
         final serverUrl = await mount((request) {
@@ -396,7 +381,6 @@ void main() {
 
     test(
       'a time query parameter keeps its fractional seconds when non zero',
-      tags: ['operations139'],
       () async {
         String? query;
         final serverUrl = await mount((request) {
@@ -421,7 +405,6 @@ void main() {
 
     test(
       'get by swatch omits the optional query parameter and header when they are not set',
-      tags: ['operations107'],
       () async {
         String? query;
         String? header;
@@ -447,7 +430,6 @@ void main() {
 
     test(
       'create account sends the write only password and decodes the read only id',
-      tags: ['operations098'],
       () async {
         String? requestBody;
         final serverUrl = await mount((request) async {
@@ -484,7 +466,6 @@ void main() {
 
     test(
       'an operation whose document turns retries off is sent once whatever max retries and shouldRetry say',
-      tags: ['retries976'],
       () async {
         var hits = 0;
         final serverUrl = await unavailable(() => hits++);
@@ -504,7 +485,6 @@ void main() {
 
     test(
       'the shouldRetry of the per call options decides for that call only',
-      tags: ['retries977'],
       () async {
         var hits = 0;
         final serverUrl = await unavailable(() => hits++);
@@ -528,7 +508,6 @@ void main() {
 
     test(
       'test get order by tracking id puts the lowercase uuid in the path',
-      tags: ['operations124'],
       () async {
         String? path;
         final serverUrl = await mount((request) {
@@ -564,51 +543,41 @@ void main() {
 
     test(
       'getOrderByTrackingId rejects a malformed uuid before sending a request',
-      tags: ['operations111'],
       () {
         expect(() => UuidValue.fromString('not-a-uuid'), throwsArgumentError);
       },
     );
 
-    test(
-      'placing an order returns the placed order',
-      tags: ['operations117'],
-      () async {
-        final api = _newStoreApiForIntegration();
+    test('placing an order returns the placed order', () async {
+      final api = _newStoreApiForIntegration();
 
-        final result = await api.placeOrder(Order(), null);
-        expect(result, isNotNull);
-      },
-    );
+      final result = await api.placeOrder(Order(), null);
+      expect(result, isNotNull);
+    });
 
-    test(
-      'place order without an argument sends no body',
-      tags: ['operations126'],
-      () async {
-        var bodyLength = -1;
-        String? contentType = 'unset';
-        final serverUrl = await mount((request) async {
-          bodyLength = (await utf8.decoder.bind(request).join()).length;
-          contentType = request.headers.value('content-type');
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1}')
-            ..close();
-        });
+    test('place order without an argument sends no body', () async {
+      var bodyLength = -1;
+      String? contentType = 'unset';
+      final serverUrl = await mount((request) async {
+        bodyLength = (await utf8.decoder.bind(request).join()).length;
+        contentType = request.headers.value('content-type');
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{"id":1}')
+          ..close();
+      });
 
-        final api = _storeApiFor(serverUrl);
+      final api = _storeApiFor(serverUrl);
 
-        await api.placeOrder(null, null);
+      await api.placeOrder(null, null);
 
-        expect(bodyLength, equals(0));
-        expect(contentType, isNull);
-      },
-    );
+      expect(bodyLength, equals(0));
+      expect(contentType, isNull);
+    });
 
     test(
       'a call with a null body and an order still sends the json body',
-      tags: ['merged025'],
       () async {
         var body = '';
         String? contentType;
@@ -631,7 +600,6 @@ void main() {
 
     test(
       'place order with http info returns the full result with its status code',
-      tags: ['operations119'],
       () async {
         final api = _newStoreApiForIntegration();
 
@@ -645,7 +613,6 @@ void main() {
 
     test(
       'typed response headers read each declared header in its type leaving absent ones empty',
-      tags: ['headers501'],
       () {
         final headers = GetMemoResponseHeaders.from(
           ResponseHeaders.fromMap({'x-revision': '7', 'X-LABELS': 'a, b'}),
@@ -659,7 +626,6 @@ void main() {
 
     test(
       'a response header that does not parse as its declared type raises a serialization error',
-      tags: ['headers502'],
       () {
         expect(
           () => GetMemoResponseHeaders.from(
@@ -688,26 +654,18 @@ void main() {
       },
     );
 
-    test(
-      'a date-time response header is read into the date-time type',
-      tags: ['headers800'],
-      () {
-        final headers = GetMemoResponseHeaders.from(
-          ResponseHeaders.fromMap({
-            'x-expires-at': '2024-05-06T07:08:09.123+02:00',
-          }),
-        );
+    test('a date-time response header is read into the date-time type', () {
+      final headers = GetMemoResponseHeaders.from(
+        ResponseHeaders.fromMap({
+          'x-expires-at': '2024-05-06T07:08:09.123+02:00',
+        }),
+      );
 
-        expect(
-          headers.xExpiresAt?.millisecondsSinceEpoch,
-          equals(1714972089123),
-        );
-      },
-    );
+      expect(headers.xExpiresAt?.millisecondsSinceEpoch, equals(1714972089123));
+    });
 
     test(
       'a date-time response header that is not rfc3339 raises a serialization error',
-      tags: ['headers801'],
       () {
         expect(
           () => GetMemoResponseHeaders.from(
@@ -726,7 +684,6 @@ void main() {
 
     test(
       'a header declared on a 404 response is read in its declared type whatever the case of its name, and an absent one stays empty',
-      tags: ['headers802'],
       () {
         final headers = GetMemo404ResponseHeaders.from(
           ResponseHeaders.fromMap({'x-request-id': 'r1', 'RETRY-AFTER': '7'}),
@@ -745,7 +702,6 @@ void main() {
 
     test(
       'a header declared on a 5XX response is read in its declared type, and an absent one stays empty',
-      tags: ['headers803'],
       () {
         final headers = GetMemoServerResponseHeaders.from(
           ResponseHeaders.fromMap({'x-trace-id': 't1'}),
@@ -761,20 +717,15 @@ void main() {
       },
     );
 
-    test(
-      'getting the inventory returns the counts by status',
-      tags: ['operations102'],
-      () async {
-        final api = _newStoreApiForIntegration();
+    test('getting the inventory returns the counts by status', () async {
+      final api = _newStoreApiForIntegration();
 
-        final result = await api.getInventory(null);
-        expect(result, isNotNull);
-      },
-    );
+      final result = await api.getInventory(null);
+      expect(result, isNotNull);
+    });
 
     test(
       'get inventory with http info returns the full result with its status code',
-      tags: ['operations103'],
       () async {
         final api = _newStoreApiForIntegration();
 
@@ -786,7 +737,6 @@ void main() {
 
     test(
       'an operation called without an options object sends none of the per call headers',
-      tags: ['misc009'],
       () async {
         String? perCall;
         final serverUrl = await mount((request) {
@@ -809,7 +759,6 @@ void main() {
 
     test(
       'an options object for an operation with no parameters accepts timeout headers and retries',
-      tags: ['misc011'],
       () async {
         String? perCall;
         final serverUrl = await mount((request) {
@@ -886,7 +835,6 @@ void main() {
 
     test(
       'an operation with no parameters can be called with no argument and returns its result',
-      tags: ['misc013'],
       () async {
         final serverUrl = await mount((request) {
           request.response
@@ -905,20 +853,15 @@ void main() {
       },
     );
 
-    test(
-      'getting an order by id returns that order',
-      tags: ['operations104'],
-      () async {
-        final api = _newStoreApiForIntegration();
+    test('getting an order by id returns that order', () async {
+      final api = _newStoreApiForIntegration();
 
-        final result = await api.getOrderById(1, null);
-        expect(result, isNotNull);
-      },
-    );
+      final result = await api.getOrderById(1, null);
+      expect(result, isNotNull);
+    });
 
     test(
       'get order by id with http info returns the full result with its status code',
-      tags: ['operations105'],
       () async {
         final api = _newStoreApiForIntegration();
 
@@ -928,18 +871,13 @@ void main() {
       },
     );
 
-    test(
-      'deleting an order sends the delete request',
-      tags: ['operations099'],
-      () async {
-        final api = _newStoreApiForIntegration();
-        await api.deleteOrder(1, null);
-      },
-    );
+    test('deleting an order sends the delete request', () async {
+      final api = _newStoreApiForIntegration();
+      await api.deleteOrder(1, null);
+    });
 
     test(
       'getting an order that is not found raises the not found error',
-      tags: ['operations106'],
       () async {
         final config = ConfigurationBuilder()
             .baseUrl('$chasmHttpUrl/test/status/404')
@@ -957,7 +895,6 @@ void main() {
 
     test(
       'getOrderById picks the status specific error class for each typed status route',
-      tags: ['operations110'],
       () async {
         final config = ConfigurationBuilder()
             .baseUrl('$chasmHttpUrl/test/status/500')
@@ -980,7 +917,6 @@ void main() {
 
     test(
       'placing an order that fails with a server error raises the server error',
-      tags: ['operations118'],
       () async {
         final serverUrl = await mount((request) {
           request.response
@@ -1016,7 +952,6 @@ void main() {
      * echo server returning the nested body and assert the leaf types. */
     test(
       'get grouped categories deserializes nested leaves to typed models',
-      tags: ['operations101'],
       () async {
         final serverUrl = await mount((request) {
           request.response
@@ -1049,39 +984,34 @@ void main() {
     /* recursive-container-deserialize: getMatrix returns List<List<int>>, a
      * nested array whose leaves are NOT maps. The top-level deserializer must
      * not hard-cast each outer element to a Map. */
-    test(
-      'get matrix decodes an array of integer arrays',
-      tags: ['operations109'],
-      () async {
-        final serverUrl = await mount((request) {
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('[[1,2],[3,4]]')
-            ..close();
-        });
+    test('get matrix decodes an array of integer arrays', () async {
+      final serverUrl = await mount((request) {
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('[[1,2],[3,4]]')
+          ..close();
+      });
 
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = StoreApi(apiClient: DefaultApiClient(), config: config);
+      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+      final api = StoreApi(apiClient: DefaultApiClient(), config: config);
 
-        final result = await api.getMatrix(null);
-        expect(
-          result,
-          equals([
-            [1, 2],
-            [3, 4],
-          ]),
-        );
-        expect(result[0][0], isA<int>());
-      },
-    );
+      final result = await api.getMatrix(null);
+      expect(
+        result,
+        equals([
+          [1, 2],
+          [3, 4],
+        ]),
+      );
+      expect(result[0][0], isA<int>());
+    });
 
     /* Strict containers: a container of primitives is checked element by
      * element like a single primitive; a quoted number, a fractional for an
      * integer or a null raises the SDK SerializationException. */
     test(
       'an array response with an element of the wrong type raises a serialization error',
-      tags: ['merged180'],
       () async {
         for (final bad in const [
           '{"available":"abc"}',
@@ -1112,7 +1042,6 @@ void main() {
 
     test(
       'a nested array response with an element of the wrong type raises a serialization error',
-      tags: ['langdart007'],
       () async {
         for (final bad in const ['[[1,"2"]]', '[[1.5]]', '[[null]]']) {
           final serverUrl = await mount((request) {
@@ -1138,55 +1067,47 @@ void main() {
     /* recursive-container-deserialize: getSwatchGroups returns
      * List<Map<String, Swatch>> — an enum leaf. The leaf must go through the
      * enum's String fromJson, not the model fromJson(Map) path. */
-    test(
-      'get swatch groups decodes enum leaves into swatch',
-      tags: ['operations114'],
-      () async {
-        final serverUrl = await mount((request) {
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('[{"a":"red"},{"b":"blue"}]')
-            ..close();
-        });
+    test('get swatch groups decodes enum leaves into swatch', () async {
+      final serverUrl = await mount((request) {
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('[{"a":"red"},{"b":"blue"}]')
+          ..close();
+      });
 
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = StoreApi(apiClient: DefaultApiClient(), config: config);
+      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+      final api = StoreApi(apiClient: DefaultApiClient(), config: config);
 
-        final result = await api.getSwatchGroups(null);
-        expect(result, hasLength(2));
-        expect(result[0]['a'], equals(Swatch.red));
-        expect(result[1]['b'], equals(Swatch.blue));
-      },
-    );
+      final result = await api.getSwatchGroups(null);
+      expect(result, hasLength(2));
+      expect(result[0]['a'], equals(Swatch.red));
+      expect(result[1]['b'], equals(Swatch.blue));
+    });
 
     /* recursive-container-deserialize: getTimestampGroups returns
      * List<Map<String, DateTime>> — a date-time leaf must be parsed into a
      * DateTime, not left as a raw String. */
-    test(
-      'get timestamp groups decodes date time leaves into date',
-      tags: ['operations115'],
-      () async {
-        final serverUrl = await mount((request) {
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('[{"t":"2020-01-02T03:04:05Z"}]')
-            ..close();
-        });
+    test('get timestamp groups decodes date time leaves into date', () async {
+      final serverUrl = await mount((request) {
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('[{"t":"2020-01-02T03:04:05Z"}]')
+          ..close();
+      });
 
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = StoreApi(apiClient: DefaultApiClient(), config: config);
+      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+      final api = StoreApi(apiClient: DefaultApiClient(), config: config);
 
-        final result = await api.getTimestampGroups(null);
-        expect(result, hasLength(1));
-        final ts = result[0]['t'];
-        expect(ts, isA<DateTime>());
-        expect(ts!.toUtc().year, equals(2020));
-      },
-    );
+      final result = await api.getTimestampGroups(null);
+      expect(result, hasLength(1));
+      final ts = result[0]['t'];
+      expect(ts, isA<DateTime>());
+      expect(ts!.toUtc().year, equals(2020));
+    });
 
-    test('get swatch decodes a bare enum', tags: ['operations113'], () async {
+    test('get swatch decodes a bare enum', () async {
       final serverUrl = await _serveJson('"green"');
       expect(
         await _storeApiFor(serverUrl).getSwatch(null),
@@ -1194,38 +1115,29 @@ void main() {
       );
     });
 
-    test(
-      'get tree decodes the self recursive model',
-      tags: ['operations116'],
-      () async {
-        final serverUrl = await _serveJson(
-          '{"value":"a","child":{"value":"b","child":{"value":"c"}}}',
-        );
-        final tree = await _storeApiFor(serverUrl).getTree(null);
-        expect(tree.value, equals('a'));
-        expect(tree.child?.value, equals('b'));
-        expect(tree.child?.child?.value, equals('c'));
-        expect(tree.child?.child?.child, isNull);
-      },
-    );
+    test('get tree decodes the self recursive model', () async {
+      final serverUrl = await _serveJson(
+        '{"value":"a","child":{"value":"b","child":{"value":"c"}}}',
+      );
+      final tree = await _storeApiFor(serverUrl).getTree(null);
+      expect(tree.value, equals('a'));
+      expect(tree.child?.value, equals('b'));
+      expect(tree.child?.child?.value, equals('c'));
+      expect(tree.child?.child?.child, isNull);
+    });
 
-    test(
-      'get department decodes the mutually recursive models',
-      tags: ['operations108'],
-      () async {
-        final serverUrl = await _serveJson(
-          '{"name":"d","lead":{"name":"e","department":{"name":"d2"}}}',
-        );
-        final department = await _storeApiFor(serverUrl).getDepartment(null);
-        expect(department.name, equals('d'));
-        expect(department.lead?.name, equals('e'));
-        expect(department.lead?.department?.name, equals('d2'));
-      },
-    );
+    test('get department decodes the mutually recursive models', () async {
+      final serverUrl = await _serveJson(
+        '{"name":"d","lead":{"name":"e","department":{"name":"d2"}}}',
+      );
+      final department = await _storeApiFor(serverUrl).getDepartment(null);
+      expect(department.name, equals('d'));
+      expect(department.lead?.name, equals('e'));
+      expect(department.lead?.department?.name, equals('d2'));
+    });
 
     test(
       'an input object with no fields is filled with every declared default value',
-      tags: ['misc215'],
       () async {
         final serverUrl = await _serveJson('{}');
         final defaults = await _storeApiFor(serverUrl).getDefaults(null);
@@ -1237,7 +1149,6 @@ void main() {
 
     test(
       'test get defaults applies the schema defaults to missing fields',
-      tags: ['operations123'],
       () async {
         final serverUrl = await _serveJson('{}');
         final defaults = await _storeApiFor(serverUrl).getDefaults(null);
@@ -1251,28 +1162,21 @@ void main() {
       },
     );
 
-    test(
-      'get stock item decodes the int enum and the nested arrays',
-      tags: ['operations112'],
-      () async {
-        final serverUrl = await _serveJson(
-          '{"priority":2,"matrix":[[1,2],[3]]}',
-        );
-        final item = await _storeApiFor(serverUrl).getStockItem(null);
-        expect(item.priority, equals(Priority.number2));
-        expect(
-          item.matrix,
-          equals([
-            [1, 2],
-            [3],
-          ]),
-        );
-      },
-    );
+    test('get stock item decodes the int enum and the nested arrays', () async {
+      final serverUrl = await _serveJson('{"priority":2,"matrix":[[1,2],[3]]}');
+      final item = await _storeApiFor(serverUrl).getStockItem(null);
+      expect(item.priority, equals(Priority.number2));
+      expect(
+        item.matrix,
+        equals([
+          [1, 2],
+          [3],
+        ]),
+      );
+    });
 
     test(
       'deleting an order that is not found raises the not found error',
-      tags: ['operations100'],
       () async {
         final serverUrl = await mount((request) {
           request.response
@@ -1296,7 +1200,6 @@ void main() {
 
     test(
       'an operation under a path item with its own servers is sent to a server chosen from them',
-      tags: ['servers031'],
       () async {
         final client = _RecordingApiClient();
 
@@ -1314,7 +1217,6 @@ void main() {
 
     test(
       'a PATCH, HEAD, OPTIONS or TRACE operation is sent with its own HTTP method',
-      tags: ['operations166'],
       () async {
         final client = _RecordingApiClient();
         final api = _recordingStoreApi(client);
@@ -1330,7 +1232,6 @@ void main() {
 
     test(
       'constraint validation is off by default so a body breaking a keyword is sent unchanged',
-      tags: ['models706'],
       () async {
         final client = _RecordingApiClient();
         final config = ConfigurationBuilder()
@@ -1353,7 +1254,6 @@ void main() {
     for (final (_, body, message) in _constraintRows) {
       test(
         'a body that breaks one validation keyword is refused before it is sent',
-        tags: ['models707'],
         () async {
           final client = _RecordingApiClient();
 
@@ -1395,7 +1295,6 @@ void main() {
 
     test(
       'a length counts code points so three astral characters are within a maximum of five characters',
-      tags: ['models707'],
       () async {
         final client = _RecordingApiClient();
 
@@ -1411,7 +1310,6 @@ void main() {
 
     test(
       'a number that is not finite breaks every numeric constraint keyword.',
-      tags: ['merged155'],
       () => expectRefusedByConstraint(
         const Allowance(ratio: double.nan),
         'ratio must be greater than 0',
@@ -1420,55 +1318,45 @@ void main() {
 
     test(
       'an integer above two to the power fifty three keeps its exact value.',
-      tags: ['merged135'],
       () => expectRefusedByConstraint(
         const Allowance(tier: AllowanceTier(serial: 18014398509481984)),
         'tier.serial must be less than or equal to 18014398509481983',
       ),
     );
 
-    test(
-      'a trailing line feed breaks an anchored pattern',
-      tags: ['merged103'],
-      () async {
-        await expectRefusedByConstraint(
-          const Allowance(label: 'abc\n'),
-          r'label must match the pattern ^[a-z]+$',
-        );
-        await expectRefusedByConstraint(
-          const Allowance(label: 'ab\nc'),
-          r'label must match the pattern ^[a-z]+$',
-        );
-      },
-    );
+    test('a trailing line feed breaks an anchored pattern', () async {
+      await expectRefusedByConstraint(
+        const Allowance(label: 'abc\n'),
+        r'label must match the pattern ^[a-z]+$',
+      );
+      await expectRefusedByConstraint(
+        const Allowance(label: 'ab\nc'),
+        r'label must match the pattern ^[a-z]+$',
+      );
+    });
 
     for (final (body, message) in _nestedConstraintRows) {
-      test(
-        'a violation inside a held model names its path',
-        tags: ['models708'],
-        () async {
-          final client = _RecordingApiClient();
+      test('a violation inside a held model names its path', () async {
+        final client = _RecordingApiClient();
 
-          await expectLater(
-            _validatingStoreApi(client).submitAllowance(body, null),
-            throwsA(
-              isA<ArgumentError>()
-                  .having((e) => e.runtimeType, 'type', ArgumentError)
-                  .having(
-                    (e) => '${e.message}',
-                    'message',
-                    'Invalid request body: $message',
-                  ),
-            ),
-          );
-          expect(client.methods, isEmpty);
-        },
-      );
+        await expectLater(
+          _validatingStoreApi(client).submitAllowance(body, null),
+          throwsA(
+            isA<ArgumentError>()
+                .having((e) => e.runtimeType, 'type', ArgumentError)
+                .having(
+                  (e) => '${e.message}',
+                  'message',
+                  'Invalid request body: $message',
+                ),
+          ),
+        );
+        expect(client.methods, isEmpty);
+      });
     }
 
     test(
       'a body within every constraint is sent and null or absent values are not checked',
-      tags: ['models709'],
       () async {
         final client = _RecordingApiClient();
         final api = _validatingStoreApi(client);
@@ -1496,7 +1384,6 @@ void main() {
   group('StoreApi over HTTP/2', () {
     test(
       'an HTTP/2 connection delivers the events of a server-sent event stream',
-      tags: ['alpn010'],
       () async {
         final client = DefaultApiClient(
           transportOptions: TransportOptionsBuilder()

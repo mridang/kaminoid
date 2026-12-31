@@ -95,7 +95,6 @@ import Testing
     #expect(outcome.duration == .milliseconds(250))
   }
 
-  // bhv: hooks020
   @Test("chained hooks start in order finish their observers in reverse and skip a no op hook")
   func testChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() throws {
     do {
@@ -137,7 +136,6 @@ import Testing
     }
   }
 
-  // bhv: hooks024
   @Test("a hook sees the headers as edited by the hooks before it")
   func testAHookSeesTheHeadersAsEditedByTheHooksBeforeIt() throws {
     let reader = ReadingHook()
@@ -149,7 +147,6 @@ import Testing
     #expect(reader.seen == ["X-Order": "a"])
   }
 
-  // bhv: hooks025
   @Test(
     "a later hook that refuses the call finishes the observers already started and the caller gets its error"
   )
@@ -172,7 +169,6 @@ import Testing
     #expect(told.error as? Refusal == .refused)
   }
 
-  // bhv: merged069
   @Test("a failing observer does not stop the other observers from finishing")
   func testAFailingObserverDoesNotStopTheOtherObserversFromFinishing() throws {
     let log = Log()
@@ -189,7 +185,6 @@ import Testing
     #expect(log.entries.suffix(3) == ["c.finish", "b.finish", "a.finish"])
   }
 
-  // bhv: merged226
   @Test("call info cuts the query string and the fragment and reads the host")
   func testCallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost() {
     let built = CallInfo(
@@ -209,7 +204,6 @@ import Testing
     ("http://user:pw@host.example:9/a", "host.example"),
     ("/relative/only", ""),
   ])
-  // bhv: merged227
   func testCallInfoReadsTheHostWithoutPortUserinfoOrBrackets(target: String, host: String) {
     let built = CallInfo(
       operationId: "o", method: "GET", urlTemplate: "/t", target: target, clock: ManualClock())
@@ -283,7 +277,6 @@ import Testing
     return records.all
   }
 
-  // bhv: logging001
   @Test("the logging hook writes one debug record with the agreed fields")
   func testTheLoggingHookWritesOneDebugRecordWithTheAgreedFields() throws {
     let records = try logged(.debug)
@@ -295,13 +288,11 @@ import Testing
         .split(separator: ",").map(String.init).sorted())
   }
 
-  // bhv: logging002
   @Test("no record of the logging hook holds a query string a header value or a credential")
   func testNoRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() throws {
     #expect(try !"\(logged(.trace))".contains("hidden-value"))
   }
 
-  // bhv: logging003
   @Test("the logging hook writes one warning record for a retry")
   func testTheLoggingHookWritesOneWarningRecordForARetry() throws {
     let (logger, records) = recordingLogger(.debug)
@@ -320,7 +311,6 @@ import Testing
 }
 
 extension CallHookTests {
-  // bhv: merged018
   @Test("a call hook chain returns no observer when no hook returns one.")
   func testACallHookChainReturnsNoObserverWhenNoHookReturnsOne() throws {
     let log = Log()
@@ -330,7 +320,6 @@ extension CallHookTests {
     #expect(try hook.start(info: info, headers: &headers) == nil)
   }
 
-  // bhv: merged029
   @Test("a chain of no hooks does nothing")
   func testAChainOfNoHooksDoesNothing() throws {
     let hook = CallHooks.chain([])

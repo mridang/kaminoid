@@ -58,7 +58,6 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Integration tests for the Pet API endpoints. */
@@ -96,7 +95,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("merged297")
   @DisplayName("the printed output of each authenticator hides its secret.")
   void thePrintedOutputOfEachAuthenticatorHidesItsSecret() {
     String baseUrl = ChasmContainer.getBaseUrl();
@@ -136,7 +134,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("alpn006")
   @DisplayName(
       "an error status over HTTP/2 raises the same API error with its status code as over HTTP/1.1"
           + " does")
@@ -156,7 +153,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("alpn009")
   @DisplayName("a retryable status received over HTTP/2 is retried")
   void retryableStatusReceivedOverHTTP2IsRetried() {
     java.util.concurrent.atomic.AtomicInteger retries =
@@ -180,7 +176,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations022")
   @DisplayName("adding a pet sends the pet and returns the stored pet")
   void addingAPetSendsThePetAndReturnsTheStoredPet() throws Exception {
     Pet pet =
@@ -198,7 +193,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations081")
   @DisplayName("adding a pet with a client level authenticator sends its credential")
   void testAddingAPetWithAClientLevelAuthenticatorSendsItsCredential() throws Exception {
     Pet pet =
@@ -231,7 +225,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations025")
   @DisplayName("add pet with http info returns the full result with its status code")
   void addPetWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     Pet pet =
@@ -250,7 +243,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations039")
   @DisplayName("finding pets by status returns the matching pets")
   void findingPetsByStatusReturnsTheMatchingPets() throws Exception {
     List<Pet> result = api.findPetsByStatus(new FindPetsByStatusOptions().status("available"));
@@ -261,7 +253,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations042")
   @DisplayName("find pets by status with http info returns the full result with its status code")
   void findPetsByStatusWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     var result =
@@ -272,7 +263,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations047")
   @DisplayName("getting a pet by id returns that pet")
   void gettingAPetByIdReturnsThatPet() throws Exception {
     Pet result = api.getPetById(1L);
@@ -283,7 +273,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations048")
   @DisplayName("get pet by id with http info returns the full result with its status code")
   void getPetByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     var result = api.getPetByIdWithHttpInfo(1L);
@@ -294,7 +283,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations087")
   @DisplayName("updating a pet sends the pet and returns the updated pet")
   void updatingAPetSendsThePetAndReturnsTheUpdatedPet() throws Exception {
     Pet pet =
@@ -310,7 +298,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations088")
   @DisplayName("update pet with http info returns the full result with its status code")
   void updatePetWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     Pet pet =
@@ -328,7 +315,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations027")
   @DisplayName("deleting a pet sends the delete request and returns nothing")
   void deletingAPetSendsTheDeleteRequestAndReturnsNothing() throws Exception {
     api.deletePet(1L);
@@ -337,7 +323,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations031")
   @DisplayName("delete pet with http info returns the full result with its status code")
   void deletePetWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     var result = api.deletePetWithHttpInfo(1L);
@@ -347,7 +332,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations070")
   @DisplayName("setting a pet avatar uploads the avatar bytes")
   void settingAPetAvatarUploadsTheAvatarBytes() throws Exception {
     BodySource fakeImageData = BodySource.of("fake-image-data".getBytes(StandardCharsets.UTF_8));
@@ -357,7 +341,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("streaming009")
   @DisplayName("a stream exposes the status and the lower cased response headers")
   void streamExposesTheStatusAndTheLowerCasedResponseHeaders() throws Exception {
     try (ByteStream stream = api.getPetAvatar(1L)) {
@@ -375,7 +358,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations063")
   @DisplayName("get pet avatar thumbnail rejects malformed base64 with a serialization error")
   void getPetAvatarThumbnailRejectsMalformedBase64WithASerializationError() {
     ApiClient malformed =
@@ -393,7 +375,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations090")
   @DisplayName("uploading a pet certificate sends the certificate and returns the result")
   void uploadingAPetCertificateSendsTheCertificateAndReturnsTheResult() throws Exception {
     BodySource fakeFile = BodySource.of("fake-pdf-data".getBytes(StandardCharsets.UTF_8));
@@ -402,7 +383,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations091")
   @DisplayName("uploading a pet document sends the document and returns the result")
   void uploadingAPetDocumentSendsTheDocumentAndReturnsTheResult() throws Exception {
     BodySource fakeDoc = BodySource.of("fake-doc-data".getBytes(StandardCharsets.UTF_8));
@@ -416,7 +396,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations023")
   @DisplayName("adding pet photos sends the photos and returns the pet")
   void addingPetPhotosSendsThePhotosAndReturnsThePet() throws Exception {
     PhotoMetadata metadata = PhotoMetadata.builder().caption("Test photo").isPrimary(true).build();
@@ -428,7 +407,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations035")
   @DisplayName("downloading a pet document returns the document stream")
   void downloadingAPetDocumentReturnsTheDocumentStream() throws Exception {
     try (InputStream result = api.downloadPetDocument(1L, 1L)) {
@@ -437,7 +415,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations055")
   @DisplayName("getting a pet photo returns the photo bytes")
   void gettingAPetPhotoReturnsThePhotoBytes() throws Exception {
     try (InputStream result = api.getPetPhoto(1L, 1L)) {
@@ -446,7 +423,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations058")
   @DisplayName("getting a pet tag returns the tag")
   void gettingAPetTagReturnsTheTag() throws Exception {
     Pet result =
@@ -458,7 +434,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations061")
   @DisplayName("get external pet info uses the per operation server")
   void getExternalPetInfoUsesThePerOperationServer() throws Exception {
     /* The operation declares its own server. The client below sends every
@@ -498,7 +473,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations053")
   @DisplayName("getting a pet passport returns the passport with its fields")
   void gettingAPetPassportReturnsThePassportWithItsFields() throws Exception {
     PetPassport result = api.getPetPassport(1L);
@@ -511,7 +485,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations054")
   @DisplayName("get pet passport with http info returns the full result with its status code")
   void getPetPassportWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     var result = api.getPetPassportWithHttpInfo(1L);
@@ -538,7 +511,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations037")
   @DisplayName("error handling returns a not found error for a missing pet")
   void errorHandlingReturnsANotFoundErrorForAMissingPet() throws Exception {
     PetApi mockApi = newPetApiForMock(404, "application/json", "{\"message\":\"Pet not found\"}");
@@ -555,7 +527,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations038")
   @DisplayName("error handling raises the server error for a failing pet call")
   void errorHandlingRaisesTheServerErrorForAFailingPetCall() throws Exception {
     PetApi mockApi =
@@ -570,7 +541,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations036")
   @DisplayName("an empty body on an operation that returns a value raises an API error")
   void anEmptyBodyOnAnOperationThatReturnsAValueRaisesAnApiError() throws Exception {
     // A 200 with an empty body for a body-returning operation must surface
@@ -584,7 +554,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations130")
   @DisplayName("a malformed 2xx JSON body propagates the deserialization error")
   void malformed2xxJsonBodyPropagatesTheDeserializationError() throws Exception {
     // A 200 whose body is not valid JSON for the declared return type must
@@ -598,7 +567,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations034")
   @DisplayName("downloading a binary mock returns the bytes")
   void downloadingABinaryMockReturnsTheBytes() throws Exception {
     PetApi mockApi = newPetApiForMock(200, "application/octet-stream", "FAKE_BINARY_DATA");
@@ -638,7 +606,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serialization860")
   @DisplayName(
       "a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded")
   void binaryResultKeepsTheBytesOfAJsonBodyAndOnlyAJsonStringIsBase64Decoded() throws Exception {
@@ -654,7 +621,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations089")
   @DisplayName("uploading a multipart mock sends the parts and returns the result")
   void uploadingAMultipartMockSendsThePartsAndReturnsTheResult() throws Exception {
     PetApi mockApi =
@@ -669,7 +635,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations079")
   @DisplayName("add pet uses the credential of the scheme the spec requires")
   void testAddPetUsesTheCredentialOfTheSchemeTheSpecRequires() throws Exception {
     // addPet lists the apiKeyHeader and petStoreBearer schemes. The client holds only a
@@ -693,7 +658,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations080")
   @DisplayName("test add pet uses the first declared scheme the client holds a credential for")
   void testTestAddPetUsesTheFirstDeclaredSchemeTheClientHoldsACredentialFor() throws Exception {
     // The spec lists apiKeyHeader before petStoreBearer, so holding both sends the key.
@@ -716,7 +680,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations020")
   @DisplayName("a credential held for a scheme the operation does not name is never sent")
   void credentialHeldForASchemeTheOperationDoesNotNameIsNeverSent() throws Exception {
     // adminBasic is not one of the schemes addPet lists, so its credential never goes out.
@@ -737,7 +700,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations026")
   @DisplayName("an operation no scheme credential matches uses the client level authenticator")
   void anOperationNoSchemeCredentialMatchesUsesTheClientLevelAuthenticator() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -756,7 +718,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("auth021")
   @DisplayName(
       "a request with no credential is sent with no Authorization header and is not refused")
   void requestWithNoCredentialIsSentWithNoAuthorizationHeaderAndIsNotRefused() throws Exception {
@@ -784,7 +745,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations082")
   @DisplayName("no operation options object offers a per call authenticator")
   void testNoOperationOptionsObjectOffersAPerCallAuthenticator() {
     for (Class<?> options : List.of(AddPetOptions.class, DeletePetOptions.class)) {
@@ -799,7 +759,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations078")
   @DisplayName("add pet uses the client credentials when no scheme credential is held")
   void testAddPetUsesTheClientCredentialsWhenNoSchemeCredentialIsHeld() throws Exception {
     // When the client holds no credential for the operation's scheme, the
@@ -838,7 +797,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations086")
   @DisplayName("unsecured operation options has no auth field")
   void unsecuredOperationOptionsHasNoAuthField() throws Exception {
     // Compile-level guard: an unsecured operation's Options object must NOT
@@ -879,7 +837,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations051")
   @DisplayName("get pet by name rejects a dot segment before dispatch")
   void getPetByNameRejectsADotSegmentBeforeDispatch() throws Exception {
     // RFC 3986 section 5.2.4: '.' and '..' are path navigation, so a URL
@@ -914,7 +871,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations052")
   @DisplayName("an empty required path parameter is refused")
   void anEmptyRequiredPathParameterIsRefused() {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -928,7 +884,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations064")
   @DisplayName("get pet by name keeps a name that only contains dots")
   void getPetByNameKeepsANameThatOnlyContainsDots() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -941,7 +896,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations065")
   @DisplayName("get pet by name sends the required query param on the wire")
   void getPetByNameSendsTheRequiredQueryParamOnTheWire() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -954,7 +908,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations157")
   @DisplayName("a null required nullable query parameter is sent as the key with an empty value")
   void nullRequiredNullableQueryParameterIsSentAsTheKeyWithAnEmptyValue() throws Exception {
     {
@@ -1014,7 +967,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations159")
   @DisplayName("a non null required nullable query parameter is sent with its value")
   void nonNullRequiredNullableQueryParameterIsSentWithItsValue() throws Exception {
     {
@@ -1038,7 +990,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations059")
   @DisplayName("get pet tag sends byte parameters as standard padded base64 text")
   void getPetTagSendsByteParametersAsStandardPaddedBase64Text() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -1061,7 +1012,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations155")
   @DisplayName(
       "an operation sends its query parameters in the order the specification declares them")
   void anOperationSendsItsQueryParametersInTheOrderTheSpecificationDeclaresThem() throws Exception {
@@ -1084,7 +1034,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations060")
   @DisplayName("get pet tag uses the matrix and label path styles")
   void getPetTagUsesTheMatrixAndLabelPathStyles() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -1097,7 +1046,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations066")
   @DisplayName(
       "an allow reserved tag value keeps reserved characters and percent encodes the hash sign")
   void anAllowReservedTagValueKeepsReservedCharactersAndPercentEncodesTheHashSign()
@@ -1112,7 +1060,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations125")
   @DisplayName(
       "a null required query parameter raises the languages argument error naming the parameter")
   void nullRequiredQueryParameterRaisesTheLanguagesArgumentErrorNamingTheParameter()
@@ -1142,7 +1089,6 @@ class PetApiTest {
   /* Passing null for a required Options object is the violation under test;
    * NullAway forbids it by design, so it is suppressed on this one method. */
   @SuppressWarnings("NullAway")
-  @Tag("operations132")
   @DisplayName("a missing required options object or body names the first required field")
   void missingRequiredOptionsObjectOrBodyNamesTheFirstRequiredField() {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -1173,7 +1119,6 @@ class PetApiTest {
   /* A null path parameter beside a null required Options object is the
    * violation under test; NullAway forbids it by design. */
   @SuppressWarnings("NullAway")
-  @Tag("langjava064")
   @DisplayName("a missing required options object or body names the first required field")
   void aMissingRequiredOptionsObjectOrBodyNamesTheFirstRequiredField() {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -1187,7 +1132,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations049")
   @DisplayName("get pet by name empty required string query param raises")
   void getPetByNameEmptyRequiredStringQueryParamRaises() throws Exception {
     // Parity with go/rust/swift/elixir: a required STRING param that is the
@@ -1207,7 +1151,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations041")
   @DisplayName("find pets by status omitting status sends no status key in query")
   void findPetsByStatusOmittingStatusSendsNoStatusKeyInQuery() throws Exception {
     // allowEmptyValue:true means the server tolerates an empty value WHEN the
@@ -1231,7 +1174,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations040")
   @DisplayName("find pets by status explicit empty status sends status key in query")
   void findPetsByStatusExplicitEmptyStatusSendsStatusKeyInQuery() throws Exception {
     // The counterpart to the omit case: when the caller explicitly opts into
@@ -1253,7 +1195,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations156")
   @DisplayName(
       "an operation sends its form encoded body fields in the order the specification declares"
           + " them")
@@ -1276,7 +1217,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations147")
   @DisplayName("multipart parts are built and sent in declaration order")
   void multipartPartsAreBuiltAndSentInDeclarationOrder() throws Exception {
     final byte[][] capturedBody = new byte[1][];
@@ -1315,7 +1255,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations075")
   @DisplayName("a date time form field is serialised in its canonical form")
   void dateTimeFormFieldIsSerialisedInItsCanonicalForm() throws Exception {
     // Parity regression: application/x-www-form-urlencoded body must encode
@@ -1348,7 +1287,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire055")
   @DisplayName("a space in a form value encodes as plus")
   void spaceInAFormValueEncodesAsPlus() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -1364,7 +1302,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire501")
   @DisplayName("a form field whose encoding sets allow reserved keeps reserved characters literal")
   void formFieldWhoseEncodingSetsAllowReservedKeepsReservedCharactersLiteral() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -1379,7 +1316,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire502")
   @DisplayName("a form field whose encoding declares a style is written with that styles separator")
   void formFieldWhoseEncodingDeclaresAStyleIsWrittenWithThatStylesSeparator() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -1393,7 +1329,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire503")
   @DisplayName(
       "a multipart part whose encoding declares a content type sends it after its disposition")
   void multipartPartWhoseEncodingDeclaresAContentTypeSendsItAfterItsDisposition() throws Exception {
@@ -1445,7 +1380,6 @@ class PetApiTest {
     }
   }
 
-  @Tag("merged124")
   @Test
   @DisplayName(
       "a nested multipart part keeps the property order and ends with its closing delimiter and a"
@@ -1508,7 +1442,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire504")
   @DisplayName(
       "a multipart part whose encoding lists several content types is sent with the one the caller"
           + " picks")
@@ -1538,7 +1471,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire505")
   @DisplayName(
       "a multipart part whose encoding lists several content types sends the SDK default when none"
           + " is picked")
@@ -1566,7 +1498,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire506")
   @DisplayName("a chosen content type outside the declared list is refused and nothing is sent")
   void chosenContentTypeOutsideTheDeclaredListIsRefusedAndNothingIsSent() throws Exception {
     final byte[][] capturedBody = new byte[1][];
@@ -1591,7 +1522,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire507")
   @DisplayName(
       "a supplied part header with no fixed value is sent on its part after the fixed headers")
   void suppliedPartHeaderWithNoFixedValueIsSentOnItsPartAfterTheFixedHeaders() throws Exception {
@@ -1622,7 +1552,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire508")
   @DisplayName("a part header value holding a line break is refused and nothing is sent")
   void partHeaderValueHoldingALineBreakIsRefusedAndNothingIsSent() throws Exception {
     final byte[][] capturedBody = new byte[1][];
@@ -1648,7 +1577,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("serializationwire509")
   @DisplayName("a part header the caller does not supply is not sent and the fixed one still is")
   void partHeaderTheCallerDoesNotSupplyIsNotSentAndTheFixedOneStillIs() throws Exception {
     final byte[][] capturedBody = new byte[1][];
@@ -1676,7 +1604,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations900")
   @DisplayName("a multipart file part is streamed from a single-use source")
   void multipartFilePartIsStreamedFromASingleUseSource() throws Exception {
     byte[] payload = new byte[3 * 1024 * 1024];
@@ -1769,7 +1696,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations073")
   @DisplayName("set pet avatar streams raw bytes with declared content type")
   void setPetAvatarStreamsRawBytesWithDeclaredContentType() throws Exception {
     // A request body declared `type: string, format: binary` with a declared
@@ -1805,7 +1731,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations150")
   @DisplayName("set pet avatar as png sends the image/png variant")
   void setPetAvatarAsPngSendsTheImagePngVariant() throws Exception {
     Configuration config = Configuration.builder().baseUrl("http://localhost").build();
@@ -1820,7 +1745,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations151")
   @DisplayName("a passport in a second media type with the same schema decodes to the same model")
   void passportInASecondMediaTypeWithTheSameSchemaDecodesToTheSameModel() throws Exception {
     PetPassport result = api.getPetPassport(1L);
@@ -1828,7 +1752,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations850")
   @DisplayName("upload pet scan sends the chosen type inside the declared media range")
   void uploadPetScanSendsTheChosenTypeInsideTheDeclaredMediaRange() throws Exception {
     // uploadPetScan declares its request body under image/* and its
@@ -1884,7 +1807,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations092")
   @DisplayName("upload pet document octet stream selection sends raw bytes not multipart")
   void uploadPetDocumentOctetStreamSelectionSendsRawBytesNotMultipart() throws Exception {
     // uploadPetDocument declares TWO request content-types
@@ -1925,7 +1847,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations095")
   @DisplayName("upload pet document sends primitive fields as plain text parts")
   void uploadPetDocumentSendsPrimitiveFieldsAsPlainTextParts() throws Exception {
     // Primitive multipart fields are text parts with no part Content-Type
@@ -1969,7 +1890,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations094")
   @DisplayName("upload pet document default selection still sends a multipart body")
   void uploadPetDocumentDefaultSelectionStillSendsAMultipartBody() throws Exception {
     // Over-correction guard: the default selection (and an explicit
@@ -2017,7 +1937,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations069")
   @DisplayName("date format query and header parameters serialize as YYYY MM DD")
   void dateFormatQueryAndHeaderParametersSerializeAsYYYYMMDD() throws Exception {
     // format:date params (bornAfter query, Report-Date header) are typed
@@ -2057,7 +1976,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations019")
   @DisplayName("a date only form field serializes as YYYY MM DD")
   void dateOnlyFormFieldSerializesAsYyyyMmDd() throws Exception {
     // The format:date form field renewalDate must be sent as YYYY-MM-DD in
@@ -2086,7 +2004,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations062")
   @DisplayName("get pet avatar thumbnail decodes a JSON string literal as base64 bytes")
   void getPetAvatarThumbnailDecodesAJSONStringLiteralAsBase64Bytes() throws Exception {
     // Deterministic (no live server) guard for the byte-over-JSON path: the
@@ -2142,7 +2059,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations083")
   @DisplayName("the generated staging server variant resolves its variables into the request URL")
   void theGeneratedStagingServerVariantResolvesItsVariablesIntoTheRequestURL() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2170,7 +2086,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations084")
   @DisplayName("the mirror operation server resolves reserved characters raw")
   void theMirrorOperationServerResolvesReservedCharactersRaw() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2189,7 +2104,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations085")
   @DisplayName("the multi server operation offers a fixed and a templated server")
   void theMultiServerOperationOffersAFixedAndATemplatedServer() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2218,7 +2132,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations043")
   @DisplayName("a date format path parameter serializes as YYYY MM DD")
   void dateFormatPathParameterSerializesAsYyyyMmDd() throws Exception {
     String[] capturedUrl = new String[1];
@@ -2251,7 +2164,6 @@ class PetApiTest {
         "a\\b",
         "café"
       })
-  @Tag("operations028")
   @DisplayName("delete pet cookie param with a character outside cookie octet fails before sending")
   void deletePetCookieParamWithACharacterOutsideCookieOctetFailsBeforeSending(String value) {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2269,7 +2181,6 @@ class PetApiTest {
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {"k-1", "a%20b%3D", "dG9rZW4=", "!#$%&'()*+-./:<=>?@[]^_`{|}~"})
-  @Tag("operations030")
   @DisplayName("delete pet sends a legal cookie value raw")
   void deletePetSendsALegalCookieValueRaw(String value) throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2285,7 +2196,6 @@ class PetApiTest {
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {"abc\r\nInjected: yes", "abc\rdef", "abc\ndef"})
-  @Tag("operations029")
   @DisplayName("delete pet cookie param with CRLF fails closed")
   void deletePetCookieParamWithCRLFFailsClosed(String value) {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2301,7 +2211,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations077")
   @DisplayName("set pet avatar thumbnail still sends a byte body as a base64 json string")
   void setPetAvatarThumbnailStillSendsAByteBodyAsABase64JsonString() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2334,7 +2243,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations057")
   @DisplayName("a call sends the matrix date segment the session cookie and the date array")
   void callSendsTheMatrixDateSegmentTheSessionCookieAndTheDateArray() throws Exception {
     SummaryRecording recording = new SummaryRecording();
@@ -2357,7 +2265,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc176")
   @DisplayName("a required cookie parameter is sent in the Cookie header with its value")
   void requiredCookieParameterIsSentInTheCookieHeaderWithItsValue() throws Exception {
     SummaryRecording recording = new SummaryRecording();
@@ -2373,7 +2280,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations056")
   @DisplayName("get pet summary refuses an empty required cookie before sending")
   void getPetSummaryRefusesAnEmptyRequiredCookieBeforeSending() throws Exception {
     SummaryRecording recording = new SummaryRecording();
@@ -2413,7 +2319,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations050")
   @DisplayName("get pet by name refuses an empty required header before sending")
   void getPetByNameRefusesAnEmptyRequiredHeaderBeforeSending() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -2458,7 +2363,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations021")
   @DisplayName("a digit leading query parameter keeps its wire name")
   void digitLeadingQueryParameterKeepsItsWireName() throws Exception {
     UrlRecording recording = new UrlRecording("[]");
@@ -2471,7 +2375,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations044")
   @DisplayName("find pets by status sends the deep object filter as bracketed pairs")
   void findPetsByStatusSendsTheDeepObjectFilterAsBracketedPairs() throws Exception {
     UrlRecording recording = new UrlRecording("[]");
@@ -2490,7 +2393,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc083")
   @DisplayName(
       "a raw query given per call is appended after the encoded parameters exactly as written")
   void rawQueryGivenPerCallIsAppendedAfterTheEncodedParametersExactlyAsWritten() throws Exception {
@@ -2505,7 +2407,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options800")
   @DisplayName(
       "a raw query holding a character that is not allowed in a URL query, or an incomplete"
           + " percent-encoding, is refused before any request with the canonical message")
@@ -2527,7 +2428,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options801")
   @DisplayName(
       "a raw query on a call with no query parameters starts the query and an empty one adds"
           + " nothing")
@@ -2545,7 +2445,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options970")
   @DisplayName(
       "the default query parameters are added to every request after the parameters of the call and"
           + " before its raw query")
@@ -2577,7 +2476,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options971")
   @DisplayName(
       "a default query parameter is left out when the call sends the same name as a parameter or in"
           + " its raw query")
@@ -2605,7 +2503,6 @@ class PetApiTest {
       "{\"id\":1,\"name\":\"rex\",\"photoUrls\":[\"u\"]}";
 
   @Test
-  @Tag("options802")
   @DisplayName(
       "a rawBody on a call with a JSON object body is merged after the documented properties in the"
           + " order of the map, and a key named like a documented property replaces its value in"
@@ -2628,7 +2525,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options803")
   @DisplayName(
       "a rawBody on a call with no request body is the whole JSON body with the content type"
           + " application/json, and an empty rawBody adds nothing and creates no body")
@@ -2652,7 +2548,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options804")
   @DisplayName(
       "a rawBody on a call whose request body is not a JSON object is refused before any request"
           + " with the canonical message")
@@ -2674,7 +2569,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options805")
   @DisplayName(
       "a rawBody value of null is sent as JSON null, nested maps and lists keep their shape, and a"
           + " rawBody given to one call does not change the next call of the client")
@@ -2699,7 +2593,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations067")
   @DisplayName("get pet tag sends object valued query and header parameters in their styles")
   void getPetTagSendsObjectValuedQueryAndHeaderParametersInTheirStyles() throws Exception {
     UrlRecording recording = new UrlRecording("{\"name\":\"x\",\"photoUrls\":[]}");
@@ -2728,7 +2621,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations024")
   @DisplayName("add pet treatment sends the chosen any of variant as the body")
   void addPetTreatmentSendsTheChosenAnyOfVariantAsTheBody() throws Exception {
     UrlRecording recording = new UrlRecording("{\"drugName\":\"aspirin\"}");
@@ -2749,7 +2641,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations032")
   @DisplayName("deprecated operations parameters and models carry the deprecation marker")
   void deprecatedOperationsParametersAndModelsCarryTheDeprecationMarker() throws Exception {
     assertThat(
@@ -2775,7 +2666,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations901")
   @DisplayName("the deprecation marker carries the reason the replacement and the removal date")
   void theDeprecationMarkerCarriesTheReasonTheReplacementAndTheRemovalDate()
       throws java.io.IOException {
@@ -2787,7 +2677,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations902")
   @DisplayName("the documentation of a pre release operation says so")
   void theDocumentationOfAPreReleaseOperationSaysSo() throws java.io.IOException {
     assertThat(petApiProse())
@@ -2811,7 +2700,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("merged250")
   @DisplayName("operation prose from the spec reaches the generated doc comment verbatim.")
   void operationProseFromTheSpecReachesTheGeneratedDocCommentVerbatim() throws java.io.IOException {
     assertThat(petApiProse())
@@ -2851,7 +2739,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("merged247")
   @DisplayName("no generated doc comment carries an HTML entity")
   void noGeneratedDocCommentCarriesAnHtmlEntity() throws java.io.IOException {
     java.util.regex.Pattern entity =
@@ -2871,7 +2758,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations033")
   @DisplayName("deprecation markers sit on every variant of a deprecated operation")
   void deprecationMarkersSitOnEveryVariantOfADeprecatedOperation() {
     var variants =
@@ -2883,7 +2769,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("merged056")
   @DisplayName("a deprecated field keeps its description and gains a deprecation note")
   void deprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote() throws Exception {
     assertThat(
@@ -2905,7 +2790,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("merged057")
   @DisplayName("a deprecated operation is marked on its interface type as it is on the class")
   void deprecatedOperationIsMarkedOnItsInterfaceTypeAsItIsOnTheClass() {
     var variants =
@@ -2917,7 +2801,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations138")
   @DisplayName(
       "an error response is thrown as the exception class for its status through the typed routes")
   void anErrorResponseIsThrownAsTheExceptionClassForItsStatusThroughTheTypedRoutes()
@@ -2985,7 +2868,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options054")
   @DisplayName("an operation accepts per call request options alongside its other arguments")
   void anOperationAcceptsPerCallRequestOptionsAlongsideItsOtherArguments() throws Exception {
     PerCallRecording recording = new PerCallRecording();
@@ -3005,7 +2887,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options053")
   @DisplayName(
       "per call options such as timeout retry limit and headers take effect on that one call only")
   void perCallOptionsSuchAsTimeoutRetryLimitAndHeadersTakeEffectOnThatOneCallOnly()
@@ -3028,7 +2909,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options055")
   @DisplayName(
       "a call made without per call options keeps the client timeout retry limit and headers")
   void callMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders() throws Exception {
@@ -3079,7 +2959,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("mocking003")
   @DisplayName("a hand written fake of a group is accepted wherever the group interface is")
   void handWrittenFakeOfAGroupIsAcceptedWhereverTheGroupInterfaceIs() {
     java.util.List<Object[]> calls = new java.util.ArrayList<>();
@@ -3092,7 +2971,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("mocking004")
   @DisplayName("a fake raises the SDK typed error from an operation as the real client does")
   void fakeRaisesTheSdkTypedErrorFromAnOperationAsTheRealClientDoes() throws Exception {
     PetApiInterface fake =
@@ -3108,7 +2986,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("mocking005")
   @DisplayName(
       "an operation called through the interface sends the same request and returns the same"
           + " result")
@@ -3124,7 +3001,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("mocking006")
   @DisplayName(
       "calling an operation without per call options reaches the fake with the options absent")
   void callingAnOperationWithoutPerCallOptionsReachesTheFakeWithTheOptionsAbsent() {
@@ -3140,7 +3016,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("auth043")
   @DisplayName("each operation sends only the credential of the scheme it names")
   void eachOperationSendsOnlyTheCredentialOfTheSchemeItNames() throws Exception {
     Map<String, String> sent = new HashMap<>();
@@ -3167,7 +3042,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("auth044")
   @DisplayName("an operation that declares no security requirement sends no credential on the wire")
   void anOperationThatDeclaresNoSecurityRequirementSendsNoCredentialOnTheWire() throws Exception {
     Map<String, String> sent = new HashMap<>();
@@ -3191,7 +3065,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("auth045")
   @DisplayName("an operations scheme credential replaces the default Authorization header")
   void anOperationsSchemeCredentialReplacesTheDefaultAuthorizationHeader() throws Exception {
     Map<String, String> sent = new HashMap<>();
@@ -3219,7 +3092,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("auth047")
   @DisplayName(
       "with several schemes the client uses the first it holds and sends none when it holds none")
   void withSeveralSchemesTheClientUsesTheFirstItHoldsAndSendsNoneWhenItHoldsNone()
@@ -3240,7 +3112,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations161")
   @DisplayName(
       "a text plain response is returned as raw text and never decoded even if it looks like base64"
           + " text")
@@ -3263,7 +3134,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations162")
   @DisplayName(
       "a date only parameter is sent as a bare date in form query header and path positions")
   void dateOnlyParameterIsSentAsABareDateInFormQueryHeaderAndPathPositions() throws Exception {
@@ -3282,7 +3152,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations163")
   @DisplayName(
       "a request with no body sends no Content-Type header whatever the default headers case")
   void requestWithNoBodySendsNoContentTypeHeaderWhateverTheDefaultHeadersCase() {
@@ -3304,7 +3173,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations165")
   @DisplayName("a path parameter is written using the serialization style the operation declares")
   void pathParameterIsWrittenUsingTheSerializationStyleTheOperationDeclares() {
     SummaryRecording recording = new SummaryRecording();
@@ -3318,7 +3186,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("auth046")
   @DisplayName("an operation that inherits document level security sends the clients authenticator")
   void anOperationThatInheritsDocumentLevelSecuritySendsTheClientsAuthenticator() throws Exception {
     Map<String, String> sent = new HashMap<>();
@@ -3339,7 +3206,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc003")
   @DisplayName(
       "an operation whose parameters are all optional runs with no arguments and sends none")
   void anOperationWhoseParametersAreAllOptionalRunsWithNoArgumentsAndSendsNone() {
@@ -3351,7 +3217,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc006")
   @DisplayName(
       "a bare JSON null response gives no data through the variant that also returns headers")
   void bareJsonNullResponseGivesNoDataThroughTheVariantThatAlsoReturnsHeaders() {
@@ -3366,7 +3231,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc007")
   @DisplayName("a missing required path parameter and options object are named and nothing is sent")
   void missingRequiredPathParameterAndOptionsObjectAreNamedAndNothingIsSent() {
     int[] sends = new int[1];
@@ -3409,7 +3273,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc008")
   @DisplayName("a supplied required cookie parameter is sent in the Cookie header")
   void suppliedRequiredCookieParameterIsSentInTheCookieHeader() {
     Map<String, String> sent = new HashMap<>();
@@ -3428,7 +3291,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc009")
   @DisplayName("an operation called without an options object sends none of the per call headers")
   void anOperationCalledWithoutAnOptionsObjectSendsNoneOfThePerCallHeaders() {
     Map<String, String> sent = new HashMap<>();
@@ -3445,7 +3307,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc010")
   @DisplayName(
       "an operation whose options have required fields refuses a call that omits the options")
   void anOperationWhoseOptionsHaveRequiredFieldsRefusesACallThatOmitsTheOptions() {
@@ -3458,7 +3319,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("errors091")
   @DisplayName(
       "the rendered error message includes the method and path with path parameters substituted")
   void theRenderedErrorMessageIncludesTheMethodAndPathWithPathParametersSubstituted() {
@@ -3477,7 +3337,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc179")
   @DisplayName("an operation with a form urlencoded body sends the form urlencoded Content-Type")
   void anOperationWithAFormUrlencodedBodySendsTheFormUrlencodedContentType() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -3491,7 +3350,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc191")
   @DisplayName(
       "an auth cookie with a character RFC 6265 forbids raises an argument error not an API error")
   void anAuthCookieWithACharacterRFC6265ForbidsRaisesAnArgumentErrorNotAnAPIError() {
@@ -3507,7 +3365,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("misc219")
   @DisplayName("an operation with several servers sends its request to the server chosen for it")
   void anOperationWithSeveralServersSendsItsRequestToTheServerChosenForIt() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
@@ -3614,7 +3471,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options960")
   @DisplayName("a hand written transport still serves a call that omits a header")
   void handWrittenTransportStillServesACallThatOmitsAHeader() {
     Map<String, String> sent = new HashMap<>();
@@ -3649,7 +3505,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options961")
   @DisplayName("omitHeaders keeps a header of the call itself and the credential")
   void omitHeadersKeepsAHeaderOfTheCallItselfAndTheCredential() throws Exception {
     try (PetRecorder server = new PetRecorder()) {
@@ -3668,7 +3523,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options962")
   @DisplayName("a call with a request url is sent there and returns the typed model")
   void callWithARequestUrlIsSentThereAndReturnsTheTypedModel() throws Exception {
     try (PetRecorder server = new PetRecorder()) {
@@ -3717,7 +3571,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("merged333")
   @DisplayName("the streaming response method asks the server for json")
   void theStreamingResponseMethodAsksTheServerForJson() throws Exception {
     java.util.List<String> accepts = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -3749,7 +3602,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options963")
   @DisplayName("a call with a request url on another origin goes out without the credential")
   void callWithARequestUrlOnAnotherOriginGoesOutWithoutTheCredential() throws Exception {
     try (PetRecorder home = new PetRecorder();
@@ -3792,7 +3644,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("options964")
   @DisplayName(
       "a request url that is not an absolute http or https url is refused with the canonical"
           + " message before any request is sent")
@@ -3813,7 +3664,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations960")
   @DisplayName("a file part takes its filename and media type from its body source")
   void filePartTakesItsFilenameAndMediaTypeFromItsBodySource() throws Exception {
     BodySource source = BodySource.of("data".getBytes(StandardCharsets.UTF_8));
@@ -3876,7 +3726,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations961")
   @DisplayName("a filename or a media type with a line break or NUL is refused before any request")
   void filenameOrAMediaTypeWithALineBreakOrNulIsRefusedBeforeAnyRequest() throws Exception {
     BodySource source = BodySource.of("data".getBytes(StandardCharsets.UTF_8));
@@ -3894,7 +3743,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations962")
   @DisplayName("the as request method returns the request of the call and sends nothing")
   void theAsRequestMethodReturnsTheRequestOfTheCallAndSendsNothing() throws Exception {
     try (PetRecorder server = new PetRecorder()) {
@@ -4004,7 +3852,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("operations963")
   @DisplayName(
       "the printed form of a built request shows its method and url without the query and never a"
           + " header or the body")
@@ -4021,7 +3868,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("streaming960")
   @DisplayName(
       "the WithStreamingResponse method returns when the headers arrive with the body unread")
   void theWithStreamingResponseMethodReturnsWhenTheHeadersArriveWithTheBodyUnread()
@@ -4059,7 +3905,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("streaming961")
   @DisplayName("the WithStreamingResponse method raises the typed error of a status outside 2xx")
   void theWithStreamingResponseMethodRaisesTheTypedErrorOfAStatusOutside2xx() throws Exception {
     try (PetRecorder server = new PetRecorder(404)) {
@@ -4094,7 +3939,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("opmeta001")
   @DisplayName(
       "the call hook is told the tags, summary, deprecation, security and extensions of the"
           + " operation")
@@ -4119,7 +3963,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("opmeta002")
   @DisplayName("the annotation of an operation method holds what the call hook is told")
   void theAnnotationOfAnOperationMethodHoldsWhatTheCallHookIsTold() throws Exception {
     com.example.petstore.CallInfo info = findPetsByStatusInfo();
@@ -4153,7 +3996,6 @@ class PetApiTest {
   }
 
   @Test
-  @Tag("opmeta003")
   @DisplayName("a call hook refuses an operation by its tag and nothing is sent")
   void callHookRefusesAnOperationByItsTagAndNothingIsSent() {
     List<String> sent = new java.util.ArrayList<>();

@@ -59,6 +59,13 @@ public final class PythonSdkView {
 
 
 
+    /** The import of the digest authenticator, as no line or one. */
+    public List<String> digestImports() {
+        return OptionalBlock.of(has("hasDigestAuth")
+                ? "from " + data.get("packageName") + ".auth.digest_authenticator import DigestAuthenticator"
+                : null);
+    }
+
     /** The operation the examples call, as no item or one. */
     public List<Object> exampleOperations() {
         return OptionalBlock.of(has("hasExampleOperation") ? data.get("exampleOperation") : null);

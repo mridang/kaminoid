@@ -11,6 +11,7 @@
 
 require 'minitest/autorun'
 require 'json'
+require 'test_helper'
 require 'petstore_client'
 
 class FakeClientCredentialsClient
@@ -49,6 +50,18 @@ class ConfigurableClientCredentialsClient
   end
 end
 
+# Fake that answers every token request with the same status and raw body.
+class RawStatusClientCredentialsClient
+  def initialize(status_code, raw_body)
+    @status_code = status_code
+    @raw_body = raw_body
+  end
+
+  def send_request(_method, _url, _headers, _body, **_kwargs)
+    Petstore::Client::ApiHttpResponse.new(status_code: @status_code, body: @raw_body, headers: {})
+  end
+end
+
 # A token endpoint that never answers; records that the request was interrupted.
 class BlockingClientCredentialsClient
   attr_reader :started, :interrupted
@@ -81,7 +94,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     a
   end
 
-  # bhv: auth050
   it 'the client credentials grant posts the declared scopes joined by a plus to the token URL' do
     auth.auth_headers
     _(client.last_url).must_equal 'https://auth.example.com/token'
@@ -89,30 +101,25 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(client.last_body).must_include 'scope=read+write'
   end
 
-  # bhv: authoauthtwoclientcred016
   it 'the client credentials token request body uses a fixed parameter order' do
     auth.auth_headers
     _(client.last_body).must_equal 'grant_type=client_credentials&client_id=my_client_id&client_secret=my_client_secret&scope=read+write'
   end
 
-  # bhv: authoauthtwoclientcred008
   it 'the access token is returned as a bearer authorization header' do
     headers = auth.auth_headers
     _(headers['Authorization']).must_equal 'Bearer cc_tok_abc'
   end
 
-  # bhv: authoauthtwoclientcred012
   it 'sends request to token url' do
     auth.auth_headers
     _(client.last_url).must_equal 'https://auth.example.com/token'
   end
 
-  # bhv: authoauthtwoauthcode014
   it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
   end
 
-  # bhv: misc172
   it 'a token endpoint request is sent once and not retried even when the server answers with a 503 status' do
     requests = 0
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
@@ -136,7 +143,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(requests).must_equal 1
   end
 
-  # bhv: misc198
   it 'a new client credentials grant without expires in clears the expiry of the previous token' do
     grant_client = ConfigurableClientCredentialsClient.new([
                                                              { status: 200, body: { 'access_token' => 'expiring-cc-token', 'expires_in' => 0 } },
@@ -151,7 +157,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(grant_auth.auth_headers).must_equal({ 'Authorization' => 'Bearer open-cc-token' })
   end
 
-  # bhv: authoauthtwoclientcred015
   it 'token fetch error is surfaced not swallowed' do
     # oauth-cc-authheaders-error-swallow: a failed client-credentials token
     # exchange must surface to the caller as a raised error — NOT be
@@ -177,10 +182,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   end
 
   it 'a non success token response surfaces as an oauth server error with its status and raw body' do
-    raw_client = Object.new
-    raw_client.define_singleton_method(:send_request) do |*_args, **_kwargs|
-      Petstore::Client::ApiHttpResponse.new(status_code: 500, body: 'oops', headers: {})
-    end
+    raw_client = RawStatusClientCredentialsClient.new(500, 'oops')
     raw_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com',
       'my_client_id',
@@ -196,7 +198,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(error.raw_body).must_equal 'oops'
   end
 
-  # bhv: authoauthtwoclientcred003
   it 'a fetched token is reused across calls' do
     # The token manager caches the access token until expiry, so two
     # consecutive header requests reuse the same token and issue only a
@@ -221,7 +222,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(caching_client.call_count).must_equal 1
   end
 
-  # bhv: authscopes001
   it 'one token is requested and cached per scope set' do
     scoped_client = ConfigurableClientCredentialsClient.new(
       %w[read write-read base].map { |token| { status: 200, body: { 'access_token' => token, 'expires_in' => 3600 } } }
@@ -242,7 +242,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(scoped_client.call_count).must_equal 3
   end
 
-  # bhv: authoauthtwoclientcred002
   it 'basic auth url encodes client id and secret' do
     # Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
     # client_id and client_secret MUST be application/x-www-form-
@@ -267,7 +266,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(decoded).must_equal 'id%2Bwith%2Fspecial:secret%26with%3Dstuff'
   end
 
-  # bhv: authbasic006
   it 'the string form of a client credentials authenticator masks the client secret' do
     # client-secret-leak-in-default-repr: the default Object#inspect dumps
     # every instance variable, leaking @client_secret. The overridden
@@ -286,7 +284,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(secret_auth.to_s).wont_include 'super_secret_value'
   end
 
-  # bhv: auth016
   def test_every_debug_or_repr_form_of_an_authenticator_masks_its_secrets_and_names_its_own_type
     auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com',
@@ -311,7 +308,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(manager.inspect).must_include 'OAuth2TokenManager scopes=[] access_token="***"'
   end
 
-  # bhv: authoauthtwoclientcred001
   it 'basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation' do
     basic_client = FakeClientCredentialsClient.new
     basic_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
@@ -329,7 +325,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(decoded).must_equal 'id~%2A%21%27%28%29:secret~%2A%21%27%28%29'
   end
 
-  # bhv: authoauthtwoclientcred006
   it 'the token request body keeps tilde literal and percent encodes reserved punctuation' do
     body_client = FakeClientCredentialsClient.new
     body_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
@@ -342,7 +337,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(body_client.last_body).must_include 'client_secret=secret~%2A%21%27%28%29'
   end
 
-  # bhv: authoauthtwoauthcode025
   it 'the redacted repr shows the non secret fields' do
     secret_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com', 'my_client_id', 'leaky_client_secret', 'https://auth.example.com/token', %w[read write]
@@ -355,7 +349,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     )
   end
 
-  # bhv: authoauthtwoclientcred005
   it 'invalidate access token drops the cached token so the next call fetches a new one' do
     client = ConfigurableClientCredentialsClient.new([
                                                        { status: 200, body: { 'access_token' => 'first_cc_token', 'expires_in' => 3600 } },
@@ -372,7 +365,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(client.call_count).must_equal 2
   end
 
-  # bhv: auth057
   it 'a rejected unreachable or malformed refresh falls back to the original grant' do
     fallback_client = ConfigurableClientCredentialsClient.new([
                                                                 { status: 200, body: { 'access_token' => 'tok_a', 'refresh_token' => 'ref_a', 'expires_in' => -1 } },
@@ -391,7 +383,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(fallback_client.call_count).must_equal 3
   end
 
-  # bhv: auth026
   it 'when refresh and the fallback grant both fail the caller gets the fallback grants error' do
     fallback_client = ConfigurableClientCredentialsClient.new([
                                                                 { status: 200, body: { 'access_token' => 'tok_a', 'refresh_token' => 'ref_a', 'expires_in' => -1 } },
@@ -410,7 +401,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(fallback_client.call_count).must_equal 3
   end
 
-  # bhv: auth013
   it 'cancelling a call stops the token request it started' do
     cancelled = Class.new(StandardError)
     blocking = BlockingClientCredentialsClient.new
@@ -427,7 +417,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(blocking.interrupted).must_equal true
   end
 
-  # bhv: authoauthtwoclientcred950
   it 'the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication' do
     auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/token', %w[read],
@@ -448,7 +437,47 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(client.last_headers['Authorization']).must_equal "Basic #{['my_client_id:my_client_secret'].pack('m0')}"
   end
 
-  # bhv: authintegration950
+  it 'a call cancelled while it waits for a token raises the cancellation error' do
+    asked = Queue.new
+    server = RawServer.serve do |self_server, socket, _hit, head|
+      if head.start_with?('POST /token ')
+        asked << true
+        self_server.await_release
+        RawHttp.reply(socket, 200, 'application/json', '{"access_token":"held","expires_in":3600}')
+      else
+        RawHttp.reply(socket, 200, 'application/json', '{}')
+      end
+    end
+    held = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
+      server.url(''), 'my_client_id', 'my_client_secret', server.url('/token'), []
+    )
+    client = Petstore::Client::DefaultApiClient.new
+    held.api_client = client
+    api = Petstore::Client::Api::BaseApi.new(client, Petstore::Client::Configuration.builder.base_url(server.url('')).build, held)
+
+    leading = Thread.new { api.request('GET', '/items') }
+    asked.pop
+    token = Petstore::Client::CancellationToken.new
+    waiting = Thread.new do
+      api.request('GET', '/items', nil, nil, nil, Petstore::Client::RequestOptions.new(cancellation_token: token))
+    rescue StandardError => e
+      e
+    end
+    sleep 0.01 until waiting.stop?
+    token.cancel
+    _(waiting.join(5)).wont_be_nil
+    _(server.released?).must_equal false
+    _(waiting.value).must_be_instance_of Petstore::Client::Errors::CancelledException
+    _(waiting.value.message).must_equal 'The call was cancelled'
+
+    server.release!
+    _(leading.value.status_code).must_equal 200
+    _(server.heads.count { |head| head.start_with?('POST /token ') }).must_equal 1
+    _(server.heads.last.downcase).must_include 'authorization: bearer held'
+  ensure
+    server&.close
+  end
+
   it 'an error from the token listener on renewal after a 401 reaches the caller unchanged' do
     replies = ConfigurableClientCredentialsClient.new([
                                                         { status: 200, body: { 'access_token' => 'tok1' } },
@@ -468,7 +497,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     _(replies.call_count).must_equal 3
   end
 
-  # bhv: merged034
   it 'a client credentials authenticator refuses a missing client id or secret' do
     missing = nil # : untyped
     _(-> { Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new('https://api.example.com', missing, 'csecret', 'https://auth.example.com/token', []) }).must_raise ArgumentError

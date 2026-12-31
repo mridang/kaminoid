@@ -60,3 +60,5 @@ public struct AddPetPhotosRequest: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.metadata), forKey: .metadata)
   }
 }
+
+extension AddPetPhotosRequest: JSONObjectModel {}

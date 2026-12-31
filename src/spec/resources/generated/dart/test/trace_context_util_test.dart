@@ -15,7 +15,6 @@ import 'package:petstore_client/petstore_client.dart';
 void main() {
   test(
     'a trace propagator the caller registers injects trace context and keeps existing headers',
-    tags: ['misc002'],
     () {
       final previous = TraceContextUtil.propagator;
       addTearDown(() => TraceContextUtil.propagator = previous);
@@ -36,14 +35,14 @@ void main() {
       TraceContextUtil.propagator = null;
     });
 
-    test('empty headers do not cause exception', tags: ['tracing003'], () {
+    test('empty headers do not cause exception', () {
       final headers = <String, String>{};
 
       // Should not throw with empty headers map
       TraceContextUtil.injectTraceContext(headers);
     });
 
-    test('does not inject traceparent without OTel', tags: ['tracing001'], () {
+    test('does not inject traceparent without OTel', () {
       final headers = <String, String>{};
 
       TraceContextUtil.injectTraceContext(headers);
@@ -51,7 +50,7 @@ void main() {
       expect(headers.containsKey('traceparent'), isFalse);
     });
 
-    test('does not inject tracestate without OTel', tags: ['tracing002'], () {
+    test('does not inject tracestate without OTel', () {
       final headers = <String, String>{};
 
       TraceContextUtil.injectTraceContext(headers);
@@ -59,19 +58,15 @@ void main() {
       expect(headers.containsKey('tracestate'), isFalse);
     });
 
-    test(
-      'adding trace context preserves the Authorization header',
-      tags: ['tracing010'],
-      () {
-        final headers = {'Authorization': 'Bearer token123'};
+    test('adding trace context preserves the Authorization header', () {
+      final headers = {'Authorization': 'Bearer token123'};
 
-        TraceContextUtil.injectTraceContext(headers);
+      TraceContextUtil.injectTraceContext(headers);
 
-        expect(headers['Authorization'], equals('Bearer token123'));
-      },
-    );
+      expect(headers['Authorization'], equals('Bearer token123'));
+    });
 
-    test('preserves X Request ID header', tags: ['tracing012'], () {
+    test('preserves X Request ID header', () {
       final headers = {'X-Request-ID': 'req-12345'};
 
       TraceContextUtil.injectTraceContext(headers);
@@ -79,25 +74,21 @@ void main() {
       expect(headers['X-Request-ID'], equals('req-12345'));
     });
 
-    test(
-      'adding trace context preserves all existing headers',
-      tags: ['tracing009'],
-      () {
-        final headers = {
-          'Authorization': 'Bearer token',
-          'Content-Type': 'application/json',
-          'X-Request-ID': 'abc-123',
-        };
+    test('adding trace context preserves all existing headers', () {
+      final headers = {
+        'Authorization': 'Bearer token',
+        'Content-Type': 'application/json',
+        'X-Request-ID': 'abc-123',
+      };
 
-        TraceContextUtil.injectTraceContext(headers);
+      TraceContextUtil.injectTraceContext(headers);
 
-        expect(headers['Authorization'], equals('Bearer token'));
-        expect(headers['Content-Type'], equals('application/json'));
-        expect(headers['X-Request-ID'], equals('abc-123'));
-      },
-    );
+      expect(headers['Authorization'], equals('Bearer token'));
+      expect(headers['Content-Type'], equals('application/json'));
+      expect(headers['X-Request-ID'], equals('abc-123'));
+    });
 
-    test('injects traceparent when a span is active', tags: ['tracing006'], () {
+    test('injects traceparent when a span is active', () {
       final exporter = _InMemorySpanExporter();
       final tracer = _sdkTracer(exporter);
       final headers = <String, String>{};
@@ -116,79 +107,67 @@ void main() {
       expect(exporter.spans.map((s) => s.name), equals(['request']));
     });
 
-    test(
-      'includes tracestate when present on the active span',
-      tags: ['tracing005'],
-      () {
-        final tracer = _sdkTracer(_InMemorySpanExporter());
-        final headers = <String, String>{};
+    test('includes tracestate when present on the active span', () {
+      final tracer = _sdkTracer(_InMemorySpanExporter());
+      final headers = <String, String>{};
 
-        final span = tracer.startSpan(
-          'request',
-          context: _remoteParent('vendor=value'),
-        );
-        _propagateFrom(otel.contextWithSpan(otel.Context.root, span));
-        TraceContextUtil.injectTraceContext(headers);
-        span.end();
+      final span = tracer.startSpan(
+        'request',
+        context: _remoteParent('vendor=value'),
+      );
+      _propagateFrom(otel.contextWithSpan(otel.Context.root, span));
+      TraceContextUtil.injectTraceContext(headers);
+      span.end();
 
-        expect(headers['tracestate'], equals('vendor=value'));
-      },
-    );
+      expect(headers['tracestate'], equals('vendor=value'));
+    });
 
-    test(
-      'omits tracestate when empty on the active span',
-      tags: ['tracing008'],
-      () {
-        final tracer = _sdkTracer(_InMemorySpanExporter());
-        final headers = <String, String>{};
+    test('omits tracestate when empty on the active span', () {
+      final tracer = _sdkTracer(_InMemorySpanExporter());
+      final headers = <String, String>{};
 
-        final span = tracer.startSpan('request');
-        _propagateFrom(otel.contextWithSpan(otel.Context.root, span));
-        TraceContextUtil.injectTraceContext(headers);
-        span.end();
+      final span = tracer.startSpan('request');
+      _propagateFrom(otel.contextWithSpan(otel.Context.root, span));
+      TraceContextUtil.injectTraceContext(headers);
+      span.end();
 
-        expect(headers['traceparent'], isNotNull);
-        expect(headers.containsKey('tracestate'), isFalse);
-      },
-    );
+      expect(headers['traceparent'], isNotNull);
+      expect(headers.containsKey('tracestate'), isFalse);
+    });
 
-    test(
-      'formats trace flags correctly on the active span',
-      tags: ['tracing004'],
-      () {
-        final sampled = _sdkTracer(_InMemorySpanExporter());
-        final unsampled = _sdkTracer(
-          _InMemorySpanExporter(),
-          sampler: const otel_sdk.AlwaysOffSampler(),
-        );
-        final sampledHeaders = <String, String>{};
-        final unsampledHeaders = <String, String>{};
+    test('formats trace flags correctly on the active span', () {
+      final sampled = _sdkTracer(_InMemorySpanExporter());
+      final unsampled = _sdkTracer(
+        _InMemorySpanExporter(),
+        sampler: const otel_sdk.AlwaysOffSampler(),
+      );
+      final sampledHeaders = <String, String>{};
+      final unsampledHeaders = <String, String>{};
 
-        final sampledSpan = sampled.startSpan('sampled');
-        _propagateFrom(otel.contextWithSpan(otel.Context.root, sampledSpan));
-        TraceContextUtil.injectTraceContext(sampledHeaders);
-        sampledSpan.end();
+      final sampledSpan = sampled.startSpan('sampled');
+      _propagateFrom(otel.contextWithSpan(otel.Context.root, sampledSpan));
+      TraceContextUtil.injectTraceContext(sampledHeaders);
+      sampledSpan.end();
 
-        final unsampledSpan = unsampled.startSpan('unsampled');
-        _propagateFrom(otel.contextWithSpan(otel.Context.root, unsampledSpan));
-        TraceContextUtil.injectTraceContext(unsampledHeaders);
-        unsampledSpan.end();
+      final unsampledSpan = unsampled.startSpan('unsampled');
+      _propagateFrom(otel.contextWithSpan(otel.Context.root, unsampledSpan));
+      TraceContextUtil.injectTraceContext(unsampledHeaders);
+      unsampledSpan.end();
 
-        final sampledFlags = sampledHeaders['traceparent']!.split('-')[3];
-        final unsampledFlags = unsampledHeaders['traceparent']!.split('-')[3];
-        /* Two lowercase hex digits; the low bit is the sampled flag. */
-        expect(sampledFlags, matches(r'^[0-9a-f]{2}$'));
-        expect(unsampledFlags, matches(r'^[0-9a-f]{2}$'));
-        expect(
-          int.parse(sampledFlags, radix: 16) & otel.TraceFlags.sampled,
-          equals(otel.TraceFlags.sampled),
-        );
-        expect(
-          int.parse(unsampledFlags, radix: 16) & otel.TraceFlags.sampled,
-          equals(0),
-        );
-      },
-    );
+      final sampledFlags = sampledHeaders['traceparent']!.split('-')[3];
+      final unsampledFlags = unsampledHeaders['traceparent']!.split('-')[3];
+      /* Two lowercase hex digits; the low bit is the sampled flag. */
+      expect(sampledFlags, matches(r'^[0-9a-f]{2}$'));
+      expect(unsampledFlags, matches(r'^[0-9a-f]{2}$'));
+      expect(
+        int.parse(sampledFlags, radix: 16) & otel.TraceFlags.sampled,
+        equals(otel.TraceFlags.sampled),
+      );
+      expect(
+        int.parse(unsampledFlags, radix: 16) & otel.TraceFlags.sampled,
+        equals(0),
+      );
+    });
   });
 }
 

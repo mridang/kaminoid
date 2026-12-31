@@ -22,7 +22,6 @@ describe Petstore::Client::DefaultApiClient, 'unusable response factory' do
 end
 
 describe Petstore::Client::Errors::ApiException do
-  # bhv: errors004
   it 'exposes status code message body headers error body' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 404,
@@ -38,7 +37,6 @@ describe Petstore::Client::Errors::ApiException do
     assert_nil(err.error_body)
   end
 
-  # bhv: errors090
   it 'an error with no response data keeps its body and headers as null rather than empty values' do
     # apierror-responsebody-headers-nullable-split: nil is distinct from an
     # empty header map / empty body so a pre-response transport failure can
@@ -54,7 +52,6 @@ describe Petstore::Client::Errors::ApiException do
     assert_nil(err.response_body)
   end
 
-  # bhv: errors021
   it 'an error with no headers and no body marks a transport failure with no response' do
     # apierror-responsebody-headers-nullable-split: nil is distinct from an
     # empty header map / empty body so a pre-response transport failure can
@@ -70,7 +67,6 @@ describe Petstore::Client::Errors::ApiException do
     assert_nil(err.response_body)
   end
 
-  # bhv: errors019
   it 'an API error carries its status in its string form' do
     err = Petstore::Client::Errors::ApiException.new(status_code: 500, message: 'boom')
 
@@ -78,7 +74,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).wont_be_empty
   end
 
-  # bhv: errors022
   it 'omits empty headers and an empty body' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 404, message: 'missing', response_headers: {}, response_body: ''
@@ -87,7 +82,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal("missing\nHTTP status code: 404")
   end
 
-  # bhv: errors088
   it 'the rendered message omits the status header and body sections that are absent or empty' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 0, message: 'connection reset', response_headers: nil, response_body: nil
@@ -96,7 +90,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal('connection reset')
   end
 
-  # bhv: errors074
   it 'an error with no HTTP response renders its text as the message alone' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 0, message: 'connection reset', response_headers: nil, response_body: nil
@@ -105,7 +98,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal('connection reset')
   end
 
-  # bhv: errors024
   it 'renders the message status headers and body' do
     headers = { 'x-id' => '1' }
     err = Petstore::Client::Errors::ApiException.new(
@@ -115,7 +107,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal("boom\nHTTP status code: 500\nResponse headers: {\"x-id\":\"1\"}\nResponse body: oops")
   end
 
-  # bhv: misc016
   it 'a rendered error body shows a fixed number of characters and states how many were omitted' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 502, message: 'bad gateway', response_headers: nil, response_body: 'a' * 3000
@@ -125,7 +116,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.response_body.bytesize).must_equal 3000
   end
 
-  # bhv: errors065
   it 'the error text cuts a long response body at 1 KiB and counts the bytes left out' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 502, message: 'bad gateway', response_headers: nil, response_body: 'a' * 3000
@@ -135,7 +125,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.response_body.bytesize).must_equal 3000
   end
 
-  # bhv: errors085
   it 'a control character in an error body appears escaped in the rendered message' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 500, message: 'boom', response_headers: nil, response_body: "a\r\nb\tc\u0001"
@@ -144,7 +133,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal("boom\nHTTP status code: 500\nResponse body: a\\r\\nb\\tc\\x01")
   end
 
-  # bhv: errors001
   it 'escapes control characters in the rendered body' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 500, message: 'boom', response_headers: nil, response_body: "a\r\nb\tc\u0001"
@@ -153,7 +141,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal("boom\nHTTP status code: 500\nResponse body: a\\r\\nb\\tc\\x01")
   end
 
-  # bhv: errors023
   it 'rendered form masks credential headers' do
     headers = { 'set-cookie' => 'sid=abc', 'x-api-key' => 'k', 'x-id' => '1' }
     err = Petstore::Client::Errors::ApiException.new(
@@ -164,7 +151,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.response_headers.get('set-cookie')).must_equal 'sid=abc'
   end
 
-  # bhv: errors087
   it 'every set cookie line is masked in the rendered message and both lines are kept' do
     headers = Petstore::Client::ResponseHeaders.new('set-cookie' => ['a=1; Path=/', 'b=2; Path=/'])
     err = Petstore::Client::Errors::ApiException.new(status_code: 500, message: 'boom', response_headers: headers)
@@ -172,7 +158,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal("boom\nHTTP status code: 500\nResponse headers: {\"set-cookie\":[\"***\",\"***\"]}")
   end
 
-  # bhv: errors087
   it 'authorization cookie and challenge headers are masked in the rendered message' do
     headers = { 'WWW-Authenticate' => 'Bearer realm="x"', 'Proxy-Authenticate' => 'Basic', 'x-id' => '1' }
     err = Petstore::Client::Errors::ApiException.new(
@@ -183,14 +168,12 @@ describe Petstore::Client::Errors::ApiException do
     _(err.response_headers.get('WWW-Authenticate')).must_equal 'Bearer realm="x"'
   end
 
-  # bhv: errors064
   it 'an empty error message renders the default text like a missing one' do
     _(Petstore::Client::Errors::ApiException.new('').message).must_equal('Error message: the server returns an error')
     _(Petstore::Client::Errors::ApiException.new(message: '').message).must_equal('Error message: the server returns an error')
     _(Petstore::Client::Errors::ApiException.new.message).must_equal('Error message: the server returns an error')
   end
 
-  # bhv: errors012
   it 'an error built from a response with no request keeps the plain message' do
     err = Petstore::Client::Errors::ApiException.from_response(404, { 'x-id' => '1' }, nil)
 
@@ -199,7 +182,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.to_s).must_equal(err.message)
   end
 
-  # bhv: errors089
   it 'an error with no message whether null or empty renders a default message text' do
     _(Petstore::Client::Errors::ApiException.new(status_code: 500).detail_message).must_equal('Error message: the server returns an error')
     _(Petstore::Client::Errors::ApiException.new('').detail_message).must_equal('Error message: the server returns an error')
@@ -207,7 +189,6 @@ describe Petstore::Client::Errors::ApiException do
 
   # Unified exception hierarchy: every SDK-thrown error must reach the
   # branded root (::Petstore::Client::Errors::OpenAPIException) so a single rescue catches them all.
-  # bhv: errors094
   it 'every SDK error including serialization network and OAuth errors is the root error' do
     [
       Petstore::Client::Errors::ApiException.new(status_code: 0, message: 'no response'),
@@ -225,7 +206,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err).wont_be_kind_of Petstore::Client::Errors::ApiException
   end
 
-  # bhv: errors095
   it 'a typed error for a 4xx or 5xx status is found by its status class family check' do
     err = Petstore::Client::Errors::BadRequestException.new(message: 'bad input')
 
@@ -249,7 +229,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: errors080
   it 'a typed HTTP error is caught by a handler for the SDK root error and keeps its status code' do
     err = Petstore::Client::Errors::BadRequestException.new(message: 'bad input')
 
@@ -259,7 +238,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.status_code).must_equal(400)
   end
 
-  # bhv: misc280
   it 'when a rendered message truncates a response body it states how many bytes were left out' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 500, message: 'boom', response_headers: nil, response_body: 'c' * 1100
@@ -276,21 +254,18 @@ describe Petstore::Client::Errors::ApiException do
     _(err.response_headers).must_be_empty
   end
 
-  # bhv: misc281
   it 'headers from a received response are copied onto the error raised for that response' do
     err = Petstore::Client::Errors::ApiException.from_response(404, { 'x-request-id' => 'req-7' }, 'no such thing')
 
     _(err.response_headers.get('x-request-id')).must_equal('req-7')
   end
 
-  # bhv: misc283
   it 'the packages root module re exports every error type in the error tree' do
     %i[ApiException NetworkException NetworkTimeoutException SerializationException BadRequestException NotFoundException InternalServerErrorException].each do |name|
       _(Petstore::Client::Errors.const_get(name)).must_be_kind_of Class
     end
   end
 
-  # bhv: misc024
   it 'a transport failure keeps the underlying transport error reachable as its cause' do
     err = Petstore::Client::Errors::NetworkTimeoutException.new(message: 'timed out')
 
@@ -301,7 +276,6 @@ describe Petstore::Client::Errors::ApiException do
     _(Petstore::Client::Errors::NetworkException.new(message: 'refused').status_code).must_equal(0)
   end
 
-  # bhv: errors046
   it 'an OAuth2 server exception message takes one of three forms by which fields the response carries' do
     raw = Petstore::Client::Errors::OAuth2ServerException.new(502, nil, nil, nil, '<html>bad gateway</html>')
     code = Petstore::Client::Errors::OAuth2ServerException.new(400, 'invalid_grant', nil, nil, '{}')
@@ -312,7 +286,6 @@ describe Petstore::Client::Errors::ApiException do
     _(described.message).must_equal('refresh token expired')
   end
 
-  # bhv: errors047
   it 'a typed internal server error is an API error a server error and the branded root' do
     err = Petstore::Client::Errors::ApiException.from_response(500, {}, '{}')
 
@@ -321,7 +294,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err).must_be_kind_of(::Petstore::Client::Errors::OpenAPIException)
   end
 
-  # bhv: errors050
   it 'response headers render in the error text as compact sorted JSON' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 502, message: 'bad', response_headers: { 'b' => 'x/y', 'a' => '1' }
@@ -330,7 +302,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal("bad\nHTTP status code: 502\nResponse headers: {\"a\":\"1\",\"b\":\"x/y\"}")
   end
 
-  # bhv: errors052
   it 'a typed client error is caught by a base API error handler and chains to the root' do
     error = Petstore::Client::Errors::BadRequestException.new(message: 'bad request')
     caught = _(-> { raise error }).must_raise(Petstore::Client::Errors::ApiException)
@@ -350,7 +321,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: misc023
   it 'a 5xx status with no specific class is a generic server error and any other status is a generic error' do
     pinned = {
       Petstore::Client::Errors::BadRequestException => 400,
@@ -366,7 +336,6 @@ describe Petstore::Client::Errors::ApiException do
     pinned.each { |klass, status| _(klass.new(message: 'x').status_code).must_equal(status, klass.name) }
   end
 
-  # bhv: errors053
   it 'each named error pins its own HTTP status code' do
     pinned = {
       Petstore::Client::Errors::BadRequestException => 400,
@@ -382,7 +351,6 @@ describe Petstore::Client::Errors::ApiException do
     pinned.each { |klass, status| _(klass.new(message: 'x').status_code).must_equal(status, klass.name) }
   end
 
-  # bhv: errors055
   it 'status error constructors default the response context to null' do
     err = Petstore::Client::Errors::BadRequestException.new
 
@@ -392,7 +360,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.error_body).must_be_nil
   end
 
-  # bhv: errors045
   it 'the OAuth2 errors are rooted at the branded base not at api error' do
     token_err = Petstore::Client::Errors::OAuth2TokenException.new('missing access_token')
     server_err = Petstore::Client::Errors::OAuth2ServerException.new(400, 'invalid_grant', nil, nil, '{}')
@@ -405,7 +372,6 @@ describe Petstore::Client::Errors::ApiException do
 
   # Requiring the gem loads the whole error tree, every class in Errors,
   # whatever security schemes the spec declares.
-  # bhv: errors002
   it 'every status exception carries the request context' do
     %w[
       OpenAPIException ApiException ClientException ServerException BadRequestException UnauthorizedException
@@ -421,7 +387,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: errors006
   it 'from response maps every status to its exception' do
     {
       400 => Petstore::Client::Errors::BadRequestException,
@@ -494,7 +459,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: misc025
   it 'a typed operation call fails when the server answers with a client error status' do
     err = Petstore::Client::Errors::ApiException.from_response(401, { 'x-request-id' => 'abc' }, '{"code":7}')
 
@@ -502,7 +466,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.status_code).must_equal(401)
   end
 
-  # bhv: errors096
   it 'a status outside a class range is not classified into that class' do
     # The 5xx arm is bounded at < 600: a status outside 400-599 yields the
     # base ApiException, never ServerException.
@@ -513,7 +476,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.status_code).must_equal(600)
   end
 
-  # bhv: errors056
   it 'a status at or above 600 yields the base error and not a server error' do
     # The 5xx arm is bounded at < 600: a status outside 400-599 yields the
     # base ApiException, never ServerException.
@@ -524,7 +486,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.status_code).must_equal(600)
   end
 
-  # bhv: errors009
   it 'a deeply nested error body is refused' do
     # The error body is attacker-controlled, so parsing is depth-capped: an
     # over-deep payload leaves error_body nil instead of exhausting the stack.
@@ -537,14 +498,12 @@ describe Petstore::Client::Errors::ApiException do
     _(err.error_body).must_be_nil
   end
 
-  # bhv: errors008
   it 'an error body that starts with a BOM is parsed' do
     err = Petstore::Client::Errors::ApiException.from_response(400, {}, "\uFEFF{\"code\":7}")
 
     _(err.error_body).must_equal({ 'code' => 7 })
   end
 
-  # bhv: errors005
   it 'from response leaves the error body null when the body is not json' do
     err = Petstore::Client::Errors::ApiException.from_response(500, {}, '<html>oops</html>')
 
@@ -554,7 +513,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.error_body).must_be_nil
   end
 
-  # bhv: errors013
   it 'get typed error body deserializes the body into the given class' do
     # Built through from_response, the way a real response reaches a caller:
     # the typed body must come out of the raw body, not out of whatever the
@@ -567,14 +525,12 @@ describe Petstore::Client::Errors::ApiException do
     _(body.name).must_equal('Dogs')
   end
 
-  # bhv: errors015
   it 'get typed error body returns null when there is no response body' do
     err = Petstore::Client::Errors::ApiException.from_response(0, nil, nil)
 
     assert_nil(err.typed_error_body('Category'))
   end
 
-  # bhv: errors015
   it 'a problem json error body deserializes into the requested type' do
     err = Petstore::Client::Errors::ApiException.from_response(422, { 'Content-Type' => 'application/problem+json' }, '{"id":1,"name":"Cat"}')
 
@@ -583,14 +539,12 @@ describe Petstore::Client::Errors::ApiException do
     _(body.name).must_equal('Cat')
   end
 
-  # bhv: errors016
   it 'the typed error body is null for an empty response body' do
     err = Petstore::Client::Errors::ApiException.from_response(500, {}, '')
 
     assert_nil(err.typed_error_body('Category'))
   end
 
-  # bhv: errors014
   it 'get typed error body ignores extraneous fields not on the model' do
     err = Petstore::Client::Errors::ApiException.from_response(422, {}, '{"id":1,"name":"Cat","extra":"drop-me"}')
 
@@ -600,14 +554,12 @@ describe Petstore::Client::Errors::ApiException do
     _(body.name).must_equal('Cat')
   end
 
-  # bhv: authoauthtwotokenmgr047
   it 'an OAuth2 server error without an error code takes its message from the raw body' do
     err = Petstore::Client::Errors::OAuth2ServerException.new(502, nil, nil, nil, 'Bad Gateway')
 
     _(err.message).must_equal('Bad Gateway')
   end
 
-  # bhv: errors044
   it 'every error lives in the errors package and the package root exports it' do
     klasses = Petstore::Client::Errors.constants.map { |name| Petstore::Client::Errors.const_get(name) }
                                     .grep(Class)
@@ -615,7 +567,6 @@ describe Petstore::Client::Errors::ApiException do
     klasses.each { |klass| _(klass.name.start_with?('Petstore::Client::Errors::')).must_equal true }
   end
 
-  # bhv: errors010
   it 'an error built from a response keeps a scalar JSON body as its error body' do
     err = Petstore::Client::Errors::ApiException.from_response(500, {}, '"upstream unavailable"')
 
@@ -635,7 +586,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: errors003
   it 'every status specific error accepts an optional cause' do
     inner = StandardError.new('transport')
     [
@@ -647,7 +597,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: misc019
   it 'a request target shown in an error is reduced to its path without query or fragment' do
     err = Petstore::Client::Errors::ApiException.from_response(404, {}, nil,
                                                                request_method: 'get', request_path: '/items/1?token=abc')
@@ -656,7 +605,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.request_path).must_equal '/items/1'
   end
 
-  # bhv: errors007
   it 'from response records the request method and path without the query string' do
     err = Petstore::Client::Errors::ApiException.from_response(404, {}, nil,
                                                                request_method: 'get', request_path: '/items/1?token=abc')
@@ -665,7 +613,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.request_path).must_equal '/items/1'
   end
 
-  # bhv: misc021
   it 'the request path an error reports keeps the base URL path prefix and drops the query' do
     err = Petstore::Client::Errors::ApiException.from_response(404, {}, nil,
                                                                request_method: 'delete', request_path: '/items/1')
@@ -675,7 +622,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal "API returned status code 404\nHTTP status code: 404\nRequest: DELETE /items/1"
   end
 
-  # bhv: errors011
   it 'an error built from a response names the request in its message and fields' do
     err = Petstore::Client::Errors::ApiException.from_response(404, {}, nil,
                                                                request_method: 'delete', request_path: '/items/1')
@@ -685,7 +631,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal "API returned status code 404\nHTTP status code: 404\nRequest: DELETE /items/1"
   end
 
-  # bhv: misc020
   it 'the rendered error text shows the request line only when the method and path are known' do
     err = Petstore::Client::Errors::ApiException.from_response(500, {}, nil,
                                                                request_method: 'get', request_path: '/items?api_key=secret')
@@ -694,7 +639,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).wont_include 'secret'
   end
 
-  # bhv: errors026
   it 'the request method and path appear on their own line and never carry the query string' do
     err = Petstore::Client::Errors::ApiException.from_response(404, {}, nil,
                                                                request_method: 'get', request_path: '/items?api_key=secret')
@@ -702,14 +646,12 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_equal "API returned status code 404\nHTTP status code: 404\nRequest: GET /items"
   end
 
-  # bhv: errors015
   it 'the typed error body accessor returns null without a response body' do
     err = Petstore::Client::Errors::ApiException.from_response(500, {}, nil)
 
     assert_nil(err.typed_error_body('Category'))
   end
 
-  # bhv: misc015
   it 'a typed error body that is valid JSON but not an object is refused with a serialization error' do
     err = Petstore::Client::Errors::ApiException.from_response(400, {}, '<html>oops</html>')
 
@@ -717,7 +659,6 @@ describe Petstore::Client::Errors::ApiException do
     _(raised).must_be_instance_of(Petstore::Client::Errors::SerializationException)
   end
 
-  # bhv: errors017
   it 'the typed error body of a malformed JSON body raises a serialization error' do
     err = Petstore::Client::Errors::ApiException.from_response(400, {}, '<html>oops</html>')
 
@@ -725,7 +666,6 @@ describe Petstore::Client::Errors::ApiException do
     _(raised).must_be_instance_of(Petstore::Client::Errors::SerializationException)
   end
 
-  # bhv: merged209
   it 'a typed error body with a field of the wrong type raises a serialization error' do
     err = Petstore::Client::Errors::ApiException.from_response(400, {}, '{"id":"not-a-number","name":"Dogs"}')
 
@@ -733,7 +673,6 @@ describe Petstore::Client::Errors::ApiException do
     _(raised).must_be_instance_of(Petstore::Client::Errors::SerializationException)
   end
 
-  # bhv: errors093
   it 'an error built from a response exposes the decoded error body alongside the raw body' do
     with_bom = Petstore::Client::Errors::ApiException.from_response(400, {}, '﻿{"id":42,"name":"Dogs"}')
     without_bom = Petstore::Client::Errors::ApiException.from_response(400, {}, '{"id":42,"name":"Dogs"}')
@@ -741,7 +680,6 @@ describe Petstore::Client::Errors::ApiException do
     _(with_bom.typed_error_body('Category').to_h).must_equal(without_bom.typed_error_body('Category').to_h)
   end
 
-  # bhv: errors072
   it 'a typed view of an error body with a byte order mark decodes the same as without it' do
     with_bom = Petstore::Client::Errors::ApiException.from_response(400, {}, '﻿{"id":42,"name":"Dogs"}')
     without_bom = Petstore::Client::Errors::ApiException.from_response(400, {}, '{"id":42,"name":"Dogs"}')
@@ -749,7 +687,6 @@ describe Petstore::Client::Errors::ApiException do
     _(with_bom.typed_error_body('Category').to_h).must_equal(without_bom.typed_error_body('Category').to_h)
   end
 
-  # bhv: errors073
   it 'an error body within the shared depth limit is parsed and kept as structured data' do
     depth = 150
     err = Petstore::Client::Errors::ApiException.from_response(400, {}, ('[' * depth) + (']' * depth))
@@ -763,7 +700,6 @@ describe Petstore::Client::Errors::ApiException do
     _(nesting).must_equal depth
   end
 
-  # bhv: errors075
   it 'a rendered error body cut at its size limit never splits a multi byte character' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 500, message: 'boom', response_headers: nil, response_body: "a#{'é' * 600}"
@@ -781,7 +717,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.message).must_include 'a�b�'
   end
 
-  # bhv: misc026
   it 'configuration mistakes and wrong call order produce errors that are not API errors' do
     inner = nil
     wrapped = begin
@@ -800,7 +735,6 @@ describe Petstore::Client::Errors::ApiException do
     _(wrapped.cause).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
   end
 
-  # bhv: errors076
   it 'an error the SDK did not raise is not classified as one of its own even when wrapped' do
     inner = nil
     wrapped = begin
@@ -819,7 +753,6 @@ describe Petstore::Client::Errors::ApiException do
     _(wrapped.cause).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
   end
 
-  # bhv: errors201
   it 'an error is retryable exactly for the statuses the client retries' do
     [408, 409, 429, 500, 502, 503, 504, 599].each do |status|
       assert_predicate Petstore::Client::Errors::ApiException.from_response(status, {}, nil), :retryable?, "status #{status}"
@@ -829,7 +762,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: errors202
   it 'an error exposes the x request id response header as its request id' do
     errors = Petstore::Client::Errors
 
@@ -839,7 +771,6 @@ describe Petstore::Client::Errors::ApiException do
     assert_nil(errors::ApiException.new('no response').request_id)
   end
 
-  # bhv: errors203
   it 'the error factory of an operation is chosen by exact status then range then default' do
     errors = Petstore::Client::Errors
     tagged = ->(tag) { TaggedErrorFactory.new(tag) }
@@ -853,7 +784,6 @@ describe Petstore::Client::Errors::ApiException do
     _(from.call(404, nil)).must_be_instance_of errors::NotFoundException
   end
 
-  # bhv: errors209
   it 'the message of an API error is the words of the server read in one fixed order' do
     [
       ['{"message":"first","error_description":"second","error":"third","detail":"fourth","title":"fifth"}', 'first'],
@@ -871,7 +801,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: errors210
   it 'a short line of plain text is the message of its error and markup is not' do
     [
       ["gone\n", 'gone'],
@@ -887,7 +816,6 @@ describe Petstore::Client::Errors::ApiException do
     _(long_text.detail_message).must_equal 'API returned status code 400'
   end
 
-  # bhv: errors211
   it 'a message taken from a response is one line and is cut at a fixed size' do
     message_of = lambda do |words|
       Petstore::Client::Errors::ApiException.from_response(400, {}, "{\"message\":\"#{words}\"}").detail_message
@@ -899,7 +827,6 @@ describe Petstore::Client::Errors::ApiException do
     _(message_of.call("#{'a' * 511}\u00e9")).must_equal "#{'a' * 511}..."
   end
 
-  # bhv: errors213
   it 'an error with no words from the server takes the description of its response' do
     schemas = { '404' => [Petstore::Client::Errors::ApiException, 'The thing does not exist'] }
 
@@ -912,7 +839,6 @@ describe Petstore::Client::Errors::ApiException do
     _(sent.detail_message).must_equal 'server words'
   end
 
-  # bhv: errors212
   it 'the member a declared error schema marks as its message is read first' do
     ['"other"', '7'].each do |title|
       body = "{\"title\":#{title},\"reason\":\"marked words\"}"
@@ -921,7 +847,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: errors204
   it 'a body that does not match its declared error schema keeps the raw body and a cause' do
     err = Petstore::Client::Errors::UnexpectedFailureException.from_error_response(400, {}, '[1, 2')
     status = Petstore::Client::Errors::ApiException.from_response(400, {}, '[1, 2')
@@ -932,7 +857,6 @@ describe Petstore::Client::Errors::ApiException do
     _(err.cause).must_be_kind_of Petstore::Client::Errors::SerializationException
   end
 
-  # bhv: merged009
   it 'a boolean error body is kept and a null one is absent.' do
     kept = Petstore::Client::Errors::ApiException.new(
       status_code: 422, message: 'invalid', response_headers: {}, response_body: 'false', error_body: false
@@ -944,7 +868,6 @@ describe Petstore::Client::Errors::ApiException do
     assert_nil(absent.error_body)
   end
 
-  # bhv: merged060
   it 'a directly built api error keeps its own type name.' do
     err = Petstore::Client::Errors::ApiException.new(
       status_code: 500, message: 'boom', response_headers: {}, response_body: nil, error_body: nil
@@ -953,14 +876,12 @@ describe Petstore::Client::Errors::ApiException do
     _(err.class.name).must_equal('Petstore::Client::Errors::ApiException')
   end
 
-  # bhv: merged126
   it 'a network error reports status zero' do
     err = Petstore::Client::Errors::NetworkException.new(message: 'connection refused')
     _(err.status_code).must_equal 0
     _(err).must_be_kind_of Petstore::Client::Errors::ApiException
   end
 
-  # bhv: merged235
   it 'error fields cannot be changed after the error is built' do
     error = Petstore::Client::Errors::ApiException.status_error(404, {}, '{"code":1}')
 
@@ -969,7 +890,6 @@ describe Petstore::Client::Errors::ApiException do
     end
   end
 
-  # bhv: merged208
   it 'a typed error body that is not json is an error' do
     error = Petstore::Client::Errors::ApiException.status_error(404, {}, 'not json at all')
 
@@ -978,7 +898,6 @@ describe Petstore::Client::Errors::ApiException do
     _(error.response_body).must_equal 'not json at all'
   end
 
-  # bhv: merged053
   it 'a declared error schema exception holds no typed body until a body is decoded' do
     error = Petstore::Client::Errors::ApiException.status_error(404, {}, '{"code":1}')
 

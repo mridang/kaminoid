@@ -82,6 +82,8 @@ public struct Freeform: Codable, Sendable, Equatable, Hashable {
   }
 }
 
+extension Freeform: JSONObjectModel {}
+
 /// A coding key that can represent any string value.
 private struct DynamicCodingKey: CodingKey {
   var stringValue: String

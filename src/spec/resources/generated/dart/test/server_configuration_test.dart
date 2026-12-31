@@ -22,7 +22,6 @@ void main() {
 
     test(
       'when no override is supplied for a variable its default value is used in the URL',
-      tags: ['misc258'],
       () {
         const config = ServerConfiguration(
           urlTemplate: 'https://{env}.api.example.com',
@@ -40,7 +39,6 @@ void main() {
 
     test(
       'a value containing backslash sequences is inserted into the URL exactly as given',
-      tags: ['misc261'],
       () {
         const value = r'a\n\1\\b';
         const config = ServerConfiguration(
@@ -55,71 +53,59 @@ void main() {
       },
     );
 
-    test(
-      'a partial override keeps the other variables defaults',
-      tags: ['servers001'],
-      () {
-        // "env" is overridden, "version" is left to its default — the resolved
-        // URL must mix both.
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com/v{version}',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'prod',
-              enumValues: ['prod', 'staging'],
-            ),
-            'version': ServerVariable(defaultValue: '1'),
-          },
-        );
+    test('a partial override keeps the other variables defaults', () {
+      // "env" is overridden, "version" is left to its default — the resolved
+      // URL must mix both.
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{env}.api.example.com/v{version}',
+        variables: {
+          'env': ServerVariable(
+            defaultValue: 'prod',
+            enumValues: ['prod', 'staging'],
+          ),
+          'version': ServerVariable(defaultValue: '1'),
+        },
+      );
 
+      expect(
+        config.url({'env': 'staging'}),
+        equals('https://staging.api.example.com/v1'),
+      );
+    });
+
+    test('accepts an override value that is in the variable enum', () {
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{env}.api.example.com',
+        variables: {
+          'env': ServerVariable(
+            defaultValue: 'prod',
+            enumValues: ['prod', 'staging', 'dev'],
+          ),
+        },
+      );
+
+      for (final value in ['prod', 'staging', 'dev']) {
         expect(
-          config.url({'env': 'staging'}),
-          equals('https://staging.api.example.com/v1'),
+          config.url({'env': value}),
+          equals('https://$value.api.example.com'),
         );
-      },
-    );
+      }
+    });
 
-    test(
-      'accepts an override value that is in the variable enum',
-      tags: ['servers003'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'prod',
-              enumValues: ['prod', 'staging', 'dev'],
-            ),
-          },
-        );
+    test('substitutes variables with their default values', () {
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{host}:{port}/v{version}',
+        variables: {
+          'host': ServerVariable(defaultValue: 'api.example.com'),
+          'port': ServerVariable(defaultValue: '8443'),
+          'version': ServerVariable(defaultValue: '2'),
+        },
+      );
 
-        for (final value in ['prod', 'staging', 'dev']) {
-          expect(
-            config.url({'env': value}),
-            equals('https://$value.api.example.com'),
-          );
-        }
-      },
-    );
+      expect(config.url(), equals('https://api.example.com:8443/v2'));
+    });
 
-    test(
-      'substitutes variables with their default values',
-      tags: ['servers010'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{host}:{port}/v{version}',
-          variables: {
-            'host': ServerVariable(defaultValue: 'api.example.com'),
-            'port': ServerVariable(defaultValue: '8443'),
-            'version': ServerVariable(defaultValue: '2'),
-          },
-        );
-
-        expect(config.url(), equals('https://api.example.com:8443/v2'));
-      },
-    );
-
-    test('a null description is allowed', tags: ['servers015'], () {
+    test('a null description is allowed', () {
       const config = ServerConfiguration(
         urlTemplate: 'https://api.example.com',
       );
@@ -127,34 +113,30 @@ void main() {
       expect(config.description, isEmpty);
     });
 
-    test(
-      'rejects override value outside the variable enum',
-      tags: ['servers008'],
-      () {
-        // server-variable-enum-validation: an override that is not in the
-        // variable's enum is rejected at resolution time.
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'prod',
-              enumValues: ['prod', 'staging'],
-            ),
-          },
-        );
-
-        expect(
-          () => config.url({'env': 'dev'}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e,
-              'not an SDK exception',
-              isNot(isA<OpenAPIException>()),
-            ),
+    test('rejects override value outside the variable enum', () {
+      // server-variable-enum-validation: an override that is not in the
+      // variable's enum is rejected at resolution time.
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{env}.api.example.com',
+        variables: {
+          'env': ServerVariable(
+            defaultValue: 'prod',
+            enumValues: ['prod', 'staging'],
           ),
-        );
-      },
-    );
+        },
+      );
+
+      expect(
+        () => config.url({'env': 'dev'}),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e,
+            'not an SDK exception',
+            isNot(isA<OpenAPIException>()),
+          ),
+        ),
+      );
+    });
   });
 
   group('generated server list', () {
@@ -166,7 +148,6 @@ void main() {
   group('ServerConfiguration variable validation', () {
     test(
       'a server keeps the name it was built with and a server built without a name has none',
-      tags: ['servers501'],
       () {
         const named = ServerConfiguration(
           urlTemplate: 'https://api.example.com',
@@ -183,7 +164,6 @@ void main() {
 
     test(
       'looking up a server by a name that no server has fails listing the known names',
-      tags: ['servers502'],
       () {
         expect(
           () => serverByName('missing'),
@@ -198,99 +178,75 @@ void main() {
       },
     );
 
-    test(
-      'default value outside the enum is rejected',
-      tags: ['servers004'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com',
-          variables: {
-            'env': ServerVariable(
-              defaultValue: 'dev',
-              enumValues: ['prod', 'staging'],
-            ),
-          },
-        );
-
-        expect(
-          () => config.url(),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              startsWith("Invalid value 'dev' for server variable 'env'."),
-            ),
+    test('default value outside the enum is rejected', () {
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{env}.api.example.com',
+        variables: {
+          'env': ServerVariable(
+            defaultValue: 'dev',
+            enumValues: ['prod', 'staging'],
           ),
-        );
-      },
-    );
+        },
+      );
 
-    test(
-      'variable without an enum accepts any override',
-      tags: ['servers014'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{env}.api.example.com',
-          variables: {'env': ServerVariable(defaultValue: 'prod')},
-        );
+      expect(
+        () => config.url(),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            startsWith("Invalid value 'dev' for server variable 'env'."),
+          ),
+        ),
+      );
+    });
 
-        expect(
-          config.url({'env': 'anything'}),
-          equals('https://anything.api.example.com'),
-        );
-      },
-    );
+    test('variable without an enum accepts any override', () {
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{env}.api.example.com',
+        variables: {'env': ServerVariable(defaultValue: 'prod')},
+      );
 
-    test(
-      'template without variables is returned unchanged',
-      tags: ['servers011'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://api.example.com/v1',
-        );
+      expect(
+        config.url({'env': 'anything'}),
+        equals('https://anything.api.example.com'),
+      );
+    });
 
-        expect(config.url(), equals('https://api.example.com/v1'));
-      },
-    );
+    test('template without variables is returned unchanged', () {
+      const config = ServerConfiguration(
+        urlTemplate: 'https://api.example.com/v1',
+      );
 
-    test(
-      'a variable repeated in the template is replaced everywhere',
-      tags: ['servers002'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{region}.example.com/{region}',
-          variables: {'region': ServerVariable(defaultValue: 'eu')},
-        );
+      expect(config.url(), equals('https://api.example.com/v1'));
+    });
 
-        expect(config.url(), equals('https://eu.example.com/eu'));
-        expect(
-          config.url({'region': 'us'}),
-          equals('https://us.example.com/us'),
-        );
-      },
-    );
+    test('a variable repeated in the template is replaced everywhere', () {
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{region}.example.com/{region}',
+        variables: {'region': ServerVariable(defaultValue: 'eu')},
+      );
 
-    test(
-      'the third global server keeps its hostile text unchanged',
-      tags: ['servers013'],
-      () {
-        final server = allServers[2];
+      expect(config.url(), equals('https://eu.example.com/eu'));
+      expect(config.url({'region': 'us'}), equals('https://us.example.com/us'));
+    });
 
-        expect(server.urlTemplate, equals('https://{tenant}.example.com/api'));
-        expect(
-          server.description,
-          equals('Bob\'s "sandbox" & co: \$5 #{x} a*/b'),
-        );
-        final tenant = server.variables['tenant']!;
-        expect(tenant.defaultValue, equals('o\'neil'));
-        expect(tenant.description, equals('Tenant\'s "id"'));
-        expect(tenant.enumValues, equals(['o\'neil', 'a&b']));
-      },
-    );
+    test('the third global server keeps its hostile text unchanged', () {
+      final server = allServers[2];
+
+      expect(server.urlTemplate, equals('https://{tenant}.example.com/api'));
+      expect(
+        server.description,
+        equals('Bob\'s "sandbox" & co: \$5 #{x} a*/b'),
+      );
+      final tenant = server.variables['tenant']!;
+      expect(tenant.defaultValue, equals('o\'neil'));
+      expect(tenant.description, equals('Tenant\'s "id"'));
+      expect(tenant.enumValues, equals(['o\'neil', 'a&b']));
+    });
 
     test(
       'a server URL with special characters in its defaults and enum values resolves them raw',
-      tags: ['servers021'],
       () {
         final server = allServers[2];
 
@@ -304,7 +260,6 @@ void main() {
 
     test(
       'a server variable value containing replacement patterns is substituted literally',
-      tags: ['servers023'],
       () {
         const config = ServerConfiguration(
           urlTemplate: 'https://{host}/v1',
@@ -319,7 +274,6 @@ void main() {
 
     test(
       'does not expand a placeholder that a substituted value introduces',
-      tags: ['servers005'],
       () {
         const config = ServerConfiguration(
           urlTemplate: 'https://{env}.api.example.com/{version}',
@@ -333,22 +287,17 @@ void main() {
       },
     );
 
-    test(
-      'leaves an unknown placeholder in the template untouched',
-      tags: ['servers007'],
-      () {
-        const config = ServerConfiguration(
-          urlTemplate: 'https://{host}/{unknown}',
-          variables: {'host': ServerVariable(defaultValue: 'h')},
-        );
+    test('leaves an unknown placeholder in the template untouched', () {
+      const config = ServerConfiguration(
+        urlTemplate: 'https://{host}/{unknown}',
+        variables: {'host': ServerVariable(defaultValue: 'h')},
+      );
 
-        expect(config.url(), equals('https://h/{unknown}'));
-      },
-    );
+      expect(config.url(), equals('https://h/{unknown}'));
+    });
 
     test(
       'editing the variables map from a server configuration does not change the configuration',
-      tags: ['misc154'],
       () {
         const config = ServerConfiguration(
           urlTemplate: 'https://{env}.example.com',
@@ -372,7 +321,6 @@ void main() {
 
     test(
       'a server built with explicit variable values resolves those values into its URL',
-      tags: ['misc157'],
       () {
         const config = ServerConfiguration(
           urlTemplate: 'https://{env}.example.com/v{version}',
@@ -394,7 +342,6 @@ void main() {
 
     test(
       'a server built with a fixed URL reports exactly that URL unchanged',
-      tags: ['misc158'],
       () {
         const config = ServerConfiguration(
           urlTemplate: 'https://api.example.com/fixed',
@@ -407,7 +354,6 @@ void main() {
 
     test(
       'the list of all generated servers keeps the order in which they are declared',
-      tags: ['misc156'],
       () {
         expect(
           allServers.map((s) => s.urlTemplate).toList(),
@@ -422,7 +368,6 @@ void main() {
 
     test(
       'a templated server URL resolves from each variables default when no overrides are given',
-      tags: ['misc278'],
       () {
         final config = ServerConfiguration(
           urlTemplate: 'https://{env}.example.com/v{version}',
@@ -437,7 +382,6 @@ void main() {
     );
     test(
       'server URL template variables are replaced with the supplied values when the URL is built',
-      tags: ['misc297'],
       () {
         final config = ServerConfiguration(
           urlTemplate: 'https://{region}.api.example.com:{port}/v{version}',

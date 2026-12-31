@@ -32,7 +32,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
@@ -42,7 +41,6 @@ class ClientTest {
       new BearerAuthenticator("/api/v3", "test-token");
 
   @Test
-  @Tag("lifecycle012")
   @DisplayName("a client can be built with an authenticator alone")
   void clientCanBeBuiltWithAnAuthenticatorAlone() throws ApiException {
     Client client = new Client(authenticator);
@@ -52,7 +50,6 @@ class ClientTest {
 
   @Test
   @SuppressWarnings("NullAway")
-  @Tag("lifecycle026")
   @DisplayName("a client built with no credential at all is refused")
   void clientBuiltWithNoCredentialAtAllIsRefused() {
     NullPointerException error =
@@ -61,7 +58,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle008")
   @DisplayName("closed client rejects further requests")
   void closedClientRejectsFurtherRequests() {
     Client client = new Client(authenticator);
@@ -79,7 +75,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("streaming021")
   @DisplayName(
       "closing the client cancels open streams and the next read raises the closed client error")
   void closingTheClientCancelsOpenStreamsAndTheNextReadRaisesTheClosedClientError()
@@ -121,7 +116,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle007")
   @DisplayName("close on a client with a supplied transport leaves that transport usable")
   void closeOnAClientWithASuppliedTransportLeavesThatTransportUsable() {
     java.net.http.HttpClient supplied = java.net.http.HttpClient.newHttpClient();
@@ -134,7 +128,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle015")
   @DisplayName("takes one optional keyword credential per security scheme named after it")
   void takesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt() {
     java.util.List<String> setters =
@@ -177,7 +170,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle043")
   @DisplayName(
       "after close a new request fails with a closed client error and never reaches the network")
   void afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork() {
@@ -194,7 +186,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle009")
   @DisplayName("closing a client never closes a transport the caller supplied")
   void closingAClientNeverClosesATransportTheCallerSupplied() {
     java.net.http.HttpClient supplied = java.net.http.HttpClient.newHttpClient();
@@ -209,7 +200,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle036")
   @DisplayName("closing a client a second time raises no error and releases nothing further")
   void closingAClientASecondTimeRaisesNoErrorAndReleasesNothingFurther() {
     Client client = new Client(authenticator);
@@ -221,7 +211,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle039")
   @DisplayName("a client with no host or an empty token is refused at construction")
   void clientWithNoHostOrAnEmptyTokenIsRefusedAtConstruction() {
     assertThrows(IllegalArgumentException.class, () -> Client.withToken("/api/v3", ""));
@@ -229,7 +218,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle040")
   @DisplayName(
       "leaving the languages scoped disposal construct closes the client and its transport")
   void leavingTheLanguagesScopedDisposalConstructClosesTheClientAndItsTransport() {
@@ -244,7 +232,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle038")
   @DisplayName(
       "a caller transport with no close operation is valid and closing repeatedly succeeds")
   void callerTransportWithNoCloseOperationIsValidAndClosingRepeatedlySucceeds() {
@@ -263,7 +250,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle005")
   @DisplayName("a bearer authenticator refuses an empty token")
   void bearerAuthenticatorRefusesAnEmptyToken() {
     // bearer-no-empty-token-guard: an empty or whitespace-only token would
@@ -280,7 +266,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle002")
   @DisplayName("an API key in header mode rejects CRLF and non-ASCII characters")
   void anApiKeyInHeaderModeRejectsCrlfAndNonAsciiCharacters() {
     // RFC 7230 §3.2.6 — header field-value is HTAB / SP / VCHAR.
@@ -308,7 +293,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle003")
   @DisplayName("the API key authenticator in query mode accepts non-ASCII characters")
   void theApiKeyAuthenticatorInQueryModeAcceptsNonAsciiCharacters() {
     // The QUERY location is URL-encoded downstream, so it must accept a
@@ -320,7 +304,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("hooks023")
   @DisplayName("the call hook reaches every API group of the client")
   void theCallHookReachesEveryAPIGroupOfTheClient() throws ReflectiveOperationException {
     CallHook hook = (info, headers) -> null;
@@ -340,7 +323,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged134")
   @DisplayName("an injected transport is shared by every api group of a client")
   void anInjectedTransportIsSharedByEveryAPIGroupOfAClient() throws ReflectiveOperationException {
     java.lang.reflect.Field held =
@@ -360,7 +342,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged032")
   @DisplayName("a client built without a call hook has none on any API group")
   void clientBuiltWithoutACallHookHasNoneOnAnyAPIGroup() throws ReflectiveOperationException {
     java.lang.reflect.Field held =
@@ -379,7 +360,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged296")
   @DisplayName("the package manifest declares the metadata that the registry shows")
   void thePackageManifestDeclaresTheMetadataThatTheRegistryShows() throws Exception {
     // Publish metadata parity: the generated pom.xml must carry a
@@ -405,7 +385,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle001")
   @DisplayName("the client exposes every API group")
   void theClientExposesEveryApiGroup() throws ApiException {
     Client client = new Client(authenticator);
@@ -421,7 +400,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle010")
   @DisplayName("a client can be built with an authenticator and null transport options")
   void clientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions() {
     try (Client client = Client.withToken("/api/v3", "test-token", null)) {
@@ -430,7 +408,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("misc204")
   @DisplayName(
       "a client built without a required host or token fails at once with a missing credential"
           + " error")
@@ -439,7 +416,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle013")
   @DisplayName("fails when the client is built with no token and no variable")
   void failsWhenTheClientIsBuiltWithNoTokenAndNoVariable() {
     IllegalArgumentException ex =
@@ -448,7 +424,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle017")
   @DisplayName("a client built with a token provider asks it for the token")
   void clientBuiltWithATokenProviderAsksItForTheToken() throws Exception {
     java.util.Iterator<String> tokens = List.of("one", "two").iterator();
@@ -473,7 +448,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle030")
   @DisplayName("the base URL comes from the default authenticator then the first scheme credential")
   void theBaseURLComesFromTheDefaultAuthenticatorThenTheFirstSchemeCredential() throws Exception {
     java.util.concurrent.atomic.AtomicReference<String> seenPath =
@@ -497,7 +471,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("auth025")
   @DisplayName("a credential that sends HTTP requests uses the clients transport")
   void credentialThatSendsHttpRequestsUsesTheClientsTransport() throws Exception {
     // The credential has no transport of its own: the token request it sends must go
@@ -529,7 +502,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("mocking001")
   @DisplayName(
       "every API group has an interface listing its operations and the with http info variants")
   void everyAPIGroupHasAnInterfaceListingItsOperationsAndTheWithHttpInfoVariants() {
@@ -830,7 +802,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("mocking002")
   @DisplayName("the group interface lists exactly the public operations of the group class")
   void theGroupInterfaceListsExactlyThePublicOperationsOfTheGroupClass() {
     assertEquals(
@@ -870,7 +841,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("mocking007")
   @DisplayName(
       "the top level client interface exposes every group as its group interface plus close")
   void theTopLevelClientInterfaceExposesEveryGroupAsItsGroupInterfacePlusClose() throws Exception {
@@ -917,7 +887,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("mocking008")
   @DisplayName(
       "a fake client built from fake groups never opens a connection and closing it does not fail")
   void fakeClientBuiltFromFakeGroupsNeverOpensAConnectionAndClosingItDoesNotFail() {
@@ -1016,7 +985,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("hooks010")
   @DisplayName("a hook set on the configuration still fires when the caller supplied the transport")
   void hookSetOnTheConfigurationStillFiresWhenTheCallerSuppliedTheTransport() throws Exception {
     ChasmContainer.Mount server =
@@ -1053,7 +1021,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle042")
   @DisplayName("a client built with a caller supplied HTTP transport sends its requests through it")
   void clientBuiltWithACallerSuppliedHttpTransportSendsItsRequestsThroughIt() throws Exception {
     java.util.concurrent.atomic.AtomicInteger hits =
@@ -1081,7 +1048,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle044")
   @DisplayName("a request in flight when the client is closed retries included still completes")
   void requestInFlightWhenTheClientIsClosedRetriesIncludedStillCompletes() throws Exception {
     java.util.concurrent.CountDownLatch arrived = new java.util.concurrent.CountDownLatch(1);
@@ -1127,7 +1093,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("lifecycle045")
   @DisplayName(
       "closing the SDK client does not close an HTTP client or session the caller supplied")
   void closingTheSDKClientDoesNotCloseAnHTTPClientOrSessionTheCallerSupplied() throws Exception {
@@ -1156,7 +1121,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("misc073")
   @DisplayName(
       "the client provides a generated wrapper class for every security scheme the spec declares")
   void theClientProvidesAGeneratedWrapperClassForEverySecuritySchemeTheSpecDeclares() {
@@ -1226,7 +1190,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("servers013")
   @DisplayName("the third global server keeps its hostile text unchanged")
   void theThirdGlobalServerKeepsItsHostileTextUnchanged() {
     ServerConfiguration server = Servers.SERVER_2;
@@ -1240,7 +1203,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("servers020")
   @DisplayName("a per operation server variable value outside its enum is rejected")
   void perOperationServerVariableValueOutsideItsEnumIsRejected() {
     ServerConfiguration server = Servers.SERVER_2;
@@ -1254,7 +1216,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("servers021")
   @DisplayName(
       "a server URL with special characters in its defaults and enum values resolves them raw")
   void serverUrlWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw() {
@@ -1347,7 +1308,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options806")
   @DisplayName(
       "the request method sends the method, the path under the base URL and the headers it was"
           + " given, and returns the status, the headers, the raw body and the decoded JSON of the"
@@ -1380,7 +1340,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options807")
   @DisplayName(
       "the request method sends a body as JSON with the content type application/json, repeats the"
           + " key of a list query value, leaves out a null query value and sends no body for a null"
@@ -1412,7 +1371,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options808")
   @DisplayName(
       "the request method applies the authenticator, the default headers and the retries of the"
           + " client as a documented call does, and a header it is given wins over a default"
@@ -1452,7 +1410,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options809")
   @DisplayName(
       "the request method raises the typed error of the status for a non-2xx answer, the same type"
           + " a documented call raises")
@@ -1486,7 +1443,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options810")
   @DisplayName(
       "the request method refuses an unknown HTTP method and a path that neither starts with a"
           + " slash nor is an absolute URL before any request with the canonical message")
@@ -1513,7 +1469,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options972")
   @DisplayName("the request method sends the default query parameters and lets its own query win")
   void theRequestMethodSendsTheDefaultQueryParametersAndLetsItsOwnQueryWin() throws Exception {
     try (RequestServer server = new RequestServer()) {
@@ -1531,7 +1486,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options811")
   @DisplayName(
       "the request method reports the call to the call hook with the operation id request and the"
           + " path as the URL template")
@@ -1554,7 +1508,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged339")
   @DisplayName("the url template of a request keeps the query written in its path")
   void theUrlTemplateOfARequestKeepsTheQueryWrittenInItsPath() throws Exception {
     try (RequestServer server = new RequestServer()) {
@@ -1615,7 +1568,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options812")
   @DisplayName(
       "the request method ends a call that was cancelled before or during the request with the"
           + " cancellation error of the language, and a per-call timeout shorter than the answer"
@@ -1677,7 +1629,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options813")
   @DisplayName(
       "the request method sends an absolute URL as it is, and a path with a query keeps it and"
           + " appends the query it was given with an ampersand")
@@ -1699,7 +1650,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options950")
   @DisplayName(
       "the request method sends an absolute url on another origin without the client credential,"
           + " and never sends the credential to a url that hides its host behind user information")
@@ -1733,7 +1683,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("options951")
   @DisplayName(
       "the request method sends the credential of the client to an absolute URL on the origin of"
           + " the base URL and to the origins the call allows, and to no other")
@@ -1769,7 +1718,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged035")
   @DisplayName("a client that has not been closed still sends its requests")
   void clientThatHasNotBeenClosedStillSendsItsRequests() throws Exception {
     try (RequestServer server = new RequestServer()) {
@@ -1781,7 +1729,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged231")
   @DisplayName("client sub accessors use short group names")
   void clientSubAccessorsUseShortGroupNames() {
     java.util.Set<String> names = publicMethodNames(Client.class.getMethods());
@@ -1791,7 +1738,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged236")
   @DisplayName("every client factory passes the call hook on to the client it builds")
   void everyClientFactoryPassesTheCallHookOnToTheClientItBuilds() throws Exception {
     java.util.concurrent.atomic.AtomicInteger starts =
@@ -1814,7 +1760,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged239")
   @DisplayName("every named client factory passes the default query parameters on")
   void everyNamedClientFactoryPassesTheDefaultQueryParametersOn() throws Exception {
     try (RequestServer server = new RequestServer()) {
@@ -1833,7 +1778,6 @@ class ClientTest {
   }
 
   @Test
-  @Tag("merged276")
   @DisplayName("the first invalid call option is the one reported.")
   void theFirstInvalidCallOptionIsTheOneReported() {
     IllegalArgumentException thrown =

@@ -61,3 +61,5 @@ public struct NoticeAcknowledgement: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.hosts), forKey: .hosts)
   }
 }
+
+extension NoticeAcknowledgement: JSONObjectModel {}

@@ -158,3 +158,5 @@ extension Parcel: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension Parcel: JSONObjectModel {}

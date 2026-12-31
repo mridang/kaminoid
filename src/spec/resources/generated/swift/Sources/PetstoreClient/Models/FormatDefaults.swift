@@ -179,3 +179,5 @@ public struct FormatDefaults: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.createdAt), forKey: .createdAt)
   }
 }
+
+extension FormatDefaults: JSONObjectModel {}

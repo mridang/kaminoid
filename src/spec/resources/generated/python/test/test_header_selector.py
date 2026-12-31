@@ -26,43 +26,35 @@ class TestIsJsonMime:
     def header_selector(self) -> HeaderSelector:
         return HeaderSelector()
 
-    @pytest.mark.bhv("headers020")
     def test_returns_true_for_application_json_with_a_charset(
         self, header_selector: Any
     ) -> None:
         assert header_selector.is_json_mime("application/json; charset=UTF-8") is True
 
-    @pytest.mark.bhv("headers021")
     def test_returns_true_for_application_json_in_any_case(
         self, header_selector: Any
     ) -> None:
         assert header_selector.is_json_mime("APPLICATION/JSON") is True
 
-    @pytest.mark.bhv("headers022")
     def test_returns_true_for_vendor_json_types(self, header_selector: Any) -> None:
         assert header_selector.is_json_mime("application/vnd.api+json") is True
         assert header_selector.is_json_mime("application/vnd.company+json") is True
         assert header_selector.is_json_mime("application/hal+json") is True
 
-    @pytest.mark.bhv("headers016")
     def test_returns_false_for_text_html(self, header_selector: Any) -> None:
         assert header_selector.is_json_mime("text/html") is False
 
-    @pytest.mark.bhv("headers013")
     def test_returns_false_for_application_xml(self, header_selector: Any) -> None:
         assert header_selector.is_json_mime("application/xml") is False
 
-    @pytest.mark.bhv("headers015")
     def test_a_null_media_type_is_not_a_json_media_type(
         self, header_selector: Any
     ) -> None:
         assert header_selector.is_json_mime(None) is False
 
-    @pytest.mark.bhv("headers014")
     def test_returns_false_for_empty_string(self, header_selector: Any) -> None:
         assert header_selector.is_json_mime("") is False
 
-    @pytest.mark.bhv("headers012")
     def test_returns_false_for_application_octet_stream(
         self, header_selector: Any
     ) -> None:
@@ -97,36 +89,30 @@ class TestSelectAcceptHeader:
     def header_selector(self) -> HeaderSelector:
         return HeaderSelector()
 
-    @pytest.mark.bhv("headers005")
     def test_does_not_set_accept_header_for_null_accepts(
         self, header_selector: Any
     ) -> None:
         assert header_selector._select_accept_header(None) == ""
 
-    @pytest.mark.bhv("headers027")
     def test_returns_empty_string_for_empty_accept_array(
         self, header_selector: Any
     ) -> None:
         assert header_selector._select_accept_header([]) == ""
 
-    @pytest.mark.bhv("headers029")
     def test_the_accept_header_is_empty_when_every_entry_is_blank(
         self, header_selector: Any
     ) -> None:
         assert header_selector._select_accept_header(["", None]) == ""
 
-    @pytest.mark.bhv("headers017")
     def test_returns_single_accept_as_is(self, header_selector: Any) -> None:
         assert (
             header_selector._select_accept_header(["application/json"])
             == "application/json"
         )
 
-    @pytest.mark.bhv("headers018")
     def test_returns_single_non_json_accept_as_is(self, header_selector: Any) -> None:
         assert header_selector._select_accept_header(["text/html"]) == "text/html"
 
-    @pytest.mark.bhv("headers011")
     def test_joins_media_types_in_declaration_order_with_a_comma(
         self, header_selector: Any
     ) -> None:
@@ -135,7 +121,6 @@ class TestSelectAcceptHeader:
         )
         assert result == "image/jpeg, image/png, application/json"
 
-    @pytest.mark.bhv("headers003")
     def test_does_not_reorder_or_prioritize_json_types(
         self, header_selector: Any
     ) -> None:
@@ -145,17 +130,14 @@ class TestSelectAcceptHeader:
         # No JSON-first reordering, no quality weights.
         assert result == "text/html, application/json"
 
-    @pytest.mark.bhv("headers010")
     def test_filters_out_empty_entries(self, header_selector: Any) -> None:
         result = header_selector._select_accept_header(["", "application/json", None])
         assert result == "application/json"
 
-    @pytest.mark.bhv("headers008")
     def test_drops_whitespace_only_entries(self, header_selector: Any) -> None:
         result = header_selector._select_accept_header(["   ", "application/json"])
         assert result == "application/json"
 
-    @pytest.mark.bhv("headers032")
     def test_the_accept_header_lists_media_types_without_quality_weights(
         self, header_selector: Any
     ) -> None:
@@ -173,7 +155,6 @@ class TestSelectHeaders:
     def header_selector(self) -> HeaderSelector:
         return HeaderSelector()
 
-    @pytest.mark.bhv("headers024")
     def test_sets_accept_header_when_accepts_provided(
         self, header_selector: Any
     ) -> None:
@@ -182,14 +163,12 @@ class TestSelectHeaders:
         )
         assert headers.get("Accept") == "application/json"
 
-    @pytest.mark.bhv("headers004")
     def test_does_not_set_accept_header_for_empty_accepts(
         self, header_selector: Any
     ) -> None:
         headers = header_selector.select_headers([], "application/json", False)
         assert headers.get("Accept") is None
 
-    @pytest.mark.bhv("headers025")
     def test_a_json_body_is_sent_with_its_content_type_header_set(
         self, header_selector: Any
     ) -> None:
@@ -198,7 +177,6 @@ class TestSelectHeaders:
         )
         assert headers.get("Content-Type") == "application/json"
 
-    @pytest.mark.bhv("headers007")
     def test_does_not_set_content_type_header_when_multipart(
         self, header_selector: Any
     ) -> None:
@@ -208,21 +186,18 @@ class TestSelectHeaders:
         assert headers.get("Content-Type") is None
 
     @pytest.mark.parametrize("declared", ["multipart/mixed", "multipart/related"])
-    @pytest.mark.bhv("merged098")
     def test_a_multipart_subtype_other_than_form_data_keeps_its_content_type(
         self, header_selector: Any, declared: str
     ) -> None:
         headers = header_selector.select_headers(["application/json"], declared, True)
         assert headers.get("Content-Type") == declared
 
-    @pytest.mark.bhv("headers009")
     def test_filters_out_empty_and_blank_entries(self, header_selector: Any) -> None:
         headers = header_selector.select_headers(
             ["", "text/plain", "   ", "text/csv"], "application/json", False
         )
         assert headers["Accept"] == "text/plain, text/csv"
 
-    @pytest.mark.bhv("headers026")
     def test_should_join_non_json_types_in_declaration_order(
         self, header_selector: Any
     ) -> None:
@@ -231,14 +206,12 @@ class TestSelectHeaders:
         )
         assert headers["Accept"] == "text/csv, image/png, text/plain"
 
-    @pytest.mark.bhv("headers001")
     def test_defaults_content_type_to_application_json_when_empty(
         self, header_selector: Any
     ) -> None:
         headers = header_selector.select_headers(["application/json"], "", False)
         assert headers.get("Content-Type") == "application/json"
 
-    @pytest.mark.bhv("headers002")
     def test_the_content_type_defaults_to_application_json_when_none_is_given(
         self, header_selector: Any
     ) -> None:

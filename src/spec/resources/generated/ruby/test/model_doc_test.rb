@@ -18,14 +18,12 @@ describe 'generated model doc comments' do
     File.join(File.expand_path('..', File.dirname(__FILE__)), 'lib', 'petstore/client', 'models', '*.rb')
   end
 
-  # bhv: merged281
   it 'the generated model sources are found on disk for documentation checks' do
     # Sanity check: the glob must resolve to real files, otherwise the
     # pollution assertions below would pass vacuously.
     _(Dir.glob(models_glob)).wont_be_empty
   end
 
-  # bhv: models007
   it 'no generated model carries a literal example null doc line' do
     offenders = Dir.glob(models_glob).select do |path|
       source = File.read(path)
@@ -37,7 +35,6 @@ describe 'generated model doc comments' do
     _(offenders).must_equal([], "models still document a null example: #{offenders.inspect}")
   end
 
-  # bhv: merged243
   it 'genuine examples declared in the spec are still documented' do
     # Category#id (example: 1) and Category#name (example: Dogs) declare real
     # examples in the spec, so the guard must keep their "# @example" lines.

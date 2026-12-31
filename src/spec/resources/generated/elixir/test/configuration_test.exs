@@ -1,7 +1,6 @@
 defmodule PetstoreClient.ConfigurationTest do
   use ExUnit.Case, async: true
 
-  @tag bhv: "config005"
   test "a configuration built with no settings has the documented defaults" do
     config = PetstoreClient.Configuration.new()
 
@@ -9,13 +8,11 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{}
   end
 
-  @tag bhv: "config011"
   test "the base URL that is set is read back" do
     config = PetstoreClient.Configuration.new(base_url: "https://custom.example.com")
     assert config.base_url == "https://custom.example.com"
   end
 
-  @tag bhv: "config013"
   test "builder sets single default header" do
     config =
       PetstoreClient.Configuration.new(default_headers: %{"Authorization" => "Bearer token123"})
@@ -23,7 +20,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{"Authorization" => "Bearer token123"}
   end
 
-  @tag bhv: "config010"
   test "the builder carries every field that is set onto the built object" do
     config =
       PetstoreClient.Configuration.new(
@@ -39,7 +35,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers["X-Custom"] == "value"
   end
 
-  @tag bhv: "config012"
   test "builder sets multiple default headers" do
     config =
       PetstoreClient.Configuration.new(
@@ -56,7 +51,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers["X-Third"] == "three"
   end
 
-  @tag bhv: "config006"
   test "two objects built from one builder are separate instances" do
     config1 = PetstoreClient.Configuration.new(base_url: "https://one.example.com")
     config2 = PetstoreClient.Configuration.new(base_url: "https://two.example.com")
@@ -64,7 +58,6 @@ defmodule PetstoreClient.ConfigurationTest do
     refute config1.base_url == config2.base_url
   end
 
-  @tag bhv: "config018"
   test "a default constructed or built configuration uses the base URL from the spec" do
     assert PetstoreClient.Configuration.new().base_url == "/api/v3"
 
@@ -72,7 +65,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert built.base_url == "/api/v3"
   end
 
-  @tag bhv: "options973"
   test "the text form of a configuration masks a default query parameter whose name is sensitive" do
     defaults = %{"tenant" => "shown-value", "api_key" => "hidden-value"}
 
@@ -83,13 +75,11 @@ defmodule PetstoreClient.ConfigurationTest do
     end
   end
 
-  @tag bhv: "misc276"
   test "the default configuration and builder both use the base URL declared in the specification" do
     assert PetstoreClient.Configuration.default().base_url == "/api/v3"
     assert PetstoreClient.Configuration.new().base_url == "/api/v3"
   end
 
-  @tag bhv: "config019"
   test "the default configuration factory returns the spec base URL" do
     config = PetstoreClient.Configuration.default()
 
@@ -97,7 +87,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{}
   end
 
-  @tag bhv: "config020"
   test "a configuration builder chain sets the base URL and default headers in one configuration" do
     config =
       PetstoreClient.Configuration.new(
@@ -109,7 +98,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{"X-One" => "1", "X-Two" => "2"}
   end
 
-  @tag bhv: "misc278"
   test "a templated server URL resolves from each variables default when no overrides are given" do
     server = %PetstoreClient.ServerConfiguration{
       url_template: "https://{env}.example.com/{version}",
@@ -123,7 +111,6 @@ defmodule PetstoreClient.ConfigurationTest do
              "https://api.example.com/v3"
   end
 
-  @tag bhv: "config022"
   test "mutating the returned default headers does not change the configuration" do
     config = PetstoreClient.Configuration.new(default_headers: %{"X-One" => "1"})
     _changed = Map.put(config.default_headers, "X-Two", "2")
@@ -131,7 +118,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{"X-One" => "1"}
   end
 
-  @tag bhv: "misc279"
   test "changing the headers returned from a configuration does not change the headers it holds" do
     config = PetstoreClient.Configuration.new(default_headers: %{"X-One" => "1"})
     _changed = Map.put(config.default_headers, "X-Two", "2")
@@ -139,7 +125,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.default_headers == %{"X-One" => "1"}
   end
 
-  @tag bhv: "config024"
   test "no process wide default configuration exists so each lookup returns a fresh configuration" do
     Code.ensure_loaded!(PetstoreClient.Configuration)
 
@@ -148,7 +133,6 @@ defmodule PetstoreClient.ConfigurationTest do
     end
   end
 
-  @tag bhv: "config008"
   test "builder server resolves url" do
     server = %PetstoreClient.ServerConfiguration{
       url_template: "https://{env}.example.com/api/{version}",
@@ -169,7 +153,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.base_url == "https://api.example.com/api/v3"
   end
 
-  @tag bhv: "config009"
   test "builder server with variable overrides" do
     server = %PetstoreClient.ServerConfiguration{
       url_template: "https://{env}.example.com/api/{version}",
@@ -191,7 +174,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.base_url == "https://staging.example.com/api/v2"
   end
 
-  @tag bhv: "config001"
   test "a base URL set on the builder takes precedence over a chosen server" do
     server = %PetstoreClient.ServerConfiguration{
       url_template: "https://api.example.com"
@@ -204,14 +186,12 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.base_url == "https://override.example.com"
   end
 
-  @tag bhv: "config014"
   test "default configuration is stateless" do
     config = PetstoreClient.Configuration.default()
     assert %PetstoreClient.Configuration{} = config
     assert config.base_url == "/api/v3"
   end
 
-  @tag bhv: "config015"
   test "inspect masks sensitive default headers" do
     config =
       PetstoreClient.Configuration.new(
@@ -234,7 +214,6 @@ defmodule PetstoreClient.ConfigurationTest do
     def finish(_state, _outcome), do: :ok
   end
 
-  @tag bhv: "merged038"
   test "a configuration has no call hook until one is set" do
     assert PetstoreClient.Configuration.new().call_hook == nil
 
@@ -243,7 +222,6 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.call_hook == {SomeHook, %{password: "hunter2"}}
   end
 
-  @tag bhv: "hooks022"
   test "the string form of a configuration does not print the call hook" do
     shown =
       inspect(PetstoreClient.Configuration.new(call_hook: {SomeHook, %{password: "hunter2"}}))
@@ -253,14 +231,12 @@ defmodule PetstoreClient.ConfigurationTest do
     assert shown =~ "call_hook: :set"
   end
 
-  @tag bhv: "config026"
   test "a configuration built through the builder returns the base URL set on the builder" do
     config = PetstoreClient.Configuration.new(base_url: "https://builder.example.com")
 
     assert config.base_url == "https://builder.example.com"
   end
 
-  @tag bhv: "merged253"
   test "passing nil as the call hook leaves the configuration with no hook" do
     config = PetstoreClient.Configuration.new(call_hook: nil)
 
@@ -268,7 +244,6 @@ defmodule PetstoreClient.ConfigurationTest do
   end
 
   describe "misc parity four" do
-    @tag bhv: "misc136"
     test "the configurations debug text shows the base URL and the non sensitive default headers" do
       config =
         PetstoreClient.Configuration.new(

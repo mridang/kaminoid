@@ -70,3 +70,5 @@ public struct PetAfterPage: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.lastId), forKey: .lastId)
   }
 }
+
+extension PetAfterPage: JSONObjectModel {}

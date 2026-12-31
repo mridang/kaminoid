@@ -109,12 +109,10 @@ public struct DossierEither: Codable, @unchecked Sendable {
       matched.append(v)
     }
     if matched.isEmpty {
-      throw DecodingError.dataCorrupted(
-        DecodingError.Context(
-          codingPath: decoder.codingPath,
-          debugDescription: "Data does not match any anyOf schemas for DossierEither"
-        )
+      throw SerializationException(
+        message: "Data does not match any anyOf schemas for DossierEither"
       )
+      .at(decoder.codingPath)
     }
     self._values = matched
   }

@@ -77,7 +77,6 @@ void main() {
   group('chainCallHooks', () {
     test(
       'a later hook that refuses the call finishes the observers already started and the caller gets its error',
-      tags: ['hooks025'],
       () {
         final log = <String>[];
         final outcomes = <CallOutcome>[];
@@ -117,7 +116,6 @@ void main() {
 
     test(
       'chained hooks start in order finish their observers in reverse and skip a no op hook',
-      tags: ['hooks020'],
       () {
         final log = <String>[];
         final hook = chainCallHooks([
@@ -170,7 +168,6 @@ void main() {
 
     test(
       'a failing observer does not stop the other observers from finishing',
-      tags: ['merged069'],
       () {
         final log = <String>[];
         final hook = chainCallHooks([
@@ -185,45 +182,36 @@ void main() {
       },
     );
 
-    test(
-      'a hook sees the headers as edited by the hooks before it',
-      tags: ['hooks024'],
-      () {
-        final reader = _Reader();
+    test('a hook sees the headers as edited by the hooks before it', () {
+      final reader = _Reader();
 
-        chainCallHooks([
-          _Setter('X-One', '1'),
-          reader,
-        ]).start(_info(), <String, String>{});
+      chainCallHooks([
+        _Setter('X-One', '1'),
+        reader,
+      ]).start(_info(), <String, String>{});
 
-        expect(reader.seen, equals({'X-One': '1'}));
-      },
-    );
+      expect(reader.seen, equals({'X-One': '1'}));
+    });
   });
 
   group('LoggingCallHook', () {
-    test(
-      'the logging hook writes one debug record with the agreed fields',
-      tags: ['logging001'],
-      () {
-        final records = _logged(logging.Level.FINE);
+    test('the logging hook writes one debug record with the agreed fields', () {
+      final records = _logged(logging.Level.FINE);
 
-        expect(
-          records.map((record) => record.level),
-          equals([logging.Level.FINE]),
-        );
-        expect(
-          (records.single.object! as Map<String, Object>).keys.join(','),
-          equals(
-            'message,operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id',
-          ),
-        );
-      },
-    );
+      expect(
+        records.map((record) => record.level),
+        equals([logging.Level.FINE]),
+      );
+      expect(
+        (records.single.object! as Map<String, Object>).keys.join(','),
+        equals(
+          'message,operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id',
+        ),
+      );
+    });
 
     test(
       'no record of the logging hook holds a query string a header value or a credential',
-      tags: ['logging002'],
       () {
         final text = _logged(
           logging.Level.ALL,
@@ -233,37 +221,33 @@ void main() {
       },
     );
 
-    test(
-      'the logging hook writes one warning record for a retry',
-      tags: ['logging003'],
-      () {
-        final (logger, records) = _recordingLogger(logging.Level.FINE);
-        final observer = LoggingCallHook(
-          logger,
-        ).start(_info(), <String, String>{});
+    test('the logging hook writes one warning record for a retry', () {
+      final (logger, records) = _recordingLogger(logging.Level.FINE);
+      final observer = LoggingCallHook(
+        logger,
+      ).start(_info(), <String, String>{});
 
-        (observer as RetryObserver).retry(
-          RetryInfo(
-            attempt: 1,
-            delay: const Duration(milliseconds: 500),
-            statusCode: 429,
-            error: null,
-          ),
-        );
+      (observer as RetryObserver).retry(
+        RetryInfo(
+          attempt: 1,
+          delay: const Duration(milliseconds: 500),
+          statusCode: 429,
+          error: null,
+        ),
+      );
 
-        expect(records.single.level, equals(logging.Level.WARNING));
-        final fields = records.single.object! as Map<String, Object>;
-        expect([
-          fields['retry.reason'],
-          fields['retry.attempt'],
-          fields['retry.delay'],
-        ], equals(['rate_limit', 1, 0.5]));
-      },
-    );
+      expect(records.single.level, equals(logging.Level.WARNING));
+      final fields = records.single.object! as Map<String, Object>;
+      expect([
+        fields['retry.reason'],
+        fields['retry.attempt'],
+        fields['retry.delay'],
+      ], equals(['rate_limit', 1, 0.5]));
+    });
   });
 
   group('chains of call hooks that observe nothing', () {
-    test('a chain of no hooks does nothing', tags: ['merged029'], () {
+    test('a chain of no hooks does nothing', () {
       final hook = chainCallHooks([]);
 
       expect(hook.start(_info(), <String, String>{}), isNull);
@@ -271,17 +255,13 @@ void main() {
   });
 
   group('a chain with one hook that observes nothing', () {
-    test(
-      'a call hook chain returns no observer when no hook returns one',
-      tags: ['merged018'],
-      () {
-        final log = <String>[];
-        final hook = chainCallHooks([_Step('a', log, observes: false)]);
+    test('a call hook chain returns no observer when no hook returns one', () {
+      final log = <String>[];
+      final hook = chainCallHooks([_Step('a', log, observes: false)]);
 
-        expect(hook.start(_info(), <String, String>{}), isNull);
-        expect(log, equals(['start a']));
-      },
-    );
+      expect(hook.start(_info(), <String, String>{}), isNull);
+      expect(log, equals(['start a']));
+    });
   });
 
   group('the call information and the outcome given to a call hook', () {

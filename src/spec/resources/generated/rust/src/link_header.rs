@@ -146,7 +146,6 @@ mod tests {
     use super::*;
 
     #[test]
-    /* bhv: merged317 */
     fn the_relations_of_a_link_are_split_on_any_white_space() {
         let header = "<https://api.example.com/items?page=2>; rel=\"prev\tnext  last\"";
         let parsed = parse(header);

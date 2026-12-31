@@ -18,7 +18,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Guards that the claims and examples in SKILLS.md match the SDK. */
@@ -37,7 +36,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("skills001")
   @DisplayName(
       "the skills guide names the root error and the error types that are siblings of the API"
           + " error")
@@ -50,22 +48,38 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged269")
-  @DisplayName("the error handling example ends with the base error arm")
-  void theErrorHandlingExampleEndsWithTheBaseErrorArm() throws IOException {
+  @DisplayName("the error handling example has five arms and ends with the root error")
+  void theErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError() throws IOException {
     String section = section("## Error Handling", "## Configuration");
     int example = section.indexOf("```java");
     assertTrue(example >= 0, "expected a java example in the Error Handling section");
     String code = section.substring(example, section.indexOf("```", example + 7));
     assertTrue(code.contains("catch (ApiException e)"));
+    assertTrue(code.contains("catch (OpenAPIException e)"));
     assertTrue(
         code.indexOf("catch (ClientException e)") < code.indexOf("catch (ApiException e)"),
         "the more specific arms must come before the ApiException arm");
+    assertTrue(
+        code.indexOf("catch (ApiException e)") < code.indexOf("catch (OpenAPIException e)"),
+        "the root error arm must be the last arm");
+    assertEquals(5, code.split("catch \\(", -1).length - 1);
+    int previous = -1;
+    for (String label :
+        new String[] {
+          "Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "
+        }) {
+      assertEquals(2, code.split(java.util.regex.Pattern.quote(label), -1).length, label);
+      assertTrue(code.indexOf(label) > previous, label);
+      previous = code.indexOf(label);
+    }
+    for (String arm :
+        new String[] {"SerializationException", "OAuth2ServerException", "OAuth2TokenException"}) {
+      assertFalse(code.contains(arm), arm);
+    }
     assertFalse(code.contains("(request)"));
   }
 
   @Test
-  @Tag("skills002")
   @DisplayName("the skills guide documents the retries in its configuration section")
   void theSkillsGuideDocumentsTheRetriesInItsConfigurationSection() throws IOException {
     String section = section("## Configuration", "## API Methods");
@@ -78,7 +92,6 @@ class SkillsTest {
     }
   }
 
-  @Tag("merged328")
   @Test
   @DisplayName("the skills configuration has the shared subsections in the shared order")
   void theConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() throws IOException {
@@ -100,7 +113,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged327")
   @DisplayName("the skill documents the environment variable of every credential.")
   void theSkillDocumentsTheEnvironmentVariableOfEveryCredential() throws IOException {
     String skills = skills();
@@ -156,7 +168,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged268")
   @DisplayName("the error handling example defines a function taking the client and the operation.")
   void theErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation() throws IOException {
     String section = section("## Error Handling", "## Configuration");
@@ -166,7 +177,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged271")
   @DisplayName("the error handling example leaves no undefined variable.")
   void theErrorHandlingExampleLeavesNoUndefinedVariable() throws IOException {
     String section = section("## Error Handling", "## Configuration");
@@ -178,7 +188,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged272")
   @DisplayName("the error handling example parses as written.")
   void theErrorHandlingExampleParsesAsWritten() throws IOException {
     String section = section("## Error Handling", "## Configuration");
@@ -195,7 +204,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged326")
   @DisplayName("the skill documents the credential of each security scheme.")
   void theSkillDocumentsTheCredentialOfEachSecurityScheme() throws IOException {
     String section =
@@ -209,7 +217,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged270")
   @DisplayName("the error handling example in the skills guide passes real arguments")
   void theErrorHandlingExampleInTheSkillsGuidePassesRealArguments() throws IOException {
     String errorHandling = section("## Error Handling", "## Configuration");
@@ -221,14 +228,12 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged330")
   @DisplayName("the skills guide names the authenticator seam of the language")
   void theSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage() throws IOException {
     assertTrue(skills().contains("`Authenticator` implementations"));
   }
 
   @Test
-  @Tag("merged332")
   @DisplayName("the skills models sample builds or copies a valid model")
   void theSkillsModelsSampleBuildsOrCopiesAValidModel() throws IOException {
     java.util.regex.Matcher sample =
@@ -238,7 +243,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged331")
   @DisplayName("the skills guide types multipart file parameters as the body source")
   void theSkillsGuideTypesMultipartFileParametersAsTheBodySource() throws IOException {
     String section = section("## Binary / File Uploads", "## Comment Style");
@@ -248,7 +252,6 @@ class SkillsTest {
   }
 
   @Test
-  @Tag("merged329")
   @DisplayName("the skills guide documents every generated server")
   void theSkillsGuideDocumentsEveryGeneratedServer() throws IOException {
     String skills = skills();

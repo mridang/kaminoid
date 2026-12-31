@@ -206,12 +206,10 @@ async function parts(
 }
 
 describe("the line splitter and the JSON Lines stream", () => {
-  // bhv: streaming002
   test("a JSON Lines stream yields one decoded item per line and skips blank lines", async () => {
     expect(await lines("a\n\n  \nb\nc\n")).toEqual(["a", "b", "c"]);
   });
 
-  // bhv: streaming003
   test("a JSON Lines stream accepts CRLF line ends and a last line without a newline", async () => {
     expect(await lines("a\r\nb\r\nc")).toEqual(["a", "b", "c"]);
 
@@ -233,7 +231,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect(read).toEqual(["a", "b", "c"]);
   });
 
-  // bhv: streaming004
   test("a JSON Lines line that does not decode raises a serialization error naming its line", async () => {
     const stream = new JsonLinesStream<number>(
       bytes("1\n2\nnope\n4\n"),
@@ -257,7 +254,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect(String(stream)).toContain("linesRead=3");
   });
 
-  // bhv: streaming801
   test("a null item of a json lines or json sequence stream raises the serialization error naming its line or record", async () => {
     const decode = (text: string): unknown => JSON.parse(text);
     const lineStream = new JsonLinesStream<unknown>(
@@ -298,7 +294,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect((await recordStream.next()).done).toBe(true);
   });
 
-  // bhv: streaming034
   test("a JSON sequence stream yields one decoded item per record", async () => {
     expect(await records('\u001e{"a":1}\n\u001e{"b":2}\n')).toEqual([
       '{"a":1}',
@@ -306,7 +301,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     ]);
   });
 
-  // bhv: streaming035
   test("a JSON sequence record may span several lines", async () => {
     expect(await records('\u001e{"a":\n1}\n\u001e[2,\n3]\n')).toEqual([
       '{"a":\n1}',
@@ -314,14 +308,12 @@ describe("the line splitter and the JSON Lines stream", () => {
     ]);
   });
 
-  // bhv: streaming036
   test("an empty JSON sequence record is skipped", async () => {
     expect(await records('\u001e\n\u001e{"a":1}\n\u001e  \n')).toEqual([
       '{"a":1}',
     ]);
   });
 
-  // bhv: streaming037
   test("a JSON sequence record that does not decode names its record number and ends the stream", async () => {
     const stream = new JsonLinesStream<number>(
       bytes("\u001e1\n\u001e2\n\u001enope\n\u001e4\n"),
@@ -343,7 +335,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect((await stream.next()).done).toBe(true);
   });
 
-  // bhv: streaming038
   test("a JSON sequence body with no record separator is a serialization error naming the first record", async () => {
     const failure = await records('{"a":1}\n').catch((error: unknown) => error);
 
@@ -351,7 +342,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect((failure as SerializationException).message).toContain("Record 1");
   });
 
-  // bhv: streaming039
   test("a multipart/mixed stream yields one decoded item per part and ignores the preamble and the epilogue", async () => {
     const body =
       "preamble\r\n--XYZ\r\nContent-Type: application/json\r\n\r\na\r\n--XYZ\r\n\r\nb\r\n--XYZ--\r\nepilogue\r\n";
@@ -359,19 +349,16 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect(await parts(body)).toEqual(["a", "b"]);
   });
 
-  // bhv: streaming040
   test("a multipart part may span several lines", async () => {
     expect(await parts('--XYZ\n\n{"a":\n1}\n--XYZ--\n')).toEqual(['{"a":\n1}']);
   });
 
-  // bhv: streaming041
   test("an empty multipart part is skipped", async () => {
     expect(
       await parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ\n\n  \n--XYZ--\n"),
     ).toEqual(["a"]);
   });
 
-  // bhv: streaming042
   test("a multipart part that does not decode names its part number and ends the stream", async () => {
     const body = "--XYZ\n\n1\n--XYZ\n\n2\n--XYZ\n\nnope\n--XYZ\n\n4\n--XYZ--\n";
     const stream = new JsonLinesStream<number>(
@@ -391,13 +378,11 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect((await stream.next()).done).toBe(true);
   });
 
-  // bhv: streaming043
   test("a multipart body whose last part has no closing delimiter is still decoded", async () => {
     expect(await parts("--XYZ\n\na\n--XYZ\n\nb")).toEqual(["a", "b"]);
     expect(await parts("--XYZ\n\na\n--XYZ\n\nb\n")).toEqual(["a", "b"]);
   });
 
-  // bhv: streaming044
   test("a multipart/mixed response with no boundary is a serialization error", async () => {
     const stream = new JsonLinesStream<string>(
       multipartBytes("--XYZ\n\na\n--XYZ--\n", "multipart/mixed"),
@@ -415,7 +400,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     expect((await stream.next()).done).toBe(true);
   });
 
-  // bhv: merged275
   test("the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary", async () => {
     expect(
       await parts(
@@ -434,7 +418,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     ).toEqual(["a"]);
   });
 
-  // bhv: streaming045
   test("a JSON stream is read in the framing of its response content type", async () => {
     const stream = new JsonLinesStream<string>(
       multipartBytes("1\n2\n", "application/jsonl"),
@@ -455,7 +438,6 @@ describe("the line splitter and the JSON Lines stream", () => {
     ).toEqual(["1", "2"]);
   });
 
-  // bhv: streaming005
   test("a line or event longer than the limit raises a serialization error and ends the stream", async () => {
     const lineStream = new JsonLinesStream<string>(
       bytes(`ok\n${"x".repeat(50)}\nlater\n`),
@@ -489,7 +471,6 @@ describe("the line splitter and the JSON Lines stream", () => {
 });
 
 describe("the server-sent events parser and stream", () => {
-  // bhv: sse001
   test("an SSE stream yields the id event data and retry of each event with message as default", async () => {
     const events = await parse(
       "id: 7\nevent: tick\nretry: 250\ndata: one\n\ndata: two\n\n",
@@ -518,7 +499,6 @@ describe("the server-sent events parser and stream", () => {
     expect(event.raw).toBe("one");
   });
 
-  // bhv: sse002
   test("an SSE stream joins consecutive data lines with a newline and skips comment lines", async () => {
     const events = await parse(
       ": a comment\ndata: one\n: another\ndata: two\n\n",
@@ -527,7 +507,6 @@ describe("the server-sent events parser and stream", () => {
     expect(events[0]!.data).toBe("one\ntwo");
   });
 
-  // bhv: sse003
   test("an SSE stream drops a leading byte order mark and accepts CR LF and CRLF line ends", async () => {
     for (const end of ["\n", "\r", "\r\n"]) {
       const events = await parse(
@@ -541,14 +520,12 @@ describe("the server-sent events parser and stream", () => {
     expect((await parse(text))[0]!.data).toBe("caf\u00e9\nb");
   });
 
-  // bhv: sse004
   test("an SSE event with an empty data buffer is not delivered but its id is kept", async () => {
     const parser = new SseParser(sourceOf("id: 9\n\n").getReader(), 1024, null);
     expect(await parser.next()).toBeNull();
     expect(parser.lastEventId).toBe("9");
   });
 
-  // bhv: sse005
   test("an SSE data payload that does not decode raises a serialization error and ends the stream", async () => {
     const stream = await sse<number>(
       new Script("data: 1\n\ndata: oops\n\ndata: 3\n\n"),
@@ -562,7 +539,6 @@ describe("the server-sent events parser and stream", () => {
     expect((await stream.next()).done).toBe(true);
   });
 
-  // bhv: sse008
   test("an SSE reconnect waits the server retry value else a delay that doubles up to a cap", () => {
     expect(reconnectWaitMillis(3, 1000, 250, null, 0)).toBe(250);
     expect(reconnectWaitMillis(1, 1000, null, null, 0)).toBe(1000);
@@ -573,7 +549,6 @@ describe("the server-sent events parser and stream", () => {
     expect(reconnectWaitMillis(1, 1000, null, 5000, 0)).toBe(5000);
   });
 
-  // bhv: sse009
   test("an SSE GET stream stops after five consecutive failed reconnects by default and raises the last failure", async () => {
     const script = new Script("");
     const stream = await sse(script, fast);
@@ -582,7 +557,6 @@ describe("the server-sent events parser and stream", () => {
     expect(script.lastIds).toHaveLength(6);
   });
 
-  // bhv: sse010
   test("an SSE reconnect counter resets after an event is received", async () => {
     const script = new Script("data: a\n\n", "data: b\n\n", "data: c\n\n", "");
     const stream = await sse(script, { reconnectDelay: 1, maxReconnects: 1 });
@@ -599,7 +573,6 @@ describe("the server-sent events parser and stream", () => {
     expect(seen).toEqual(["a", "b", "c"]);
   });
 
-  // bhv: sse011
   test("an SSE stream does not reconnect after a 204, a 4xx status or a response that is not text/event-stream", async () => {
     const none = new Script(noContent());
     expect(await dataOf(await sse(none, fast))).toEqual([]);
@@ -632,7 +605,6 @@ describe("the server-sent events parser and stream", () => {
     expect(wrongType.lastIds).toHaveLength(2);
   });
 
-  // bhv: sse030
   test("a max reconnects below minus one is refused before any request is sent", async () => {
     for (const value of [-2, -5, 1.5, Number.NaN]) {
       const script = new Script("data: a\n\n");
@@ -645,7 +617,6 @@ describe("the server-sent events parser and stream", () => {
     }
   });
 
-  // bhv: sse031
   test("a negative reconnect delay is refused before any request is sent", async () => {
     for (const value of [-1, Number.NaN]) {
       const script = new Script("data: a\n\n");
@@ -658,7 +629,6 @@ describe("the server-sent events parser and stream", () => {
     }
   });
 
-  // bhv: sse032
   test("a max event bytes of zero or below is refused before any request is sent", async () => {
     for (const value of [0, -1, 1.5, Number.NaN]) {
       const script = new Script("data: a\n\n");
@@ -669,7 +639,6 @@ describe("the server-sent events parser and stream", () => {
     }
   });
 
-  // bhv: sse033
   test("an event stream reconnect reads the retry after header by the same grammar", async () => {
     const waited: Array<[string, number]> = [
       ["1.5", 1501],
@@ -703,7 +672,6 @@ describe("the server-sent events parser and stream", () => {
     }
   });
 
-  // bhv: sse014
   test("an SSE retry field that is not digits and an id containing NUL are ignored", async () => {
     const parser = new SseParser(
       sourceOf("retry: 12x\nid: a\0b\ndata: x\n\n").getReader(),
@@ -717,7 +685,6 @@ describe("the server-sent events parser and stream", () => {
     expect(parser.retry).toBeNull();
   });
 
-  // bhv: sse016
   test("an SSE request with a body is reconnected only when reconnect is on never a single use body", async () => {
     const off = new Script("data: a\n\n", "data: b\n\n");
     expect(await dataOf(await sse(off, fast, true))).toEqual(["a"]);
@@ -746,7 +713,6 @@ describe("the server-sent events parser and stream", () => {
     expect(onceBody.lastIds).toHaveLength(1);
   });
 
-  // bhv: sse017
   test("an SSE event with an id and no data is not dispatched but updates the last event id", async () => {
     const script = new Script(
       "data: a\nid: 1\n\nid: 2\n\n",
@@ -759,7 +725,6 @@ describe("the server-sent events parser and stream", () => {
     expect(script.lastIds.slice(0, 2)).toEqual(["", "2"]);
   });
 
-  // bhv: sse019
   test("an SSE event cut off by the end of the connection is discarded", async () => {
     const events = await parse("data: whole\n\ndata: cut off\n");
     expect(events).toHaveLength(1);
@@ -767,7 +732,6 @@ describe("the server-sent events parser and stream", () => {
     expect(await parse("data: no newline at all")).toEqual([]);
   });
 
-  // bhv: sse021
   test("the configured SSE terminator ends the stream and is not delivered", async () => {
     const stream = await sse(
       new Script("data: a\n\ndata: [DONE]\n\ndata: b\n\n"),
@@ -781,7 +745,6 @@ describe("the server-sent events parser and stream", () => {
     expect(String(stream)).toContain("eventsDelivered=1,");
   });
 
-  // bhv: sse022
   test("an SSE error event raises the API error with the status and data and is not reconnected", async () => {
     const script = new Script(
       'event: update\ndata: fine\n\nevent: error\ndata: {"why":"bad"}\n\n',
@@ -799,14 +762,12 @@ describe("the server-sent events parser and stream", () => {
     expect((await stream.next()).done).toBe(true);
   });
 
-  // bhv: sse023
   test("an unknown SSE field is ignored", async () => {
     const events = await parse("mystery: 1\ndata: x\nanother\n\n");
     expect(events).toHaveLength(1);
     expect(events[0]!.data).toBe("x");
   });
 
-  // bhv: merged127
   test("an event stream exposes the id of the last event it read", async () => {
     const stream = await sse(
       new Script(
@@ -833,7 +794,6 @@ describe("the server-sent events parser and stream", () => {
     await resumed.close();
   });
 
-  // bhv: merged128
   test("an event stream read after it was closed ends with no items", async () => {
     const script = new Script("data: a\n\ndata: b\n\n");
     const stream = await sse(script, fast);
@@ -852,7 +812,6 @@ describe("the server-sent events parser and stream", () => {
     expect((await items.next()).done).toBe(true);
   });
 
-  // bhv: merged335
   test("the text form of an event shows its name and id and never its data", async () => {
     const stream = await sse(
       new Script("id: 7\nevent: tick\nretry: 250\ndata: secret-payload\n\n"),
@@ -868,7 +827,6 @@ describe("the server-sent events parser and stream", () => {
     }
   });
 
-  // bhv: merged337
   test("the text form of a stream counts the items it has delivered", async () => {
     const raw = bytes("abc");
     expect(String(raw)).toBe("ByteStream{statusCode=200, bytesDelivered=0}");
@@ -907,7 +865,6 @@ describe("the server-sent events parser and stream", () => {
     await events.close();
   });
 
-  // bhv: streaming047
   test("closing an SSE stream ends a read that is in progress", async () => {
     const stream = await sse(new Script("data: a\n\ndata: b\n\n"), fast);
     const seen: string[] = [];

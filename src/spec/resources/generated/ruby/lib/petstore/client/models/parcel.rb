@@ -135,8 +135,13 @@ module Petstore::Client
         # @param data [Object] data to be matched against the list of oneOf items
         # @return [Object] Returns the model or the data itself
         def build(data)
+          unless data.is_a?(Hash)
+            raise ::Petstore::Client::Errors::SerializationException,
+                  "Expected a JSON object for Parcel, got #{::Petstore::Client::ObjectSerializer.json_type_name(data)}"
+          end
+
           # defaultMapping (D187): a missing or unlisted value is the default variant.
-          discriminator_value = data.is_a?(Hash) ? data[openapi_discriminator_name] : nil
+          discriminator_value = data[openapi_discriminator_name]
           klass_name = openapi_discriminator_mapping[discriminator_value.to_s] || 'Letter'
           ::Petstore::Client::ObjectSerializer.convert_to_type(data, klass_name.to_s)
         end

@@ -86,7 +86,7 @@ test('the span is named with the spec operation id and has kind client', functio
     expect($exported)->toHaveCount(1);
     expect($exported[0]->getName())->toBe('findThings');
     expect($exported[0]->getKind())->toBe(SpanKind::KIND_CLIENT);
-})->group('telemetry001');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset', function (): void {
@@ -107,7 +107,7 @@ test('a 2xx response sets the method, URL template, server address and status co
         'http.response.status_code' => 204,
     ]);
     expect($exported[0]->getStatus()->getCode())->toBe('Unset');
-})->group('telemetry002');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a 4xx or 5xx response sets the error type to the status code and marks the span as an error', function (int $status): void {
@@ -126,7 +126,7 @@ test('a 4xx or 5xx response sets the error type to the status code and marks the
     expect($attributes['http.response.status_code'])->toBe($status);
     expect($exported[0]->getStatus()->getCode())->toBe('Error');
     expect($exported[0]->getStatus()->getDescription())->toBe('');
-})->group('telemetry003')->with([404, 500]);
+})->with([404, 500]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the error type is timeout network error serialization error cancelled or OTHER as matched', function (\Throwable $error, string $token): void {
@@ -142,7 +142,7 @@ test('the error type is timeout network error serialization error cancelled or O
 
     expect($exported[0]->getAttributes()->toArray()['error.type'])->toBe($token);
     expect($exported[0]->getStatus()->getCode())->toBe('Error');
-})->group('telemetry004')->with([
+})->with([
     'timeout' => [new NetworkTimeoutException('timed out'), 'timeout'],
     'network' => [new NetworkException('refused'), 'network_error'],
     'decode' => [new SerializationException('bad body'), 'serialization_error'],
@@ -162,7 +162,7 @@ test('a call with no response sets no status code on the span', function (): voi
     );
 
     expect($exported[0]->getAttributes()->toArray())->not->toHaveKey('http.response.status_code');
-})->group('telemetry005');
+});
 
 test('the span is a child of the callers active span and the traceparent names it as parent', function (): void {
     [$tracer, $spans, $meter] = HookTelemetry::providers();
@@ -199,7 +199,7 @@ test('the span is a child of the callers active span and the traceparent names i
     $flags = sprintf('%02x', $client->getContext()->getTraceFlags());
     expect($headers['traceparent'])->toBe('00-' . $client->getTraceId() . '-' . $client->getSpanId() . '-' . $flags);
     expect($headers['X-Keep'])->toBe('k');
-})->group('telemetry006');
+});
 
 test('the request count is incremented once per call with the same attributes as the span', function (): void {
     [$tracer, $spans, $meter, $reader, $metrics] = HookTelemetry::providers();
@@ -218,7 +218,7 @@ test('the request count is incremented once per call with the same attributes as
     expect((string) $count->description)->toBe('');
     expect($point->value)->toEqual(1);
     expect($point->attributes->toArray())->toBe($exported[0]->getAttributes()->toArray());
-})->group('telemetry008');
+});
 
 test('the duration histogram records the outcome duration in seconds', function (): void {
     [$tracer, $spans, $meter, $reader, $metrics] = HookTelemetry::providers();
@@ -238,7 +238,7 @@ test('the duration histogram records the outcome duration in seconds', function 
     expect($point->count)->toBe(1);
     expect($point->sum)->toBe(3.0);
     expect($point->attributes->toArray())->toBe($exported[0]->getAttributes()->toArray());
-})->group('telemetry009');
+});
 
 test('the instrumentation scope is named after the published package and carries the SDK version', function (): void {
     [$tracer, $spans, $meter, $reader, $metrics] = HookTelemetry::providers();
@@ -259,7 +259,7 @@ test('the instrumentation scope is named after the published package and carries
         expect($metric->instrumentationScope->getName())->toBe('openapi/petstoreclient');
         expect($metric->instrumentationScope->getVersion())->toBe('2.4.1');
     }
-})->group('telemetry010');
+});
 
 test('a provider handed to the adapter is used instead of the global one', function (): void {
     [$globalTracer, $globalSpans, $globalMeter, $globalReader, $globalMetrics] = HookTelemetry::providers();
@@ -283,7 +283,7 @@ test('a provider handed to the adapter is used instead of the global one', funct
     expect($globalSpans->getSpans())->toHaveCount(0);
     expect(HookTelemetry::metrics($ownReader, $ownMetrics))->toHaveKey('http.client.request.count');
     expect(HookTelemetry::metrics($globalReader, $globalMetrics))->toBe([]);
-})->group('telemetry011');
+});
 
 test('the trace headers are written by the propagator the application configured', function (): void {
     [$tracer, $spans, $meter] = HookTelemetry::providers();
@@ -318,7 +318,7 @@ test('the trace headers are written by the propagator the application configured
     );
 
     expect($headers)->toBe(['x-marker' => $exported[0]->getSpanId()]);
-})->group('telemetry006');
+});
 
 test('with no provider configured the adapter does nothing and the call is unchanged', function (): void {
     $headers = ['X-Keep' => 'k'];
@@ -328,7 +328,7 @@ test('with no provider configured the adapter does nothing and the call is uncha
     $observer?->finish(new CallOutcome(200, new ResponseHeaders([]), null, hookTelemetryDuration()));
 
     expect($headers)->toBe(['X-Keep' => 'k']);
-})->group('telemetry012');
+});
 
 test('the span ends exactly once, also when the call fails', function (): void {
     [$tracer, $spans, $meter, $reader, $metrics] = HookTelemetry::providers();
@@ -344,7 +344,7 @@ test('the span ends exactly once, also when the call fails', function (): void {
     expect($exported[0]->hasEnded())->toBeTrue();
     $point = HookTelemetry::number(HookTelemetry::metrics($reader, $metrics)['http.client.request.count']);
     expect($point->value)->toEqual(1);
-})->group('telemetry013');
+});
 
 test('no attribute carries a query string a header value or a credential', function (): void {
     [$tracer, $spans, $meter, $reader, $metrics] = HookTelemetry::providers();
@@ -369,4 +369,4 @@ test('no attribute carries a query string a header value or a credential', funct
             expect((string) $value)->not->toContain('s3cret')->not->toContain('?');
         }
     }
-})->group('telemetry014');
+});

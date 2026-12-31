@@ -202,13 +202,11 @@ func wantStrings(t *testing.T, got []string, want ...string) {
 	}
 }
 
-// bhv: streaming002
 func TestEventStream_AJSONLinesStreamYieldsOneDecodedItemPerLineAndSkipsBlankLines(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, linesOf(t, "a\n\n  \nb\nc\n"), "a", "b", "c")
 }
 
-// bhv: streaming003
 func TestEventStream_AJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, linesOf(t, "a\r\nb\r\nc"), "a", "b", "c")
@@ -224,7 +222,6 @@ func TestEventStream_AJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewl
 	wantStrings(t, items, "a", "b", "c")
 }
 
-// bhv: streaming004
 func TestEventStream_AJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine(t *testing.T) {
 	t.Parallel()
 	decode := func(line string) (int, error) {
@@ -261,7 +258,6 @@ func TestEventStream_AJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNam
 	}
 }
 
-// bhv: streaming801
 func TestEventStream_ANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -292,25 +288,21 @@ func TestEventStream_ANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializa
 	}
 }
 
-// bhv: streaming034
 func TestEventStream_AJSONSequenceStreamYieldsOneDecodedItemPerRecord(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, recordsOf(t, "\x1e{\"a\":1}\n\x1e{\"b\":2}\n"), "{\"a\":1}", "{\"b\":2}")
 }
 
-// bhv: streaming035
 func TestEventStream_AJSONSequenceRecordMaySpanSeveralLines(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, recordsOf(t, "\x1e{\"a\":\n1}\n\x1e[2,\n3]\n"), "{\"a\":\n1}", "[2,\n3]")
 }
 
-// bhv: streaming036
 func TestEventStream_AnEmptyJSONSequenceRecordIsSkipped(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, recordsOf(t, "\x1e\n\x1e{\"a\":1}\n\x1e  \n"), "{\"a\":1}")
 }
 
-// bhv: streaming037
 func TestEventStream_AJSONSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream(t *testing.T) {
 	t.Parallel()
 	decode := func(record string) (int, error) {
@@ -342,7 +334,6 @@ func TestEventStream_AJSONSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAnd
 	}
 }
 
-// bhv: streaming038
 func TestEventStream_AJsonSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingTheFirstRecord(t *testing.T) {
 	t.Parallel()
 	stream := newJsonLinesStream(eventsResponse("{\"a\":1}\n"), decodeText, 1024, "GET", "/items")
@@ -360,19 +351,16 @@ func TestEventStream_AJsonSequenceBodyWithNoRecordSeparatorIsASerializationError
 	}
 }
 
-// bhv: streaming039
 func TestEventStream_AMultipartMixedStreamYieldsOneDecodedItemPerPartAndIgnoresThePreambleAndTheEpilogue(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, partsOf(t, "preamble\r\n--XYZ\r\nContent-Type: application/json\r\n\r\na\r\n--XYZ\r\n\r\nb\r\n--XYZ--\r\nepilogue\r\n"), "a", "b")
 }
 
-// bhv: streaming040
 func TestEventStream_AMultipartPartMaySpanSeveralLines(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, partsWithType(t, "multipart/mixed; boundary=\"XYZ\"", "--XYZ\n\n{\"a\":\n1}\n--XYZ--\n"), "{\"a\":\n1}")
 }
 
-// bhv: merged275
 func TestEventStream_TheFirstBoundaryParameterOfAMultipartMixedResponseIsUsedAndALoneQuoteStaysInTheBoundary(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, partsWithType(t, "multipart/mixed; boundary=A; boundary=B", "--A\n\na\n--A--\n--B\n\nb\n--B--\n"), "a")
@@ -381,13 +369,11 @@ func TestEventStream_TheFirstBoundaryParameterOfAMultipartMixedResponseIsUsedAnd
 	wantStrings(t, partsWithType(t, "multipart/mixed; boundary=X\"Y", "--X\"Y\n\na\n--X\"Y--\n"), "a")
 }
 
-// bhv: streaming041
 func TestEventStream_AnEmptyMultipartPartIsSkipped(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, partsOf(t, "--XYZ\n\n\n--XYZ\n\na\n--XYZ\n\n  \n--XYZ--\n"), "a")
 }
 
-// bhv: streaming042
 func TestEventStream_AMultipartPartThatDoesNotDecodeNamesItsPartNumberAndEndsTheStream(t *testing.T) {
 	t.Parallel()
 	decode := func(part string) (int, error) {
@@ -418,14 +404,12 @@ func TestEventStream_AMultipartPartThatDoesNotDecodeNamesItsPartNumberAndEndsThe
 	}
 }
 
-// bhv: streaming043
 func TestEventStream_AMultipartBodyWhoseLastPartHasNoClosingDelimiterIsStillDecoded(t *testing.T) {
 	t.Parallel()
 	wantStrings(t, partsOf(t, "--XYZ\n\na\n--XYZ\n\nb"), "a", "b")
 	wantStrings(t, partsOf(t, "--XYZ\n\na\n--XYZ\n\nb\n"), "a", "b")
 }
 
-// bhv: streaming044
 func TestEventStream_AMultipartMixedResponseWithNoBoundaryIsASerializationError(t *testing.T) {
 	t.Parallel()
 	stream := newJsonLinesStream(multipartResponse("multipart/mixed", "--XYZ\n\na\n--XYZ--\n"), decodeText, 1024, "GET", "/items")
@@ -445,7 +429,6 @@ func TestEventStream_AMultipartMixedResponseWithNoBoundaryIsASerializationError(
 	}
 }
 
-// bhv: streaming045
 func TestEventStream_AJSONStreamIsReadInTheFramingOfItsResponseContentType(t *testing.T) {
 	t.Parallel()
 	itemsOf := func(contentType, text string, declared bool) []string {
@@ -464,7 +447,6 @@ func TestEventStream_AJSONStreamIsReadInTheFramingOfItsResponseContentType(t *te
 	wantStrings(t, itemsOf("application/json-seq; charset=utf-8", "\x1e1\n\x1e2\n", false), "1", "2")
 }
 
-// bhv: streaming005
 func TestEventStream_ALineOrEventLongerThanTheLimitRaisesASerializationErrorAndEndsTheStream(t *testing.T) {
 	t.Parallel()
 	lineStream := newJsonLinesStream(eventsResponse("ok\n"+strings.Repeat("x", 50)+"\nlater\n"), decodeText, 10, "GET", "/items")
@@ -493,7 +475,6 @@ func TestEventStream_ALineOrEventLongerThanTheLimitRaisesASerializationErrorAndE
 	}
 }
 
-// bhv: sse001
 func TestEventStream_AnSSEStreamYieldsTheIdEventDataAndRetryOfEachEventWithMessageAsDefault(t *testing.T) {
 	t.Parallel()
 	events := parseEvents(t, "id: 7\nevent: tick\nretry: 250\ndata: one\n\ndata: two\n\n")
@@ -519,7 +500,6 @@ func TestEventStream_AnSSEStreamYieldsTheIdEventDataAndRetryOfEachEventWithMessa
 	}
 }
 
-// bhv: sse002
 func TestEventStream_AnSSEStreamJoinsConsecutiveDataLinesWithANewlineAndSkipsCommentLines(t *testing.T) {
 	t.Parallel()
 	events := parseEvents(t, ": a comment\ndata: one\n: another\ndata: two\n\n")
@@ -528,7 +508,6 @@ func TestEventStream_AnSSEStreamJoinsConsecutiveDataLinesWithANewlineAndSkipsCom
 	}
 }
 
-// bhv: sse003
 func TestEventStream_AnSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFLineEnds(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]string{"LF": "\n", "CR": "\r", "CRLF": "\r\n"} {
@@ -545,7 +524,6 @@ func TestEventStream_AnSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFL
 	}
 }
 
-// bhv: sse004
 func TestEventStream_AnSSEEventWithAnEmptyDataBufferIsNotDeliveredButItsIdIsKept(t *testing.T) {
 	t.Parallel()
 	parser := newSseParser(strings.NewReader("id: 9\n\n"), 1024, "")
@@ -560,7 +538,6 @@ func TestEventStream_AnSSEEventWithAnEmptyDataBufferIsNotDeliveredButItsIdIsKept
 	}
 }
 
-// bhv: sse005
 func TestEventStream_AnSSEDataPayloadThatDoesNotDecodeRaisesASerializationErrorAndEndsTheStream(t *testing.T) {
 	t.Parallel()
 	number := func(data string) (int, error) {
@@ -594,7 +571,6 @@ func TestEventStream_AnSSEDataPayloadThatDoesNotDecodeRaisesASerializationErrorA
 	}
 }
 
-// bhv: sse008
 func TestEventStream_AnSSEReconnectWaitsTheServerRetryValueElseADelayThatDoublesUpToACap(t *testing.T) {
 	t.Parallel()
 	retry, retryAfter := int64(250), 5*time.Second
@@ -619,7 +595,6 @@ func TestEventStream_AnSSEReconnectWaitsTheServerRetryValueElseADelayThatDoubles
 	}
 }
 
-// bhv: sse009
 func TestEventStream_AnSSEGETStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure(t *testing.T) {
 	t.Parallel()
 	script := scripted("")
@@ -636,7 +611,6 @@ func TestEventStream_AnSSEGETStreamStopsAfterFiveConsecutiveFailedReconnectsByDe
 	}
 }
 
-// bhv: sse010
 func TestEventStream_AnSSEReconnectCounterResetsAfterAnEventIsReceived(t *testing.T) {
 	t.Parallel()
 	script := scripted("data: a\n\n", "data: b\n\n", "data: c\n\n", "")
@@ -651,7 +625,6 @@ func TestEventStream_AnSSEReconnectCounterResetsAfterAnEventIsReceived(t *testin
 	wantStrings(t, data, "a", "b", "c")
 }
 
-// bhv: sse011
 func TestEventStream_AnSSEStreamDoesNotReconnectAfterA204A4xxStatusOrAResponseThatIsNotTextEventStream(t *testing.T) {
 	t.Parallel()
 	none := scripted(noContentResponse())
@@ -698,7 +671,6 @@ func refusedStreamOption(t *testing.T, option RequestOption, want string) {
 	}
 }
 
-// bhv: sse030
 func TestEventStream_AMaxReconnectsBelowMinusOneIsRefusedBeforeAnyRequestIsSent(t *testing.T) {
 	t.Parallel()
 	for _, value := range []int{-2, -5} {
@@ -707,14 +679,12 @@ func TestEventStream_AMaxReconnectsBelowMinusOneIsRefusedBeforeAnyRequestIsSent(
 	}
 }
 
-// bhv: sse031
 func TestEventStream_ANegativeReconnectDelayIsRefusedBeforeAnyRequestIsSent(t *testing.T) {
 	t.Parallel()
 	refusedStreamOption(t, WithReconnectDelay(-time.Millisecond),
 		"invalid reconnectDelay: must not be negative (got -1ms)")
 }
 
-// bhv: sse032
 func TestEventStream_AMaxEventBytesOfZeroOrBelowIsRefusedBeforeAnyRequestIsSent(t *testing.T) {
 	t.Parallel()
 	for _, value := range []int{0, -1} {
@@ -723,7 +693,6 @@ func TestEventStream_AMaxEventBytesOfZeroOrBelowIsRefusedBeforeAnyRequestIsSent(
 	}
 }
 
-// bhv: sse033
 func TestEventStream_AnEventStreamReconnectReadsTheRetryAfterHeaderByTheSameGrammar(t *testing.T) {
 	t.Parallel()
 	for value, want := range map[string]time.Duration{
@@ -748,7 +717,6 @@ func TestEventStream_AnEventStreamReconnectReadsTheRetryAfterHeaderByTheSameGram
 	}
 }
 
-// bhv: sse014
 func TestEventStream_AnSSERetryFieldThatIsNotDigitsAndAnIdContainingNULAreIgnored(t *testing.T) {
 	t.Parallel()
 	parser := newSseParser(strings.NewReader("retry: 12x\nid: a\x00b\ndata: x\n\n"), 1024, "")
@@ -760,7 +728,6 @@ func TestEventStream_AnSSERetryFieldThatIsNotDigitsAndAnIdContainingNULAreIgnore
 	}
 }
 
-// bhv: sse016
 func TestEventStream_AnSSERequestWithABodyIsReconnectedOnlyWhenReconnectIsOnNeverASingleUseBody(t *testing.T) {
 	t.Parallel()
 	off := scripted("data: a\n\n", "data: b\n\n")
@@ -797,7 +764,6 @@ func TestEventStream_AnSSERequestWithABodyIsReconnectedOnlyWhenReconnectIsOnNeve
 	}
 }
 
-// bhv: sse017
 func TestEventStream_AnSSEEventWithAnIdAndNoDataIsNotDispatchedButUpdatesTheLastEventId(t *testing.T) {
 	t.Parallel()
 	script := scripted("data: a\nid: 1\n\nid: 2\n\n", "data: b\nid: 3\n\n", noContentResponse())
@@ -810,7 +776,6 @@ func TestEventStream_AnSSEEventWithAnIdAndNoDataIsNotDispatchedButUpdatesTheLast
 	}
 }
 
-// bhv: sse019
 func TestEventStream_AnSSEEventCutOffByTheEndOfTheConnectionIsDiscarded(t *testing.T) {
 	t.Parallel()
 	events := parseEvents(t, "data: whole\n\ndata: cut off\n")
@@ -822,7 +787,6 @@ func TestEventStream_AnSSEEventCutOffByTheEndOfTheConnectionIsDiscarded(t *testi
 	}
 }
 
-// bhv: sse021
 func TestEventStream_TheConfiguredSSETerminatorEndsTheStreamAndIsNotDelivered(t *testing.T) {
 	t.Parallel()
 	terminator := "[DONE]"
@@ -842,7 +806,6 @@ func TestEventStream_TheConfiguredSSETerminatorEndsTheStreamAndIsNotDelivered(t 
 	}
 }
 
-// bhv: sse022
 func TestEventStream_AnSSEErrorEventRaisesTheAPIErrorWithTheStatusAndDataAndIsNotReconnected(t *testing.T) {
 	t.Parallel()
 	script := scripted("event: update\ndata: fine\n\nevent: error\ndata: {\"why\":\"bad\"}\n\n", "data: again\n\n")
@@ -871,7 +834,6 @@ func TestEventStream_AnSSEErrorEventRaisesTheAPIErrorWithTheStatusAndDataAndIsNo
 	}
 }
 
-// bhv: sse023
 func TestEventStream_AnUnknownSSEFieldIsIgnored(t *testing.T) {
 	t.Parallel()
 	events := parseEvents(t, "mystery: 1\ndata: x\nanother\n\n")
@@ -880,7 +842,6 @@ func TestEventStream_AnUnknownSSEFieldIsIgnored(t *testing.T) {
 	}
 }
 
-// bhv: merged128
 func TestEventStream_AnEventStreamReadAfterItWasClosedEndsWithNoItems(t *testing.T) {
 	t.Parallel()
 	script := scripted("data: a\n\ndata: b\n\n")
@@ -908,7 +869,6 @@ func TestEventStream_AnEventStreamReadAfterItWasClosedEndsWithNoItems(t *testing
 	wantStrings(t, items)
 }
 
-// bhv: merged127
 func TestEventStream_AnEventStreamExposesTheIdOfTheLastEventItRead(t *testing.T) {
 	t.Parallel()
 	script := scripted("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n", noContentResponse())
@@ -930,7 +890,6 @@ func TestEventStream_AnEventStreamExposesTheIdOfTheLastEventItRead(t *testing.T)
 	}
 }
 
-// bhv: merged335
 func TestEventStream_TheTextFormOfAnEventShowsItsNameAndIdAndNeverItsData(t *testing.T) {
 	t.Parallel()
 	retry := int64(250)
@@ -940,7 +899,6 @@ func TestEventStream_TheTextFormOfAnEventShowsItsNameAndIdAndNeverItsData(t *tes
 	}
 }
 
-// bhv: merged337
 func TestEventStream_TheTextFormOfAStreamCountsTheItemsItHasDelivered(t *testing.T) {
 	t.Parallel()
 	shows := func(stream fmt.Stringer, want string) {
@@ -978,7 +936,6 @@ func TestEventStream_TheTextFormOfAStreamCountsTheItemsItHasDelivered(t *testing
 	shows(events, "SseStream{statusCode=200, eventsDelivered=2, lastEventID=7}")
 }
 
-// bhv: streaming047
 func TestEventStream_ClosingAnSSEStreamEndsAReadThatIsInProgress(t *testing.T) {
 	t.Parallel()
 	stream := sseOf(t, scripted("data: a\n\ndata: b\n\n").open, fast())

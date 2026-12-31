@@ -14,7 +14,7 @@ using System.Text.Json.Serialization;
 namespace PetstoreClient.Models;
 
 [JsonConverter(typeof(DossierEnvelopeConverter))]
-public record DossierEnvelope
+public record DossierEnvelope : global::PetstoreClient.IOpenUnion
 {
     /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals(DossierEnvelope? other)
@@ -223,7 +223,7 @@ public record DossierEnvelope
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the DossierEnvelope union"
+                    "DossierEnvelope holds a value that is not one of its variants"
                 );
             }
             /* anyOf is inclusive, so emit the union of every retained variant's

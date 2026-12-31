@@ -312,6 +312,9 @@ final class ValueSerializer {
       }
       return explode ? String.join("; ", parts) : name + "=" + String.join(",", parts);
     }
+    if (value instanceof Collection<?> parts) {
+      requireScalarItems(name, parts);
+    }
     List<String> items = toStringList(value);
     if (items.isEmpty()) {
       return "";
@@ -722,6 +725,10 @@ final class ValueSerializer {
           paramName, calendarDatesOf(dates), location, null, collectionFormat, style, explode);
     }
 
+    if (value instanceof Collection<?> parts) {
+      requireScalarItems(paramName, parts);
+    }
+
     if (style == null || style.isEmpty()) {
       return serialize(value, location, schemaType, collectionFormat);
     }
@@ -873,6 +880,50 @@ final class ValueSerializer {
     }
   }
 
+  /**
+   * Refuses a list parameter whose item is itself an object or a list, naming its index.
+   *
+   * @param paramName the parameter name, for the error message
+   * @param items the items of the list
+   * @throws SerializationException if an item is an object or a list
+   */
+  private static void requireScalarItems(String paramName, Collection<?> items) {
+    int index = 0;
+    for (Object item : items) {
+      if (isContainer(item)) {
+        throw new SerializationException(
+            "Parameter '"
+                + paramName
+                + "' has a nested value under '"
+                + index
+                + "', which cannot be written in this style");
+      }
+      index++;
+    }
+  }
+
+  /**
+   * Whether a value is an object or a list on the wire; a model or a union is judged by its JSON
+   * form.
+   */
+  private static boolean isContainer(@Nullable Object value) {
+    if (value instanceof Map<?, ?> || value instanceof Collection<?>) {
+      return true;
+    }
+    if (value == null
+        || value instanceof byte[]
+        || value instanceof Enum<?>
+        || value instanceof CharSequence
+        || value instanceof Number
+        || value instanceof Boolean
+        || value instanceof java.time.temporal.TemporalAccessor
+        || value instanceof java.time.Duration) {
+      return false;
+    }
+    String json = SERIALIZER.serialize(value);
+    return json.startsWith("{") || json.startsWith("[");
+  }
+
   private static List<String> toStringList(@Nullable Object value) {
     if (value instanceof Collection<?> col) {
       return col.stream().map(ObjectSerializer::stringify).collect(Collectors.toList());
@@ -902,6 +953,7 @@ final class ValueSerializer {
     }
     if (value instanceof java.util.Collection<?> items) {
       /* A list is written under its indexes, in the order of its items. */
+      requireScalarItems(paramName, items);
       int index = 0;
       for (Object item : items) {
         if (item != null) {

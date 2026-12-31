@@ -57,3 +57,5 @@ public struct CatalogEntryBase: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.legacyCode), forKey: .legacyCode)
   }
 }
+
+extension CatalogEntryBase: JSONObjectModel {}

@@ -112,6 +112,7 @@ class DefaultApiClient internal constructor(
      * corrupting the multipart part.
      */
     private val objectSerializer: ObjectSerializer = ObjectSerializer()
+    private val headerSelector: HeaderSelector = HeaderSelector()
 
     /**
      * Tracks whether [close] has been called. Use-after-close is a wrong call
@@ -578,13 +579,10 @@ class DefaultApiClient internal constructor(
                 kotlin.coroutines.coroutineContext[CallSettings]
                     ?.omitHeaders
                     .orEmpty()
-            mergedHeaders.putAll(defaultHeadersWithout(omitted))
+            headerSelector.fold(mergedHeaders, defaultHeadersWithout(omitted))
         }
-        for ((name, value) in headers) {
-            // Header names are case-insensitive: a later layer replaces the earlier one.
-            mergedHeaders.keys.removeAll { it.equals(name, ignoreCase = true) }
-            mergedHeaders[name] = value
-        }
+        // Header names are case-insensitive: a later layer replaces the earlier one.
+        headerSelector.fold(mergedHeaders, headers)
 
         if (transportOptions.userAgent != null && !hasHeader(mergedHeaders, "User-Agent")) {
             mergedHeaders["User-Agent"] = transportOptions.userAgent!!
@@ -628,7 +626,7 @@ class DefaultApiClient internal constructor(
                     buildRequestBody(this, method, body, mergedHeaders)
                 }
             } catch (e: Exception) {
-                throw transportFailure(e)
+                throw transportFailure(e, budget)
             }
         try {
             // Redirects are ALWAYS handled manually so we can strip caller-supplied
@@ -658,7 +656,7 @@ class DefaultApiClient internal constructor(
                     try {
                         hop.discardBody() // consume redirect body to release the connection
                     } catch (e: Exception) {
-                        throw transportFailure(e)
+                        throw transportFailure(e, budget)
                     }
                     // Refuse non-HTTP(S) redirect schemes (javascript:, file:,
                     // data:, etc.). URI.resolve() preserves whatever scheme the
@@ -776,7 +774,7 @@ class DefaultApiClient internal constructor(
                                 buildRequestBody(this, currentMethod, nextBody, redirectHeaders)
                             }
                         } catch (e: Exception) {
-                            throw transportFailure(e)
+                            throw transportFailure(e, budget)
                         }
                     redirectsRemaining--
                 }
@@ -825,7 +823,7 @@ class DefaultApiClient internal constructor(
                     hop.response.bodyAsBytes()
                 }
             } catch (e: Exception) {
-                throw transportFailure(e)
+                throw transportFailure(e, budget)
             }
         // Decode the Content-Encoding here, after the body has been read, so
         // a corrupt compressed body is told apart from an I/O failure: a
@@ -928,16 +926,12 @@ class DefaultApiClient internal constructor(
                     }
                     collected.write(chunk, 0, count)
                 }
-            }
-            val remaining = budget.remainingMillis()
-            if (remaining == null) {
-                drain()
-            } else {
-                try {
-                    kotlinx.coroutines.withTimeout(maxOf(remaining, 1L)) { drain() }
-                } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                    throw budget.bodyExpired(e)
+                if (hasBody && declared != null && total != declared) {
+                    throw java.io.IOException("The body ended after $total of $declared bytes")
                 }
+            }
+            if (budget.withinBudget { drain() } == null) {
+                throw budget.bodyExpired(java.util.concurrent.TimeoutException("end-to-end timeout exhausted"))
             }
             complete = true
             return collected.toByteArray()
@@ -963,23 +957,40 @@ class DefaultApiClient internal constructor(
      * - Any other failure (connection refused, DNS, TLS, reset) becomes
      *   [NetworkException]. The original exception is kept as the cause.
      */
-    private fun transportFailure(e: Exception): Exception =
+    private fun transportFailure(
+        e: Exception,
+        budget: TimeoutBudget,
+    ): Exception =
         when (e) {
             is io.ktor.client.plugins.HttpRequestTimeoutException,
             is io.ktor.client.network.sockets.ConnectTimeoutException,
             is io.ktor.client.network.sockets.SocketTimeoutException,
             is java.net.SocketTimeoutException,
-            -> NetworkTimeoutException(redactUrlsInMessage(e.toString()), e)
+            -> timeoutFailure(e, budget)
             is kotlinx.coroutines.CancellationException -> e
             is java.nio.channels.UnresolvedAddressException -> NetworkException(redactUrlsInMessage(e.toString()), e)
             is IllegalArgumentException -> e
             is OpenAPIException -> e
             else ->
                 if (isTimeoutCause(e)) {
-                    NetworkTimeoutException(redactUrlsInMessage(e.toString()), e)
+                    timeoutFailure(e, budget)
                 } else {
                     NetworkException(redactUrlsInMessage(e.toString()), e)
                 }
+        }
+
+    /**
+     * The error of a timer of the engine that fired. Once the end-to-end budget is spent the text is
+     * the one of that budget; a shorter limit of a client the caller supplied keeps its own text.
+     */
+    private fun timeoutFailure(
+        e: Exception,
+        budget: TimeoutBudget,
+    ): NetworkTimeoutException =
+        if ((budget.remainingMillis() ?: 1L) <= 0L) {
+            budget.expired(e)
+        } else {
+            NetworkTimeoutException(redactUrlsInMessage(e.toString()), e)
         }
 
     /** Whether a timeout is among the causes of [e]. The walk is bounded, so a cyclic chain ends it. */
@@ -1079,13 +1090,23 @@ class DefaultApiClient internal constructor(
          * the response is held open like a stream's instead of being read whole by Ktor. */
         val capped = !stream && transportOptions.maxResponseBytes != null
         if (!stream && !capped) {
-            return Hop(
+            val send: suspend () -> HttpResponse = {
                 httpClient.request(url) {
                     budget.applyTo(this)
                     configure()
-                },
-                null,
-            )
+                }
+            }
+            /* D232: the engine times a buffered hop in real time, so a clock that keeps its own
+             * deadlines also bounds it here. */
+            val remaining = if (clock is DeadlineClock) budget.remainingMillis() else null
+            val response =
+                if (remaining == null || remaining <= 0) {
+                    send()
+                } else {
+                    withClockDeadline(clock, remaining.milliseconds, send)
+                        ?: throw budget.responseExpired(java.util.concurrent.TimeoutException("no complete response"))
+                }
+            return Hop(response, null)
         }
         val ready = kotlinx.coroutines.CompletableDeferred<HttpResponse>()
         val release = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -1626,17 +1647,33 @@ internal class TimeoutBudget(
     /** Milliseconds left, or null when there is no timeout. May be zero or negative once spent. */
     fun remainingMillis(): Long? = deadline?.let { -it.elapsedNow().inWholeMilliseconds }
 
+    /**
+     * Runs [block] within the remaining budget on the injected clock, so a fake clock that moves
+     * ends the wait; null when the budget ran out first. Without a timeout the block always runs.
+     */
+    suspend fun <T> withinBudget(block: suspend () -> T): T? {
+        val left = remainingMillis() ?: return block()
+        return withClockDeadline(clock, maxOf(left, 1L).milliseconds, block)
+    }
+
     /** The error of an end-to-end timeout that ran out while the response headers were awaited. */
     fun expired(cause: Throwable): NetworkTimeoutException =
         NetworkTimeoutException(
-            "Request timed out: no response headers within the $timeoutMillis ms timeout",
+            "Request timed out after $timeoutMillis ms",
+            java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },
+        )
+
+    /** The error of an end-to-end timeout that ran out before a buffered response was complete. */
+    fun responseExpired(cause: Throwable): NetworkTimeoutException =
+        NetworkTimeoutException(
+            "Request timed out after $timeoutMillis ms",
             java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },
         )
 
     /** The error of an end-to-end timeout that ran out while a buffered body was being read. */
     fun bodyExpired(cause: Throwable): NetworkTimeoutException =
         NetworkTimeoutException(
-            "Request timed out: the response body was not read within the $timeoutMillis ms timeout",
+            "Request timed out after $timeoutMillis ms",
             java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },
         )
 
@@ -1653,7 +1690,7 @@ internal class TimeoutBudget(
         val remaining = end?.let { -it.elapsedNow().inWholeMilliseconds }
         if (remaining != null && remaining <= 0) {
             throw NetworkTimeoutException(
-                "Request timed out: the $timeoutMillis ms end-to-end timeout was spent before the next hop",
+                "Request timed out after $timeoutMillis ms",
                 java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted"),
             )
         }
@@ -1675,7 +1712,7 @@ internal class TimeoutBudget(
         val remaining = -end.elapsedNow().inWholeMilliseconds
         if (remaining <= 0) {
             throw NetworkTimeoutException(
-                "Request timed out: the $timeoutMillis ms end-to-end timeout was spent before the next hop",
+                "Request timed out after $timeoutMillis ms",
                 java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted"),
             )
         }

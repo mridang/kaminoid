@@ -47,7 +47,6 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -128,7 +127,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry001")
   @DisplayName("the span is named with the spec operation id and has kind client")
   void theSpanIsNamedWithTheSpecOperationIdAndHasKindClient() {
     run(
@@ -141,7 +139,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry002")
   @DisplayName(
       "a 2xx response sets the method, URL template, server address and status code on the span and"
           + " leaves the span status unset")
@@ -162,7 +159,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry003")
   @DisplayName(
       "a 4xx or 5xx response sets the error type to the status code and marks the span as an error")
   void a4xxOr5xxResponseSetsTheErrorTypeToTheStatusCodeAndMarksTheSpanAsAnError() {
@@ -178,7 +174,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry004")
   @DisplayName(
       "the error type is timeout network error serialization error cancelled or OTHER as matched")
   void theErrorTypeIsTimeoutNetworkErrorSerializationErrorCancelledOrOTHERAsMatched() {
@@ -226,7 +221,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry005")
   @DisplayName("a call with no response sets no status code on the span")
   void callWithNoResponseSetsNoStatusCodeOnTheSpan() {
     run(
@@ -246,7 +240,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry006")
   @DisplayName(
       "the span is a child of the callers active span and the traceparent names it as parent")
   void theSpanIsAChildOfTheCallersActiveSpanAndTheTraceparentNamesItAsParent() {
@@ -276,7 +269,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry007")
   @DisplayName("a call retried by the transport records one span and one count")
   void callRetriedByTheTransportRecordsOneSpanAndOneCount() {
     run(
@@ -292,7 +284,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry008")
   @DisplayName(
       "the request count is incremented once per call with the same attributes as the span")
   void theRequestCountIsIncrementedOncePerCallWithTheSameAttributesAsTheSpan() {
@@ -309,7 +300,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry009")
   @DisplayName(
       "the duration histogram records one value in seconds per call with the spans attributes")
   void theDurationHistogramRecordsOneValueInSecondsPerCallWithTheSpansAttributes() {
@@ -329,7 +319,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("clock001")
   @DisplayName("the duration histogram records the outcome duration in seconds")
   void theDurationHistogramRecordsTheOutcomeDurationInSeconds() {
     ManualClock clock = new ManualClock();
@@ -350,7 +339,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("merged246")
   @DisplayName("the request count instrument carries a name and a unit but no description")
   void theRequestCountInstrumentCarriesANameAndAUnitButNoDescription() {
     run(
@@ -364,7 +352,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry010")
   @DisplayName(
       "the instrumentation scope is named after the published package and carries the SDK version")
   void theInstrumentationScopeIsNamedAfterThePublishedPackageAndCarriesTheSDKVersion() {
@@ -383,7 +370,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry011")
   @DisplayName("a provider handed to the adapter is used instead of the global one")
   void providerHandedToTheAdapterIsUsedInsteadOfTheGlobalOne() {
     InMemorySpanExporter other = InMemorySpanExporter.create();
@@ -429,7 +415,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry040")
   @DisplayName(
       "a propagator handed to the adapter writes the trace headers instead of the global one")
   void propagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfTheGlobalOne() {
@@ -448,7 +433,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("merged262")
   @DisplayName("the adapter writes trace headers through the globally installed propagator")
   void theAdapterWritesTraceHeadersThroughTheGloballyInstalledPropagator() {
     GlobalOpenTelemetry.set(otel);
@@ -466,7 +450,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry012")
   @DisplayName("with no provider configured the adapter does nothing and the call is unchanged")
   void withNoProviderConfiguredTheAdapterDoesNothingAndTheCallIsUnchanged() {
     Map<String, String> headers = new HashMap<>();
@@ -480,7 +463,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry013")
   @DisplayName("the span ends exactly once, also when the call fails")
   void theSpanEndsExactlyOnceAlsoWhenTheCallFails() {
     BaseApiTest.RecordingHook inner = new BaseApiTest.RecordingHook();
@@ -503,7 +485,6 @@ class OpenTelemetryCallHookTest {
   }
 
   @Test
-  @Tag("telemetry014")
   @DisplayName("no attribute carries a query string a header value or a credential")
   void noAttributeCarriesAQueryStringAHeaderValueOrACredential() {
     Map<String, String> headers = new HashMap<>();

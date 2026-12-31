@@ -171,3 +171,5 @@ extension CatalogEntry: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension CatalogEntry: JSONObjectModel {}

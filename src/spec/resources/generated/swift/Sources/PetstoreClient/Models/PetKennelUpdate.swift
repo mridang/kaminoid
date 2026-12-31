@@ -82,3 +82,5 @@ public struct PetKennelUpdate: Codable, Sendable, Equatable, Hashable {
     if case .null = self.doors { try container.encodeNil(forKey: .doors) }
   }
 }
+
+extension PetKennelUpdate: JSONObjectModel {}

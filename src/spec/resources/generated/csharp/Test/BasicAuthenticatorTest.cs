@@ -16,7 +16,6 @@ namespace Test;
 public class BasicAuthenticatorTest
 {
     [Fact(DisplayName = "valid credentials produce basic header")]
-    [Trait("bhv", "authbasic011")]
     public void ValidCredentialsProduceBasicHeader()
     {
         var auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -25,7 +24,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "missing or empty credentials fail at construction")]
-    [Trait("bhv", "authbasic003")]
     public void MissingOrEmptyCredentialsFailAtConstruction()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -43,7 +41,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "rejects username with crlf at construction")]
-    [Trait("bhv", "authbasic009")]
     public void RejectsUsernameWithCrlfAtConstruction()
     {
         // auth-validation-timing: credentials are validated eagerly at
@@ -55,7 +52,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "rejects password with nul at construction")]
-    [Trait("bhv", "authbasic007")]
     public void RejectsPasswordWithNulAtConstruction()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -64,7 +60,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "rejects username with colon at construction")]
-    [Trait("bhv", "authbasic008")]
     public void RejectsUsernameWithColonAtConstruction()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -73,7 +68,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "the string form of a basic authenticator never contains the password")]
-    [Trait("bhv", "authbasic005")]
     public void TheStringFormOfABasicAuthenticatorNeverContainsThePassword()
     {
         // authenticator-secret-in-default-string-repr: the default ToString()
@@ -87,7 +81,6 @@ public class BasicAuthenticatorTest
     /// the masked placeholder present.
     /// </summary>
     [Fact(DisplayName = "the string form of the basic scheme masks the password")]
-    [Trait("bhv", "authbasic006")]
     public void TheStringFormOfTheBasicSchemeMasksThePassword()
     {
         var auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -97,7 +90,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "the redacted repr shows host and username and masks the password")]
-    [Trait("bhv", "authbasic010")]
     public void TheRedactedReprShowsHostAndUsernameAndMasksThePassword()
     {
         var auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -109,7 +101,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "non-ASCII credentials are encoded with the UTF-8 character set")]
-    [Trait("bhv", "authbasic004")]
     public void NonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet()
     {
         var auth = new BasicAuthenticator(
@@ -125,7 +116,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "a basic authenticator masks the password in its debug output")]
-    [Trait("bhv", "authbasic020")]
     public void ABasicAuthenticatorMasksThePasswordInItsDebugOutput()
     {
         var auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -163,7 +153,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "a basic password may contain a colon")]
-    [Trait("bhv", "authbasic018")]
     public void ABasicPasswordMayContainAColon()
     {
         var auth = new BasicAuthenticator("https://api.example.com", "alice", "p:ss");
@@ -174,7 +163,6 @@ public class BasicAuthenticatorTest
     [Fact(
         DisplayName = "a credential refused at construction names whether the username or password is wrong"
     )]
-    [Trait("bhv", "errors081")]
     public void ACredentialRefusedAtConstructionNamesWhetherTheUsernameOrPasswordIsWrong()
     {
         var user = Assert.Throws<ArgumentException>(() =>
@@ -222,7 +210,6 @@ public class BasicAuthenticatorTest
     [Fact(
         DisplayName = "the MD5 answer to the RFC 7616 example challenge has the expected response and field order"
     )]
-    [Trait("bhv", "authdigest700")]
     public void TheMD5AnswerToTheRFC7616ExampleChallengeHasTheExpectedResponseAndFieldOrder()
     {
         DigestAuthenticator digest = RfcDigest();
@@ -267,7 +254,6 @@ public class BasicAuthenticatorTest
     [Fact(
         DisplayName = "the SHA 256 digest answer to the RFC 7616 example challenge has the expected response"
     )]
-    [Trait("bhv", "authdigest701")]
     public void TheSHA256DigestAnswerToTheRFC7616ExampleChallengeHasTheExpectedResponse()
     {
         IChallengeAuthenticator sha256 = RfcDigest();
@@ -297,7 +283,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "a challenge without qop is answered in the RFC 2069 form")]
-    [Trait("bhv", "authdigest704")]
     public void AChallengeWithoutQopIsAnsweredInTheRFC2069Form()
     {
         IChallengeAuthenticator plain = RfcDigest();
@@ -327,7 +312,6 @@ public class BasicAuthenticatorTest
     [Fact(
         DisplayName = "a challenge offering only qop auth int or an unknown algorithm is not answered"
     )]
-    [Trait("bhv", "authdigest705")]
     public void AChallengeOfferingOnlyQopAuthIntOrAnUnknownAlgorithmIsNotAnswered()
     {
         IChallengeAuthenticator authInt = RfcDigest();
@@ -345,7 +329,6 @@ public class BasicAuthenticatorTest
     [Theory(
         DisplayName = "malformed basic credentials are rejected when the authenticator is built"
     )]
-    [Trait("bhv", "merged244")]
     [InlineData("ali\rce", "")]
     [InlineData("ali\nce", "")]
     [InlineData("ali\0ce", "")]
@@ -372,7 +355,6 @@ public class BasicAuthenticatorTest
     }
 
     [Fact(DisplayName = "unusable credentials fail at construction and the password is masked")]
-    [Trait("bhv", "authdigest706")]
     public void AnEmptyUsernameOrADoubleQuoteFailsAtConstructionAndThePasswordIsMasked()
     {
         string secret = string.Concat("s3", "cret");

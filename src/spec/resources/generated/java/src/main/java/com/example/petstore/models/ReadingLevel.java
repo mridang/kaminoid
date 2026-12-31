@@ -101,8 +101,7 @@ public class ReadingLevel {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "ReadingLevel holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "ReadingLevel holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

@@ -1881,10 +1881,7 @@ class BaseApi {
     Map<String, String> headers,
     Map<String, String> extra,
   ) {
-    extra.forEach((name, value) {
-      headers.removeWhere((k, _) => k.toLowerCase() == name.toLowerCase());
-      headers[name] = value;
-    });
+    applyHeaderSet(headers, extra);
   }
 
   /// Time left of the end-to-end timeout of [budgetMs] milliseconds, never
@@ -2031,20 +2028,20 @@ class BaseApi {
            * to the return type and surfacing a raw TypeError. */
           data = null;
         } else if (returnsBytes &&
-            _headerSelector.isJsonMime(responseContentType)) {
-          /* Top-level `format: byte` response carried as application/json: the
-           * body is a JSON string LITERAL, e.g. `"dGVzdC1pbWFnZQ=="` (quotes
-           * included). JSON-parse it first to recover the inner base64 string,
-           * then base64-decode to raw bytes. Decoding the raw body directly
-           * would either choke on the quotes or (via the utf8 fallback) return
-           * the bytes of the quoted literal — both wrong. */
-          final inner = parseJson(response.body);
-          if (inner is String) {
-            data = decodeBase64(inner) as T?;
+            (responseContentType.isEmpty ||
+                _headerSelector.isJsonMime(responseContentType))) {
+          /* A `format: byte` result under a JSON type, or under none, is a JSON
+           * string of base64. A body that does not start with a quote is handed
+           * over as the bytes that arrived, JSON or not. */
+          if (response.body.trimLeft().startsWith('"')) {
+            data = decodeBase64(parseJson(response.body) as String) as T?;
           } else {
-            /* Any other JSON document is handed over as the bytes that arrived. */
             data = Uint8List.fromList(utf8.encode(response.body)) as T?;
           }
+        } else if (returnsBytes && _isTextContentType(responseContentType)) {
+          /* The transport carries a text body as text, so its bytes are the
+           * UTF-8 of that text; it is never read as base64. */
+          data = Uint8List.fromList(utf8.encode(response.body)) as T?;
         } else if (returnsBytes) {
           try {
             /* Body may be either base64 (the DefaultApiClient path) or a

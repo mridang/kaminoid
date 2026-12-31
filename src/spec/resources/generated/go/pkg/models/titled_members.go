@@ -79,7 +79,7 @@ func (o TitledMembers) MarshalJSON() ([]byte, error) {
 	case Note, Tagged:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of TitledMembers", o.value)
+	return nil, fmt.Errorf("TitledMembers holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

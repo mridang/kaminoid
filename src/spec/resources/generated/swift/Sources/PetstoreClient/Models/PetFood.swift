@@ -169,3 +169,5 @@ extension PetFood: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension PetFood: JSONObjectModel {}

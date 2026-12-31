@@ -171,3 +171,5 @@ extension ConstUnion: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension ConstUnion: JSONObjectModel {}

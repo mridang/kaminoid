@@ -150,3 +150,5 @@ public struct Workspace: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.outcome), forKey: .outcome)
   }
 }
+
+extension Workspace: JSONObjectModel {}

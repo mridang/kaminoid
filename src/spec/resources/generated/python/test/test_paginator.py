@@ -281,7 +281,6 @@ def _next_url_server(raw_server: Any, pages: int) -> _PagedServer:
 
 
 class TestPagedLists:
-    @pytest.mark.bhv("pagination960")
     async def test_a_request_url_on_a_pages_method_is_the_first_page_only_and_the_next_pages_are_requested_as_the_document_says(
         self, raw_server: Any
     ) -> None:
@@ -326,7 +325,6 @@ class TestPagedLists:
             )
             assert built.headers.get("Authorization") == sent
 
-    @pytest.mark.bhv("pagination001")
     async def test_a_paged_operation_reads_no_page_until_the_first_item_or_page_is_requested(
         self, raw_server: Any
     ) -> None:
@@ -340,7 +338,6 @@ class TestPagedLists:
         await paginator.items().__anext__()
         assert len(server.seen) == 1, "the first read sends the first request"
 
-    @pytest.mark.bhv("pagination002")
     async def test_a_token_cursor_operation_yields_every_item_of_every_page_in_order_sending_each_next_cursor(
         self, raw_server: Any
     ) -> None:
@@ -355,7 +352,6 @@ class TestPagedLists:
         ]
         assert _params_seen(server, "cursor") == [None, "c1", "c2"]
 
-    @pytest.mark.bhv("pagination003")
     async def test_the_next_request_is_sent_only_when_the_consumer_asks_for_more_items(
         self, raw_server: Any
     ) -> None:
@@ -369,7 +365,6 @@ class TestPagedLists:
         await items.__anext__()
         assert len(server.seen) == 2, "the third item needed the second page"
 
-    @pytest.mark.bhv("pagination004")
     async def test_an_offset_and_limit_operation_advances_the_offset_by_the_items_received_and_ends_on_an_empty_page(
         self, raw_server: Any
     ) -> None:
@@ -383,7 +378,6 @@ class TestPagedLists:
         ]
         assert _params_seen(server, "offset") == [None, "2", "4", "5"]
 
-    @pytest.mark.bhv("pagination005")
     async def test_a_page_number_operation_starts_at_the_supplied_page_and_increments_it(
         self, raw_server: Any
     ) -> None:
@@ -397,7 +391,6 @@ class TestPagedLists:
         ]
         assert _params_seen(server, "page") == [None, "2", "3", "4"]
 
-    @pytest.mark.bhv("pagination006")
     async def test_an_id_cursor_operation_ends_when_has_more_is_false(
         self, raw_server: Any
     ) -> None:
@@ -414,7 +407,6 @@ class TestPagedLists:
             "the page with has_more false was the last request"
         )
 
-    @pytest.mark.bhv("pagination007")
     async def test_a_link_header_operation_follows_rel_next_and_ends_when_it_is_absent(
         self, raw_server: Any
     ) -> None:
@@ -427,7 +419,6 @@ class TestPagedLists:
         assert _params_seen(server, "page") == [None, "1", "2"]
         assert server.seen[2].path == "/pet/feed"
 
-    @pytest.mark.bhv("pagination008")
     async def test_a_link_next_url_on_another_origin_is_refused_and_no_credentials_are_sent_to_it(
         self, raw_server: Any
     ) -> None:
@@ -454,7 +445,6 @@ class TestPagedLists:
         assert len(elsewhere.seen) == 0, "nothing was sent to the other origin"
         assert len(origin.seen) == 1
 
-    @pytest.mark.bhv("pagination009")
     async def test_an_empty_page_with_a_next_cursor_continues_and_an_absent_null_or_empty_cursor_ends_iteration(
         self, raw_server: Any
     ) -> None:
@@ -475,7 +465,6 @@ class TestPagedLists:
                 f"the empty page continued and the end ended: {end}"
             )
 
-    @pytest.mark.bhv("pagination010")
     async def test_pages_yield_one_page_per_response_with_its_items_status_headers_body_and_next_cursor(
         self, raw_server: Any
     ) -> None:
@@ -497,7 +486,6 @@ class TestPagedLists:
         assert pages[0].next_cursor == "c1"
         assert pages[1].next_cursor is None
 
-    @pytest.mark.bhv("pagination011")
     async def test_the_cursor_passed_to_the_paged_method_is_the_starting_position_and_the_first_request_sends_it(
         self, raw_server: Any
     ) -> None:
@@ -508,7 +496,6 @@ class TestPagedLists:
         ) == ["p1-0", "p2-0"]
         assert server.seen[0].param("cursor") == "c1"
 
-    @pytest.mark.bhv("pagination012")
     async def test_resuming_with_the_next_cursor_of_a_page_continues_with_the_following_page(
         self, raw_server: Any
     ) -> None:
@@ -523,7 +510,6 @@ class TestPagedLists:
             api.list_pet_catalog_pages(ListPetCatalogOptions(cursor=resume))
         ) == ["p1-0", "p2-0"]
 
-    @pytest.mark.bhv("pagination013")
     async def test_every_other_parameter_including_the_page_size_is_repeated_unchanged_on_each_page_request(
         self, raw_server: Any
     ) -> None:
@@ -539,7 +525,6 @@ class TestPagedLists:
             assert request.headers["x-keep"] == "yes"
         assert _params_seen(server, "cursor") == [None, "c1", "c2"]
 
-    @pytest.mark.bhv("pagination014")
     async def test_a_repeated_cursor_or_an_offset_that_does_not_advance_raises_a_pagination_error_not_a_loop(
         self, raw_server: Any
     ) -> None:
@@ -561,7 +546,6 @@ class TestPagedLists:
         with pytest.raises(StopAsyncIteration):
             await items.__anext__()
 
-    @pytest.mark.bhv("pagination015")
     async def test_an_error_on_a_later_page_is_raised_after_the_earlier_items_are_delivered_and_ends_iteration(
         self, raw_server: Any
     ) -> None:
@@ -583,7 +567,6 @@ class TestPagedLists:
             await items.__anext__()
         assert len(server.seen) == 2
 
-    @pytest.mark.bhv("pagination016")
     async def test_a_503_on_the_second_page_is_retried_under_the_retry_rules_and_iteration_continues(
         self, raw_server: Any
     ) -> None:
@@ -600,7 +583,6 @@ class TestPagedLists:
         ) == ["p0-0", "p1-0"]
         assert _params_seen(server, "cursor") == [None, "c1", "c1"]
 
-    @pytest.mark.bhv("pagination017")
     async def test_the_per_call_timeout_headers_and_retry_count_apply_to_each_page_request(
         self, raw_server: Any
     ) -> None:
@@ -640,7 +622,6 @@ class TestPagedLists:
         with pytest.raises(NetworkTimeoutException):
             await items.__anext__()
 
-    @pytest.mark.bhv("pagination018")
     async def test_stopping_early_sends_no_further_request_and_leaves_nothing_to_close(
         self, raw_server: Any
     ) -> None:
@@ -662,7 +643,6 @@ class TestPagedLists:
         assert not hasattr(paginator, "close") and not hasattr(paginator, "aclose")
         assert not hasattr(paginator, "__aexit__")
 
-    @pytest.mark.bhv("pagination019")
     async def test_cancelling_mid_iteration_aborts_the_in_flight_page_request_and_is_not_a_timeout(
         self, raw_server: Any
     ) -> None:
@@ -686,7 +666,6 @@ class TestPagedLists:
             await task
         assert time.monotonic() - started < 5, "the cancelled iteration stops promptly"
 
-    @pytest.mark.bhv("pagination020")
     async def test_iterating_a_second_time_starts_again_from_the_starting_position(
         self, raw_server: Any
     ) -> None:
@@ -698,7 +677,6 @@ class TestPagedLists:
         assert len(server.seen) == 4, "the second loop read both pages again"
         assert _params_seen(server, "cursor") == [None, "c1", None, "c1"]
 
-    @pytest.mark.bhv("pagination021")
     async def test_a_page_that_does_not_decode_fails_with_a_serialization_error_after_the_earlier_items(
         self, raw_server: Any
     ) -> None:
@@ -719,7 +697,6 @@ class TestPagedLists:
         with pytest.raises(StopAsyncIteration):
             await items.__anext__()
 
-    @pytest.mark.bhv("pagination022")
     async def test_a_refreshed_credential_is_used_for_the_next_page(
         self, raw_server: Any
     ) -> None:
@@ -742,7 +719,6 @@ class TestPagedLists:
             "Bearer token-3",
         ]
 
-    @pytest.mark.bhv("pagination023")
     async def test_an_error_from_a_link_driven_page_request_carries_the_path_without_the_query(
         self, raw_server: Any
     ) -> None:
@@ -763,7 +739,6 @@ class TestPagedLists:
         assert failure.value.request_path == "/pet/feed"
         assert "s3" not in str(failure.value)
 
-    @pytest.mark.bhv("pagination024")
     async def test_an_operation_with_two_candidate_cursors_two_array_properties_a_non_get_method_or_several_2xx_bodies_gets_no_paged_method(
         self,
     ) -> None:
@@ -783,7 +758,6 @@ class TestPagedLists:
             "the ambiguous operation keeps its base method"
         )
 
-    @pytest.mark.bhv("pagination025")
     async def test_a_paged_method_has_the_same_parameters_in_the_same_order_as_the_base_method(
         self,
     ) -> None:
@@ -803,7 +777,6 @@ class TestPagedLists:
             )
             assert "Paginator" not in str(inspect.signature(base).return_annotation)
 
-    @pytest.mark.bhv("pagination026")
     async def test_the_generator_option_overrides_inference_and_can_switch_an_operation_or_the_feature_off(
         self,
     ) -> None:
@@ -816,7 +789,6 @@ class TestPagedLists:
         )
         assert "list_pet_archive" in names, "its base method remains"
 
-    @pytest.mark.bhv("pagination027")
     async def test_headers_and_options_given_to_the_paged_method_are_sent_on_every_page_request(
         self, raw_server: Any
     ) -> None:
@@ -833,7 +805,6 @@ class TestPagedLists:
             "the first page carries the page size"
         )
 
-    @pytest.mark.bhv("pagination028")
     async def test_the_next_pages_cursor_comes_from_the_accepted_response_never_from_a_retried_attempt(
         self, raw_server: Any
     ) -> None:
@@ -853,7 +824,6 @@ class TestPagedLists:
         ) == ["p0-0", "p1-0"]
         assert _params_seen(server, "cursor") == [None, None, "c1"]
 
-    @pytest.mark.bhv("pagination033")
     async def test_a_link_header_on_several_lines_is_read_whole_and_a_rel_next_on_the_second_line_is_followed(
         self,
     ) -> None:
@@ -878,7 +848,6 @@ class TestPagedLists:
         assert [item async for item in pages] == ["i1", "i2"]
         assert asked == [None, "http://localhost/items?page=2"]
 
-    @pytest.mark.bhv("merged277")
     async def test_the_first_rel_parameter_of_a_link_counts_even_when_it_is_empty(
         self,
     ) -> None:
@@ -890,7 +859,6 @@ class TestPagedLists:
         ):
             assert next_link(header) == target, header
 
-    @pytest.mark.bhv("merged336")
     async def test_the_text_form_of_a_page_shows_its_item_count_and_status_and_never_its_items_or_body(
         self,
     ) -> None:
@@ -905,7 +873,6 @@ class TestPagedLists:
         assert repr(page) == "Page(items=1, status_code=200)"
         assert str(page) == repr(page)
 
-    @pytest.mark.bhv("pagination034")
     @pytest.mark.parametrize("next_url", ["", "  "])
     async def test_an_empty_or_blank_next_url_in_the_body_ends_the_list_after_one_request(
         self, next_url: str
@@ -926,7 +893,6 @@ class TestPagedLists:
         assert [item async for item in pages] == ["i0"]
         assert asked == [None]
 
-    @pytest.mark.bhv("pagination035")
     async def test_white_space_around_a_next_link_is_trimmed_line_breaks_included(
         self,
     ) -> None:
@@ -948,7 +914,6 @@ class TestPagedLists:
         assert [item async for item in pages] == ["i0", "i1"]
         assert asked == [None, "http://localhost/items?page=2"]
 
-    @pytest.mark.bhv("pagination029")
     async def test_a_next_url_in_the_body_is_followed_and_a_next_url_on_another_origin_is_refused(
         self, raw_server: Any
     ) -> None:
@@ -989,7 +954,6 @@ class TestPagedLists:
         assert "p=1" not in str(refused.value), "the message holds no query"
         assert len(elsewhere.seen) == 0, "nothing was sent to the other origin"
 
-    @pytest.mark.bhv("pagination030")
     async def test_a_vendor_extension_on_an_operation_is_read_as_a_hint_and_the_override_option_wins_over_it(
         self,
     ) -> None:
@@ -997,7 +961,6 @@ class TestPagedLists:
             "the operation whose names are no known cursor is paged by its hint"
         )
 
-    @pytest.mark.bhv("pagination031")
     async def test_a_repeated_cursor_failure_is_a_pagination_error_and_is_not_a_network_error_or_an_api_error(
         self, raw_server: Any
     ) -> None:
@@ -1015,7 +978,6 @@ class TestPagedLists:
         assert isinstance(failure.value, PaginationException)
         assert not isinstance(failure.value, (ApiException, NetworkException))
 
-    @pytest.mark.bhv("pagination032")
     async def test_an_operation_that_is_streamed_is_never_also_given_a_paged_method(
         self,
     ) -> None:

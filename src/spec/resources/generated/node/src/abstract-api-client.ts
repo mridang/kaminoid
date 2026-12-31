@@ -642,8 +642,11 @@ export abstract class AbstractApiClient implements ApiClient {
       );
     } finally {
       this.inFlight--;
-      if (this.closed && this.inFlight === 0) {
-        await this.releaseTransportOnce();
+      if (this.inFlight === 0) {
+        this.abandonConnecting();
+        if (this.closed) {
+          await this.releaseTransportOnce();
+        }
       }
     }
   }
@@ -920,8 +923,11 @@ export abstract class AbstractApiClient implements ApiClient {
         finished = true;
         this.openStreams.delete(life);
         this.inFlight--;
-        if (this.closed && this.inFlight === 0) {
-          this.releaseTransportOnce().catch(() => undefined);
+        if (this.inFlight === 0) {
+          this.abandonConnecting();
+          if (this.closed) {
+            this.releaseTransportOnce().catch(() => undefined);
+          }
         }
       },
     };
@@ -1386,7 +1392,9 @@ export abstract class AbstractApiClient implements ApiClient {
 
   /**
    * Copy `base` with every header of `layer` added, a header of any case in
-   * `base` being replaced by the one in `layer` of the same name.
+   * `base` being replaced by the one in `layer` of the same name. Each of the two
+   * is taken in ascending code-unit order, so of two spellings of one name in it
+   * the last sorted one is kept, the same in every SDK.
    *
    * @param base the headers to start from
    * @param layer the headers that win
@@ -1396,12 +1404,17 @@ export abstract class AbstractApiClient implements ApiClient {
     base: Readonly<Record<string, string>>,
     layer: Readonly<Record<string, string>>,
   ): Record<string, string> {
-    const names = new Set(Object.keys(layer).map((key) => key.toLowerCase()));
     const out: Record<string, string> = {};
-    for (const [key, value] of Object.entries(base)) {
-      if (!names.has(key.toLowerCase())) out[key] = value;
+    for (const set of [base, layer]) {
+      for (const key of Object.keys(set).sort()) {
+        const lower = key.toLowerCase();
+        for (const held of Object.keys(out)) {
+          if (held.toLowerCase() === lower) delete out[held];
+        }
+        out[key] = set[key]!;
+      }
     }
-    return Object.assign(out, layer);
+    return out;
   }
 
   /**
@@ -1625,10 +1638,6 @@ export abstract class AbstractApiClient implements ApiClient {
     /* Header names are case-insensitive (RFC 9110 section 5.1): a caller
      * header replaces a default of the same name whatever the case, so one
      * value goes on the wire, never two. */
-    const callerNames = new Set(
-      Object.keys(headers).map((key) => key.toLowerCase()),
-    );
-    const mergedHeaders: Record<string, string> = {};
     const defaultHeaders =
       options?.noDefaultHeaders === true
         ? {}
@@ -1636,10 +1645,10 @@ export abstract class AbstractApiClient implements ApiClient {
             this.transportOptions.defaultHeaders,
             options?.omitDefaultHeaders,
           );
-    for (const [key, value] of Object.entries(defaultHeaders)) {
-      if (!callerNames.has(key.toLowerCase())) mergedHeaders[key] = value;
-    }
-    Object.assign(mergedHeaders, headers);
+    const mergedHeaders = AbstractApiClient.overlayHeaders(
+      defaultHeaders,
+      headers,
+    );
 
     /* Header names are case-insensitive (RFC 9110 section 5.1): a caller
      * header in any case, even with an empty value, wins and is left exactly
@@ -3182,6 +3191,14 @@ export abstract class AbstractApiClient implements ApiClient {
     this.released ??= this.releaseTransport();
     return this.released;
   }
+
+  /**
+   * Drops the connections that are still being opened, run when no call is left
+   * that could use them. The default has none of its own.
+   *
+   * @internal
+   */
+  protected abandonConnecting(): void {}
 
   /**
    * Releases the resources the SDK created for this client (e.g. an undici

@@ -19,7 +19,6 @@ use raw_server::{in_process_with_dead_proxy, RawServer};
 use petstore::*;
 
 #[tokio::test]
-/* bhv: transport018 */
 async fn an_https_request_with_certificate_verification_off_is_made() {
     let chasm_url = testcontainers_helper::chasm_https_url();
     let transport = TransportOptionsBuilder::new()
@@ -41,7 +40,6 @@ async fn an_https_request_with_certificate_verification_off_is_made() {
 }
 
 #[tokio::test]
-/* bhv: transport017 */
 async fn makes_https_request_with_custom_ca_cert() {
     let chasm_url = testcontainers_helper::chasm_https_url();
     let ca_cert = testcontainers_helper::ca_cert_path();
@@ -64,7 +62,6 @@ async fn makes_https_request_with_custom_ca_cert() {
 /* The pinned CA file holds only the root; the server also sends the intermediate that
  * links its leaf to that root, and the client accepts it. */
 #[tokio::test]
-/* bhv: misc033 */
 async fn a_pinned_ca_file_holding_only_a_root_accepts_a_server_that_also_sends_the_intermediate() {
     let ca_cert = testcontainers_helper::ca_cert_path();
     let pem = std::fs::read_to_string(ca_cert).expect("readable CA file");
@@ -91,48 +88,51 @@ async fn a_pinned_ca_file_holding_only_a_root_accepts_a_server_that_also_sends_t
     assert_eq!(resp.status_code(), 200);
 }
 
-/* A configured CA is the only trust anchor. example.com presents a chain from a
- * public CA, which the system store trusts but the fixture CA does not, so the
- * handshake must be refused. An unreachable host fails the test rather than
- * skipping it, so the sole-anchor coverage never silently disappears. */
+/* A configured CA is trusted only for the names its certificate lists. The TLS mock is reached
+ * by its host name, where the chain verifies, and by an address its certificate does not name,
+ * where the host name check must refuse the same chain. */
 #[tokio::test]
-/* bhv: transport025 */
 async fn with_certificate_verification_on_an_address_the_certificate_does_not_name_is_rejected() {
-    use std::net::ToSocketAddrs;
-    let reachable = "example.com:443"
-        .to_socket_addrs()
-        .ok()
-        .and_then(|mut addrs| addrs.next())
-        .map(|addr| {
-            std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3)).is_ok()
-        })
-        .unwrap_or(false);
-    assert!(
-        reachable,
-        "example.com:443 must be reachable: the sole-anchor check needs a chain from a public CA"
-    );
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(true)
         .ca_cert_path(testcontainers_helper::ca_cert_path())
+        .max_retries(0)
         .build()
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
-    let result = client
-        .send_request("GET", "https://example.com/", &headers, None)
-        .await;
 
-    let err = result.expect_err("a public CA must not be trusted next to a pinned CA");
-    assert!(
-        err.downcast_ref::<NetworkException>().is_some(),
-        "expected a NetworkException, got: {}",
-        err
-    );
+    let named = client
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", testcontainers_helper::chasm_https_url()),
+            &headers,
+            None,
+        )
+        .await
+        .expect("the CA is trusted and the certificate names the host");
+    assert_eq!(named.status_code(), 200);
+
+    let err = client
+        .send_request(
+            "GET",
+            &format!(
+                "{}/test/echo",
+                testcontainers_helper::chasm_https_address_url()
+            ),
+            &headers,
+            None,
+        )
+        .await
+        .expect_err("an address the certificate does not name must be refused");
+    let refused = err
+        .downcast_ref::<NetworkException>()
+        .unwrap_or_else(|| panic!("expected a NetworkException, got: {err}"));
+    assert_eq!(0, refused.api_error().status_code());
 }
 
 /* F1161: a Set-Cookie line is never joined: get_all returns each line, get returns the first. */
 #[tokio::test]
-/* bhv: transport097 */
 async fn each_set_cookie_response_line_stays_its_own_value_in_order_and_get_returns_the_first() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let resp = DefaultApiClient::new(None)
@@ -155,7 +155,6 @@ async fn each_set_cookie_response_line_stays_its_own_value_in_order_and_get_retu
 }
 
 #[tokio::test]
-/* bhv: transport015 */
 async fn makes_http_request_through_proxy() {
     let chasm_url = testcontainers_helper::chasm_internal_http_url();
     let proxy = testcontainers_helper::proxy_url();
@@ -177,7 +176,6 @@ async fn makes_http_request_through_proxy() {
 /* with verification off, a certificate that fails validation is accepted,
  * and the same certificate is refused once verification is on. */
 #[tokio::test]
-/* bhv: transport062 */
 async fn with_tls_verification_disabled_a_certificate_that_fails_validation_is_accepted() {
     let chasm_url = testcontainers_helper::chasm_https_url();
     let unverified = TransportOptionsBuilder::new()
@@ -215,7 +213,6 @@ async fn with_tls_verification_disabled_a_certificate_that_fails_validation_is_a
 
 /* The authenticating proxy answers 407 to a request that carries no credentials. */
 #[tokio::test]
-/* bhv: transport059 */
 async fn authenticating_proxy_refuses_a_request_without_credentials() {
     let chasm_url = testcontainers_helper::chasm_internal_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -238,7 +235,6 @@ async fn authenticating_proxy_refuses_a_request_without_credentials() {
 /* a configured CA is the only trust anchor. A public CA that the system store
  * trusts is refused next to it, so the configured bundle replaces the system store. */
 #[tokio::test]
-/* bhv: transport065 */
 async fn a_configured_ca_bundle_replaces_the_system_trust_store_instead_of_adding_to_it() {
     use std::net::ToSocketAddrs;
     let reachable = "example.com:443"
@@ -270,7 +266,6 @@ async fn a_configured_ca_bundle_replaces_the_system_trust_store_instead_of_addin
 }
 
 #[tokio::test]
-/* bhv: transport016 */
 async fn an_https_request_through_a_proxy_with_certificate_verification_off_is_made() {
     let chasm_url = testcontainers_helper::chasm_internal_https_url();
     let proxy = testcontainers_helper::proxy_url();
@@ -291,7 +286,6 @@ async fn an_https_request_through_a_proxy_with_certificate_verification_off_is_m
 }
 
 #[tokio::test]
-/* bhv: transport024 */
 async fn times_out_on_slow_endpoint() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -341,7 +335,6 @@ async fn a_call_to_a_slow_endpoint_times_out() {
 }
 
 #[tokio::test]
-/* bhv: transport012 */
 async fn the_configured_user_agent_header_is_sent() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -367,7 +360,6 @@ async fn the_configured_user_agent_header_is_sent() {
 }
 
 #[tokio::test]
-/* bhv: transport013 */
 async fn injects_request_id_header() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -397,7 +389,6 @@ async fn injects_request_id_header() {
  * execution and added no coverage, so it was removed rather than ignored. */
 
 #[tokio::test]
-/* bhv: transport010 */
 async fn includes_transport_default_headers() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -421,7 +412,6 @@ async fn includes_transport_default_headers() {
 }
 
 #[tokio::test]
-/* bhv: options004 */
 async fn caller_headers_override_transport_defaults() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -446,7 +436,6 @@ async fn caller_headers_override_transport_defaults() {
 }
 
 #[tokio::test]
-/* bhv: merged245 */
 async fn merging_header_layers_replaces_every_spelling_of_a_header_name_that_differs_only_by_case()
 {
     let chasm_url = testcontainers_helper::chasm_http_url();
@@ -472,7 +461,6 @@ async fn merging_header_layers_replaces_every_spelling_of_a_header_name_that_dif
 }
 
 #[tokio::test]
-/* bhv: merged258 */
 async fn several_calls_to_one_host_reuse_one_kept_alive_connection() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let url = format!("http://{}/", listener.local_addr().unwrap());
@@ -521,7 +509,6 @@ async fn several_calls_to_one_host_reuse_one_kept_alive_connection() {
 }
 
 #[tokio::test]
-/* bhv: redirects008 */
 async fn a_redirect_response_is_returned_to_the_caller_when_following_redirects_is_disabled() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -545,7 +532,6 @@ async fn a_redirect_response_is_returned_to_the_caller_when_following_redirects_
 
 /// Gap T3: 303 forces follow-up to GET and drops the body per RFC 7231 §6.4.4.
 #[tokio::test]
-/* bhv: redirects005 */
 async fn a_303_redirect_switches_the_method_to_get_and_drops_the_body() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -609,7 +595,6 @@ async fn a_303_redirect_switches_the_method_to_get_and_drops_the_body() {
 /// assert that for a 302 the guard returns false (the request proceeds / is not
 /// refused).
 #[tokio::test]
-/* bhv: redirects001 */
 async fn a_302_from_https_to_http_with_a_body_is_refused_because_the_body_is_never_replayed_in_plain_text(
 ) {
     use reqwest::Url;
@@ -643,7 +628,6 @@ async fn a_302_from_https_to_http_with_a_body_is_refused_because_the_body_is_nev
 /// Rust client pre-serialized only `RequestBody::Bytes`, so multipart
 /// uploads that hit a 307 were silently re-sent without a body.
 #[tokio::test]
-/* bhv: retries012 */
 async fn a_multipart_body_is_replayed_on_a_307_redirect() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -694,9 +678,8 @@ async fn a_multipart_body_is_replayed_on_a_307_redirect() {
     );
 }
 
-/// retries_046: a 307 that keeps the scheme resends the request body unchanged.
+/// A 307 that keeps the scheme resends the request body unchanged.
 #[tokio::test]
-/* bhv: retries046 */
 async fn a_request_body_is_resent_unchanged_when_a_307_redirect_keeps_the_same_scheme() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -724,7 +707,6 @@ async fn a_request_body_is_resent_unchanged_when_a_307_redirect_keeps_the_same_s
 }
 
 #[tokio::test]
-/* bhv: redirects006 */
 async fn respects_max_redirects_limit() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -754,7 +736,6 @@ async fn respects_max_redirects_limit() {
 // request it received, so every response must carry the id of the call that
 // got it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-/* bhv: transport800 */
 async fn one_client_shared_by_50_concurrent_calls_returns_each_call_the_response_to_its_own_request(
 ) {
     let chasm_url = testcontainers_helper::chasm_http_url();
@@ -810,7 +791,6 @@ async fn one_client_shared_by_50_concurrent_calls_returns_each_call_the_response
 // echo envelope); there is no multi-hop chain endpoint, so the limit case is
 // exercised deterministically with a zero-hop cap.
 #[tokio::test]
-/* bhv: redirects003 */
 async fn concurrent_requests_do_not_share_their_redirect_budget() {
     let chasm_url = testcontainers_helper::chasm_http_url();
 
@@ -887,7 +867,6 @@ async fn concurrent_requests_do_not_share_their_redirect_budget() {
 // `default_api_client` module.
 
 #[tokio::test]
-/* bhv: serializationwire027 */
 async fn sends_multipart_form_data() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let body = petstore::api_client::RequestBody::Multipart(vec![
@@ -941,7 +920,6 @@ async fn sends_multipart_form_data() {
 // assertion that the decoded body contains "userId" proves reqwest's
 // decompression code path ran end-to-end.
 #[tokio::test]
-/* bhv: transport005 */
 async fn decompresses_gzip_response() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let client = DefaultApiClient::new(None);
@@ -968,7 +946,6 @@ async fn decompresses_gzip_response() {
 }
 
 #[tokio::test]
-/* bhv: transport004 */
 async fn a_br_response_is_decoded_with_the_sdk_codec_where_available_or_a_registered_br_decoder() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let client = DefaultApiClient::new(None);
@@ -994,7 +971,6 @@ async fn a_br_response_is_decoded_with_the_sdk_codec_where_available_or_a_regist
 }
 
 #[tokio::test]
-/* bhv: transport006 */
 async fn a_zstd_response_from_the_fixture_server_is_decompressed() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let client = DefaultApiClient::new(None);
@@ -1024,7 +1000,6 @@ async fn a_zstd_response_from_the_fixture_server_is_decompressed() {
 // with no Content-Length (411 Length Required). The client attaches an
 // empty Vec<u8> on body-bearing verbs so reqwest emits the header.
 #[tokio::test]
-/* bhv: transport019 */
 async fn post_with_null_body_sends_content_length_zero() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let client = DefaultApiClient::new(None);
@@ -1048,7 +1023,6 @@ async fn post_with_null_body_sends_content_length_zero() {
 
 /* D330: only a method that is expected to carry a body declares the zero length. */
 #[tokio::test]
-/* bhv: headers810 */
 async fn a_request_without_a_body_carries_no_content_length_unless_its_method_is_post_put_or_patch()
 {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
@@ -1095,7 +1069,6 @@ async fn a_request_without_a_body_carries_no_content_length_unless_its_method_is
  * the supplied client (its default header is on the wire) while the SDK's own
  * defaults (User-Agent) are still applied on top. */
 #[tokio::test]
-/* bhv: langrust035 */
 async fn a_client_built_with_a_caller_supplied_transport_sends_its_requests_through_it() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let addr = listener.local_addr().unwrap();
@@ -1157,7 +1130,6 @@ async fn a_client_built_with_a_caller_supplied_transport_sends_its_requests_thro
 /* F405: closing the SDK client never shuts down a caller-supplied client; the
  * caller's handle keeps sending requests afterwards. */
 #[tokio::test]
-/* bhv: lifecycle045 */
 async fn closing_the_sdk_client_does_not_close_an_http_client_or_session_the_caller_supplied() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let url = format!("http://{}/", listener.local_addr().unwrap());
@@ -1214,7 +1186,7 @@ async fn a_server_that_never_answers_raises_the_network_timeout_error() {
         .downcast_ref::<NetworkTimeoutException>()
         .unwrap_or_else(|| panic!("expected NetworkTimeoutException, got: {}", err));
     let api_error = timeout.network_error().api_error();
-    assert_eq!("request timed out", api_error.message());
+    assert_eq!("Request timed out after 300 ms", api_error.message());
     assert!(
         std::error::Error::source(api_error).is_some(),
         "the timeout must keep its cause"
@@ -1252,9 +1224,8 @@ fn a_caller_connection_setting_is_accepted_when_no_proxy_or_tls_setting_is_confi
     );
 }
 
-/* lifecycle 024: a supplied client conflicts with the SDK proxy and TLS settings, each refused. */
+/* A supplied client conflicts with the SDK proxy and TLS settings, each refused. */
 #[test]
-/* bhv: lifecycle024 */
 fn a_supplied_http_client_conflicts_with_sdk_proxy_and_tls_settings() {
     let ca_path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/certs/ca.pem");
     let options = [
@@ -1309,7 +1280,6 @@ fn start_counting_server(
 /// A supplied client combined with an SDK proxy or TLS setting is refused when the options are
 /// built, and when the client is made if it is passed apart from them; a redirect setting is not.
 #[test]
-/* bhv: lifecycle041 */
 fn supplying_your_own_http_client_with_sdk_proxy_or_tls_settings_is_a_conflict() {
     let ca_path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/certs/ca.pem");
     let settings: [fn(TransportOptionsBuilder, &str) -> TransportOptionsBuilder; 3] = [
@@ -1346,7 +1316,6 @@ fn supplying_your_own_http_client_with_sdk_proxy_or_tls_settings_is_a_conflict()
 
 /// A caller-supplied HTTP client carries the requests: the server receives them through it.
 #[tokio::test]
-/* bhv: lifecycle042 */
 async fn a_client_built_with_a_caller_supplied_http_transport_sends_its_requests_through_it() {
     let (url, accepted) = start_counting_server(0);
     let client = DefaultApiClient::with_client(reqwest::Client::new(), None).expect("no conflict");
@@ -1360,7 +1329,6 @@ async fn a_client_built_with_a_caller_supplied_http_transport_sends_its_requests
 
 /// After close, a new request fails with a closed-client error and never reaches the network.
 #[tokio::test]
-/* bhv: lifecycle043 */
 async fn after_close_a_new_request_fails_with_a_closed_client_error_and_never_reaches_the_network()
 {
     let (url, accepted) = start_counting_server(0);
@@ -1376,7 +1344,6 @@ async fn after_close_a_new_request_fails_with_a_closed_client_error_and_never_re
 
 /// A request already in flight when the client is closed still completes successfully.
 #[tokio::test]
-/* bhv: lifecycle044 */
 async fn a_request_in_flight_when_the_client_is_closed_retries_included_still_completes() {
     let (url, _accepted) = start_counting_server(300);
     let client = std::sync::Arc::new(DefaultApiClient::new(None));
@@ -1399,7 +1366,6 @@ async fn a_request_in_flight_when_the_client_is_closed_retries_included_still_co
 }
 
 #[tokio::test]
-/* bhv: misc266 */
 async fn default_headers_the_caller_supplies_replace_the_sdk_user_agent_and_request_id_on_the_wire()
 {
     let chasm_url = testcontainers_helper::chasm_http_url();
@@ -1434,7 +1400,6 @@ async fn default_headers_the_caller_supplies_replace_the_sdk_user_agent_and_requ
 }
 
 #[tokio::test]
-/* bhv: misc269 */
 async fn a_self_signed_endpoint_is_reached_when_certificate_verification_is_off_and_rejected_when_on(
 ) {
     let chasm_url = testcontainers_helper::chasm_https_url();
@@ -1472,7 +1437,6 @@ async fn a_self_signed_endpoint_is_reached_when_certificate_verification_is_off_
     );
 }
 #[tokio::test]
-/* bhv: misc271 */
 async fn with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy_variable_is_set() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     if !in_process_with_dead_proxy(
@@ -1494,7 +1458,6 @@ async fn with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy
 }
 
 #[tokio::test]
-/* bhv: misc240 */
 async fn a_multipart_form_upload_sends_its_file_part_with_the_file_content_in_the_request() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let client = DefaultApiClient::new(None);
@@ -1719,7 +1682,6 @@ async fn closing_the_client_ends_open_streams_lets_a_running_call_finish_and_ref
 
 /* A per-call deadline longer than the transport timeout lets a slow response complete. */
 #[tokio::test]
-/* bhv: misc263 */
 async fn a_per_call_timeout_longer_than_the_client_timeout_lets_a_slow_response_complete() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
@@ -1778,7 +1740,6 @@ async fn protocol_of(client: &DefaultApiClient, base_url: &str) -> String {
 }
 
 #[tokio::test]
-/* bhv: alpn001 */
 async fn a_call_to_a_server_that_offers_http2_over_tls_uses_http2_for_the_request() {
     let client = alpn_client(alpn_options());
     assert_eq!(
@@ -1788,7 +1749,6 @@ async fn a_call_to_a_server_that_offers_http2_over_tls_uses_http2_for_the_reques
 }
 
 #[tokio::test]
-/* bhv: alpn002 */
 async fn a_call_to_a_server_that_offers_only_http11_over_tls_uses_http11_and_succeeds() {
     let client = alpn_client(alpn_options());
     assert_eq!(
@@ -1798,7 +1758,6 @@ async fn a_call_to_a_server_that_offers_only_http11_over_tls_uses_http11_and_suc
 }
 
 #[tokio::test]
-/* bhv: alpn003 */
 async fn a_plain_http_call_uses_http11_for_the_request() {
     let client = DefaultApiClient::new(None);
     let base_url = testcontainers_helper::http2_plain_url();
@@ -1821,7 +1780,6 @@ async fn a_plain_http_call_uses_http11_for_the_request() {
 }
 
 #[tokio::test]
-/* bhv: alpn004 */
 async fn with_http1only_set_a_call_to_a_server_that_offers_http2_uses_http11_for_the_request() {
     let client = alpn_client(alpn_options().http1_only(true));
     assert_eq!(
@@ -1831,7 +1789,6 @@ async fn with_http1only_set_a_call_to_a_server_that_offers_http2_uses_http11_for
 }
 
 #[tokio::test]
-/* bhv: alpn005 */
 async fn a_header_of_an_http2_response_is_found_by_its_name_in_any_case() {
     let client = alpn_client(alpn_options());
     let response = client
@@ -1861,7 +1818,6 @@ async fn a_header_of_an_http2_response_is_found_by_its_name_in_any_case() {
 }
 
 #[tokio::test]
-/* bhv: alpn007 */
 async fn a_call_that_exceeds_its_timeout_over_http2_fails_alone_and_a_call_that_runs_beside_it_succeeds(
 ) {
     let base_url = testcontainers_helper::http2_url();
@@ -1887,7 +1843,6 @@ async fn a_call_that_exceeds_its_timeout_over_http2_fails_alone_and_a_call_that_
 }
 
 #[tokio::test]
-/* bhv: alpn008 */
 async fn cancelling_one_call_over_http2_leaves_a_call_that_runs_beside_it_to_succeed() {
     let base_url = testcontainers_helper::http2_url();
     let client = alpn_client(alpn_options());
@@ -1916,7 +1871,6 @@ async fn cancelling_one_call_over_http2_leaves_a_call_that_runs_beside_it_to_suc
 }
 
 #[tokio::test]
-/* bhv: alpn014 */
 async fn calls_over_the_concurrent_stream_limit_of_an_http2_connection_all_succeed() {
     let base_url = testcontainers_helper::http2_url();
     let client = alpn_client(alpn_options());
@@ -1934,7 +1888,6 @@ async fn calls_over_the_concurrent_stream_limit_of_an_http2_connection_all_succe
 }
 
 #[tokio::test]
-/* bhv: alpn011 */
 async fn a_streamed_request_body_sent_over_http2_arrives_whole() {
     let client = alpn_client(alpn_options());
     let payload = "0123456789abcdef".repeat(4096);
@@ -1971,7 +1924,6 @@ async fn a_streamed_request_body_sent_over_http2_arrives_whole() {
 }
 
 #[tokio::test]
-/* bhv: alpn012 */
 async fn a_call_through_an_http_proxy_to_a_server_that_offers_http2_succeeds() {
     let client = alpn_client(alpn_options().proxy(testcontainers_helper::proxy_url()));
     assert_eq!(
@@ -1981,7 +1933,6 @@ async fn a_call_through_an_http_proxy_to_a_server_that_offers_http2_succeeds() {
 }
 
 #[test]
-/* bhv: alpn013 */
 fn http1only_combined_with_a_caller_supplied_http_client_is_refused_at_construction() {
     let expected =
         "A supplied reqwest::Client owns its protocol settings; do not combine it with http1_only";

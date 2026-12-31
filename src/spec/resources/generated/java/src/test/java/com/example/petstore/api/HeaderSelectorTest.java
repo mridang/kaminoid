@@ -20,7 +20,6 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -77,21 +76,18 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers020")
     @DisplayName("returns true for application json with a charset")
     void returnsTrueForApplicationJsonWithACharset() {
       assertTrue(headerSelector.isJsonMime("application/json; charset=UTF-8"));
     }
 
     @Test
-    @Tag("headers021")
     @DisplayName("returns true for APPLICATION JSON in any case")
     void returnsTrueForAPPLICATIONJSONInAnyCase() {
       assertTrue(headerSelector.isJsonMime("APPLICATION/JSON"));
     }
 
     @Test
-    @Tag("headers022")
     @DisplayName("returns true for vendor JSON types")
     void returnsTrueForVendorJSONTypes() {
       assertTrue(headerSelector.isJsonMime("application/vnd.api+json"));
@@ -100,35 +96,30 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers016")
     @DisplayName("returns false for text html")
     void returnsFalseForTextHtml() {
       assertFalse(headerSelector.isJsonMime("text/html"));
     }
 
     @Test
-    @Tag("headers013")
     @DisplayName("returns false for application xml")
     void returnsFalseForApplicationXml() {
       assertFalse(headerSelector.isJsonMime("application/xml"));
     }
 
     @Test
-    @Tag("headers012")
     @DisplayName("returns false for application octet stream")
     void returnsFalseForApplicationOctetStream() {
       assertFalse(headerSelector.isJsonMime("application/octet-stream"));
     }
 
     @Test
-    @Tag("headers015")
     @DisplayName("a null media type is not a JSON media type")
     void nullMediaTypeIsNotAJsonMediaType() {
       assertFalse(headerSelector.isJsonMime(null));
     }
 
     @Test
-    @Tag("headers014")
     @DisplayName("returns false for empty string")
     void returnsFalseForEmptyString() {
       assertFalse(headerSelector.isJsonMime(""));
@@ -140,7 +131,6 @@ class HeaderSelectorTest {
   class SelectHeadersTests {
 
     @Test
-    @Tag("headers010")
     @DisplayName("filters out empty entries")
     void filtersOutEmptyEntries() {
       Map<String, String> headers =
@@ -150,7 +140,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers024")
     @DisplayName("sets Accept header when accepts provided")
     void setsAcceptHeaderWhenAcceptsProvided() {
       Map<String, String> headers =
@@ -160,14 +149,12 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers027")
     @DisplayName("returns empty string for empty accept array")
     void returnsEmptyStringForEmptyAcceptArray() {
       assertEquals("", headerSelector.selectAcceptHeader(new String[] {}));
     }
 
     @Test
-    @Tag("headers004")
     @DisplayName("does not set Accept header for empty accepts")
     void doesNotSetAcceptHeaderForEmptyAccepts() {
       Map<String, String> headers =
@@ -176,7 +163,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers025")
     @DisplayName("sets Content-Type header when not multipart")
     void setsContentTypeHeaderWhenNotMultipart() {
       Map<String, String> headers =
@@ -186,7 +172,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers007")
     @DisplayName("does not set Content-Type header when multipart")
     void doesNotSetContentTypeHeaderWhenMultipart() {
       Map<String, String> headers =
@@ -195,7 +180,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers001")
     @DisplayName("defaults Content-Type to application json when empty")
     void defaultsContentTypeToApplicationJsonWhenEmpty() {
       Map<String, String> headers =
@@ -204,7 +188,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers002")
     @DisplayName("the Content-Type defaults to application/json when none is given")
     void theContentTypeDefaultsToApplicationJsonWhenNoneIsGiven() {
       Map<String, String> headers =
@@ -213,7 +196,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers017")
     @DisplayName("returns single accept as is")
     void returnsSingleAcceptAsIs() {
       Map<String, String> headers =
@@ -223,7 +205,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers018")
     @DisplayName("returns single non JSON accept as is")
     void returnsSingleNonJSONAcceptAsIs() {
       Map<String, String> headers =
@@ -232,7 +213,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers011")
     @DisplayName("joins media types in declaration order with a comma")
     void joinsMediaTypesInDeclarationOrderWithAComma() {
       Map<String, String> headers =
@@ -244,7 +224,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers003")
     @DisplayName("does not reorder or prioritize JSON types")
     void doesNotReorderOrPrioritizeJSONTypes() {
       Map<String, String> headers =
@@ -256,7 +235,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers026")
     @DisplayName("should join non JSON types in declaration order")
     void shouldJoinNonJSONTypesInDeclarationOrder() {
       Map<String, String> headers =
@@ -266,7 +244,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers009")
     @DisplayName("filters out empty and blank entries")
     void filtersOutEmptyAndBlankEntries() {
       Map<String, String> headers =
@@ -278,7 +255,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers008")
     @DisplayName("drops whitespace only entries")
     void dropsWhitespaceOnlyEntries() {
       Map<String, String> headers =
@@ -288,7 +264,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers029")
     @DisplayName("the Accept header is empty when every entry is blank")
     void theAcceptHeaderIsEmptyWhenEveryEntryIsBlank() {
       Map<String, String> headers =
@@ -297,7 +272,6 @@ class HeaderSelectorTest {
     }
 
     @Test
-    @Tag("headers005")
     @DisplayName("does not set Accept header for null accepts")
     void doesNotSetAcceptHeaderForNullAccepts() {
       Map<String, String> headers = headerSelector.selectHeaders(null, "application/json", false);
@@ -306,7 +280,6 @@ class HeaderSelectorTest {
   }
 
   @Test
-  @Tag("headers032")
   @DisplayName("the Accept header lists media types without quality weights")
   void theAcceptHeaderListsMediaTypesWithoutQualityWeights() {
     String accept =

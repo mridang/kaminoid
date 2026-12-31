@@ -90,11 +90,11 @@ func (o Model2faSettingsValueValue) MarshalJSON() ([]byte, error) {
 		switch instance.(type) {
 		case Note, Tagged:
 		default:
-			return nil, fmt.Errorf("%T is not a variant of Model2faSettingsValueValue", instance)
+			return nil, fmt.Errorf("Model2faSettingsValueValue holds a value that is not one of its variants")
 		}
 	}
 	if len(o.matchedInstances) == 0 {
-		return nil, fmt.Errorf("%T is not a variant of Model2faSettingsValueValue", nil)
+		return nil, fmt.Errorf("Model2faSettingsValueValue holds a value that is not one of its variants")
 	}
 	return marshalMerged(o.matchedInstances)
 }

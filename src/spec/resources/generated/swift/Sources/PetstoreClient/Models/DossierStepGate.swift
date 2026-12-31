@@ -55,3 +55,5 @@ public struct DossierStepGate: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.condition), forKey: .condition)
   }
 }
+
+extension DossierStepGate: JSONObjectModel {}

@@ -14,7 +14,7 @@ using System.Text.Json.Serialization;
 namespace PetstoreClient.Models;
 
 [JsonConverter(typeof(DefaultsMeasureConverter))]
-public record DefaultsMeasure
+public record DefaultsMeasure : global::PetstoreClient.IOpenUnion
 {
     /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals(DefaultsMeasure? other)
@@ -215,7 +215,7 @@ public record DefaultsMeasure
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the DefaultsMeasure union"
+                    "DefaultsMeasure holds a value that is not one of its variants"
                 );
             }
             /* anyOf is inclusive, so emit the union of every retained variant's

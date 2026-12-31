@@ -47,21 +47,21 @@ defmodule PetstoreClient.ApiStreamResponse do
   buffered `#{inspect(PetstoreClient.ApiHttpResponse)}`, so the same typed error as
   a buffered call can be raised from it. The body is text for a text content
   type and Base64 text otherwise, as in a buffered response. A body that fails
-  while it is read leaves an empty one.
+  while it is read leaves the bytes that arrived before the failure, and a call
+  cancelled during the read raises `#{inspect(PetstoreClient.Errors.CancelledException)}`.
   """
   @spec read_bounded(t(), non_neg_integer()) :: PetstoreClient.ApiHttpResponse.t()
   def read_bounded(%__MODULE__{} = response, max_bytes) do
     bytes =
       try do
-        response.body
-        |> Enum.reduce_while({[], 0}, fn chunk, {parts, size} ->
-          take(chunk, parts, size, max_bytes)
-        end)
-        |> elem(0)
-        |> Enum.reverse()
-        |> IO.iodata_to_binary()
-      rescue
-        _error -> ""
+        body = response.body
+
+        read_parts(
+          &Enumerable.reduce(body, &1, fn chunk, _read -> {:suspend, chunk} end),
+          [],
+          0,
+          max_bytes
+        )
       after
         close(response)
       end
@@ -73,13 +73,31 @@ defmodule PetstoreClient.ApiStreamResponse do
     }
   end
 
-  defp take(chunk, parts, size, max_bytes) do
-    kept = min(byte_size(chunk), max_bytes - size)
-    parts = [binary_part(chunk, 0, kept) | parts]
+  # Reads the body one chunk at a time, so that a read that fails leaves the chunks before it.
+  defp read_parts(next, parts, size, max_bytes) do
+    case read_next(next) do
+      {:suspended, chunk, next} ->
+        kept = min(byte_size(chunk), max_bytes - size)
+        parts = [parts, binary_part(chunk, 0, kept)]
 
-    if size + kept >= max_bytes,
-      do: {:halt, {parts, size + kept}},
-      else: {:cont, {parts, size + kept}}
+        if size + kept >= max_bytes do
+          _ = next.({:halt, nil})
+          IO.iodata_to_binary(parts)
+        else
+          read_parts(next, parts, size + kept, max_bytes)
+        end
+
+      _ended ->
+        IO.iodata_to_binary(parts)
+    end
+  end
+
+  # A cancellation is the caller's, so it is raised; any other failure ends the body where it broke.
+  defp read_next(next) do
+    next.({:cont, nil})
+  rescue
+    error in PetstoreClient.Errors.CancelledException -> reraise error, __STACKTRACE__
+    _error -> :broken
   end
 
   @doc "Closes the body, which aborts the connection."

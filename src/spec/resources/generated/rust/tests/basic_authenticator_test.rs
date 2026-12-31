@@ -14,7 +14,6 @@ use petstore::auth::{AdminBasicAuthenticator, BasicAuthenticator, PetStoreBasicA
 use petstore::ConfigurationException;
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authbasic011 */
 async fn valid_credentials_produce_basic_header() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
     let headers = auth.auth_headers().await;
@@ -39,7 +38,6 @@ fn assert_rejected_at_construction(username: &str, password: &str, expected: &st
 }
 
 #[test]
-/* bhv: authbasic009 */
 fn rejects_username_with_crlf_at_construction() {
     assert_rejected_at_construction(
         "alice\r\n",
@@ -54,7 +52,6 @@ fn rejects_username_with_crlf_at_construction() {
 }
 
 #[test]
-/* bhv: authbasic007 */
 fn rejects_password_with_nul_at_construction() {
     assert_rejected_at_construction(
         "alice",
@@ -64,7 +61,6 @@ fn rejects_password_with_nul_at_construction() {
 }
 
 #[test]
-/* bhv: authbasic008 */
 fn rejects_username_with_colon_at_construction() {
     assert_rejected_at_construction(
         "ali:ce",
@@ -74,7 +70,6 @@ fn rejects_username_with_colon_at_construction() {
 }
 
 #[test]
-/* bhv: authbasic005 */
 fn the_string_form_of_a_basic_authenticator_never_contains_the_password() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
     let text = format!("{:?}", auth);
@@ -82,7 +77,6 @@ fn the_string_form_of_a_basic_authenticator_never_contains_the_password() {
 }
 
 #[test]
-/* bhv: authbasic006 */
 fn the_string_form_of_the_basic_scheme_masks_the_password() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
     let debug = format!("{:?}", auth);
@@ -91,7 +85,6 @@ fn the_string_form_of_the_basic_scheme_masks_the_password() {
 }
 
 #[test]
-/* bhv: auth033 */
 fn printing_dumping_or_debugging_an_authenticator_never_reveals_its_secret() {
     let auth =
         AdminBasicAuthenticator::new("https://api.example.com", Some("alice"), Some("s3cret"))
@@ -105,7 +98,6 @@ fn printing_dumping_or_debugging_an_authenticator_never_reveals_its_secret() {
 /// Non-ASCII credentials are sent as UTF-8 bytes (RFC 7617 section 2.1), not as
 /// Latin-1 or the platform encoding.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authbasic004 */
 async fn non_ascii_credentials_are_encoded_with_the_utf_8_character_set() {
     let auth = BasicAuthenticator::new("https://api.example.com", "ünïcødé", "pässwörd").unwrap();
     let headers = auth.auth_headers().await;
@@ -118,7 +110,6 @@ async fn non_ascii_credentials_are_encoded_with_the_utf_8_character_set() {
 /// The redacted representation shows the host and username and masks only the
 /// password.
 #[test]
-/* bhv: authbasic010 */
 fn the_redacted_repr_shows_host_and_username_and_masks_the_password() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
     assert_eq!(
@@ -129,7 +120,6 @@ fn the_redacted_repr_shows_host_and_username_and_masks_the_password() {
 
 /// Only the username may not contain a colon: a colon in the password is sent as-is.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authbasic018 */
 async fn a_basic_password_may_contain_a_colon() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "pa:ss:word").unwrap();
     let headers = auth.auth_headers().await;
@@ -141,7 +131,6 @@ async fn a_basic_password_may_contain_a_colon() {
 
 /// A generated basic wrapper emits exactly the header the base authenticator emits.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authbasic019 */
 async fn generated_basic_scheme_wrappers_emit_the_same_basic_header_as_the_base_authenticator() {
     let host = "https://api.example.com";
     let base = BasicAuthenticator::new(host, "alice", "s3cret")
@@ -162,7 +151,6 @@ async fn generated_basic_scheme_wrappers_emit_the_same_basic_header_as_the_base_
 
 /// The password is masked in the debug output, compact and pretty alike.
 #[test]
-/* bhv: authbasic020 */
 fn a_basic_authenticator_masks_the_password_in_its_debug_output() {
     let auth = BasicAuthenticator::new("https://api.example.com", "alice", "s3cret").unwrap();
     for text in [format!("{:?}", auth), format!("{:#?}", auth)] {
@@ -173,7 +161,6 @@ fn a_basic_authenticator_masks_the_password_in_its_debug_output() {
 /// The scheme wrappers emit the same header as the authenticator they wrap and
 /// validate the credentials as eagerly.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authbasic002 */
 async fn generated_scheme_wrapper_emits_a_basic_header_and_masks_the_password() {
     let host = "https://api.example.com";
     let admin = AdminBasicAuthenticator::new(host, Some("alice"), Some("s3cret")).unwrap();
@@ -195,7 +182,6 @@ async fn generated_scheme_wrapper_emits_a_basic_header_and_masks_the_password() 
 }
 
 #[test]
-/* bhv: errors081 */
 fn a_credential_refused_at_construction_names_whether_the_username_or_password_is_wrong() {
     let err = BasicAuthenticator::new("https://example.com", "bad:user", "secret")
         .expect_err("a colon in the username is refused");
@@ -230,7 +216,6 @@ fn a_refused_basic_credential_names_the_username_or_password_in_its_error() {
 
 /// A colon separates user id from password in the Basic credential, so a username holding one is refused.
 #[test]
-/* bhv: auth036 */
 fn a_basic_authenticator_rejects_a_username_containing_a_colon_with_an_error() {
     match BasicAuthenticator::new("https://api.example.com", "ali:ce", "s3cret") {
         Err(ConfigurationException::InvalidArgument(reason)) => {
@@ -270,7 +255,6 @@ fn digest_answer(challenge: &str) -> String {
 /// The MD5 answer to the RFC 7616 example challenge has the published response
 /// and the header fields in the fixed order.
 #[test]
-/* bhv: authdigest700 */
 fn the_md5_answer_to_the_rfc_7616_example_challenge_has_the_expected_response_and_field_order() {
     let got = digest_answer(&format!(
         "Digest realm=\"http-auth@example.org\", qop=\"auth, auth-int\", algorithm=MD5, nonce=\"{}\", opaque=\"{}\"",
@@ -288,7 +272,6 @@ fn the_md5_answer_to_the_rfc_7616_example_challenge_has_the_expected_response_an
 /// The SHA-256 answer to the RFC 7616 example has the published response, and
 /// the -sess variants hash the first value again with the nonce and the cnonce.
 #[test]
-/* bhv: authdigest701 */
 fn the_sha_256_digest_answer_to_the_rfc_7616_example_challenge_has_the_expected_response() {
     for (algorithm, response) in [
         (
@@ -321,7 +304,6 @@ fn the_sha_256_digest_answer_to_the_rfc_7616_example_challenge_has_the_expected_
 /// cnonce; opaque is echoed only when sent and algorithm only when named, as
 /// written.
 #[test]
-/* bhv: authdigest704 */
 fn a_challenge_without_qop_is_answered_in_the_rfc_2069_form() {
     let plain = digest_answer(&format!(
         "Digest realm=\"http-auth@example.org\", nonce=\"{}\"",
@@ -350,7 +332,6 @@ fn a_challenge_without_qop_is_answered_in_the_rfc_2069_form() {
 /// A challenge that offers only qop=auth-int, or names an unknown algorithm, is
 /// not answered: nothing is accepted and no header is produced.
 #[test]
-/* bhv: authdigest705 */
 fn a_challenge_offering_only_qop_auth_int_or_an_unknown_algorithm_is_not_answered() {
     for challenge in [
         "Digest realm=\"r\", nonce=\"n\", qop=\"auth-int\"",
@@ -375,7 +356,6 @@ fn a_challenge_offering_only_qop_auth_int_or_an_unknown_algorithm_is_not_answere
 /// An empty username, a line break or NUL in either field, or a double quote in
 /// the username fails at construction, and the string form masks the password.
 #[test]
-/* bhv: authdigest706 */
 fn unusable_credentials_fail_at_construction_and_the_password_is_masked() {
     for (username, password, expected) in [
         ("", "pw", "Digest username must not be empty"),

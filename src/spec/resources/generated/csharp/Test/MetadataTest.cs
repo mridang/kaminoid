@@ -30,7 +30,6 @@ public class MetadataTest
     private static object? NoObject() => null;
 
     [Fact(DisplayName = "serialize empty metadata")]
-    [Trait("bhv", "models008")]
     public void SerializeEmptyMetadata()
     {
         var metadata = new Metadata();
@@ -41,7 +40,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "an empty JSON object decodes to an empty model")]
-    [Trait("bhv", "models003")]
     public void AnEmptyJsonObjectDecodesToAnEmptyModel()
     {
         var json = "{}";
@@ -54,7 +52,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a schema named with dots, a hyphen and an accent is one model with a plain name"
     )]
-    [Trait("bhv", "models030")]
     public void ASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName()
     {
         var model = _serializer.Deserialize<WarehouseStockEntryCafe>("{\"label\":\"x\"}");
@@ -65,7 +62,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "additional properties with numeric names are written as members beside the named fields"
     )]
-    [Trait("bhv", "misc093")]
     public void AdditionalPropertiesWithNumericNamesAreWrittenAsMembersBesideTheNamedFields()
     {
         var metadata = new Metadata();
@@ -78,7 +74,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "undeclared keys are captured into additional properties")]
-    [Trait("bhv", "models001")]
     public void UndeclaredKeysAreCapturedIntoAdditionalProperties()
     {
         var metadata = _serializer.Deserialize<Metadata>("{}");
@@ -87,7 +82,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "deserializes additional string properties")]
-    [Trait("bhv", "models004")]
     public void DeserializesAdditionalStringProperties()
     {
         var json = "{\"createdAt\":\"2024-01-01T00:00:00Z\",\"customField\":\"hello\"}";
@@ -98,7 +92,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "a round trip preserves the additional properties of a model")]
-    [Trait("bhv", "models011")]
     public void ARoundTripPreservesTheAdditionalPropertiesOfAModel()
     {
         var metadata = new Metadata
@@ -133,7 +126,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "additional properties with a declared value type are exposed as a string keyed map of it"
     )]
-    [Trait("bhv", "models009")]
     public void AdditionalPropertiesWithADeclaredValueTypeAreExposedAsAStringKeyedMapOfIt()
     {
         var metadata = _serializer.Deserialize<Metadata>("{\"key\":\"value\"}");
@@ -151,7 +143,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a pattern properties value schema types the extra properties and a wrong type fails decoding"
     )]
-    [Trait("bhv", "models704")]
     public void APatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTypeFailsDecoding()
     {
         var sensors = _serializer.Deserialize<Sensors>("{\"site\":\"north\",\"s1\":3,\"s2\":4}");
@@ -167,7 +158,6 @@ public class MetadataTest
     [Theory(
         DisplayName = "an additional property with the wrong json type fails the decode and extras affect equality"
     )]
-    [Trait("bhv", "models025")]
     [InlineData("{\"a\":2.5}")]
     [InlineData("{\"a\":\"2\"}")]
     [InlineData("{\"a\":3000000000}")]
@@ -186,7 +176,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a typed additional property decodes to its model and undeclared keys survive a round trip"
     )]
-    [Trait("bhv", "models026")]
     public void ATypedAdditionalPropertyDecodesToItsModelAndUndeclaredKeysSurviveARoundTrip()
     {
         var roster = _serializer.Deserialize<Roster>(
@@ -204,7 +193,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a null additional property value is rejected unless the value schema is nullable"
     )]
-    [Trait("bhv", "models027")]
     public void ANullAdditionalPropertyValueIsRejectedUnlessTheValueSchemaIsNullable()
     {
         Assert.Throws<PetstoreClient.Errors.SerializationException>(() =>
@@ -219,7 +207,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a typed additional property is written back at the top level after the declared properties"
     )]
-    [Trait("bhv", "models028")]
     public void ATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDeclaredProperties()
     {
         var moments = _serializer.Deserialize<Moments>(
@@ -242,7 +229,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a free-form additionalProperties keeps accepting and returning any JSON value"
     )]
-    [Trait("bhv", "models029")]
     public void AFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSONValue()
     {
         var freeform = _serializer.Deserialize<Freeform>(
@@ -361,7 +347,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "every development dependency the generated tests use is declared in the project manifest"
     )]
-    [Trait("bhv", "merged237")]
     public void EveryDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheProjectManifest()
     {
         // A generated test may reference a package that only the generator knows
@@ -453,7 +438,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "file header prints the info description without backslash escaped quotes")]
-    [Trait("bhv", "models006")]
     public void FileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuotes()
     {
         /* The description is escaped for string literals when it is read; a
@@ -473,7 +457,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "declares a non empty description")]
-    [Trait("bhv", "models002")]
     public void DeclaresANonEmptyDescription()
     {
         /* The package manifest must carry a description, wired from the spec's
@@ -498,7 +481,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the README carries an API information section with the spec metadata")]
-    [Trait("bhv", "metadata001")]
     public void TheREADMECarriesAnAPIInformationSectionWithTheSpecMetadata()
     {
         var readme = global::System.IO.File.ReadAllText(
@@ -510,7 +492,6 @@ public class MetadataTest
     }
 
     [Theory(DisplayName = "the Makefile has the target names that every SDK shares")]
-    [Trait("bhv", "metadata040")]
     [InlineData("install")]
     [InlineData("build")]
     [InlineData("test")]
@@ -529,7 +510,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the README names the environment variable of every credential")]
-    [Trait("bhv", "readme001")]
     public void TheREADMENamesTheEnvironmentVariableOfEveryCredential()
     {
         var readme = global::System.IO.File.ReadAllText(
@@ -583,7 +563,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "no two security schemes share a credential environment variable")]
-    [Trait("bhv", "merged248")]
     public void NoTwoSecuritySchemesShareACredentialEnvironmentVariable()
     {
         string[] variables =
@@ -630,7 +609,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the README names the builder setter that rejects a SOCKS proxy")]
-    [Trait("bhv", "options044")]
     public void TheReadmeNamesTheBuilderSetterThatRejectsASocksProxy()
     {
         var readme = global::System.IO.File.ReadAllText(
@@ -646,7 +624,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "genuine examples declared in the spec are still documented")]
-    [Trait("bhv", "merged243")]
     public void GenuineExamplesDeclaredInTheSpecAreStillDocumented()
     {
         var order = global::System.IO.File.ReadAllText(
@@ -659,7 +636,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a model external docs description is documented verbatim without HTML entities"
     )]
-    [Trait("bhv", "serializationobject227")]
     public void AModelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntities()
     {
         var account = global::System.IO.File.ReadAllText(
@@ -676,7 +652,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the project file writes the documentation file and packs the readme and symbols"
     )]
-    [Trait("bhv", "langcsharp032")]
     public void TheProjectFileWritesTheDocumentationFileAndPacksTheReadmeAndSymbols()
     {
         var projectFolder = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
@@ -715,7 +690,6 @@ public class MetadataTest
     }
 
     [Theory(DisplayName = "the readme documents the behaviours that most surprise callers")]
-    [Trait("bhv", "merged306")]
     [InlineData("### Per-call options")]
     [InlineData("### Errors")]
     [InlineData("### Models")]
@@ -740,7 +714,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the README has a Testing your code section that names the interfaces and shows a fake"
     )]
-    [Trait("bhv", "mocking009")]
     public void TheREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake()
     {
         var readme = global::System.IO.File.ReadAllText(
@@ -756,7 +729,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme names the versioning policy the package follows")]
-    [Trait("bhv", "merged314")]
     public void TheReadmeNamesTheVersioningPolicyThePackageFollows()
     {
         var readme = global::System.IO.File.ReadAllText(
@@ -813,7 +785,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the skills models sample builds or copies a valid model")]
-    [Trait("bhv", "merged332")]
     public void TheSkillsModelsSampleBuildsOrCopiesAValidModel()
     {
         /* The first model has a required property, so a bare constructor call would
@@ -827,7 +798,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the makefile carries a dependency audit target")]
-    [Trait("bhv", "merged290")]
     public void TheMakefileCarriesADependencyAuditTarget()
     {
         var makefile = global::System.IO.File.ReadAllText(
@@ -843,7 +813,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "no generated model carries a literal example null doc line")]
-    [Trait("bhv", "models007")]
     public void NoGeneratedModelCarriesALiteralExampleNullDocLine()
     {
         /* A property that declares no example leaves the codegen example as the
@@ -865,7 +834,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the skills guide names the root error and the error types that are siblings of the API error"
     )]
-    [Trait("bhv", "skills001")]
     public void TheSkillsGuideNamesTheRootErrorAndTheErrorTypesThatAreSiblingsOfTheAPIError()
     {
         var skills = global::System.IO.File.ReadAllText(
@@ -881,7 +849,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the error handling example defines a method taking the client and the operation"
     )]
-    [Trait("bhv", "merged268")]
     public void TheErrorHandlingExampleDefinesAMethodTakingTheClientAndTheOperation()
     {
         var skills = global::System.IO.File.ReadAllText(
@@ -895,28 +862,45 @@ public class MetadataTest
         );
     }
 
-    [Fact(DisplayName = "the error handling example ends with the base error arm")]
-    [Trait("bhv", "merged269")]
-    public void TheErrorHandlingExampleEndsWithTheBaseErrorArm()
+    [Fact(DisplayName = "the error handling example has five arms and ends with the root error")]
+    public void TheErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError()
     {
         var skills = SkillsText();
-
         var start = skills.IndexOf("\n## Error Handling\n", StringComparison.Ordinal);
         Assert.True(start >= 0, "SKILLS.md has no Error Handling section");
-        var end = skills.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
-        var section = end < 0 ? skills.Substring(start) : skills.Substring(start, end - start);
+        var open = skills.IndexOf("```csharp", start, StringComparison.Ordinal);
+        Assert.True(open >= 0, "the Error Handling section has no example");
+        var fence = skills[open..skills.IndexOf("\n```", open, StringComparison.Ordinal)];
 
-        var lastCatch = section.LastIndexOf("catch (", StringComparison.Ordinal);
-        Assert.True(lastCatch >= 0, "the error handling example has no catch arm");
+        int last = -1;
+        foreach (
+            string label in new[]
+            {
+                "Not found: ",
+                "Client error ",
+                "Server error: ",
+                "API error",
+                "SDK error: ",
+            }
+        )
+        {
+            Assert.Equal(2, fence.Split(label).Length);
+            int position = fence.IndexOf(label, StringComparison.Ordinal);
+            Assert.True(position > last, $"the arm '{label}' is out of order");
+            last = position;
+        }
+        var lastCatch = fence.LastIndexOf("catch (", StringComparison.Ordinal);
         Assert.StartsWith(
             "catch (OpenAPIException e)",
-            section.Substring(lastCatch),
+            fence[lastCatch..],
             StringComparison.Ordinal
         );
+        Assert.DoesNotContain("SerializationException", fence, StringComparison.Ordinal);
+        Assert.DoesNotContain("OAuth2ServerException", fence, StringComparison.Ordinal);
+        Assert.DoesNotContain("OAuth2TokenException", fence, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the error handling example in the skills guide passes real arguments")]
-    [Trait("bhv", "merged270")]
     public void TheErrorHandlingExampleInTheSkillsGuidePassesRealArguments()
     {
         var skills = global::System.IO.File.ReadAllText(
@@ -927,7 +911,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the error handling example leaves no undefined variable")]
-    [Trait("bhv", "merged271")]
     public void TheErrorHandlingExampleLeavesNoUndefinedVariable()
     {
         var skills = global::System.IO.File.ReadAllText(
@@ -943,7 +926,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the error handling example parses as written")]
-    [Trait("bhv", "merged272")]
     public void TheErrorHandlingExampleParsesAsWritten()
     {
         var skills = global::System.IO.File.ReadAllText(
@@ -960,7 +942,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the skills guide documents the retries in its configuration section")]
-    [Trait("bhv", "skills002")]
     public void TheSkillsGuideDocumentsTheRetriesInItsConfigurationSection()
     {
         var skills = global::System.IO.File.ReadAllText(
@@ -977,7 +958,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "an operation summary reaches its generated doc comment verbatim.")]
-    [Trait("bhv", "merged250")]
     public void AnOperationSummaryReachesItsGeneratedDocCommentVerbatim()
     {
         var api = global::System.IO.File.ReadAllText(
@@ -1070,7 +1050,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "an operation without a request body does not mention a content type selector in its docs."
     )]
-    [Trait("bhv", "merged251")]
     public void AnOperationWithoutARequestBodyDoesNotMentionAContentTypeSelectorInItsDocs()
     {
         var lines = global::System.IO.File.ReadAllLines(
@@ -1096,7 +1075,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "equality includes additional properties")]
-    [Trait("bhv", "models005")]
     public void EqualityIncludesAdditionalProperties()
     {
         var plain = new Metadata();
@@ -1138,7 +1116,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "models built from the same values are equal and a nested change makes them unequal"
     )]
-    [Trait("bhv", "equality001")]
     public void ModelsBuiltFromTheSameValuesAreEqualAndANestedChangeMakesThemUnequal()
     {
         var created = new DateTimeOffset(2024, 1, 15, 10, 30, 0, TimeSpan.Zero);
@@ -1168,7 +1145,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "models decoded from the same JSON are equal and a nested change makes them unequal"
     )]
-    [Trait("bhv", "equality002")]
     public void ModelsDecodedFromTheSameJSONAreEqualAndANestedChangeMakesThemUnequal()
     {
         const string pet =
@@ -1199,7 +1175,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "models that differ only in a secret field are not equal")]
-    [Trait("bhv", "equality010")]
     public void ModelsThatDifferOnlyInASecretFieldAreNotEqual()
     {
         const string account = "{\"username\":\"u\",\"password\":\"a\"}";
@@ -1215,7 +1190,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the string form shows the fields and the additional properties map")]
-    [Trait("bhv", "models012")]
     public void TheStringFormShowsTheFieldsAndTheAdditionalPropertiesMap()
     {
         var metadata = new Metadata
@@ -1229,7 +1203,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "a declared property wins over a colliding additional property")]
-    [Trait("bhv", "models010")]
     public void ADeclaredPropertyWinsOverACollidingAdditionalProperty()
     {
         var metadata = new Metadata
@@ -1251,7 +1224,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "an additional property named like an unset declared property is not written"
     )]
-    [Trait("bhv", "merged099")]
     public void AnAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten()
     {
         var metadata = new Metadata
@@ -1267,7 +1239,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a newly built models additional properties start as an empty collection never null"
     )]
-    [Trait("bhv", "models013")]
     public void ANewlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionNeverNull()
     {
         var metadata = new Metadata();
@@ -1279,7 +1250,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a changed copy of a model keeps the additional properties of the original"
     )]
-    [Trait("bhv", "models015")]
     public void AChangedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal()
     {
         var original = _serializer.Deserialize<Metadata>("{\"k\":\"1\"}")!;
@@ -1293,7 +1263,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a copy clears an optional field only when null is passed explicitly else keeps it"
     )]
-    [Trait("bhv", "models016")]
     public void ACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt()
     {
         var original = new Metadata { CreatedAt = DateTimeOffset.UnixEpoch };
@@ -1317,7 +1286,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a copy can set or clear an optional field and the original model keeps its value"
     )]
-    [Trait("bhv", "models017")]
     public void ACopyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue()
     {
         var original = new Metadata { CreatedAt = DateTimeOffset.UnixEpoch };
@@ -1334,7 +1302,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a generated model whose schema allows undeclared properties reports that it does"
     )]
-    [Trait("bhv", "models022")]
     public void AGeneratedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatItDoes()
     {
         Assert.NotNull(typeof(Metadata).GetProperty(nameof(Metadata.AdditionalProperties)));
@@ -1343,7 +1310,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "undeclared keys named like the SDKs own methods are kept as additional properties"
     )]
-    [Trait("bhv", "models023")]
     public void UndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties()
     {
         var metadata = _serializer.Deserialize<Metadata>(
@@ -1355,7 +1321,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the documentation of a pre release operation says so")]
-    [Trait("bhv", "operations902")]
     public void TheDocumentationOfAPreReleaseOperationSaysSo()
     {
         var path = Path.Combine(
@@ -1399,7 +1364,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "a generated SDK ships a quickstart example that builds a client and calls one operation"
     )]
-    [Trait("bhv", "examples001")]
     public void AGeneratedSDKShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation()
     {
         var quickstart = Quickstart();
@@ -1419,7 +1383,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the quickstart reads the host and token from the environment and holds no literal credential"
     )]
-    [Trait("bhv", "examples002")]
     public void TheQuickstartReadsTheHostAndTokenFromTheEnvironmentAndHoldsNoLiteralCredential()
     {
         var quickstart = Quickstart();
@@ -1446,7 +1409,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the README usage fence and the quickstart hold the same statements line for line"
     )]
-    [Trait("bhv", "examples003")]
     public void TheREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForLine()
     {
         /* The quickstart is formatted by CSharpier and the README is not, so the
@@ -1480,7 +1442,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "every fence in the README and SKILLS tagged with the SDK language declares its kind"
     )]
-    [Trait("bhv", "examples004")]
     public void EveryFenceInTheREADMEAndSKILLSTaggedWithTheSDKLanguageDeclaresItsKind()
     {
         foreach (var name in new[] { "README.md", "SKILLS.md" })
@@ -1493,7 +1454,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "no fence tagged with the SDK language holds a placeholder line")]
-    [Trait("bhv", "examples005")]
     public void NoFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine()
     {
         var models = typeof(Pet)
@@ -1535,7 +1495,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the SDK makefile has an examples target that builds every file under examples"
     )]
-    [Trait("bhv", "examples006")]
     public void TheSDKMakefileHasAnExamplesTargetThatBuildsEveryFileUnderExamples()
     {
         var makefile = ReadRootFile("Makefile");
@@ -1552,7 +1511,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the reference has every operation and a call of each one that is not deprecated"
     )]
-    [Trait("bhv", "examples007")]
     public void TheReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprecated()
     {
         var operations = ReadRootFile("README.md")
@@ -1572,7 +1530,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "generated documentation text carries no escaped characters")]
-    [Trait("bhv", "merged242")]
     public void GeneratedDocumentationTextCarriesNoEscapedCharacters()
     {
         var src = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
@@ -1585,7 +1542,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "no generated doc comment carries an html entity.")]
-    [Trait("bhv", "merged247")]
     public void NoGeneratedDocCommentCarriesAnHtmlEntity()
     {
         var src = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
@@ -1599,7 +1555,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the configuration section lists its transport subsections in the shared order."
     )]
-    [Trait("bhv", "merged267")]
     public void TheConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder()
     {
         var skills = SkillsText();
@@ -1615,7 +1570,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the generated docs show how to stub the transport in tests")]
-    [Trait("bhv", "merged280")]
     public void TheGeneratedDocsShowHowToStubTheTransportInTests()
     {
         var readme = ReadmeText();
@@ -1625,7 +1579,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the generated model sources are found on disk for documentation checks")]
-    [Trait("bhv", "merged281")]
     public void TheGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks()
     {
         var model = Path.Combine(
@@ -1640,7 +1593,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the generated docs cancel through the per call token only")]
-    [Trait("bhv", "merged279")]
     public void TheGeneratedDocsCancelThroughThePerCallTokenOnly()
     {
         var readme = ReadmeText();
@@ -1650,7 +1602,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the generated readme documents schema constraints and cancellation")]
-    [Trait("bhv", "merged282")]
     public void TheGeneratedReadmeDocumentsSchemaConstraintsAndCancellation()
     {
         var readme = ReadmeText();
@@ -1799,7 +1750,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the generated usage notes import only from the published package")]
-    [Trait("bhv", "merged285")]
     public void TheGeneratedUsageNotesImportOnlyFromThePublishedPackage()
     {
         var readme = ReadmeText();
@@ -1809,7 +1759,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the generated usage notes show error handling with real arguments")]
-    [Trait("bhv", "merged286")]
     public void TheGeneratedUsageNotesShowErrorHandlingWithRealArguments()
     {
         var readme = ReadmeText();
@@ -1820,7 +1769,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the license name and url in the package manifest come from one license choice"
     )]
-    [Trait("bhv", "merged289")]
     public void TheLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice()
     {
         var manifest = ManifestText();
@@ -1835,7 +1783,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the manifest declares the language version floor it requires")]
-    [Trait("bhv", "merged291")]
     public void TheManifestDeclaresTheLanguageVersionFloorItRequires()
     {
         var manifest = ManifestText();
@@ -1845,7 +1792,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the manifest names the contact of the specification as its author")]
-    [Trait("bhv", "merged292")]
     public void TheManifestNamesTheContactOfTheSpecificationAsItsAuthor()
     {
         var author = Regex.Match(ManifestText(), @"<Authors>(.+?)</Authors>").Groups[1].Value;
@@ -1856,7 +1802,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the options argument of an operation is documented in its generated doc comment."
     )]
-    [Trait("bhv", "merged294")]
     public void TheOptionsArgumentOfAnOperationIsDocumentedInItsGeneratedDocComment()
     {
         var api = global::System.IO.File.ReadAllText(
@@ -1867,7 +1812,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the package manifest declares the metadata that the registry shows")]
-    [Trait("bhv", "merged296")]
     public void ThePackageManifestDeclaresTheMetadataThatTheRegistryShows()
     {
         var manifest = ManifestText();
@@ -1878,7 +1822,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme and the skills guide describe a graceful close")]
-    [Trait("bhv", "merged300")]
     public void TheReadmeAndTheSkillsGuideDescribeAGracefulClose()
     {
         Assert.Contains("### Closing the client", ReadmeText(), StringComparison.Ordinal);
@@ -1888,7 +1831,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the readme and the skills guide name the credential of each security scheme"
     )]
-    [Trait("bhv", "merged301")]
     public void TheReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme()
     {
         Assert.Contains(
@@ -1904,7 +1846,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme and the skills guide use the manifest package name")]
-    [Trait("bhv", "merged302")]
     public void TheReadmeAndTheSkillsGuideUseTheManifestPackageName()
     {
         Assert.Contains(
@@ -1916,7 +1857,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme carries its sections in the shared order")]
-    [Trait("bhv", "merged303")]
     public void TheReadmeCarriesItsSectionsInTheSharedOrder()
     {
         var readme = ReadmeText();
@@ -1941,7 +1881,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the readme documents per call options error request context and design notes"
     )]
-    [Trait("bhv", "merged305")]
     public void TheReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes()
     {
         var readme = ReadmeText();
@@ -1954,7 +1893,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the readme documents the retry option and does not say requests are never retried"
     )]
-    [Trait("bhv", "merged308")]
     public void TheReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried()
     {
         var readme = ReadmeText();
@@ -1970,7 +1908,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme lists the unsupported features by heading")]
-    [Trait("bhv", "merged310")]
     public void TheReadmeListsTheUnsupportedFeaturesByHeading()
     {
         var readme = ReadmeText();
@@ -1980,7 +1917,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme makes no claim about how other sdks behave")]
-    [Trait("bhv", "merged311")]
     public void TheReadmeMakesNoClaimAboutHowOtherSdksBehave()
     {
         var readme = ReadmeText();
@@ -1993,7 +1929,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme names the authors")]
-    [Trait("bhv", "merged312")]
     public void TheReadmeNamesTheAuthors()
     {
         var author = Regex.Match(ManifestText(), @"<Authors>(.+?)</Authors>").Groups[1].Value;
@@ -2003,7 +1938,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme names the request context that errors carry")]
-    [Trait("bhv", "merged313")]
     public void TheReadmeNamesTheRequestContextThatErrorsCarry()
     {
         Assert.Contains(
@@ -2014,7 +1948,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the readme says every operation takes an options object")]
-    [Trait("bhv", "merged315")]
     public void TheReadmeSaysEveryOperationTakesAnOptionsObject()
     {
         Assert.Contains(
@@ -2027,7 +1960,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "the readme schema constraints section states the order of a unique items array"
     )]
-    [Trait("bhv", "merged316")]
     public void TheReadmeSchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray()
     {
         var readme = ReadmeText();
@@ -2041,7 +1973,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the skill documents the environment variable of every credential.")]
-    [Trait("bhv", "merged327")]
     public void TheSkillDocumentsTheEnvironmentVariableOfEveryCredential()
     {
         Assert.Contains(
@@ -2052,7 +1983,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the skills configuration has the shared subsections in the shared order")]
-    [Trait("bhv", "merged328")]
     public void TheSkillsConfigurationHasTheSharedSubsectionsInTheSharedOrder()
     {
         var skills = SkillsText();
@@ -2070,7 +2000,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the skills guide documents every generated server")]
-    [Trait("bhv", "merged329")]
     public void TheSkillsGuideDocumentsEveryGeneratedServer()
     {
         Assert.Contains("## Servers", SkillsText(), StringComparison.Ordinal);
@@ -2095,7 +2024,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "a builder adds bulk adds removes and replaces additional properties")]
-    [Trait("bhv", "merged011")]
     public void ABuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties()
     {
         var metadata = new Metadata();
@@ -2115,7 +2043,6 @@ public class MetadataTest
     [Fact(
         DisplayName = "additional properties are set through the builder and the object has no setter for them"
     )]
-    [Trait("bhv", "merged052")]
     public void AdditionalPropertiesAreSetThroughTheBuilderAndTheObjectHasNoSetterForThem()
     {
         System.Reflection.PropertyInfo property = typeof(Metadata).GetProperty(
@@ -2129,7 +2056,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the package manifest declares a valid package name")]
-    [Trait("bhv", "merged295")]
     public void ThePackageManifestDeclaresAValidPackageName()
     {
         var projectFolder = Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient");
@@ -2140,7 +2066,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the project link is declared in the package metadata and the readme")]
-    [Trait("bhv", "merged298")]
     public void TheProjectLinkIsDeclaredInThePackageMetadataAndTheReadme()
     {
         var readme = ReadmeText();
@@ -2158,7 +2083,6 @@ public class MetadataTest
     }
 
     [Fact(DisplayName = "the skills guide names the authenticator seam of the language")]
-    [Trait("bhv", "merged330")]
     public void TheSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage()
     {
         var skills = ReadRootFile("SKILLS.md");

@@ -1,11 +1,17 @@
+import asyncio
+import json
 from decimal import Decimal
-from typing import Optional
+from typing import Any, List, Optional, Tuple, cast
 
 import pytest
 from pydantic import ValidationError
 
 from petstore_client.errors import SerializationException
-from petstore_client.object_serializer import ObjectSerializer
+from petstore_client.api.base_api import BaseApi, _ApiCall
+from petstore_client.api_http_response import ApiHttpResponse, ResponseHeaders
+from petstore_client.configuration import Configuration
+from petstore_client.object_serializer import ObjectSerializer, _is_union
+import petstore_client.models
 from petstore_client.models.dry_food import DryFood
 from petstore_client.models.pet_food import PetFood
 from petstore_client.models.wet_food import WetFood
@@ -36,7 +42,6 @@ from petstore_client.models.tagged import Tagged
 
 
 class TestOneOfPetFood:
-    @pytest.mark.bhv("merged041")
     def test_a_copy_of_a_model_keeps_its_concrete_subtype_when_held_through_its_base_type(
         self,
     ) -> None:
@@ -48,7 +53,6 @@ class TestOneOfPetFood:
 
     """oneOf with discriminator: PetFood"""
 
-    @pytest.mark.bhv("unions012")
     def test_a_one_of_value_with_a_dry_food_payload_decodes_to_its_dry_food_variant(
         self,
     ) -> None:
@@ -58,7 +62,6 @@ class TestOneOfPetFood:
         assert result.actual_instance is not None
         assert isinstance(result.actual_instance, DryFood)
 
-    @pytest.mark.bhv("unions013")
     def test_a_one_of_value_with_a_wet_food_payload_decodes_to_its_wet_food_variant(
         self,
     ) -> None:
@@ -68,7 +71,6 @@ class TestOneOfPetFood:
         assert result.actual_instance is not None
         assert isinstance(result.actual_instance, WetFood)
 
-    @pytest.mark.bhv("serialization082")
     def test_a_missing_or_null_discriminator_property_makes_decoding_fail_naming_the_missing_key(
         self,
     ) -> None:
@@ -84,7 +86,6 @@ class TestOneOfPetFood:
                 '{"foodType":null,"weightKg":2.5}', "DryFood"
             )
 
-    @pytest.mark.bhv("unions015")
     def test_a_missing_discriminator_raises_a_serialization_error(self) -> None:
         """Gap AU: missing discriminator field must raise, not silently wrap."""
         json_str = '{"weightKg":2.5}'
@@ -94,7 +95,6 @@ class TestOneOfPetFood:
             "Missing discriminator property 'foodType' in PetFood"
         )
 
-    @pytest.mark.bhv("unions016")
     def test_an_unknown_discriminator_value_raises_a_serialization_error(self) -> None:
         """Gap AU: unknown discriminator value must raise."""
         json_str = '{"foodType":"raw","calories":300}'
@@ -104,14 +104,12 @@ class TestOneOfPetFood:
             "Unknown discriminator value 'raw' for PetFood"
         )
 
-    @pytest.mark.bhv("unions026")
     def test_unknown_discriminator_error_names_the_offending_value(self) -> None:
         json_str = '{"foodType":"raw","calories":300}'
         with pytest.raises(SerializationException) as exc_info:
             ObjectSerializer().deserialize(json_str, "PetFood")
         assert "'raw'" in str(exc_info.value)
 
-    @pytest.mark.bhv("misc045")
     def test_a_payload_that_breaks_a_variants_schema_is_not_accepted_as_that_variant_and_fails(
         self,
     ) -> None:
@@ -144,8 +142,7 @@ class TestOneOfPetFood:
                 PetTreatment([Medication(drugName="Amoxicillin"), "kibble"])
             )
 
-    @pytest.mark.bhv("misc047")
-    def test_serializing_a_union_holding_a_value_outside_its_variants_fails_with_an_error_naming_it(
+    def test_writing_a_union_that_holds_none_of_its_variants_is_refused_naming_the_union(
         self,
     ) -> None:
         wrapped = PetFood.model_construct(actual_instance="not a variant")
@@ -167,7 +164,61 @@ class TestOneOfPetFood:
             exc_info.value
         )
 
-    @pytest.mark.bhv("unions020")
+        # Every union of the document that has no discriminator, alone and as the body of a call.
+        refused: List[Tuple[str, Any]] = [
+            (
+                "PetTreatment",
+                PetTreatment([Medication(drugName="Amoxicillin"), "kibble"]),
+            )
+        ]
+        for name, union in vars(petstore_client.models).items():
+            if (
+                not isinstance(union, type)
+                or not _is_union(union)
+                or hasattr(union, "get_discriminator_value")
+            ):
+                continue
+            for wrong in (True, 12, "text"):
+                try:
+                    ObjectSerializer().deserialize(json.dumps(wrong), name)
+                except SerializationException:
+                    refused.append((name, cast(Any, union)(wrong)))
+                    break
+
+        class _RecordingClient:
+            requests = 0
+
+            def send_request(self, *args: Any, **kwargs: Any) -> ApiHttpResponse:
+                self.requests += 1
+                return ApiHttpResponse(
+                    status_code=200, body="", headers=ResponseHeaders({})
+                )
+
+            def close(self) -> None:
+                return None
+
+        client = _RecordingClient()
+        api = BaseApi(client, Configuration(base_url="https://example.test"))
+        for name, value in refused:
+            expected = f"{name} holds a value that is not one of its variants"
+            with pytest.raises(SerializationException, match=expected):
+                ObjectSerializer().serialize(value)
+            with pytest.raises(SerializationException, match=expected):
+                asyncio.run(
+                    api._invoke_api(
+                        _ApiCall(
+                            "POST",
+                            "/items",
+                            {},
+                            {},
+                            value,
+                            ["application/json"],
+                            "application/json",
+                        )
+                    )
+                )
+        assert client.requests == 0
+
     def test_a_dry_food_serializes_back_to_json(self) -> None:
         json_str = '{"foodType":"dry","weightKg":2.5}'
         result = ObjectSerializer().deserialize(json_str, "PetFood")
@@ -175,7 +226,6 @@ class TestOneOfPetFood:
         assert "dry" in serialized
         assert "2.5" in serialized
 
-    @pytest.mark.bhv("unions029")
     def test_one_of_wrappers_have_value_equality(self) -> None:
         first = PetFood(DryFood(weightKg=2.5))
         second = PetFood(DryFood(weightKg=2.5))
@@ -184,7 +234,6 @@ class TestOneOfPetFood:
         assert hash(first) == hash(second)
         assert first != other
 
-    @pytest.mark.bhv("unions030")
     def test_a_subtype_whose_discriminator_key_is_absent_is_filled_with_the_mapping_default(
         self,
     ) -> None:
@@ -194,7 +243,6 @@ class TestOneOfPetFood:
         assert result.food_type == "dry"
         assert json.loads(ObjectSerializer().serialize(result))["foodType"] == "dry"
 
-    @pytest.mark.bhv("unions032")
     def test_a_one_of_wrapper_built_from_a_variant_holds_it_and_serializes_it_with_its_discriminator(
         self,
     ) -> None:
@@ -223,7 +271,6 @@ class TestOneOfPetFood:
 
         assert type(food.actual_instance) is DryFood
 
-    @pytest.mark.bhv("unions034")
     def test_a_one_of_wrappers_typed_accessor_returns_the_held_variant_and_nothing_for_the_other(
         self,
     ) -> None:
@@ -234,7 +281,6 @@ class TestOneOfPetFood:
         assert isinstance(wet.actual_instance, WetFood)
         assert not isinstance(wet.actual_instance, DryFood)
 
-    @pytest.mark.bhv("unions048")
     def test_a_union_whose_discriminator_maps_no_value_matches_its_variants_by_shape(
         self,
     ) -> None:
@@ -243,7 +289,6 @@ class TestOneOfPetFood:
         )
         assert isinstance(members.actual_instance, DryFood)
 
-    @pytest.mark.bhv("unions049")
     def test_an_empty_object_sent_to_a_union_decodes_as_the_variant_built_from_it(
         self,
     ) -> None:
@@ -260,7 +305,6 @@ class TestOneOfPetFood:
             ('{"other":1}', None),
         ],
     )
-    @pytest.mark.bhv("unions050")
     def test_a_oneof_with_no_discriminator_decodes_as_the_first_declared_variant_that_can_read_the_payload(
         self, json_str: str, text: Optional[str]
     ) -> None:
@@ -270,14 +314,12 @@ class TestOneOfPetFood:
 
     @pytest.mark.parametrize("json_str", ['"YWJj"', "[]"])
     @pytest.mark.parametrize("union", ["SlotChoice", "PetTreatment"])
-    @pytest.mark.bhv("unions051")
     def test_a_base64_string_or_an_empty_array_is_refused_by_a_union_with_no_byte_variant(
         self, json_str: str, union: str
     ) -> None:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize(json_str, union)
 
-    @pytest.mark.bhv("unions702")
     def test_a_discriminator_mapping_entry_that_names_a_schema_outside_the_union_is_ignored(
         self,
     ) -> None:
@@ -295,14 +337,12 @@ class TestOneOfPetFood:
             '{"foodType":"","weightKg":2.5}',
         ],
     )
-    @pytest.mark.bhv("unions033")
     def test_an_unknown_missing_or_empty_discriminator_fails_with_the_sdks_serialization_error(
         self, json_str: str
     ) -> None:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize(json_str, "PetFood")
 
-    @pytest.mark.bhv("misc294")
     def test_a_subtype_payload_without_its_discriminator_decodes_as_the_variant_its_mapping_names(
         self,
     ) -> None:
@@ -311,7 +351,6 @@ class TestOneOfPetFood:
         assert isinstance(result, DryFood)
         assert result.food_type == "dry"
 
-    @pytest.mark.bhv("unions047")
     def test_a_discriminator_value_that_is_not_a_listed_mapping_name_raises_a_clear_error_not_a_fall_through(
         self,
     ) -> None:
@@ -322,7 +361,6 @@ class TestOneOfPetFood:
 class TestAllOfVehicle:
     """allOf with a discriminator: Vehicle and Shape"""
 
-    @pytest.mark.bhv("unions301")
     def test_an_all_of_base_decodes_to_the_subtype_its_explicit_discriminator_mapping_names(
         self,
     ) -> None:
@@ -336,7 +374,6 @@ class TestAllOfVehicle:
         )
         assert isinstance(truck, Truck)
 
-    @pytest.mark.bhv("unions302")
     def test_an_all_of_base_decodes_to_the_subtype_its_implicit_schema_name_mapping_names(
         self,
     ) -> None:
@@ -346,7 +383,6 @@ class TestAllOfVehicle:
         assert isinstance(result, Shape)
         assert result.radius == 1.5
 
-    @pytest.mark.bhv("unions303")
     def test_an_unknown_all_of_discriminator_value_fails_and_the_error_names_the_value(
         self,
     ) -> None:
@@ -355,7 +391,6 @@ class TestAllOfVehicle:
             ObjectSerializer().deserialize(json_str, "Vehicle")
         assert "'boat'" in str(exc_info.value)
 
-    @pytest.mark.bhv("unions304")
     def test_an_all_of_base_payload_without_its_discriminator_fails(self) -> None:
         with pytest.raises(SerializationException) as exc_info:
             ObjectSerializer().deserialize('{"plate":"AB-12"}', "Vehicle")
@@ -363,7 +398,6 @@ class TestAllOfVehicle:
             exc_info.value
         )
 
-    @pytest.mark.bhv("serializationobject301")
     def test_an_all_of_subtype_writes_its_discriminator_value_when_serialized(
         self,
     ) -> None:
@@ -372,7 +406,6 @@ class TestAllOfVehicle:
             " ", ""
         )
 
-    @pytest.mark.bhv("serializationobject302")
     def test_an_all_of_subtype_of_a_base_with_an_optional_discriminator_writes_its_mapping_value(
         self,
     ) -> None:
@@ -385,7 +418,6 @@ class TestAllOfVehicle:
 class TestAnyOfPetTreatment:
     """anyOf without discriminator: PetTreatment"""
 
-    @pytest.mark.bhv("unions014")
     def test_an_anyof_value_with_a_medication_payload_decodes_to_its_medication_variant(
         self,
     ) -> None:
@@ -395,7 +427,6 @@ class TestAnyOfPetTreatment:
         assert result.actual_instance is not None
         assert isinstance(result.actual_instance, Medication)
 
-    @pytest.mark.bhv("unions006")
     def test_an_any_of_value_with_a_surgery_payload_decodes_to_its_surgery_variant(
         self,
     ) -> None:
@@ -405,7 +436,6 @@ class TestAnyOfPetTreatment:
         assert result.actual_instance is not None
         assert isinstance(result.actual_instance, Surgery)
 
-    @pytest.mark.bhv("unions008")
     def test_an_any_of_value_survives_a_serialize_and_deserialize_round_trip(
         self,
     ) -> None:
@@ -415,7 +445,6 @@ class TestAnyOfPetTreatment:
         assert serialized is not None
         assert len(serialized) > 0
 
-    @pytest.mark.bhv("unions044")
     def test_each_variant_of_a_union_has_a_typed_constructor_or_factory_and_a_typed_accessor_that_identify_the_variant(
         self,
     ) -> None:
@@ -431,12 +460,10 @@ class TestAnyOfPetTreatment:
         assert isinstance(wrapped.actual_instance, Reservation)
         assert not isinstance(wrapped.actual_instance, ReservationReceipt)
 
-    @pytest.mark.bhv("merged211")
     def test_a_union_prints_its_type_name_before_the_value_it_holds(self) -> None:
         wrapped = PetTreatment(Medication(drugName="Amoxicillin", dosage="500mg"))
         assert repr(wrapped).startswith("PetTreatment(")
 
-    @pytest.mark.bhv("unions044")
     def test_the_accessor_of_a_value_type_variant_that_is_not_held_is_null_rather_than_zero(
         self,
     ) -> None:
@@ -444,7 +471,6 @@ class TestAnyOfPetTreatment:
         assert empty.actual_instance is None
         assert empty.actual_instance != 0
 
-    @pytest.mark.bhv("unions045")
     def test_two_union_values_built_from_the_same_data_compare_equal_decoded_or_built_by_a_factory(
         self,
     ) -> None:
@@ -470,7 +496,6 @@ class TestAnyOfPetTreatment:
         assert merged == both
         assert merged != PetTreatment(Medication(drugName="A", notes="n"))
 
-    @pytest.mark.bhv("misc046")
     def test_unions_with_equal_content_compare_and_hash_equally_and_unequal_content_compares_unequal(
         self,
     ) -> None:
@@ -516,7 +541,6 @@ class TestAnyOfPetTreatment:
             Tagged,
         ]
 
-    @pytest.mark.bhv("unions001")
     def test_a_factory_wraps_its_variant_and_only_its_is_accessor_answers_true(
         self,
     ) -> None:
@@ -527,7 +551,6 @@ class TestAnyOfPetTreatment:
         assert not isinstance(wrapped.actual_instance, Surgery)
         assert wrapped.matched_instances == [medication]
 
-    @pytest.mark.bhv("unions011")
     def test_any_of_wrappers_have_value_equality_and_a_matching_hash(self) -> None:
         first = PetTreatment(Medication(drugName="Amoxicillin", dosage="500mg"))
         second = PetTreatment(Medication(drugName="Amoxicillin", dosage="500mg"))
@@ -536,14 +559,12 @@ class TestAnyOfPetTreatment:
         assert hash(first) == hash(second)
         assert first != other
 
-    @pytest.mark.bhv("serialization076")
     def test_decoding_a_union_value_that_matches_none_of_its_candidates_raises_a_serialization_error(
         self,
     ) -> None:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"unrelatedKey":"value"}', "PetTreatment")
 
-    @pytest.mark.bhv("unions007")
     def test_an_any_of_payload_that_matches_no_variant_is_refused(self) -> None:
         """oneof-nondiscriminator-no-match-silent: a payload matching neither
         Medication nor Surgery must raise rather than yield a silently-empty
@@ -553,7 +574,6 @@ class TestAnyOfPetTreatment:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize(json_str, "PetTreatment")
 
-    @pytest.mark.bhv("unions009")
     def test_an_any_of_keeps_all_matching_variants_medication_and_surgery_losslessly(
         self,
     ) -> None:
@@ -595,7 +615,6 @@ class TestAnyOfPetTreatment:
         # The members are written in the order of the variants and of their properties.
         assert serialized == json_str
 
-    @pytest.mark.bhv("unions010")
     def test_any_of_shared_property_collision_keeps_the_last_variant_emitted_once(
         self,
     ) -> None:
@@ -623,7 +642,6 @@ class TestAnyOfPetTreatment:
             == '{"drugName":"Amoxicillin","notes":"from-surgery","procedureName":"Spay"}'
         )
 
-    @pytest.mark.bhv("unions003")
     def test_a_single_variant_any_of_is_its_own_actual_and_matched_instance(
         self,
     ) -> None:
@@ -650,7 +668,6 @@ class TestAnyOfPetTreatment:
         assert "procedureName" in surg_json
         assert "drugName" not in surg_json
 
-    @pytest.mark.bhv("unions046")
     def test_when_a_payload_matches_several_any_of_variants_each_matching_variant_reports_itself(
         self,
     ) -> None:
@@ -668,7 +685,6 @@ class TestAnyOfTreatmentRecord:
 
     _BOTH = '{"drugName":"Amoxicillin","procedureName":"Spay"}'
 
-    @pytest.mark.bhv("langpython052")
     def test_an_any_of_keeps_its_variants_in_declaration_order_and_not_in_alphabetical_order(
         self,
     ) -> None:
@@ -676,7 +692,6 @@ class TestAnyOfTreatmentRecord:
 
         assert TreatmentRecord.any_of_schemas == ("Surgery", "Medication")
 
-    @pytest.mark.bhv("unions002")
     def test_a_shared_property_keeps_the_value_of_the_later_declared_variant_emitted_once(
         self,
     ) -> None:
@@ -708,7 +723,6 @@ class TestAnyOfTreatmentRecord:
             == '{"0":"x","1":"y"}'
         )
 
-    @pytest.mark.bhv("unions025")
     def test_treatment_record_tries_variants_in_declaration_order(self) -> None:
         treatment = ObjectSerializer().deserialize(self._BOTH, "PetTreatment")
         assert [type(m) for m in treatment.matched_instances] == [Medication, Surgery]
@@ -724,12 +738,10 @@ class TestOneOfNonDiscriminatorValidator:
     no-match-still-raises branches of the rewritten validator.
     """
 
-    @pytest.mark.bhv("serializationobject128")
     def test_a_one_of_value_decodes_to_the_first_matching_variant(self) -> None:
         req = SetPetAvatarThumbnailRequest(actual_instance=b"avatar-bytes")
         assert req.actual_instance == b"avatar-bytes"
 
-    @pytest.mark.bhv("unions023")
     def test_a_byte_variant_of_a_oneof_round_trips_through_base64_text(self) -> None:
         raw = b"\x01\x02\x03\x04"
         wire = ObjectSerializer().serialize(SetPetAvatarThumbnailRequest(raw))
@@ -738,21 +750,18 @@ class TestOneOfNonDiscriminatorValidator:
         assert restored is not None
         assert restored.actual_instance == raw
 
-    @pytest.mark.bhv("unions037")
     def test_a_union_wrapper_built_from_a_variant_holds_that_exact_value_and_cannot_replace_it(
         self,
     ) -> None:
         req = SetPetAvatarThumbnailRequest(actual_instance=b"avatar-bytes")
         assert req.actual_instance == b"avatar-bytes"
 
-    @pytest.mark.bhv("langpython053")
     def test_a_union_wrapper_built_from_its_second_variant_holds_that_exact_value(
         self,
     ) -> None:
         req = SetPetAvatarThumbnailRequest(actual_instance=[b"a", b"b"])
         assert req.actual_instance == [b"a", b"b"]
 
-    @pytest.mark.bhv("serializationobject129")
     def test_a_one_of_value_with_no_matching_variant_raises_a_serialization_error(
         self,
     ) -> None:
@@ -760,14 +769,12 @@ class TestOneOfNonDiscriminatorValidator:
         with pytest.raises(ValidationError):
             SetPetAvatarThumbnailRequest.model_validate({"actual_instance": object()})
 
-    @pytest.mark.bhv("serializationobject127")
     def test_an_any_of_value_with_no_matching_variant_raises_a_serialization_error(
         self,
     ) -> None:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"unrelated": 1}', ReserveStockResponse)
 
-    @pytest.mark.bhv("unions039")
     def test_building_a_union_wrapper_from_a_value_never_validates_it_or_throws_even_for_null(
         self,
     ) -> None:
@@ -779,7 +786,6 @@ class TestOneOfNonDiscriminatorValidator:
         )
         assert SetPetAvatarThumbnailRequest(value).actual_instance is value
 
-    @pytest.mark.bhv("langpython054")
     def test_the_positional_form_takes_exactly_one_argument(self) -> None:
         with pytest.raises(ValueError, match="only 1 is allowed"):
             SetPetAvatarThumbnailRequest(b"a", b"b")
@@ -788,7 +794,6 @@ class TestOneOfNonDiscriminatorValidator:
 class TestAllOfPetWithOwner:
     """allOf: PetWithOwner"""
 
-    @pytest.mark.bhv("unions004")
     def test_an_all_of_composite_deserializes_all_of_its_properties(self) -> None:
         json_str = '{"name":"doggie","photoUrls":["http://example.com/photo.jpg"],"ownerName":"John","ownerEmail":"john@example.com"}'
         result = ObjectSerializer().deserialize(json_str, "PetWithOwner")
@@ -797,7 +802,6 @@ class TestAllOfPetWithOwner:
         assert result.owner_name == "John"
         assert result.owner_email == "john@example.com"
 
-    @pytest.mark.bhv("misc104")
     def test_a_string_field_declared_with_the_email_format_decodes_to_a_plain_string_without_validation(
         self,
     ) -> None:
@@ -807,7 +811,6 @@ class TestAllOfPetWithOwner:
         assert type(result.owner_email) is str
         assert result.owner_email == "not-an-email"
 
-    @pytest.mark.bhv("unions021")
     def test_a_pet_with_owner_serializes_to_json(self) -> None:
         json_str = '{"name":"Fido","photoUrls":["http://example.com/fido.jpg"],"ownerName":"John Doe"}'
         result = ObjectSerializer().deserialize(json_str, "PetWithOwner")
@@ -815,7 +818,6 @@ class TestAllOfPetWithOwner:
         assert "Fido" in serialized
         assert "John Doe" in serialized
 
-    @pytest.mark.bhv("unions017")
     def test_an_all_of_pet_with_owner_round_trip_preserves_all_fields(self) -> None:
         json_str = '{"name":"Buddy","photoUrls":["http://example.com/buddy.jpg"],"ownerName":"Jane Smith"}'
         original = ObjectSerializer().deserialize(json_str, "PetWithOwner")
@@ -828,7 +830,6 @@ class TestAllOfPetWithOwner:
 
 
 class TestUnionWrapperBehaviours:
-    @pytest.mark.bhv("unions038")
     def test_a_union_body_that_cannot_be_decoded_raises_the_serialization_error_such_as_a_bad_discriminator(
         self,
     ) -> None:
@@ -837,7 +838,6 @@ class TestUnionWrapperBehaviours:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"foodType":"fish"}', "PetFood")
 
-    @pytest.mark.bhv("unions040")
     def test_a_union_wrappers_typed_accessor_returns_the_variant_it_holds_and_nothing_for_the_others(
         self,
     ) -> None:
@@ -846,7 +846,6 @@ class TestUnionWrapperBehaviours:
         assert isinstance(req.actual_instance, bytes)
         assert not isinstance(req.actual_instance, list)
 
-    @pytest.mark.bhv("unions041")
     def test_a_one_of_without_a_discriminator_decodes_each_json_shape_to_the_variant_that_describes_it(
         self,
     ) -> None:
@@ -860,7 +859,6 @@ class TestUnionWrapperBehaviours:
         assert single.actual_instance == b"hi"
         assert many.actual_instance == [b"hi", b"hi"]
 
-    @pytest.mark.bhv("unions042")
     def test_a_union_wrapper_built_with_no_variant_holds_no_instance_so_every_is_accessor_is_false(
         self,
     ) -> None:
@@ -870,7 +868,6 @@ class TestUnionWrapperBehaviours:
         )
         assert ReadingLevel().actual_instance is None
 
-    @pytest.mark.bhv("merged212")
     def test_a_union_that_holds_no_instance_is_refused_when_it_is_serialized_with_an_error_naming_the_union(
         self,
     ) -> None:
@@ -888,7 +885,6 @@ class TestUnionWrapperBehaviours:
             ):
                 ObjectSerializer().serialize(empty)
 
-    @pytest.mark.bhv("langpython222")
     def test_an_any_of_value_that_holds_two_matching_variants_equals_one_built_from_a_single_variant_with_the_same_json(
         self,
     ) -> None:
@@ -901,7 +897,6 @@ class TestUnionWrapperBehaviours:
         assert hash(twice) == hash(once)
         assert twice != PetTreatment(Surgery(procedureName="Q", notes="n"))
 
-    @pytest.mark.bhv("unions043")
     def test_a_discriminator_value_set_on_a_subtype_is_written_as_given_not_replaced_by_the_default(
         self,
     ) -> None:
@@ -911,7 +906,6 @@ class TestUnionWrapperBehaviours:
 
         assert json.loads(ObjectSerializer().serialize(food))["foodType"] == "custom"
 
-    @pytest.mark.bhv("misc292")
     def test_a_union_wrapper_serializes_to_the_bare_variant_payload_and_reading_it_back_restores_the_value(
         self,
     ) -> None:
@@ -937,7 +931,6 @@ class TestUnionWrapperBehaviours:
         assert isinstance(restored.actual_instance, Medication)
         assert restored.actual_instance.drug_name == "Amoxicillin"
 
-    @pytest.mark.bhv("misc295")
     def test_a_one_of_with_a_byte_string_variant_round_trips_through_base64_and_a_non_list_is_refused(
         self,
     ) -> None:

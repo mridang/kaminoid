@@ -208,7 +208,6 @@ afterAll(() => {
 });
 
 describe("OpenTelemetryCallHook", () => {
-  // bhv: telemetry001
   test("the span is named with the spec operation id and has kind client", () => {
     const { hook, exporter } = telemetry();
 
@@ -219,7 +218,6 @@ describe("OpenTelemetryCallHook", () => {
     expect(span!.kind).toBe(SpanKind.CLIENT);
   });
 
-  // bhv: telemetry002
   test("a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset", () => {
     const { hook, exporter } = telemetry();
 
@@ -235,7 +233,6 @@ describe("OpenTelemetryCallHook", () => {
     expect(span!.status.code).toBe(SpanStatusCode.UNSET);
   });
 
-  // bhv: telemetry003
   test("a 4xx or 5xx response sets the error type to the status code and marks the span as an error", () => {
     for (const [status] of [[404], [503]]) {
       const { hook, exporter } = telemetry();
@@ -253,7 +250,6 @@ describe("OpenTelemetryCallHook", () => {
     }
   });
 
-  // bhv: merged246
   test("metric instruments carry a name and a unit but no description", async () => {
     const { hook, exporter, points } = telemetry();
 
@@ -270,7 +266,6 @@ describe("OpenTelemetryCallHook", () => {
     ]);
   });
 
-  // bhv: telemetry004
   test("the error type is timeout network error serialization error cancelled or OTHER as matched", () => {
     for (const [token, error] of [
       ["timeout", new NetworkTimeoutException("timed out")],
@@ -289,7 +284,6 @@ describe("OpenTelemetryCallHook", () => {
     }
   });
 
-  // bhv: telemetry005
   test("a call with no response sets no status code on the span", () => {
     const { hook, exporter } = telemetry();
 
@@ -304,7 +298,6 @@ describe("OpenTelemetryCallHook", () => {
     ).toBe(false);
   });
 
-  // bhv: telemetry006
   test("the span is a child of the callers active span and the traceparent names it as parent", async () => {
     const { hook, exporter } = telemetry();
     const { client, sent } = scripted(200);
@@ -336,7 +329,6 @@ describe("OpenTelemetryCallHook", () => {
     ).toHaveLength(1);
   });
 
-  // bhv: telemetry007
   test("a call retried by the transport records one span and one count", async () => {
     const { hook, exporter, points } = telemetry();
     const sends: number[] = [];
@@ -364,7 +356,6 @@ describe("OpenTelemetryCallHook", () => {
     expect(counts.map((point) => point.value)).toEqual([1]);
   });
 
-  // bhv: telemetry008
   test("the request count is incremented once per call with the same attributes as the span", async () => {
     const { hook, exporter, points } = telemetry();
 
@@ -380,7 +371,6 @@ describe("OpenTelemetryCallHook", () => {
     );
   });
 
-  // bhv: telemetry009
   test("the duration histogram records one value in seconds per call with the spans attributes", async () => {
     const { hook, exporter, points } = telemetry();
 
@@ -399,7 +389,6 @@ describe("OpenTelemetryCallHook", () => {
     );
   });
 
-  // bhv: clock001
   test("the duration histogram records the outcome duration in seconds", async () => {
     const { hook, points } = telemetry();
 
@@ -411,7 +400,6 @@ describe("OpenTelemetryCallHook", () => {
     expect((duration!.value as { sum: number }).sum).toBeCloseTo(1.5);
   });
 
-  // bhv: telemetry010
   test("the instrumentation scope is named after the published package and carries the SDK version", async () => {
     const { hook, exporter, points } = telemetry();
 
@@ -430,7 +418,6 @@ describe("OpenTelemetryCallHook", () => {
     expect(span.instrumentationScope.version).toBe("2.4.1");
   });
 
-  // bhv: telemetry011
   test("a provider handed to the adapter is used instead of the global one", async () => {
     const globalExporter = new InMemorySpanExporter();
     const globalReader = new CollectingReader();
@@ -465,7 +452,6 @@ describe("OpenTelemetryCallHook", () => {
     }
   });
 
-  // bhv: telemetry040
   test("a propagator handed to the adapter writes the trace headers instead of the global one", () => {
     const exporter = new InMemorySpanExporter();
     const marker: TextMapPropagator = {
@@ -489,7 +475,6 @@ describe("OpenTelemetryCallHook", () => {
     });
   });
 
-  // bhv: merged262
   test("the adapter writes trace headers through the globally installed propagator", () => {
     const exporter = new InMemorySpanExporter();
     const marker: TextMapPropagator = {
@@ -524,7 +509,6 @@ describe("OpenTelemetryCallHook", () => {
     });
   });
 
-  // bhv: telemetry012
   test("with no provider configured the adapter does nothing and the call is unchanged", async () => {
     const { client, sent } = scripted(200);
     const testable = new TestableApi(
@@ -541,7 +525,6 @@ describe("OpenTelemetryCallHook", () => {
     expect(sent[0]).toEqual({ Accept: "application/json" });
   });
 
-  // bhv: telemetry013
   test("the span ends exactly once, also when the call fails", async () => {
     const { hook, exporter } = telemetry();
     const { client } = scripted(new NetworkException("refused"));
@@ -561,7 +544,6 @@ describe("OpenTelemetryCallHook", () => {
     expect(exporter.getFinishedSpans()).toHaveLength(2);
   });
 
-  // bhv: telemetry014
   test("no attribute carries a query string a header value or a credential", async () => {
     const { hook, exporter, points } = telemetry();
     const { client } = scripted(200);

@@ -46,7 +46,9 @@ data class GeoPoint(
      */
     internal object Serializer : kotlinx.serialization.KSerializer<GeoPoint> {
         override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
-            kotlinx.serialization.descriptors.buildClassSerialDescriptor("GeoPoint")
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("GeoPoint") {
+                annotations = listOf(com.example.petstore.ArrayForm())
+            }
 
         override fun serialize(
             encoder: kotlinx.serialization.encoding.Encoder,

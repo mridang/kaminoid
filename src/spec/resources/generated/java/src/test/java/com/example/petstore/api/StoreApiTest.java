@@ -42,7 +42,6 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Integration tests for the Store API endpoints. */
@@ -78,7 +77,6 @@ class StoreApiTest {
 
   /* The parameter is a java.util.UUID, so a malformed text is refused before a call can be made. */
   @Test
-  @Tag("merged089")
   @DisplayName("get order by tracking id rejects a malformed uuid before sending a request")
   void malformedUuidParameterIsRefusedBeforeAnythingIsSent() {
     assertThat(
@@ -90,7 +88,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("alpn010")
   @DisplayName("an HTTP/2 connection delivers the events of a server-sent event stream")
   void serverSentEventStreamIsReadOverHTTP2() {
     Configuration config =
@@ -108,7 +105,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations102")
   @DisplayName("getting the inventory returns the counts by status")
   void gettingTheInventoryReturnsTheCountsByStatus() throws Exception {
     Map<String, Integer> result = api.getInventory();
@@ -116,7 +112,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations117")
   @DisplayName("placing an order returns the placed order")
   void placingAnOrderReturnsThePlacedOrder() throws Exception {
     Order order =
@@ -136,7 +131,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("merged025")
   @DisplayName("a call with a null body and an order still sends the json body")
   void placeOrderWithAnOrderStillSendsTheOrderAsItsJsonBody() throws Exception {
     Object[] capturedBody = new Object[] {"unset"};
@@ -167,7 +161,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations103")
   @DisplayName("get inventory with http info returns the full result with its status code")
   void getInventoryWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     ApiResult<Map<String, Integer>> result = api.getInventoryWithHttpInfo();
@@ -177,7 +170,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations119")
   @DisplayName("place order with http info returns the full result with its status code")
   void placeOrderWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     Order order =
@@ -214,7 +206,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations104")
   @DisplayName("getting an order by id returns that order")
   void gettingAnOrderByIdReturnsThatOrder() throws Exception {
     Order result = api.getOrderById(1L);
@@ -224,7 +215,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations105")
   @DisplayName("get order by id with http info returns the full result with its status code")
   void getOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode() throws Exception {
     ApiResult<Order> result = api.getOrderByIdWithHttpInfo(1L);
@@ -234,7 +224,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations099")
   @DisplayName("deleting an order sends the delete request")
   void deletingAnOrderSendsTheDeleteRequest() throws Exception {
     api.deleteOrder(1L);
@@ -260,7 +249,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations106")
   @DisplayName("getting an order that is not found raises the not found error")
   void gettingAnOrderThatIsNotFoundRaisesTheNotFoundError() throws Exception {
     StoreApi mockApi =
@@ -275,7 +263,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations118")
   @DisplayName("placing an order that fails with a server error raises the server error")
   void placingAnOrderThatFailsWithAServerErrorRaisesTheServerError() throws Exception {
     StoreApi mockApi =
@@ -299,7 +286,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations100")
   @DisplayName("deleting an order that is not found raises the not found error")
   void deletingAnOrderThatIsNotFoundRaisesTheNotFoundError() throws Exception {
     StoreApi mockApi =
@@ -314,7 +300,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations101")
   @DisplayName("get grouped categories deserializes nested leaves to typed models")
   void getGroupedCategoriesDeserializesNestedLeavesToTypedModels() throws Exception {
     // A nested generic container (array of map of model) must decode its
@@ -339,7 +324,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations122")
   @DisplayName("get by swatch sends the enum wire value in the path, query and header")
   void testGetBySwatchSendsTheEnumWireValueInThePathQueryAndHeader() throws Exception {
     // A named enum ($ref) parameter must ride the wire as its value
@@ -368,7 +352,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations098")
   @DisplayName("create account sends the write only password and decodes the read only id")
   void createAccountSendsTheWriteOnlyPasswordAndDecodesTheReadOnlyId() throws Exception {
     // readOnly/writeOnly have no wire effect: the writeOnly password is
@@ -410,7 +393,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("retries976")
   @DisplayName(
       "an operation whose document turns retries off is sent once whatever max retries and"
           + " shouldRetry say")
@@ -440,7 +422,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("retries977")
   @DisplayName("the shouldRetry of the per call options decides for that call only")
   void theShouldRetryOfThePerCallOptionsDecidesForThatCallOnly() throws Exception {
     var hits = new java.util.concurrent.atomic.AtomicInteger();
@@ -466,7 +447,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations107")
   @DisplayName("get by swatch omits the optional query parameter and header when they are not set")
   void getBySwatchOmitsTheOptionalQueryParameterAndHeaderWhenTheyAreNotSet() throws Exception {
     String[] capturedUrl = new String[1];
@@ -491,7 +471,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations116")
   @DisplayName("get tree decodes the self recursive model")
   void getTreeDecodesTheSelfRecursiveModel() throws Exception {
     StoreApi mockApi =
@@ -506,7 +485,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations108")
   @DisplayName("get department decodes the mutually recursive models")
   void getDepartmentDecodesTheMutuallyRecursiveModels() throws Exception {
     StoreApi mockApi =
@@ -520,7 +498,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations123")
   @DisplayName("test get defaults applies the schema defaults to missing fields")
   void testTestGetDefaultsAppliesTheSchemaDefaultsToMissingFields() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "{\"retries\":5}");
@@ -533,7 +510,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations112")
   @DisplayName("get stock item decodes the int enum and the nested arrays")
   void getStockItemDecodesTheIntEnumAndTheNestedArrays() throws Exception {
     StoreApi mockApi =
@@ -550,7 +526,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations109")
   @DisplayName("get matrix decodes an array of integer arrays")
   void getMatrixDecodesAnArrayOfIntegerArrays() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "[[1,2],[3]]");
@@ -559,7 +534,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("merged180")
   @DisplayName("a response element of the wrong type raises a serialization error")
   void responseElementOfTheWrongTypeRaisesASerializationError() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "[[1,\"two\"],[3]]");
@@ -605,7 +579,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations113")
   @DisplayName("get swatch decodes a bare enum")
   void getSwatchDecodesABareEnum() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "\"green\"");
@@ -614,7 +587,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations114")
   @DisplayName("get swatch groups decodes enum leaves into swatch")
   void getSwatchGroupsDecodesEnumLeavesIntoSwatch() throws Exception {
     StoreApi mockApi =
@@ -627,7 +599,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations115")
   @DisplayName("get timestamp groups decodes date time leaves into date")
   void getTimestampGroupsDecodesDateTimeLeavesIntoDate() throws Exception {
     StoreApi mockApi =
@@ -640,7 +611,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations121")
   @DisplayName("search store sends the content header x filter as the object serializer JSON")
   void searchStoreSendsTheContentHeaderXFilterAsTheObjectSerializerJSON() throws Exception {
     String[] capturedUrl = new String[1];
@@ -678,7 +648,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations097")
   @DisplayName("content json query param is the object serializer output")
   void contentJsonQueryParamIsTheObjectSerializerOutput() throws Exception {
     String[] capturedUrl = new String[1];
@@ -703,7 +672,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations124")
   @DisplayName("test get order by tracking id puts the lowercase uuid in the path")
   void testTestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath() throws Exception {
     String[] capturedUrl = new String[1];
@@ -731,7 +699,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations110")
   @DisplayName("getOrderById picks the status specific error class for each typed status route")
   void getOrderByIdPicksTheStatusSpecificErrorClassForEachTypedStatusRoute() throws Exception {
     Object[][] table = {
@@ -758,7 +725,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations120")
   @DisplayName("reserve stock decodes a 201 body as the new receipt")
   void reserveStockDecodesA201BodyAsTheNewReceipt() throws Exception {
     String both =
@@ -781,7 +747,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("unions036")
   @DisplayName(
       "the response status selects which declared variant decodes a response and a misfit is"
           + " refused")
@@ -797,7 +762,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations154")
   @DisplayName("a response body is checked only against the schema of its own status code")
   void responseBodyIsCheckedOnlyAgainstTheSchemaOfItsOwnStatusCode() throws Exception {
     StoreApi mockApi =
@@ -808,7 +772,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("misc048")
   @DisplayName(
       "a success status no declared response names decodes as the operations union return type")
   void successStatusNoDeclaredResponseNamesDecodesAsTheOperationsUnionReturnType()
@@ -821,7 +784,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations126")
   @DisplayName("place order without an argument sends no body")
   void placeOrderWithoutAnArgumentSendsNoBody() throws Exception {
     Object[] capturedBody = new Object[] {"unset"};
@@ -845,7 +807,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations127")
   @DisplayName(
       "a malformed 2xx body fails with a serialization error instead of returning the raw string")
   void malformed2xxBodyFailsWithASerializationErrorInsteadOfReturningTheRawString()
@@ -857,7 +818,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations128")
   @DisplayName(
       "a content query parameter that cannot be serialized raises a serialization error sending"
           + " nothing")
@@ -890,7 +850,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations129")
   @DisplayName("a 200 response from reserve stock decodes as the existing reservation")
   void a200ResponseFromReserveStockDecodesAsTheExistingReservation() throws Exception {
     com.example.petstore.models.ReserveStockResponse existing =
@@ -903,7 +862,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations136")
   @DisplayName(
       "a bare JSON null body from a model operation raises an API error naming the operation")
   void bareJsonNullBodyFromAModelOperationRaisesAnApiErrorNamingTheOperation() throws Exception {
@@ -915,7 +873,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations139")
   @DisplayName("a time query parameter keeps its fractional seconds when non zero")
   void timeQueryParameterKeepsItsFractionalSecondsWhenNonZero() throws Exception {
     String[] capturedUrl = new String[1];
@@ -940,7 +897,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("misc011")
   @DisplayName(
       "an options object for an operation with no parameters accepts timeout headers and retries")
   void anOptionsObjectForAnOperationWithNoParametersAcceptsTimeoutHeadersAndRetries() {
@@ -955,7 +911,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("misc012")
   @DisplayName(
       "a call whose required argument is null raises an argument error naming it and nothing is"
           + " sent")
@@ -975,7 +930,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("misc013")
   @DisplayName(
       "an operation with no parameters can be called with no argument and returns its result")
   void anOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() throws Exception {
@@ -1025,7 +979,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("misc021")
   @DisplayName(
       "the request path an error reports keeps the base URL path prefix and drops the query")
   void theRequestPathAnErrorReportsKeepsTheBaseURLPathPrefixAndDropsTheQuery() {
@@ -1053,7 +1006,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("misc024")
   @DisplayName("a transport failure keeps the underlying transport error reachable as its cause")
   void transportFailureKeepsTheUnderlyingTransportErrorReachableAsItsCause() throws Exception {
     try (java.net.Socket refusing = refusingPort()) {
@@ -1071,7 +1023,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("misc025")
   @DisplayName("a typed operation call fails when the server answers with a client error status")
   void typedOperationCallFailsWhenTheServerAnswersWithAClientErrorStatus() {
     ApiClient notFound =
@@ -1084,7 +1035,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("serialization861")
   @DisplayName("a binary success body beside a JSON one is the bytes member of the union")
   void binarySuccessBodyBesideAJsonOneIsTheBytesMemberOfTheUnion() throws Exception {
     for (int status : new int[] {200, 203}) {
@@ -1105,7 +1055,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("misc114")
   @DisplayName("a success response is decoded by the decoder for the status code actually received")
   void successResponseIsDecodedByTheDecoderForTheStatusCodeActuallyReceived() throws Exception {
     String receipt = "{\"receiptCode\":\"R-1\",\"expiresAt\":\"2030-01-01T00:00:00Z\"}";
@@ -1116,7 +1065,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("servers031")
   @DisplayName(
       "an operation under a path item with its own servers is sent to a server chosen from them")
   void anOperationUnderAPathItemWithItsOwnServersIsSentToAServerChosenFromThem() throws Exception {
@@ -1139,7 +1087,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("operations166")
   @DisplayName("a PATCH, HEAD, OPTIONS or TRACE operation is sent with its own HTTP method")
   void apatchheadoptionsOrTRACEOperationIsSentWithItsOwnHTTPMethod() throws Exception {
     List<String> methods = new java.util.ArrayList<>();
@@ -1167,7 +1114,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("headers501")
   @DisplayName(
       "typed response headers read each declared header in its type leaving absent ones empty")
   void typedResponseHeadersReadEachDeclaredHeaderInItsTypeLeavingAbsentOnesEmpty() {
@@ -1182,7 +1128,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("merged054")
   @DisplayName("a declared list header reads every line of a repeated header")
   void declaredListHeaderReadsEveryLineOfARepeatedHeader() {
     GetMemoResponseHeaders headers =
@@ -1194,7 +1139,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("headers502")
   @DisplayName(
       "a response header that does not parse as its declared type raises a serialization error")
   void responseHeaderThatDoesNotParseAsItsDeclaredTypeRaisesASerializationError() {
@@ -1208,7 +1152,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("headers800")
   @DisplayName("a date-time response header is read into the date-time type")
   void dateTimeResponseHeaderIsReadIntoTheDateTimeType() {
     GetMemoResponseHeaders headers =
@@ -1221,7 +1164,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("headers801")
   @DisplayName("a date-time response header that is not rfc3339 raises a serialization error")
   void dateTimeResponseHeaderThatIsNotRfc3339RaisesASerializationError() {
     assertThatThrownBy(
@@ -1234,7 +1176,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("headers802")
   @DisplayName(
       "a header declared on a 404 response is read in its declared type whatever the case of its"
           + " name, and an absent one stays empty")
@@ -1255,7 +1196,6 @@ class StoreApiTest {
   }
 
   @Test
-  @Tag("headers803")
   @DisplayName(
       "a header declared on a 5XX response is read in its declared type, and an absent one stays"
           + " empty")

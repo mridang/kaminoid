@@ -2,7 +2,6 @@ defmodule PetstoreClient.Models.MetadataTest do
   use ExUnit.Case, async: true
 
   describe "typed additional properties" do
-    @tag bhv: "models008"
     test "serialize empty metadata" do
       metadata = %PetstoreClient.Models.Metadata{}
       json = PetstoreClient.ObjectSerializer.serialize(metadata)
@@ -10,14 +9,12 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert json != nil
     end
 
-    @tag bhv: "models003"
     test "an empty JSON object decodes to an empty model" do
       metadata = PetstoreClient.ObjectSerializer.deserialize("{}", "Metadata")
 
       assert metadata != nil
     end
 
-    @tag bhv: "models030"
     test "a schema named with dots, a hyphen and an accent is one model with a plain name" do
       model =
         PetstoreClient.ObjectSerializer.deserialize(~s({"label":"x"}), "WarehouseStockEntryCafe")
@@ -25,7 +22,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert %PetstoreClient.Models.WarehouseStockEntryCafe{label: "x"} = model
     end
 
-    @tag bhv: "models004"
     test "deserializes additional string properties" do
       json = ~s({"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello"})
       metadata = PetstoreClient.ObjectSerializer.deserialize(json, "Metadata")
@@ -51,7 +47,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert metadata.additional_properties["k"] == "v"
     end
 
-    @tag bhv: "models009"
     test "additional properties with a declared value type are exposed as a string keyed map of it" do
       json = ~s({"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello"})
       metadata = PetstoreClient.ObjectSerializer.deserialize(json, "Metadata")
@@ -61,7 +56,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert PetstoreClient.Models.Metadata.additional_properties_type() == "String.t()"
     end
 
-    @tag bhv: "models704"
     test "a pattern properties value schema types the extra properties and a wrong type fails decoding" do
       sensors =
         PetstoreClient.ObjectSerializer.deserialize(~s({"site":"north","s1":3,"s2":4}), "Sensors")
@@ -74,7 +68,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       end
     end
 
-    @tag bhv: "models025"
     test "an additional property with the wrong json type fails the decode and extras affect equality" do
       for body <- [~s({"a":2.5}), ~s({"a":"2"})] do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
@@ -87,7 +80,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       end
     end
 
-    @tag bhv: "models026"
     test "a typed additional property decodes to its model and undeclared keys survive a round trip" do
       roster =
         PetstoreClient.ObjectSerializer.deserialize(
@@ -102,7 +94,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       end
     end
 
-    @tag bhv: "models027"
     test "a null additional property value is rejected unless the value schema is nullable" do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(~s({"a":null}), "Counters")
@@ -113,7 +104,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert sparse.additional_properties == %{"a" => nil}
     end
 
-    @tag bhv: "models028"
     test "a typed additional property is written back at the top level after the declared properties" do
       {:ok, at, _} = DateTime.from_iso8601("2024-01-01T00:00:00Z")
       moments = %PetstoreClient.Models.Moments{label: "l", additional_properties: %{"at" => at}}
@@ -138,7 +128,6 @@ defmodule PetstoreClient.Models.MetadataTest do
              ] == "hi"
     end
 
-    @tag bhv: "models029"
     test "a free-form additionalProperties keeps accepting and returning any JSON value" do
       freeform =
         PetstoreClient.ObjectSerializer.deserialize(
@@ -149,7 +138,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert freeform.additional_properties == %{"a" => 1, "b" => "x", "c" => [true], "d" => nil}
     end
 
-    @tag bhv: "models011"
     test "a round trip preserves the additional properties of a model" do
       metadata = %PetstoreClient.Models.Metadata{
         additional_properties: %{"customField" => "hello", "anotherField" => "world"}
@@ -162,7 +150,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert restored.additional_properties["anotherField"] == "world"
     end
 
-    @tag bhv: "models001"
     test "undeclared keys are captured into additional properties" do
       metadata =
         PetstoreClient.ObjectSerializer.deserialize(~s({"customField":"hello"}), "Metadata")
@@ -170,7 +157,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert metadata.additional_properties == %{"customField" => "hello"}
     end
 
-    @tag bhv: "models010"
     test "a declared property wins over a colliding additional property" do
       metadata = %PetstoreClient.Models.Metadata{
         created_at: "2024-01-01T00:00:00+00:00",
@@ -184,7 +170,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert data["other"] == "y"
     end
 
-    @tag bhv: "merged099"
     test "an additional property named like an unset declared property is not written" do
       metadata = %PetstoreClient.Models.Metadata{
         additional_properties: %{"createdAt" => "x", "other" => "y"}
@@ -195,7 +180,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert data == %{"other" => "y"}
     end
 
-    @tag bhv: "models005"
     test "equality includes additional properties" do
       plain = %PetstoreClient.Models.Metadata{}
 
@@ -216,7 +200,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       refute with_extra == other_extra
     end
 
-    @tag bhv: "equality001"
     test "models built from the same values are equal and a nested change makes them unequal" do
       build = fn value ->
         %PetstoreClient.Models.Metadata{
@@ -231,7 +214,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       refute build.("hello") == nil
     end
 
-    @tag bhv: "equality002"
     test "models decoded from the same JSON are equal and a nested change makes them unequal" do
       pet =
         ~s({"name":"Rex","photoUrls":["a"],"category":{"id":1,"name":"Dogs"},"tags":[{"id":2,"name":"calm"}]})
@@ -250,7 +232,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       refute first == nil
     end
 
-    @tag bhv: "equality010"
     test "models that differ only in a secret field are not equal" do
       account = ~s({"username":"u","password":"a"})
       decode = fn json -> PetstoreClient.ObjectSerializer.deserialize(json, "Account") end
@@ -259,7 +240,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       refute decode.(account) == decode.(String.replace(account, ~s("a"), ~s("b")))
     end
 
-    @tag bhv: "models012"
     test "the string form shows the fields and the additional properties map" do
       metadata = %PetstoreClient.Models.Metadata{
         created_at: ~U[2024-01-15 10:30:00Z],
@@ -273,7 +253,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert text =~ ~s(additional_properties: %{"customField" => "hello"})
     end
 
-    @tag bhv: "models022"
     test "a generated model whose schema allows undeclared properties reports that it does" do
       assert PetstoreClient.Models.Metadata.additional_properties() == true
     end
@@ -288,7 +267,6 @@ defmodule PetstoreClient.Models.MetadataTest do
   # documentation noise. It is a parity assertion that should already pass and
   # stay passing.
   describe "generated model docblocks (L1 parity)" do
-    @tag bhv: "models007"
     test "no generated model carries a literal example null doc line" do
       model_files =
         Path.wildcard(Path.join([File.cwd!(), "lib", "**", "models", "*.ex"]))
@@ -305,7 +283,6 @@ defmodule PetstoreClient.Models.MetadataTest do
 
   # The file header is the info description, written as comment text.
   describe "generated file header" do
-    @tag bhv: "models006"
     test "file header prints the info description without backslash escaped quotes" do
       [path] = Path.wildcard(Path.join([File.cwd!(), "lib", "**", "models", "metadata.ex"]))
       source = File.read!(path)
@@ -319,7 +296,6 @@ defmodule PetstoreClient.Models.MetadataTest do
   # non-empty description so the package does not publish with an empty
   # description field.
   describe "package manifest" do
-    @tag bhv: "models002"
     test "declares a non empty description" do
       description = PetstoreClient.MixProject.project()[:package][:description]
       assert is_binary(description)
@@ -328,14 +304,12 @@ defmodule PetstoreClient.Models.MetadataTest do
   end
 
   describe "model construction and copies" do
-    @tag bhv: "models013"
     test "a newly built models additional properties start as an empty collection never null" do
       metadata = %PetstoreClient.Models.Metadata{}
 
       assert metadata.additional_properties == %{}
     end
 
-    @tag bhv: "models014"
     test "once a model is built its properties cannot be reassigned" do
       metadata = %PetstoreClient.Models.Metadata{created_at: "2024-01-01T00:00:00+00:00"}
 
@@ -344,7 +318,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert metadata.created_at == "2024-01-01T00:00:00+00:00"
     end
 
-    @tag bhv: "models015"
     test "a changed copy of a model keeps the additional properties of the original" do
       metadata = %PetstoreClient.Models.Metadata{
         additional_properties: %{"customField" => "hello"}
@@ -355,7 +328,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert copy.additional_properties == %{"customField" => "hello"}
     end
 
-    @tag bhv: "serialization079"
     test "copying a model with named changes returns a new instance with only those fields changed" do
       metadata = %PetstoreClient.Models.Metadata{
         created_at: "2024-01-01T00:00:00+00:00",
@@ -369,7 +341,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert metadata.created_at == "2024-01-01T00:00:00+00:00"
     end
 
-    @tag bhv: "models016"
     test "a copy clears an optional field only when null is passed explicitly else keeps it" do
       metadata = %PetstoreClient.Models.Metadata{created_at: "2024-01-01T00:00:00+00:00"}
 
@@ -380,7 +351,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert kept.created_at == "2024-01-01T00:00:00+00:00"
     end
 
-    @tag bhv: "models017"
     test "a copy can set or clear an optional field and the original model keeps its value" do
       metadata = %PetstoreClient.Models.Metadata{}
 
@@ -390,7 +360,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert metadata.created_at == nil
     end
 
-    @tag bhv: "models019"
     test "two models with a different value in any field compare unequal" do
       first = %PetstoreClient.Models.Metadata{created_at: "2024-01-01T00:00:00+00:00"}
       second = %PetstoreClient.Models.Metadata{created_at: "2025-01-01T00:00:00+00:00"}
@@ -400,7 +369,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       refute first == third
     end
 
-    @tag bhv: "models020"
     test "models with the same field values compare equal and hash alike so a set stores them once" do
       first = %PetstoreClient.Models.Metadata{created_at: "2024-01-01T00:00:00+00:00"}
       second = %PetstoreClient.Models.Metadata{created_at: "2024-01-01T00:00:00+00:00"}
@@ -410,7 +378,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert MapSet.size(MapSet.new([first, second])) == 1
     end
 
-    @tag bhv: "models023"
     test "undeclared keys named like the SDKs own methods are kept as additional properties" do
       metadata =
         PetstoreClient.ObjectSerializer.deserialize(~s({"serialize":"hello"}), "Metadata")
@@ -418,7 +385,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert metadata.additional_properties == %{"serialize" => "hello"}
     end
 
-    @tag bhv: "models024"
     test "a newly built model leaves its optional properties unset" do
       metadata = %PetstoreClient.Models.Metadata{}
 
@@ -427,7 +393,6 @@ defmodule PetstoreClient.Models.MetadataTest do
   end
 
   describe "model structs and the project manifest" do
-    @tag bhv: "merged095"
     test "a model deserializes from its JSON form" do
       model =
         PetstoreClient.ObjectSerializer.deserialize(
@@ -439,7 +404,6 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert DateTime.to_iso8601(model.created_at) == "2024-01-01T00:00:00Z"
     end
 
-    @tag bhv: "merged166"
     test "a property is set only from the key whose letter case matches its wire name" do
       model =
         PetstoreClient.ObjectSerializer.deserialize(
@@ -451,14 +415,12 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert model.additional_properties == %{"CreatedAt" => "2024-01-01T00:00:00Z"}
     end
 
-    @tag bhv: "merged225"
     test "building a model in code does not enforce schema constraints" do
       model = %PetstoreClient.Models.Metadata{created_at: "not a date time"}
 
       assert model.created_at == "not a date time"
     end
 
-    @tag bhv: "merged237"
     test "every development dependency the generated tests use is declared in the project manifest" do
       mix_exs = File.read!("mix.exs")
 
@@ -571,12 +533,10 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert %{original | child: nil}.child == nil
     end
 
-    @tag bhv: "merged291"
     test "the manifest declares the language version floor it requires" do
       assert PetstoreClient.MixProject.project()[:elixir] == "~> 1.17"
     end
 
-    @tag bhv: "merged295"
     test "the package manifest declares a valid package name" do
       app = Atom.to_string(PetstoreClient.MixProject.project()[:app])
 

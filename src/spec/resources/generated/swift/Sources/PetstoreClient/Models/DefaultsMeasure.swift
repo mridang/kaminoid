@@ -109,12 +109,10 @@ public struct DefaultsMeasure: Codable, @unchecked Sendable {
       matched.append(v)
     }
     if matched.isEmpty {
-      throw DecodingError.dataCorrupted(
-        DecodingError.Context(
-          codingPath: decoder.codingPath,
-          debugDescription: "Data does not match any anyOf schemas for DefaultsMeasure"
-        )
+      throw SerializationException(
+        message: "Data does not match any anyOf schemas for DefaultsMeasure"
       )
+      .at(decoder.codingPath)
     }
     self._values = matched
   }

@@ -60,3 +60,5 @@ public struct PetNotePage: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.following), forKey: .following)
   }
 }
+
+extension PetNotePage: JSONObjectModel {}

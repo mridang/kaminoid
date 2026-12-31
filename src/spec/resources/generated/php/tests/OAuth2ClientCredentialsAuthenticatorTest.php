@@ -35,7 +35,7 @@ test('the authenticator reports the host it was configured with', function (): v
     );
 
     expect($authenticator->getHost())->toBe('https://api.example.com');
-})->group('authoauthtwoauthcode014');
+});
 
 test('the access token is returned as a bearer authorization header', function (): void {
     $client = new MockTokenApiClient();
@@ -54,7 +54,7 @@ test('the access token is returned as a bearer authorization header', function (
     $authenticator->setApiClient($client);
 
     expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer cc-token']);
-})->group('authoauthtwoclientcred008');
+});
 
 test('a fetched token is reused across calls', function (): void {
     $client = new MockTokenApiClient();
@@ -78,7 +78,7 @@ test('a fetched token is reused across calls', function (): void {
     expect($headers1['Authorization'])->toBe('Bearer cached-cc-token');
     expect($headers2['Authorization'])->toBe('Bearer cached-cc-token');
     expect($client->capturedRequests)->toHaveCount(1);
-})->group('authoauthtwoclientcred003');
+});
 
 test('one token is requested and cached per scope set', function (): void {
     $client = new MockTokenApiClient();
@@ -105,7 +105,7 @@ test('one token is requested and cached per scope set', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($tokens)->toBe(['Bearer read', 'Bearer write-read', 'Bearer read', 'Bearer write-read', 'Bearer base', 'Bearer base']);
     expect($client->capturedRequests)->toHaveCount(3);
-})->group('authscopes001');
+});
 
 test('basic auth url encodes client id and secret', function (): void {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -137,7 +137,7 @@ test('basic auth url encodes client id and secret', function (): void {
     $decoded = base64_decode(substr($authHeader, strlen('Basic ')));
     // Expected: form-urlencoded id ':' form-urlencoded secret
     expect($decoded)->toBe('id%2Bwith%2Fspecial:secret%26with%3Dstuff');
-})->group('authoauthtwoclientcred002');
+});
 
 test('sends request to token url', function (): void {
     $client = new MockTokenApiClient();
@@ -159,7 +159,7 @@ test('sends request to token url', function (): void {
 
     $request = $client->capturedRequests[0];
     expect($request['url'])->toBe('https://auth.example.com/token');
-})->group('authoauthtwoclientcred012');
+});
 
 test('token fetch error is surfaced not swallowed', function (): void {
     /* oauth-cc-authheaders-error-swallow: a failed client-credentials token
@@ -182,7 +182,7 @@ test('token fetch error is surfaced not swallowed', function (): void {
 
     expect(fn (): mixed => $authenticator->getAuthHeaders())
         ->toThrow(\PetstoreClient\Errors\OAuth2ServerException::class);
-})->group('authoauthtwoclientcred015');
+});
 
 /**
  * Asserts that the client secret never leaks through print_r()'s use of
@@ -213,7 +213,7 @@ test('the string form of a client credentials authenticator masks the client sec
         expect($shown)->toContain('***');
         expect($shown)->not->toContain('-secret');
     }
-})->group('authbasic006');
+});
 
 test('basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation', function (): void {
     /* R8-10: exactly '-._~' stay literal; '*', '!', the quote and the
@@ -240,7 +240,7 @@ test('basic auth keeps the unreserved tilde literal and percent encodes reserved
     expect($authHeader)->toStartWith('Basic ');
     expect(base64_decode(substr($authHeader, strlen('Basic '))))
         ->toBe('id-._~%2A%21%27%28%29:sec-._~%2A%21%27%28%29');
-})->group('authoauthtwoclientcred001');
+});
 
 test('the client credentials token request body uses a fixed parameter order', function (): void {
     $client = new MockTokenApiClient();
@@ -263,7 +263,7 @@ test('the client credentials token request body uses a fixed parameter order', f
     expect($client->capturedRequests[0]['body'] ?? '')->toBe(
         'grant_type=client_credentials&client_id=my-client-id&client_secret=my-client-secret&scope=read+write'
     );
-})->group('authoauthtwoclientcred016');
+});
 
 test('the token request body keeps tilde literal and percent encodes reserved punctuation', function (): void {
     $client = new MockTokenApiClient();
@@ -287,7 +287,7 @@ test('the token request body keeps tilde literal and percent encodes reserved pu
     expect($body)->toContain('client_id=id-._~%2A%21%27%28%29');
     expect($body)->toContain('client_secret=sec-._~%2A%21%27%28%29');
     expect($body)->toContain('scope=a%2Ab+c~d');
-})->group('authoauthtwoclientcred006');
+});
 
 test('the redacted repr shows the non secret fields', function (): void {
     $authenticator = new OAuth2ClientCredentialsAuthenticator(
@@ -306,7 +306,7 @@ test('the redacted repr shows the non secret fields', function (): void {
     expect($printR)->toContain('[clientSecret] => ***');
     expect($printR)->toContain('[tokenUrl] => https://auth.example.com/token');
     expect($printR)->toContain('[clientAuthMethod] => Basic');
-})->group('authoauthtwoauthcode025');
+});
 
 test('invalidate access token drops the cached token so the next call fetches a new one', function (): void {
     $client = new MockTokenApiClient();
@@ -335,12 +335,12 @@ test('invalidate access token drops the cached token so the next call fetches a 
     expect($first['Authorization'])->toBe('Bearer cc-token-1');
     expect($second['Authorization'])->toBe('Bearer cc-token-2');
     expect($client->capturedRequests)->toHaveCount(2);
-})->group('authoauthtwoclientcred005');
+});
 
 test('a scheme that declares a metadata URL exposes it as a constant on its wrapper', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(\PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator::METADATA_URL)->toBe('https://auth.example.com/.well-known/oauth-authorization-server');
-})->group('authscheme700');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the authenticator of a scheme that declares x-revocation-url revokes there without an argument', function (): void {
@@ -357,7 +357,7 @@ test('the authenticator of a scheme that declares x-revocation-url revokes there
     $authenticator->revokeToken();
 
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/revoke');
-})->group('authscheme701');
+});
 
 test('scheme wrapper sends the spec scopes to the spec token url', function (): void {
     $client = new MockTokenApiClient();
@@ -376,7 +376,7 @@ test('scheme wrapper sends the spec scopes to the spec token url', function (): 
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/token');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('scope=' . str_replace('%20', '+', rawurlencode(implode(' ', ['pets:read', 'pets:write']))));
-})->group('authoauthtwoclientcred009');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an empty environment variable for the client credentials scheme counts as unset and fails naming it', function (): void {
@@ -411,7 +411,7 @@ test('an empty environment variable for the client credentials scheme counts as 
         }
     }
     expect($wrappers)->toBeGreaterThan(0);
-})->group('authscheme013');
+});
 
 test('an OAuth2 credential read from the environment without a line break is accepted', function (): void {
     $wrappers = 0;
@@ -443,7 +443,7 @@ test('an OAuth2 credential read from the environment without a line break is acc
         }
     }
     expect($wrappers)->toBeGreaterThan(0);
-})->group('merged143');
+});
 
 test('the client credentials grant posts the declared scopes joined by a plus to the token URL', function (): void {
     $client = new MockTokenApiClient();
@@ -467,7 +467,7 @@ test('the client credentials grant posts the declared scopes joined by a plus to
     expect($request['url'])->toBe('https://auth.example.com/token');
     expect($request['body'])->toContain('grant_type=client_credentials');
     expect($request['body'])->toContain('scope=read+write');
-})->group('auth050');
+});
 
 test('a new client credentials grant without expires in clears the expiry of the previous token', function (): void {
     $client = new MockTokenApiClient();
@@ -492,7 +492,7 @@ test('a new client credentials grant without expires in clears the expiry of the
     expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer open-cc-token']);
     expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer open-cc-token']);
     expect($client->capturedRequests)->toHaveCount(2);
-})->group('misc198');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication', function (): void {
@@ -525,7 +525,7 @@ test('the client credentials authenticator sends its token parameters, hands its
     expect($revocation['body'])->toBe('token=tok1&token_type_hint=access_token');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($revocation['headers']['Authorization'] ?? null)->toBe('Basic ' . base64_encode('my-client-id:my-client-secret'));
-})->group('authoauthtwoclientcred950');
+});
 
 test('an error from the token listener on renewal after a 401 reaches the caller unchanged', function (): void {
     $server = RawServer::serve(<<<'PHP'
@@ -545,7 +545,7 @@ test('an error from the token listener on renewal after a 401 reaches the caller
 
     expect(fn () => $client->request('GET', '/v1/things'))->toThrow($failure);
     expect($server->hits())->toBe(3);
-})->group('authintegration950');
+});
 
 test('a client credentials authenticator refuses a missing client id or secret', function (): void {
     /* The constructor types the id and the secret as strings: the language refuses a missing one
@@ -557,7 +557,7 @@ test('a client credentials authenticator refuses a missing client id or secret',
         ->toThrow(\TypeError::class, '$clientId');
     expect(fn (): object => $class->newInstanceArgs([$host, 'id', null, $tokenUrl, []]))
         ->toThrow(\TypeError::class, '$clientSecret');
-})->group('merged034');
+});
 
 test('a client credentials authenticator refuses a missing token url', function (): void {
     expect(fn (): object => newUnchecked(OAuth2ClientCredentialsAuthenticator::class, [

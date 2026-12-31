@@ -208,3 +208,5 @@ public struct PetWithOwner: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.ownerName), forKey: .ownerName)
   }
 }
+
+extension PetWithOwner: JSONObjectModel {}

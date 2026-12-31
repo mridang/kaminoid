@@ -79,7 +79,12 @@ class FormatDefaults {
         /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
         alarm: json.containsKey('alarm')
-            ? decodeAt('alarm', () => json['alarm'] as String?)
+            ? decodeAt(
+                'alarm',
+                () => json['alarm'] != null
+                    ? parseTime(json['alarm'] as String)
+                    : null,
+              )
             : '08:30:15',
         /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */

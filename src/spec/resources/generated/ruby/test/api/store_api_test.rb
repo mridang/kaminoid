@@ -74,7 +74,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#search_store content-encoded query' do
-    # bhv: operations139
     it 'a time query parameter keeps its fractional seconds when non zero' do
       api, captured = capture_wire_request('[]')
       at = Petstore::Client::ObjectSerializer.convert_to_type('10:30:00.123', 'Tod::TimeOfDay')
@@ -83,7 +82,6 @@ describe Petstore::Client::Api::StoreApi do
       _(URI.decode_www_form(query).to_h['at']).must_equal '10:30:00.123'
     end
 
-    # bhv: operations097
     it 'content json query param is the object serializer output' do
       api, captured = capture_wire_request('[]')
       query = Petstore::Client::Models::PhotoMetadata.new(caption: 'a/b<é')
@@ -92,7 +90,6 @@ describe Petstore::Client::Api::StoreApi do
       _(request_line).must_include 'q=%7B%22caption%22%3A%22a%2Fb%3C%C3%A9%22%7D'
     end
 
-    # bhv: operations128
     it 'a content query parameter that cannot be serialized raises a serialization error sending nothing' do
       api, captured = capture_wire_request('[]')
       query = Petstore::Client::Models::PhotoMetadata.new(caption: 'c', location: { 'lat' => Float::NAN })
@@ -115,7 +112,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#search_store query order' do
-    # bhv: operations155
     it 'an operation sends its query parameters in the order the specification declares them' do
       api, captured = capture_wire_request('[]')
       at = Petstore::Client::ObjectSerializer.convert_to_type('10:30:00', 'Tod::TimeOfDay')
@@ -126,7 +122,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#search_store content-encoded header' do
-    # bhv: operations121
     it 'search store sends the content header x filter as the object serializer JSON' do
       api, captured = capture_wire_request('[]')
       api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(x_filter: { 'k' => 'v' }))
@@ -135,7 +130,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#get_order_by_tracking_id' do
-    # bhv: operations124
     it 'test get order by tracking id puts the lowercase uuid in the path' do
       api, captured = capture_wire_request('{"id":1}')
       options = Petstore::Client::Api::Options::GetOrderByTrackingIdOptions.new(
@@ -146,7 +140,6 @@ describe Petstore::Client::Api::StoreApi do
       _(request_line).must_match(%r{\AGET /store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f\?})
     end
 
-    # bhv: operations111
     it 'getOrderByTrackingId rejects a malformed uuid before sending a request' do
       api, captured = capture_wire_request('{"id":1}')
       options = Petstore::Client::Api::Options::GetOrderByTrackingIdOptions.new(
@@ -175,7 +168,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#reserve_stock' do
-    # bhv: unions036
     it 'the response status selects which declared variant decodes a response and a misfit is refused' do
       api, _captured = capture_wire_request('{"receiptCode":"rcpt","expiresAt":"2030-01-01T00:00:00Z"}')
       _ { api.reserve_stock }.must_raise(Petstore::Client::Errors::SerializationException)
@@ -190,7 +182,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#get_inventory' do
-    # bhv: operations102
     it 'getting the inventory returns the counts by status' do
       result = @api.get_inventory
 
@@ -199,14 +190,12 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe 'no-parameter operations and null bodies' do
-    # bhv: misc009
     it 'an operation called without an options object sends none of the per call headers' do
       api, captured = capture_wire_headers
       api.get_inventory
       _(captured.pop).wont_include('x-tenant')
     end
 
-    # bhv: misc011
     it 'an options object for an operation with no parameters accepts timeout headers and retries' do
       options = Petstore::Client::Api::Options::GetInventoryOptions.new(timeout: 2500)
 
@@ -215,13 +204,11 @@ describe Petstore::Client::Api::StoreApi do
       _(options.max_retries).must_be_nil
     end
 
-    # bhv: misc013
     it 'an operation with no parameters can be called with no argument and returns its result' do
       api, = capture_wire_request('{"available":3}')
       _(api.get_inventory['available']).must_equal 3
     end
 
-    # bhv: misc006
     it 'a bare JSON null response gives no data through the variant that also returns headers' do
       api, = capture_wire_request('null')
       result = api.get_order_by_id_with_http_info(1)
@@ -231,7 +218,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe 'per-call options on an operation with no parameter and no security' do
-    # bhv: langruby012
     it 'a per call options object carries the call settings and no authenticator' do
       options = Petstore::Client::Api::Options::GetInventoryOptions.new(timeout: 2500, headers: { 'X-Tenant' => 'a' }, max_retries: 0)
 
@@ -241,19 +227,16 @@ describe Petstore::Client::Api::StoreApi do
       _(options).wont_respond_to :auth
     end
 
-    # bhv: operations096
     it 'an operation without parameters or security takes per call headers' do
       api, captured = capture_wire_request('{}')
       api.get_inventory(Petstore::Client::Api::Options::GetInventoryOptions.new(headers: { 'X-Tenant' => 'a' }))
       _(captured.pop[:headers]['x-tenant']).must_equal('a')
     end
 
-    # bhv: options056
     it 'a per call timeout of zero or less or a negative retry count is refused before sending' do
       _(-> { @api.get_inventory(Petstore::Client::Api::Options::GetInventoryOptions.new(timeout: 0)) }).must_raise ArgumentError
     end
 
-    # bhv: options053
     it 'per call options such as timeout retry limit and headers take effect on that one call only' do
       api, captured = capture_wire_headers
       api.get_inventory(Petstore::Client::Api::Options::GetInventoryOptions.new(headers: { 'X-Tenant' => 'a' }))
@@ -262,21 +245,18 @@ describe Petstore::Client::Api::StoreApi do
       _(captured.pop).wont_include('x-tenant')
     end
 
-    # bhv: options055
     it 'a call made without per call options keeps the client timeout retry limit and headers' do
       api, captured = capture_wire_headers(default_headers: { 'X-Client' => 'c' })
       api.get_inventory
       _(captured.pop['x-client']).must_equal('c')
     end
 
-    # bhv: options054
     it 'an operation accepts per call request options alongside its other arguments' do
       api, captured = capture_wire_request('{"id":1}')
       api.place_order(nil, Petstore::Client::Api::Options::PlaceOrderOptions.new(headers: { 'X-Tenant' => 'a' }))
       _(captured.pop[:headers]['x-tenant']).must_equal('a')
     end
 
-    # bhv: options070
     it 'a per call timeout is refused with the message of the transport options' do
       [-1, 0, 0.5].each do |timeout|
         error = _(-> { @api.get_inventory(Petstore::Client::Api::Options::GetInventoryOptions.new(timeout: timeout)) })
@@ -285,14 +265,12 @@ describe Petstore::Client::Api::StoreApi do
       end
     end
 
-    # bhv: langruby013
     it 'an operation with no parameters is called without any argument' do
       _(@api.get_inventory).must_be_kind_of(Hash)
     end
   end
 
   describe '#place_order' do
-    # bhv: operations126
     it 'place order without an argument sends no body' do
       api, captured = capture_wire_request('{"id":1}')
       api.place_order
@@ -301,7 +279,6 @@ describe Petstore::Client::Api::StoreApi do
       _(sent[:headers]).wont_include 'content-type'
     end
 
-    # bhv: operations117
     it 'placing an order returns the placed order' do
       order = Petstore::Client::Models::Order.new(
         id: 1,
@@ -318,7 +295,6 @@ describe Petstore::Client::Api::StoreApi do
       _(result.id).wont_be_nil
     end
 
-    # bhv: merged025
     it 'a call with a null body and an order still sends the json body' do
       api, captured = capture_wire_request('{"id":1}')
       order = Petstore::Client::Models::Order.new(
@@ -341,7 +317,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#get_inventory_with_http_info' do
-    # bhv: operations103
     it 'get inventory with http info returns the full result with its status code' do
       result = @api.get_inventory_with_http_info
 
@@ -353,7 +328,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#place_order_with_http_info' do
-    # bhv: operations119
     it 'place order with http info returns the full result with its status code' do
       order = Petstore::Client::Models::Order.new(
         id: 1,
@@ -374,7 +348,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#get_order_by_id' do
-    # bhv: operations104
     it 'getting an order by id returns that order' do
       result = @api.get_order_by_id(1)
 
@@ -384,7 +357,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#get_order_by_id_with_http_info' do
-    # bhv: operations105
     it 'get order by id with http info returns the full result with its status code' do
       result = @api.get_order_by_id_with_http_info(1)
 
@@ -396,7 +368,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#delete_order' do
-    # bhv: operations099
     it 'deleting an order sends the delete request' do
       @api.delete_order(1)
     end
@@ -405,7 +376,6 @@ describe Petstore::Client::Api::StoreApi do
   describe '#get_grouped_categories' do
     # Nested generic container: Array<Hash<String, Category>>. Every leaf must
     # deserialize into a typed Category instance, not be left as a raw Hash.
-    # bhv: operations101
     it 'get grouped categories deserializes nested leaves to typed models' do
       body = '[{"a":{"id":1,"name":"Dogs"}},{"b":{"id":2,"name":"Cats"}}]'
       api = new_store_api_for_mock(200, 'application/json', body)
@@ -420,7 +390,6 @@ describe Petstore::Client::Api::StoreApi do
       _(result[1]['b'].name).must_equal('Cats')
     end
 
-    # bhv: serialization861
     it 'a binary success body beside a JSON one is the bytes member of the union' do
       receipt = '{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}'
       [[200, 'shelf'], [203, 'shelf'], [202, receipt], [203, receipt]].each do |status, body|
@@ -433,19 +402,16 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe 'error handling' do
-    # bhv: operations106
     it 'getting an order that is not found raises the not found error' do
       api = new_store_api_for_mock(404, 'application/json', '{"message":"Order not found"}')
       _(-> { api.get_order_by_id(99_999) }).must_raise Petstore::Client::Errors::NotFoundException
     end
 
-    # bhv: operations110
     it 'getOrderById picks the status specific error class for each typed status route' do
       api = new_store_api_for_mock(400, 'application/json', '{"message":"Bad request"}')
       _(-> { api.get_order_by_id(1) }).must_raise Petstore::Client::Errors::BadRequestException
     end
 
-    # bhv: operations118
     it 'placing an order that fails with a server error raises the server error' do
       api = new_store_api_for_mock(500, 'application/json', '{"message":"Internal server error"}')
       order = Petstore::Client::Models::Order.new(
@@ -458,7 +424,6 @@ describe Petstore::Client::Api::StoreApi do
       _(-> { api.place_order(order) }).must_raise Petstore::Client::Errors::InternalServerErrorException
     end
 
-    # bhv: operations100
     it 'deleting an order that is not found raises the not found error' do
       api = new_store_api_for_mock(404, 'application/json', '{"message":"Order not found"}')
       _(-> { api.delete_order(99_999) }).must_raise Petstore::Client::Errors::NotFoundException
@@ -475,7 +440,6 @@ describe Petstore::Client::Api::StoreApi do
       lines.first(index.to_i).reverse.take_while { |line| line.strip.start_with?('#') }.reverse.map(&:strip)
     end
 
-    # bhv: operations112
     it 'get stock item decodes the int enum and the nested arrays' do
       block = doc_block('get_stock_item')
       _(block.first).must_equal '# Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.'
@@ -487,7 +451,6 @@ describe Petstore::Client::Api::StoreApi do
   # A named-enum ($ref) parameter goes on the wire as its value, never as the
   # language's representation of the constant.
   describe '#get_by_swatch' do
-    # bhv: operations122
     it 'get by swatch sends the enum wire value in the path, query and header' do
       api, captured = capture_wire_request('{"id":1,"name":"x"}')
       swatch = Petstore::Client::Models::Swatch
@@ -503,7 +466,6 @@ describe Petstore::Client::Api::StoreApi do
       _(request[:headers]['preferred-swatch']).must_equal 'blue'
     end
 
-    # bhv: operations107
     it 'get by swatch omits the optional query parameter and header when they are not set' do
       api, captured = capture_wire_request('{"id":1,"name":"x"}')
       api.get_by_swatch(Petstore::Client::Models::Swatch::BLUE)
@@ -527,7 +489,6 @@ describe Petstore::Client::Api::StoreApi do
       [Petstore::Client::Api::StoreApi.new(Petstore::Client::DefaultApiClient.new, config), server, hits]
     end
 
-    # bhv: retries976
     it 'an operation whose document turns retries off is sent once whatever max retries and shouldRetry say' do
       store, server, hits = unavailable
       account = Petstore::Client::Models::Account.new(username: 'u', password: Petstore::Client::SecretString.new('p'))
@@ -539,7 +500,6 @@ describe Petstore::Client::Api::StoreApi do
       server&.close
     end
 
-    # bhv: retries977
     it 'the shouldRetry of the per call options decides for that call only' do
       store, server, hits = unavailable
       options = Petstore::Client::Api::Options::GetBySwatchOptions.new(should_retry: ->(_retry, _by_default) { false })
@@ -555,7 +515,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe '#create_account' do
-    # bhv: operations098
     it 'create account sends the write only password and decodes the read only id' do
       api, captured = capture_wire_request('{"id":9,"username":"ann"}')
       account = Petstore::Client::Models::Account.new(username: 'ann', password: Petstore::Client::SecretString.new('hunter2'))
@@ -569,7 +528,6 @@ describe Petstore::Client::Api::StoreApi do
       _(result.id).must_equal(9)
     end
 
-    # bhv: langruby014
     it 'a null required argument is refused by name before the request is sent' do
       api, captured = capture_wire_request('{}')
       err = _ { api.create_account(nil) }.must_raise(ArgumentError)
@@ -579,7 +537,6 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe 'model responses' do
-    # bhv: operations116
     it 'get tree decodes the self recursive model' do
       api, = capture_wire_request('{"value":"root","child":{"value":"leaf"}}')
       tree = api.get_tree
@@ -588,7 +545,6 @@ describe Petstore::Client::Api::StoreApi do
       _(tree.child.value).must_equal('leaf')
     end
 
-    # bhv: operations108
     it 'get department decodes the mutually recursive models' do
       api, = capture_wire_request('{"name":"Eng","lead":{"name":"Ann","department":{"name":"Eng"}}}')
       department = api.get_department
@@ -597,7 +553,6 @@ describe Petstore::Client::Api::StoreApi do
       _(department.lead.department).must_be_kind_of(Petstore::Client::Models::Department)
     end
 
-    # bhv: operations129
     it 'a 200 response from reserve stock decodes as the existing reservation' do
       api, = capture_wire_request('{"reservationId":31,"quantity":4}')
       result = api.reserve_stock
@@ -606,7 +561,6 @@ describe Petstore::Client::Api::StoreApi do
       _(result.reservation_id).must_equal(31)
     end
 
-    # bhv: misc048
     it 'a success status no declared response names decodes as the operations union return type' do
       api, = capture_wire_request('{"reservationId":7,"quantity":2}', status: 202)
       result = api.reserve_stock
@@ -614,7 +568,6 @@ describe Petstore::Client::Api::StoreApi do
       _(result).wont_be_nil
     end
 
-    # bhv: misc114
     it 'a success response is decoded by the decoder for the status code actually received' do
       api, = capture_wire_request(
         '{"receiptCode":"R-9","expiresAt":"2030-01-01T00:00:00Z"}', status: 201
@@ -625,7 +578,6 @@ describe Petstore::Client::Api::StoreApi do
       _(result.receipt_code).must_equal('R-9')
     end
 
-    # bhv: misc052
     it 'when the same per call option is given more than once the last one given takes effect' do
       first = { timeout: 1000 }
       options = Petstore::Client::Api::Options::GetInventoryOptions.new(**first, timeout: 2500)
@@ -633,7 +585,6 @@ describe Petstore::Client::Api::StoreApi do
       _(options.timeout).must_equal 2500
     end
 
-    # bhv: misc054
     it 'per call headers are a read only copy that later changes to the callers map do not reach' do
       mine = { 'X-Tenant' => 'a' }
       options = Petstore::Client::Api::Options::GetInventoryOptions.new(headers: mine)
@@ -644,13 +595,11 @@ describe Petstore::Client::Api::StoreApi do
       _(options.headers).must_be :frozen?
     end
 
-    # bhv: operations154
     it 'a response body is checked only against the schema of its own status code' do
       api, = capture_wire_request('{"reservationId":31,"quantity":4}', status: 201)
       _ { api.reserve_stock }.must_raise(Petstore::Client::Errors::SerializationException)
     end
 
-    # bhv: operations120
     it 'reserve stock decodes a 201 body as the new receipt' do
       api, = capture_wire_request(
         '{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}', status: 201
@@ -661,7 +610,6 @@ describe Petstore::Client::Api::StoreApi do
       _(result.receipt_code).must_equal('R-1')
     end
 
-    # bhv: operations123
     it 'test get defaults applies the schema defaults to missing fields' do
       api, = capture_wire_request('{}')
       defaults = api.get_defaults
@@ -673,19 +621,16 @@ describe Petstore::Client::Api::StoreApi do
   end
 
   describe 'nested container responses' do
-    # bhv: operations109
     it 'get matrix decodes an array of integer arrays' do
       api, = capture_wire_request('[[1,2],[3]]')
       _(api.get_matrix).must_equal [[1, 2], [3]]
     end
 
-    # bhv: operations114
     it 'get swatch groups decodes enum leaves into swatch' do
       api, = capture_wire_request('[{"a":"red"},{"b":"blue"}]')
       _(api.get_swatch_groups).must_equal [{ 'a' => 'red' }, { 'b' => 'blue' }]
     end
 
-    # bhv: operations115
     it 'get timestamp groups decodes date time leaves into date' do
       api, = capture_wire_request('[{"t":"2024-01-01T00:00:00Z"}]')
       result = api.get_timestamp_groups
@@ -694,14 +639,12 @@ describe Petstore::Client::Api::StoreApi do
       _(result.first['t'].utc.iso8601).must_equal '2024-01-01T00:00:00Z'
     end
 
-    # bhv: operations113
     it 'get swatch decodes a bare enum' do
       api, = capture_wire_request('"red"')
       _(api.get_swatch).must_equal 'red'
     end
   end
 
-  # bhv: streaming028
   it 'a streaming media type gets a stream method and a JSON Lines only operation gets no buffered one' do
     names = Petstore::Client::Api::StoreApi.public_instance_methods(false).map(&:to_s)
     %w[export_orders watch_orders watch_notices].each_case do |operation|
@@ -719,7 +662,6 @@ describe Petstore::Client::Api::StoreApi do
       [Petstore::Client::Api::StoreApi.new(client, config), client]
     end
 
-    # bhv: servers031
     it 'an operation under a path item with its own servers is sent to a server chosen from them' do
       api, client = new_memo_recording_store_api
 
@@ -730,7 +672,6 @@ describe Petstore::Client::Api::StoreApi do
       _(client.urls.first).must_match(%r{\Ahttps://memos\.example\.com/v1/store/memos/m1})
     end
 
-    # bhv: operations166
     it 'a PATCH, HEAD, OPTIONS or TRACE operation is sent with its own HTTP method' do
       api, client = new_memo_recording_store_api
 
@@ -742,7 +683,6 @@ describe Petstore::Client::Api::StoreApi do
       _(client.methods_sent).must_equal %w[PATCH HEAD OPTIONS TRACE]
     end
 
-    # bhv: headers501
     it 'typed response headers read each declared header in its type leaving absent ones empty' do
       headers = Petstore::Client::Api::Options::GetMemoResponseHeaders.from_headers(
         { 'x-revision' => '7', 'X-LABELS' => 'a, b' }
@@ -758,7 +698,6 @@ describe Petstore::Client::Api::StoreApi do
       _(trailing.x_labels).must_equal ['a', 'b', '']
     end
 
-    # bhv: merged054
     it 'a declared list header reads every line of a repeated header.' do
       headers = Petstore::Client::Api::Options::GetMemoResponseHeaders.from_headers(
         Petstore::Client::ResponseHeaders.new({ 'X-Labels' => ['a', 'b, c,'] })
@@ -767,7 +706,6 @@ describe Petstore::Client::Api::StoreApi do
       _(headers.x_labels).must_equal ['a', 'b', 'c', '']
     end
 
-    # bhv: headers502
     it 'a response header that does not parse as its declared type raises a serialization error' do
       err = _ { Petstore::Client::Api::Options::GetMemoResponseHeaders.from_headers({ 'x-revision' => 'seven' }) }
             .must_raise(Petstore::Client::Errors::SerializationException)
@@ -775,7 +713,6 @@ describe Petstore::Client::Api::StoreApi do
       _(err.message).must_equal "Response header 'X-Revision' is not a valid integer: 'seven'"
     end
 
-    # bhv: headers800
     it 'a date-time response header is read into the date-time type' do
       headers = Petstore::Client::Api::Options::GetMemoResponseHeaders.from_headers(
         { 'x-expires-at' => '2024-05-06T07:08:09.123+02:00' }
@@ -784,7 +721,6 @@ describe Petstore::Client::Api::StoreApi do
       _((headers.x_expires_at.to_r * 1000).to_i).must_equal 1_714_972_089_123
     end
 
-    # bhv: headers801
     it 'a date-time response header that is not rfc3339 raises a serialization error' do
       err = _ { Petstore::Client::Api::Options::GetMemoResponseHeaders.from_headers({ 'x-expires-at' => 'soon' }) }
             .must_raise(Petstore::Client::Errors::SerializationException)
@@ -792,7 +728,6 @@ describe Petstore::Client::Api::StoreApi do
       _(err.message).must_equal "Response header 'X-Expires-At' is not a valid date-time: 'soon'"
     end
 
-    # bhv: headers802
     it 'a header declared on a 404 response is read in its declared type whatever the case of its name, and an absent one stays empty' do
       headers = Petstore::Client::Api::Options::GetMemo404ResponseHeaders.from_headers(
         { 'x-request-id' => 'r1', 'RETRY-AFTER' => '7' }
@@ -805,7 +740,6 @@ describe Petstore::Client::Api::StoreApi do
       _(absent.retry_after).must_be_nil
     end
 
-    # bhv: headers803
     it 'a header declared on a 5XX response is read in its declared type, and an absent one stays empty' do
       headers = Petstore::Client::Api::Options::GetMemoServerResponseHeaders.from_headers({ 'x-trace-id' => 't1' })
       absent = Petstore::Client::Api::Options::GetMemoServerResponseHeaders.from_headers({})
@@ -825,7 +759,6 @@ describe Petstore::Client::Api::StoreApi do
       [Petstore::Client::Api::StoreApi.new(client, config), client]
     end
 
-    # bhv: models706
     it 'constraint validation is off by default so a body breaking a keyword is sent unchanged' do
       client = MemoRecordingStoreClient.new
       config = Petstore::Client::Configuration.builder.base_url('http://api.invalid').build
@@ -858,7 +791,6 @@ describe Petstore::Client::Api::StoreApi do
       'maxProperties' => [{ limits: { 'a' => 1, 'b' => 2, 'c' => 3 } }, 'limits must have at most 2 properties']
     }
     constraint_cases.each_value do |attributes, message|
-      # bhv: models707
       it 'a body that breaks one validation keyword is refused before it is sent' do
         api, client = new_validating_store_api
 
@@ -870,7 +802,6 @@ describe Petstore::Client::Api::StoreApi do
       end
     end
 
-    # bhv: merged136
     it 'an integer bound above 2 to the power 53 is compared exactly so a value one past it is refused' do
       bound = 9_007_199_254_740_992 + 1
       validator = Petstore::Client::ConstraintValidator
@@ -880,7 +811,6 @@ describe Petstore::Client::Api::StoreApi do
       _(validator.send(:at_most?, bound, 9_007_199_254_740_992.0)).must_equal false
     end
 
-    # bhv: merged103
     it 'an anchored pattern refuses a value with a line feed in it' do
       api, client = new_validating_store_api
 
@@ -890,7 +820,6 @@ describe Petstore::Client::Api::StoreApi do
       _(client.methods_sent).must_be_empty
     end
 
-    # bhv: merged155
     it 'a number that is not finite breaks every numeric constraint keyword.' do
       {
         Petstore::Client::Models::Allowance.new(ratio: Float::INFINITY) => 'ratio must be less than 1',
@@ -917,7 +846,6 @@ describe Petstore::Client::Api::StoreApi do
         { badges: Set.new([Petstore::Client::Models::AllowanceBadge.new(code: 'bad')]) }
     }
     tier_cases.each do |message, attributes|
-      # bhv: models708
       it 'a violation inside a held model names its path' do
         api, client = new_validating_store_api
 
@@ -929,7 +857,6 @@ describe Petstore::Client::Api::StoreApi do
       end
     end
 
-    # bhv: models708
     it 'the first item of a list is counted as index zero' do
       api, client = new_validating_store_api
 
@@ -939,7 +866,6 @@ describe Petstore::Client::Api::StoreApi do
       _(client.methods_sent).must_be_empty
     end
 
-    # bhv: models709
     it 'null and absent values are not checked' do
       api, client = new_validating_store_api
 
@@ -948,7 +874,6 @@ describe Petstore::Client::Api::StoreApi do
       _(client.methods_sent).must_equal %w[POST]
     end
 
-    # bhv: models709
     it 'a body within every constraint is sent and null or absent values are not checked' do
       api, client = new_validating_store_api
       valid = Petstore::Client::Models::Allowance.new(

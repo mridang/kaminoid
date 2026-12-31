@@ -90,11 +90,11 @@ func (o DossierEnvelope) MarshalJSON() ([]byte, error) {
 		switch instance.(type) {
 		case DossierLetter, DossierParcel:
 		default:
-			return nil, fmt.Errorf("%T is not a variant of DossierEnvelope", instance)
+			return nil, fmt.Errorf("DossierEnvelope holds a value that is not one of its variants")
 		}
 	}
 	if len(o.matchedInstances) == 0 {
-		return nil, fmt.Errorf("%T is not a variant of DossierEnvelope", nil)
+		return nil, fmt.Errorf("DossierEnvelope holds a value that is not one of its variants")
 	}
 	return marshalMerged(o.matchedInstances)
 }

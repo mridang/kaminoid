@@ -75,3 +75,5 @@ public struct Photo: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.url), forKey: .url)
   }
 }
+
+extension Photo: JSONObjectModel {}

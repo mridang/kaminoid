@@ -957,15 +957,23 @@ end
 
 describe {{moduleName}}::ValueSerializer, 'deep object parameter built from a model' do
   it 'a deep object parameter built from a model writes each property under its own name in brackets' do
-    result = {{moduleName}}::ValueSerializer.serialize_deep_object('filter', {{moduleName}}::Models::Tag.new(id: 3, name: 'Dogs'))
+    model = Class.new
+    model.const_set(:ATTRIBUTE_MAP, { id: 'id', name: 'name' }.freeze)
+    model.define_method(:id) { 3 }
+    model.define_method(:name) { 'sample' }
+    result = {{moduleName}}::ValueSerializer.serialize_deep_object('filter', model.new)
     _(result['filter[id]']).must_equal '3'
-    _(result['filter[name]']).must_equal 'Dogs'
+    _(result['filter[name]']).must_equal 'sample'
   end
 
   it 'deep object pairs follow declaration order for a model and ascending key order for a map' do
-    order = {{moduleName}}::Models::Order.new(id: 1, quantity: 3)
-    _({{moduleName}}::ValueSerializer.serialize_deep_object('filter', order).to_a)
-      .must_equal [['filter[id]', '1'], ['filter[quantity]', '3'], ['filter[status]', 'placed']]
+    model = Class.new
+    model.const_set(:ATTRIBUTE_MAP, { id: 'id', quantity: 'quantity', status: 'status' }.freeze)
+    model.define_method(:id) { 1 }
+    model.define_method(:quantity) { 3 }
+    model.define_method(:status) { 'ready' }
+    _({{moduleName}}::ValueSerializer.serialize_deep_object('filter', model.new).to_a)
+      .must_equal [['filter[id]', '1'], ['filter[quantity]', '3'], ['filter[status]', 'ready']]
 
     map = %w[size color brand age].to_h { |key| [key, key.upcase] }
     _({{moduleName}}::ValueSerializer.serialize_deep_object('filter', map).to_a)

@@ -98,10 +98,16 @@ impl EnumFlagsRatioEnum {
     }
 }
 
+/// Serde default for the required `flag` field: a payload that leaves out
+/// `flag` takes the default of the schema. An explicit `null` is refused.
+fn default_flag() -> EnumFlagsFlagEnum {
+    EnumFlagsFlagEnum::True
+}
+
 /// EnumFlags is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnumFlags {
-    #[serde(rename = "flag")]
+    #[serde(rename = "flag", default = "default_flag")]
     pub flag: EnumFlagsFlagEnum,
     #[serde(rename = "ratio", skip_serializing_if = "Option::is_none")]
     pub ratio: Option<EnumFlagsRatioEnum>,

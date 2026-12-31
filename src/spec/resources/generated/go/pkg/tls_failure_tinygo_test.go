@@ -21,7 +21,6 @@ import (
 	"testing"
 )
 
-// bhv: misc170
 func TestTlsFailureTinygo_EveryTLSAndCertificateFailureIsRecognisedEvenWhenWrapped(t *testing.T) {
 	t.Parallel()
 	failures := map[string]error{
@@ -38,7 +37,6 @@ func TestTlsFailureTinygo_EveryTLSAndCertificateFailureIsRecognisedEvenWhenWrapp
 	}
 }
 
-// bhv: misc170
 func TestTlsFailureTinygo_OtherFailuresAreNotTlsOrCertificateFailures(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{io.EOF, errors.New("connection refused"), fmt.Errorf("send: %w", io.ErrUnexpectedEOF)} {

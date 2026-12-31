@@ -212,7 +212,11 @@ module Petstore::Client
         end
         # The number of the attempt under way. It starts again at 1 in the replay after a 401.
         attempt = 1
-        request_headers = authenticated_headers(attempt_headers(call, attempt), call, method)
+        # The credentials may have to wait for a token request or a discovery of
+        # another call, so this call can be cancelled while it waits.
+        request_headers = ::Petstore::Client::CancellationToken.guard(option_of(request_options, :cancellation_token)) do
+          authenticated_headers(attempt_headers(call, attempt), call, method)
+        end
         # The hook starts once per call, right after the trace context is in the
         # headers, and may edit them. Every retry and replay is a fresh request
         # whose headers are rebuilt, so what the hook changed is kept as a delta
@@ -1134,9 +1138,10 @@ module Petstore::Client
           StringIO.new(raw_bytes)
         elsif !resp_content_type || @header_selector.json_mime?(resp_content_type)
           ::Petstore::Client::ObjectSerializer.deserialize(response.body, decode_type)
-        elsif decode_type == 'ByteArray' && !text_response_content_type?(resp_content_type)
-          # The transport carries a binary body as base64 text; a byte result is the bytes.
-          response.body.unpack1('m0')
+        elsif decode_type == 'ByteArray'
+          # A text body is its own bytes, never a base64 decode; the transport
+          # carries a binary body as base64 text, and a byte result is its bytes.
+          text_response_content_type?(resp_content_type) ? response.body.b : response.body.unpack1('m0')
         elsif decode_type == 'String'
           # The transport base64-encodes a binary content type as its carrier;
           # a string result is the decoded body, never that carrier text.
@@ -1275,7 +1280,9 @@ module Petstore::Client
       def merge_call_headers(headers, extra)
         raise ArgumentError, 'Invalid headers: must be a Hash of String names to String values' unless extra.is_a?(Hash) && extra.all? { |name, value| name.is_a?(String) && value.is_a?(String) }
 
-        extra.each { |name, value| replace_header(headers, name, value) }
+        # Entries are taken in ascending order of their names, so two spellings of
+        # one name always send the same header whatever the order of the caller.
+        extra.sort_by { |name, _value| name }.each { |name, value| replace_header(headers, name, value) }
       end
 
       # Sets one header in place of those of the same name in any casing.

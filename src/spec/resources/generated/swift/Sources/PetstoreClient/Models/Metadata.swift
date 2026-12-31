@@ -82,6 +82,8 @@ public struct Metadata: Codable, Sendable, Equatable, Hashable {
   }
 }
 
+extension Metadata: JSONObjectModel {}
+
 /// A coding key that can represent any string value.
 private struct DynamicCodingKey: CodingKey {
   var stringValue: String

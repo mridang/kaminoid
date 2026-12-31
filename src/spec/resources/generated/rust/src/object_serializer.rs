@@ -448,13 +448,14 @@ pub fn deserialize<T: DeserializeOwned + 'static>(
             return deserialize_last_duplicate_wins(stripped);
         }
         Err(e) => {
+            let text = decode_failure_text(&e);
             let path = if is_well_formed(stripped) {
                 path
             } else {
                 String::new()
             };
             return Err(SerializationException::new(
-                format!("Failed to deserialize JSON: {e}"),
+                format!("Failed to deserialize JSON: {text}"),
                 Some(Box::new(e)),
             )
             .at(&path));
@@ -470,6 +471,58 @@ pub fn deserialize<T: DeserializeOwned + 'static>(
         SerializationException::new(format!("Failed to deserialize JSON: {e}"), None).at(&path)
     })?;
     Ok(Some(value))
+}
+
+/// The text for a value of another JSON type where a model is expected. It names the type and
+/// never shows the value (D402).
+pub(crate) fn expected_object(model: &str, found: &str) -> String {
+    format!("Expected a JSON object for {model}, got {found}")
+}
+
+/// Refuses a value that is not an object where the union `model` is expected.
+pub(crate) fn require_object(value: &serde_json::Value, model: &str) -> Result<(), String> {
+    let found = match value {
+        serde_json::Value::Object(_) => return Ok(()),
+        serde_json::Value::Array(_) => "array",
+        serde_json::Value::String(_) => "string",
+        serde_json::Value::Number(_) => "number",
+        serde_json::Value::Bool(_) => "boolean",
+        serde_json::Value::Null => "null",
+    };
+    Err(expected_object(model, found))
+}
+
+/// The text of a failed decode. serde_json refuses a scalar where a struct is expected with a
+/// text that shows the value, so that text is replaced by the one of [`expected_object`], which
+/// has no line and column. A null keeps the text of serde_json.
+fn decode_failure_text(error: &serde_json::Error) -> String {
+    let message = error.to_string();
+    let bare = match message.rfind(" at line ") {
+        Some(at) if error.line() > 0 => &message[..at],
+        _ => message.as_str(),
+    };
+    if bare.starts_with("Expected a JSON object for ") {
+        return bare.to_string();
+    }
+    let refused = bare
+        .strip_prefix("invalid type: ")
+        .and_then(|text| text.rsplit_once(", expected struct "));
+    let Some((found, model)) = refused else {
+        return message;
+    };
+    for (start, kind) in [
+        ("string", "string"),
+        ("integer", "number"),
+        ("floating point", "number"),
+        ("number", "number"),
+        ("boolean", "boolean"),
+        ("sequence", "array"),
+    ] {
+        if found.starts_with(start) {
+            return expected_object(model, kind);
+        }
+    }
+    message
 }
 
 /// Whether the whole of `data` is one JSON text. A decode stops at its first
@@ -502,7 +555,13 @@ fn deserialize_last_duplicate_wins<T: DeserializeOwned>(
     deserializer.end().map_err(to_error)?;
     let (decoded, path) =
         decode_path::tracking(|| <T as serde::de::Deserialize>::deserialize(Tracked::new(tree)));
-    decoded.map(Some).map_err(|e| to_error(e).at(&path))
+    decoded.map(Some).map_err(|e| {
+        SerializationException::new(
+            format!("Failed to deserialize JSON: {}", decode_failure_text(&e)),
+            Some(Box::new(e)),
+        )
+        .at(&path)
+    })
 }
 
 /// Expands a deepObject query parameter into its `(param_name[key], value)`
@@ -1652,6 +1711,35 @@ pub fn scalar_override<T: 'static>(value: &T) -> Option<String> {
     any.downcast_ref::<chrono::NaiveTime>().map(format_time)
 }
 
+/// The text of every item of a list parameter, in order. An item that is an
+/// object or a list has no meaning in any parameter style, so it is refused
+/// before anything is sent, naming the parameter and the zero-based index (D47).
+pub fn stringify_items<T: Serialize + 'static>(
+    param_name: &str,
+    items: &[T],
+) -> Result<Vec<String>, SerializationException> {
+    items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            let nested = scalar_override(item).is_none()
+                && matches!(
+                    serde_json::to_value(item),
+                    Ok(serde_json::Value::Object(_) | serde_json::Value::Array(_))
+                );
+            if nested {
+                return Err(SerializationException::new(
+                    format!(
+                        "Parameter '{param_name}' has a nested value under '{index}', which cannot be written in this style"
+                    ),
+                    None,
+                ));
+            }
+            Ok(stringify(item))
+        })
+        .collect()
+}
+
 /// Converts a single scalar value to its string representation.
 ///
 /// This is the canonical type-conversion method used by all parameter
@@ -1806,7 +1894,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: secretparam001 */
     fn a_password_parameter_is_sent_as_its_plain_value_and_shows_the_placeholder_in_its_text() {
         let password = crate::secret_string::SecretString::from("hunter2");
         assert_eq!(super::stringify(&password), "hunter2");
@@ -1825,7 +1912,6 @@ mod tests {
     /* D47: an object-valued parameter is expanded per property, in declaration
      * order for a model and in key order for a map; a nested value is refused. */
     #[test]
-    /* bhv: serializationparam036 */
     fn expands_an_exploded_form_query_value_to_one_entry_per_property() {
         let map = sample_object();
 
@@ -1839,7 +1925,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam039 */
     fn form_not_exploded_is_one_comma_separated_key_and_value_list() {
         let map = sample_object();
 
@@ -1854,7 +1939,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam082 */
     fn serialize_styled_writes_a_simple_style_object_as_a_header_list() {
         let map = sample_object();
 
@@ -1869,7 +1953,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization016 */
     fn an_object_valued_parameter_in_a_delimited_style_alternates_keys_and_values_joined_by_the_delimiter(
     ) {
         let mut map = sample_object();
@@ -1898,7 +1981,6 @@ mod tests {
      * non-ASCII literally; only the quote, the backslash and controls below
      * U+0020 are escaped. */
     #[test]
-    /* bhv: serializationobject124 */
     fn request_json_writes_u_2028_u_2029_and_del_literally_and_escapes_only_quote_and_backslash() {
         let value = serde_json::json!({"k": "a\u{2028}b\u{2029}c\u{7f}/<>&\u{e9}\"\\\n"});
         let json = object_serializer::serialize(&value).expect("serializes");
@@ -1912,7 +1994,6 @@ mod tests {
      * caller (and the other SDKs' tests) can tell a request that could not be
      * written from a response that could not be read. */
     #[test]
-    /* bhv: serializationobject200 */
     fn a_serialize_failure_carries_the_canonical_prefix_and_names_the_detail() {
         let non_finite = object_serializer::serialize(&f64::NAN).expect_err("NaN is refused");
         assert_eq!(
@@ -1936,7 +2017,6 @@ mod tests {
     /* F1090: additional properties are written in ascending key order, so a body
      * with several extras has the same bytes in every process. */
     #[test]
-    /* bhv: serialization012 */
     fn keys_of_maps_and_additional_properties_are_written_in_ascending_order_so_output_is_stable() {
         use serde::Serialize;
         struct Extras(std::collections::HashMap<String, i32>);
@@ -1979,7 +2059,6 @@ mod tests {
     /* F1091: a deepObject parameter lists a model's properties in declaration
      * order and a map's keys sorted, leaving out nulls. */
     #[test]
-    /* bhv: serializationparam504 */
     fn a_querystring_parameter_repeats_a_key_per_item_applies_the_encodings_and_refuses_a_nested_object(
     ) {
         let fields = serde_json::json!({
@@ -2014,7 +2093,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: langrust014 */
     fn deep_object_pairs_follow_declaration_order_for_a_model_and_ascending_key_order_for_a_map() {
         use serde::Serialize;
         #[derive(Serialize)]
@@ -2061,7 +2139,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam108 */
     fn a_nested_object_leaf_in_a_styled_parameter_is_rejected_with_a_serialization_error() {
         let value = serde_json::json!({"breed": "lab", "nested": {"inner": 1}});
         let list = serde_json::json!({"breed": "lab", "nested": [1, 2]});
@@ -2077,7 +2154,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam505 */
     fn a_deep_object_parameter_built_from_a_model_keeps_its_declaration_order() {
         #[derive(serde::Serialize)]
         struct Shelf {
@@ -2097,7 +2173,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam110 */
     fn a_date_value_is_written_as_yyyy_mm_dd() {
         let date = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
         match to_query_value(&date, "") {
@@ -2107,7 +2182,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam115 */
     fn a_csv_query_array_keeps_an_empty_slot_for_a_null_element() {
         let items: Vec<Option<i32>> = vec![Some(1), None, Some(3)];
         match to_query_value(&items, "csv") {
@@ -2117,7 +2191,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam120 */
     fn an_array_of_date_values_is_written_with_each_element_as_yyyy_mm_dd() {
         let dates = vec![
             chrono::NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
@@ -2130,7 +2203,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject230 */
     fn a_time_value_survives_a_stringify_and_parse_round_trip() {
         let time = chrono::NaiveTime::from_hms_opt(10, 30, 0).unwrap();
         let text = serialize(&time).expect("serializes");
@@ -2146,7 +2218,6 @@ mod tests {
     use crate::models::{DryFood, PetFood, WetFood};
 
     #[test]
-    /* bhv: serializationobject147 */
     fn a_map_is_written_as_a_json_object() {
         let mut input = serde_json::Map::new();
         input.insert(
@@ -2168,7 +2239,6 @@ mod tests {
      * range or with a fractional part as a SerializationException, instead of
      * truncating it, and an int64 keeps every digit of a value above 2^53. */
     #[test]
-    /* bhv: serializationobject030 */
     fn builds_a_model_with_an_out_of_range_integer_and_rejects_it_when_decoded() {
         let overflow: Result<Option<i32>, SerializationException> =
             object_serializer::deserialize(b"3000000000");
@@ -2188,7 +2258,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject191 */
     fn an_int64_above_2_53_keeps_every_digit_when_decoded() {
         let wide: Option<i64> = object_serializer::deserialize(b"9007199254740993")
             .expect("an int64 above the double range must deserialize");
@@ -2199,7 +2268,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject067 */
     fn a_literal_null_body_deserializes_to_null() {
         let model: Option<std::collections::HashMap<String, String>> =
             object_serializer::deserialize(b"null").expect("null must not be an error");
@@ -2213,7 +2281,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject136 */
     fn deserializing_empty_data_returns_nothing() {
         let result: Result<Option<serde_json::Value>, _> = object_serializer::deserialize(b"");
         assert!(result.is_ok(), "expected Ok for empty data");
@@ -2221,7 +2288,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject066 */
     fn deserializing_invalid_json_text_raises_a_serialization_error() {
         let result: Result<Option<serde_json::Value>, _> =
             object_serializer::deserialize(b"not json");
@@ -2237,14 +2303,12 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject139 */
     fn returns_the_string_for_a_string_value_for_a_path_value() {
         let result = object_serializer::to_path_value(&"hello".to_string());
         assert_eq!(result, "hello");
     }
 
     #[test]
-    /* bhv: serializationobject002 */
     fn a_bare_number_type_is_exact_and_written_in_plain_notation() {
         /* Already in YYYY-MM-DD form -- emitted verbatim. */
         let result = object_serializer::to_path_value(&"2024-01-15".to_string());
@@ -2252,7 +2316,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam001 */
     fn a_null_array_element_keeps_its_empty_slot() {
         let items: Vec<Option<String>> = vec![Some("a".to_string()), None, Some("c".to_string())];
         let texts: Vec<String> = items.iter().map(object_serializer::stringify).collect();
@@ -2260,21 +2323,18 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam027 */
     fn a_date_at_a_day_or_year_boundary_still_emits_a_date_only_value() {
         let date = chrono::NaiveDate::from_ymd_opt(2024, 12, 31).expect("a valid date");
         assert_eq!(object_serializer::to_path_value(&date), "2024-12-31");
     }
 
     #[test]
-    /* bhv: serializationobject149 */
     fn serialized_datetime_string_contains_offset() {
         let result = object_serializer::to_path_value(&"2024-01-15T10:30:00+01:00".to_string());
         assert_eq!(result, "2024-01-15T10:30:00+01:00");
     }
 
     #[test]
-    /* bhv: serializationobject114 */
     fn passes_through_plain_string_unchanged() {
         let result = object_serializer::to_path_value(&"not-a-date".to_string());
         assert_eq!(result, "not-a-date");
@@ -2283,7 +2343,6 @@ mod tests {
     /* -- skip_serializing_if = "Option::is_none" on all optional model fields -- */
 
     #[test]
-    /* bhv: serializationobject202 */
     fn a_null_field_is_omitted_on_serialize_while_non_null_fields_are_kept() {
         /* Category has an optional `name`, an optional `id` and a `type` with a schema
          * default. A None `name` is left out of the wire form; the set `id` and the
@@ -2297,14 +2356,12 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject210 */
     fn a_header_value_for_a_list_of_strings_is_joined_with_commas() {
         let items = vec!["alpha".to_string(), "beta".to_string(), "gamma".to_string()];
         assert_eq!("alpha,beta,gamma", to_header_value(&items));
     }
 
     #[test]
-    /* bhv: serializationobject211 */
     fn an_int64_is_stringified_to_its_decimal_digits() {
         let value: i64 = 1 << 40;
         assert_eq!("1099511627776", object_serializer::stringify(&value));
@@ -2312,7 +2369,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject219 */
     fn a_time_value_keeps_its_milliseconds_when_it_is_written() {
         let time = chrono::NaiveTime::from_hms_milli_opt(12, 34, 56, 789).unwrap();
         assert_eq!(
@@ -2322,7 +2378,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: unions033 */
     fn an_unknown_missing_or_empty_discriminator_fails_with_the_sdks_serialization_error() {
         /* The discriminated oneOf wrappers dispatch on `foodType`; this internally
          * tagged enum has the same three failure shapes, decoded through the SDK's
@@ -2357,7 +2412,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam104 */
     fn a_content_cookie_keeps_only_unreserved_characters_literal_and_encodes_the_dot_too() {
         /* Every ASCII byte: A-Z a-z 0-9 - _ ~ stays literal and every other byte,
          * the dot included, is written as %XX, the encoding a content cookie uses. */
@@ -2385,7 +2439,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject224 */
     fn a_content_cookie_value_is_json_percent_encoded_keeping_only_unreserved_characters_literal() {
         let value = serde_json::json!({"q": "x/y?z=1&w"});
         let json = object_serializer::serialize(&value).expect("serializes");
@@ -2400,7 +2453,6 @@ mod tests {
     /* -- BOM tolerance: a leading UTF-8 BOM must be stripped before parse -- */
 
     #[test]
-    /* bhv: serializationobject060 */
     fn deserialize_strips_a_leading_utf_8_bom_before_parsing_into_a_model() {
         /* Cross-language parity: Windows-generated payloads often prepend a
          * UTF-8 BOM (U+FEFF) that RFC 8259 forbids and serde_json rejects.
@@ -2423,7 +2475,6 @@ mod tests {
      * is never silently constructed. Pet requires `name` and `photoUrls`. */
 
     #[test]
-    /* bhv: serializationobject063 */
     fn deserialize_raises_when_a_required_field_is_missing() {
         /* `photoUrls` is present but the required `name` is absent. serde must
          * report the missing field rather than build a partial Pet. */
@@ -2439,7 +2490,6 @@ mod tests {
     /* The Order.status property declares `default: placed`: a payload that omits
      * the key deserializes to the declared default, not to `None`. */
     #[test]
-    /* bhv: serializationobject053 */
     fn deserialize_applies_schema_default_for_absent_field() {
         let payload = br#"{"id":10,"petId":198772}"#;
         let order: Option<crate::models::Order> = object_serializer::deserialize(payload)
@@ -2453,7 +2503,6 @@ mod tests {
     /// unknown enum value, a missing required field, and a malformed
     /// date-time or duration.
     #[test]
-    /* bhv: serializationobject077 */
     fn every_wire_shape_failure_is_a_serialization_error() {
         fn assert_serialization_error<
             T: serde::de::DeserializeOwned + std::fmt::Debug + 'static,
@@ -2489,7 +2538,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject166 */
     fn a_boolean_path_value_is_written_as_true_or_false() {
         let result = object_serializer::to_path_value(&true.to_string());
         assert_eq!(result, "true");
@@ -2499,7 +2547,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject167 */
     fn a_string_is_written_as_itself_in_a_query_value() {
         let result = object_serializer::to_query_value(&"hello".to_string(), "");
         match result {
@@ -2509,7 +2556,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject169 */
     fn a_list_of_strings_is_joined_with_spaces_for_an_ssv_query_value() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         let result = object_serializer::to_query_value(&items, "ssv");
@@ -2520,7 +2566,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject101 */
     fn joins_array_with_tab_for_tsv() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         let result = object_serializer::to_query_value(&items, "tsv");
@@ -2531,7 +2576,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject099 */
     fn joins_array_with_pipe_for_pipes() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         let result = object_serializer::to_query_value(&items, "pipes");
@@ -2542,7 +2586,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject097 */
     fn joins_array_with_comma_by_default() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         match object_serializer::to_query_value(&items, "") {
@@ -2552,7 +2595,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject098 */
     fn joins_array_with_comma_for_csv() {
         let items = vec![1, 2, 3];
         match object_serializer::to_query_value(&items, "csv") {
@@ -2562,7 +2604,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject100 */
     fn joins_array_with_space_for_ssv() {
         let items = vec![1, 2, 3];
         match object_serializer::to_query_value(&items, "ssv") {
@@ -2572,7 +2613,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationparam083 */
     fn a_set_parameter_is_expanded_like_a_list() {
         use std::collections::BTreeSet;
 
@@ -2588,7 +2628,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject135 */
     fn returns_list_as_is_for_multi() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         let result = object_serializer::to_query_value(&items, "multi");
@@ -2599,14 +2638,12 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject139 */
     fn returns_the_string_for_a_string_value_for_a_header_value() {
         let result = object_serializer::to_header_value(&"hello".to_string());
         assert_eq!(result, "hello");
     }
 
     #[test]
-    /* bhv: serializationobject096 */
     fn joins_array_with_comma() {
         let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
         let result = object_serializer::to_header_value(&items);
@@ -2614,14 +2651,12 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject139 */
     fn returns_the_string_for_a_string_value_for_a_form_value() {
         let result = object_serializer::to_form_value(&"hello".to_string());
         assert_eq!(result, "hello");
     }
 
     #[test]
-    /* bhv: serializationobject139 */
     fn returns_the_string_for_a_string_value_for_a_query_value() {
         match object_serializer::to_query_value(&"hello".to_string(), "multi") {
             object_serializer::QueryValue::Single(text) => assert_eq!(text, "hello"),
@@ -2630,33 +2665,28 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject136 */
     fn stringifying_null_gives_an_empty_string() {
         assert_eq!(object_serializer::stringify(&Option::<String>::None), "");
     }
 
     #[test]
-    /* bhv: serializationobject136 */
     fn an_impossible_calendar_date_is_refused_when_decoding() {
         assert!(serde_json::from_str::<chrono::NaiveDate>("\"2026-02-30\"").is_err());
     }
 
     #[test]
-    /* bhv: serializationobject165 */
     fn a_null_value_passed_to_the_form_value_converter_gives_an_empty_string() {
         let result = object_serializer::to_form_value(&Option::<String>::None);
         assert_eq!(result, "");
     }
 
     #[test]
-    /* bhv: serializationobject130 */
     fn a_null_header_value_is_written_as_an_empty_string() {
         let result = object_serializer::to_header_value(&Option::<String>::None);
         assert_eq!(result, "");
     }
 
     #[test]
-    /* bhv: langrust913 */
     fn a_null_query_value_stays_null_when_serialized() {
         let result = object_serializer::to_query_value(&Option::<String>::None, "");
         match result {
@@ -2666,42 +2696,36 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject139 */
     fn returns_the_string_for_a_string_value_for_a_cookie_value() {
         let result = object_serializer::to_cookie_value(&"hello".to_string());
         assert_eq!(result, "hello");
     }
 
     #[test]
-    /* bhv: serializationobject130 */
     fn a_null_cookie_value_is_written_as_an_empty_string() {
         let result = object_serializer::to_cookie_value(&Option::<String>::None);
         assert_eq!(result, "");
     }
 
     #[test]
-    /* bhv: serializationobject159 */
     fn a_string_is_written_as_itself() {
         let result = object_serializer::stringify(&"hello".to_string());
         assert_eq!(result, "hello");
     }
 
     #[test]
-    /* bhv: serializationobject078 */
     fn float_returns_string_representation() {
         assert_eq!(object_serializer::stringify(&1.5_f64), "1.5");
         assert_eq!(object_serializer::stringify(&-2.25_f64), "-2.25");
     }
 
     #[test]
-    /* bhv: serializationobject091 */
     fn an_integer_is_written_as_its_decimal_string() {
         assert_eq!(object_serializer::stringify(&42_i32), "42");
         assert_eq!(object_serializer::stringify(&-7_i64), "-7");
     }
 
     #[test]
-    /* bhv: serializationobject190 */
     fn a_long_is_stringified_to_its_exact_decimal_digits() {
         assert_eq!(
             object_serializer::stringify(&9007199254740993_i64),
@@ -2718,14 +2742,12 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject155 */
     fn a_boolean_is_stringified_as_true_or_false() {
         assert_eq!(object_serializer::stringify(&true.to_string()), "true");
         assert_eq!(object_serializer::stringify(&false.to_string()), "false");
     }
 
     #[test]
-    /* bhv: serializationobject156 */
     fn stringify_bytes_is_written_as_padded_standard_base64_text() {
         assert_eq!(object_serializer::stringify(&b"hi".to_vec()), "aGk=");
         assert_eq!(object_serializer::stringify(&vec![0xFBu8, 0xFF]), "+/8=");
@@ -2733,7 +2755,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject164 */
     fn a_time_stringifies_as_hh_mm_ss_with_milliseconds_only_when_they_are_non_zero() {
         let whole = chrono::NaiveTime::from_hms_opt(10, 30, 0).unwrap();
         assert_eq!(object_serializer::stringify(&whole), "10:30:00");
@@ -2744,7 +2765,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject134 */
     fn returns_iso_8601_date_string_for_date() {
         let json_value = serde_json::json!("2024-01-01");
         let serialized = object_serializer::serialize(&json_value).expect("serialize failed");
@@ -2757,7 +2777,6 @@ mod tests {
     /* NonAsciiSerializationTests */
 
     #[test]
-    /* bhv: serializationobject031 */
     fn cjk_characters_serialize_without_unicode_escape() {
         let json_value = serde_json::json!({"key": "日本"});
         let serialized = object_serializer::serialize(&json_value).expect("serialize failed");
@@ -2768,7 +2787,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject160 */
     fn a_tab_character_is_escaped_in_json() {
         let json_value = serde_json::json!({"key": "a\tb"});
         let serialized = object_serializer::serialize(&json_value).expect("serialize failed");
@@ -2781,7 +2799,6 @@ mod tests {
     /* DeserializationErrorWrappingTests */
 
     #[test]
-    /* bhv: serializationobject170 */
     fn truncated_json_raises_a_serialization_error() {
         let result: Result<Option<serde_json::Value>, SerializationException> =
             object_serializer::deserialize(b"{");
@@ -2791,7 +2808,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject095 */
     fn invalid_json_structure_raises_a_serialization_error() {
         let result: Result<Option<serde_json::Value>, SerializationException> =
             object_serializer::deserialize(b"not valid json {{{");
@@ -2799,7 +2815,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject162 */
     fn a_serialization_error_keeps_the_original_error_as_its_cause() {
         let result: Result<Option<serde_json::Value>, SerializationException> =
             object_serializer::deserialize(b"{");
@@ -2814,7 +2829,6 @@ mod tests {
      * impls on generated models containing a Uuid field "just work". */
 
     #[test]
-    /* bhv: serializationobject175 */
     fn uuid_returns_string_representation() {
         let id: uuid::Uuid = "550e8400-e29b-41d4-a716-446655440000"
             .parse()
@@ -2826,7 +2840,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject065 */
     fn a_uuid_string_decodes_to_a_uuid() {
         let payload = br#""550e8400-e29b-41d4-a716-446655440000""#;
         let result: Option<uuid::Uuid> =
@@ -2836,7 +2849,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject176 */
     fn uuid_round_trip_preserves_identity() {
         let original: uuid::Uuid = "f47ac10b-58cc-4372-a567-0e02b2c3d479"
             .parse()
@@ -2848,7 +2860,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject148 */
     fn serialize_writes_a_uuid_field_in_lowercase() {
         /* Verifies a Uuid embedded as a field in a JSON object survives a
          * round-trip — this is the shape generated model structs take when
@@ -2879,7 +2890,6 @@ mod tests {
      * `null` (RFC 8259 §6 has no NaN/Infinity token); the FiniteFloatCheck
      * pre-flight walk surfaces it, at the top level and nested in a struct. */
     #[test]
-    /* bhv: serializationobject153 */
     fn serializing_a_non_finite_double_raises_a_serialization_error() {
         #[derive(serde::Serialize)]
         struct Holder {
@@ -2897,9 +2907,27 @@ mod tests {
 
     #[test]
     fn serializing_a_non_finite_number_raises_a_serialization_error() {
-        for value in [f64::INFINITY, f64::NEG_INFINITY] {
-            let values = std::collections::HashMap::from([("val", value)]);
-            assert!(object_serializer::serialize(&values).is_err(), "{value}");
+        use std::collections::HashMap;
+        /* A float has no hash, so no set holds one, and a decimal and a free-form JSON value hold
+         * finite numbers only. */
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for written in [
+                object_serializer::serialize(&HashMap::from([("value", value)])),
+                object_serializer::serialize(&vec![1.0, value]),
+                object_serializer::serialize(&HashMap::from([(
+                    "outer",
+                    HashMap::from([("inner", value)]),
+                )])),
+            ] {
+                let refused = written.expect_err("a number that is not finite is refused");
+                assert!(
+                    refused
+                        .message()
+                        .starts_with("Failed to serialize object to JSON: "),
+                    "{value}: {refused}"
+                );
+            }
+            assert!(serde_json::Number::from_f64(value).is_none(), "{value}");
         }
         let location = crate::models::PhotoMetadataLocation::new()
             .with_lat(f64::NAN)
@@ -2916,7 +2944,6 @@ mod tests {
      * (missing is an error), an explicit null is a legal value that is kept,
      * and encoding always writes the key, as null when the value is None. */
     #[test]
-    /* bhv: serializationobject049 */
     fn an_explicit_json_null_decodes_to_null() {
         let decoded: Option<RequiredNullable> =
             object_serializer::deserialize(br#"{"note":null}"#).expect("null is a legal value");
@@ -2924,7 +2951,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject126 */
     fn required_nullable_property_rejects_a_missing_key() {
         let result: Result<Option<RequiredNullable>, SerializationException> =
             object_serializer::deserialize(br#"{}"#);
@@ -2935,7 +2961,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject125 */
     fn required_nullable_property_keeps_an_explicit_null_and_writes_the_key() {
         let json = object_serializer::serialize(&RequiredNullable::new(None))
             .expect("serialize must succeed");
@@ -2947,7 +2972,6 @@ mod tests {
 
     /* serialize of a None option emits the literal JSON null. */
     #[test]
-    /* bhv: serializationobject087 */
     fn serializing_null_writes_the_json_literal_null() {
         let json =
             object_serializer::serialize(&Option::<i32>::None).expect("serialize must succeed");
@@ -2963,7 +2987,6 @@ mod tests {
      * and the cap (e.g. 500) must now DECODE (it was rejected before the cap was
      * added), while one deeper than the cap is rejected as a SerializationException. */
     #[test]
-    /* bhv: serializationobject051 */
     fn deep_json_within_the_depth_cap_decodes_but_past_it_is_rejected() {
         let shallow = format!("{}{}", "[".repeat(50), "]".repeat(50));
         let ok: Result<Option<serde_json::Value>, _> =
@@ -2990,7 +3013,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject088 */
     fn includes_fields_explicitly_set_to_default_values() {
         let category = Category {
             id: Some(0),
@@ -3015,7 +3037,6 @@ mod tests {
      * to its oneOf mapping value ("dry"/"wet"). */
 
     #[test]
-    /* bhv: serializationobject072 */
     fn dry_subtype_serialize_auto_emits_discriminator() {
         let dry = DryFood::new(2.5);
         let json = object_serializer::serialize(&dry).expect("serialize must succeed");
@@ -3030,7 +3051,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject178 */
     fn wet_subtype_serialize_auto_emits_discriminator() {
         let wet = WetFood::new(350);
         let json = object_serializer::serialize(&wet).expect("serialize must succeed");
@@ -3043,7 +3063,6 @@ mod tests {
     /* A repeated key resolves to its last value, as in the other SDKs, rather
      * than failing with serde's "duplicate field" error. */
     #[test]
-    /* bhv: serializationobject006 */
     fn a_duplicate_object_key_resolves_to_the_last_value() {
         let payload = br#"{"id":1,"name":"first","id":2}"#;
         let category: Option<Category> =
@@ -3067,7 +3086,6 @@ mod tests {
 
     /* keys that differ only by an escape sequence are one key, last wins. */
     #[test]
-    /* bhv: misc119 */
     fn two_object_keys_that_differ_only_by_an_escape_sequence_are_one_key_and_the_last_value_wins()
     {
         let payload = br#"{"name":"First","\u006eame":"Last"}"#;
@@ -3078,7 +3096,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization023 */
     fn a_payload_that_is_not_well_formed_json_including_trailing_content_fails_with_a_serialization_error(
     ) {
         let payload = br#"{"id":1,"id":2} trailing"#;
@@ -3091,7 +3108,6 @@ mod tests {
      * custom Deserialize routing on foodType="dry", not fall through to a
      * silent untagged match. */
     #[test]
-    /* bhv: serializationobject055 */
     fn deserialize_parent_routes_to_subtype_by_discriminator() {
         let payload = br#"{"foodType":"dry","weightKg":2.5}"#;
         let result: Option<PetFood> =
@@ -3109,7 +3125,6 @@ mod tests {
      * non-Option, surfacing the SDK's SerializationException rather than silently
      * constructing a Pet with an empty/partial `name`. */
     #[test]
-    /* bhv: serializationobject062 */
     fn deserialize_raises_when_a_required_container_field_is_explicitly_null() {
         let payload = br#"{"name":null,"photoUrls":["u"]}"#;
         let result: Result<Option<Pet>, SerializationException> =
@@ -3125,7 +3140,6 @@ mod tests {
      * to a variant whose fields happen to fit. */
 
     #[test]
-    /* bhv: serializationobject008 */
     fn a_uri_format_model_field_rejects_a_relative_reference() {
         for uri in [
             "urn:isbn:0451450523",
@@ -3165,7 +3179,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject015 */
     fn a_unique_items_array_of_strings_is_written_in_sorted_order_as_sets_are() {
         for _ in 0..2 {
             let urls: std::collections::HashSet<String> =
@@ -3181,7 +3194,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject163 */
     fn time_body_property_uses_the_partial_time_form_and_round_trips() {
         let mut edge = EdgeCases {
             cutoff: chrono::NaiveTime::from_hms_nano_opt(10, 30, 0, 123_456_789),
@@ -3204,7 +3216,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject118 */
     fn raises_serialization_error_for_a_scalar_where_a_nested_model_is_expected() {
         assert!(
             object_serializer::deserialize::<crate::models::PetPassport>(br#"{"pet":5}"#).is_err(),
@@ -3213,7 +3224,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject120 */
     fn rejects_a_fractional_number_for_an_int32_field() {
         assert!(
             object_serializer::deserialize::<crate::models::Order>(br#"{"quantity":1.5}"#).is_err(),
@@ -3222,7 +3232,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject121 */
     fn rejects_a_null_element_in_an_array_of_models() {
         assert!(
             object_serializer::deserialize::<Vec<crate::models::Tag>>(br#"[{"id":1},null]"#)
@@ -3232,7 +3241,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject122 */
     fn a_null_element_of_a_map_of_int32_or_of_a_nested_int32_array_is_rejected() {
         assert!(
             object_serializer::deserialize::<std::collections::HashMap<String, i32>>(
@@ -3259,7 +3267,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject123 */
     fn rejects_a_null_value_in_a_map_of_models() {
         assert!(
             object_serializer::deserialize::<std::collections::HashMap<String, crate::models::Tag>>(
@@ -3271,7 +3278,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject128 */
     fn a_one_of_value_decodes_to_the_first_matching_variant() {
         let decoded: Option<crate::models::SetPetAvatarThumbnailRequest> =
             object_serializer::deserialize(br#""AQID""#).expect("a base64 string decodes");
@@ -3284,7 +3290,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject129 */
     fn a_one_of_value_with_no_matching_variant_raises_a_serialization_error() {
         assert!(
             object_serializer::deserialize::<crate::models::SetPetAvatarThumbnailRequest>(b"42")
@@ -3294,7 +3299,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject136 */
     fn deserializing_empty_input_returns_null() {
         let decoded: Option<crate::models::Tag> =
             object_serializer::deserialize(b"").expect("empty input is not an error");
@@ -3302,7 +3306,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject138 */
     fn deserializing_a_null_input_returns_null_without_error() {
         let decoded: Option<crate::models::Tag> =
             object_serializer::deserialize(b"null").expect("null is not an error");
@@ -3310,7 +3313,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject154 */
     fn strict_model_rejects_an_undeclared_key_through_deserialize() {
         assert!(
             object_serializer::deserialize::<crate::models::StrictTag>(br#"{"id":1,"extra":true}"#)
@@ -3320,7 +3322,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject157 */
     fn stringify_date_time_returns_iso_8601_string() {
         let value = crate::date_time::DateTime::new(
             chrono::DateTime::parse_from_rfc3339("2024-01-01T12:30:45.250+00:00")
@@ -3333,7 +3334,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject172 */
     fn an_unknown_enum_value_raises_a_serialization_error() {
         assert!(
             object_serializer::deserialize::<crate::models::Separator>(br#""banana""#).is_err(),
@@ -3342,7 +3342,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject182 */
     fn deserializing_an_unknown_enum_value_fails_with_a_serialization_error() {
         let err: crate::errors::SerializationException =
             object_serializer::deserialize::<crate::models::Separator>(br#""banana""#)
@@ -3351,7 +3350,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: enums012 */
     fn an_enum_value_the_spec_does_not_list_fails_decoding_and_the_message_names_it() {
         let err: crate::errors::SerializationException = object_serializer::deserialize::<
             crate::models::Subscription,
@@ -3373,7 +3371,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject180 */
     fn a_json_value_of_the_wrong_primitive_type_raises_a_serialization_error() {
         assert!(
             object_serializer::deserialize::<crate::models::Order>(br#"{"quantity":"five"}"#)
@@ -3397,7 +3394,56 @@ mod tests {
 
     #[test]
     fn a_malformed_time_of_day_string_is_refused_with_a_serialization_error() {
-        assert!(deserialize::<crate::models::EdgeCases>(br#"{"cutoff":"not a time"}"#).is_err());
+        let malformed = [
+            "not a time",
+            "99:99:99",
+            "12:30",
+            "24:00:01",
+            "12:60:00",
+            "",
+        ];
+        let valid = ["12:30:45", "12:30:45.123"];
+        let rows: Vec<(&str, &str, Rewrite)> = vec![
+            ("EdgeCases", "cutoff", rewrite::<crate::models::EdgeCases>),
+            (
+                "FormatDefaults",
+                "alarm",
+                rewrite::<crate::models::FormatDefaults>,
+            ),
+        ];
+        let samples = round_trip_samples();
+        for (model, name, rewrite) in rows {
+            let mut object = fullest_sample(&samples, model);
+            for text in malformed {
+                object.insert(name.to_string(), serde_json::json!(text));
+                let refused = rewritten::<serde_json::Value>(&object, rewrite)
+                    .expect_err("a malformed time is refused");
+                assert!(
+                    refused
+                        .message()
+                        .starts_with("Failed to deserialize JSON: "),
+                    "{model}.{name} {text:?}: {refused}"
+                );
+            }
+            for text in valid {
+                object.insert(name.to_string(), serde_json::json!(text));
+                let written = rewritten::<serde_json::Value>(&object, rewrite)
+                    .unwrap_or_else(|error| panic!("{model}.{name} {text}: {error}"));
+                assert_eq!(serde_json::json!(text), written[name], "{model}.{name}");
+            }
+        }
+        for text in malformed {
+            assert!(
+                deserialize::<chrono::NaiveTime>(serde_json::json!(text).to_string().as_bytes())
+                    .is_err(),
+                "{text:?}"
+            );
+        }
+        for text in valid {
+            let time =
+                deserialize::<chrono::NaiveTime>(serde_json::json!(text).to_string().as_bytes());
+            assert!(time.is_ok_and(|time| time.is_some()), "{text}");
+        }
     }
 
     #[test]
@@ -3531,7 +3577,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject181 */
     fn a_zero_duration_is_written_as_0s() {
         assert_eq!(
             object_serializer::stringify(&chrono::TimeDelta::zero()),
@@ -3540,7 +3585,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization022 */
     fn a_top_level_body_that_is_a_json_scalar_decodes_to_a_value_of_its_own_scalar_type() {
         let number: Option<i32> = deserialize(b"42").expect("a number decodes");
         assert_eq!(number, Some(42));
@@ -3551,7 +3595,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization024 */
     fn brackets_inside_json_strings_never_count_toward_the_nesting_depth_limit() {
         let inside = format!(r#"{{"a":"{}"}}"#, "[".repeat(1500));
         let accepted: Result<Option<serde_json::Value>, _> = deserialize(inside.as_bytes());
@@ -3568,7 +3611,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization027 */
     fn an_empty_json_array_decodes_to_an_empty_collection_distinct_from_an_absent_value() {
         let empty: Option<Vec<i32>> = deserialize(b"[]").expect("an empty array decodes");
         assert_eq!(empty, Some(Vec::new()));
@@ -3577,7 +3619,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization028 */
     fn a_json_value_of_the_wrong_kind_for_a_model_list_or_map_is_refused_with_a_serialization_error(
     ) {
         assert!(deserialize::<crate::models::Category>(b"[]").is_err());
@@ -3586,7 +3627,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization031 */
     fn a_whole_number_within_an_integer_range_including_the_largest_32_and_64_bit_values_decodes_exactly(
     ) {
         assert_eq!(
@@ -3604,7 +3644,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization032 */
     fn an_integer_field_refuses_any_number_written_with_a_fraction_or_an_exponent_even_when_whole()
     {
         assert!(
@@ -3620,7 +3659,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization870 */
     fn an_integer_outside_the_64_bit_range_is_refused_in_a_field_and_in_an_array() {
         use crate::models::{Ledger, Order};
         assert!(deserialize::<Order>(br#"{"id":9223372036854775808}"#).is_err());
@@ -3631,7 +3669,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization871 */
     fn a_number_token_that_is_not_json_such_as_a_leading_plus_or_a_bare_point_is_refused() {
         for token in ["+1.5", ".5", "5.", "007"] {
             let body = [r#"{"ratio":"#, token, "}"].concat();
@@ -3643,7 +3680,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization872 */
     fn a_float_literal_beyond_the_32_bit_range_is_refused() {
         use crate::models::Defaults;
         for body in [r#"{"scale":1e40}"#, r#"{"scale":-3.5e38}"#] {
@@ -3660,7 +3696,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization033 */
     fn each_leaf_of_an_integer_map_or_nested_integer_array_must_be_a_plain_integer_in_range() {
         assert!(deserialize::<std::collections::HashMap<String, i32>>(br#"{"a":1.5}"#).is_err());
         assert!(deserialize::<Vec<Vec<i32>>>(b"[[1,2.0]]").is_err());
@@ -3671,7 +3706,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization034 */
     fn a_floating_point_field_decodes_any_finite_json_number_to_its_exact_numeric_value() {
         assert_eq!(deserialize::<f64>(b"0.1").expect("fraction"), Some(0.1));
         assert_eq!(
@@ -3682,7 +3716,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization035 */
     fn the_non_standard_na_n_and_infinity_literals_are_refused_when_a_payload_is_decoded() {
         assert!(deserialize::<f64>(b"NaN").is_err());
         assert!(deserialize::<f64>(b"Infinity").is_err());
@@ -3690,14 +3723,12 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization036 */
     fn a_whole_number_floating_point_value_is_written_with_a_decimal_point_and_a_zero_fraction() {
         assert_eq!(serialize(&1.0_f64).expect("serializes"), "1.0");
         assert_eq!(serialize(&-3.0_f64).expect("serializes"), "-3.0");
     }
 
     #[test]
-    /* bhv: serialization041 */
     fn a_time_string_in_hours_minutes_and_seconds_form_parses_into_a_time_value_with_those_fields()
     {
         use chrono::Timelike;
@@ -3708,14 +3739,12 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization043 */
     fn a_time_of_day_is_written_as_hours_minutes_and_seconds_and_never_as_a_full_date_time() {
         let time = chrono::NaiveTime::from_hms_opt(9, 5, 7).expect("a valid time");
         assert_eq!(object_serializer::format_time(&time), "09:05:07");
     }
 
     #[test]
-    /* bhv: serialization045 */
     fn a_malformed_time_or_duration_string_is_refused_with_a_serialization_error_rather_than_decoded_wrongly(
     ) {
         assert!(deserialize::<chrono::NaiveTime>(br#""25:61:00""#).is_err());
@@ -3726,7 +3755,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization048 */
     fn a_duration_written_outside_a_model_is_written_as_its_protobuf_json_seconds_string() {
         assert_eq!(to_header_value(&chrono::Duration::seconds(5400)), "5400s");
         assert_eq!(
@@ -3736,7 +3764,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization049 */
     fn a_uri_format_value_must_be_absolute_and_a_relative_empty_or_non_uri_string_is_refused() {
         assert!(object_serializer::absolute_uri::is_absolute(
             "https://example.com/path"
@@ -3749,7 +3776,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization061 */
     fn slash_angle_brackets_ampersand_and_non_ascii_text_are_written_literally_in_serialized_output(
     ) {
         let text = "a/b<&\u{e9}>".to_string();
@@ -3757,7 +3783,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization065 */
     fn a_null_inside_an_array_or_map_of_plain_or_timestamp_values_is_kept_in_its_own_position() {
         let plain: Option<Vec<Option<i32>>> =
             deserialize(b"[1,null,3]").expect("a nullable array decodes");
@@ -3772,7 +3797,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization009 */
     fn a_value_that_cannot_be_serialized_raises_the_serialization_error_before_any_output_is_produced(
     ) {
         assert!(serialize(&f64::NAN).is_err(), "NaN has no JSON form");
@@ -3783,7 +3807,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization015 */
     fn an_object_valued_path_or_query_parameter_is_written_with_the_prefix_separators_and_explode_of_its_style(
     ) {
         let map = sample_object();
@@ -3814,7 +3837,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization017 */
     fn an_object_valued_parameter_built_from_a_model_is_written_under_each_wire_name_in_every_style(
     ) {
         let category = crate::models::Category {
@@ -3839,7 +3861,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization018 */
     fn a_nested_object_or_array_inside_an_object_valued_parameter_is_refused_with_a_serialization_error(
     ) {
         let mut map = sample_object();
@@ -3849,7 +3870,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization019 */
     fn an_unset_optional_property_or_a_null_map_entry_is_left_out_of_the_serialized_output() {
         let pairs = object_query_pairs("p", &sample_object(), "form", true)
             .expect("serializes")
@@ -3863,7 +3883,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization026 */
     fn a_json_object_decodes_to_a_map_of_its_typed_values_and_an_empty_object_to_an_empty_map() {
         let mut expected = std::collections::HashMap::new();
         expected.insert("a".to_string(), 1);
@@ -3876,7 +3895,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization042 */
     fn a_date_only_or_time_string_is_passed_through_exactly_as_given_without_reformatting() {
         assert_eq!(
             object_serializer::to_path_value(&"2024-01-15".to_string()),
@@ -3889,7 +3907,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: misc230 */
     fn a_model_with_no_extra_properties_writes_exactly_its_declared_keys_with_no_nested_data_key() {
         let parsed: serde_json::Value =
             serde_json::from_str(&serialize(&crate::models::Category::new()).unwrap()).unwrap();
@@ -3898,7 +3915,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: misc145 */
     fn reading_the_undeclared_keys_returns_a_copy_so_changing_it_leaves_the_instance_unchanged() {
         let model: crate::models::Freeform =
             serde_json::from_str(r#"{"label":"x","extra":"y"}"#).unwrap();
@@ -3911,7 +3927,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: misc234 */
     fn a_nested_model_or_list_of_models_keeps_its_additional_properties_through_serialization() {
         let items: Vec<crate::models::Freeform> =
             serde_json::from_str(r#"[{"label":"x","extra":"y"}]"#).unwrap();
@@ -3926,7 +3941,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: misc241 */
     fn a_time_of_day_in_a_query_keeps_non_zero_milliseconds_and_drops_finer_precision() {
         let time = chrono::NaiveTime::from_hms_micro_opt(10, 20, 30, 999_999).unwrap();
         assert!(
@@ -3937,7 +3951,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: misc245 */
     fn a_time_of_day_in_a_plain_object_is_serialized_as_a_json_string() {
         let mut map = std::collections::HashMap::new();
         map.insert(
@@ -3948,14 +3961,12 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization074 */
     fn nested_arrays_serialize_back_to_the_same_nested_shape_they_were_decoded_from() {
         let text = serialize(&vec![vec![1, 2], vec![3]]).expect("serializes");
         assert_eq!(text, "[[1,2],[3]]");
     }
 
     #[test]
-    /* bhv: serialization078 */
     fn a_time_of_day_is_written_as_zero_padded_hh_mm_ss_with_a_fraction_only_when_non_zero() {
         use chrono::NaiveTime;
         assert_eq!(
@@ -3969,7 +3980,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization083 */
     fn a_serialization_error_can_be_caught_as_the_librarys_error_type_with_a_non_empty_message() {
         let err = deserialize::<serde_json::Value>(b"{").expect_err("malformed JSON must fail");
         assert!(
@@ -4035,7 +4045,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: errors206 */
     async fn a_decode_failure_inside_a_nested_value_ends_with_the_path_of_that_value_in_parentheses(
     ) {
         use crate::models::*;
@@ -4155,8 +4164,816 @@ mod tests {
         );
     }
 
+    /* The sample documents of every model are held once, by the round-trip test. */
+    fn round_trip_samples() -> std::collections::HashMap<String, Vec<String>> {
+        use base64::Engine as _;
+        let source = include_str!("../tests/object_serializer_test.rs");
+        let (_, rest) = source
+            .split_once("const ROUND_TRIP_SAMPLES: &[&str] = &[")
+            .expect("the samples");
+        let (chunks, _) = rest.split_once("];").expect("the end of the samples");
+        let encoded: String = chunks.split('"').skip(1).step_by(2).collect();
+        let document = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .expect("base64 samples");
+        serde_json::from_slice(&document).expect("the samples are JSON")
+    }
+
+    /* The sample object of a model that holds the most properties. */
+    fn fullest_sample(
+        samples: &std::collections::HashMap<String, Vec<String>>,
+        model: &str,
+    ) -> serde_json::Map<String, serde_json::Value> {
+        samples[model]
+            .iter()
+            .map(|text| serde_json::from_str(text).expect("a sample object"))
+            .max_by_key(serde_json::Map::len)
+            .expect("a sample")
+    }
+
+    type Rewrite = fn(&str) -> Result<String, SerializationException>;
+
+    /* Decodes a JSON text as a model and writes the model again. */
+    fn rewrite<T: serde::de::DeserializeOwned + serde::Serialize + 'static>(
+        json: &str,
+    ) -> Result<String, SerializationException> {
+        let value = deserialize::<T>(json.as_bytes())?.expect("a value");
+        serialize(&value)
+    }
+
+    fn rewritten<T: serde::de::DeserializeOwned>(
+        object: &serde_json::Map<String, serde_json::Value>,
+        rewrite: Rewrite,
+    ) -> Result<T, SerializationException> {
+        let text = rewrite(&serde_json::to_string(object).expect("a JSON text"))?;
+        Ok(serde_json::from_str(&text).expect("a JSON object"))
+    }
+
     #[test]
-    /* bhv: errors207 */
+    fn an_explicit_null_for_a_required_property_with_a_default_is_refused() {
+        use crate::models::*;
+
+        type Row = (
+            &'static str,
+            &'static str,
+            Rewrite,
+            fn() -> serde_json::Value,
+        );
+        let rows: Vec<Row> = vec![
+            (
+                "ApprovedAdoption",
+                "outcome",
+                rewrite::<crate::models::ApprovedAdoption>,
+                || serde_json::json!("approved"),
+            ),
+            ("Boat", "vesselType", rewrite::<crate::models::Boat>, || {
+                serde_json::json!("boat")
+            }),
+            ("Car", "vehicleType", rewrite::<crate::models::Car>, || {
+                serde_json::json!("car")
+            }),
+            (
+                "Circle",
+                "shapeType",
+                rewrite::<crate::models::Circle>,
+                || serde_json::json!("Circle"),
+            ),
+            (
+                "ConstChildA",
+                "object",
+                rewrite::<crate::models::ConstChildA>,
+                || serde_json::json!(ConstChildAObjectEnum::ThreadItem),
+            ),
+            (
+                "ConstChildB",
+                "object",
+                rewrite::<crate::models::ConstChildB>,
+                || serde_json::json!(ConstChildBObjectEnum::OtherItem),
+            ),
+            (
+                "DossierRecord",
+                "window",
+                rewrite::<crate::models::DossierRecord>,
+                || {
+                    let default: f64 = 125.0;
+                    serde_json::json!(default)
+                },
+            ),
+            (
+                "DryFood",
+                "foodType",
+                rewrite::<crate::models::DryFood>,
+                || serde_json::json!("dry"),
+            ),
+            (
+                "EnumFlags",
+                "flag",
+                rewrite::<crate::models::EnumFlags>,
+                || {
+                    let default: EnumFlagsFlagEnum = EnumFlagsFlagEnum::True;
+                    serde_json::json!(default)
+                },
+            ),
+            (
+                "EpisodeEntry",
+                "type",
+                rewrite::<crate::models::EpisodeEntry>,
+                || serde_json::json!(EpisodeEntryTypeEnum::Episode),
+            ),
+            ("Letter", "kind", rewrite::<crate::models::Letter>, || {
+                serde_json::json!("letter")
+            }),
+            (
+                "LinesEntry",
+                "type",
+                rewrite::<crate::models::LinesEntry>,
+                || {
+                    let default: LinesEntryTypeEnum = LinesEntryTypeEnum::Entry;
+                    serde_json::json!(default)
+                },
+            ),
+            (
+                "NullableContainers",
+                "counters",
+                rewrite::<crate::models::NullableContainers>,
+                || {
+                    let default: std::collections::HashMap<String, i64> =
+                        std::collections::HashMap::from([]);
+                    serde_json::json!(default)
+                },
+            ),
+            ("Packet", "kind", rewrite::<crate::models::Packet>, || {
+                serde_json::json!("packet")
+            }),
+            (
+                "ParcelSealKeyed",
+                "kind",
+                rewrite::<crate::models::ParcelSealKeyed>,
+                || serde_json::json!("keyed"),
+            ),
+            (
+                "PetKennelUpdate",
+                "kind",
+                rewrite::<crate::models::PetKennelUpdate>,
+                || serde_json::json!("kennel"),
+            ),
+            (
+                "RejectedAdoption",
+                "outcome",
+                rewrite::<crate::models::RejectedAdoption>,
+                || serde_json::json!("rejected"),
+            ),
+            ("Ship", "vesselType", rewrite::<crate::models::Ship>, || {
+                serde_json::json!("ship")
+            }),
+            (
+                "Square",
+                "shapeType",
+                rewrite::<crate::models::Square>,
+                || serde_json::json!("Square"),
+            ),
+            (
+                "StampedRecord",
+                "object",
+                rewrite::<crate::models::StampedRecord>,
+                || {
+                    let default: StampedRecordObjectEnum = StampedRecordObjectEnum::Stamp;
+                    serde_json::json!(default)
+                },
+            ),
+            (
+                "TextEntry",
+                "type",
+                rewrite::<crate::models::TextEntry>,
+                || {
+                    let default: TextEntryTypeEnum = TextEntryTypeEnum::Entry;
+                    serde_json::json!(default)
+                },
+            ),
+            (
+                "TicketKeyProof",
+                "method",
+                rewrite::<crate::models::TicketKeyProof>,
+                || serde_json::json!("key"),
+            ),
+            (
+                "TrackEntry",
+                "type",
+                rewrite::<crate::models::TrackEntry>,
+                || serde_json::json!(TrackEntryTypeEnum::Track),
+            ),
+            (
+                "Truck",
+                "vehicleType",
+                rewrite::<crate::models::Truck>,
+                || serde_json::json!("truck"),
+            ),
+            (
+                "WetFood",
+                "foodType",
+                rewrite::<crate::models::WetFood>,
+                || serde_json::json!("wet"),
+            ),
+        ];
+        let samples = round_trip_samples();
+        for (model, name, rewrite, default) in rows {
+            let mut object = fullest_sample(&samples, model);
+            object.insert(name.to_string(), serde_json::Value::Null);
+            let refused =
+                rewritten::<serde_json::Value>(&object, rewrite).expect_err("a null is refused");
+            assert!(
+                refused
+                    .message()
+                    .starts_with("Failed to deserialize JSON: "),
+                "{model}.{name}: {refused}"
+            );
+
+            object.remove(name);
+            let written = rewritten::<serde_json::Value>(&object, rewrite)
+                .unwrap_or_else(|error| panic!("{model}.{name}: {error}"));
+            assert_eq!(default(), written[name], "{model}.{name}");
+        }
+    }
+
+    /* The keys of a JSON object in the order of its text. */
+    struct TextKeys(Vec<String>);
+
+    impl<'de> serde::Deserialize<'de> for TextKeys {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            struct Keys;
+            impl<'de> serde::de::Visitor<'de> for Keys {
+                type Value = TextKeys;
+
+                fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    formatter.write_str("an object")
+                }
+
+                fn visit_map<A: serde::de::MapAccess<'de>>(
+                    self,
+                    mut map: A,
+                ) -> Result<TextKeys, A::Error> {
+                    let mut keys = Vec::new();
+                    while let Some((key, _)) = map.next_entry::<String, serde::de::IgnoredAny>()? {
+                        keys.push(key);
+                    }
+                    Ok(TextKeys(keys))
+                }
+            }
+            deserializer.deserialize_map(Keys)
+        }
+    }
+
+    #[test]
+    fn a_property_written_as_null_keeps_its_declared_place_in_the_json() {
+        let rows: Vec<(&str, Rewrite, bool, Vec<&str>)> = vec![
+            ("AccessRefusal", rewrite::<crate::models::AccessRefusal>, false, vec!["error"]),
+            ("AccessRefusalError", rewrite::<crate::models::AccessRefusalError>, false, vec!["code"]),
+            ("Account", rewrite::<crate::models::Account>, false, vec!["id", "username", "password"]),
+            ("AcknowledgeNoticeRequest", rewrite::<crate::models::AcknowledgeNoticeRequest>, false, vec!["reference"]),
+            ("Adoption", rewrite::<crate::models::Adoption>, false, vec!["id", "petId", "adoptedAt", "homeVisit", "status", "feeUsd", "coverage", "object", "type", "class"]),
+            ("AdoptionOutcome", rewrite::<crate::models::AdoptionOutcome>, false, vec!["result"]),
+            ("AliasContainers", rewrite::<crate::models::AliasContainers>, false, vec!["ids", "uniqueIds", "idsByName", "sessions", "bags", "bagsByName", "describedBag", "describedBags", "wrappedNotes", "bagsOrNone"]),
+            ("Allowance", rewrite::<crate::models::Allowance>, false, vec!["label", "count", "ratio", "grade", "offset", "weight", "confirmed", "step", "fee", "codes", "limits", "tier", "parts", "rows", "byGroup", "reference", "referencesByName", "badges"]),
+            ("AllowanceBadge", rewrite::<crate::models::AllowanceBadge>, false, vec!["code"]),
+            ("AllowanceTier", rewrite::<crate::models::AllowanceTier>, false, vec!["level", "name", "meta", "serial", "note", "tags", "extras"]),
+            ("ApiResponse", rewrite::<crate::models::ApiResponse>, false, vec!["code", "type", "message"]),
+            ("AppendPetNoteRequest", rewrite::<crate::models::AppendPetNoteRequest>, false, vec!["note", "pinned"]),
+            ("ApprovedAdoption", rewrite::<crate::models::ApprovedAdoption>, false, vec!["outcome", "adoptionId", "approvedAt"]),
+            ("Audit", rewrite::<crate::models::Audit>, false, vec!["tags", "score", "payload"]),
+            ("BinaryVault", rewrite::<crate::models::BinaryVault>, false, vec!["seal", "shards", "labels"]),
+            ("Blobs", rewrite::<crate::models::Blobs>, true, vec!["label"]),
+            ("Boat", rewrite::<crate::models::Boat>, false, vec!["vesselType", "registration", "oarCount"]),
+            ("Car", rewrite::<crate::models::Car>, false, vec!["vehicleType", "plate", "doorCount"]),
+            ("CatalogEntryBase", rewrite::<crate::models::CatalogEntryBase>, false, vec!["legacyCode"]),
+            ("Category", rewrite::<crate::models::Category>, false, vec!["id", "name", "annotation", "type"]),
+            ("Circle", rewrite::<crate::models::Circle>, false, vec!["shapeType", "label", "radius"]),
+            ("ClientErrorModel", rewrite::<crate::models::ClientErrorModel>, false, vec!["reason"]),
+            ("ConflictErrorModel", rewrite::<crate::models::ConflictErrorModel>, false, vec!["reason"]),
+            ("ConstChildA", rewrite::<crate::models::ConstChildA>, false, vec!["object"]),
+            ("ConstChildB", rewrite::<crate::models::ConstChildB>, false, vec!["object"]),
+            ("Counters", rewrite::<crate::models::Counters>, true, vec!["label"]),
+            ("CrewRoster", rewrite::<crate::models::CrewRoster>, false, vec!["names"]),
+            ("DayRestriction", rewrite::<crate::models::DayRestriction>, false, vec!["start_day_of_week"]),
+            ("DecimalContainers", rewrite::<crate::models::DecimalContainers>, false, vec!["amounts", "uniqueAmounts", "amountsByName"]),
+            ("Default", rewrite::<crate::models::Default>, false, vec!["kind"]),
+            ("DefaultedUnionHolder", rewrite::<crate::models::DefaultedUnionHolder>, false, vec!["mode"]),
+            ("Defaults", rewrite::<crate::models::Defaults>, false, vec!["retries", "mode", "label", "greeting", "swatch", "ratio", "scale", "weight", "ceiling", "enabled", "tags", "limits", "since", "swatches", "dates", "stamps", "categories", "modes", "amounts", "measure", "readings"]),
+            ("Department", rewrite::<crate::models::Department>, false, vec!["name", "lead"]),
+            ("DocumentShapes", rewrite::<crate::models::DocumentShapes>, false, vec!["signers", "mode", "validation", "direction"]),
+            ("DossierClassification", rewrite::<crate::models::DossierClassification>, false, vec!["$template"]),
+            ("DossierHighlight", rewrite::<crate::models::DossierHighlight>, false, vec!["subject"]),
+            ("DossierLetter", rewrite::<crate::models::DossierLetter>, false, vec!["sheets", "signer"]),
+            ("DossierLifetime", rewrite::<crate::models::DossierLifetime>, false, vec!["seconds", "channels"]),
+            ("DossierOrigin", rewrite::<crate::models::DossierOrigin>, false, vec!["system"]),
+            ("DossierParcel", rewrite::<crate::models::DossierParcel>, false, vec!["grams", "signer"]),
+            ("DossierRecord", rewrite::<crate::models::DossierRecord>, false, vec!["value", "window", "annotations", "steps"]),
+            ("DossierRemainder", rewrite::<crate::models::DossierRemainder>, false, vec!["other", "form", "seal"]),
+            ("DossierSigner", rewrite::<crate::models::DossierSigner>, false, vec!["initials"]),
+            ("DossierStanding", rewrite::<crate::models::DossierStanding>, false, vec!["credit"]),
+            ("DossierStep", rewrite::<crate::models::DossierStep>, false, vec!["outputs", "gate", "effect", "kind", "verdict", "phase", "labels", "mode", "tag"]),
+            ("DossierStepGate", rewrite::<crate::models::DossierStepGate>, false, vec!["condition"]),
+            ("DossierTag", rewrite::<crate::models::DossierTag>, false, vec!["text"]),
+            ("DryFood", rewrite::<crate::models::DryFood>, false, vec!["foodType", "weightKg", "pricePerKg"]),
+            ("EdgeCases", rewrite::<crate::models::EdgeCases>, false, vec!["freeFormAny", "favoriteColor", "permissionsNote", "and", "or", "not", "class", "return", "retryAfter", "expiresAt", "2fa", "separator", "null", "true", "false", "lastError", "outcome", "cutoff", "phase", "slug"]),
+            ("Employee", rewrite::<crate::models::Employee>, false, vec!["name", "department"]),
+            ("EnumFlags", rewrite::<crate::models::EnumFlags>, false, vec!["flag", "ratio", "name"]),
+            ("Environment", rewrite::<crate::models::Environment>, false, vec!["region"]),
+            ("EpisodeEntry", rewrite::<crate::models::EpisodeEntry>, false, vec!["legacyCode", "type"]),
+            ("Error", rewrite::<crate::models::Error>, false, vec!["code", "message"]),
+            ("File", rewrite::<crate::models::File>, false, vec!["size"]),
+            ("File2", rewrite::<crate::models::File2>, false, vec!["checksum"]),
+            ("FormatDefaults", rewrite::<crate::models::FormatDefaults>, false, vec!["identifier", "homepage", "alarm", "interval", "token", "gateway", "relay", "fee", "total", "createdOn", "createdAt"]),
+            ("Freeform", rewrite::<crate::models::Freeform>, true, vec!["label"]),
+            ("GetStagingPetInfoServerModel", rewrite::<crate::models::GetStagingPetInfoServerModel>, false, vec!["region"]),
+            ("GetWorkspaceWindowParameter", rewrite::<crate::models::GetWorkspaceWindowParameter>, false, vec!["from"]),
+            ("IPAM", rewrite::<crate::models::IPAM>, false, vec!["driver"]),
+            ("Label", rewrite::<crate::models::Label>, false, vec!["text"]),
+            ("LabelMatch", rewrite::<crate::models::LabelMatch>, false, vec!["label"]),
+            ("LabelNot", rewrite::<crate::models::LabelNot>, false, vec!["not"]),
+            ("Ledger", rewrite::<crate::models::Ledger>, false, vec!["entryId", "entryIds"]),
+            ("Letter", rewrite::<crate::models::Letter>, false, vec!["kind", "pages", "route"]),
+            ("LinesEntry", rewrite::<crate::models::LinesEntry>, false, vec!["type", "lines"]),
+            ("LooseListing", rewrite::<crate::models::LooseListing>, false, vec!["members"]),
+            ("Measurement", rewrite::<crate::models::Measurement>, false, vec!["value"]),
+            ("Medication", rewrite::<crate::models::Medication>, false, vec!["drugName", "dosage", "notes"]),
+            ("MemberNotFound", rewrite::<crate::models::MemberNotFound>, false, vec!["code", "detail"]),
+            ("Memo", rewrite::<crate::models::Memo>, false, vec!["memoId", "text", "roots", "quota"]),
+            ("Metadata", rewrite::<crate::models::Metadata>, true, vec!["createdAt"]),
+            ("ModelResult", rewrite::<crate::models::ModelResult>, false, vec!["ok"]),
+            ("Moments", rewrite::<crate::models::Moments>, true, vec!["label"]),
+            ("NativeValues", rewrite::<crate::models::NativeValues>, false, vec!["address4", "address6", "addresses", "homepage", "amount", "amounts", "ledger", "wait", "since", "host", "contact"]),
+            ("NestedMapHolder", rewrite::<crate::models::NestedMapHolder>, false, vec!["scopes"]),
+            ("Network", rewrite::<crate::models::Network>, false, vec!["name"]),
+            ("NotImplemented", rewrite::<crate::models::NotImplemented>, false, vec!["reason"]),
+            ("Note", rewrite::<crate::models::Note>, false, vec!["text"]),
+            ("NoticeAcknowledgement", rewrite::<crate::models::NoticeAcknowledgement>, false, vec!["ok", "hosts"]),
+            ("NullableBalance", rewrite::<crate::models::NullableBalance>, false, vec!["balance"]),
+            ("NullableContainers", rewrite::<crate::models::NullableContainers>, false, vec!["labels", "tags", "aliases", "counters"]),
+            ("NumberChoice", rewrite::<crate::models::NumberChoice>, false, vec!["number"]),
+            ("Order", rewrite::<crate::models::Order>, false, vec!["id", "petId", "quantity", "trackingId", "shipDate", "status", "complete"]),
+            ("PackageRoots", rewrite::<crate::models::PackageRoots>, false, vec!["java", "system", "kind", "ui:control"]),
+            ("Packet", rewrite::<crate::models::Packet>, false, vec!["kind", "weightKg"]),
+            ("ParcelList", rewrite::<crate::models::ParcelList>, false, vec!["page_size", "parcels"]),
+            ("ParcelListParcelsItem", rewrite::<crate::models::ParcelListParcelsItem>, false, vec!["id", "weight"]),
+            ("ParcelSealKeyed", rewrite::<crate::models::ParcelSealKeyed>, false, vec!["kind", "key"]),
+            ("Pet", rewrite::<crate::models::Pet>, false, vec!["id", "microchipId", "name", "category", "photoUrls", "tags", "status", "location", "homepageUrl", "thumbnailRef", "linkTemplate", "ownerEmail", "weightKg", "nickname"]),
+            ("PetAfterPage", rewrite::<crate::models::PetAfterPage>, false, vec!["data", "has_more", "last_id"]),
+            ("PetArchivePage", rewrite::<crate::models::PetArchivePage>, false, vec!["items", "next_cursor"]),
+            ("PetCatalogPage", rewrite::<crate::models::PetCatalogPage>, false, vec!["items", "next_cursor"]),
+            ("PetCriteria", rewrite::<crate::models::PetCriteria>, false, vec!["breed", "min_age"]),
+            ("PetEventPage", rewrite::<crate::models::PetEventPage>, false, vec!["events", "upto"]),
+            ("PetKeeperUpdate", rewrite::<crate::models::PetKeeperUpdate>, false, vec!["phone"]),
+            ("PetKennelUpdate", rewrite::<crate::models::PetKennelUpdate>, false, vec!["kind", "address", "doors"]),
+            ("PetLabel", rewrite::<crate::models::PetLabel>, false, vec!["label"]),
+            ("PetMatchPage", rewrite::<crate::models::PetMatchPage>, false, vec!["pets", "owners", "next_cursor"]),
+            ("PetNextUrlPage", rewrite::<crate::models::PetNextUrlPage>, false, vec!["items", "next_url"]),
+            ("PetNotePage", rewrite::<crate::models::PetNotePage>, false, vec!["rows", "following"]),
+            ("PetOffsetPage", rewrite::<crate::models::PetOffsetPage>, false, vec!["items", "has_more"]),
+            ("PetPageNumberPage", rewrite::<crate::models::PetPageNumberPage>, false, vec!["items", "has_more"]),
+            ("PetPassport", rewrite::<crate::models::PetPassport>, false, vec!["pet", "thumbnail", "scans", "issuedAt", "biometricChip"]),
+            ("PetProfileUpdate", rewrite::<crate::models::PetProfileUpdate>, false, vec!["nickname", "weight", "birthday", "checkedAt", "temperament", "aliases", "accessCode", "trackerId", "insuredFor", "walkTime", "pawPrint", "motto", "keeper", "listed", "treat", "notes", "kennel"]),
+            ("PetStoreCatalogEntryBatchOfRevisionHistoryEntries", rewrite::<crate::models::PetStoreCatalogEntryBatchOfRevisionHistoryEntries>, false, vec!["entries"]),
+            ("PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields", rewrite::<crate::models::PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>, false, vec!["label", "note"]),
+            ("PetWithOwner", rewrite::<crate::models::PetWithOwner>, false, vec!["id", "microchipId", "name", "category", "photoUrls", "tags", "status", "location", "homepageUrl", "thumbnailRef", "linkTemplate", "ownerEmail", "weightKg", "nickname", "ownerName"]),
+            ("PhaseHolder", rewrite::<crate::models::PhaseHolder>, false, vec!["phase"]),
+            ("Photo", rewrite::<crate::models::Photo>, false, vec!["id", "caption", "isPrimary", "url"]),
+            ("PhotoMetadata", rewrite::<crate::models::PhotoMetadata>, false, vec!["caption", "isPrimary", "takenAt", "location"]),
+            ("PhotoMetadataLocation", rewrite::<crate::models::PhotoMetadataLocation>, false, vec!["lat", "lng"]),
+            ("PlanShelvesRequest", rewrite::<crate::models::PlanShelvesRequest>, false, vec!["slots"]),
+            ("Platform", rewrite::<crate::models::Platform>, false, vec!["name"]),
+            ("PortExposure", rewrite::<crate::models::PortExposure>, false, vec!["exposedPorts", "marker"]),
+            ("PostNoteRequest", rewrite::<crate::models::PostNoteRequest>, false, vec!["text"]),
+            ("PriceBounds", rewrite::<crate::models::PriceBounds>, false, vec!["amount"]),
+            ("ProjectNotFound", rewrite::<crate::models::ProjectNotFound>, false, vec!["code", "message"]),
+            ("Quota", rewrite::<crate::models::Quota>, false, vec!["rate", "history", "roles"]),
+            ("Range", rewrite::<crate::models::Range>, false, vec!["min", "max"]),
+            ("Reading", rewrite::<crate::models::Reading>, false, vec!["level", "shape", "inlineLevel", "nothing"]),
+            ("RegisterPetWebhookRequest", rewrite::<crate::models::RegisterPetWebhookRequest>, false, vec!["Url"]),
+            ("RejectedAdoption", rewrite::<crate::models::RejectedAdoption>, false, vec!["outcome", "adoptionId", "reason"]),
+            ("RejectedRequest", rewrite::<crate::models::RejectedRequest>, false, vec!["code", "message"]),
+            ("RequiredNullable", rewrite::<crate::models::RequiredNullable>, false, vec!["note"]),
+            ("Reservation", rewrite::<crate::models::Reservation>, false, vec!["reservationId", "quantity"]),
+            ("ReservationReceipt", rewrite::<crate::models::ReservationReceipt>, false, vec!["receiptCode", "expiresAt", "treatment"]),
+            ("ReservedWordFields", rewrite::<crate::models::ReservedWordFields>, false, vec!["default"]),
+            ("ReservedWordRequired", rewrite::<crate::models::ReservedWordRequired>, false, vec!["type", "event"]),
+            ("ResponseTooLarge", rewrite::<crate::models::ResponseTooLarge>, false, vec!["reason"]),
+            ("Roster", rewrite::<crate::models::Roster>, true, vec!["label"]),
+            ("Runtime", rewrite::<crate::models::Runtime>, false, vec!["path"]),
+            ("Sensors", rewrite::<crate::models::Sensors>, true, vec!["site"]),
+            ("SetPetAvatarRequest", rewrite::<crate::models::SetPetAvatarRequest>, false, vec!["data", "mimeType"]),
+            ("SetPetPreferencesRequest", rewrite::<crate::models::SetPetPreferencesRequest>, false, vec!["nickname", "tags", "note", "renewalDate", "reminder", "intervalDays", "ratio", "urgent", "snooze", "route", "aliases", "limits", "labels"]),
+            ("ShelfCounts", rewrite::<crate::models::ShelfCounts>, false, vec!["counts", "byBin"]),
+            ("ShelfLabel", rewrite::<crate::models::ShelfLabel>, false, vec!["text"]),
+            ("ShelfSlot", rewrite::<crate::models::ShelfSlot>, false, vec!["aisle"]),
+            ("Ship", rewrite::<crate::models::Ship>, false, vec!["vesselType", "registration", "tonnage"]),
+            ("Shipment", rewrite::<crate::models::Shipment>, false, vec!["kind", "customsCode", "postcode"]),
+            ("Slot", rewrite::<crate::models::Slot>, false, vec!["choice"]),
+            ("Sparse", rewrite::<crate::models::Sparse>, true, vec!["label"]),
+            ("Square", rewrite::<crate::models::Square>, false, vec!["shapeType", "label", "side"]),
+            ("StampBase", rewrite::<crate::models::StampBase>, false, vec!["id"]),
+            ("StampedRecord", rewrite::<crate::models::StampedRecord>, false, vec!["id", "object"]),
+            ("StateConflict", rewrite::<crate::models::StateConflict>, false, vec!["code", "message"]),
+            ("StockItem", rewrite::<crate::models::StockItem>, false, vec!["priority", "availability", "matrix"]),
+            ("StrictTag", rewrite::<crate::models::StrictTag>, false, vec!["id", "name"]),
+            ("SubmitTicket", rewrite::<crate::models::SubmitTicket>, false, vec!["subject", "reply_channels"]),
+            ("SubmitTicketOptionsModel", rewrite::<crate::models::SubmitTicketOptionsModel>, false, vec!["urgent"]),
+            ("Subscription", rewrite::<crate::models::Subscription>, false, vec!["tier", "rank", "stage", "bucket", "interval"]),
+            ("Surgery", rewrite::<crate::models::Surgery>, false, vec!["procedureName", "durationMinutes", "notes"]),
+            ("Tag", rewrite::<crate::models::Tag>, false, vec!["id", "name"]),
+            ("Tagged", rewrite::<crate::models::Tagged>, false, vec!["modes"]),
+            ("Task", rewrite::<crate::models::Task>, false, vec!["title"]),
+            ("TextChoice", rewrite::<crate::models::TextChoice>, false, vec!["text"]),
+            ("TextEntry", rewrite::<crate::models::TextEntry>, false, vec!["type", "text"]),
+            ("Thread", rewrite::<crate::models::Thread>, false, vec!["topic"]),
+            ("TicketKeyProof", rewrite::<crate::models::TicketKeyProof>, false, vec!["method", "signature"]),
+            ("TicketSettings", rewrite::<crate::models::TicketSettings>, false, vec!["options", "server", "pace", "proof"]),
+            ("Token", rewrite::<crate::models::Token>, false, vec!["token"]),
+            ("TracingConfiguration2", rewrite::<crate::models::TracingConfiguration2>, false, vec!["workflowName", "teamKey"]),
+            ("TrackEntry", rewrite::<crate::models::TrackEntry>, false, vec!["legacyCode", "type", "medium"]),
+            ("TreeNode", rewrite::<crate::models::TreeNode>, false, vec!["value", "child"]),
+            ("Truck", rewrite::<crate::models::Truck>, false, vec!["vehicleType", "plate", "payloadKg"]),
+            ("UnexpectedFailure", rewrite::<crate::models::UnexpectedFailure>, false, vec!["code", "message"]),
+            ("UniqueRanking", rewrite::<crate::models::UniqueRanking>, false, vec!["measurements", "labels"]),
+            ("UniqueRosters", rewrite::<crate::models::UniqueRosters>, false, vec!["rosters"]),
+            ("UpstreamFailure", rewrite::<crate::models::UpstreamFailure>, false, vec!["code", "message"]),
+            ("WarehouseStockEntryCafe", rewrite::<crate::models::WarehouseStockEntryCafe>, false, vec!["label"]),
+            ("WeeklyRestriction", rewrite::<crate::models::WeeklyRestriction>, false, vec!["start_day_of_week"]),
+            ("WetFood", rewrite::<crate::models::WetFood>, false, vec!["foodType", "volumeMl"]),
+            ("WireNameShapes", rewrite::<crate::models::WireNameShapes>, false, vec!["$parent", "@type", "a.b", "code"]),
+            ("Workspace", rewrite::<crate::models::Workspace>, false, vec!["accept", "attachment", "worker", "stage", "fallback", "channels", "span", "route", "parcels", "seal", "engine", "host", "IPAM", "outcome"]),
+            ("Wrapper", rewrite::<crate::models::Wrapper>, false, vec!["inner"]),
+            ("WrapperInner", rewrite::<crate::models::WrapperInner>, false, vec!["modes", "extra"]),
+        ];
+        let samples = round_trip_samples();
+        for (model, rewrite, open, declared) in rows {
+            let sample = fullest_sample(&samples, model);
+            for name in declared
+                .iter()
+                .rev()
+                .skip(1)
+                .filter(|name| sample.contains_key(**name))
+            {
+                let mut object = sample.clone();
+                object.retain(|key, _| declared.contains(&key.as_str()));
+                object.insert((*name).to_string(), serde_json::Value::Null);
+                /* A null that the property does not take is refused, and one that is not written has no place. */
+                let Ok(written) = rewritten::<serde_json::Value>(&object, rewrite) else {
+                    continue;
+                };
+                if written.get(name) != Some(&serde_json::Value::Null) {
+                    continue;
+                }
+                if open {
+                    /* Additional properties of a declared type may not take a number. */
+                    object.insert("extra".to_string(), serde_json::json!(1));
+                    if rewritten::<TextKeys>(&object, rewrite).is_err() {
+                        object.insert("extra".to_string(), serde_json::json!("1"));
+                    }
+                }
+                let TextKeys(keys) = rewritten(&object, rewrite)
+                    .unwrap_or_else(|error| panic!("{model}.{name}: {error}"));
+                let mut expected: Vec<&str> = declared
+                    .iter()
+                    .copied()
+                    .filter(|key| written.get(key).is_some())
+                    .collect();
+                expected.extend(open.then_some("extra"));
+                assert_eq!(expected, keys, "{model}.{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_null_list_or_map_inside_another_list_or_map_is_refused() {
+        use std::collections::HashMap;
+
+        type MapOfMaps = HashMap<String, HashMap<String, String>>;
+        type MapOfLists = HashMap<String, Vec<String>>;
+        type ListOfLists = Vec<Vec<String>>;
+        type ListOfMaps = Vec<HashMap<String, String>>;
+
+        for text in [
+            decode_failure::<MapOfMaps>(r#"{"outer":null}"#),
+            decode_failure::<MapOfLists>(r#"{"outer":null}"#),
+            decode_failure::<ListOfLists>(r#"[["a"],null]"#),
+            decode_failure::<ListOfMaps>(r#"[{"a":"b"},null]"#),
+        ] {
+            assert!(
+                text.starts_with("Failed to deserialize JSON: "),
+                "got: {text}"
+            );
+        }
+        assert!(deserialize::<MapOfMaps>(br#"{"outer":{}}"#)
+            .expect("an empty inner map decodes")
+            .expect("a value")
+            .contains_key("outer"));
+        assert!(deserialize::<ListOfLists>(b"[[]]")
+            .expect("an empty inner list decodes")
+            .expect("a value")[0]
+            .is_empty());
+    }
+
+    /* An enum of Rust has no value outside its variants, so the wrong value is decoded. */
+    #[test]
+    fn writing_a_union_that_holds_none_of_its_variants_is_refused_naming_the_union() {
+        let unions: Vec<(&str, Rewrite)> = vec![
+            (
+                "AuditShelvesResponse",
+                rewrite::<crate::models::AuditShelvesResponse>,
+            ),
+            (
+                "CountShelvesResponse",
+                rewrite::<crate::models::CountShelvesResponse>,
+            ),
+            ("DefaultsMeasure", rewrite::<crate::models::DefaultsMeasure>),
+            ("DossierEither", rewrite::<crate::models::DossierEither>),
+            (
+                "DossierHighlightSubject",
+                rewrite::<crate::models::DossierHighlightSubject>,
+            ),
+            ("DossierSeconds", rewrite::<crate::models::DossierSeconds>),
+            ("DossierVerdict", rewrite::<crate::models::DossierVerdict>),
+            (
+                "ExportShelvesResponse",
+                rewrite::<crate::models::ExportShelvesResponse>,
+            ),
+            ("IdOrCode", rewrite::<crate::models::IdOrCode>),
+            ("LabelFilter", rewrite::<crate::models::LabelFilter>),
+            ("LabelOrNote", rewrite::<crate::models::LabelOrNote>),
+            (
+                "Model2faSettingsValueValue",
+                rewrite::<crate::models::Model2faSettingsValueValue>,
+            ),
+            ("PetTreatUpdate", rewrite::<crate::models::PetTreatUpdate>),
+            ("PetTreatment", rewrite::<crate::models::PetTreatment>),
+            (
+                "ProbeHealthProbeParameter",
+                rewrite::<crate::models::ProbeHealthProbeParameter>,
+            ),
+            (
+                "ReadingInlineLevel",
+                rewrite::<crate::models::ReadingInlineLevel>,
+            ),
+            ("ReadingLevel", rewrite::<crate::models::ReadingLevel>),
+            ("ReadingShape", rewrite::<crate::models::ReadingShape>),
+            ("Reference", rewrite::<crate::models::Reference>),
+            (
+                "ReserveStockResponse",
+                rewrite::<crate::models::ReserveStockResponse>,
+            ),
+            ("RetentionLength", rewrite::<crate::models::RetentionLength>),
+            (
+                "SetPetAvatarThumbnailRequest",
+                rewrite::<crate::models::SetPetAvatarThumbnailRequest>,
+            ),
+            ("SlotChoice", rewrite::<crate::models::SlotChoice>),
+            ("SlotChoice2", rewrite::<crate::models::SlotChoice2>),
+            ("Tally", rewrite::<crate::models::Tally>),
+            (
+                "TicketSettingsPace",
+                rewrite::<crate::models::TicketSettingsPace>,
+            ),
+            ("TitledMembers", rewrite::<crate::models::TitledMembers>),
+            (
+                "TracingConfiguration",
+                rewrite::<crate::models::TracingConfiguration>,
+            ),
+            ("TreatmentChoice", rewrite::<crate::models::TreatmentChoice>),
+            ("TreatmentRecord", rewrite::<crate::models::TreatmentRecord>),
+            (
+                "WorkspaceChannels",
+                rewrite::<crate::models::WorkspaceChannels>,
+            ),
+        ];
+        let mut refusals = 0;
+        for (union, rewrite) in &unions {
+            /* The first of the three values that no variant takes; a union that takes all of them has none. */
+            if let Some(refused) = ["true", "12", r#""text""#]
+                .iter()
+                .find_map(|json| rewrite(json).err())
+            {
+                assert!(
+                    refused.message().contains(union),
+                    "the refusal names {union}, got: {refused}"
+                );
+                refusals += 1;
+            }
+        }
+        assert!(
+            unions.is_empty() || refusals > 0,
+            "no union refused a value"
+        );
+    }
+
+    #[test]
+    fn a_json_value_that_is_not_an_object_is_refused_for_a_model() {
+        let models: Vec<(&str, Rewrite)> = vec![
+            ("AccessRefusal", rewrite::<crate::models::AccessRefusal>),
+            ("AccessRefusalError", rewrite::<crate::models::AccessRefusalError>),
+            ("Account", rewrite::<crate::models::Account>),
+            ("AcknowledgeNoticeRequest", rewrite::<crate::models::AcknowledgeNoticeRequest>),
+            ("Adoption", rewrite::<crate::models::Adoption>),
+            ("AdoptionOutcome", rewrite::<crate::models::AdoptionOutcome>),
+            ("AdoptionResult", rewrite::<crate::models::AdoptionResult>),
+            ("AliasContainers", rewrite::<crate::models::AliasContainers>),
+            ("Allowance", rewrite::<crate::models::Allowance>),
+            ("AllowanceBadge", rewrite::<crate::models::AllowanceBadge>),
+            ("AllowanceTier", rewrite::<crate::models::AllowanceTier>),
+            ("ApiResponse", rewrite::<crate::models::ApiResponse>),
+            ("AppendPetNoteRequest", rewrite::<crate::models::AppendPetNoteRequest>),
+            ("ApprovedAdoption", rewrite::<crate::models::ApprovedAdoption>),
+            ("Audit", rewrite::<crate::models::Audit>),
+            ("BinaryVault", rewrite::<crate::models::BinaryVault>),
+            ("Blobs", rewrite::<crate::models::Blobs>),
+            ("Boat", rewrite::<crate::models::Boat>),
+            ("Car", rewrite::<crate::models::Car>),
+            ("CatalogEntry", rewrite::<crate::models::CatalogEntry>),
+            ("CatalogEntryBase", rewrite::<crate::models::CatalogEntryBase>),
+            ("Category", rewrite::<crate::models::Category>),
+            ("Circle", rewrite::<crate::models::Circle>),
+            ("ClientErrorModel", rewrite::<crate::models::ClientErrorModel>),
+            ("ConflictErrorModel", rewrite::<crate::models::ConflictErrorModel>),
+            ("ConstChildA", rewrite::<crate::models::ConstChildA>),
+            ("ConstChildB", rewrite::<crate::models::ConstChildB>),
+            ("ConstUnion", rewrite::<crate::models::ConstUnion>),
+            ("Counters", rewrite::<crate::models::Counters>),
+            ("CrewRoster", rewrite::<crate::models::CrewRoster>),
+            ("DayRestriction", rewrite::<crate::models::DayRestriction>),
+            ("DecimalContainers", rewrite::<crate::models::DecimalContainers>),
+            ("Default", rewrite::<crate::models::Default>),
+            ("DefaultedUnionHolder", rewrite::<crate::models::DefaultedUnionHolder>),
+            ("Defaults", rewrite::<crate::models::Defaults>),
+            ("Department", rewrite::<crate::models::Department>),
+            ("DocumentShapes", rewrite::<crate::models::DocumentShapes>),
+            ("DossierClassification", rewrite::<crate::models::DossierClassification>),
+            ("DossierHighlight", rewrite::<crate::models::DossierHighlight>),
+            ("DossierLetter", rewrite::<crate::models::DossierLetter>),
+            ("DossierLifetime", rewrite::<crate::models::DossierLifetime>),
+            ("DossierOrigin", rewrite::<crate::models::DossierOrigin>),
+            ("DossierParcel", rewrite::<crate::models::DossierParcel>),
+            ("DossierRecord", rewrite::<crate::models::DossierRecord>),
+            ("DossierRemainder", rewrite::<crate::models::DossierRemainder>),
+            ("DossierSigner", rewrite::<crate::models::DossierSigner>),
+            ("DossierStanding", rewrite::<crate::models::DossierStanding>),
+            ("DossierStep", rewrite::<crate::models::DossierStep>),
+            ("DossierStepGate", rewrite::<crate::models::DossierStepGate>),
+            ("DossierTag", rewrite::<crate::models::DossierTag>),
+            ("DryFood", rewrite::<crate::models::DryFood>),
+            ("EdgeCases", rewrite::<crate::models::EdgeCases>),
+            ("Employee", rewrite::<crate::models::Employee>),
+            ("EnumFlags", rewrite::<crate::models::EnumFlags>),
+            ("Environment", rewrite::<crate::models::Environment>),
+            ("EpisodeEntry", rewrite::<crate::models::EpisodeEntry>),
+            ("Error", rewrite::<crate::models::Error>),
+            ("File", rewrite::<crate::models::File>),
+            ("File2", rewrite::<crate::models::File2>),
+            ("FormatDefaults", rewrite::<crate::models::FormatDefaults>),
+            ("Freeform", rewrite::<crate::models::Freeform>),
+            ("GetStagingPetInfoServerModel", rewrite::<crate::models::GetStagingPetInfoServerModel>),
+            ("GetWorkspaceWindowParameter", rewrite::<crate::models::GetWorkspaceWindowParameter>),
+            ("IPAM", rewrite::<crate::models::IPAM>),
+            ("Label", rewrite::<crate::models::Label>),
+            ("LabelMatch", rewrite::<crate::models::LabelMatch>),
+            ("LabelNot", rewrite::<crate::models::LabelNot>),
+            ("Ledger", rewrite::<crate::models::Ledger>),
+            ("Letter", rewrite::<crate::models::Letter>),
+            ("LinesEntry", rewrite::<crate::models::LinesEntry>),
+            ("LooseListing", rewrite::<crate::models::LooseListing>),
+            ("Measurement", rewrite::<crate::models::Measurement>),
+            ("Medication", rewrite::<crate::models::Medication>),
+            ("MemberNotFound", rewrite::<crate::models::MemberNotFound>),
+            ("Memo", rewrite::<crate::models::Memo>),
+            ("Metadata", rewrite::<crate::models::Metadata>),
+            ("ModelResult", rewrite::<crate::models::ModelResult>),
+            ("Moments", rewrite::<crate::models::Moments>),
+            ("NativeValues", rewrite::<crate::models::NativeValues>),
+            ("NestedMapHolder", rewrite::<crate::models::NestedMapHolder>),
+            ("Network", rewrite::<crate::models::Network>),
+            ("NotImplemented", rewrite::<crate::models::NotImplemented>),
+            ("Note", rewrite::<crate::models::Note>),
+            ("NoticeAcknowledgement", rewrite::<crate::models::NoticeAcknowledgement>),
+            ("NullableBalance", rewrite::<crate::models::NullableBalance>),
+            ("NullableContainers", rewrite::<crate::models::NullableContainers>),
+            ("NumberChoice", rewrite::<crate::models::NumberChoice>),
+            ("Order", rewrite::<crate::models::Order>),
+            ("PackageRoots", rewrite::<crate::models::PackageRoots>),
+            ("Packet", rewrite::<crate::models::Packet>),
+            ("Parcel", rewrite::<crate::models::Parcel>),
+            ("ParcelList", rewrite::<crate::models::ParcelList>),
+            ("ParcelListParcelsItem", rewrite::<crate::models::ParcelListParcelsItem>),
+            ("ParcelSeal", rewrite::<crate::models::ParcelSeal>),
+            ("ParcelSealKeyed", rewrite::<crate::models::ParcelSealKeyed>),
+            ("Pet", rewrite::<crate::models::Pet>),
+            ("PetAfterPage", rewrite::<crate::models::PetAfterPage>),
+            ("PetArchivePage", rewrite::<crate::models::PetArchivePage>),
+            ("PetCatalogPage", rewrite::<crate::models::PetCatalogPage>),
+            ("PetCriteria", rewrite::<crate::models::PetCriteria>),
+            ("PetEventPage", rewrite::<crate::models::PetEventPage>),
+            ("PetFood", rewrite::<crate::models::PetFood>),
+            ("PetHousingUpdate", rewrite::<crate::models::PetHousingUpdate>),
+            ("PetKeeperUpdate", rewrite::<crate::models::PetKeeperUpdate>),
+            ("PetKennelUpdate", rewrite::<crate::models::PetKennelUpdate>),
+            ("PetLabel", rewrite::<crate::models::PetLabel>),
+            ("PetMatchPage", rewrite::<crate::models::PetMatchPage>),
+            ("PetNextUrlPage", rewrite::<crate::models::PetNextUrlPage>),
+            ("PetNotePage", rewrite::<crate::models::PetNotePage>),
+            ("PetOffsetPage", rewrite::<crate::models::PetOffsetPage>),
+            ("PetPageNumberPage", rewrite::<crate::models::PetPageNumberPage>),
+            ("PetPassport", rewrite::<crate::models::PetPassport>),
+            ("PetProfileUpdate", rewrite::<crate::models::PetProfileUpdate>),
+            ("PetStoreCatalogEntryBatchOfRevisionHistoryEntries", rewrite::<crate::models::PetStoreCatalogEntryBatchOfRevisionHistoryEntries>),
+            ("PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields", rewrite::<crate::models::PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>),
+            ("PetWithOwner", rewrite::<crate::models::PetWithOwner>),
+            ("PhaseHolder", rewrite::<crate::models::PhaseHolder>),
+            ("Photo", rewrite::<crate::models::Photo>),
+            ("PhotoMetadata", rewrite::<crate::models::PhotoMetadata>),
+            ("PhotoMetadataLocation", rewrite::<crate::models::PhotoMetadataLocation>),
+            ("PlanShelvesRequest", rewrite::<crate::models::PlanShelvesRequest>),
+            ("Platform", rewrite::<crate::models::Platform>),
+            ("PortExposure", rewrite::<crate::models::PortExposure>),
+            ("PostNoteRequest", rewrite::<crate::models::PostNoteRequest>),
+            ("PriceBounds", rewrite::<crate::models::PriceBounds>),
+            ("ProjectNotFound", rewrite::<crate::models::ProjectNotFound>),
+            ("Quota", rewrite::<crate::models::Quota>),
+            ("Range", rewrite::<crate::models::Range>),
+            ("Reading", rewrite::<crate::models::Reading>),
+            ("RegisterPetWebhookRequest", rewrite::<crate::models::RegisterPetWebhookRequest>),
+            ("RejectedAdoption", rewrite::<crate::models::RejectedAdoption>),
+            ("RejectedRequest", rewrite::<crate::models::RejectedRequest>),
+            ("RequiredNullable", rewrite::<crate::models::RequiredNullable>),
+            ("Reservation", rewrite::<crate::models::Reservation>),
+            ("ReservationReceipt", rewrite::<crate::models::ReservationReceipt>),
+            ("ReservedWordFields", rewrite::<crate::models::ReservedWordFields>),
+            ("ReservedWordRequired", rewrite::<crate::models::ReservedWordRequired>),
+            ("ResponseTooLarge", rewrite::<crate::models::ResponseTooLarge>),
+            ("Roster", rewrite::<crate::models::Roster>),
+            ("Runtime", rewrite::<crate::models::Runtime>),
+            ("Sensors", rewrite::<crate::models::Sensors>),
+            ("SetPetAvatarRequest", rewrite::<crate::models::SetPetAvatarRequest>),
+            ("SetPetPreferencesRequest", rewrite::<crate::models::SetPetPreferencesRequest>),
+            ("Shape", rewrite::<crate::models::Shape>),
+            ("ShelfCounts", rewrite::<crate::models::ShelfCounts>),
+            ("ShelfLabel", rewrite::<crate::models::ShelfLabel>),
+            ("ShelfSlot", rewrite::<crate::models::ShelfSlot>),
+            ("Ship", rewrite::<crate::models::Ship>),
+            ("Shipment", rewrite::<crate::models::Shipment>),
+            ("Slot", rewrite::<crate::models::Slot>),
+            ("Sparse", rewrite::<crate::models::Sparse>),
+            ("Square", rewrite::<crate::models::Square>),
+            ("StampBase", rewrite::<crate::models::StampBase>),
+            ("StampedRecord", rewrite::<crate::models::StampedRecord>),
+            ("StateConflict", rewrite::<crate::models::StateConflict>),
+            ("StockItem", rewrite::<crate::models::StockItem>),
+            ("StrictTag", rewrite::<crate::models::StrictTag>),
+            ("SubmitTicket", rewrite::<crate::models::SubmitTicket>),
+            ("SubmitTicketOptionsModel", rewrite::<crate::models::SubmitTicketOptionsModel>),
+            ("Subscription", rewrite::<crate::models::Subscription>),
+            ("Surgery", rewrite::<crate::models::Surgery>),
+            ("Tag", rewrite::<crate::models::Tag>),
+            ("Tagged", rewrite::<crate::models::Tagged>),
+            ("Task", rewrite::<crate::models::Task>),
+            ("TextChoice", rewrite::<crate::models::TextChoice>),
+            ("TextEntry", rewrite::<crate::models::TextEntry>),
+            ("Thread", rewrite::<crate::models::Thread>),
+            ("TicketKeyProof", rewrite::<crate::models::TicketKeyProof>),
+            ("TicketProof", rewrite::<crate::models::TicketProof>),
+            ("TicketSettings", rewrite::<crate::models::TicketSettings>),
+            ("Token", rewrite::<crate::models::Token>),
+            ("TracingConfiguration2", rewrite::<crate::models::TracingConfiguration2>),
+            ("TrackEntry", rewrite::<crate::models::TrackEntry>),
+            ("TreeNode", rewrite::<crate::models::TreeNode>),
+            ("Truck", rewrite::<crate::models::Truck>),
+            ("UnexpectedFailure", rewrite::<crate::models::UnexpectedFailure>),
+            ("UniqueRanking", rewrite::<crate::models::UniqueRanking>),
+            ("UniqueRosters", rewrite::<crate::models::UniqueRosters>),
+            ("UpstreamFailure", rewrite::<crate::models::UpstreamFailure>),
+            ("Vehicle", rewrite::<crate::models::Vehicle>),
+            ("Vessel", rewrite::<crate::models::Vessel>),
+            ("WarehouseStockEntryCafe", rewrite::<crate::models::WarehouseStockEntryCafe>),
+            ("WeeklyRestriction", rewrite::<crate::models::WeeklyRestriction>),
+            ("WetFood", rewrite::<crate::models::WetFood>),
+            ("WireNameShapes", rewrite::<crate::models::WireNameShapes>),
+            ("Workspace", rewrite::<crate::models::Workspace>),
+            ("Wrapper", rewrite::<crate::models::Wrapper>),
+            ("WrapperInner", rewrite::<crate::models::WrapperInner>),
+        ];
+        for (model, rewrite) in models {
+            for (json, found) in [
+                ("[1,2]", "array"),
+                (r#""text""#, "string"),
+                ("12", "number"),
+                ("true", "boolean"),
+            ] {
+                let refused = rewrite(json).expect_err("a value that is not an object is refused");
+                assert_eq!(
+                    format!("Failed to deserialize JSON: Expected a JSON object for {model}, got {found}"),
+                    refused.message()
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_map_key_or_property_name_outside_plain_characters_is_written_as_a_quoted_key_in_the_path_of_a_decode_error(
     ) {
         use crate::models::{NestedMapHolder, Tag};
@@ -4176,7 +4993,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: errors208 */
     fn a_decode_failure_of_the_whole_body_carries_no_path_and_keeps_its_text() {
         use crate::models::{DefaultsMeasure, Pet, PetFood, Tag};
 
@@ -4212,24 +5028,14 @@ mod tests {
         /* A failure that was not reported leaves nothing behind for the next one. */
         assert!(deserialize::<DefaultsMeasure>(b"1").is_ok());
         assert_fails_at::<Vec<Tag>>(r#"[{"id":"x"}]"#, "[0].id");
-        let bare = decode_failure::<Tag>("5");
-        let nested = decode_failure::<Vec<Tag>>("[5]");
-        let kind = |text: &str| {
-            text.split(" at line ")
-                .next()
-                .unwrap_or_default()
-                .to_string()
-        };
         assert_eq!(
-            kind(&bare),
-            kind(&nested),
+            format!("{} (at [0])", decode_failure::<Tag>("5")),
+            decode_failure::<Vec<Tag>>("[5]"),
             "the text of a failure is the same inside a list"
         );
-        assert!(nested.ends_with(" (at [0])"), "got: {nested}");
     }
 
     #[test]
-    /* bhv: merged090 */
     fn a_map_of_int32_values_decodes_each_value_as_an_integer() {
         let map = deserialize::<std::collections::HashMap<String, i32>>(br#"{"a":1,"b":-2}"#)
             .expect("integers decode")
@@ -4239,19 +5045,16 @@ mod tests {
     }
 
     #[test]
-    /* bhv: merged137 */
     fn an_integer_map_refuses_a_value_that_is_quoted_text() {
         assert!(deserialize::<std::collections::HashMap<String, i32>>(br#"{"a":"1"}"#).is_err());
     }
 
     #[test]
-    /* bhv: merged083 */
     fn a_json_number_given_to_a_uuid_field_is_refused_on_decode() {
         assert!(deserialize::<uuid::Uuid>(b"1").is_err());
     }
 
     #[test]
-    /* bhv: merged206 */
     fn a_top_level_date_time_given_as_a_json_string_decodes_to_a_date_time() {
         let value =
             deserialize::<chrono::DateTime<chrono::FixedOffset>>(br#""2024-01-05T10:00:00Z""#)

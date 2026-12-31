@@ -128,16 +128,50 @@ defmodule PetstoreClient.DefaultApiClient do
                 to_string(:file.format_error(reason))
 
       {:ok, contents} ->
-        case :public_key.pem_decode(contents) do
-          [] ->
-            raise ArgumentError,
-                  "failed to parse CA certificate from #{inspect(path)}: " <>
-                    "no PEM blocks found"
-
-          _entries ->
+        case ca_certificate_fault(contents) do
+          nil ->
             :ok
+
+          reason ->
+            raise ArgumentError, "failed to parse CA certificate from #{inspect(path)}: #{reason}"
         end
     end
+  end
+
+  # Why the contents of a CA file are refused, or nil. The marker decides the reason before anything is
+  # parsed, and every CERTIFICATE block must hold an X.509 certificate: one that is skipped would turn up as
+  # a TLS failure at the first request.
+  @spec ca_certificate_fault(binary()) :: String.t() | nil
+  defp ca_certificate_fault(contents) do
+    blocks = length(:binary.matches(contents, "-----BEGIN CERTIFICATE-----"))
+
+    cond do
+      :binary.match(contents, "-----BEGIN ") == :nomatch -> "no PEM blocks found"
+      blocks == 0 -> "no X.509 certificate found in a PEM block"
+      true -> certificate_fault(contents, blocks)
+    end
+  end
+
+  # The decoder raises for bad base64 and for a block with no END line. The file can hold a private key too,
+  # so the reason never quotes what was read.
+  defp certificate_fault(contents, blocks) do
+    certificates =
+      for {:Certificate, der, _encryption} <- :public_key.pem_decode(contents), do: der
+
+    cond do
+      length(certificates) != blocks -> "a PEM block cannot be decoded"
+      Enum.all?(certificates, &x509_certificate?/1) -> nil
+      true -> "a CERTIFICATE block does not hold an X.509 certificate"
+    end
+  rescue
+    _ -> "a PEM block cannot be decoded"
+  end
+
+  defp x509_certificate?(der) do
+    _ = :public_key.pkix_decode_cert(der, :otp)
+    true
+  rescue
+    _ -> false
   end
 
   # Finch's proxy tuple has no slot for basic-auth credentials,
@@ -259,7 +293,7 @@ defmodule PetstoreClient.DefaultApiClient do
     ensure_not_past_deadline!(client, Keyword.get(request_opts, :deadline))
 
     response =
-      with_transport_errors(fn ->
+      with_transport_errors(Keyword.get(request_opts, :timeout) || opts.timeout, fn ->
         do_request_with_redirects(
           client,
           method,
@@ -368,7 +402,7 @@ defmodule PetstoreClient.DefaultApiClient do
     ensure_not_past_deadline!(client, Keyword.get(request_opts, :deadline))
 
     response =
-      with_transport_errors(fn ->
+      with_transport_errors(Keyword.get(request_opts, :timeout) || opts.timeout, fn ->
         do_request_with_redirects(
           client,
           method,
@@ -417,8 +451,10 @@ defmodule PetstoreClient.DefaultApiClient do
   # transport failure keeps its classification and any other failure is a
   # NetworkException. A malformed request (a bad URL, an unsupported method) is a
   # caller mistake and keeps its ArgumentError, and a cancellation is never
-  # wrapped.
-  defp with_transport_errors(fun) do
+  # wrapped. The connection and receive timers of the HTTP library are as long as
+  # the `timeout` of the call, so either can end it first; both say so in the same
+  # words.
+  defp with_transport_errors(timeout, fun) do
     fun.()
   rescue
     e in [
@@ -430,7 +466,17 @@ defmodule PetstoreClient.DefaultApiClient do
     ] ->
       reraise e, __STACKTRACE__
 
-    e in [Req.TransportError, Req.HTTPError, Finch.Error] ->
+    e in [Req.TransportError] ->
+      error = transport_error(e)
+
+      error =
+        if e.reason == :timeout and timeout,
+          do: %{error | message: timeout_text(timeout)},
+          else: error
+
+      reraise error, __STACKTRACE__
+
+    e in [Req.HTTPError, Finch.Error] ->
       reraise transport_error(e), __STACKTRACE__
 
     e in [ArgumentError] ->
@@ -442,6 +488,8 @@ defmodule PetstoreClient.DefaultApiClient do
               [message: Exception.message(e), status_code: 0, cause: e],
               __STACKTRACE__
   end
+
+  defp timeout_text(timeout), do: "Request timed out after #{timeout} ms"
 
   # Close lifecycle: use-after-close is a wrong call order, so it raises
   # RuntimeError rather than letting the call proceed against a logically
@@ -497,7 +545,7 @@ defmodule PetstoreClient.DefaultApiClient do
             Keyword.get(request_opts, :omit_default_headers, [])
           )
 
-    merged = merge_headers(default_headers, headers)
+    merged = %{} |> merge_headers(default_headers) |> merge_headers(headers)
     check_header_characters!(merged)
 
     merged =
@@ -724,25 +772,45 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
-  # Only gunzip when the body actually carries the gzip magic bytes (0x1F 0x8B).
-  # Window bits 31 is gzip framing for the bounded inflater.
-  defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, limit)
-       when is_integer(limit),
-       do: bounded_inflate(body, 31, label, status, limit)
+  # Only gunzip when the body actually carries the gzip magic bytes (0x1F 0x8B). A body of several members is
+  # decoded to the content of all of them, and the limit counts them together.
+  defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, limit) do
+    gzip = PetstoreClient.StreamBody.gzip_open()
 
-  defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, _limit) do
-    :zlib.gunzip(body)
-  rescue
-    e ->
-      # reraise, not raise: the SDK error replaces the :zlib failure (no library
-      # exception may escape) but keeps the stack the decompression died on.
-      reraise PetstoreClient.Errors.ApiException,
-              [
-                message: "Failed to decompress #{label} response body: #{Exception.message(e)}",
-                status_code: status,
-                cause: e
-              ],
-              __STACKTRACE__
+    try do
+      {gzip, {parts, _size}} =
+        PetstoreClient.StreamBody.gzip_feed(gzip, body, {[], 0}, fn output, {parts, size} ->
+          size = size + IO.iodata_length(output)
+
+          if is_integer(limit) and size > limit do
+            raise PetstoreClient.Errors.ResponseTooLargeException,
+              status_code: status,
+              limit: limit
+          end
+
+          {[parts, output], size}
+        end)
+
+      # A body that stops inside a member fails here.
+      :ok = :zlib.inflateEnd(gzip.zstream)
+      IO.iodata_to_binary(parts)
+    rescue
+      e in PetstoreClient.Errors.ResponseTooLargeException ->
+        reraise e, __STACKTRACE__
+
+      e ->
+        # reraise, not raise: the SDK error replaces the :zlib failure (no library
+        # exception may escape) but keeps the stack the decompression died on.
+        reraise PetstoreClient.Errors.ApiException,
+                [
+                  message: "Failed to decompress #{label} response body: #{Exception.message(e)}",
+                  status_code: status,
+                  cause: e
+                ],
+                __STACKTRACE__
+    after
+      :zlib.close(gzip.zstream)
+    end
   end
 
   # The body claims `Content-Encoding: gzip` but lacks the gzip magic
@@ -1014,8 +1082,9 @@ defmodule PetstoreClient.DefaultApiClient do
   Decode a response body to a binary string honouring the `charset` directive
   parsed from the `Content-Type` header. Defaults to UTF-8 when no charset is
   provided. A byte that is invalid in UTF-8 is replaced with U+FFFD, one per
-  bad byte. Falls back to the raw bytes (treated as UTF-8) when the charset is
-  unknown or conversion fails -- never raises.
+  bad byte. A body whose charset is unknown (or plain ASCII), or that does not
+  convert, is read as UTF-8 in the same way, so the result is always valid text
+  -- never raises.
 
   This is exposed for use by error-body decoding paths as well.
   """
@@ -1025,7 +1094,7 @@ defmodule PetstoreClient.DefaultApiClient do
 
     case charset do
       nil ->
-        body
+        String.replace_invalid(body)
 
       "utf-8" ->
         String.replace_invalid(body)
@@ -1033,38 +1102,28 @@ defmodule PetstoreClient.DefaultApiClient do
       "utf8" ->
         String.replace_invalid(body)
 
-      "us-ascii" ->
-        body
-
-      "ascii" ->
-        body
-
       other ->
         {encoding, payload} = charset_encoding(other, body)
 
         case encoding do
-          nil ->
-            body
-
-          :windows_1252 ->
-            decode_windows_1252(payload)
-
-          atom ->
-            try do
-              case :unicode.characters_to_binary(payload, atom, :utf8) do
-                result when is_binary(result) -> result
-                _ -> body
-              end
-            rescue
-              _ -> body
-            catch
-              _, _ -> body
-            end
+          nil -> String.replace_invalid(body)
+          :windows_1252 -> decode_windows_1252(payload)
+          atom -> decode_unicode(payload, atom) || String.replace_invalid(body)
         end
     end
   end
 
   def decode_text_body(body, _content_type), do: body
+
+  # The UTF-8 text of a UTF-16 or UTF-32 body, or nil when the bytes are not in that encoding.
+  defp decode_unicode(payload, encoding) do
+    case :unicode.characters_to_binary(payload, encoding, :utf8) do
+      text when is_binary(text) -> text
+      _ -> nil
+    end
+  rescue
+    _ -> nil
+  end
 
   defp parse_charset(content_type) when is_binary(content_type) do
     content_type
@@ -1270,12 +1329,8 @@ defmodule PetstoreClient.DefaultApiClient do
       if opts.proxy do
         proxy_uri = URI.parse(opts.proxy)
 
-        {scheme, default_port} =
-          if proxy_uri.scheme == "https", do: {:https, 443}, else: {:http, 80}
-
-        proxy =
-          {scheme, String.to_charlist(proxy_uri.host), proxy_uri.port || default_port,
-           [hostname: proxy_uri.host]}
+        {scheme, port} = proxy_endpoint(proxy_uri)
+        proxy = {scheme, String.to_charlist(proxy_uri.host), port, [hostname: proxy_uri.host]}
 
         # Credentials in the proxy URL travel as Proxy-Authorization to the
         # proxy only: on the CONNECT request for an https:// target, and on
@@ -1329,6 +1384,20 @@ defmodule PetstoreClient.DefaultApiClient do
       end
 
     req_opts
+  end
+
+  # The scheme and the port the proxy is dialled on: a proxy URL without a port means the default of its scheme.
+  defp proxy_endpoint(%URI{scheme: "https", port: port}), do: {:https, port || 443}
+  defp proxy_endpoint(%URI{port: port}), do: {:http, port || 80}
+
+  @doc false
+  # The address of the proxy the transport dials, as `host:port` with the port always written.
+  @spec proxy_address(String.t()) :: String.t()
+  def proxy_address(proxy_url) do
+    uri = URI.parse(proxy_url)
+    {_scheme, port} = proxy_endpoint(uri)
+    host = if String.contains?(uri.host, ":"), do: "[#{uri.host}]", else: uri.host
+    "#{host}:#{port}"
   end
 
   # Credential-bearing headers that must be stripped
@@ -1479,8 +1548,7 @@ defmodule PetstoreClient.DefaultApiClient do
 
       :timeout ->
         raise PetstoreClient.Errors.NetworkTimeoutException,
-          message:
-            "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
+          message: timeout_text(call_timeout || client.transport_options.timeout),
           status_code: 0
     end
   end
@@ -1489,7 +1557,7 @@ defmodule PetstoreClient.DefaultApiClient do
   # cancellation token the request runs in a task that the call watches, so a
   # cancel shuts it down (closing its connection) at once.
   # A deadline spent before the first hop (while the credential was obtained,
-  # say) is a timeout: the request never reaches the transport (misc030).
+  # say) is a timeout: the request never reaches the transport.
   defp ensure_not_past_deadline!(_client, nil), do: :ok
 
   defp ensure_not_past_deadline!(client, deadline) do
@@ -1527,8 +1595,7 @@ defmodule PetstoreClient.DefaultApiClient do
 
       :timeout ->
         raise PetstoreClient.Errors.NetworkTimeoutException,
-          message:
-            "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
+          message: timeout_text(call_timeout || client.transport_options.timeout),
           status_code: 0
     end
   end
@@ -1551,7 +1618,7 @@ defmodule PetstoreClient.DefaultApiClient do
         # shutting it down if it overruns the configured timeout.
         task = Task.async(req_fun)
 
-        case Task.yield(task, total) || Task.shutdown(task) do
+        case await_buffered(task, total, PetstoreClient.Clock.for_client(client)) do
           {:ok, {:ok, result}} ->
             result
 
@@ -1560,10 +1627,21 @@ defmodule PetstoreClient.DefaultApiClient do
 
           nil ->
             raise PetstoreClient.Errors.NetworkTimeoutException,
-              message:
-                "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
+              message: timeout_text(call_timeout || client.transport_options.timeout),
               status_code: 0
         end
+    end
+  end
+
+  # The system clock waits with Task.yield, as before. An injected clock is read for the budget, so
+  # the wait polls it: a fake clock moved forward by the caller ends the call.
+  defp await_buffered(task, total, PetstoreClient.Clock.System),
+    do: Task.yield(task, total) || Task.shutdown(task)
+
+  defp await_buffered(task, total, clock) do
+    case PetstoreClient.CancellationToken.await(task, [], total, clock) do
+      :timeout -> nil
+      reply -> reply
     end
   end
 
@@ -1796,7 +1874,8 @@ defmodule PetstoreClient.DefaultApiClient do
         _ -> base |> URI.merge(location) |> URI.to_string()
       end
 
-    if sendable_url?(resolved), do: resolved, else: nil
+    # An empty Location would merge to the request's own URL and loop; it is not a redirect.
+    if String.trim(location) != "" and sendable_url?(resolved), do: resolved, else: nil
   rescue
     _ -> nil
   end
@@ -2258,10 +2337,9 @@ defmodule PetstoreClient.DefaultApiClient do
   """
   @spec build_content_disposition(String.t(), String.t()) :: String.t()
   def build_content_disposition(name, filename) when is_binary(filename) do
-    directive = filename_directive(filename)
-
-    # The field name is checked for CR, LF and NUL too, and its quotes and backslashes are escaped.
-    "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\"" <> directive
+    # The field name is checked first (a raw part takes its name as its filename), then the filename.
+    field = "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\""
+    field <> filename_directive(filename)
   end
 
   defp filename_directive(filename) do
@@ -2356,7 +2434,11 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
-  defp text_content_type?(content_type) do
+  # The one rule for a text body, shared with BaseApi: a media type with no parameters, trimmed and
+  # lower-cased, that is text/*, a JSON or XML type, or a +json or +xml suffix.
+  @doc false
+  @spec text_content_type?(String.t()) :: boolean()
+  def text_content_type?(content_type) do
     media_type =
       content_type
       |> String.split(";")
@@ -2408,9 +2490,12 @@ defmodule PetstoreClient.DefaultApiClient do
 
   # Later layer wins and keeps its own spelling: a header the caller passes
   # replaces a default of the same name whatever the casing, so one header is
-  # never sent twice or chosen at random.
+  # never sent twice or chosen at random. Of two spellings in one layer the one
+  # that sorts last wins; a map has no order of its own above 32 keys.
   defp merge_headers(base, overrides) do
-    Enum.reduce(overrides, base, fn {name, value}, acc ->
+    overrides
+    |> Enum.sort_by(fn {name, _value} -> to_string(name) end)
+    |> Enum.reduce(base, fn {name, value}, acc ->
       wanted = String.downcase(to_string(name), :ascii)
 
       acc

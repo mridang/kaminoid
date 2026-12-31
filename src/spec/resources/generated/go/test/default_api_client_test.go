@@ -42,7 +42,6 @@ import (
 
 // D76/F1133: the timeout is one budget for the whole redirect chain. Each of
 // the three hops takes about 500 ms, so 1200 ms runs out and 5000 ms does not.
-// bhv: redirects009
 func TestDefaultApiClient_TheTimeoutIsOneBudgetForEveryRedirectHop(t *testing.T) {
 	t.Parallel()
 	send := func(timeoutMs int) (*ApiHttpResponse, error) {
@@ -67,7 +66,6 @@ func TestDefaultApiClient_TheTimeoutIsOneBudgetForEveryRedirectHop(t *testing.T)
 }
 
 // A request with no redirect is still sent and answered when maxRedirects is set.
-// bhv: merged254
 func TestDefaultApiClient_APlainRequestIsStillSentWhenMaxRedirectsIsSet(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +86,6 @@ func TestDefaultApiClient_APlainRequestIsStillSentWhenMaxRedirectsIsSet(t *testi
 }
 
 // Response header names are looked up in lower case whatever case the server wrote them in.
-// bhv: merged257
 func TestDefaultApiClient_ResponseHeaderNamesAreLowerCasedWhateverCaseTheServerSent(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +103,6 @@ func TestDefaultApiClient_ResponseHeaderNamesAreLowerCasedWhateverCaseTheServerS
 }
 
 // The transport keeps no cookies and no cache between requests.
-// bhv: merged338
 func TestDefaultApiClient_TheTransportKeepsNoCookiesAndNoCacheBetweenRequests(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -135,7 +131,6 @@ func TestDefaultApiClient_TheTransportKeepsNoCookiesAndNoCacheBetweenRequests(t 
 }
 
 // Without per-call options a call sends no overrides, so the transport timeout applies.
-// bhv: merged343
 func TestDefaultApiClient_WithoutPerCallOptionsTheTransportDefaultsApply(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -156,7 +151,6 @@ func TestDefaultApiClient_WithoutPerCallOptionsTheTransportDefaultsApply(t *test
 	}
 }
 
-// bhv: transport097
 func TestDefaultApiClient_EachSetCookieResponseLineStaysItsOwnValueInOrderAndGetReturnsTheFirst(t *testing.T) {
 	t.Parallel()
 	const first = "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/"
@@ -173,7 +167,6 @@ func TestDefaultApiClient_EachSetCookieResponseLineStaysItsOwnValueInOrderAndGet
 	}
 }
 
-// bhv: transport018
 func TestDefaultApiClient_AnHTTPSRequestWithCertificateVerificationOffIsMade(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().VerifySsl(false).Build()
@@ -194,7 +187,6 @@ func TestDefaultApiClient_AnHTTPSRequestWithCertificateVerificationOffIsMade(t *
 }
 
 // When the pinned CA file holds only a root, the client accepts a server that also sends the intermediate linking its leaf to that root.
-// bhv: misc033
 func TestDefaultApiClient_APinnedCAFileHoldingOnlyARootAcceptsAServerThatAlsoSendsTheIntermediate(t *testing.T) {
 	t.Parallel()
 	pemBytes, err := os.ReadFile(caCertPath)
@@ -338,7 +330,6 @@ func TestDefaultApiClient_ServerCertificatesAreVerifiedAndRequestsGoThroughTheCo
 	}
 }
 
-// bhv: transport017
 func TestDefaultApiClient_MakesHTTPSRequestWithCustomCACert(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -361,7 +352,6 @@ func TestDefaultApiClient_MakesHTTPSRequestWithCustomCACert(t *testing.T) {
 	}
 }
 
-// bhv: transport015
 func TestDefaultApiClient_MakesHTTPRequestThroughProxy(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -383,7 +373,6 @@ func TestDefaultApiClient_MakesHTTPRequestThroughProxy(t *testing.T) {
 	}
 }
 
-// bhv: transport016
 func TestDefaultApiClient_AnHTTPSRequestThroughAProxyWithCertificateVerificationOffIsMade(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -406,7 +395,6 @@ func TestDefaultApiClient_AnHTTPSRequestThroughAProxyWithCertificateVerification
 	}
 }
 
-// bhv: transport024
 func TestDefaultApiClient_ACallToASlowEndpointTimesOut(t *testing.T) {
 	t.Parallel()
 	timeout := 1000
@@ -424,7 +412,6 @@ func TestDefaultApiClient_ACallToASlowEndpointTimesOut(t *testing.T) {
 	}
 }
 
-// bhv: transport012
 func TestDefaultApiClient_TheConfiguredUserAgentHeaderIsSent(t *testing.T) {
 	t.Parallel()
 	customAgent := "MyApp/1.0"
@@ -452,7 +439,6 @@ func TestDefaultApiClient_TheConfiguredUserAgentHeaderIsSent(t *testing.T) {
 	}
 }
 
-// bhv: transport003
 func TestDefaultApiClient_ACallerHeaderInAnyLetterCaseSuppressesTheInjectedUserAgentAndXRequestID(t *testing.T) {
 	t.Parallel()
 	sdkAgent := "sdk-default-agent"
@@ -486,7 +472,6 @@ func TestDefaultApiClient_ACallerHeaderInAnyLetterCaseSuppressesTheInjectedUserA
 	}
 }
 
-// bhv: transport013
 func TestDefaultApiClient_InjectsRequestIdHeader(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -518,7 +503,6 @@ func TestDefaultApiClient_InjectsRequestIdHeader(t *testing.T) {
 	}
 }
 
-// bhv: transport007
 func TestDefaultApiClient_GeneratesUniqueRequestIds(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -554,7 +538,6 @@ func TestDefaultApiClient_GeneratesUniqueRequestIds(t *testing.T) {
 }
 
 // A request that opts out of transport default headers sends none of them, and the next normal request sends them again.
-// bhv: redirects056
 func TestDefaultApiClient_ARequestOptingOutOfDefaultHeadersSendsNoneAndTheNextRequestSendsThemAgain(t *testing.T) {
 	t.Parallel()
 	var seen []string
@@ -586,7 +569,6 @@ func (dialTimeoutRoundTripper) RoundTrip(*http.Request) (*http.Response, error) 
 }
 
 // A connect deadline raises the network timeout error.
-// bhv: transport031
 func TestDefaultApiClient_AConnectDeadlineRaisesANetworkTimeoutError(t *testing.T) {
 	t.Parallel()
 	transport, err := NewTransportOptionsBuilder().RoundTripper(dialTimeoutRoundTripper{}).MaxRetries(0).Build()
@@ -600,7 +582,52 @@ func TestDefaultApiClient_AConnectDeadlineRaisesANetworkTimeoutError(t *testing.
 	}
 }
 
-// bhv: transport010
+// A TLS handshake that never completes fails at the call timeout and not earlier.
+func TestDefaultApiClient_AStalledTLSHandshakeFailsAtTheCallTimeoutAndNotEarlier(t *testing.T) {
+	t.Parallel()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	accepted := make(chan struct{}, 1)
+	go func() {
+		conn, acceptErr := listener.Accept()
+		if acceptErr != nil {
+			return
+		}
+		accepted <- struct{}{}
+		defer func() { _ = conn.Close() }()
+		buf := make([]byte, 4096)
+		for {
+			if _, readErr := conn.Read(buf); readErr != nil {
+				return
+			}
+		}
+	}()
+	timeout := 12000
+	transport, err := NewTransportOptionsBuilder().Timeout(&timeout).MaxRetries(0).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	_, err = NewDefaultApiClient(transport).SendRequest("GET", "https://"+listener.Addr().String()+"/items", map[string]string{}, nil)
+	elapsed := time.Since(start)
+	var timedOut *pkgerrors.NetworkTimeoutException
+	if !errors.As(err, &timedOut) {
+		t.Fatalf("expected *NetworkTimeoutException, got %T: %v", err, err)
+	}
+	if timedOut.StatusCode() != 0 || timedOut.Msg() != "Request timed out after 12000 ms" {
+		t.Errorf("unexpected failure %d %q", timedOut.StatusCode(), timedOut.Msg())
+	}
+	if elapsed < 12*time.Second || elapsed > 20*time.Second {
+		t.Errorf("expected the call to fail at about 12 s, failed after %v", elapsed)
+	}
+	if got := len(accepted); got != 1 {
+		t.Errorf("expected the server to see one connection, saw %d", got)
+	}
+}
+
 func TestDefaultApiClient_IncludesTransportDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -622,7 +649,6 @@ func TestDefaultApiClient_IncludesTransportDefaultHeaders(t *testing.T) {
 	}
 }
 
-// bhv: options004
 func TestDefaultApiClient_CallerHeadersOverrideTransportDefaults(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -676,7 +702,6 @@ func TestDefaultApiClient_APerCallHeaderReplacesADefaultHeaderOfTheSameNameInAny
 
 // A chain of redirects that stays inside maxRedirects completes with the last
 // response, here two hops within a budget of five.
-// bhv: redirects002
 func TestDefaultApiClient_ARedirectChainThatCompletesInsideTheTimeoutBudgetReturnsItsFinalResponse(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -714,7 +739,6 @@ func TestDefaultApiClient_ARedirectChainThatCompletesInsideTheTimeoutBudgetRetur
 	}
 }
 
-// bhv: redirects008
 func TestDefaultApiClient_ARedirectResponseIsReturnedToTheCallerWhenFollowingRedirectsIsDisabled(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -735,7 +759,6 @@ func TestDefaultApiClient_ARedirectResponseIsReturnedToTheCallerWhenFollowingRed
 
 // Gap T3: 303 forces follow-up to GET and drops body per RFC 7231 §6.4.4.
 // Go's net/http already enforces this; the test pins the behaviour.
-// bhv: redirects005
 func TestDefaultApiClient_A303RedirectSwitchesTheMethodToGETAndDropsTheBody(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -773,7 +796,6 @@ func TestDefaultApiClient_A303RedirectSwitchesTheMethodToGETAndDropsTheBody(t *t
 // T-new-3: multipart bodies must be replayed across 307 redirects per
 // RFC 7231 §6.4.7 / RFC 7538. Regression test: ensure the follow-up
 // request after a 307 still carries the multipart form parts.
-// bhv: retries012
 func TestDefaultApiClient_AMultipartBodyIsReplayedOnA307Redirect(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -819,7 +841,6 @@ func TestDefaultApiClient_AMultipartBodyIsReplayedOnA307Redirect(t *testing.T) {
 	}
 }
 
-// bhv: redirects006
 func TestDefaultApiClient_RespectsMaxRedirectsLimit(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -838,7 +859,6 @@ func TestDefaultApiClient_RespectsMaxRedirectsLimit(t *testing.T) {
 	}
 }
 
-// bhv: serializationwire027
 func TestDefaultApiClient_SendsMultipartFormData(t *testing.T) {
 	t.Parallel()
 	body := map[string]any{"description": "A test file", "file": BodyFromBytes([]byte("file content"))}
@@ -872,7 +892,6 @@ func TestDefaultApiClient_SendsMultipartFormData(t *testing.T) {
  * number, boolean, JSON, binary), not just the binary path. Confirm that
  * sending a multipart form whose String-valued field name contains CR/LF
  * fails end-to-end at SendRequest, not just at the helper. */
-// bhv: serializationwire026
 func TestDefaultApiClient_MultipartFieldNameWithCrlfRejectedOnStringValue(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(nil)
@@ -912,19 +931,16 @@ func assertDecompresses(t *testing.T, encoding string) {
 	}
 }
 
-// bhv: transport005
 func TestDefaultApiClient_DecompressesGzipResponse(t *testing.T) {
 	t.Parallel()
 	assertDecompresses(t, "gzip")
 }
 
-// bhv: transport004
 func TestDefaultApiClient_ABrResponseIsDecodedWithTheSDKCodecWhereAvailableOrARegisteredBrDecoder(t *testing.T) {
 	t.Parallel()
 	assertDecompresses(t, "br")
 }
 
-// bhv: transport006
 func TestDefaultApiClient_AZstdResponseFromTheFixtureServerIsDecompressed(t *testing.T) {
 	t.Parallel()
 	assertDecompresses(t, "zstd")
@@ -932,7 +948,6 @@ func TestDefaultApiClient_AZstdResponseFromTheFixtureServerIsDecompressed(t *tes
 
 // Without credentials the authenticating proxy answers 407, and the client returns
 // that answer as a response rather than as a transport error.
-// bhv: transport059
 func TestDefaultApiClient_AuthenticatingProxyRefusesARequestWithoutCredentials(t *testing.T) {
 	t.Parallel()
 	transport, buildErr := NewTransportOptionsBuilder().
@@ -955,7 +970,6 @@ func TestDefaultApiClient_AuthenticatingProxyRefusesARequestWithoutCredentials(t
 // Content-Length: 0. Some servers / WAFs reject body-bearing verbs with
 // no Content-Length (411 Length Required). The client attaches an empty
 // bytes.Reader on body-bearing verbs so net/http emits the header.
-// bhv: transport019
 func TestDefaultApiClient_PostWithNullBodySendsContentLengthZero(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(nil)
@@ -991,7 +1005,6 @@ func TestDefaultApiClient_PostWithNullBodySendsContentLengthZero(t *testing.T) {
 // The downgrade is built directly with httptest (a TLS origin redirecting to
 // a plaintext target) because the chasm fixture serves a single scheme and
 // cannot express a cross-scheme HTTPS→HTTP redirect.
-// bhv: retries011
 func TestDefaultApiClient_A308FromHttpsToHttpWithABodyRaisesAnErrorSinceTheBodyIsNeverReplayed(t *testing.T) {
 	t.Parallel()
 
@@ -1058,7 +1071,6 @@ func TestDefaultApiClient_A308FromHttpsToHttpWithABodyRaisesAnErrorSinceTheBodyI
 
 // A 302 from HTTPS to plain HTTP that would replay a request body is refused,
 // and nothing reaches the plaintext target.
-// bhv: redirects001
 func TestDefaultApiClient_A302FromHttpsToHttpWithABodyIsRefusedBecauseTheBodyIsNeverReplayedInPlainText(t *testing.T) {
 	t.Parallel()
 	var plainHits atomic.Int32
@@ -1097,7 +1109,6 @@ func TestDefaultApiClient_A302FromHttpsToHttpWithABodyIsRefusedBecauseTheBodyIsN
 
 // A 303 redirect from HTTPS to plain HTTP is followed, because it sends the next
 // request without a body. 301 and 302 with a body are refused instead.
-// bhv: redirects040
 func TestDefaultApiClient_A303FromHttpsToHttpIsFollowedWhileA301Or302ThatCarriesABodyIsRefused(t *testing.T) {
 	t.Parallel()
 	plainTarget := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1135,7 +1146,6 @@ func TestDefaultApiClient_A303FromHttpsToHttpIsFollowedWhileA301Or302ThatCarries
 // is none: a bodyless GET and a POST sent with a nil body (which carries an
 // empty body to get an explicit Content-Length: 0) both follow a 307/308
 // HTTPS→HTTP redirect, as the other SDKs do.
-// bhv: redirects039
 func TestDefaultApiClient_ABodylessRequestIsFollowedAcrossARedirectFromHttpsToHttpSinceNoBodyIsSent(t *testing.T) {
 	t.Parallel()
 
@@ -1178,7 +1188,6 @@ func TestDefaultApiClient_ABodylessRequestIsFollowedAcrossARedirectFromHttpsToHt
 // sends its own X-Call-Id, and the mock server echoes the request it received,
 // so every response must carry the id of the call that got it. The suite runs
 // under -race, so a data race on the shared client fails it too.
-// bhv: transport800
 func TestDefaultApiClient_OneClientSharedBy50ConcurrentCallsReturnsEachCallTheResponseToItsOwnRequest(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(nil)
@@ -1234,7 +1243,6 @@ func TestDefaultApiClient_OneClientSharedBy50ConcurrentCallsReturnsEachCallTheRe
 // leak another's refusal error. The chain is built with httptest because the
 // chasm fixture only serves fixed-depth (302/303/307) redirects and cannot
 // express a configurable multi-hop chain or a guaranteed limit overflow.
-// bhv: redirects003
 func TestDefaultApiClient_ConcurrentRequestsDoNotShareTheirRedirectBudget(t *testing.T) {
 	t.Parallel()
 
@@ -1334,7 +1342,6 @@ func TestDefaultApiClient_ConcurrentRequestsDoNotShareTheirRedirectBudget(t *tes
 // the limit must compare len(via) against maxRedirects with a strict greater
 // than, otherwise only maxRedirects-1 redirects are followed (MaxRedirects(1)
 // would follow none).
-// bhv: redirects046
 func TestDefaultApiClient_ARedirectChainPastTheConfiguredLimitRaisesATooManyRedirectsErrorWithThe3xxStatus(t *testing.T) {
 	t.Parallel()
 
@@ -1391,7 +1398,6 @@ func TestDefaultApiClient_ARedirectChainPastTheConfiguredLimitRaisesATooManyRedi
 	}
 }
 
-// bhv: transport060
 func TestDefaultApiClient_CancellingAnInFlightCallAbortsTheRequestWithoutReportingATimeout(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(nil)
@@ -1437,7 +1443,6 @@ func TestDefaultApiClient_CancellingTheClientTokenAbortsARequestInFlightWithTheC
 // F1078: Close is graceful. A request already in flight finishes with its
 // response, a request sent afterwards fails with ErrClientClosed, and closing
 // twice is harmless.
-// bhv: lifecycle021
 func TestDefaultApiClient_ClosingTheClientLetsARunningRequestFinish(t *testing.T) {
 	t.Parallel()
 	started := make(chan struct{})
@@ -1482,7 +1487,6 @@ func TestDefaultApiClient_ClosingTheClientLetsARunningRequestFinish(t *testing.T
 
 // Close releases only a transport the SDK created: one the caller supplied is
 // still usable through the caller's own handle afterwards.
-// bhv: lifecycle020
 func TestDefaultApiClient_CloseNeverClosesACallerSuppliedHttpClient(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
@@ -1522,7 +1526,6 @@ type closeTrackingTransport struct {
 
 func (c *closeTrackingTransport) CloseIdleConnections() { c.closed = true }
 
-// bhv: transport040
 func TestDefaultApiClient_InjectedHttpClientReceivesTheRequestWithSdkDefaultsApplied(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
@@ -1564,7 +1567,6 @@ func (d *recordingDoer) Do(req *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-// bhv: lifecycle007
 func TestDefaultApiClient_CloseOnAClientWithASuppliedTransportLeavesThatTransportUsable(t *testing.T) {
 	t.Parallel()
 	doer := &recordingDoer{}
@@ -1589,7 +1591,6 @@ func TestDefaultApiClient_CloseOnAClientWithASuppliedTransportLeavesThatTranspor
 	}
 }
 
-// bhv: transport081
 func TestDefaultApiClient_ACallerSuppliedHTTPClientIsTheOneEveryRequestIsSentThroughUnchanged(t *testing.T) {
 	t.Parallel()
 	doer := &recordingDoer{}
@@ -1617,7 +1618,6 @@ func TestDefaultApiClient_ACallerSuppliedHTTPClientIsTheOneEveryRequestIsSentThr
 	}
 }
 
-// bhv: lifecycle024
 func TestDefaultApiClient_ASuppliedHTTPClientConflictsWithSdkProxyAndTlsSettings(t *testing.T) {
 	t.Parallel()
 	cases := map[string]*TransportOptionsBuilder{
@@ -1645,7 +1645,6 @@ func gzipPayloadForTest(payload string) []byte {
 }
 
 // The X-Request-ID the SDK injects is a UUID in its canonical lower-case form.
-// bhv: transport014
 func TestDefaultApiClient_InjectsXRequestIDHeaderWithUUIDFormat(t *testing.T) {
 	t.Parallel()
 	seen := make(chan string, 1)
@@ -1670,7 +1669,6 @@ func TestDefaultApiClient_InjectsXRequestIDHeaderWithUUIDFormat(t *testing.T) {
 
 // A lower-case accept-encoding from the caller replaces the SDK's own, so the
 // request carries exactly one Accept-Encoding header, the caller's.
-// bhv: transport026
 func TestDefaultApiClient_ACallersLowerCaseAcceptEncodingSuppressesTheSDKsOwn(t *testing.T) {
 	t.Parallel()
 	seen := make(chan http.Header, 1)
@@ -1691,7 +1689,6 @@ func TestDefaultApiClient_ACallersLowerCaseAcceptEncodingSuppressesTheSDKsOwn(t 
 }
 
 // Without a configured proxy, no Proxy-Authorization header is sent.
-// bhv: transport046
 func TestDefaultApiClient_LeavesProxyAuthHeaderNullWhenNoProxyConfigured(t *testing.T) {
 	t.Parallel()
 	seen := make(chan http.Header, 1)
@@ -1710,7 +1707,6 @@ func TestDefaultApiClient_LeavesProxyAuthHeaderNullWhenNoProxyConfigured(t *test
 
 // An empty User-Agent option sends no SDK user agent: the server receives none,
 // not the branded default and not the Go default.
-// bhv: transport052
 func TestDefaultApiClient_SendsAnEmptyUserAgentHeaderWhenTheOptionIsTheEmptyString(t *testing.T) {
 	t.Parallel()
 	seen := make(chan http.Header, 1)
@@ -1733,7 +1729,6 @@ func TestDefaultApiClient_SendsAnEmptyUserAgentHeaderWhenTheOptionIsTheEmptyStri
 }
 
 // A valid gzip-encoded response body is inflated by the SDK.
-// bhv: transport034
 func TestDefaultApiClient_DecompressesAValidGzipEncodedResponseBody(t *testing.T) {
 	t.Parallel()
 	const payload = `{"ok":true}`
@@ -1755,19 +1750,39 @@ func TestDefaultApiClient_DecompressesAValidGzipEncodedResponseBody(t *testing.T
 
 // A decoded body no longer describes the wire encoding, so Content-Encoding and
 // Content-Length are dropped from the response headers.
-// bhv: transport027
 func TestDefaultApiClient_ADecodedBodyDropsTheContentEncodingAndContentLengthHeaders(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Content-Encoding", "gzip")
+		payload := gzipPayloadForTest(`{"ok":true}`)
+		w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
 		w.WriteHeader(200)
-		_, _ = w.Write(gzipPayloadForTest(`{"ok":true}`))
+		_, _ = w.Write(payload)
 	}))
+
+	streamed, err := NewDefaultApiClient(nil).SendStreaming("GET", server.URL+"/test", map[string]string{}, nil, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	body, err := io.ReadAll(streamed.Body)
+	_ = streamed.Body.Close()
+	if err != nil || string(body) != `{"ok":true}` {
+		t.Errorf("expected the decoded stream, got %q (%v)", body, err)
+	}
+	if streamed.Headers.Values("content-encoding") != nil || streamed.Headers.Values("content-length") != nil {
+		t.Error("expected the decoded stream to drop Content-Encoding and Content-Length")
+	}
+	if got := streamed.Headers.Get("content-type"); got != "application/json" {
+		t.Errorf("expected the stream to keep its Content-Type, got %q", got)
+	}
 
 	resp, err := NewDefaultApiClient(nil).SendRequest("GET", server.URL+"/test", map[string]string{}, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.Body != `{"ok":true}` || resp.Headers.Get("content-type") != "application/json" {
+		t.Errorf("unexpected response %q of type %q", resp.Body, resp.Headers.Get("content-type"))
 	}
 	if got := resp.Headers.Get("content-encoding"); resp.Headers.Values("content-encoding") != nil {
 		t.Errorf("expected the decoded response to drop Content-Encoding, got %q", got)
@@ -1780,7 +1795,6 @@ func TestDefaultApiClient_ADecodedBodyDropsTheContentEncodingAndContentLengthHea
 // A per-call timeout replaces the transport timeout for that call only: a
 // transport budget too short for the server fails, and the same server answers
 // under a per-call budget that is long enough.
-// bhv: transport028
 func TestDefaultApiClient_APerCallTimeoutReplacesTheTransportTimeout(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1807,7 +1821,6 @@ func TestDefaultApiClient_APerCallTimeoutReplacesTheTransportTimeout(t *testing.
 	}
 }
 
-// bhv: lifecycle008
 func TestDefaultApiClient_ClosedClientRejectsFurtherRequests(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(nil)
@@ -1822,7 +1835,6 @@ func TestDefaultApiClient_ClosedClientRejectsFurtherRequests(t *testing.T) {
 
 // TestDefaultApiClient_ARequestAfterCloseFailsWithTheClosedClientErrorAndNeverReachesTheTransport pins that a request issued after Close fails with the one
 // closed-client error and that the caller's transport never sees the request.
-// bhv: lifecycle035
 func TestDefaultApiClient_ARequestAfterCloseFailsWithTheClosedClientErrorAndNeverReachesTheTransport(t *testing.T) {
 	t.Parallel()
 	doer := &recordingDoer{}
@@ -1859,7 +1871,6 @@ func (d *closeCountingDoer) Close() error {
 	return nil
 }
 
-// bhv: lifecycle009
 func TestDefaultApiClient_ClosingAClientNeverClosesATransportTheCallerSupplied(t *testing.T) {
 	t.Parallel()
 	doer := &closeCountingDoer{}
@@ -1911,7 +1922,6 @@ func TestDefaultApiClient_ClosingTheClientClosesTheKeptAliveConnectionItHolds(t 
 	}
 }
 
-// bhv: lifecycle019
 func TestDefaultApiClient_CloseLetsAnInFlightRequestFinishAndRefusesANewOne(t *testing.T) {
 	t.Parallel()
 	started := make(chan struct{})
@@ -1954,7 +1964,6 @@ func TestDefaultApiClient_CloseLetsAnInFlightRequestFinishAndRefusesANewOne(t *t
 
 // Closing while requests are in flight releases the transport only after the last
 // of them finishes, and releases it once.
-// bhv: lifecycle037
 func TestDefaultApiClient_ClosingDuringInFlightRequestsReleasesResourcesOnlyAfterTheLastOneFinishes(t *testing.T) {
 	t.Parallel()
 	var closedConnections atomic.Int32
@@ -2040,7 +2049,6 @@ func TestDefaultApiClient_ClosingAClientReleasesTheTransportItCreatedAtOnce(t *t
 }
 
 // A 308 keeps the method and body too, so the same HTTPS→HTTP hop is refused.
-// bhv: retries020
 func TestDefaultApiClient_RefusesToReplayPOSTBodyWhenRedirectedFromHTTPSToHTTP(t *testing.T) {
 	t.Parallel()
 	var plainHits atomic.Int32
@@ -2071,7 +2079,6 @@ func TestDefaultApiClient_RefusesToReplayPOSTBodyWhenRedirectedFromHTTPSToHTTP(t
 
 // Between two HTTPS origins there is no downgrade, so a 307 replays the body
 // to the target unchanged.
-// bhv: retries016
 func TestDefaultApiClient_ABodyIsReplayedAcrossAnHttpsToHttpsRedirectBecauseNoSecurityIsDowngraded(t *testing.T) {
 	t.Parallel()
 	const form = "client_secret=hunter2"
@@ -2105,7 +2112,6 @@ func TestDefaultApiClient_ABodyIsReplayedAcrossAnHttpsToHttpsRedirectBecauseNoSe
 	}
 }
 
-// bhv: transport067
 func TestDefaultApiClient_ASuccessfulResponseWithNoBodyIsReturnedAsASuccessWithAnEmptyBody(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2124,7 +2130,6 @@ func TestDefaultApiClient_ASuccessfulResponseWithNoBodyIsReturnedAsASuccessWithA
 	}
 }
 
-// bhv: transport071
 func TestDefaultApiClient_ASingleConfiguredTimeoutAppliesToEveryTimedPhaseOfARequestAndTheOverallDeadline(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
@@ -2149,7 +2154,6 @@ func TestDefaultApiClient_ASingleConfiguredTimeoutAppliesToEveryTimedPhaseOfAReq
 	}
 }
 
-// bhv: transport072
 func TestDefaultApiClient_ADeadlineThatExpiresDuringConnectionOrBodySendRaisesTheTimeoutErrorNotAConnectionError(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
@@ -2187,7 +2191,6 @@ func TestDefaultApiClient_ADeadlineThatExpiresDuringConnectionOrBodySendRaisesTh
 	}
 }
 
-// bhv: transport074
 func TestDefaultApiClient_AResponseCompressedWithAnUninstalledCodecRaisesAnErrorNotTheEncodedBody(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2229,7 +2232,6 @@ func TestDefaultApiClient_AZstdBodyWhoseFrameDeclaresItsSizeIsDecoded(t *testing
 	}
 }
 
-// bhv: transport075
 func TestDefaultApiClient_AZstdBodyWhoseFrameDoesNotDeclareItsSizeIsDecodedWhateverTheExpansionRatio(t *testing.T) {
 	t.Parallel()
 	payload := strings.Repeat("a", 4<<20)
@@ -2259,7 +2261,6 @@ func TestDefaultApiClient_AZstdBodyWhoseFrameDoesNotDeclareItsSizeIsDecodedWhate
 	}
 }
 
-// bhv: transport082
 func TestDefaultApiClient_AClientBuiltWithDefaultConfigurationOrOnlyATimeoutCompletesARequest(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2287,7 +2288,6 @@ func TestDefaultApiClient_AClientBuiltWithDefaultConfigurationOrOnlyATimeoutComp
 }
 
 // With no credential configured, a request is sent with no Authorization header and is not refused.
-// bhv: auth021
 func TestDefaultApiClient_ARequestWithNoCredentialIsSentWithNoAuthorizationHeaderAndIsNotRefused(t *testing.T) {
 	t.Parallel()
 	seen := make(chan string, 1)
@@ -2334,13 +2334,11 @@ func refusedHeader(t *testing.T, value, message string) {
 	}
 }
 
-// bhv: headers031
 func TestDefaultApiClient_ARequestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending(t *testing.T) {
 	t.Parallel()
 	refusedHeader(t, "secret\r\nvalue", "Invalid value for header 'X-Name'")
 }
 
-// bhv: headers811
 func TestDefaultApiClient_AHeaderValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"secret\u0000value", "secret\u0001value", "secret\u007fvalue"} {
@@ -2373,7 +2371,6 @@ func TestDefaultApiClient_AHeaderValueWithAControlCharacterOtherThanATabIsRefuse
 	}
 }
 
-// bhv: headers812
 func TestDefaultApiClient_AHeaderValueOutsideAsciiIsRefusedWithoutShowingIt(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"secret\u00e9", "secret\u20ac", "secret\u0080", "secret\U0001f600"} {
@@ -2382,7 +2379,6 @@ func TestDefaultApiClient_AHeaderValueOutsideAsciiIsRefusedWithoutShowingIt(t *t
 	refusedHeader(t, "secret\u00e9\u0001", "Invalid value for header 'X-Name'")
 }
 
-// bhv: retries043
 func TestDefaultApiClient_AnUnauthorizedResponseIsReturnedAfterOneRequestWhenNoAuthenticatorCanRefresh(t *testing.T) {
 	t.Parallel()
 	var hits int32
@@ -2397,7 +2393,6 @@ func TestDefaultApiClient_AnUnauthorizedResponseIsReturnedAfterOneRequestWhenNoA
 	}
 }
 
-// bhv: redirects038
 func TestDefaultApiClient_A307Or308RedirectKeepsTheMethodAndResendsTheOriginalBodyWithItsContentType(t *testing.T) {
 	t.Parallel()
 	seen := make(chan string, 1)
@@ -2456,7 +2451,6 @@ func TestDefaultApiClient_AMethodKeepingRedirectSendsATextBodyAgainWithItsConten
 	}
 }
 
-// bhv: redirects041
 func TestDefaultApiClient_A301302Or303ThatTurnsAPOSTIntoAGETSendsNoContentLengthOrContentType(t *testing.T) {
 	t.Parallel()
 	seen := make(chan string, 1)
@@ -2485,7 +2479,6 @@ func TestDefaultApiClient_A301302Or303ThatTurnsAPOSTIntoAGETSendsNoContentLength
 	}
 }
 
-// bhv: redirects042
 func TestDefaultApiClient_A307RedirectOfABodylessPOSTStaysAPOSTAndSendsContentLengthZero(t *testing.T) {
 	t.Parallel()
 	seen := make(chan string, 1)
@@ -2513,7 +2506,6 @@ func TestDefaultApiClient_A307RedirectOfABodylessPOSTStaysAPOSTAndSendsContentLe
 	}
 }
 
-// bhv: redirects043
 func TestDefaultApiClient_ARelativeLocationIsResolvedAgainstTheURLOfTheRequestThatReceivedTheRedirect(t *testing.T) {
 	t.Parallel()
 	seen := make(chan string, 1)
@@ -2541,7 +2533,6 @@ func TestDefaultApiClient_ARelativeLocationIsResolvedAgainstTheURLOfTheRequestTh
 	}
 }
 
-// bhv: redirects044
 func TestDefaultApiClient_OnACrossOriginRedirectTheSDKKeepsItsOwnProxyCredentialAndDropsAuthorizationHeaders(t *testing.T) {
 	t.Parallel()
 	seen := make(chan string, 1)
@@ -2570,7 +2561,6 @@ func TestDefaultApiClient_OnACrossOriginRedirectTheSDKKeepsItsOwnProxyCredential
 	}
 }
 
-// bhv: lifecycle036
 func TestDefaultApiClient_ClosingAClientASecondTimeRaisesNoErrorAndReleasesNothingFurther(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(nil)
@@ -2582,7 +2572,6 @@ func TestDefaultApiClient_ClosingAClientASecondTimeRaisesNoErrorAndReleasesNothi
 	}
 }
 
-// bhv: lifecycle038
 func TestDefaultApiClient_ACallerTransportWithNoCloseOperationIsValidAndClosingRepeatedlySucceeds(t *testing.T) {
 	t.Parallel()
 	transport, err := NewTransportOptionsBuilder().RoundTripper(http.DefaultTransport).Build()
@@ -2598,7 +2587,6 @@ func TestDefaultApiClient_ACallerTransportWithNoCloseOperationIsValidAndClosingR
 	}
 }
 
-// bhv: lifecycle040
 func TestDefaultApiClient_LeavingTheLanguagesScopedDisposalConstructClosesTheClientAndItsTransport(t *testing.T) {
 	t.Parallel()
 	var closer io.Closer = NewDefaultApiClient(nil)
@@ -2645,7 +2633,6 @@ func redirectSeenByTarget(t *testing.T, status int, method, body string) (string
 }
 
 // A 301 or 302 turns a POST follow-up into a GET with no body; other methods keep theirs.
-// bhv: redirects048
 func TestDefaultApiClient_A301Or302TurnsAPOSTFollowUpIntoAGETWithNoBodyAndOtherMethodsKeepTheirs(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int{301, 302} {
@@ -2663,7 +2650,6 @@ func TestDefaultApiClient_A301Or302TurnsAPOSTFollowUpIntoAGETWithNoBodyAndOtherM
 }
 
 // A 307 or 308 repeats the request with the same method and body, and redirects are followed by default.
-// bhv: redirects049
 func TestDefaultApiClient_A307Or308RepeatsTheRequestWithTheSameMethodAndBodyAndRedirectsAreFollowed(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int{307, 308} {
@@ -2677,7 +2663,6 @@ func TestDefaultApiClient_A307Or308RepeatsTheRequestWithTheSameMethodAndBodyAndR
 }
 
 // For redirect statuses 301, 302, 303, 307 and 308 the follow-up method and body match RFC 9110.
-// bhv: redirects050
 func TestDefaultApiClient_For301302303307And308RedirectsTheFollowUpMethodAndBodyMatchTheRfc(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int{301, 302, 303, 307, 308} {
@@ -2737,7 +2722,6 @@ func (rt *originRedirectRoundTripper) RoundTrip(req *http.Request) (*http.Respon
 
 // Authorization is kept on a same-origin redirect and removed when the scheme changes between
 // https and http on the same host, in either direction.
-// bhv: redirects053
 func TestDefaultApiClient_AuthorizationIsKeptOnSameOriginRedirectsAndRemovedWhenTheSchemeChanges(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -2776,7 +2760,6 @@ func TestDefaultApiClient_AuthorizationIsKeptOnSameOriginRedirectsAndRemovedWhen
 
 // A redirect refusal or a successful redirect in one request does not change the outcome of other
 // requests running at the same time.
-// bhv: redirects047
 func TestDefaultApiClient_ARedirectRefusalInOneRequestDoesNotChangeTheOutcomeOfConcurrentRequests(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
@@ -2825,7 +2808,6 @@ func TestDefaultApiClient_ARedirectRefusalInOneRequestDoesNotChangeTheOutcomeOfC
 }
 
 // A request body is resent unchanged when a 307 redirect keeps the same scheme.
-// bhv: retries046
 func TestDefaultApiClient_ARequestBodyIsResentUnchangedWhenA307RedirectKeepsTheSameScheme(t *testing.T) {
 	t.Parallel()
 	gotMethod, gotBody := redirectSeenByTarget(t, 307, "POST", "payload")
@@ -2835,7 +2817,6 @@ func TestDefaultApiClient_ARequestBodyIsResentUnchangedWhenA307RedirectKeepsTheS
 }
 
 // A redirect whose target uses a scheme other than http or https is refused with an error.
-// bhv: redirects055
 func TestDefaultApiClient_ARedirectToASchemeOtherThanHttpOrHttpsIsRefusedWithAnError(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
@@ -2858,7 +2839,6 @@ func TestDefaultApiClient_ARedirectToASchemeOtherThanHttpOrHttpsIsRefusedWithAnE
 }
 
 // A 307 that downgrades https to http is refused when the request carries a body, failing with status 307.
-// bhv: retries051
 func TestDefaultApiClient_ARequestWithABodyFailsWithStatus307WhenARedirectDowngradesHttpsToHttp(t *testing.T) {
 	t.Parallel()
 	rt := &originRedirectRoundTripper{location: "http://api.example.com/target", status: 307, seen: map[string]string{}}
@@ -2877,7 +2857,6 @@ func TestDefaultApiClient_ARequestWithABodyFailsWithStatus307WhenARedirectDowngr
 }
 
 // Response headers repeated on the wire are returned with every value present.
-// bhv: transport090
 func TestDefaultApiClient_ResponseHeadersRepeatedOnTheWireAreReturnedWithEveryValuePresent(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2909,7 +2888,6 @@ func (d *countingHttpDoer) Do(req *http.Request) (*http.Response, error) {
 }
 
 // A caller-supplied HTTP client receives the SDK's request.
-// bhv: transport092
 func TestDefaultApiClient_ACallerSuppliedHTTPClientOrConnectionPoolReceivesTheSDKsRequest(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2933,7 +2911,6 @@ func TestDefaultApiClient_ACallerSuppliedHTTPClientOrConnectionPoolReceivesTheSD
 }
 
 // A transport error reports the request target reduced to its path, without the scheme, host or query.
-// bhv: misc019
 func TestDefaultApiClient_ARequestTargetShownInAnErrorIsReducedToItsPathWithoutQueryOrFragment(t *testing.T) {
 	t.Parallel()
 	url := "http://api.invalid"
@@ -2951,7 +2928,6 @@ func TestDefaultApiClient_ARequestTargetShownInAnErrorIsReducedToItsPathWithoutQ
 }
 
 // A proxy credential is sent to the proxy exactly when the proxy URL includes user information.
-// bhv: misc031
 func TestDefaultApiClient_AProxyCredentialIsSentToTheProxyExactlyWhenTheProxyURLHasUserInformation(t *testing.T) {
 	t.Parallel()
 	var gotAuth string
@@ -2982,7 +2958,6 @@ func TestDefaultApiClient_AProxyCredentialIsSentToTheProxyExactlyWhenTheProxyURL
 }
 
 // Response header names are returned in lower case.
-// bhv: misc040
 func TestDefaultApiClient_ResponseHeaderNamesAreReturnedInLowerCase(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3003,7 +2978,6 @@ func TestDefaultApiClient_ResponseHeaderNamesAreReturnedInLowerCase(t *testing.T
 }
 
 // A request with an HTTP method outside the standard set is sent with its body intact.
-// bhv: misc041
 func TestDefaultApiClient_ARequestWithAnHTTPMethodOutsideTheStandardSetIsSentWithItsBodyIntact(t *testing.T) {
 	t.Parallel()
 	var gotMethod, gotBody string
@@ -3029,7 +3003,6 @@ func TestDefaultApiClient_ARequestWithAnHTTPMethodOutsideTheStandardSetIsSentWit
 }
 
 // The raw HTTP response returned to the caller exposes its status code, body and headers under public names.
-// bhv: misc032
 func TestDefaultApiClient_TheRawHTTPResponseExposesItsStatusCodeBodyAndHeadersUnderPublicNames(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3051,7 +3024,6 @@ func TestDefaultApiClient_TheRawHTTPResponseExposesItsStatusCodeBodyAndHeadersUn
 }
 
 // A caller's body part remains readable after the request it was sent with fails.
-// bhv: misc036
 func TestDefaultApiClient_ACallersBodyPartStaysReadableAfterTheRequestItWasSentWithFails(t *testing.T) {
 	t.Parallel()
 	url := "http://api.invalid"
@@ -3080,7 +3052,6 @@ func TestDefaultApiClient_ACallersBodyPartStaysReadableAfterTheRequestItWasSentW
 }
 
 // A response body that is not decoded keeps its Content-Length header.
-// bhv: misc037
 func TestDefaultApiClient_AResponseBodyThatIsNotDecodedKeepsItsContentLengthHeader(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3101,7 +3072,6 @@ func TestDefaultApiClient_AResponseBodyThatIsNotDecodedKeepsItsContentLengthHead
 }
 
 // A well-formed gzip stream whose decoded content is an empty string or zero is returned as that content.
-// bhv: misc039
 func TestDefaultApiClient_AWellFormedGzipOrDeflateStreamOfEmptyOrZeroContentIsReturnedAsThatContent(t *testing.T) {
 	t.Parallel()
 	for _, content := range []string{"", "0"} {
@@ -3128,7 +3098,6 @@ func TestDefaultApiClient_AWellFormedGzipOrDeflateStreamOfEmptyOrZeroContentIsRe
 }
 
 // A user agent that is explicitly cleared is omitted from the request entirely.
-// bhv: misc043
 func TestDefaultApiClient_AUserAgentThatIsExplicitlyClearedIsOmittedFromTheRequestEntirely(t *testing.T) {
 	t.Parallel()
 	var got []string
@@ -3155,7 +3124,6 @@ func TestDefaultApiClient_AUserAgentThatIsExplicitlyClearedIsOmittedFromTheReque
 }
 
 // Setting the proxy to an empty string removes a proxy set earlier, so the request goes direct.
-// bhv: misc056
 func TestDefaultApiClient_ClearingTheProxyWithNoValueRemovesAProxySetEarlierAndAnEmptyStringIsRefused(t *testing.T) {
 	t.Parallel()
 	hits := make(chan struct{}, 1)
@@ -3188,7 +3156,6 @@ func TestDefaultApiClient_ClearingTheProxyWithNoValueRemovesAProxySetEarlierAndA
 	}
 }
 
-// bhv: misc225
 func TestDefaultApiClient_A3xxResponseWithNoLocationHeaderIsReturnedToTheCallerAsTheFinalResponse(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3212,7 +3179,6 @@ func TestDefaultApiClient_A3xxResponseWithNoLocationHeaderIsReturnedToTheCallerA
 }
 
 // A 301 from HTTPS to plain HTTP that would replay a request body fails, and nothing reaches the plain target.
-// bhv: misc124
 func TestDefaultApiClient_ARequestBodyIsNotReplayedAcrossA301FromHTTPSToHTTPAndTheCallFails(t *testing.T) {
 	t.Parallel()
 	var plainHits atomic.Int32
@@ -3242,7 +3208,6 @@ func TestDefaultApiClient_ARequestBodyIsNotReplayedAcrossA301FromHTTPSToHTTPAndT
 }
 
 // An ISO-8859-1 error response body decodes to UTF-8 text in the error.
-// bhv: misc237
 func TestDefaultApiClient_AnISO88591ErrorResponseBodyDecodesToUTF8TextInTheError(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3267,7 +3232,6 @@ func TestDefaultApiClient_AnISO88591ErrorResponseBodyDecodesToUTF8TextInTheError
 }
 
 // A cancelled call context surfaces the cancellation to the caller.
-// bhv: misc262
 func TestDefaultApiClient_CancellingRequestsOnTheUnderlyingHTTPClientSurfacesTheCancellationUnwrapped(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3286,7 +3250,6 @@ func TestDefaultApiClient_CancellingRequestsOnTheUnderlyingHTTPClientSurfacesThe
 }
 
 // A per-call timeout longer than the client's timeout lets a slow response complete.
-// bhv: misc263
 func TestDefaultApiClient_APerCallTimeoutLongerThanTheClientTimeoutLetsASlowResponseComplete(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3309,7 +3272,6 @@ func TestDefaultApiClient_APerCallTimeoutLongerThanTheClientTimeoutLetsASlowResp
 }
 
 // Caller default headers replace the SDK's user agent and request id on the wire, whatever their case.
-// bhv: misc266
 func TestDefaultApiClient_DefaultHeadersTheCallerSuppliesReplaceTheSDKUserAgentAndRequestIdOnTheWire(t *testing.T) {
 	t.Parallel()
 	seen := make(chan http.Header, 1)
@@ -3348,7 +3310,6 @@ func (m callerHeaderTransport) RoundTrip(req *http.Request) (*http.Response, err
 	return m.base.RoundTrip(clone)
 }
 
-// bhv: misc267
 func TestDefaultApiClient_ACallerSuppliedHTTPClientsOwnDefaultHeadersAreSentOnTheWireWithEachRequest(t *testing.T) {
 	t.Parallel()
 	seen := make(chan http.Header, 1)
@@ -3370,7 +3331,6 @@ func TestDefaultApiClient_ACallerSuppliedHTTPClientsOwnDefaultHeadersAreSentOnTh
 }
 
 // A multipart form upload sends its file part with the file content echoed back in the request.
-// bhv: misc240
 func TestDefaultApiClient_AMultipartFormUploadSendsItsFilePartWithTheFileContentInTheRequest(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3392,7 +3352,6 @@ func TestDefaultApiClient_AMultipartFormUploadSendsItsFilePartWithTheFileContent
 	}
 }
 
-// bhv: merged035
 func TestDefaultApiClient_AClientThatHasNotBeenClosedStillSendsItsRequests(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3411,7 +3370,6 @@ func TestDefaultApiClient_AClientThatHasNotBeenClosedStillSendsItsRequests(t *te
 	}
 }
 
-// bhv: merged042
 func TestDefaultApiClient_ACorruptCompressedBodyRaisesADecodingErrorThatIsNotAMissingLibraryError(t *testing.T) {
 	t.Parallel()
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3458,7 +3416,6 @@ func protocolOf(t *testing.T, client *DefaultApiClient, url string) string {
 	return protocol
 }
 
-// bhv: alpn001
 func TestDefaultApiClient_ACallToAServerThatOffersHTTP2OverTLSUsesHTTP2ForTheRequest(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, nil))
@@ -3467,7 +3424,6 @@ func TestDefaultApiClient_ACallToAServerThatOffersHTTP2OverTLSUsesHTTP2ForTheReq
 	}
 }
 
-// bhv: alpn002
 func TestDefaultApiClient_ACallToAServerThatOffersOnlyHTTP11OverTLSUsesHTTP11AndSucceeds(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, nil))
@@ -3476,7 +3432,6 @@ func TestDefaultApiClient_ACallToAServerThatOffersOnlyHTTP11OverTLSUsesHTTP11And
 	}
 }
 
-// bhv: alpn003
 func TestDefaultApiClient_APlainHTTPCallUsesHTTP11ForTheRequest(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(nil)
@@ -3485,7 +3440,6 @@ func TestDefaultApiClient_APlainHTTPCallUsesHTTP11ForTheRequest(t *testing.T) {
 	}
 }
 
-// bhv: alpn004
 func TestDefaultApiClient_WithHTTP1OnlySetACallToAServerThatOffersHTTP2UsesHTTP11ForTheRequest(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, func(b *TransportOptionsBuilder) { b.Http1Only(true) }))
@@ -3494,7 +3448,6 @@ func TestDefaultApiClient_WithHTTP1OnlySetACallToAServerThatOffersHTTP2UsesHTTP1
 	}
 }
 
-// bhv: alpn005
 func TestDefaultApiClient_AHeaderOfAnHTTP2ResponseIsFoundByItsNameInAnyCase(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, nil))
@@ -3509,7 +3462,6 @@ func TestDefaultApiClient_AHeaderOfAnHTTP2ResponseIsFoundByItsNameInAnyCase(t *t
 	}
 }
 
-// bhv: alpn007
 func TestDefaultApiClient_ACallThatExceedsItsTimeoutOverHTTP2FailsAloneAndACallThatRunsBesideItSucceeds(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, nil))
@@ -3530,7 +3482,6 @@ func TestDefaultApiClient_ACallThatExceedsItsTimeoutOverHTTP2FailsAloneAndACallT
 	protocolOf(t, client, http2URL)
 }
 
-// bhv: alpn008
 func TestDefaultApiClient_CancellingOneCallOverHTTP2LeavesACallThatRunsBesideItToSucceed(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, nil))
@@ -3552,7 +3503,6 @@ func TestDefaultApiClient_CancellingOneCallOverHTTP2LeavesACallThatRunsBesideItT
 	protocolOf(t, client, http2URL)
 }
 
-// bhv: alpn014
 func TestDefaultApiClient_CallsOverTheConcurrentStreamLimitOfAnHTTP2ConnectionAllSucceed(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, nil))
@@ -3575,7 +3525,6 @@ func TestDefaultApiClient_CallsOverTheConcurrentStreamLimitOfAnHTTP2ConnectionAl
 	}
 }
 
-// bhv: alpn011
 func TestDefaultApiClient_AStreamedRequestBodySentOverHTTP2ArrivesWhole(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, nil))
@@ -3592,7 +3541,6 @@ func TestDefaultApiClient_AStreamedRequestBodySentOverHTTP2ArrivesWhole(t *testi
 	}
 }
 
-// bhv: alpn012
 func TestDefaultApiClient_ACallThroughAnHTTPProxyToAServerThatOffersHTTP2Succeeds(t *testing.T) {
 	t.Parallel()
 	client := NewDefaultApiClient(alpnTransport(t, func(b *TransportOptionsBuilder) { b.Proxy(proxyURL) }))
@@ -3601,7 +3549,6 @@ func TestDefaultApiClient_ACallThroughAnHTTPProxyToAServerThatOffersHTTP2Succeed
 	}
 }
 
-// bhv: alpn013
 func TestDefaultApiClient_HTTP1OnlyCombinedWithACallerSuppliedHTTPClientIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	_, err := NewTransportOptionsBuilder().HttpClient(http.DefaultClient).Http1Only(true).Build()

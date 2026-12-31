@@ -83,3 +83,5 @@ public struct NullableContainers: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.counters), forKey: .counters)
   }
 }
+
+extension NullableContainers: JSONObjectModel {}

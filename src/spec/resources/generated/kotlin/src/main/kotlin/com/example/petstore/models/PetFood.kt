@@ -122,7 +122,7 @@ class PetFood(
     internal object Serializer : kotlinx.serialization.KSerializer<PetFood> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("PetFood") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         override fun serialize(
@@ -137,7 +137,7 @@ class PetFood(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "PetFood has no actualInstance to serialize",
+                        "PetFood holds a value that is not one of its variants",
                     )
             // Dispatch on the concrete variant type and encode it as its own bare
             // object; the discriminator property lives on the variant itself.
@@ -155,7 +155,7 @@ class PetFood(
                             .encodeVariant(jsonEncoder.json, WetFood.serializer(), instance),
                     )
                 else -> throw kotlinx.serialization.SerializationException(
-                    "Unsupported PetFood variant: ${instance::class.simpleName}",
+                    "PetFood holds a value that is not one of its variants",
                 )
             }
         }
@@ -170,7 +170,9 @@ class PetFood(
             val obj =
                 element as? kotlinx.serialization.json.JsonObject
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for PetFood but found ${element::class.simpleName}",
+                        "Expected a JSON object for PetFood, got " +
+                            com.example.petstore.ObjectSerializer
+                                .jsonTypeOf(element),
                     )
             val discriminator =
                 (

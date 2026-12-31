@@ -64,3 +64,5 @@ public struct Reservation: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.quantity), forKey: .quantity)
   }
 }
+
+extension Reservation: JSONObjectModel {}

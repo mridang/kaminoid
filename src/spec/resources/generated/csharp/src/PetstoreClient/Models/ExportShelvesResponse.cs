@@ -19,7 +19,8 @@ namespace PetstoreClient.Models;
 [JsonConverter(typeof(ExportShelvesResponseConverter))]
 public class ExportShelvesResponse(object value)
     : IEquatable<ExportShelvesResponse>,
-        global::PetstoreClient.IOneOfWrapper
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -172,7 +173,7 @@ public class ExportShelvesResponse(object value)
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the ExportShelvesResponse union"
+                    "ExportShelvesResponse holds a value that is not one of its variants"
                 );
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(

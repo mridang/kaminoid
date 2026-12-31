@@ -160,7 +160,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "a synchronous header call on a credential that needs an async step raises an error"
     )]
-    [Trait("bhv", "auth001")]
     public void ASynchronousHeaderCallOnACredentialThatNeedsAnAsyncStepRaisesAnError()
     {
         OpenIdConnectAuthenticator auth = CreateAuthenticator();
@@ -175,7 +174,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "builds authorization url from discovery")]
-    [Trait("bhv", "authoidc002")]
     public async global::System.Threading.Tasks.Task BuildsAuthorizationUrlFromDiscovery()
     {
         var client = new FakeApiClient();
@@ -198,7 +196,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "omits an empty state from the authorization url")]
-    [Trait("bhv", "authoauthtwoauthcode018")]
     public async global::System.Threading.Tasks.Task OmitsAnEmptyStateFromTheAuthorizationUrl()
     {
         var client = new FakeApiClient();
@@ -218,7 +215,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "discovery follows a redirect and carries none of the transport default headers"
     )]
-    [Trait("bhv", "authoidc054")]
     public async global::System.Threading.Tasks.Task DiscoveryFollowsARedirectAndCarriesNoneOfTheTransportDefaultHeaders()
     {
         var handler = new RedirectingDiscoveryHandler();
@@ -243,7 +239,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built"
     )]
-    [Trait("bhv", "authoidc055")]
     public async global::System.Threading.Tasks.Task ADiscoveryRequestAnsweredWithA503IsSentAgainUnderTheTransportRetrySettingsAndTheAuthorizationUrlIsThenBuilt()
     {
         var handler = new BusyDiscoveryHandler();
@@ -266,7 +261,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "the OpenID Connect authenticator fetches the discovery document")]
-    [Trait("bhv", "authoidc010")]
     public async global::System.Threading.Tasks.Task TheOpenidConnectAuthenticatorFetchesTheDiscoveryDocument()
     {
         var client = new FakeApiClient();
@@ -288,7 +282,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "obtains token after code exchange")]
-    [Trait("bhv", "authoidc017")]
     public async global::System.Threading.Tasks.Task ObtainsTokenAfterCodeExchange()
     {
         var client = new FakeApiClient();
@@ -314,7 +307,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "get auth headers returns bearer after exchange")]
-    [Trait("bhv", "authoidc013")]
     public async global::System.Threading.Tasks.Task GetAuthHeadersReturnsBearerAfterExchange()
     {
         var client = new FakeApiClient();
@@ -419,7 +411,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a call without an injected api client raises an error")]
-    [Trait("bhv", "authoauthtwotokenmgr030")]
     public async global::System.Threading.Tasks.Task ACallWithoutAnInjectedApiClientRaisesAnError()
     {
         var auth = CreateAuthenticator();
@@ -430,7 +421,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a discovery document without an authorization endpoint is refused")]
-    [Trait("bhv", "authoidc025")]
     public async global::System.Threading.Tasks.Task ADiscoveryDocumentWithoutAnAuthorizationEndpointIsRefused()
     {
         var client = new FakeApiClient();
@@ -450,7 +440,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a discovery document without a token endpoint is refused")]
-    [Trait("bhv", "authoidc026")]
     public async global::System.Threading.Tasks.Task ADiscoveryDocumentWithoutATokenEndpointIsRefused()
     {
         var client = new FakeApiClient();
@@ -465,7 +454,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a discovery issuer that does not match the discovery URL is refused")]
-    [Trait("bhv", "authoidc024")]
     public async global::System.Threading.Tasks.Task ADiscoveryIssuerThatDoesNotMatchTheDiscoveryUrlIsRefused()
     {
         var client = new FakeApiClient();
@@ -485,7 +473,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "discovery accepts a matching issuer with a trailing slash")]
-    [Trait("bhv", "authoidc004")]
     public async global::System.Threading.Tasks.Task DiscoveryAcceptsAMatchingIssuerWithATrailingSlash()
     {
         var client = new FakeApiClient();
@@ -509,7 +496,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "a cached discovery document is fetched again once its max age has elapsed"
     )]
-    [Trait("bhv", "authoidc031")]
     public async global::System.Threading.Tasks.Task ACachedDiscoveryDocumentIsFetchedAgainOnceItsMaxAgeHasElapsed()
     {
         var client = new FakeApiClient();
@@ -534,7 +520,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Theory(DisplayName = "a discovered endpoint that is not https is rejected")]
-    [Trait("bhv", "authoidc032")]
     [InlineData("http://auth.example.com/token", "https://auth.example.com/authorize")]
     [InlineData("https://auth.example.com/token", "http://auth.example.com/authorize")]
     public async global::System.Threading.Tasks.Task ADiscoveredEndpointThatIsNotHttpsIsRejected(
@@ -562,7 +547,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "discovery rejects a clear text endpoint unless it is loopback")]
-    [Trait("bhv", "authoidc005")]
     public async global::System.Threading.Tasks.Task DiscoveryRejectsAClearTextEndpointUnlessItIsLoopback()
     {
         var client = new FakeApiClient();
@@ -583,7 +567,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Theory(DisplayName = "a discovery document without an issuer is rejected")]
-    [Trait("bhv", "authoidc050")]
     [InlineData("")]
     [InlineData("\"issuer\":null,")]
     [InlineData("\"issuer\":7,")]
@@ -610,7 +593,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "a clear text discovery url on a host that is not loopback is refused before any request is sent"
     )]
-    [Trait("bhv", "authoidc051")]
     public async global::System.Threading.Tasks.Task AClearTextDiscoveryUrlOnAHostThatIsNotLoopbackIsRefusedBeforeAnyRequestIsSent()
     {
         foreach (
@@ -651,7 +633,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Theory(DisplayName = "a clear text endpoint is accepted on a loopback host only")]
-    [Trait("bhv", "authoidc052")]
     [InlineData("localhost", true)]
     [InlineData("127.0.0.1", true)]
     [InlineData("127.0.0.2", true)]
@@ -692,7 +673,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a max age too long for an integer is read as the one year ceiling")]
-    [Trait("bhv", "authoidc053")]
     public async global::System.Threading.Tasks.Task AMaxAgeTooLongForAnIntegerIsReadAsTheOneYearCeiling()
     {
         var time = new FakeTimeProvider();
@@ -713,7 +693,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "malformed discovery document raises serialization exception")]
-    [Trait("bhv", "authoidc016")]
     public async global::System.Threading.Tasks.Task MalformedDiscoveryDocumentRaisesSerializationException()
     {
         var client = new FakeApiClient();
@@ -729,7 +708,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a discovery response with status 404 raises the not found error")]
-    [Trait("bhv", "authoidc007")]
     public async global::System.Threading.Tasks.Task ADiscoveryResponseWithStatus404RaisesTheNotFoundError()
     {
         var client = new FakeApiClient();
@@ -747,7 +725,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "OIDC discovery runs again when the cached document expires or its max age is zero"
     )]
-    [Trait("bhv", "misc199")]
     public async global::System.Threading.Tasks.Task OIDCDiscoveryRunsAgainWhenTheCachedDocumentExpiresOrItsMaxAgeIsZero()
     {
         var client = new CacheControlApiClient("max-age=0");
@@ -761,7 +738,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a discovery document whose issuer names another server is rejected")]
-    [Trait("bhv", "misc200")]
     public async global::System.Threading.Tasks.Task ADiscoveryDocumentWhoseIssuerNamesAnotherServerIsRejected()
     {
         var client = new FakeApiClient();
@@ -780,7 +756,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "a failed OIDC discovery request reports its request path without the query string"
     )]
-    [Trait("bhv", "misc201")]
     public async global::System.Threading.Tasks.Task AFailedOIDCDiscoveryRequestReportsItsRequestPathWithoutTheQueryString()
     {
         var client = new FakeApiClient();
@@ -796,7 +771,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a failed discovery request reports its method and path in the error")]
-    [Trait("bhv", "authoidc033")]
     public async global::System.Threading.Tasks.Task AFailedDiscoveryRequestReportsItsMethodAndPathInTheError()
     {
         var client = new FakeApiClient();
@@ -840,7 +814,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "does not send the transport default headers to the discovery endpoint")]
-    [Trait("bhv", "authoidc008")]
     public async global::System.Threading.Tasks.Task DoesNotSendTheTransportDefaultHeadersToTheDiscoveryEndpoint()
     {
         using var handler = new HeaderRecordingHandler();
@@ -861,7 +834,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "discovery transport failure propagates network exception")]
-    [Trait("bhv", "authoidc006")]
     public async global::System.Threading.Tasks.Task DiscoveryTransportFailurePropagatesNetworkException()
     {
         // Discovery is an HTTP call like any other: a transport failure from
@@ -880,7 +852,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authenticator reports the host it was configured with")]
-    [Trait("bhv", "authoauthtwoauthcode014")]
     public void TheAuthenticatorReportsTheHostItWasConfiguredWith()
     {
         var auth = CreateAuthenticator();
@@ -889,7 +860,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a discovery response with a non-2xx status raises an error")]
-    [Trait("bhv", "authoidc027")]
     public async global::System.Threading.Tasks.Task ADiscoveryResponseWithANon2xxStatusRaisesAnError()
     {
         var client = new FakeApiClient();
@@ -911,7 +881,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "a discovery response without a usable max age is cached for the default lifetime"
     )]
-    [Trait("bhv", "auth011")]
     public async global::System.Threading.Tasks.Task ADiscoveryResponseWithoutAUsableMaxAgeIsCachedForTheDefaultLifetime()
     {
         var client = new CacheControlApiClient("public");
@@ -934,7 +903,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "fetches discovery document only once")]
-    [Trait("bhv", "authoidc011")]
     public async global::System.Threading.Tasks.Task FetchesDiscoveryDocumentOnlyOnce()
     {
         var client = new CountingApiClient();
@@ -958,7 +926,6 @@ public class OpenIdConnectAuthenticatorTest
     /// and the masked placeholder present.
     /// </summary>
     [Fact(DisplayName = "concurrent callers on a cold authenticator share one discovery request")]
-    [Trait("bhv", "authoidc029")]
     public async global::System.Threading.Tasks.Task ConcurrentCallersOnAColdAuthenticatorShareOneDiscoveryRequest()
     {
         var client = new CountingApiClient();
@@ -993,7 +960,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "the string form of an OpenID Connect authenticator masks the client secret"
     )]
-    [Trait("bhv", "authbasic006")]
     public void RedactsSecret()
     {
         var auth = CreateAuthenticator();
@@ -1003,7 +969,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "the redacted repr shows the non secret fields")]
-    [Trait("bhv", "authoauthtwoauthcode025")]
     public void TheRedactedReprShowsTheNonSecretFields()
     {
         Assert.Equal(
@@ -1015,7 +980,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a max age beyond one year is clamped to one year")]
-    [Trait("bhv", "authoidc001")]
     public async global::System.Threading.Tasks.Task AMaxAgeBeyondOneYearIsClampedToOneYear()
     {
         // The ceiling keeps the document cached: a max-age far past one year
@@ -1031,7 +995,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authorization url always requests the openid scope once")]
-    [Trait("bhv", "authoidc022")]
     public async global::System.Threading.Tasks.Task TheAuthorizationUrlAlwaysRequestsTheOpenidScopeOnce()
     {
         var client = new FakeApiClient();
@@ -1055,7 +1018,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "failed rediscovery keeps the old delegate")]
-    [Trait("bhv", "authoidc009")]
     public async global::System.Threading.Tasks.Task FailedRediscoveryKeepsTheOldDelegate()
     {
         // The discovery cache expires at once (max-age=0), so every call
@@ -1076,7 +1038,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Theory(DisplayName = "caches the discovery document for the Cache-Control max age")]
-    [Trait("bhv", "authoidc003")]
     [InlineData("max-age=0", 2)]
     [InlineData("public, max-age=3600", 1)]
     [InlineData("no-store", 1)]
@@ -1104,7 +1065,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "rediscovery after max age expiry keeps the exchanged session")]
-    [Trait("bhv", "authoidc020")]
     public async global::System.Threading.Tasks.Task RediscoveryAfterMaxAgeExpiryKeepsTheExchangedSession()
     {
         /* max-age=0 expires the cached document at once, so the call after the code
@@ -1121,7 +1081,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "rediscovery keeps the pkce verifier of the authorization url")]
-    [Trait("bhv", "authoidc021")]
     public async global::System.Threading.Tasks.Task RediscoveryKeepsThePkceVerifierOfTheAuthorizationUrl()
     {
         /* Every discovery names a different token endpoint, so the second one
@@ -1161,7 +1120,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "after the cached discovery document expires later calls use the newly fetched endpoints"
     )]
-    [Trait("bhv", "auth029")]
     public async global::System.Threading.Tasks.Task AfterTheCachedDiscoveryDocumentExpiresLaterCallsUseTheNewlyFetchedEndpoints()
     {
         /* max-age=0 expires the discovery document at once. The second discovery
@@ -1180,7 +1138,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "invalidate access token keeps the session and the refresh token")]
-    [Trait("bhv", "authoidc015")]
     public async global::System.Threading.Tasks.Task InvalidateAccessTokenKeepsTheSessionAndTheRefreshToken()
     {
         var client = new RotatingDiscoveryApiClient();
@@ -1207,7 +1164,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "invalidating the token before any exchange raises nothing and sends no request"
     )]
-    [Trait("bhv", "auth002")]
     public void InvalidatingTheTokenBeforeAnyExchangeRaisesNothingAndSendsNoRequest()
     {
         var client = new FakeApiClient();
@@ -1456,7 +1412,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a call made during a code exchange reuses the discovered configuration")]
-    [Trait("bhv", "misc076")]
     public async global::System.Threading.Tasks.Task ACallMadeDuringACodeExchangeReusesTheDiscoveredConfiguration()
     {
         var client = new GatedExchangeApiClient();
@@ -1530,7 +1485,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "an Open ID Connect authorization URL carries an S256 PKCE challenge and a nonce"
     )]
-    [Trait("bhv", "misc078")]
     public async global::System.Threading.Tasks.Task AnOpenIDConnectAuthorizationURLCarriesAnS256PKCEChallengeAndANonce()
     {
         var client = new FakeApiClient();
@@ -1613,7 +1567,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "each authorization url carries a fresh nonce")]
-    [Trait("bhv", "authoidc034")]
     public async global::System.Threading.Tasks.Task EachAuthorizationUrlCarriesAFreshNonce()
     {
         var client = new FakeApiClient();
@@ -1632,7 +1585,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "an id token with the right nonce issuer audience and a future expiry is accepted"
     )]
-    [Trait("bhv", "authoidc035")]
     public async global::System.Threading.Tasks.Task AnIdTokenWithTheRightNonceIssuerAudienceAndAFutureExpiryIsAccepted()
     {
         OpenIdConnectAuthenticator auth = await AuthenticatorReturning(nonce =>
@@ -1650,7 +1602,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "an id token with a different nonce from the authorization URL is rejected"
     )]
-    [Trait("bhv", "authoidc036")]
     public async global::System.Threading.Tasks.Task AnIdTokenWithADifferentNonceFromTheAuthorizationURLIsRejected()
     {
         OpenIdConnectAuthenticator auth = await AuthenticatorReturning(nonce =>
@@ -1667,7 +1618,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "an id token with a different issuer from the discovered issuer is rejected"
     )]
-    [Trait("bhv", "authoidc037")]
     public async global::System.Threading.Tasks.Task AnIdTokenWithADifferentIssuerFromTheDiscoveredIssuerIsRejected()
     {
         OpenIdConnectAuthenticator auth = await AuthenticatorReturning(nonce =>
@@ -1684,7 +1634,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "an id token whose audience lacks the client id is rejected with the OAuth2 token error"
     )]
-    [Trait("bhv", "authoidc038")]
     public async global::System.Threading.Tasks.Task AnIdTokenWhoseAudienceLacksTheClientIdIsRejectedWithTheOAuth2TokenError()
     {
         OpenIdConnectAuthenticator auth = await AuthenticatorReturning(nonce =>
@@ -1701,7 +1650,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "an id token expired beyond the clock skew is rejected with the OAuth2 token error"
     )]
-    [Trait("bhv", "authoidc039")]
     public async global::System.Threading.Tasks.Task AnIdTokenExpiredBeyondTheClockSkewIsRejectedWithTheOAuth2TokenError()
     {
         string expired = (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 120).ToString(
@@ -1721,7 +1669,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "an id token that is not a decodable JWT is rejected with the OAuth2 token error"
     )]
-    [Trait("bhv", "authoidc040")]
     public async global::System.Threading.Tasks.Task AnIdTokenThatIsNotADecodableJWTIsRejectedWithTheOAuth2TokenError()
     {
         OpenIdConnectAuthenticator auth = await AuthenticatorReturning(_ => "not-a-jwt");
@@ -1734,7 +1681,6 @@ public class OpenIdConnectAuthenticatorTest
     }
 
     [Fact(DisplayName = "a rejected id token leaves no session behind")]
-    [Trait("bhv", "authoidc041")]
     public async global::System.Threading.Tasks.Task ARejectedIdTokenLeavesNoSessionBehind()
     {
         OpenIdConnectAuthenticator auth = await AuthenticatorReturning(nonce =>
@@ -1750,7 +1696,6 @@ public class OpenIdConnectAuthenticatorTest
     [Fact(
         DisplayName = "a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error"
     )]
-    [Trait("bhv", "authoidc950")]
     public async global::System.Threading.Tasks.Task ATokenRestoredBeforeDiscoveryAuthenticatesWithoutACodeExchangeAndAfterItIsRevokedTheAuthenticatorRaisesTheMustExchangeCodeError()
     {
         var client = new FakeApiClient();
@@ -1782,7 +1727,6 @@ public class OpenIdConnectAuthenticatorTest
     [Theory(
         DisplayName = "a discovery response with a failing status raises the matching error class"
     )]
-    [Trait("bhv", "merged062")]
     [InlineData(401, typeof(PetstoreClient.Errors.UnauthorizedException))]
     [InlineData(403, typeof(PetstoreClient.Errors.ForbiddenException))]
     [InlineData(404, typeof(PetstoreClient.Errors.NotFoundException))]
@@ -1804,5 +1748,58 @@ public class OpenIdConnectAuthenticatorTest
         );
         Assert.IsType(expected, ex);
         Assert.Equal(status, Assert.IsAssignableFrom<ApiException>(ex).StatusCode);
+    }
+
+    [Fact(DisplayName = "a call waiting for discovery leaves when its own cancellation fires")]
+    public async global::System.Threading.Tasks.Task ACallWaitingForDiscoveryLeavesWhenItsOwnCancellationFires()
+    {
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using RawServer server = RawServer.Serve(
+            async (self, socket, _, _) =>
+            {
+                asked.TrySetResult();
+                _ = await self.AwaitReleaseAsync();
+                string issuer = self.Url("");
+                string document =
+                    "{\"issuer\":\""
+                    + issuer
+                    + "\",\"authorization_endpoint\":\""
+                    + issuer
+                    + "/authorize\",\"token_endpoint\":\""
+                    + issuer
+                    + "/token\"}";
+                await RawServer.HeadAsync(
+                    socket,
+                    200,
+                    "Content-Type: application/json",
+                    "Content-Length: " + document.Length
+                );
+                await RawServer.WriteAsync(socket, document);
+            }
+        );
+        using var client = new DefaultApiClient(TransportOptions.Builder().MaxRetries(0).Build());
+        var auth = CreateAuthenticator(server.Url("/.well-known/openid-configuration"));
+        auth.SetApiClient(client);
+        using var cancellation = new CancellationTokenSource();
+
+        var first = auth.BuildAuthorizationUrlAsync("s");
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        var second = auth.GetAuthHeadersAsync(cancellation.Token);
+        Assert.False(second.IsCompleted);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
+        );
+        Assert.False(server.IsReleased);
+        Assert.False(first.IsCompleted);
+
+        server.Release();
+        Uri url = await first.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+        Assert.StartsWith(server.Url("/authorize?"), url.OriginalString, StringComparison.Ordinal);
+        Assert.Equal(1, server.Hits);
     }
 }

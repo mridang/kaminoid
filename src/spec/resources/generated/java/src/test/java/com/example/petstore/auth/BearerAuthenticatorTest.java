@@ -19,13 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.example.petstore.SecretString;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class BearerAuthenticatorTest {
 
   @Test
-  @Tag("authbearer009")
   @DisplayName("raw token is prefixed with bearer")
   void rawTokenIsPrefixedWithBearer() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "xyz");
@@ -34,7 +32,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer003")
   @DisplayName("already prefixed token is not doubled")
   void alreadyPrefixedTokenIsNotDoubled() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "Bearer xyz");
@@ -43,7 +40,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer007")
   @DisplayName("a lowercase bearer prefix on the token is stripped")
   void lowercaseBearerPrefixOnTheTokenIsStripped() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "bearer xyz");
@@ -52,7 +48,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer008")
   @DisplayName("mixed case bearer prefix is stripped")
   void mixedCaseBearerPrefixIsStripped() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "BeArEr xyz");
@@ -61,7 +56,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer029")
   @DisplayName("a bearer token with an inner space or tab is sent as it is")
   void bearerTokenWithAnInnerSpaceOrTabIsSentAsItIs() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "abc def\tghi");
@@ -70,7 +64,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer005")
   @DisplayName("empty token is rejected at construction")
   void emptyTokenIsRejectedAtConstruction() {
     IllegalArgumentException ex =
@@ -80,13 +73,11 @@ class BearerAuthenticatorTest {
     assertEquals("Bearer token must not be empty", ex.getMessage());
   }
 
-  // No null-token test: the token parameter is @NonNull, so NullAway
-  // rejects passing a literal null at compile time — null can't reach the
-  // constructor in well-typed code. The empty + whitespace cases above
-  // exercise the runtime guard.
+  // A null token is refused too: the test that casts null to String below
+  // reaches the constructor and expects the same message as the empty token.
+  // The empty and whitespace cases above exercise the runtime guard.
 
   @Test
-  @Tag("authbearer017")
   @DisplayName("whitespace only token is rejected at construction")
   void whitespaceOnlyTokenIsRejectedAtConstruction() {
     for (String token :
@@ -112,7 +103,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth035")
   @DisplayName("a header value with a control or non ASCII character is rejected with an error")
   void headerValueWithAControlOrNonAsciiCharacterIsRejectedWithAnError() {
     IllegalArgumentException ex =
@@ -125,7 +115,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer022")
   @DisplayName("a bearer authenticator rejects a non ASCII token at construction")
   void bearerAuthenticatorRejectsANonAsciiTokenAtConstruction() {
     for (String token :
@@ -143,7 +132,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer016")
   @DisplayName("unicode space is not blank so the printable ascii check rejects it")
   void unicodeSpaceIsNotBlankSoThePrintableAsciiCheckRejectsIt() {
     for (char space : new char[] {(char) 0xA0, (char) 0x2003}) {
@@ -159,7 +147,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer015")
   @DisplayName("token that merely begins with the word bearer is kept whole")
   void tokenThatMerelyBeginsWithTheWordBearerIsKeptWhole() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "bearerxyz");
@@ -167,7 +154,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer004")
   @DisplayName("doubled bearer prefix is stripped only once")
   void doubledBearerPrefixIsStrippedOnlyOnce() {
     BearerAuthenticator auth =
@@ -180,7 +166,6 @@ class BearerAuthenticatorTest {
    * a {@code ***} redaction marker present.
    */
   @Test
-  @Tag("authbearer011")
   @DisplayName("the string form of a bearer authenticator masks the token")
   void theStringFormOfABearerAuthenticatorMasksTheToken() {
     BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "xyz");
@@ -192,7 +177,6 @@ class BearerAuthenticatorTest {
   private static final String HOST = "https://api.example.com";
 
   @Test
-  @Tag("authbearer014")
   @DisplayName("token provider is called for every request")
   void tokenProviderIsCalledForEveryRequest() {
     java.util.concurrent.atomic.AtomicInteger calls =
@@ -207,7 +191,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer002")
   @DisplayName("a provider result is validated like a fixed token")
   void providerResultIsValidatedLikeAFixedToken() {
     BearerAuthenticator blank = new BearerAuthenticator(HOST, null, () -> "  ");
@@ -220,14 +203,12 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth007")
   @DisplayName("an authenticator reads only the environment variables it is told to read")
   void anAuthenticatorReadsOnlyTheEnvironmentVariablesItIsToldToRead() {
     assertThrows(IllegalArgumentException.class, () -> new BearerAuthenticator(HOST, null, null));
   }
 
   @Test
-  @Tag("auth012")
   @DisplayName("each rejected credential raises a message that states why it was refused")
   void eachRejectedCredentialRaisesAMessageThatStatesWhyItWasRefused() {
     assertEquals(
@@ -243,7 +224,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth018")
   @DisplayName(
       "a secret passed to an authenticator never appears in a stack trace error message or dump")
   void secretPassedToAnAuthenticatorNeverAppearsInAStackTraceErrorMessageOrDump() {
@@ -255,7 +235,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth004")
   @DisplayName("an authenticator with no credential source is refused at construction")
   void anAuthenticatorWithNoCredentialSourceIsRefusedAtConstruction() {
     IllegalArgumentException ex =
@@ -265,7 +244,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer012")
   @DisplayName("rejects crlf and non ascii characters that rfc 7230 forbids")
   void rejectsCrlfAndNonAsciiCharactersThatRfc7230Forbids() {
     for (String token :
@@ -296,7 +274,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbearer013")
   @DisplayName("the redacted repr shows the host and masks the token")
   void theRedactedReprShowsTheHostAndMasksTheToken() {
     String repr = new BearerAuthenticator("https://api.example.com", "s3cr3t-value").toString();
@@ -307,7 +284,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth037")
   @DisplayName("a token or credentials provider is asked again for each request")
   void tokenOrCredentialsProviderIsAskedAgainForEachRequest() {
     java.util.concurrent.atomic.AtomicInteger calls =
@@ -321,7 +297,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc194")
   @DisplayName(
       "a token from a token provider is sent under the same Bearer prefix rule as a static token")
   void tokenFromATokenProviderIsSentUnderTheSameBearerPrefixRuleAsAStaticToken() {
@@ -336,7 +311,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth039")
   @DisplayName("passing both a token and a token provider is rejected with an error")
   void passingBothATokenAndATokenProviderIsRejectedWithAnError() {
     IllegalArgumentException ex =
@@ -349,7 +323,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc017")
   @DisplayName("a construction error for rejected credentials never includes the rejected value")
   void constructionErrorForRejectedCredentialsNeverIncludesTheRejectedValue() {
     IllegalArgumentException ex =
@@ -362,7 +335,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc066")
   @DisplayName(
       "a token providers value is sent as the bearer credential on the authenticated request")
   void tokenProvidersValueIsSentAsTheBearerCredentialOnTheAuthenticatedRequest() {
@@ -371,7 +343,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc067")
   @DisplayName("when a token provider raises an error the request fails with that same error")
   void whenATokenProviderRaisesAnErrorTheRequestFailsWithThatSameError() {
     IllegalStateException boom = new IllegalStateException("provider boom");
@@ -389,7 +360,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc190")
   @DisplayName("printed output of the authenticator hides the secret")
   void printedOutputOfTheAuthenticatorHidesTheSecret() {
     String text = new BearerAuthenticator("http://localhost", "super-secret-token").toString();
@@ -397,7 +367,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("authsecret001")
   @DisplayName("a credential given as a secret is sent as its plain value and never printed")
   void secretTokenIsSentAsTheSameHeader() {
     BearerAuthenticator auth = new BearerAuthenticator(HOST, new SecretString("tok-1"));
@@ -406,7 +375,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("merged005")
   @DisplayName("a bearer token with ordinary punctuation is accepted and sent")
   void bearerTokenWithOrdinaryPunctuationIsAcceptedAndSent() {
     String token = "abc.def-ghi_jkl~mno+pq/rs=";
@@ -415,7 +383,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("merged233")
   @DisplayName("concurrent reads of a token provider each receive the same token")
   void concurrentReadsOfATokenProviderEachReceiveTheSameToken() {
     BearerAuthenticator auth =
@@ -431,7 +398,6 @@ class BearerAuthenticatorTest {
   }
 
   @Test
-  @Tag("merged197")
   @DisplayName("a synchronous token provider also serves the synchronous header getter")
   void synchronousTokenProviderAlsoServesTheSynchronousHeaderGetter() {
     BearerAuthenticator auth =

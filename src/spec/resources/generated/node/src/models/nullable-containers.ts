@@ -126,6 +126,9 @@ export class NullableContainers {
         throw missingField(this.counters, "counters", "counters is required");
       }
     }
+    if (this.counters === null) {
+      throw missingField(this.counters, "counters", "counters is required");
+    }
     if (
       this.tags != null &&
       !Array.isArray(this.tags) &&

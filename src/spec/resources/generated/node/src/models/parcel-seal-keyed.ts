@@ -89,6 +89,9 @@ export class ParcelSealKeyed {
         throw missingField(this.key, "key", "key is required");
       }
     }
+    if (this.kind === null) {
+      throw missingField(this.kind, "kind", "kind is required");
+    }
     if (this.kind != null && typeof this.kind !== "string") {
       throw invalidField(
         ["kind"],

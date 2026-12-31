@@ -85,3 +85,5 @@ public struct DossierRecord: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.steps), forKey: .steps)
   }
 }
+
+extension DossierRecord: JSONObjectModel {}

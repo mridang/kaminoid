@@ -16,7 +16,6 @@ import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ComposedSchemaTest {
@@ -40,7 +39,6 @@ class ComposedSchemaTest {
     @DisplayName("oneOf with discriminator - DryFood")
     inner class DryFoodTests {
         @Test
-        @Tag("unions012")
         @DisplayName("a oneOf value with a dry food payload decodes to its dry food variant")
         fun testAOneofValueWithADryFoodPayloadDecodesToItsDryFoodVariant() {
             val jsonString = """{"foodType":"dry","weightKg":2.5}"""
@@ -53,7 +51,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions013")
         @DisplayName("a oneOf value with a wet food payload decodes to its wet food variant")
         fun testAOneofValueWithAWetFoodPayloadDecodesToItsWetFoodVariant() {
             val jsonString = """{"foodType":"wet","volumeMl":400}"""
@@ -76,7 +73,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions016")
         @DisplayName("an unknown discriminator value raises a serialization error")
         fun testAnUnknownDiscriminatorValueRaisesASerializationError() {
             val jsonString = """{"foodType":"raw","calories":300}"""
@@ -89,7 +85,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions015")
         @DisplayName("a missing discriminator raises a serialization error")
         fun testAMissingDiscriminatorRaisesASerializationError() {
             val jsonString = """{"weightKg":2.5}"""
@@ -102,7 +97,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions026")
         @DisplayName("unknown discriminator error names the offending value")
         fun testUnknownDiscriminatorErrorNamesTheOffendingValue() {
             // The hand-written discriminator serializer surfaces the offending
@@ -116,7 +110,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("merged093")
         @DisplayName("a missing discriminator is refused with one message naming the model")
         fun aMissingDiscriminatorIsRefusedWithOneMessageNamingTheModel() {
             val ex =
@@ -127,7 +120,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions033")
         @DisplayName("an unknown missing or empty discriminator fails with the SDKs serialization error")
         fun testAnUnknownMissingOrEmptyDiscriminatorFailsWithTheSdksSerializationError() {
             val serializer = com.example.petstore.ObjectSerializer()
@@ -155,7 +147,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions030")
         @DisplayName("a subtype whose discriminator key is absent is filled with the mapping default")
         fun testASubtypeWhoseDiscriminatorKeyIsAbsentIsFilledWithTheMappingDefault() {
             val result = json.decodeFromString<DryFood>("""{"weightKg":2.5}""")
@@ -174,7 +165,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions032")
         @DisplayName("a one Of wrapper built from a variant holds it and serializes it with its discriminator")
         fun testAOneOfWrapperBuiltFromAVariantHoldsItAndSerializesItWithItsDiscriminator() {
             val food = PetFood.fromDryFood(DryFood(weightKg = 2.5))
@@ -190,7 +180,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions048")
         @DisplayName("a union whose discriminator maps no value matches its variants by shape")
         fun testAUnionWhoseDiscriminatorMapsNoValueMatchesItsVariantsByShape() {
             val members = json.decodeFromString<TitledDiscriminatedMembers>("""{"foodType":"dry","weightKg":2.5}""")
@@ -199,7 +188,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions971")
         @DisplayName("match calls the function of the variant the union holds and returns its result")
         fun matchCallsTheFunctionOfTheVariantTheUnionHoldsAndReturnsItsResult() {
             val dry = json.decodeFromString<PetFood>("""{"foodType":"dry","weightKg":2.5}""")
@@ -210,7 +198,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("merged121")
         @DisplayName("an error thrown by a match handler reaches the caller of match")
         fun anErrorThrownByAMatchHandlerReachesTheCallerOfMatch() {
             val dry = json.decodeFromString<PetFood>("""{"foodType":"dry","weightKg":2.5}""")
@@ -222,7 +209,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions972")
         @DisplayName("match on a union that holds no declared variant fails and names the union")
         fun matchOnAUnionThatHoldsNoDeclaredVariantFailsAndNamesTheUnion() {
             val foreign = SlotChoice(java.time.Duration.ZERO)
@@ -235,7 +221,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions049")
         @DisplayName("an empty object sent to a union decodes as the variant built from it")
         fun testAnEmptyObjectSentToAUnionDecodesAsTheVariantBuiltFromIt() {
             val tracing = json.decodeFromString<TracingConfiguration>("{}")
@@ -244,7 +229,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions050")
         @DisplayName("a oneof with no discriminator decodes as the first declared variant that can read the payload")
         fun aOneofWithNoDiscriminatorDecodesAsTheFirstDeclaredVariantThatCanReadThePayload() {
             val cases =
@@ -261,7 +245,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions051")
         @DisplayName("a base64 string or an empty array is refused by a union with no byte variant")
         fun aBase64StringOrAnEmptyArrayIsRefusedByAUnionWithNoByteVariant() {
             for (payload in listOf("\"YWJj\"", "[]")) {
@@ -275,7 +258,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions702")
         @DisplayName("a discriminator mapping entry that names a schema outside the union is ignored")
         fun testADiscriminatorMappingEntryThatNamesASchemaOutsideTheUnionIsIgnored() {
             val jsonString = """{"foodType":"medication","drugName":"Amoxicillin"}"""
@@ -286,7 +268,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions038")
         @DisplayName("a union body that cannot be decoded raises the serialization error such as a bad discriminator")
         fun aUnionBodyThatCannotBeDecodedRaisesTheSerializationErrorSuchAsABadDiscriminator() {
             val serializer = com.example.petstore.ObjectSerializer()
@@ -304,7 +285,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("misc045")
         @DisplayName("a payload that breaks a variants schema is not accepted as that variant and fails")
         fun aPayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails() {
             val serializer = com.example.petstore.ObjectSerializer()
@@ -325,14 +305,44 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("misc047")
-        @DisplayName("serializing a union holding a value outside its variants fails with an error naming it")
-        fun serializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt() {
-            val ex =
+        @DisplayName("writing a union that holds none of its variants is refused naming the union")
+        fun writingAUnionThatHoldsNoneOfItsVariantsIsRefusedNamingTheUnion() {
+            val serializer = ObjectSerializer()
+            val medication = serializer.deserialize<Medication>("""{"drugName":"Aspirin","dosageMg":5}""")!!
+            val unknown = mapOf("unknown" to 1)
+            val rows =
+                listOf<Pair<String, Any>>(
+                    "PetFood" to PetFood(actualInstance = "raw"),
+                    "PetFood" to PetFood(actualInstance = null),
+                    "TreatmentChoice" to TreatmentChoice(actualInstance = true),
+                    "TreatmentChoice" to TreatmentChoice(actualInstance = unknown),
+                    "PetTreatment" to PetTreatment(actualInstance = true),
+                    "PetTreatment" to PetTreatment(actualInstance = unknown),
+                    "PetTreatment" to PetTreatment(matchedInstances = listOf(medication, true)),
+                    "PetTreatment" to PetTreatment(matchedInstances = emptyList()),
+                )
+            for ((union, value) in rows) {
+                val text = "$union holds a value that is not one of its variants"
+                val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java, { serializer.serialize(value) }, union)
+                assertTrue(ex.message!!.contains(text), ex.message)
+
+                val client = com.example.petstore.CapturingApiClient()
+                val sent =
+                    assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java, {
+                        runBlocking {
+                            com.example.petstore
+                                .TestableApiWithClient(client, "http://localhost")
+                                .call("POST", "/items", body = value)
+                        }
+                    }, union)
+                assertTrue(sent.message!!.contains(text), sent.message)
+                assertEquals("", client.capturedUrl, "no request may be sent")
+            }
+            val nested =
                 assertThrowsExactly(kotlinx.serialization.SerializationException::class.java) {
                     json.encodeToString(PetFood(actualInstance = "raw"))
                 }
-            assertTrue(ex.message!!.contains("PetFood"), ex.message)
+            assertTrue(nested.message!!.contains("PetFood holds a value that is not one of its variants"), nested.message)
         }
 
         @Test
@@ -346,7 +356,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("merged212")
         @DisplayName("a union that holds no instance is refused when it is serialized with an error naming the union")
         fun aUnionThatHoldsNoInstanceIsRefusedWhenItIsSerializedWithAnErrorNamingTheUnion() {
             val ex =
@@ -357,7 +366,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions043")
         @DisplayName("a discriminator value set on a subtype is written as given not replaced by the default")
         fun aDiscriminatorValueSetOnASubtypeIsWrittenAsGivenNotReplacedByTheDefault() {
             val jsonString = json.encodeToString(DryFood(foodType = "custom", weightKg = 1.0))
@@ -366,7 +374,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions020")
         @DisplayName("a DryFood serializes back to JSON")
         fun testADryfoodSerializesBackToJson() {
             val encodingJson =
@@ -391,7 +398,6 @@ class ComposedSchemaTest {
     @DisplayName("anyOf - PetTreatment")
     inner class PetTreatmentTests {
         @Test
-        @Tag("unions003")
         @DisplayName("a single variant any Of is its own actual and matched instance")
         fun testASingleVariantAnyOfIsItsOwnActualAndMatchedInstance() {
             // The wrapper now resolves the bare payload against each declared
@@ -407,7 +413,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("misc295")
         @DisplayName("a one Of with a byte string variant round trips through base64 and a non list is refused")
         fun aOneOfWithAByteStringVariantRoundTripsThroughBase64AndANonListIsRefused() {
             val decoded = json.decodeFromString<SetPetAvatarThumbnailRequest>("\"aGk=\"")
@@ -427,7 +432,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions011")
         @DisplayName("any Of wrappers have value equality and a matching hash")
         fun testAnyOfWrappersHaveValueEqualityAndAMatchingHash() {
             val payload = """{"drugName":"Amoxicillin","dosage":"500mg"}"""
@@ -477,7 +481,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("misc046")
         @DisplayName("unions with equal content compare and hash equally and unequal content compares unequal")
         fun unionsWithEqualContentCompareAndHashEquallyAndUnequalContentComparesUnequal() {
             val payload = """{"drugName":"Amoxicillin","dosage":"250mg","procedureName":"Spay","durationMinutes":45}"""
@@ -489,7 +492,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions006")
         @DisplayName("an anyOf value with a surgery payload decodes to its surgery variant")
         fun testAnAnyofValueWithASurgeryPayloadDecodesToItsSurgeryVariant() {
             val jsonString = """{"procedureName":"Spay","durationMinutes":45}"""
@@ -502,7 +504,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("langkotlin017")
         @DisplayName("a union wrapper serializes to the bare variant payload and reading it back restores the value")
         fun aUnionWrapperSerializesToTheBareVariantPayloadAndReadingItBackRestoresTheValue() {
             val original =
@@ -521,7 +522,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions014")
         @DisplayName("an anyOf value with a medication payload decodes to its medication variant")
         fun testAnAnyofValueWithAMedicationPayloadDecodesToItsMedicationVariant() {
             val payload = """{"drugName":"Amoxicillin","dosage":"500mg"}"""
@@ -534,7 +534,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions037")
         @DisplayName("a union wrapper built from a variant holds that exact value and cannot replace it")
         fun testAUnionWrapperBuiltFromAVariantHoldsThatExactValueAndCannotReplaceIt() {
             val surgery = Surgery(procedureName = "Spay", durationMinutes = 45)
@@ -553,7 +552,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions008")
         @DisplayName("an anyOf value survives a serialize and deserialize round trip")
         fun testAnAnyofValueSurvivesASerializeAndDeserializeRoundTrip() {
             val payload = """{"drugName":"Amoxicillin","dosage":"500mg"}"""
@@ -566,7 +564,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("merged096")
         @DisplayName("a model survives a serialize and decode round trip")
         fun aModelSurvivesASerializeAndDecodeRoundTrip() {
             // Round-trip the matched anyOf member: encode a Medication and
@@ -580,7 +577,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions007")
         @DisplayName("an anyOf payload that matches no variant is refused")
         fun testAnAnyofPayloadThatMatchesNoVariantIsRefused() {
             // Neither Medication (requires drugName) nor Surgery (requires
@@ -593,7 +589,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions009")
         @DisplayName("an any Of keeps all matching variants medication and surgery losslessly")
         fun testAnAnyOfKeepsAllMatchingVariantsMedicationAndSurgeryLosslessly() {
             // PetTreatment is a non-discriminated anyOf documented as matching a
@@ -646,7 +641,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions010")
         @DisplayName("any Of shared property collision keeps the last variant emitted once")
         fun testAnyOfSharedPropertyCollisionKeepsTheLastVariantEmittedOnce() {
             // anyOf-collision-last-wins: both Medication and Surgery declare
@@ -677,7 +671,6 @@ class ComposedSchemaTest {
     @DisplayName("anyOf - TreatmentRecord (variants declared Surgery then Medication)")
     inner class TreatmentRecordTests {
         @Test
-        @Tag("unions002")
         @DisplayName("a shared property keeps the value of the later declared variant emitted once")
         fun testASharedPropertyKeepsTheValueOfTheLaterDeclaredVariantEmittedOnce() {
             val result =
@@ -706,7 +699,6 @@ class ComposedSchemaTest {
     @DisplayName("allOf - PetWithOwner")
     inner class PetWithOwnerTests {
         @Test
-        @Tag("unions004")
         @DisplayName("an all Of composite deserializes all of its properties")
         fun testAnAllOfCompositeDeserializesAllOfItsProperties() {
             val jsonString =
@@ -722,7 +714,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions021")
         @DisplayName("a PetWithOwner serializes to JSON")
         fun testAPetwithownerSerializesToJson() {
             val petWithOwner =
@@ -742,7 +733,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions017")
         @DisplayName("an allOf PetWithOwner round trip preserves all fields")
         fun testAnAllofPetwithownerRoundTripPreservesAllFields() {
             val original =
@@ -766,7 +756,6 @@ class ComposedSchemaTest {
     @DisplayName("allOf with discriminator - Vehicle and Shape")
     inner class AllOfDiscriminatorTests {
         @Test
-        @Tag("unions301")
         @DisplayName("an all Of base decodes to the subtype its explicit discriminator mapping names")
         fun testAnAllOfBaseDecodesToTheSubtypeItsExplicitDiscriminatorMappingNames() {
             val result =
@@ -782,7 +771,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions302")
         @DisplayName("an all Of base decodes to the subtype its implicit schema name mapping names")
         fun testAnAllOfBaseDecodesToTheSubtypeItsImplicitSchemaNameMappingNames() {
             val result = json.decodeFromString<Shape>("""{"shapeType":"Circle","radius":1.5}""")
@@ -792,7 +780,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions303")
         @DisplayName("an unknown all Of discriminator value fails and the error names the value")
         fun testAnUnknownAllOfDiscriminatorValueFailsAndTheErrorNamesTheValue() {
             val serializer = com.example.petstore.ObjectSerializer()
@@ -807,7 +794,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions304")
         @DisplayName("an all Of base payload without its discriminator fails")
         fun testAnAllOfBasePayloadWithoutItsDiscriminatorFails() {
             val serializer = com.example.petstore.ObjectSerializer()
@@ -833,7 +819,6 @@ class ComposedSchemaTest {
         // on BOTH encode and decode -- this test pins that wire form.
 
         @Test
-        @Tag("unions041")
         @DisplayName("a one Of without a discriminator decodes each JSON shape to the variant that describes it")
         fun aOneOfWithoutADiscriminatorDecodesEachJsonShapeToTheVariantThatDescribesIt() {
             val list = json.decodeFromString<SetPetAvatarThumbnailRequest>("[]")
@@ -843,7 +828,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("misc049")
         @DisplayName("a binary value or a list of binary values is written as a list of base64 text items")
         fun aBinaryValueOrAListOfBinaryValuesIsWrittenAsAListOfBase64TextItems() {
             val raw = byteArrayOf(0x01, 0x02, 0x03, 0x04)
@@ -852,7 +836,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions022")
         @DisplayName("an array of byte variant of a oneOf round trips through base64 text")
         fun testAnArrayOfByteVariantOfAOneofRoundTripsThroughBase64Text() {
             val first = byteArrayOf(0x01)
@@ -873,7 +856,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions023")
         @DisplayName("a byte variant of a oneOf round trips through base64 text")
         fun testAByteVariantOfAOneofRoundTripsThroughBase64Text() {
             val wire = "\"AQIDBA==\""
@@ -894,7 +876,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions025")
         @DisplayName("treatment Record tries variants in declaration order")
         fun testTreatmentRecordTriesVariantsInDeclarationOrder() {
             val restored = json.decodeFromString<SetPetAvatarThumbnailRequest>("[]")
@@ -903,7 +884,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions029")
         @DisplayName("one Of wrappers have value equality")
         fun testOneOfWrappersHaveValueEquality() {
             val first = SetPetAvatarThumbnailRequest(actualInstance = byteArrayOf(0x01, 0x02))
@@ -927,7 +907,6 @@ class ComposedSchemaTest {
     @DisplayName("oneOf typed factories and accessors - ReserveStockResponse")
     inner class ReserveStockResponseAccessorTests {
         @Test
-        @Tag("unions001")
         @DisplayName("a factory wraps its variant and only its is accessor answers true")
         fun testAFactoryWrapsItsVariantAndOnlyItsIsAccessorAnswersTrue() {
             val reservation = Reservation(reservationId = 31L, quantity = 4)
@@ -939,7 +918,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions034")
         @DisplayName("a one Of wrappers typed accessor returns the held variant and nothing for the other")
         fun testAOneOfWrappersTypedAccessorReturnsTheHeldVariantAndNothingForTheOther() {
             val receipt =
@@ -960,7 +938,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions044")
         @DisplayName("each variant of a union has a typed constructor or factory and a typed accessor that identify the variant")
         fun eachVariantOfAUnionHasATypedConstructorOrFactoryAndATypedAccessorThatIdentifyTheVariant() {
             val reservation = Reservation(reservationId = 31L, quantity = 4)
@@ -969,7 +946,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions042")
         @DisplayName("a union wrapper built with no variant holds no instance so every is accessor is false")
         fun testAUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsAccessorIsFalse() {
             val union = ReserveStockResponse()
@@ -985,7 +961,6 @@ class ComposedSchemaTest {
     @DisplayName("anyOf typed factories and accessors - PetTreatment")
     inner class PetTreatmentAccessorTests {
         @Test
-        @Tag("unions046")
         @DisplayName("when a payload matches several any Of variants each matching variant reports itself")
         fun whenAPayloadMatchesSeveralAnyOfVariantsEachMatchingVariantReportsItself() {
             val union =
@@ -1004,7 +979,6 @@ class ComposedSchemaTest {
     @DisplayName("union wrapper contract behaviours")
     inner class UnionWrapperContractBehaviours {
         @Test
-        @Tag("unions039")
         @DisplayName("building a union wrapper from a value never validates it or throws even for null")
         fun buildingAUnionWrapperFromAValueNeverValidatesItOrThrowsEvenForNull() {
             assertNotNull(PetTreatment(actualInstance = null))
@@ -1012,7 +986,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @Tag("unions040")
         @DisplayName("a union wrappers typed accessor returns the variant it holds and nothing for the others")
         fun aUnionWrappersTypedAccessorReturnsTheVariantItHoldsAndNothingForTheOthers() {
             val reservation = Reservation(reservationId = 31L, quantity = 4)
@@ -1043,7 +1016,6 @@ class ComposedSchemaTest {
     }
 
     @Test
-    @Tag("misc292")
     @DisplayName("a union wrapper serializes to the bare variant payload and reading it back restores the value")
     fun aUnionWrapperSerializesToTheBareVariantPayloadAndReadingItBackRestoresTheValue() =
         runBlocking<Unit> {
@@ -1054,7 +1026,6 @@ class ComposedSchemaTest {
         }
 
     @Test
-    @Tag("misc294")
     @DisplayName("a subtype payload without its discriminator decodes as the variant its mapping names")
     fun aSubtypePayloadWithoutItsDiscriminatorDecodesAsTheVariantItsMappingNames() =
         runBlocking<Unit> {
@@ -1063,7 +1034,6 @@ class ComposedSchemaTest {
         }
 
     @Test
-    @Tag("serialization076")
     @DisplayName("decoding a union value that matches none of its candidates raises a serialization error")
     fun decodingAUnionValueThatMatchesNoneOfItsCandidatesRaisesASerializationError() =
         runBlocking<Unit> {
@@ -1073,7 +1043,6 @@ class ComposedSchemaTest {
         }
 
     @Test
-    @Tag("serialization082")
     @DisplayName("a missing or null discriminator property makes decoding fail naming the missing key")
     fun aMissingOrNullDiscriminatorPropertyMakesDecodingFailNamingTheMissingKey() =
         runBlocking<Unit> {
@@ -1085,7 +1054,6 @@ class ComposedSchemaTest {
         }
 
     @Test
-    @Tag("unions045")
     @DisplayName("two union values built from the same data compare equal decoded or built by a factory")
     fun twoUnionValuesBuiltFromTheSameDataCompareEqualDecodedOrBuiltByAFactory() =
         runBlocking<Unit> {
@@ -1094,7 +1062,6 @@ class ComposedSchemaTest {
         }
 
     @Test
-    @Tag("unions047")
     @DisplayName("a discriminator value that is not a listed mapping name raises a clear error not a fall through")
     fun aDiscriminatorValueThatIsNotAListedMappingNameRaisesAClearErrorNotAFallThrough() =
         runBlocking<Unit> {
@@ -1106,7 +1073,6 @@ class ComposedSchemaTest {
         }
 
     @Test
-    @Tag("merged211")
     @DisplayName("a union prints the value it holds rather than its type name")
     fun aUnionPrintsTheValueItHoldsRatherThanItsTypeName() {
         val food = PetFood.fromDryFood(DryFood(weightKg = 2.5))
@@ -1137,7 +1103,6 @@ class ComposedSchemaTest {
     }
 
     @Test
-    @Tag("merged105")
     @DisplayName("an anyOf value decoded from data that matches two variants equals the value a factory builds from it")
     fun anAnyofValueDecodedFromDataThatMatchesTwoVariantsEqualsTheValueAFactoryBuildsFromIt() {
         val contextualJson =

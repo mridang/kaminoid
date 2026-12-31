@@ -69,3 +69,5 @@ public struct Shipment: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.postcode), forKey: .postcode)
   }
 }
+
+extension Shipment: JSONObjectModel {}

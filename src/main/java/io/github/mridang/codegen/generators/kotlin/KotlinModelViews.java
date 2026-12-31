@@ -59,6 +59,7 @@ final class KotlinModelViews {
         out.put("ktNestedEnums", nestedEnums(view));
         variants(out, exclusive || inclusive ? view.variants() : List.of());
         out.put("ktMatches", matches(view));
+        out.put("ktUnionWrapperArgs", view.discriminator() == null ? "" : "objectOnly = true");
         out.put("ktDiscriminatorDoc", comment.apply(view.discriminator() == null ? "" : view.discriminator()));
         out.put("ktMappings", mapped || base ? mappings(view) : List.of());
         out.put("ktUnionMappings", mapped ? unionMappings(view) : List.of());

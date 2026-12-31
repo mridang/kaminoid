@@ -11,7 +11,6 @@ package com.example.petstore
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.slf4j.event.Level
 import org.slf4j.event.LoggingEvent
@@ -31,7 +30,6 @@ class CallHookTest {
         }
 
     @Test
-    @Tag("merged018")
     @DisplayName("the chain returns no observer when no hook returns one")
     fun theChainReturnsNoObserverWhenNoHookReturnsOne() {
         val silent = CallHook { _, _ -> null }
@@ -39,7 +37,6 @@ class CallHookTest {
     }
 
     @Test
-    @Tag("merged029")
     @DisplayName("a chain of no hooks does nothing")
     fun aChainOfNoHooksDoesNothing() {
         assertNull(CallHook.chain().start(info, mutableMapOf()))
@@ -64,7 +61,6 @@ class CallHookTest {
     }
 
     @Test
-    @Tag("hooks020")
     @DisplayName("chained hooks start in order finish their observers in reverse and skip a no op hook")
     fun chainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() {
         val log = mutableListOf<String>()
@@ -91,7 +87,6 @@ class CallHookTest {
     }
 
     @Test
-    @Tag("merged069")
     @DisplayName("a failing observer does not stop the other observers from finishing")
     fun aFailingObserverDoesNotStopTheOtherObserversFromFinishing() {
         val log = mutableListOf<String>()
@@ -130,7 +125,6 @@ class CallHookTest {
     }
 
     @Test
-    @Tag("hooks024")
     @DisplayName("a hook sees the headers as edited by the hooks before it")
     fun aHookSeesTheHeadersAsEditedByTheHooksBeforeIt() {
         val first =
@@ -217,7 +211,6 @@ class CallHookTest {
     }
 
     @Test
-    @Tag("logging001")
     @DisplayName("the logging hook writes one debug record with the agreed fields")
     fun theLoggingHookWritesOneDebugRecordWithTheAgreedFields() {
         val logger = logged(Level.DEBUG)
@@ -233,14 +226,12 @@ class CallHookTest {
     }
 
     @Test
-    @Tag("logging002")
     @DisplayName("no record of the logging hook holds a query string a header value or a credential")
     fun noRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() {
         assertFalse(logged(Level.TRACE).records.toString().contains("hidden-value"))
     }
 
     @Test
-    @Tag("logging003")
     @DisplayName("the logging hook writes one warning record for a retry")
     fun theLoggingHookWritesOneWarningRecordForARetry() {
         val logger = RecordingLogger(Level.DEBUG)

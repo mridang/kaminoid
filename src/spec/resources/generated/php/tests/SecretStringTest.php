@@ -25,7 +25,7 @@ test('every default text form prints the placeholder and never the value', funct
     expect("{$secret}")->toBe('***');
     expect(json_encode($secret))->toBe('"***"');
     expect(print_r($secret, true))->not->toContain('hunter2');
-})->group('secretstring001');
+});
 
 test('a secret held in a nested value prints as the placeholder at any depth', function (): void {
     $secret = new SecretString('hunter2');
@@ -35,14 +35,14 @@ test('a secret held in a nested value prints as the placeholder at any depth', f
     expect(print_r($nested, true))->toContain('***');
     expect(json_encode($nested))->toContain('***');
     expect(json_encode($nested))->not->toContain('hunter2');
-})->group('merged189');
+});
 
 test('the native serialisation of a secret is refused so the value is never written.', function (): void {
     $secret = new SecretString('hunter2');
 
     expect(fn (): string => serialize($secret))
         ->toThrow(\LogicException::class, 'SecretString cannot be serialized');
-})->group('merged293');
+});
 
 test('the serializer writes the plain string and reads it back as a secret', function (): void {
     $secret = new SecretString('plain');
@@ -52,41 +52,41 @@ test('the serializer writes the plain string and reads it back as a secret', fun
     expect($back)->toBeInstanceOf(SecretString::class);
     \assert($back instanceof SecretString);
     expect($back->equals($secret))->toBeTrue();
-})->group('secretstring003');
+});
 
 test('a copy keeps the value', function (): void {
     $secret = new SecretString('hunter2');
     $copy = clone $secret;
     expect($copy->expose())->toBe('hunter2');
     expect($copy->equals($secret))->toBeTrue();
-})->group('secretstring003');
+});
 
 test('a secret is built from a plain string and equality compares the values', function (): void {
     $secret = new SecretString('a');
     expect($secret->expose())->toBe('a');
     expect($secret->equals(new SecretString('a')))->toBeTrue();
     expect($secret->equals(new SecretString('b')))->toBeFalse();
-})->group('secretstring003');
+});
 
 test('a json string is read and written as a secret and equality compares the values', function (): void {
     $secret = \PetstoreClient\ObjectSerializer::deserialize('"a"', SecretString::class);
     expect(\PetstoreClient\ObjectSerializer::serialize($secret))->toBe('"a"');
     \assert($secret instanceof SecretString);
     expect($secret->equals(new SecretString('a')))->toBeTrue();
-})->group('secretstring003');
+});
 
 test('a null value is refused', function (): void {
     /** @var string $absent */
     $absent = json_decode('null');
 
     expect(fn () => new SecretString($absent))->toThrow(\TypeError::class);
-})->group('secretstring003');
+});
 
 test('only the accessor reveals the value', function (): void {
     expect((new SecretString('hunter2'))->expose())->toBe('hunter2');
-})->group('secretstring002');
+});
 
 test('two secrets with the same value are equal', function (): void {
     expect((new SecretString('a'))->equals(new SecretString('a')))->toBeTrue();
     expect((new SecretString('a'))->equals(new SecretString('b')))->toBeFalse();
-})->group('secretstring003');
+});

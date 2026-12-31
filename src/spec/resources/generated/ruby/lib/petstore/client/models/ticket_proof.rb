@@ -107,6 +107,11 @@ module Petstore::Client
         # @param data [Object] data to be matched against the list of oneOf items
         # @return [Object] Returns the model or the data itself
         def build(data)
+          unless data.is_a?(Hash)
+            raise ::Petstore::Client::Errors::SerializationException,
+                  "Expected a JSON object for TicketProof, got #{::Petstore::Client::ObjectSerializer.json_type_name(data)}"
+          end
+
           discriminator_value = data[openapi_discriminator_name]
           # Raise on missing/unknown discriminator instead of silently
           # falling through to the base type. Aligns with Swift / Dart /

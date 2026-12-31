@@ -60,7 +60,6 @@ public class CallHookTest
     [Fact(
         DisplayName = "chained hooks start in order finish their observers in reverse and skip a no op hook"
     )]
-    [Trait("bhv", "hooks020")]
     public void ChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook()
     {
         var log = new List<string>();
@@ -93,7 +92,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "a hook sees the headers as edited by the hooks before it")]
-    [Trait("bhv", "hooks024")]
     public void AHookSeesTheHeadersAsEditedByTheHooksBeforeIt()
     {
         var reader = new Reader();
@@ -108,7 +106,6 @@ public class CallHookTest
     [Fact(
         DisplayName = "a later hook that refuses the call finishes the observers already started and the caller gets its error"
     )]
-    [Trait("bhv", "hooks025")]
     public void ALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError()
     {
         var log = new List<string>();
@@ -141,7 +138,7 @@ public class CallHookTest
         property.SetMethod is null
         || property
             .SetMethod.ReturnParameter.GetRequiredCustomModifiers()
-            .Contains(typeof(System.Runtime.CompilerServices.IsExternalInit));
+            .Any(modifier => modifier.Name == "IsExternalInit");
 
     [Fact(
         DisplayName = "the call information and the outcome given to a call hook cannot be changed"
@@ -181,7 +178,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "a call hook chain refuses a null hook list")]
-    [Trait("bhv", "langcsharp053")]
     public void ACallHookChainRefusesANullHookList()
     {
         _ = Assert.Throws<ArgumentNullException>(() => ICallHook.Chain(null!));
@@ -247,7 +243,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "the logging hook writes one debug record with the agreed fields")]
-    [Trait("bhv", "logging001")]
     public void TheLoggingHookWritesOneDebugRecordWithTheAgreedFields()
     {
         var (level, pairs, _) = Assert.Single(LogFailedCall(LogLevel.Debug).Records);
@@ -262,7 +257,6 @@ public class CallHookTest
     [Fact(
         DisplayName = "no record of the logging hook holds a query string a header value or a credential"
     )]
-    [Trait("bhv", "logging002")]
     public void NoRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential()
     {
         Assert.DoesNotContain(
@@ -273,7 +267,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "the logging hook writes one warning record for a retry")]
-    [Trait("bhv", "logging003")]
     public void TheLoggingHookWritesOneWarningRecordForARetry()
     {
         var logger = new RecordingLogger(LogLevel.Debug);
@@ -293,7 +286,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "a call hook chain returns no observer when no hook returns one")]
-    [Trait("bhv", "merged018")]
     public void ACallHookChainReturnsNoObserverWhenNoHookReturnsOne()
     {
         var info = new CallInfo(
@@ -323,7 +315,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "a chain of no hooks does nothing")]
-    [Trait("bhv", "merged029")]
     public void AChainOfNoHooksDoesNothing()
     {
         var headers = new Dictionary<string, string>();
@@ -349,7 +340,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "a failing observer does not stop the other observers from finishing")]
-    [Trait("bhv", "merged069")]
     public void AFailingObserverDoesNotStopTheOtherObserversFromFinishing()
     {
         var log = new List<string>();

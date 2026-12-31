@@ -94,6 +94,9 @@ export class WetFood {
         throw missingField(this.volumeMl, "volumeMl", "volumeMl is required");
       }
     }
+    if (this.foodType === null) {
+      throw missingField(this.foodType, "foodType", "foodType is required");
+    }
     if (this.foodType != null && typeof this.foodType !== "string") {
       throw invalidField(
         ["foodType"],

@@ -22,13 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class ConfigurationTest {
 
   @Test
-  @Tag("config005")
   @DisplayName("a configuration built with no settings has the documented defaults")
   void configurationBuiltWithNoSettingsHasTheDocumentedDefaults() {
     Configuration config = Configuration.builder().build();
@@ -38,7 +36,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config007")
   @DisplayName("builder returns configuration builder instance")
   void builderReturnsConfigurationBuilderInstance() {
     Configuration.Builder builder = Configuration.builder();
@@ -47,7 +44,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config011")
   @DisplayName("the base URL that is set is read back")
   void theBaseUrlThatIsSetIsReadBack() {
     Configuration config = Configuration.builder().baseUrl("https://custom.example.com").build();
@@ -56,7 +52,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config013")
   @DisplayName("builder sets single default header")
   void builderSetsSingleDefaultHeader() {
     Configuration config =
@@ -66,7 +61,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config012")
   @DisplayName("builder sets multiple default headers")
   void builderSetsMultipleDefaultHeaders() {
     Configuration config =
@@ -82,7 +76,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config002")
   @DisplayName("builder accumulates headers")
   void builderAccumulatesHeaders() {
     Configuration config =
@@ -99,7 +92,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config010")
   @DisplayName("the builder carries every field that is set onto the built object")
   void theBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject() {
     Configuration config =
@@ -115,7 +107,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config008")
   @DisplayName("builder server resolves url")
   void builderServerResolvesUrl() {
     ServerConfiguration server =
@@ -132,7 +123,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config009")
   @DisplayName("builder server with variable overrides")
   void builderServerWithVariableOverrides() {
     ServerConfiguration server =
@@ -150,7 +140,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config001")
   @DisplayName("a base URL set on the builder takes precedence over a chosen server")
   void baseUrlSetOnTheBuilderTakesPrecedenceOverAChosenServer() {
     ServerConfiguration server = new ServerConfiguration("https://api.example.com", null, Map.of());
@@ -162,7 +151,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config019")
   @DisplayName("the default configuration factory returns the spec base URL")
   void theDefaultConfigurationFactoryReturnsTheSpecBaseURL() {
     Configuration config = Configuration.defaultConfiguration();
@@ -173,7 +161,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config015")
   @DisplayName("inspect masks sensitive default headers")
   void inspectMasksSensitiveDefaultHeaders() {
     String text =
@@ -189,7 +176,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config014")
   @DisplayName("default configuration is stateless")
   void defaultConfigurationIsStateless() {
     // There is no settable process-wide default: every call hands back a
@@ -202,7 +188,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config006")
   @DisplayName("two objects built from one builder are separate instances")
   void twoObjectsBuiltFromOneBuilderAreSeparateInstances() {
     Configuration.Builder builder = Configuration.builder().baseUrl("https://example.com");
@@ -214,7 +199,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config003")
   @DisplayName("every builder setter returns the same builder so calls chain")
   void everyBuilderSetterReturnsTheSameBuilderSoCallsChain() {
     Configuration.Builder builder = Configuration.builder();
@@ -228,7 +212,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config018")
   @DisplayName("a default constructed or built configuration uses the base URL from the spec")
   void defaultConstructedOrBuiltConfigurationUsesTheBaseUrlFromTheSpec() {
     assertEquals("/api/v3", Configuration.builder().build().getBaseUrl());
@@ -236,7 +219,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config020")
   @DisplayName(
       "a configuration builder chain sets the base URL and default headers in one configuration")
   void configurationBuilderChainSetsTheBaseUrlAndDefaultHeadersInOneConfiguration() {
@@ -253,7 +235,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config022")
   @DisplayName("mutating the returned default headers does not change the configuration")
   void mutatingTheReturnedDefaultHeadersDoesNotChangeTheConfiguration() {
     Configuration config = Configuration.builder().defaultHeader("X-Key", "value").build();
@@ -264,7 +245,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config024")
   @DisplayName(
       "no process wide default configuration exists so each lookup returns a fresh configuration")
   void noProcessWideDefaultConfigurationExistsSoEachLookupReturnsAFreshConfiguration() {
@@ -278,14 +258,12 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("merged038")
   @DisplayName("a configuration has no call hook unless one was set")
   void configurationHasNoCallHookUnlessOneWasSet() {
     assertNull(Configuration.builder().build().getCallHook());
   }
 
   @Test
-  @Tag("merged253")
   @DisplayName("passing null to the builder clears the call hook")
   void passingNullToTheBuilderClearsTheCallHook() {
     CallHook hook = (info, headers) -> null;
@@ -294,7 +272,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("merged264")
   @DisplayName("the builder stores the call hook on the configuration it builds")
   void theBuilderStoresTheCallHookOnTheConfigurationItBuilds() {
     CallHook hook = (info, headers) -> null;
@@ -303,7 +280,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("hooks022")
   @DisplayName("the string form of a configuration does not print the call hook")
   void theStringFormOfAConfigurationDoesNotPrintTheCallHook() {
     CallHook hook = (info, headers) -> null;
@@ -312,7 +288,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("config026")
   @DisplayName("a configuration built through the builder returns the base URL set on the builder")
   void configurationBuiltThroughTheBuilderReturnsTheBaseUrlSetOnTheBuilder() {
     assertEquals(
@@ -321,7 +296,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("misc136")
   @DisplayName(
       "the configurations debug text shows the base URL and the non sensitive default headers")
   void theConfigurationsDebugTextShowsTheBaseURLAndTheNonSensitiveDefaultHeaders() {
@@ -336,7 +310,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("misc175")
   @DisplayName("credential bearing header names are recognised in any letter case others are not")
   void credentialBearingHeaderNamesAreRecognisedInAnyLetterCaseOthersAreNot() {
     String text =
@@ -352,7 +325,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("options973")
   @DisplayName(
       "the text form of a configuration masks a default query parameter whose name is sensitive")
   void theTextFormOfAConfigurationMasksADefaultQueryParameterWhoseNameIsSensitive() {
@@ -367,7 +339,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("misc276")
   @DisplayName(
       "the default configuration and builder both use the base URL declared in the specification")
   void theDefaultConfigurationAndBuilderBothUseTheBaseURLDeclaredInTheSpecification() {
@@ -376,7 +347,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("misc279")
   @DisplayName(
       "changing the headers returned from a configuration does not change the headers it holds")
   void changingTheHeadersReturnedFromAConfigurationDoesNotChangeTheHeadersItHolds() {
@@ -396,7 +366,6 @@ class ConfigurationTest {
   }
 
   @Test
-  @Tag("merged288")
   @DisplayName("the last base url set on the builder wins")
   void theLastBaseUrlSetOnTheBuilderWins() {
     Configuration config =

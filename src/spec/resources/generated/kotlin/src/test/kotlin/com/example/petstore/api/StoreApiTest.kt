@@ -33,7 +33,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -66,7 +65,6 @@ class StoreApiTest {
     }
 
     @Test
-    @Tag("alpn010")
     @DisplayName("an HTTP/2 connection delivers the events of a server-sent event stream")
     fun AnHTTP2ConnectionDeliversTheEventsOfAServerSentEventStream() =
         runBlocking<Unit> {
@@ -87,7 +85,6 @@ class StoreApiTest {
         private val api: StoreApi get() = sharedApi
 
         @Test
-        @Tag("operations117")
         @DisplayName("placing an order returns the placed order")
         fun testPlacingAnOrderReturnsThePlacedOrder() {
             val order =
@@ -107,7 +104,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations119")
         @DisplayName("place order with http info returns the full result with its status code")
         fun testPlaceOrderWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val order =
@@ -128,7 +124,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations104")
         @DisplayName("getting an order by id returns that order")
         fun testGettingAnOrderByIdReturnsThatOrder() {
             val result = runBlocking { api.getOrderById(1L) }
@@ -138,7 +133,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations105")
         @DisplayName("get order by id with http info returns the full result with its status code")
         fun testGetOrderByIdWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val result = runBlocking { api.getOrderByIdWithHttpInfo(1L) }
@@ -149,14 +143,12 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations099")
         @DisplayName("deleting an order sends the delete request")
         fun testDeletingAnOrderSendsTheDeleteRequest() {
             assertDoesNotThrow { runBlocking { api.deleteOrder(1L) } }
         }
 
         @Test
-        @Tag("operations110")
         @DisplayName("getOrderById picks the status specific error class for each typed status route")
         fun testGetorderbyidPicksTheStatusSpecificErrorClassForEachTypedStatusRoute() {
             val cases =
@@ -179,7 +171,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations102")
         @DisplayName("getting the inventory returns the counts by status")
         fun testGettingTheInventoryReturnsTheCountsByStatus() {
             val result = runBlocking { api.getInventory() }
@@ -188,7 +179,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations103")
         @DisplayName("get inventory with http info returns the full result with its status code")
         fun testGetInventoryWithHttpInfoReturnsTheFullResultWithItsStatusCode() {
             val result = runBlocking { api.getInventoryWithHttpInfo() }
@@ -203,7 +193,6 @@ class StoreApiTest {
     @DisplayName("Mock tests")
     inner class MockTests {
         @Test
-        @Tag("misc011")
         @DisplayName("an options object for an operation with no parameters accepts timeout headers and retries")
         fun anOptionsObjectForAnOperationWithNoParametersAcceptsTimeoutHeadersAndRetries() {
             val built =
@@ -234,7 +223,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("misc013")
         @DisplayName("an operation with no parameters can be called with no argument and returns its result")
         fun anOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() =
             runBlocking<Unit> {
@@ -273,7 +261,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations106")
         @DisplayName("getting an order that is not found raises the not found error")
         fun testGettingAnOrderThatIsNotFoundRaisesTheNotFoundError() {
             val engine =
@@ -299,7 +286,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations118")
         @DisplayName("placing an order that fails with a server error raises the server error")
         fun testPlacingAnOrderThatFailsWithAServerErrorRaisesTheServerError() {
             val engine =
@@ -334,7 +320,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations126")
         @DisplayName("place order without an argument sends no body")
         fun testPlaceOrderWithoutAnArgumentSendsNoBody() {
             var sent: String? = null
@@ -347,7 +332,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("merged025")
         @DisplayName("placing an order with an order sends the order as a json body")
         fun testPlaceOrderWithAnOrderSendsTheOrderAsAJsonBody() {
             var sent: String? = null
@@ -374,7 +358,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations100")
         @DisplayName("deleting an order that is not found raises the not found error")
         fun testDeletingAnOrderThatIsNotFoundRaisesTheNotFoundError() {
             val engine =
@@ -418,7 +401,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations098")
         @DisplayName("create account sends the write only password and decodes the read only id")
         fun testCreateAccountSendsTheWriteOnlyPasswordAndDecodesTheReadOnlyId() {
             // F1128/D56
@@ -445,7 +427,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("retries976")
         @DisplayName("an operation whose document turns retries off is sent once whatever max retries and shouldRetry say")
         fun anOperationWhoseDocumentTurnsRetriesOffIsSentOnceWhateverMaxRetriesAndShouldretrySay() {
             var hits = 0
@@ -461,7 +442,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("retries977")
         @DisplayName("the shouldRetry of the per call options decides for that call only")
         fun theShouldRetryOfThePerCallOptionsDecidesForThatCallOnly() {
             var hits = 0
@@ -476,14 +456,12 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations113")
         @DisplayName("get swatch decodes a bare enum")
         fun getSwatchDecodesABareEnum() {
             assertEquals(Swatch.GREEN, runBlocking { capturingStoreApi("\"green\"").getSwatch() })
         }
 
         @Test
-        @Tag("operations114")
         @DisplayName("get swatch groups decodes enum leaves into swatch")
         fun getSwatchGroupsDecodesEnumLeavesIntoSwatch() {
             assertEquals(
@@ -493,7 +471,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations115")
         @DisplayName("get timestamp groups decodes date time leaves into date")
         fun getTimestampGroupsDecodesDateTimeLeavesIntoDate() {
             val groups =
@@ -504,7 +481,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations108")
         @DisplayName("get department decodes the mutually recursive models")
         fun getDepartmentDecodesTheMutuallyRecursiveModels() {
             val department =
@@ -515,7 +491,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations109")
         @DisplayName("get matrix decodes an array of integer arrays")
         fun getMatrixDecodesAnArrayOfIntegerArrays() {
             assertEquals(
@@ -535,7 +510,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations116")
         @DisplayName("get tree decodes the self recursive model")
         fun getTreeDecodesTheSelfRecursiveModel() {
             val tree =
@@ -544,7 +518,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations123")
         @DisplayName("test get defaults applies the schema defaults to missing fields")
         fun testTestGetDefaultsAppliesTheSchemaDefaultsToMissingFields() {
             val defaults = runBlocking { capturingStoreApi("{}").getDefaults() }
@@ -554,7 +527,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("merged130")
         @DisplayName("an explicit null from the server is kept over the schema default")
         fun anExplicitNullFromTheServerIsKeptOverTheSchemaDefault() {
             val defaults = runBlocking { capturingStoreApi("""{"retries":null,"mode":null,"label":null}""").getDefaults() }
@@ -564,7 +536,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations112")
         @DisplayName("get stock item decodes the int enum and the nested arrays")
         fun testGetStockItemDecodesTheIntEnumAndTheNestedArrays() {
             val item =
@@ -577,7 +548,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations129")
         @DisplayName("a 200 response from reserve stock decodes as the existing reservation")
         fun testA200ResponseFromReserveStockDecodesAsTheExistingReservation() {
             val existing =
@@ -589,7 +559,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("misc114")
         @DisplayName("a success response is decoded by the decoder for the status code actually received")
         fun aSuccessResponseIsDecodedByTheDecoderForTheStatusCodeActuallyReceived() {
             val created =
@@ -613,7 +582,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations120")
         @DisplayName("reserve stock decodes a 201 body as the new receipt")
         fun reserveStockDecodesA201BodyAsTheNewReceipt() {
             val created =
@@ -628,7 +596,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("misc048")
         @DisplayName("a success status no declared response names decodes as the operations union return type")
         fun aSuccessStatusNoDeclaredResponseNamesDecodesAsTheOperationsUnionReturnType() {
             val result =
@@ -639,7 +606,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("serialization861")
         @DisplayName("a binary success body beside a JSON one is the bytes member of the union")
         fun aBinarySuccessBodyBesideAJsonOneIsTheBytesMemberOfTheUnion() {
             for (status in listOf(HttpStatusCode.OK, HttpStatusCode.NonAuthoritativeInformation)) {
@@ -656,7 +622,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations154")
         @DisplayName("a response body is checked only against the schema of its own status code")
         fun aResponseBodyIsCheckedOnlyAgainstTheSchemaOfItsOwnStatusCode() {
             assertThrows(com.example.petstore.errors.SerializationException::class.java) {
@@ -672,7 +637,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("unions036")
         @DisplayName("the response status selects which declared variant decodes a response and a misfit is refused")
         fun testTheResponseStatusSelectsWhichDeclaredVariantDecodesAResponseAndAMisfitIsRefused() {
             assertThrows(com.example.petstore.errors.SerializationException::class.java) {
@@ -690,7 +654,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations124")
         @DisplayName("test get order by tracking id puts the lowercase uuid in the path")
         fun testTestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath() {
             val paths = mutableListOf<String>()
@@ -726,7 +689,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("langkotlin053")
         @DisplayName("a time of day in a query keeps non zero milliseconds and drops finer precision")
         fun aTimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision() {
             val captured = mutableListOf<String>()
@@ -755,7 +717,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations155")
         @DisplayName("an operation sends its query parameters in the order the specification declares them")
         fun anOperationSendsItsQueryParametersInTheOrderTheSpecificationDeclaresThem() {
             var query = ""
@@ -788,7 +749,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations128")
         @DisplayName("a content query parameter that cannot be serialized raises a serialization error sending nothing")
         fun aContentQueryParameterThatCannotBeSerializedRaisesASerializationErrorSendingNothing() {
             var requests = 0
@@ -816,7 +776,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations139")
         @DisplayName("a time query parameter keeps its fractional seconds when non zero")
         fun aTimeQueryParameterKeepsItsFractionalSecondsWhenNonZero() {
             val captured = mutableListOf<String>()
@@ -845,7 +804,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations122")
         @DisplayName("get by swatch sends the enum wire value in the path, query and header")
         fun testGetBySwatchSendsTheEnumWireValueInThePathQueryAndHeader() {
             var capturedPath: String? = null
@@ -884,7 +842,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations107")
         @DisplayName("get by swatch omits the optional query parameter and header when they are not set")
         fun testGetBySwatchOmitsTheOptionalQueryParameterAndHeaderWhenTheyAreNotSet() {
             var capturedQuery: String? = null
@@ -913,7 +870,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations006")
         @DisplayName("the raw body is a string and never null even for an empty body")
         fun theRawBodyIsAStringAndNeverNullEvenForAnEmptyBody() {
             val result = runBlocking { capturingStoreApi("", HttpStatusCode.NoContent).deleteOrderWithHttpInfo(1L) }
@@ -924,7 +880,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations018")
         @DisplayName("the with http info variant returns a result with status data headers and raw body")
         fun theWithHttpInfoVariantReturnsAResultWithStatusDataHeadersAndRawBody() {
             val body = """{"id":7,"petId":1,"quantity":1,"status":"placed","complete":false}"""
@@ -938,7 +893,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations097")
         @DisplayName("content json query param is the object serializer output")
         fun contentJsonQueryParamIsTheObjectSerializerOutput() {
             var query: io.ktor.http.Parameters? = null
@@ -950,7 +904,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations121")
         @DisplayName("search store sends the content header x filter as the object serializer JSON")
         fun searchStoreSendsTheContentHeaderXFilterAsTheObjectSerializerJSON() {
             var header: String? = null
@@ -962,7 +915,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations101")
         @DisplayName("get grouped categories deserializes nested leaves to typed models")
         fun testGetGroupedCategoriesDeserializesNestedLeavesToTypedModels() {
             // The response is Array<Map<String, Category>>. Each leaf value must
@@ -998,7 +950,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations096")
         @DisplayName("an operation without parameters or security takes per call headers")
         fun testAnOperationWithoutParametersOrSecurityTakesPerCallHeaders() {
             val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
@@ -1029,7 +980,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("servers031")
         @DisplayName("an operation under a path item with its own servers is sent to a server chosen from them")
         fun anOperationUnderAPathItemWithItsOwnServersIsSentToAServerChosenFromThem() {
             var capturedUrl: String? = null
@@ -1055,7 +1005,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("operations166")
         @DisplayName("a PATCH, HEAD, OPTIONS or TRACE operation is sent with its own HTTP method")
         fun apatchheadoptionsOrTRACEOperationIsSentWithItsOwnHTTPMethod() {
             val methods = mutableListOf<String>()
@@ -1094,7 +1043,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("headers501")
         @DisplayName("typed response headers read each declared header in its type leaving absent ones empty")
         fun typedResponseHeadersReadEachDeclaredHeaderInItsTypeLeavingAbsentOnesEmpty() {
             val headers =
@@ -1109,7 +1057,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("merged054")
         @DisplayName("a declared list header reads every line of a repeated header")
         fun aDeclaredListHeaderReadsEveryLineOfARepeatedHeader() {
             val headers =
@@ -1122,7 +1069,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("headers502")
         @DisplayName("a response header that does not parse as its declared type raises a serialization error")
         fun aResponseHeaderThatDoesNotParseAsItsDeclaredTypeRaisesASerializationError() {
             val error =
@@ -1137,7 +1083,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("headers800")
         @DisplayName("a date-time response header is read into the date-time type")
         fun aDateTimeResponseHeaderIsReadIntoTheDateTimeType() {
             val headers =
@@ -1150,7 +1095,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("headers801")
         @DisplayName("a date-time response header that is not rfc3339 raises a serialization error")
         fun aDateTimeResponseHeaderThatIsNotRfc3339RaisesASerializationError() {
             val error =
@@ -1165,7 +1109,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("headers802")
         @DisplayName("a header declared on a 404 response is read in its declared type whatever the case of its name, and an absent one stays empty")
         fun aHeaderDeclaredOnA404ResponseIsReadInItsDeclaredTypeWhateverTheCaseOfItsNameAndAnAbsentOneStaysEmpty() {
             val headers =
@@ -1186,7 +1129,6 @@ class StoreApiTest {
         }
 
         @Test
-        @Tag("headers803")
         @DisplayName("a header declared on a 5XX response is read in its declared type, and an absent one stays empty")
         fun aHeaderDeclaredOnA5xxResponseIsReadInItsDeclaredTypeAndAnAbsentOneStaysEmpty() {
             val headers =
@@ -1206,7 +1148,6 @@ class StoreApiTest {
     }
 
     @Test
-    @Tag("merged180")
     @DisplayName("a response element of the wrong type raises a serialization error")
     fun aResponseElementOfTheWrongTypeRaisesASerializationError() {
         val client =
@@ -1226,7 +1167,6 @@ class StoreApiTest {
     }
 
     @Test
-    @Tag("merged251")
     @DisplayName("operations without a request body do not mention a request content type selector in their docs")
     fun operationsWithoutARequestBodyDoNotMentionARequestContentTypeSelectorInTheirDocs() {
         val source =
@@ -1245,7 +1185,6 @@ class StoreApiTest {
     }
 
     @Test
-    @Tag("merged247")
     @DisplayName("no generated doc comment carries an HTML entity")
     fun noGeneratedDocCommentCarriesAnHtmlEntity() {
         val source =

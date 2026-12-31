@@ -16,7 +16,8 @@ namespace PetstoreClient.Models;
 [JsonConverter(typeof(SetPetAvatarThumbnailRequestConverter))]
 public class SetPetAvatarThumbnailRequest(object value)
     : IEquatable<SetPetAvatarThumbnailRequest>,
-        global::PetstoreClient.IOneOfWrapper
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -167,7 +168,7 @@ public class SetPetAvatarThumbnailRequest(object value)
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the SetPetAvatarThumbnailRequest union"
+                    "SetPetAvatarThumbnailRequest holds a value that is not one of its variants"
                 );
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(

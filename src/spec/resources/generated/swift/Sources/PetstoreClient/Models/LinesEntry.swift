@@ -76,3 +76,5 @@ public struct LinesEntry: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.lines), forKey: .lines)
   }
 }
+
+extension LinesEntry: JSONObjectModel {}

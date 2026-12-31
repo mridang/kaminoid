@@ -56,7 +56,6 @@ func (panickingObserver) Finish(outcome CallOutcome) {
 	panic("observer failed")
 }
 
-// bhv: merged069
 func TestCallHook_AFailingObserverDoesNotStopTheOthersFromFinishing(t *testing.T) {
 	t.Parallel()
 	var log []string
@@ -79,7 +78,6 @@ func TestCallHook_AFailingObserverDoesNotStopTheOthersFromFinishing(t *testing.T
 	}
 }
 
-// bhv: hooks020
 func TestCallHook_ChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook(t *testing.T) {
 	t.Parallel()
 	var log []string
@@ -101,7 +99,6 @@ func TestCallHook_ChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipAN
 	}
 }
 
-// bhv: hooks024
 func TestCallHook_AHookSeesTheHeadersAsEditedByTheHooksBeforeIt(t *testing.T) {
 	t.Parallel()
 	first := CallHookFunc(func(ctx context.Context, info CallInfo, headers map[string]string) (CallObserver, error) {
@@ -122,7 +119,6 @@ func TestCallHook_AHookSeesTheHeadersAsEditedByTheHooksBeforeIt(t *testing.T) {
 	}
 }
 
-// bhv: hooks025
 func TestCallHook_ALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError(t *testing.T) {
 	t.Parallel()
 	var log []string
@@ -199,7 +195,6 @@ func TestCallHook_TheCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged
 	}
 }
 
-// bhv: merged226
 func TestCallHook_CallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost(t *testing.T) {
 	t.Parallel()
 	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
@@ -212,7 +207,6 @@ func TestCallHook_CallInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost(t *tes
 	}
 }
 
-// bhv: merged227
 func TestCallHook_CallInfoReadsTheLowerCaseHostWithoutPortUserinfoOrBrackets(t *testing.T) {
 	t.Parallel()
 	clk := &chainClock{now: time.Unix(1_700_000_000, 0)}
@@ -314,7 +308,6 @@ func loggedCall(t *testing.T, lowest slog.Level) []slog.Record {
 	return handler.records
 }
 
-// bhv: logging001
 func TestCallHook_TheLoggingHookWritesOneDebugRecordWithTheAgreedFields(t *testing.T) {
 	t.Parallel()
 	records := loggedCall(t, slog.LevelDebug)
@@ -328,7 +321,6 @@ func TestCallHook_TheLoggingHookWritesOneDebugRecordWithTheAgreedFields(t *testi
 	}
 }
 
-// bhv: logging002
 func TestCallHook_NoRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential(t *testing.T) {
 	t.Parallel()
 	for _, record := range loggedCall(t, levelTrace) {
@@ -338,7 +330,6 @@ func TestCallHook_NoRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACreden
 	}
 }
 
-// bhv: logging003
 func TestCallHook_TheLoggingHookWritesOneWarningRecordForARetry(t *testing.T) {
 	t.Parallel()
 	handler := &recordingHandler{lowest: slog.LevelDebug}
@@ -367,7 +358,6 @@ func TestCallHook_AChainOfCallHooksIsItselfACallHook(t *testing.T) {
 	}
 }
 
-// bhv: merged018
 func TestCallHook_ACallHookChainReturnsNoObserverWhenNoHookReturnsOne(t *testing.T) {
 	t.Parallel()
 	var log []string

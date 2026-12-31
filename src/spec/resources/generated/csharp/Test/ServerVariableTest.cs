@@ -19,7 +19,6 @@ public class ServerVariableTest
     private static readonly string[] ExpectedCopiedValues = ["api", "staging"];
 
     [Fact(DisplayName = "exposes the default value description and enum values")]
-    [Trait("bhv", "servers017")]
     public void ExposesTheDefaultValueDescriptionAndEnumValues()
     {
         var variable = new ServerVariable("v3", "API version", ["v2", "v3"]);
@@ -30,7 +29,6 @@ public class ServerVariableTest
     }
 
     [Fact(DisplayName = "a null description is allowed")]
-    [Trait("bhv", "servers015")]
     public void ANullDescriptionIsAllowed()
     {
         var variable = new ServerVariable("api", null, ["api", "staging"]);
@@ -40,7 +38,6 @@ public class ServerVariableTest
     }
 
     [Fact(DisplayName = "empty enum values means any value allowed")]
-    [Trait("bhv", "servers016")]
     public void EmptyEnumValuesMeansAnyValueAllowed()
     {
         var variable = new ServerVariable("anything", null, []);
@@ -49,7 +46,6 @@ public class ServerVariableTest
     }
 
     [Fact(DisplayName = "enum does not contain a value outside the allowed set")]
-    [Trait("bhv", "servers019")]
     public void EnumDoesNotContainAValueOutsideTheAllowedSet()
     {
         var variable = new ServerVariable("v3", null, ["v2", "v3"]);
@@ -58,7 +54,6 @@ public class ServerVariableTest
     }
 
     [Fact(DisplayName = "a server variable freezes its enum values so they cannot be mutated")]
-    [Trait("bhv", "servers024")]
     public void AServerVariableFreezesItsEnumValuesSoTheyCannotBeMutated()
     {
         var variable = new ServerVariable("v3", null, ["v2", "v3"]);
@@ -70,7 +65,6 @@ public class ServerVariableTest
     [Fact(
         DisplayName = "two server variables built with the same default description and allowed values are equal"
     )]
-    [Trait("bhv", "servers027")]
     public void TwoServerVariablesBuiltWithTheSameDefaultDescriptionAndAllowedValuesAreEqual()
     {
         var first = new ServerVariable("v3", "API version", ["v2", "v3"]);
@@ -86,7 +80,6 @@ public class ServerVariableTest
     [Fact(
         DisplayName = "changing the allowed values a server variable was built from does not change them"
     )]
-    [Trait("bhv", "servers026")]
     public void ChangingTheAllowedValuesAServerVariableWasBuiltFromDoesNotChangeThem()
     {
         var allowed = new List<string> { "api", "staging" };

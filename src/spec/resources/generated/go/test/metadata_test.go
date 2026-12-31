@@ -32,7 +32,6 @@ func TestMetadata_AdditionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchanged
 	}
 }
 
-// bhv: models008
 func TestMetadata_SerializeEmptyMetadata(t *testing.T) {
 	t.Parallel()
 	original := models.NewMetadata()
@@ -51,7 +50,6 @@ func TestMetadata_SerializeEmptyMetadata(t *testing.T) {
 	}
 }
 
-// bhv: models010
 func TestMetadata_ADeclaredPropertyWinsOverACollidingAdditionalProperty(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -81,7 +79,6 @@ func TestMetadata_ADeclaredPropertyWinsOverACollidingAdditionalProperty(t *testi
 	}
 }
 
-// bhv: merged095
 func TestMetadata_AModelDeserializesFromItsJsonForm(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{"createdAt":"2024-01-15T10:30:00+00:00"}`)
@@ -95,7 +92,6 @@ func TestMetadata_AModelDeserializesFromItsJsonForm(t *testing.T) {
 
 // A model without a password field has no String method, so its JSON form is
 // what carries the additional properties.
-// bhv: models012
 func TestMetadata_TheStringFormShowsTheFieldsAndTheAdditionalPropertiesMap(t *testing.T) {
 	t.Parallel()
 	metadata := models.Metadata{AdditionalProperties: map[string]string{"extraKey": "extraValue"}}
@@ -109,7 +105,6 @@ func TestMetadata_TheStringFormShowsTheFieldsAndTheAdditionalPropertiesMap(t *te
 }
 
 // Keys the schema does not declare are captured into AdditionalProperties.
-// bhv: misc288
 func TestMetadata_ASnakeCaseInputKeyAtTheTopLevelOfAnObjectIsCapturedAsAnUndeclaredExtra(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -121,7 +116,6 @@ func TestMetadata_ASnakeCaseInputKeyAtTheTopLevelOfAnObjectIsCapturedAsAnUndecla
 	}
 }
 
-// bhv: misc289
 func TestMetadata_ASnakeCaseInputKeyInsideAListElementIsCapturedAsAnUndeclaredExtra(t *testing.T) {
 	t.Parallel()
 	var items []models.Metadata
@@ -136,7 +130,6 @@ func TestMetadata_ASnakeCaseInputKeyInsideAListElementIsCapturedAsAnUndeclaredEx
 	}
 }
 
-// bhv: misc290
 func TestFreeform_AnUndeclaredKeyWhoseValueIsADictionarySurvivesASerializeAndDeserializeRoundTrip(t *testing.T) {
 	t.Parallel()
 	var first models.Freeform
@@ -157,7 +150,6 @@ func TestFreeform_AnUndeclaredKeyWhoseValueIsADictionarySurvivesASerializeAndDes
 	}
 }
 
-// bhv: models001
 func TestMetadata_UndeclaredKeysAreCapturedIntoAdditionalProperties(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -173,7 +165,6 @@ func TestMetadata_UndeclaredKeysAreCapturedIntoAdditionalProperties(t *testing.T
 }
 
 // Two models that differ only in AdditionalProperties are not equal.
-// bhv: models005
 func TestMetadata_EqualityIncludesAdditionalProperties(t *testing.T) {
 	t.Parallel()
 	var a models.Metadata
@@ -190,7 +181,6 @@ func TestMetadata_EqualityIncludesAdditionalProperties(t *testing.T) {
 	}
 }
 
-// bhv: models003
 func TestMetadata_AnEmptyJSONObjectDecodesToAnEmptyModel(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{}`)
@@ -202,7 +192,6 @@ func TestMetadata_AnEmptyJSONObjectDecodesToAnEmptyModel(t *testing.T) {
 	}
 }
 
-// bhv: models030
 func TestMetadata_ASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName(t *testing.T) {
 	t.Parallel()
 
@@ -215,7 +204,6 @@ func TestMetadata_ASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName
 	}
 }
 
-// bhv: models004
 func TestMetadata_DeserializesAdditionalStringProperties(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -228,7 +216,6 @@ func TestMetadata_DeserializesAdditionalStringProperties(t *testing.T) {
 }
 
 // The additional properties are a string-keyed map of the value type; the compiler checks the annotation.
-// bhv: models009
 func TestMetadata_AdditionalPropertiesWithADeclaredValueTypeAreExposedAsAStringKeyedMapOfIt(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -241,7 +228,6 @@ func TestMetadata_AdditionalPropertiesWithADeclaredValueTypeAreExposedAsAStringK
 	}
 }
 
-// bhv: models704
 func TestSensors_APatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTypeFailsDecoding(t *testing.T) {
 	t.Parallel()
 	var sensors models.Sensors
@@ -258,7 +244,6 @@ func TestSensors_APatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTy
 	}
 }
 
-// bhv: models025
 func TestAnAdditionalPropertyWithTheWrongJsonTypeFailsTheDecodeAndExtrasAffectEquality(t *testing.T) {
 	t.Parallel()
 	t.Run("wrongJsonTypeFailsTheDecode", func(t *testing.T) {
@@ -282,7 +267,6 @@ func TestAnAdditionalPropertyWithTheWrongJsonTypeFailsTheDecodeAndExtrasAffectEq
 	})
 }
 
-// bhv: models026
 func TestATypedAdditionalPropertyDecodesToItsModelAndUndeclaredKeysSurviveARoundTrip(t *testing.T) {
 	t.Parallel()
 	t.Run("modelValuedAdditionalPropertyDecodesToTheModel", func(t *testing.T) {
@@ -317,7 +301,6 @@ func TestATypedAdditionalPropertyDecodesToItsModelAndUndeclaredKeysSurviveARound
 }
 
 // A null extra is rejected unless the value schema is nullable.
-// bhv: models027
 func TestCounters_ANullAdditionalPropertyValueIsRejectedUnlessTheValueSchemaIsNullable(t *testing.T) {
 	t.Parallel()
 	var counters models.Counters
@@ -334,7 +317,6 @@ func TestCounters_ANullAdditionalPropertyValueIsRejectedUnlessTheValueSchemaIsNu
 }
 
 // A typed extra is written flat in its wire form, after the declared properties.
-// bhv: models028
 func TestMoments_ATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDeclaredProperties(t *testing.T) {
 	t.Parallel()
 	var moments models.Moments
@@ -362,7 +344,6 @@ func TestMoments_ATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDecla
 }
 
 // A free-form additionalProperties keeps every JSON value as it arrives.
-// bhv: models029
 func TestFreeform_AFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSONValue(t *testing.T) {
 	t.Parallel()
 	var freeform models.Freeform
@@ -377,7 +358,6 @@ func TestFreeform_AFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSON
 	}
 }
 
-// bhv: merged166
 func TestMetadata_MetadataMiscasedKeyIsAnAdditionalPropertyNotTheDeclaredField(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -405,7 +385,6 @@ func TestMetadata_MetadataMiscasedKeyIsAnAdditionalPropertyNotTheDeclaredField(t
 // `@example null`. Such a line carries no information and pollutes the model.
 // The Go model template never emits example doc lines in that form, so this is
 // a parity assertion that should already pass and stay passing.
-// bhv: models007
 func TestMetadata_NoGeneratedModelCarriesALiteralExampleNullDocLine(t *testing.T) {
 	t.Parallel()
 	modelPath := filepath.Join("..", "pkg", "models", "metadata.go")
@@ -422,7 +401,6 @@ func TestMetadata_NoGeneratedModelCarriesALiteralExampleNullDocLine(t *testing.T
 }
 
 // Every doc comment the generator writes, in the models, the operations and the options, is free of HTML entities.
-// bhv: merged247
 func TestMetadata_NoGeneratedDocCommentCarriesAnHTMLEntity(t *testing.T) {
 	t.Parallel()
 	var files []string
@@ -458,7 +436,6 @@ func TestMetadata_NoGeneratedDocCommentCarriesAnHTMLEntity(t *testing.T) {
 
 // An operation's summary and description reach the doc comment of its method verbatim, quotes and code literals included.
 // gofmt writes a pair of apostrophes in a doc comment as a closing double quotation mark.
-// bhv: merged250
 func TestMetadata_OperationProseReachesTheDocCommentVerbatim(t *testing.T) {
 	t.Parallel()
 	source, err := os.ReadFile(filepath.Join("..", "pkg", "pet_api.go"))
@@ -477,7 +454,6 @@ func TestMetadata_OperationProseReachesTheDocCommentVerbatim(t *testing.T) {
 
 // F1156: the file header prints the info description as prose, so the
 // backslash-escaped quotes of the string-literal form must not reach it.
-// bhv: models006
 func TestMetadata_FileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuotes(t *testing.T) {
 	t.Parallel()
 	modelPath := filepath.Join("..", "pkg", "models", "metadata.go")
@@ -493,7 +469,6 @@ func TestMetadata_FileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuote
 
 // Generated documentation text carries no escaped characters: no comment line in
 // the generated package holds an HTML entity.
-// bhv: merged242
 func TestMetadata_GeneratedDocumentationTextCarriesNoEscapedCharacters(t *testing.T) {
 	t.Parallel()
 	entities := []string{"&" + "quot;", "&" + "amp;", "&" + "#39;", "&" + "#34;", "&" + "lt;", "&" + "gt;"}
@@ -522,7 +497,6 @@ func TestMetadata_GeneratedDocumentationTextCarriesNoEscapedCharacters(t *testin
 	}
 }
 
-// bhv: models011
 func TestMetadata_ARoundTripPreservesTheAdditionalPropertiesOfAModel(t *testing.T) {
 	t.Parallel()
 	original := models.Metadata{AdditionalProperties: map[string]string{"customField": "hello", "anotherField": "world"}}
@@ -542,7 +516,6 @@ func TestMetadata_ARoundTripPreservesTheAdditionalPropertiesOfAModel(t *testing.
 	}
 }
 
-// bhv: models013
 func TestMetadata_ANewlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionNeverNull(t *testing.T) {
 	t.Parallel()
 	metadata := models.NewMetadata()
@@ -551,7 +524,6 @@ func TestMetadata_ANewlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionN
 	}
 }
 
-// bhv: models024
 func TestMetadata_ANewlyBuiltModelLeavesItsOptionalPropertiesUnset(t *testing.T) {
 	t.Parallel()
 	metadata := models.NewMetadata()
@@ -560,7 +532,6 @@ func TestMetadata_ANewlyBuiltModelLeavesItsOptionalPropertiesUnset(t *testing.T)
 	}
 }
 
-// bhv: models015
 func TestMetadata_AChangedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal(t *testing.T) {
 	t.Parallel()
 	var created models.DateTime
@@ -588,9 +559,9 @@ func TestMetadata_ACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed(t 
 // A Go model has no hash of its own; equal maps give the same encoded text, which is what a caller keys by.
 func TestMetadata_DictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashEqual(t *testing.T) {
 	t.Parallel()
-	a := models.AliasContainers{Bags: &[]map[string]any}
-	b := models.AliasContainers{Bags: &[]map[string]any}
-	c := models.AliasContainers{Bags: &[]map[string]any}
+	a := models.AliasContainers{Bags: &[]map[string]any{{"k": 1, "s": "v"}}}
+	b := models.AliasContainers{Bags: &[]map[string]any{{"s": "v", "k": 1}}}
+	c := models.AliasContainers{Bags: &[]map[string]any{{"k": 2, "s": "v"}}}
 	if !a.Equal(&b) {
 		t.Error("expected the same entries in another key order to be equal")
 	}
@@ -602,7 +573,6 @@ func TestMetadata_DictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashE
 	}
 }
 
-// bhv: models016
 func TestMetadata_ACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt(t *testing.T) {
 	t.Parallel()
 	var created models.DateTime
@@ -622,7 +592,6 @@ func TestMetadata_ACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKe
 	}
 }
 
-// bhv: models019
 func TestMetadata_TwoModelsWithADifferentValueInAnyFieldCompareUnequal(t *testing.T) {
 	t.Parallel()
 	first := models.Metadata{AdditionalProperties: map[string]string{"k": "1"}}
@@ -632,7 +601,6 @@ func TestMetadata_TwoModelsWithADifferentValueInAnyFieldCompareUnequal(t *testin
 	}
 }
 
-// bhv: models023
 func TestMetadata_UndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -647,7 +615,6 @@ func TestMetadata_UndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalPro
 }
 
 // Declares a non-empty description: Go has no manifest field for it, so the package comment of the module's root package carries it.
-// bhv: models002
 func TestMetadata_DeclaresANonEmptyDescription(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "pkg", "doc.go"))
@@ -681,7 +648,6 @@ func TestMetadata_DeclaresANonEmptyDescription(t *testing.T) {
 	}
 }
 
-// bhv: merged011
 func TestMetadata_ABuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties(t *testing.T) {
 	t.Parallel()
 	var m models.Metadata

@@ -96,9 +96,9 @@ class DossierEither {
       );
     }
     for (final v in _values) {
-      if (v is! Map && !(v is DossierLetter || v is DossierParcel || false)) {
+      if (!(v is DossierLetter || v is DossierParcel || false)) {
         throw SerializationException(
-          'Cannot serialize DossierEither: ${v.runtimeType} is not a variant of DossierEither',
+          'DossierEither holds a value that is not one of its variants',
         );
       }
     }

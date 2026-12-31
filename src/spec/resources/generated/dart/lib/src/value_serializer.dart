@@ -359,6 +359,7 @@ String cookiePairs(String name, Object? value, bool explode) {
     }
     return '$name=${pairs.entries.expand((e) => [e.key, e.value]).join(",")}';
   }
+  _refuseNestedItems(name, value);
   final items = _toStringList(value);
   if (items != null) {
     if (items.isEmpty) {
@@ -576,6 +577,22 @@ Map<String, String> _flatProperties(
   return pairs;
 }
 
+/// Refuses a list parameter that holds an object or a list, naming the index of
+/// the item: no OAS parameter style writes one. An item that becomes one scalar
+/// (bytes, a date, an enum value, a union of scalars) is legal.
+void _refuseNestedItems(String paramName, Object? value) {
+  if (value is Uint8List || value is! Iterable<Object?>) return;
+  for (final (index, item) in value.indexed) {
+    if ((item is Iterable<Object?> && item is! Uint8List) ||
+        parameterObject(item) != null) {
+      throw SerializationException(
+        "Parameter '$paramName' has a nested value under '$index', which "
+        'cannot be written in this style',
+      );
+    }
+  }
+}
+
 List<(String, String)> _entriesOf(Map<String, String> pairs) => [
   for (final e in pairs.entries) (e.key, e.value),
 ];
@@ -677,6 +694,7 @@ Object? _writeStyled(
   String style,
   bool explode,
 ) {
+  _refuseNestedItems(paramName, value);
   if (style.isEmpty) {
     return serializeValue(value, location, schemaType, collectionFormat);
   }
@@ -910,6 +928,14 @@ List<String>? _toStringList(Object? value) {
     return (value as Iterable<Object?>).map((item) => stringify(item)).toList();
   }
   return null;
+}
+
+/// The address the transport dials for [proxy], as `host:port`. A URL without a
+/// port means the default port of its scheme, 80 for `http` and 443 for
+/// `https`, and an IPv6 host keeps its brackets.
+String proxyAddress(Uri proxy) {
+  final host = proxy.host.contains(':') ? '[${proxy.host}]' : proxy.host;
+  return '$host:${proxy.port}';
 }
 
 /// Whether two URLs have the same scheme, host and effective port.

@@ -292,7 +292,7 @@ public final class DartModelView {
                 ? List.of(text(defaultText)) : List.of());
         row.put("requiredDefaults", OptionalBlock.when(required && !nullable && has(defaultText)));
         row.put("timeValues", OptionalBlock.when(shape != null && shape.time()));
-        row.put("anyValues", OptionalBlock.when(shape != null && shape.any()));
+        row.put("untypedValues", OptionalBlock.when(shape != null && shape.any()));
         row.put("decimalValues", OptionalBlock.when(shape != null && shape.declaredDecimalNumber()));
         row.put("nullKeepers", OptionalBlock.when(threeState || (!field.strict() && field.writesNull())));
         row.put("presenceChecks", OptionalBlock.when(required && nullable));
@@ -424,6 +424,7 @@ public final class DartModelView {
         out.put("typedExtras", extra && view.typedAdditionalProperties() && additional != null
                 ? List.of(Map.of("shapeCoded", additional.coded())) : List.of());
         out.put("untypedExtras", OptionalBlock.when(extra && !view.typedAdditionalProperties()));
+        out.put("untypedExtrasText", String.valueOf(extra && !view.typedAdditionalProperties()));
         out.put("extraValue", additional == null ? "wireValue(entry.value)" : text(additional.coded().get("entryValue")));
         out.put("closings", OptionalBlock.when(!view.extended() && view.closed()));
         out.put("threeStateModels", OptionalBlock.when(view.hasThreeState()));
@@ -513,6 +514,15 @@ public final class DartModelView {
     /** The anyOf of values the model declares. */
     public List<Map<String, Object>> valueAnyOfs() {
         return union(decided().inclusiveUnion(), true);
+    }
+
+    /**
+     * The anyOf unions of this model, under a name that does not read as a flag.
+     *
+     * @return the same list as {@link #anyOfs()}
+     */
+    public List<Map<String, Object>> alternativeOfs() {
+        return anyOfs();
     }
 
     /** The anyOf of models the model declares. */

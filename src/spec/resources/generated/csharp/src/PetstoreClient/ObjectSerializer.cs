@@ -32,6 +32,12 @@ internal interface IOneOfWrapper
 }
 
 /// <summary>
+/// Implemented by every generated union without a discriminator, whose variants can be an array or a
+/// scalar. Every other generated class decodes from a JSON object only.
+/// </summary>
+internal interface IOpenUnion { }
+
+/// <summary>
 /// Handles JSON serialization and deserialization for API requests and responses.
 /// All serde operations in the generated client route through this class.
 /// The parameter encoding methods provide consistent value conversion for
@@ -89,7 +95,7 @@ internal partial class ObjectSerializer
             if (!wrapper.HoldsVariant)
             {
                 throw new SerializationException(
-                    $"A value of type {wrapper.ActualInstance?.GetType().Name ?? "null"} is not a variant of the {value.GetType().Name} union"
+                    $"{value.GetType().Name} holds a value that is not one of its variants"
                 );
             }
             value = wrapper.ActualInstance;
@@ -203,6 +209,7 @@ internal partial class ObjectSerializer
             json = json[1..];
         }
         RejectExcessiveDepth(json);
+        RejectNonObject(json, typeof(T));
         T? result;
         try
         {
@@ -279,24 +286,47 @@ internal partial class ObjectSerializer
     }
 
     /// <summary>
-    /// A null element in an array or map of models is not an object, so it is
-    /// rejected rather than handed to the caller: the generated element type
-    /// cannot say whether the items schema is nullable, so null model
-    /// elements are always refused.
+    /// A model and a union with a discriminator are JSON objects, so any other JSON type is refused here,
+    /// before the platform decoder words the failure. The text names the type and never the payload.
+    /// </summary>
+    private static void RejectNonObject(string json, System.Type targetType)
+    {
+        if (!IsModelType(targetType) || typeof(IOpenUnion).IsAssignableFrom(targetType))
+        {
+            return;
+        }
+        ReadOnlySpan<char> text = json.AsSpan().TrimStart(" \t\r\n");
+        string? found = text.IsEmpty
+            ? null
+            : text[0] switch
+            {
+                '[' => "array",
+                '"' => "string",
+                't' or 'f' => "boolean",
+                '-' or (>= '0' and <= '9') => "number",
+                _ => null,
+            };
+        if (found is not null)
+        {
+            throw new SerializationException(
+                $"Failed to deserialize JSON: Expected a JSON object for {targetType.Name}, got {found}"
+            );
+        }
+    }
+
+    /// <summary>
+    /// A null element in an array or map of models, or of a list or map nested in
+    /// another one, is not an object, so it is rejected rather than handed to the
+    /// caller: the generated element type cannot say whether the items schema is
+    /// nullable, so null elements are always refused.
     /// </summary>
     private static void RejectNullModelElements(object? value, System.Type targetType)
     {
-        System.Type? elementType = null;
-        if (targetType.IsGenericType)
-        {
-            System.Type[] arguments = targetType.GetGenericArguments();
-            elementType = arguments[^1];
-        }
-        else if (targetType.IsArray)
-        {
-            elementType = targetType.GetElementType();
-        }
-        if (elementType is null || !IsModelType(elementType))
+        System.Type? elementType = CollectionElementType(targetType);
+        if (
+            elementType is null
+            || !(IsModelType(elementType) || CollectionElementType(elementType) is not null)
+        )
         {
             return;
         }
@@ -305,6 +335,7 @@ internal partial class ObjectSerializer
             foreach (DictionaryEntry entry in dictionary)
             {
                 RejectNullModelElement(entry.Value, entry.Key, elementType);
+                RejectNullModelElements(entry.Value, elementType);
             }
         }
         else if (value is IEnumerable elements)
@@ -313,9 +344,28 @@ internal partial class ObjectSerializer
             foreach (object? element in elements)
             {
                 RejectNullModelElement(element, index, elementType);
+                RejectNullModelElements(element, elementType);
                 index++;
             }
         }
+    }
+
+    private static System.Type? CollectionElementType(System.Type type)
+    {
+        if (type == typeof(string) || !typeof(IEnumerable).IsAssignableFrom(type))
+        {
+            return null;
+        }
+        if (type.IsArray)
+        {
+            return type.GetElementType();
+        }
+        if (type.IsGenericType)
+        {
+            System.Type[] arguments = type.GetGenericArguments();
+            return arguments[^1];
+        }
+        return null;
     }
 
     private static void RejectNullModelElement(
@@ -373,6 +423,7 @@ internal partial class ObjectSerializer
                 "yyyy-MM-dd'T'HH:mm:ss.fffzzz",
                 System.Globalization.CultureInfo.InvariantCulture
             ),
+            System.Uri uri => uri.OriginalString,
             Enum e => StringifyEnum(e),
             double d when !double.IsFinite(d) => throw NotFinite(d),
             float fl when !float.IsFinite(fl) => throw NotFinite(fl),

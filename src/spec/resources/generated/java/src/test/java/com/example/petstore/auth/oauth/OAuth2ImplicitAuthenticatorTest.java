@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -34,7 +33,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit003")
   @DisplayName("builds authorization url with response type token")
   void buildsAuthorizationUrlWithResponseTypeToken() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -46,7 +44,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit002")
   @DisplayName("builds authorization url with client id")
   void buildsAuthorizationUrlWithClientId() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -57,7 +54,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit004")
   @DisplayName("builds authorization url with scopes")
   void buildsAuthorizationUrlWithScopes() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -69,7 +65,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode007")
   @DisplayName("the authorization url carries the state value")
   void theAuthorizationUrlCarriesTheStateValue() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -80,7 +75,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode004")
   @DisplayName(
       "the implicit authorization URL percent encodes reserved punctuation and keeps tilde")
   void theImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde() {
@@ -111,7 +105,6 @@ class OAuth2ImplicitAuthenticatorTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"abc\r\nInjected: yes", "abc\u0000def", "abc\u007Fdef", "tökén"})
-  @Tag("authoauthtwoimplicit014")
   @DisplayName("rejects a non ASCII access token with the RFC 7230 message")
   void rejectsANonASCIIAccessTokenWithTheRFC7230Message(String token) {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -126,7 +119,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit006")
   @DisplayName("a generated scheme wrapper builds its authorization url from the spec")
   void generatedSchemeWrapperBuildsItsAuthorizationUrlFromTheSpec() {
     BrowserAuthImplicitAuthenticator auth =
@@ -139,7 +131,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit016")
   @DisplayName("an implicit access token may contain a tab")
   void anImplicitAccessTokenMayContainATab() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -149,7 +140,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit007")
   @DisplayName("get auth headers returns bearer after set access token")
   void getAuthHeadersReturnsBearerAfterSetAccessToken() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -161,7 +151,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit012")
   @DisplayName("a request fails when the access token is not set")
   void requestFailsWhenTheAccessTokenIsNotSet() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -174,7 +163,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit013")
   @DisplayName("an empty access token is refused")
   void anEmptyAccessTokenIsRefused() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -186,7 +174,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode018")
   @DisplayName("omits an empty state from the authorization url")
   void omitsAnEmptyStateFromTheAuthorizationUrl() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -198,7 +185,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode014")
   @DisplayName("the authenticator reports the host it was configured with")
   void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -211,7 +197,6 @@ class OAuth2ImplicitAuthenticatorTest {
    * set, its value must be absent from the string and a {@code ***} redaction marker present.
    */
   @Test
-  @Tag("authbasic006")
   @DisplayName("the string form of the implicit scheme masks the access token")
   void theStringFormOfTheImplicitSchemeMasksTheAccessToken() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -222,7 +207,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode025")
   @DisplayName("the redacted repr shows the non secret fields")
   void theRedactedReprShowsTheNonSecretFields() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -239,7 +223,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("merged274")
   @DisplayName("the field that holds the token is declared volatile")
   void theFieldThatHoldsTheTokenIsDeclaredVolatile() throws NoSuchFieldException {
     assertTrue(
@@ -248,7 +231,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme016")
   @DisplayName(
       "every implicit scheme counts an empty environment variable as unset and fails naming it")
   void theImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
@@ -266,7 +248,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth049")
   @DisplayName(
       "the implicit flow builds an exact authorize URL with response type token and percent encoded"
           + " scopes")

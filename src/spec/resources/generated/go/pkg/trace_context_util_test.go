@@ -23,7 +23,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// bhv: tracing003
 func TestTraceContextUtil_EmptyHeadersDoNotCauseException(t *testing.T) {
 	t.Parallel()
 	headers := make(map[string]string)
@@ -32,7 +31,6 @@ func TestTraceContextUtil_EmptyHeadersDoNotCauseException(t *testing.T) {
 	InjectTraceContext(context.Background(), headers)
 }
 
-// bhv: tracing001
 func TestTraceContextUtil_DoesNotInjectTraceparentWithoutOTel(t *testing.T) {
 	t.Parallel()
 	headers := make(map[string]string)
@@ -44,7 +42,6 @@ func TestTraceContextUtil_DoesNotInjectTraceparentWithoutOTel(t *testing.T) {
 	}
 }
 
-// bhv: tracing002
 func TestTraceContextUtil_DoesNotInjectTracestateWithoutOTel(t *testing.T) {
 	t.Parallel()
 	headers := make(map[string]string)
@@ -56,7 +53,6 @@ func TestTraceContextUtil_DoesNotInjectTracestateWithoutOTel(t *testing.T) {
 	}
 }
 
-// bhv: tracing010
 func TestTraceContextUtil_AddingTraceContextPreservesTheAuthorizationHeader(t *testing.T) {
 	t.Parallel()
 	headers := map[string]string{
@@ -70,7 +66,6 @@ func TestTraceContextUtil_AddingTraceContextPreservesTheAuthorizationHeader(t *t
 	}
 }
 
-// bhv: tracing012
 func TestTraceContextUtil_PreservesXRequestIDHeader(t *testing.T) {
 	t.Parallel()
 	headers := map[string]string{
@@ -84,7 +79,6 @@ func TestTraceContextUtil_PreservesXRequestIDHeader(t *testing.T) {
 	}
 }
 
-// bhv: tracing009
 func TestTraceContextUtil_AddingTraceContextPreservesAllExistingHeaders(t *testing.T) {
 	t.Parallel()
 	headers := map[string]string{
@@ -109,7 +103,6 @@ func TestTraceContextUtil_AddingTraceContextPreservesAllExistingHeaders(t *testi
 // Registering and clearing the propagator while requests inject trace context
 // is race-free: the suite runs with -race, which fails on an unsynchronised
 // global.
-// bhv: langgo099
 func TestTraceContextUtil_ReplacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree(t *testing.T) {
 	t.Cleanup(func() { SetTraceContextPropagator(nil) })
 	var wg sync.WaitGroup
@@ -172,7 +165,6 @@ func remoteParent(t *testing.T, state string) context.Context {
 	return trace.ContextWithRemoteSpanContext(context.Background(), parent)
 }
 
-// bhv: tracing006
 func TestTraceContextUtil_InjectsTraceparentWhenASpanIsActive(t *testing.T) {
 	ctx, span, exporter := withActiveSpan(t, context.Background(), sdktrace.AlwaysSample())
 	headers := map[string]string{}
@@ -190,7 +182,6 @@ func TestTraceContextUtil_InjectsTraceparentWhenASpanIsActive(t *testing.T) {
 	}
 }
 
-// bhv: tracing005
 func TestTraceContextUtil_IncludesTracestateWhenPresentOnTheActiveSpan(t *testing.T) {
 	ctx, span, _ := withActiveSpan(t, remoteParent(t, "vendor=value"), sdktrace.AlwaysSample())
 	defer span.End()
@@ -203,7 +194,6 @@ func TestTraceContextUtil_IncludesTracestateWhenPresentOnTheActiveSpan(t *testin
 	}
 }
 
-// bhv: tracing008
 func TestTraceContextUtil_OmitsTracestateWhenEmptyOnTheActiveSpan(t *testing.T) {
 	ctx, span, _ := withActiveSpan(t, context.Background(), sdktrace.AlwaysSample())
 	defer span.End()
@@ -219,7 +209,6 @@ func TestTraceContextUtil_OmitsTracestateWhenEmptyOnTheActiveSpan(t *testing.T) 
 	}
 }
 
-// bhv: tracing004
 func TestTraceContextUtil_FormatsTraceFlagsCorrectlyOnTheActiveSpan(t *testing.T) {
 	for _, tc := range []struct {
 		sampler sdktrace.Sampler
@@ -243,7 +232,6 @@ func TestTraceContextUtil_FormatsTraceFlagsCorrectlyOnTheActiveSpan(t *testing.T
 }
 
 // A propagator the caller registers is the one used, and headers already on the request are kept.
-// bhv: misc002
 func TestTraceContextUtil_ATracePropagatorTheCallerRegistersInjectsTraceContextAndKeepsExistingHeaders(t *testing.T) {
 	SetTraceContextPropagator(func(_ context.Context, headers map[string]string) {
 		headers["traceparent"] = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
@@ -260,7 +248,6 @@ func TestTraceContextUtil_ATracePropagatorTheCallerRegistersInjectsTraceContextA
 	}
 }
 
-// bhv: langgo101
 func TestTraceContextUtil_AnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet(t *testing.T) {
 	_, span, _ := withActiveSpan(t, context.Background(), sdktrace.AlwaysSample())
 	defer span.End()

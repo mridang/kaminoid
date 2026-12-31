@@ -55,3 +55,5 @@ public struct Thread: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.topic), forKey: .topic)
   }
 }
+
+extension Thread: JSONObjectModel {}

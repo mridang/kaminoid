@@ -55,3 +55,5 @@ public struct CrewRoster: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.names), forKey: .names)
   }
 }
+
+extension CrewRoster: JSONObjectModel {}

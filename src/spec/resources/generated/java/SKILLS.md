@@ -397,6 +397,7 @@ import com.example.petstore.errors.ApiException;
 import com.example.petstore.errors.ClientException;
 import com.example.petstore.errors.NotFoundException;
 import com.example.petstore.errors.ServerException;
+import com.example.petstore.errors.OpenAPIException;
 import com.example.petstore.models.Adoption;
 import com.example.petstore.api.options.CreateAdoptionOptions;
 
@@ -413,6 +414,8 @@ class ErrorHandling {
             System.out.println("Server error: " + e.getMessage());
         } catch (ApiException e) {
             System.out.println("API error: " + e.getMessage());
+        } catch (OpenAPIException e) {
+            System.out.println("SDK error: " + e.getMessage());
         }
     }
 }

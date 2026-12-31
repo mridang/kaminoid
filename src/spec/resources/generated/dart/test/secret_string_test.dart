@@ -13,22 +13,17 @@ import 'package:petstore_client/src/object_serializer.dart' show serialize;
 
 void main() {
   group('secrets at any depth and in printed authenticators', () {
-    test(
-      'a secret held by a nested model is masked at any depth.',
-      tags: ['merged188'],
-      () {
-        const nested = <String, Object?>{
-          'inner': {'deep': SecretString('hunter2')},
-        };
-        final text = serialize(nested);
-        expect(text, isNot(contains('hunter2')));
-        expect(text, contains('***'));
-      },
-    );
+    test('a secret held by a nested model is masked at any depth.', () {
+      const nested = <String, Object?>{
+        'inner': {'deep': SecretString('hunter2')},
+      };
+      final text = serialize(nested);
+      expect(text, isNot(contains('hunter2')));
+      expect(text, contains('***'));
+    });
 
     test(
       'a secret held in a nested value prints as the placeholder at any depth.',
-      tags: ['merged189'],
       () {
         final printed = <Object?>[
           {
@@ -39,34 +34,29 @@ void main() {
       },
     );
 
-    test(
-      'the printed output of each authenticator hides its secret',
-      tags: ['merged297'],
-      () {
-        final printed = [
-          BearerAuthenticator(host: '/api/v3', token: 'hunter2').toString(),
-          BasicAuthenticator(
-            host: '/api/v3',
-            username: 'user',
-            password: 'hunter2',
-          ).toString(),
-          ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'api_key',
-            apiKey: 'hunter2',
-            location: ApiKeyLocation.header,
-          ).toString(),
-        ];
-        for (final text in printed) {
-          expect(text, isNot(contains('hunter2')));
-        }
-      },
-    );
+    test('the printed output of each authenticator hides its secret', () {
+      final printed = [
+        BearerAuthenticator(host: '/api/v3', token: 'hunter2').toString(),
+        BasicAuthenticator(
+          host: '/api/v3',
+          username: 'user',
+          password: 'hunter2',
+        ).toString(),
+        ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'api_key',
+          apiKey: 'hunter2',
+          location: ApiKeyLocation.header,
+        ).toString(),
+      ];
+      for (final text in printed) {
+        expect(text, isNot(contains('hunter2')));
+      }
+    });
   });
   group('SecretString', () {
     test(
       'every default text form prints the placeholder and never the value',
-      tags: ['secretstring001'],
       () {
         const secret = SecretString('hunter2');
         expect(secret.toString(), equals('***'));
@@ -77,7 +67,6 @@ void main() {
 
     test(
       'the json form of a secret is the placeholder and never the value',
-      tags: ['merged293'],
       () {
         const secret = SecretString('hunter2');
         expect(secret.toJson(), equals('***'));
@@ -85,28 +74,24 @@ void main() {
       },
     );
 
-    test('only the accessor reveals the value', tags: ['secretstring002'], () {
+    test('only the accessor reveals the value', () {
       expect(const SecretString('hunter2').expose(), equals('hunter2'));
     });
 
-    test('a copy keeps the value', tags: ['secretstring003'], () {
+    test('a copy keeps the value', () {
       const secret = SecretString('hunter2');
       final copy = SecretString(secret.expose());
       expect(copy.expose(), equals('hunter2'));
       expect(copy, equals(secret));
     });
 
-    test(
-      'two secrets with the same value are equal',
-      tags: ['secretstring003'],
-      () {
-        expect(const SecretString('a'), equals(const SecretString('a')));
-        expect(
-          const SecretString('a').hashCode,
-          equals(const SecretString('a').hashCode),
-        );
-        expect(const SecretString('a'), isNot(equals(const SecretString('b'))));
-      },
-    );
+    test('two secrets with the same value are equal', () {
+      expect(const SecretString('a'), equals(const SecretString('a')));
+      expect(
+        const SecretString('a').hashCode,
+        equals(const SecretString('a').hashCode),
+      );
+      expect(const SecretString('a'), isNot(equals(const SecretString('b'))));
+    });
   });
 }

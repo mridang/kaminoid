@@ -61,3 +61,5 @@ public struct UnexpectedFailure: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.message), forKey: .message)
   }
 }
+
+extension UnexpectedFailure: JSONObjectModel {}

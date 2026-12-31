@@ -55,3 +55,5 @@ public struct PlanShelvesRequest: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.slots), forKey: .slots)
   }
 }
+
+extension PlanShelvesRequest: JSONObjectModel {}

@@ -89,8 +89,7 @@ defmodule PetstoreClient.Models.Parcel do
   # The discriminator is read by key, which only a JSON object supports; any
   # other non-nil value is a wire-shape failure, not a raw Access error.
   def build(data) when not is_map(data) and not is_nil(data) do
-    raise PetstoreClient.Errors.SerializationException,
-      message: "Expected a JSON object for Parcel, got #{inspect(data)}"
+    PetstoreClient.ObjectSerializer.expected_object!(__MODULE__, data)
   end
 
   def build(data) do

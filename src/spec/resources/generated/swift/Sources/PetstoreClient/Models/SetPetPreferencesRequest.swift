@@ -138,3 +138,5 @@ public struct SetPetPreferencesRequest: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.labels), forKey: .labels)
   }
 }
+
+extension SetPetPreferencesRequest: JSONObjectModel {}

@@ -75,7 +75,6 @@ func createAuthCodeAuthenticator() *oauth.OAuth2AuthorizationCodeAuthenticator {
 	)
 }
 
-// bhv: authoauthtwoauthcode006
 func TestOAuth2AuthorizationCodeAuthenticator_BuildsAuthorizationUrlWithRequiredParams(t *testing.T) {
 	t.Parallel()
 	auth := createAuthCodeAuthenticator()
@@ -99,7 +98,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_BuildsAuthorizationUrlWithRequired
 	}
 }
 
-// bhv: authoauthtwoauthcode007
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesTheStateValue(t *testing.T) {
 	t.Parallel()
 	auth := createAuthCodeAuthenticator()
@@ -114,7 +112,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesTheState
 // ExchangeCode runs on a callback goroutine while requests read the exchanged
 // flag on others. Run under the race detector (make test), this fails when the
 // flag is a plain bool.
-// bhv: merged260
 func TestOAuth2AuthorizationCodeAuthenticator_SharedAuthenticatorStateIsSafeUnderConcurrentUse(t *testing.T) {
 	t.Parallel()
 	client := &fakeAuthCodeClient{
@@ -149,7 +146,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_SharedAuthenticatorStateIsSafeUnde
 
 // oauth-exchangecode-no-empty-code-guard: ExchangeCode must reject an empty or
 // whitespace-only code before issuing the token POST.
-// bhv: authoauthtwoauthcode010
 func TestOAuth2AuthorizationCodeAuthenticator_ExchangingAnEmptyAuthorizationCodeIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, bad := range []string{"", "   ", "\t"} {
@@ -167,7 +163,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_ExchangingAnEmptyAuthorizationCode
 	}
 }
 
-// bhv: authoauthtwoauthcode011
 func TestOAuth2AuthorizationCodeAuthenticator_ExchangeCodeRejectsWhitespaceOnlyCode(t *testing.T) {
 	t.Parallel()
 	// oauth-exchangecode-no-empty-code-guard: a whitespace-only code is distinct
@@ -183,7 +178,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_ExchangeCodeRejectsWhitespaceOnlyC
 	}
 }
 
-// bhv: authoauthtwoauthcode012
 func TestOAuth2AuthorizationCodeAuthenticator_ExchangesCodeWithCorrectGrantType(t *testing.T) {
 	t.Parallel()
 	client := &fakeAuthCodeClient{
@@ -214,7 +208,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_ExchangesCodeWithCorrectGrantType(
 	}
 }
 
-// bhv: authoauthtwoauthcode015
 func TestOAuth2AuthorizationCodeAuthenticator_IncludesRefreshTokenOnRefresh(t *testing.T) {
 	t.Parallel()
 	client := &fakeAuthCodeClient{
@@ -246,7 +239,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_IncludesRefreshTokenOnRefresh(t *t
 	}
 }
 
-// bhv: authoauthtwoauthcode003
 func TestOAuth2AuthorizationCodeAuthenticator_AuthHeadersBeforeExchangeReturnsRecoverableError(t *testing.T) {
 	t.Parallel()
 	authObj := createAuthCodeAuthenticator()
@@ -276,7 +268,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_AuthHeadersBeforeExchangeReturnsRe
 
 // Auth headers requested before the code exchange fail with an error that names
 // ExchangeCode, the call the caller has to make first.
-// bhv: authoauthtwoauthcode030
 func TestOAuth2AuthorizationCodeAuthenticator_AuthHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst(t *testing.T) {
 	t.Parallel()
 	authObj := createAuthCodeAuthenticator()
@@ -290,7 +281,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_AuthHeadersBeforeTheCodeExchangeFa
 	}
 }
 
-// bhv: authoauthtwoauthcode014
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthenticatorReportsTheHostItWasConfiguredWith(t *testing.T) {
 	t.Parallel()
 	authObj := createAuthCodeAuthenticator()
@@ -300,7 +290,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthenticatorReportsTheHostItWa
 	}
 }
 
-// bhv: authbasic006
 func TestOAuth2AuthorizationCodeAuthenticator_TheStringFormOfAnAuthorizationCodeAuthenticatorMasksTheClientSecret(t *testing.T) {
 	t.Parallel()
 	authObj := createAuthCodeAuthenticator()
@@ -314,7 +303,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheStringFormOfAnAuthorizationCode
 	}
 }
 
-// bhv: authoauthtwoauthcode005
 func TestOAuth2AuthorizationCodeAuthenticator_AuthorizeUrlWithExistingQueryStringUsesAmpSeparator(t *testing.T) {
 	t.Parallel()
 	// RFC 6749 §3.1: the authorization endpoint URI MAY already include a
@@ -348,7 +336,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_AuthorizeUrlWithExistingQueryStrin
 
 // The authorize URL is a URL, not a form body: a space between scopes is %20,
 // never a plus, which a strict server reads as a literal plus.
-// bhv: auth014
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationUrlEncodesSpacesBetweenScopesAs20AndNeverAsAPlusSign(t *testing.T) {
 	t.Parallel()
 	url := createAuthCodeAuthenticator().BuildAuthorizationURL("")
@@ -363,7 +350,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationUrlEncodesSpacesBe
 
 // Exactly `-._~` stays literal in the authorize URL's client_id, scope and
 // state, and `*`, `!`, `'`, `(` and `)` are percent-encoded.
-// bhv: authoauthtwoauthcode004
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTildeLiteral(t *testing.T) {
 	t.Parallel()
 	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
@@ -391,7 +377,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLPercentEncodesR
 }
 
 // The code exchange is a form body, so the same punctuation rule applies there.
-// bhv: authoauthtwoauthcode017
 func TestOAuth2AuthorizationCodeAuthenticator_TheCodeExchangeBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation(t *testing.T) {
 	t.Parallel()
 	client := &fakeAuthCodeClient{
@@ -427,7 +412,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheCodeExchangeBodyKeepsTildeLiter
 }
 
 // The code exchange goes to tokenUrl and the later refresh to refreshUrl.
-// bhv: authoauthtwoauthcode024
 func TestOAuth2AuthorizationCodeAuthenticator_TheCodeExchangeGoesToTokenUrlAndTheRefreshGrantToRefreshUrl(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -494,7 +478,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_ASuccessfulCodeExchangeMakesTheAut
 }
 
 // The per-scheme wrapper declares its own authorize, token and refresh URLs.
-// bhv: authoauthtwoauthcode020
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -533,7 +516,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeSchemeWrapperS
 }
 
 // The printed form shows the non-secret fields and masks only the secret.
-// bhv: authoauthtwoauthcode025
 func TestOAuth2AuthorizationCodeAuthenticator_TheRedactedReprShowsTheNonSecretFields(t *testing.T) {
 	t.Parallel()
 	repr := createAuthCodeAuthenticator().String()
@@ -554,7 +536,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheRedactedReprShowsTheNonSecretFi
 
 // The code exchange body and the authorize URL are emitted in the shared key
 // order, so the whole strings are pinned.
-// bhv: authoauthtwoauthcode032
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeExchangeBodyUsesAFixedParameterOrder(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -593,7 +574,6 @@ func pkceParams(t *testing.T, authorizeURL string) (challenge, method string) {
 
 // F858: the authorize URL carries an S256 challenge and the code exchange
 // proves it with the matching 43-character verifier (RFC 7636).
-// bhv: authoauthtwoauthcode023
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesAPKCES256ChallengeThatTheCodeExchangeProves(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -628,7 +608,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationURLCarriesAPKCES25
 
 // Each authorize URL starts a new challenge, and the verifier is single-use: a
 // second exchange without a new URL sends none.
-// bhv: authoauthtwoauthcode009
 func TestOAuth2AuthorizationCodeAuthenticator_EveryAuthorizationURLStartsANewVerifier(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -659,7 +638,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_EveryAuthorizationURLStartsANewVer
 
 // RFC 6749 §6: the refresh authenticates the client like the code exchange
 // did, and a rejected refresh is one POST that surfaces as *OAuth2ServerException.
-// bhv: authoauthtwoauthcode026
 func TestOAuth2AuthorizationCodeAuthenticator_TheRefreshGrantCarriesTheClientCredentials(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -688,7 +666,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheRefreshGrantCarriesTheClientCre
 }
 
 // Without an authorization URL there is no PKCE verifier, so the exchange sends none.
-// bhv: authoauthtwoauthcode001
 func TestOAuth2AuthorizationCodeAuthenticator_ACodeExchangeWithoutABuiltAuthorizationUrlSendsNoCodeVerifier(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -706,7 +683,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_ACodeExchangeWithoutABuiltAuthoriz
 }
 
 // An authorization code the server refuses is a plain *OAuth2ServerException with no underlying source.
-// bhv: merged141
 func TestOAuth2AuthorizationCodeAuthenticator_AnOAuth2AuthorizationCodeErrorIsAPlainErrorWithNoSource(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -727,7 +703,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_AnOAuth2AuthorizationCodeErrorIsAP
 }
 
 // A rejected refresh is one POST and surfaces as *OAuth2ServerException.
-// bhv: authoauthtwoauthcode002
 func TestOAuth2AuthorizationCodeAuthenticator_ARejectedRefreshSurfacesOAuth2ServerExceptionAfterOnePOST(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -752,7 +727,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_ARejectedRefreshSurfacesOAuth2Serv
 }
 
 // The code exchange proves the challenge that the authorization URL carried.
-// bhv: authoauthtwoauthcode008
 func TestOAuth2AuthorizationCodeAuthenticator_CodeExchangeProvesTheChallengeOfTheAuthorizationUrl(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -776,7 +750,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_CodeExchangeProvesTheChallengeOfTh
 }
 
 // An empty state is left out of the authorization URL.
-// bhv: authoauthtwoauthcode018
 func TestOAuth2AuthorizationCodeAuthenticator_OmitsAnEmptyStateFromTheAuthorizationUrl(t *testing.T) {
 	t.Parallel()
 	authObj := createAuthCodeAuthenticator()
@@ -788,7 +761,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_OmitsAnEmptyStateFromTheAuthorizat
 
 // A second ExchangeCode really sends its code, even while the first token is
 // still valid, and its token replaces the first.
-// bhv: authoauthtwoauthcode021
 func TestOAuth2AuthorizationCodeAuthenticator_SecondExchangeCodeSendsTheNewCode(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -818,7 +790,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_SecondExchangeCodeSendsTheNewCode(
 
 // A second exchange whose response has no refresh_token leaves no refresh
 // token behind: the later refresh fails without a request and never sends the first session's.
-// bhv: authoauthtwoauthcode022
 func TestOAuth2AuthorizationCodeAuthenticator_SecondExchangeWithoutRefreshTokenDropsTheOldRefreshToken(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -844,7 +815,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_SecondExchangeWithoutRefreshTokenD
 
 // A rejected exchange keeps the previous session, so a mistyped code does not
 // log the user out.
-// bhv: authoauthtwoauthcode013
 func TestOAuth2AuthorizationCodeAuthenticator_FailedExchangeKeepsThePreviousSession(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -870,7 +840,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_FailedExchangeKeepsThePreviousSess
 
 // F855: InvalidateAccessToken keeps the refresh token and the exchanged state,
 // so the next call is a refresh grant rather than ErrAuthCodeNotExchanged.
-// bhv: authoauthtwoauthcode016
 func TestOAuth2AuthorizationCodeAuthenticator_InvalidateAccessTokenDropsTheAccessTokenAndKeepsTheRefreshToken(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -894,7 +863,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_InvalidateAccessTokenDropsTheAcces
 }
 
 // The PKCE verifier proves the challenge on the first exchange only; a refresh never carries it.
-// bhv: auth020
 func TestOAuth2AuthorizationCodeAuthenticator_APKCECodeVerifierIsSentOnlyWithTheFirstCodeExchangeAndNeverWithARefresh(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -947,7 +915,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_APKCECodeVerifierIsSentOnlyWithThe
 }
 
 // A failed first exchange records no session, so the client still reports the code as unexchanged.
-// bhv: auth028
 func TestOAuth2AuthorizationCodeAuthenticator_WhenTheFirstCodeExchangeFailsNoSessionIsRecorded(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -965,7 +932,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_WhenTheFirstCodeExchangeFailsNoSes
 }
 
 // The authorization-code flow builds the authorize URL with the declared scopes and the exact fixed parameters.
-// bhv: auth048
 func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeFlowBuildsTheExactAuthorizeURLWithTheDeclaredScopes(t *testing.T) {
 	t.Parallel()
 	a := createAuthCodeAuthenticator()
@@ -978,7 +944,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheAuthorizationCodeFlowBuildsTheE
 }
 
 // Before a code is exchanged the authenticator holds no token, so it refuses to produce auth headers.
-// bhv: auth052
 func TestOAuth2AuthorizationCodeAuthenticator_AnOAuthAuthenticatorWithNoTokenRefusesToProduceHeaders(t *testing.T) {
 	t.Parallel()
 	a := createAuthCodeAuthenticator()
@@ -995,7 +960,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_AnOAuthAuthenticatorWithNoTokenRef
 }
 
 // A transport failure during the authorization code exchange reaches the caller as the same error.
-// bhv: misc028
 func TestOAuth2AuthorizationCodeAuthenticator_ATransportFailureDuringTheCodeExchangeReachesTheCallerAsTheSameError(t *testing.T) {
 	t.Parallel()
 	cause := errors.New("connection reset")
@@ -1010,7 +974,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_ATransportFailureDuringTheCodeExch
 
 // The authorization URL keeps the configured endpoint and redirect URI exactly: no added trailing slash,
 // no dropped default port and no changed host case.
-// bhv: misc058
 func TestOAuth2AuthorizationCodeAuthenticator_TheConfiguredAuthorizationEndpointAndRedirectURIReachTheURLExactlyAsConfigured(t *testing.T) {
 	t.Parallel()
 	authObj := oauth.NewOAuth2AuthorizationCodeAuthenticator(
@@ -1030,7 +993,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_TheConfiguredAuthorizationEndpoint
 }
 
 // A generated PKCE verifier is 43 characters from the unreserved set and differs on every call.
-// bhv: misc077
 func TestOAuth2AuthorizationCodeAuthenticator_AGeneratedPKCEVerifierIs43UnreservedCharactersAndDiffersOnEveryCall(t *testing.T) {
 	t.Parallel()
 	challengeOf := func(raw string) string {
@@ -1048,7 +1010,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_AGeneratedPKCEVerifierIs43Unreserv
 }
 
 // A restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange.
-// bhv: authoauthtwoauthcode950
 func TestOAuth2AuthorizationCodeAuthenticator_ARestoredTokenAuthenticatesWithoutAnExchangeAndARevokedOneNeedsANewExchange(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -1079,7 +1040,6 @@ func TestOAuth2AuthorizationCodeAuthenticator_ARestoredTokenAuthenticatesWithout
 	}
 }
 
-// bhv: authoauthtwoauthcode027
 func TestOAuth2AuthorizationCodeAuthenticator_ACallWithAnAuthorizationCodeThatWasNeverExchangedFailsBeforeItIsSent(t *testing.T) {
 	t.Parallel()
 	authObj := createAuthCodeAuthenticator()

@@ -21,7 +21,6 @@ public class ApiResultTest
     private sealed record Payload(int Id, string Name);
 
     [Fact(DisplayName = "exposes status code data raw body and headers")]
-    [Trait("bhv", "results003")]
     public void ExposesStatusCodeDataRawBodyAndHeaders()
     {
         var headers = new Dictionary<string, string>
@@ -51,7 +50,6 @@ public class ApiResultTest
     }
 
     [Fact(DisplayName = "an API result allows null data for an empty response")]
-    [Trait("bhv", "results001")]
     public void AnApiResultAllowsNullDataForAnEmptyResponse()
     {
         var result = new ApiResult<string>(204, null, string.Empty, ResponseHeaders.Empty);
@@ -72,7 +70,6 @@ public class ApiResultTest
     }
 
     [Fact(DisplayName = "an API result exposes the response headers it was built with")]
-    [Trait("bhv", "results002")]
     public void AnApiResultExposesTheResponseHeadersItWasBuiltWith()
     {
         var source = new Dictionary<string, string> { ["X-Key"] = "value" };
@@ -105,7 +102,6 @@ public class ApiResultTest
     }
 
     [Fact(DisplayName = "an API result exposes the deserialized data")]
-    [Trait("bhv", "results004")]
     public void AnAPIResultExposesTheDeserializedData()
     {
         var result = new ApiResult<string>(200, "payload", "\"payload\"", ResponseHeaders.Empty);
@@ -133,7 +129,6 @@ public class ApiResultTest
     [Fact(
         DisplayName = "the headers of an API result are a read only copy taken when the result is built"
     )]
-    [Trait("bhv", "results006")]
     public void TheHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt()
     {
         var source = new Dictionary<string, string> { ["x-trace"] = "abc" };
@@ -152,7 +147,6 @@ public class ApiResultTest
     [Fact(
         DisplayName = "the response headers give the first value of a header whatever the letter case of its name"
     )]
-    [Trait("bhv", "merged320")]
     public void TheResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName()
     {
         var headers = ResponseHeaders.From(
@@ -167,7 +161,6 @@ public class ApiResultTest
     }
 
     [Fact(DisplayName = "an api result cannot be changed after it is built")]
-    [Trait("bhv", "merged108")]
     public void AnApiResultCannotBeChangedAfterItIsBuilt()
     {
         var property = typeof(ApiResult<object>).GetProperty("StatusCode");
@@ -179,7 +172,6 @@ public class ApiResultTest
     [Fact(
         DisplayName = "the response headers list their names in lower case in the order they arrived"
     )]
-    [Trait("bhv", "merged321")]
     public void TheResponseHeadersListTheirNamesInLowerCaseInTheOrderTheyArrived()
     {
         var headers = ResponseHeaders.From(
@@ -197,7 +189,6 @@ public class ApiResultTest
     [Fact(
         DisplayName = "the response headers say whether they are empty and give a copy without the named headers"
     )]
-    [Trait("bhv", "merged322")]
     public void TheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders()
     {
         Assert.Empty(ResponseHeaders.Empty.Names);
@@ -213,7 +204,6 @@ public class ApiResultTest
     }
 
     [Fact(DisplayName = "the header collection matches names without regard to letter case")]
-    [Trait("bhv", "merged287")]
     public void TheHeaderCollectionMatchesNamesWithoutRegardToLetterCase()
     {
         var headers = ResponseHeaders.From(new Dictionary<string, string> { ["X-Token"] = "abc" });

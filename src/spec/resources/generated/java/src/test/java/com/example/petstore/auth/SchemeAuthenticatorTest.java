@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -38,7 +37,6 @@ class SchemeAuthenticatorTest {
         "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD";
 
     @Test
-    @Tag("authbasic019")
     @DisplayName(
         "generated basic scheme wrappers emit the same basic header as the base authenticator")
     void generatedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator() {
@@ -53,7 +51,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth036")
     @DisplayName("a Basic authenticator rejects a username containing a colon with an error")
     void basicAuthenticatorRejectsAUsernameContainingAColonWithAnError() {
       assertThrows(
@@ -62,7 +59,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbasic001")
     @DisplayName("basic credentials are read from the environment when none are passed")
     void basicCredentialsAreReadFromTheEnvironmentWhenNoneArePassed() {
       {
@@ -88,7 +84,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("merged179")
     @DisplayName("a resolved credential does not follow later changes to the environment")
     void resolvedCredentialDoesNotFollowLaterChangesToTheEnvironment() {
       java.util.Map<String, String> environment =
@@ -100,7 +95,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth024")
     @DisplayName(
         "each credential field takes its passed value or else its own environment variable")
     void eachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() {
@@ -111,7 +105,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbasic013")
     @DisplayName("explicit credentials win over the environment")
     void explicitCredentialsWinOverTheEnvironment() {
       AdminBasicAuthenticator auth =
@@ -124,7 +117,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("merged044")
     @DisplayName("a credential given in code is used when the environment variable is empty")
     void credentialGivenInCodeIsUsedWhenTheEnvironmentVariableIsEmpty() {
       AdminBasicAuthenticator auth =
@@ -137,7 +129,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbasic012")
     @DisplayName(
         "a scheme authenticator fails at construction naming its variable when it is empty")
     void aSchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
@@ -166,7 +157,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth003")
     @DisplayName("an empty or unset environment variable counts as no value")
     void anEmptyOrUnsetEnvironmentVariableCountsAsNoValue() {
       IllegalArgumentException ex =
@@ -184,7 +174,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbasic003")
     @DisplayName("missing or empty credentials fail at construction")
     void missingOrEmptyCredentialsFailAtConstruction() {
       assertThrows(
@@ -207,7 +196,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbasic020")
     @DisplayName("a basic authenticator masks the password in its debug output")
     void basicAuthenticatorMasksThePasswordInItsDebugOutput() {
       String repr =
@@ -222,7 +210,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme004")
     @DisplayName(
         "an empty environment variable for the admin basic scheme counts as unset and fails naming"
             + " it")
@@ -242,7 +229,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbasic002")
     @DisplayName("generated scheme wrapper emits a basic header and masks the password")
     void generatedSchemeWrapperEmitsABasicHeaderAndMasksThePassword() {
       PetStoreBasicAuthenticator auth =
@@ -260,7 +246,6 @@ class SchemeAuthenticatorTest {
         "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN";
 
     @Test
-    @Tag("authbearer023")
     @DisplayName("generated bearer scheme wrappers emit a Bearer header and keep their own name")
     void generatedBearerSchemeWrappersEmitABearerHeaderAndKeepTheirOwnName() {
       PetStoreBearerAuthenticator store =
@@ -278,7 +263,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbearer010")
     @DisplayName("a client built without a token reads it from the environment")
     void clientBuiltWithoutATokenReadsItFromTheEnvironment() {
       PetStoreBearerAuthenticator auth =
@@ -287,7 +271,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme010")
     @DisplayName(
         "every bearer scheme counts an empty environment variable as unset and fails naming it")
     void everyBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
@@ -301,7 +284,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme009")
     @DisplayName("a credential passed explicitly wins over its environment variable")
     void credentialPassedExplicitlyWinsOverItsEnvironmentVariable() {
       PetStoreBearerAuthenticator auth =
@@ -310,7 +292,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth041")
     @DisplayName(
         "a value passed to a constructor takes precedence over the same environment variable")
     void valuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable() {
@@ -321,7 +302,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth040")
     @DisplayName("an environment variable that is set but empty is treated as unset")
     void anEnvironmentVariableThatIsSetButEmptyIsTreatedAsUnset() {
       IllegalArgumentException ex =
@@ -334,7 +314,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme011")
     @DisplayName(
         "an empty environment variable for a second bearer scheme counts as unset and fails naming"
             + " it")
@@ -352,7 +331,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbearer025")
     @DisplayName("the environment variable is read once at construction")
     void theEnvironmentVariableIsReadOnceAtConstruction() {
       java.util.Map<String, String> environment =
@@ -363,7 +341,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("misc187")
     @DisplayName(
         "a client built without a host or token takes each from the environment when not passed")
     void clientBuiltWithoutAHostOrTokenTakesEachFromTheEnvironmentWhenNotPassed() {
@@ -373,7 +350,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbearer018")
     @DisplayName("an explicit token wins over the environment")
     void anExplicitTokenWinsOverTheEnvironment() {
       PetStoreBearerAuthenticator auth =
@@ -382,7 +358,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth042")
     @DisplayName(
         "an explicitly passed empty value is rejected by its own validation not the environment")
     void anExplicitlyPassedEmptyValueIsRejectedByItsOwnValidationNotTheEnvironment() {
@@ -390,7 +365,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("lifecycle028")
     @DisplayName("an explicit host and token win over the environment")
     void anExplicitHostAndTokenWinOverTheEnvironment() {
       PetStoreBearerAuthenticator auth =
@@ -401,7 +375,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbearer019")
     @DisplayName(
         "an empty environment token counts as unset and construction fails naming the variable")
     void anEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable() {
@@ -415,7 +388,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbearer006")
     @DisplayName("generated scheme wrapper emits a bearer header and masks the token")
     void generatedSchemeWrapperEmitsABearerHeaderAndMasksTheToken() {
       PetStoreBearerAuthenticator auth =
@@ -425,7 +397,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbearer001")
     @DisplayName("the bearer authenticator names itself with the token masked")
     void theBearerAuthenticatorNamesItselfWithTheTokenMasked() {
       String repr =
@@ -442,7 +413,6 @@ class SchemeAuthenticatorTest {
         "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY";
 
     @Test
-    @Tag("authapikey020")
     @DisplayName("every API key wrapper validates eagerly and redacts the key")
     void everyAPIKeyWrapperValidatesEagerlyAndRedactsTheKey() {
       String host = "https://api.example.com";
@@ -469,11 +439,10 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey019")
     @DisplayName("wrappers reject an empty key at construction")
     void wrappersRejectAnEmptyKeyAtConstruction() {
       String host = "https://api.example.com";
-      /* An explicit empty key is refused and never replaced by the environment (auth023). */
+      /* An explicit empty key is refused and never replaced by the environment. */
       for (String message :
           new String[] {
             assertThrows(
@@ -502,7 +471,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme012")
     @DisplayName("the internal api key scheme treats an empty variable as unset and names it")
     void theInternalApiKeySchemeTreatsAnEmptyVariableAsUnsetAndNamesIt() {
       Map<String, String> environment =
@@ -518,7 +486,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey021")
     @DisplayName(
         "an api key is read from the environment when none is passed and a passed key wins")
     void anAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins() {
@@ -553,7 +520,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey025")
     @DisplayName("generated API key scheme wrappers mask the key in their debug output")
     void generatedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput() {
       String host = "https://api.example.com";
@@ -570,7 +536,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme005")
     @DisplayName("the api key header scheme treats an empty variable as unset and names it")
     void theApiKeyHeaderSchemeTreatsAnEmptyVariableAsUnsetAndNamesIt() {
       IllegalArgumentException ex =
@@ -585,7 +550,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme006")
     @DisplayName("an empty environment variable for the api key query scheme counts as unset")
     void anEmptyEnvironmentVariableForTheApiKeyQuerySchemeCountsAsUnset() {
       String variable = "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY";
@@ -600,7 +564,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme007")
     @DisplayName("an empty session cookie variable counts as unset and fails naming it")
     void anEmptySessionCookieVariableCountsAsUnsetAndFailsNamingIt() {
       String variable = "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY";
@@ -615,7 +578,6 @@ class SchemeAuthenticatorTest {
     }
 
     @Test
-    @Tag("authapikey007")
     @DisplayName("generated scheme wrappers emit their key at their spec location")
     void generatedSchemeWrappersEmitTheirKeyAtTheirSpecLocation() {
       ApiKeyHeaderAuthenticator header =
@@ -650,7 +612,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc193")
   @DisplayName(
       "the Basic and Bearer scheme authenticators send the same header as their base"
           + " authenticators")
@@ -670,7 +631,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme002")
   @DisplayName("explicit arguments need no environment")
   void explicitArgumentsNeedNoEnvironment() {
     {
@@ -691,7 +651,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme003")
   @DisplayName("a scheme authenticator fails at construction naming its variable when it is empty")
   void theAdminBasicSchemeFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
     {
@@ -797,7 +756,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("langjava903")
   @DisplayName(
       "when a credential is found nowhere the missing credential error names the variable that"
           + " should have supplied it")
@@ -844,7 +802,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme700")
   @DisplayName("a scheme that declares a metadata URL exposes it as a constant on its wrapper")
   void schemeThatDeclaresAMetadataUrlExposesItAsAConstantOnItsWrapper() {
     assertEquals(
@@ -853,7 +810,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme701")
   @DisplayName(
       "the authenticator of a scheme that declares x-revocation-url revokes there without an"
           + " argument")
@@ -878,7 +834,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme001")
   @DisplayName("a scheme reads its own credential variables from the environment")
   void schemeReadsItsOwnCredentialVariablesFromTheEnvironment() {
     {
@@ -904,7 +859,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth038")
   @DisplayName("a passed token provider is used even when the environment holds a token")
   void passedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken() {
     {
@@ -928,7 +882,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth023")
   @DisplayName(
       "an explicitly passed empty credential is refused and not replaced by the environment value")
   void anExplicitlyPassedEmptyCredentialIsRefusedAndNotReplacedByTheEnvironmentValue() {
@@ -967,7 +920,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc068")
   @DisplayName(
       "an environment credential that is set but empty counts as unset and an empty value is"
           + " refused")
@@ -998,7 +950,6 @@ class SchemeAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth009")
   @DisplayName("an empty or control character key or token is refused however it is supplied")
   void anEmptyOrControlCharacterKeyOrTokenIsRefusedHoweverItIsSupplied() {
     {

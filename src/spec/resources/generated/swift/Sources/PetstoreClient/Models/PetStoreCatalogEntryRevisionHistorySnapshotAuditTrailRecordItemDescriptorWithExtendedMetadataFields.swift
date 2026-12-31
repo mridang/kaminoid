@@ -67,3 +67,8 @@ public struct
     try container.encodeIfPresent(ObjectSerializer.ordered(self.note), forKey: .note)
   }
 }
+
+extension
+  PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields:
+    JSONObjectModel
+{}

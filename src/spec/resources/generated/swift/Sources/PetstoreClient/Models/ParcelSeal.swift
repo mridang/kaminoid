@@ -171,3 +171,5 @@ extension ParcelSeal: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension ParcelSeal: JSONObjectModel {}

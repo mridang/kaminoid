@@ -74,3 +74,5 @@ public struct Ship: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.tonnage), forKey: .tonnage)
   }
 }
+
+extension Ship: JSONObjectModel {}

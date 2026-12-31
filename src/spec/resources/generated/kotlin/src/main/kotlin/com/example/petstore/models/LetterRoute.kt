@@ -40,7 +40,9 @@ data class LetterRoute(
      */
     internal object Serializer : kotlinx.serialization.KSerializer<LetterRoute> {
         override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
-            kotlinx.serialization.descriptors.buildClassSerialDescriptor("LetterRoute")
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("LetterRoute") {
+                annotations = listOf(com.example.petstore.ArrayForm())
+            }
 
         override fun serialize(
             encoder: kotlinx.serialization.encoding.Encoder,

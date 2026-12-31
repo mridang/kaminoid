@@ -12,7 +12,6 @@
 use petstore::SecretString;
 
 #[test]
-/* bhv: secretstring001 */
 fn every_default_text_form_prints_the_placeholder_and_never_the_value() {
     let value = SecretString::new("hunter2");
     assert_eq!(format!("{}", value), "***");
@@ -21,13 +20,11 @@ fn every_default_text_form_prints_the_placeholder_and_never_the_value() {
 }
 
 #[test]
-/* bhv: secretstring002 */
 fn only_the_accessor_reveals_the_value() {
     assert_eq!(SecretString::new("hunter2").expose(), "hunter2");
 }
 
 #[test]
-/* bhv: secretstring003 */
 fn a_json_string_is_read_and_written_as_a_secret_and_equality_compares_the_values() {
     let value: SecretString = serde_json::from_str(r#""abc""#).unwrap();
     assert_eq!(value, SecretString::from("abc"));
@@ -36,7 +33,6 @@ fn a_json_string_is_read_and_written_as_a_secret_and_equality_compares_the_value
 }
 
 #[test]
-/* bhv: secretstring003 */
 fn a_copy_keeps_the_value() {
     let value = SecretString::new("hunter2");
     let copy = value.clone();
@@ -45,7 +41,6 @@ fn a_copy_keeps_the_value() {
 }
 
 #[test]
-/* bhv: secretstring003 */
 fn a_null_value_is_refused() {
     assert!(serde_json::from_str::<SecretString>("null").is_err());
 }
@@ -64,7 +59,6 @@ struct SecretBranch {
 }
 
 #[test]
-/* bhv: merged189 */
 fn a_secret_held_by_a_nested_struct_prints_as_the_placeholder_at_any_depth() {
     let placeholder = format!("{}", SecretString::new("hunter2"));
     let value = SecretBranch {
@@ -91,7 +85,6 @@ struct WireBranch {
 }
 
 #[test]
-/* bhv: merged188 */
 fn a_secret_held_by_a_nested_model_is_masked_in_its_string_form_and_kept_on_the_wire() {
     let value = WireBranch {
         leaf: WireLeaf {

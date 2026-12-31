@@ -17,7 +17,7 @@ namespace PetstoreClient.Models;
 /// A treatment that can match a medication, a surgery, or both
 /// </summary>
 [JsonConverter(typeof(PetTreatmentConverter))]
-public record PetTreatment
+public record PetTreatment : global::PetstoreClient.IOpenUnion
 {
     /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals(PetTreatment? other)
@@ -224,7 +224,7 @@ public record PetTreatment
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the PetTreatment union"
+                    "PetTreatment holds a value that is not one of its variants"
                 );
             }
             /* anyOf is inclusive, so emit the union of every retained variant's

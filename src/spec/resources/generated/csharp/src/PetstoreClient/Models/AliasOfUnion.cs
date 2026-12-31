@@ -16,7 +16,8 @@ namespace PetstoreClient.Models;
 [JsonConverter(typeof(AliasOfUnionConverter))]
 public class AliasOfUnion(object value)
     : IEquatable<AliasOfUnion>,
-        global::PetstoreClient.IOneOfWrapper
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -161,7 +162,7 @@ public class AliasOfUnion(object value)
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the AliasOfUnion union"
+                    "AliasOfUnion holds a value that is not one of its variants"
                 );
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(

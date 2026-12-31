@@ -16,7 +16,6 @@ import (
 	"testing"
 )
 
-// bhv: servers015
 func TestServerVariable_ANullDescriptionIsAllowed(t *testing.T) {
 	t.Parallel()
 	v := petstore.NewServerVariable("api", "", nil)
@@ -28,7 +27,6 @@ func TestServerVariable_ANullDescriptionIsAllowed(t *testing.T) {
 
 // Go has no frozen slice, so the accessor hands out a copy: a caller that
 // changes the slice it read does not change the variable's enum values.
-// bhv: servers024
 func TestServerVariable_AServerVariableFreezesItsEnumValuesSoTheyCannotBeMutated(t *testing.T) {
 	t.Parallel()
 	v := petstore.NewServerVariable("v3", "", []string{"v2", "v3"})
@@ -41,7 +39,6 @@ func TestServerVariable_AServerVariableFreezesItsEnumValuesSoTheyCannotBeMutated
 }
 
 // A variable exposes its default value, its description and its enum values.
-// bhv: servers017
 func TestServerVariable_ExposesTheDefaultValueDescriptionAndEnumValues(t *testing.T) {
 	t.Parallel()
 	v := petstore.NewServerVariable("v3", "API version", []string{"v2", "v3"})
@@ -58,7 +55,6 @@ func TestServerVariable_ExposesTheDefaultValueDescriptionAndEnumValues(t *testin
 }
 
 // A value outside the allowed set is absent from the enum values.
-// bhv: servers019
 func TestServerVariable_EnumDoesNotContainAValueOutsideTheAllowedSet(t *testing.T) {
 	t.Parallel()
 	v := petstore.NewServerVariable("prod", "", []string{"prod", "staging"})

@@ -36,7 +36,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -62,7 +61,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc002")
   @DisplayName("builds authorization url from discovery")
   void buildsAuthorizationUrlFromDiscovery() {
     AtomicReference<String> capturedUrl = new AtomicReference<>();
@@ -86,7 +84,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode018")
   @DisplayName("omits an empty state from the authorization url")
   void omitsAnEmptyStateFromTheAuthorizationUrl() {
     ApiClient client =
@@ -105,7 +102,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc010")
   @DisplayName("the OpenID Connect authenticator fetches the discovery document")
   void theOpenidConnectAuthenticatorFetchesTheDiscoveryDocument() {
     AtomicReference<String> capturedMethod = new AtomicReference<>();
@@ -128,7 +124,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc008")
   @DisplayName("does not send the transport default headers to the discovery endpoint")
   void doesNotSendTheTransportDefaultHeadersToTheDiscoveryEndpoint() {
     AtomicReference<Boolean> noDefaultHeaders = new AtomicReference<>();
@@ -167,7 +162,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc054")
   @DisplayName("discovery follows a redirect and carries none of the transport default headers")
   void discoveryFollowsARedirectAndCarriesNoneOfTheTransportDefaultHeaders() throws Exception {
     List<String> defaultHeaders = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -216,7 +210,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc055")
   @DisplayName(
       "a discovery request answered with a service unavailable status is sent again under the"
           + " transport retry settings")
@@ -263,7 +256,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc033")
   @DisplayName("a failed discovery request reports its method and path in the error")
   void failedDiscoveryRequestReportsItsMethodAndPathInTheError() {
     ApiClient client =
@@ -281,7 +273,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc017")
   @DisplayName("obtains token after code exchange")
   void obtainsTokenAfterCodeExchange() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -315,7 +306,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc013")
   @DisplayName("get auth headers returns bearer after exchange")
   void getAuthHeadersReturnsBearerAfterExchange() {
     var calls =
@@ -378,7 +368,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwotokenmgr030")
   @DisplayName("a call without an injected api client raises an error")
   void callWithoutAnInjectedApiClientRaisesAnError() {
     OpenIdConnectAuthenticator auth = createAuthenticator();
@@ -387,7 +376,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode014")
   @DisplayName("the authenticator reports the host it was configured with")
   void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OpenIdConnectAuthenticator auth = createAuthenticator();
@@ -396,7 +384,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc027")
   @DisplayName("a discovery response with a non-2xx status raises an error")
   void discoveryResponseWithANon2xxStatusRaisesAnError() {
     ApiClient client =
@@ -418,7 +405,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc007")
   @DisplayName("a discovery response with status 404 raises the not found error")
   void discoveryResponseWithStatus404RaisesTheNotFoundError() {
     ApiClient client =
@@ -434,7 +420,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc006")
   @DisplayName("discovery transport failure propagates network exception")
   void discoveryTransportFailurePropagatesNetworkException() {
     // Discovery is an HTTP call like any other: a transport failure from
@@ -455,7 +440,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc024")
   @DisplayName("a discovery issuer that does not match the discovery URL is refused")
   void discoveryIssuerThatDoesNotMatchTheDiscoveryUrlIsRefused() {
     ApiClient client =
@@ -476,7 +460,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc004")
   @DisplayName("discovery accepts a matching issuer with a trailing slash")
   void discoveryAcceptsAMatchingIssuerWithATrailingSlash() {
     ApiClient client =
@@ -494,7 +477,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc032")
   @DisplayName("a discovered endpoint that is not https is rejected")
   void discoveredEndpointThatIsNotHttpsIsRejected() {
     ApiClient client =
@@ -513,7 +495,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc005")
   @DisplayName("discovery rejects a clear text endpoint unless it is loopback")
   void discoveryRejectsAClearTextEndpointUnlessItIsLoopback() {
     ApiClient client =
@@ -545,7 +526,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc050")
   @DisplayName("a discovery document without an issuer is rejected")
   void discoveryDocumentWithoutAnIssuerIsRejected() {
     for (String issuer : List.of("", "\"issuer\":null,", "\"issuer\":7,")) {
@@ -570,7 +550,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc051")
   @DisplayName(
       "a clear text discovery url on a host that is not loopback is refused before any request is"
           + " sent")
@@ -616,7 +595,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc052")
   @DisplayName("a clear text endpoint is accepted on a loopback host only")
   void clearTextEndpointIsAcceptedOnALoopbackHostOnly() {
     for (String host : List.of("localhost", "127.0.0.1", "127.0.0.2", "[::1]")) {
@@ -653,7 +631,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc053")
   @DisplayName("a max age too long for an integer is read as the one year ceiling")
   void maxAgeTooLongForAnIntegerIsReadAsTheOneYearCeiling() {
     java.util.concurrent.atomic.AtomicInteger requests =
@@ -682,7 +659,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc016")
   @DisplayName("malformed discovery document raises serialization exception")
   void malformedDiscoveryDocumentRaisesSerializationException() {
     ApiClient client =
@@ -698,7 +674,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc025")
   @DisplayName("a discovery document without an authorization endpoint is refused")
   void discoveryDocumentWithoutAnAuthorizationEndpointIsRefused() {
     ApiClient client =
@@ -721,7 +696,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc026")
   @DisplayName("a discovery document without a token endpoint is refused")
   void discoveryDocumentWithoutATokenEndpointIsRefused() {
     ApiClient client =
@@ -738,7 +712,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc011")
   @DisplayName("fetches discovery document only once")
   void fetchesDiscoveryDocumentOnlyOnce() {
     var getCalls = new java.util.concurrent.atomic.AtomicInteger(0);
@@ -762,7 +735,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth011")
   @DisplayName("a discovery response without a usable max age is cached for the default lifetime")
   void discoveryResponseWithoutAUsableMaxAgeIsCachedForTheDefaultLifetime() {
     // A Cache-Control header with no max-age, or an unparseable one, falls back to the
@@ -789,7 +761,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc031")
   @DisplayName("a cached discovery document is fetched again once its max age has elapsed")
   void cachedDiscoveryDocumentIsFetchedAgainOnceItsMaxAgeHasElapsed()
       throws ReflectiveOperationException {
@@ -818,7 +789,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme008")
   @DisplayName(
       "an empty sso auth credential variable makes construction fail and the error names it")
   void anEmptySsoAuthCredentialVariableMakesConstructionFailAndTheErrorNamesIt() {
@@ -840,7 +810,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc012")
   @DisplayName("generated scheme wrapper discovers from its spec url and sends the open id scope")
   void generatedSchemeWrapperDiscoversFromItsSpecUrlAndSendsTheOpenIdScope() {
     AtomicReference<String> capturedUrl = new AtomicReference<>();
@@ -876,7 +845,6 @@ class OpenIdConnectAuthenticatorTest {
         "Cache-Control|max-age=9223372036854775807|1",
         "X-Other|max-age=0|1"
       })
-  @Tag("authoidc003")
   @DisplayName("caches the discovery document for the Cache-Control max age")
   void cachesTheDiscoveryDocumentForTheCacheControlMaxAge(
       String header, String value, int expectedFetches) {
@@ -902,7 +870,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth029")
   @DisplayName(
       "after the cached discovery document expires later calls use the newly fetched endpoints")
   void afterTheCachedDiscoveryDocumentExpiresLaterCallsUseTheNewlyFetchedEndpoints() {
@@ -930,7 +897,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc020")
   @DisplayName("rediscovery after max age expiry keeps the exchanged session")
   void rediscoveryAfterMaxAgeExpiryKeepsTheExchangedSession() {
     var gets = new java.util.concurrent.atomic.AtomicInteger(0);
@@ -970,7 +936,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc009")
   @DisplayName("failed rediscovery keeps the old delegate")
   void failedRediscoveryKeepsTheOldDelegate() {
     var gets = new java.util.concurrent.atomic.AtomicInteger(0);
@@ -1007,7 +972,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc029")
   @DisplayName("concurrent callers on a cold authenticator share one discovery request")
   void concurrentCallersOnAColdAuthenticatorShareOneDiscoveryRequest() throws Exception {
     var gets = new java.util.concurrent.atomic.AtomicInteger(0);
@@ -1055,7 +1019,6 @@ class OpenIdConnectAuthenticatorTest {
    * absent and a {@code ***} redaction marker present.
    */
   @Test
-  @Tag("authbasic006")
   @DisplayName("the string form of an OpenID Connect authenticator masks the client secret")
   void redactsSecret() {
     OpenIdConnectAuthenticator auth = createAuthenticator();
@@ -1072,7 +1035,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc001")
   @DisplayName("a max age beyond one year is clamped to one year")
   void maxAgeBeyondOneYearIsClampedToOneYear() throws ReflectiveOperationException {
     // A max-age that fits a long but exceeds one year is capped at one year:
@@ -1103,7 +1065,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc022")
   @DisplayName("the authorization url always requests the openid scope once")
   void theAuthorizationUrlAlwaysRequestsTheOpenidScopeOnce() {
     ApiClient client =
@@ -1130,7 +1091,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode025")
   @DisplayName("the redacted repr shows the non secret fields")
   void theRedactedReprShowsTheNonSecretFields() {
     String repr = createAuthenticator().toString();
@@ -1151,7 +1111,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc021")
   @DisplayName("rediscovery keeps the pkce verifier of the authorization url")
   void rediscoveryKeepsThePkceVerifierOfTheAuthorizationUrl() {
     var gets = new java.util.concurrent.atomic.AtomicInteger(0);
@@ -1195,7 +1154,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc015")
   @DisplayName("invalidate access token keeps the session and the refresh token")
   void invalidateAccessTokenKeepsTheSessionAndTheRefreshToken() {
     java.util.List<String> posts = new java.util.ArrayList<>();
@@ -1231,7 +1189,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc199")
   @DisplayName("OIDC discovery runs again when the cached document expires or its max age is zero")
   void oidcDiscoveryRunsAgainWhenTheCachedDocumentExpiresOrItsMaxAgeIsZero() {
     java.util.concurrent.atomic.AtomicInteger gets =
@@ -1259,7 +1216,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc201")
   @DisplayName("a failed OIDC discovery request reports its request path without the query string")
   void failedOidcDiscoveryRequestReportsItsRequestPathWithoutTheQueryString() {
     ApiClient client =
@@ -1281,7 +1237,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc070")
   @DisplayName(
       "a discovery document that is not a JSON object raises a serialization error without the"
           + " body")
@@ -1301,7 +1256,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("merged061")
   @DisplayName(
       "a discovery document that does not parse raises the serialization error with no parser"
           + " detail")
@@ -1320,7 +1274,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc078")
   @DisplayName("an Open ID Connect authorization URL carries an S256 PKCE challenge and a nonce")
   void anOpenIDConnectAuthorizationURLCarriesAnS256PKCEChallengeAndANonce() {
     ApiClient client =
@@ -1347,7 +1300,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("misc076")
   @DisplayName("a call made during a code exchange reuses the discovered configuration")
   void callMadeDuringACodeExchangeReusesTheDiscoveredConfiguration() throws Exception {
     var gets = new java.util.concurrent.atomic.AtomicInteger(0);
@@ -1459,7 +1411,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc034")
   @DisplayName("each authorization url carries a fresh nonce")
   void eachAuthorizationUrlCarriesAFreshNonce() {
     ApiClient client =
@@ -1479,7 +1430,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc035")
   @DisplayName("an id token with the right nonce issuer audience and a future expiry is accepted")
   void anIdTokenWithTheRightNonceIssuerAudienceAndAFutureExpiryIsAccepted() {
     OpenIdConnectAuthenticator auth =
@@ -1492,7 +1442,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc036")
   @DisplayName("an id token with a different nonce from the authorization URL is rejected")
   void anIdTokenWithADifferentNonceFromTheAuthorizationURLIsRejected() {
     OpenIdConnectAuthenticator auth =
@@ -1506,7 +1455,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc037")
   @DisplayName("an id token with a different issuer from the discovered issuer is rejected")
   void anIdTokenWithADifferentIssuerFromTheDiscoveredIssuerIsRejected() {
     OpenIdConnectAuthenticator auth =
@@ -1520,7 +1468,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc038")
   @DisplayName(
       "an id token whose audience lacks the client id is rejected with the OAuth2 token error")
   void anIdTokenWhoseAudienceLacksTheClientIdIsRejectedWithTheOAuth2TokenError() {
@@ -1534,7 +1481,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc039")
   @DisplayName("an id token expired beyond the clock skew is rejected with the OAuth2 token error")
   void anIdTokenExpiredBeyondTheClockSkewIsRejectedWithTheOAuth2TokenError() {
     String expired = Long.toString(java.time.Instant.now().getEpochSecond() - 120);
@@ -1548,7 +1494,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc040")
   @DisplayName("an id token that is not a decodable JWT is rejected with the OAuth2 token error")
   void anIdTokenThatIsNotADecodableJWTIsRejectedWithTheOAuth2TokenError() {
     OpenIdConnectAuthenticator auth = authenticatorReturning(nonce -> "not-a-jwt");
@@ -1560,7 +1505,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc041")
   @DisplayName("a rejected id token leaves no session behind")
   void rejectedIdTokenLeavesNoSessionBehind() {
     OpenIdConnectAuthenticator auth =
@@ -1572,7 +1516,6 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @Timeout(60)
-  @Tag("authoidc042")
   @DisplayName("a caller waiting for discovery parks instead of blocking its thread")
   void callerWaitingForDiscoveryParksInsteadOfBlockingItsThread() throws InterruptedException {
     CountDownLatch entered = new CountDownLatch(1);
@@ -1658,7 +1601,10 @@ class OpenIdConnectAuthenticatorTest {
       waiter.interrupt();
       waiter.join(TimeUnit.SECONDS.toMillis(10));
       assertFalse(waiter.isAlive(), "the waiting call must leave once its own cancellation fires");
-      assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+      var cancelled =
+          assertInstanceOf(java.util.concurrent.CancellationException.class, failure.get());
+      assertEquals("The call was cancelled", cancelled.getMessage());
+      assertInstanceOf(InterruptedException.class, cancelled.getCause());
     } finally {
       release.countDown();
     }
@@ -1734,7 +1680,6 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoidc950")
   @DisplayName(
       "a token restored before discovery authenticates without a code exchange, and after it is"
           + " revoked the authenticator raises the must-exchange-code error")

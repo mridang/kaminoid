@@ -15,7 +15,6 @@ namespace Test;
 
 public class SecretStringTest
 {
-    [Trait("bhv", "secretstring001")]
     [Fact(DisplayName = "every default text form prints the placeholder and never the value")]
     public void EveryDefaultTextFormPrintsThePlaceholderAndNeverTheValue()
     {
@@ -25,14 +24,12 @@ public class SecretStringTest
         Assert.DoesNotContain("hunter2", new[] { secret }.ToString(), StringComparison.Ordinal);
     }
 
-    [Trait("bhv", "secretstring002")]
     [Fact(DisplayName = "only the accessor reveals the value")]
     public void OnlyTheAccessorRevealsTheValue()
     {
         Assert.Equal("hunter2", new SecretString("hunter2").Expose());
     }
 
-    [Trait("bhv", "secretstring003")]
     [Fact(DisplayName = "a secret is built from a plain string and equality compares the values")]
     public void ASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues()
     {
@@ -42,7 +39,6 @@ public class SecretStringTest
         Assert.NotEqual(new SecretString("a"), new SecretString("b"));
     }
 
-    [Trait("bhv", "secretstring003")]
     [Fact(DisplayName = "a copy keeps the value")]
     public void ACopyKeepsTheValue()
     {
@@ -53,7 +49,6 @@ public class SecretStringTest
     }
 
     [Fact(DisplayName = "the native serialisation of a secret never writes the value")]
-    [Trait("bhv", "merged293")]
     public void TheNativeSerialisationOfASecretNeverWritesTheValue()
     {
         var secret = new SecretString("hunter2");
@@ -63,7 +58,6 @@ public class SecretStringTest
         Assert.DoesNotContain("hunter2", json, StringComparison.Ordinal);
     }
 
-    [Trait("bhv", "secretstring003")]
     [Fact(DisplayName = "a null value is refused")]
     public void ANullValueIsRefused()
     {
@@ -71,7 +65,6 @@ public class SecretStringTest
     }
 
     [Fact(DisplayName = "a secret held in a nested value prints as the placeholder at any depth.")]
-    [Trait("bhv", "merged189")]
     public void ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth()
     {
         var nested = new Dictionary<string, object?>

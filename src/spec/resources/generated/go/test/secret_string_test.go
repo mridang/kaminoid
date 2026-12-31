@@ -20,7 +20,6 @@ import (
 	"petstore/pkg/secret"
 )
 
-// bhv: secretstring001
 func TestSecretString_EveryDefaultTextFormPrintsThePlaceholderAndNeverTheValue(t *testing.T) {
 	t.Parallel()
 	value := secret.NewSecretString("hunter2")
@@ -50,7 +49,6 @@ func containsValue(text string) bool {
 	return false
 }
 
-// bhv: secretstring002
 func TestSecretString_OnlyTheAccessorRevealsTheValue(t *testing.T) {
 	t.Parallel()
 	if got := secret.NewSecretString("hunter2").Expose(); got != "hunter2" {
@@ -58,7 +56,6 @@ func TestSecretString_OnlyTheAccessorRevealsTheValue(t *testing.T) {
 	}
 }
 
-// bhv: secretstring003
 func TestSecretString_ACopyKeepsTheValue(t *testing.T) {
 	t.Parallel()
 	original := secret.NewSecretString("hunter2")
@@ -68,7 +65,6 @@ func TestSecretString_ACopyKeepsTheValue(t *testing.T) {
 	}
 }
 
-// bhv: merged099
 func TestSecretString_ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth(t *testing.T) {
 	t.Parallel()
 	type inner struct {
@@ -90,7 +86,6 @@ func TestSecretString_ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth(
 	}
 }
 
-// bhv: merged100
 func TestSecretString_TheNativeSerialisationOfASecretNeverWritesTheValue(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(secret.NewSecretString("hunter2"))

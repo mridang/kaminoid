@@ -98,7 +98,6 @@ describe Petstore::Client::Api::PetApi do
       _(client.calls).must_equal 0
     end
 
-    # bhv: operations022
     it 'adding a pet sends the pet and returns the stored pet' do
       pet = Petstore::Client::Models::Pet.new(
         id: 12_345,
@@ -120,7 +119,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#find_pets_by_status with no options' do
-    # bhv: misc003
     it 'an operation whose parameters are all optional runs with no arguments and sends none' do
       api, captured = capture_wire_request('[]')
       api.find_pets_by_status
@@ -129,7 +127,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#find_pets_by_status' do
-    # bhv: operations039
     it 'finding pets by status returns the matching pets' do
       result = @api.find_pets_by_status(Petstore::Client::Api::Options::FindPetsByStatusOptions.new(status: 'available'))
 
@@ -141,7 +138,6 @@ describe Petstore::Client::Api::PetApi do
     # Case 14 — `format: date` parameters (query `bornAfter`, header
     # `Report-Date`) are date-only: they must go out as YYYY-MM-DD with no
     # time component, never an ISO date-time like 2024-01-01T00:00:00Z.
-    # bhv: operations069
     it 'date format query and header parameters serialize as YYYY MM DD' do
       api, captured = capture_wire_request('[]')
       api.find_pets_by_status(
@@ -162,7 +158,6 @@ describe Petstore::Client::Api::PetApi do
   # A digit-leading parameter gets a legal identifier (n2nd_page) while the
   # wire name stays 2ndPage.
   describe '#find_pets_by_status digit-leading parameter' do
-    # bhv: operations021
     it 'a digit leading query parameter keeps its wire name' do
       api, captured = capture_wire_request('[]')
       api.find_pets_by_status(Petstore::Client::Api::Options::FindPetsByStatusOptions.new(n2nd_page: 2))
@@ -176,7 +171,6 @@ describe Petstore::Client::Api::PetApi do
       Petstore::Client::Api::PetApi.new(client, config)
     end
 
-    # bhv: misc083
     it 'a raw query given per call is appended after the encoded parameters exactly as written' do
       client = RecordingPetClient.new(body: '[]')
       options = Petstore::Client::Api::Options::FindPetsByStatusOptions.new(status: 'sold', raw_query: 'a=1&a=2&b=%20x%2B&c=%7E')
@@ -184,7 +178,6 @@ describe Petstore::Client::Api::PetApi do
       _(client.url.partition('?').last).must_equal 'status=sold&a=1&a=2&b=%20x%2B&c=%7E'
     end
 
-    # bhv: options970
     it 'the default query parameters are added to every request after the parameters of the call and before its raw query' do
       client = RecordingPetClient.new(body: '[]')
       defaults = { 'tenant' => 'a b', 'version' => 2, 'beta' => true, 'tag' => ['x', nil, 'y'], 'none' => nil }
@@ -198,7 +191,6 @@ describe Petstore::Client::Api::PetApi do
       _(client.url.partition('?').last).must_equal 'tenant=a%20b&version=2&beta=true&tag=x&tag=y'
     end
 
-    # bhv: options971
     it 'a default query parameter is left out when the call sends the same name as a parameter or in its raw query' do
       client = RecordingPetClient.new(body: '[]')
       config = Petstore::Client::Configuration.builder.base_url('http://localhost')
@@ -210,7 +202,6 @@ describe Petstore::Client::Api::PetApi do
       _(client.url.partition('?').last).must_equal 'status=sold&tenant=two'
     end
 
-    # bhv: options800
     it 'a raw query holding a character that is not allowed in a URL query, or an incomplete percent-encoding, is refused before any request with the canonical message' do
       ['a b', 'a#b', '%zz', "caf\u00e9"].each_case do |raw_query|
         client = RecordingPetClient.new(body: '[]')
@@ -221,7 +212,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: options801
     it 'a raw query on a call with no query parameters starts the query and an empty one adds nothing' do
       client = RecordingPetClient.new(body: '[]')
       api = raw_query_api(client)
@@ -243,7 +233,6 @@ describe Petstore::Client::Api::PetApi do
       Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: Set['u'])
     end
 
-    # bhv: options802
     it 'a rawBody on a call with a JSON object body is merged after the documented properties in the order of the map, and a key named like a documented property replaces its value in place' do
       client = RecordingPetClient.new
       raw_body = { 'zeta' => 1, 'name' => 'Max', 'alpha' => [1, { 'b' => nil }] }
@@ -251,7 +240,6 @@ describe Petstore::Client::Api::PetApi do
       _(client.request_body).must_equal '{"name":"Max","photoUrls":["u"],"zeta":1,"alpha":[1,{"b":null}]}'
     end
 
-    # bhv: options803
     it 'a rawBody on a call with no request body is the whole JSON body with the content type application/json, and an empty rawBody adds nothing and creates no body' do
       client = RecordingPetClient.new
       api = raw_body_api(client)
@@ -266,7 +254,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: options804
     it 'a rawBody on a call whose request body is not a JSON object is refused before any request with the canonical message' do
       client = RecordingPetClient.new
       api = raw_body_api(client)
@@ -283,7 +270,6 @@ describe Petstore::Client::Api::PetApi do
       _(client.calls).must_equal 0
     end
 
-    # bhv: options805
     it 'a rawBody value of null is sent as JSON null, nested maps and lists keep their shape, and a rawBody given to one call does not change the next call of the client' do
       client = RecordingPetClient.new
       api = raw_body_api(client)
@@ -298,7 +284,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#find_pets_by_status explicit empty status' do
-    # bhv: operations040
     it 'find pets by status explicit empty status sends status key in query' do
       api, captured = capture_wire_request('[]')
       api.find_pets_by_status(Petstore::Client::Api::Options::FindPetsByStatusOptions.new(status: ''))
@@ -307,7 +292,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_avatar_thumbnail malformed base64' do
-    # bhv: operations063
     it 'get pet avatar thumbnail rejects malformed base64 with a serialization error' do
       api, captured = capture_wire_request('"not*base64*!"')
       _(-> { api.get_pet_avatar_thumbnail(1) }).must_raise Petstore::Client::Errors::SerializationException
@@ -326,7 +310,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_by_name required query on the wire' do
-    # bhv: operations065
     it 'get pet by name sends the required query param on the wire' do
       api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
       api.get_pet_by_name('Rex', Petstore::Client::Api::Options::GetPetByNameOptions.new(category: 'dogs', x_correlation_id: 'corr-1'))
@@ -335,14 +318,12 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_by_note required nullable query on the wire' do
-    # bhv: operations157
     it 'a null required nullable query parameter is sent as the key with an empty value' do
       api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
       api.get_pet_by_note(Petstore::Client::Api::Options::GetPetByNoteOptions.new(note: nil, rank: 3))
       _(captured.pop[:request_line]).must_include '?note=&rank=3 '
     end
 
-    # bhv: operations158
     it 'every null required nullable query parameter is sent as an empty value in declaration order' do
       api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
       api.get_pet_by_note(Petstore::Client::Api::Options::GetPetByNoteOptions.new(note: nil, rank: nil))
@@ -353,7 +334,6 @@ describe Petstore::Client::Api::PetApi do
       _(captured.pop[:headers]['x-trace']).must_equal 'abc'
     end
 
-    # bhv: operations159
     it 'a non null required nullable query parameter is sent with its value' do
       api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
       api.get_pet_by_note(Petstore::Client::Api::Options::GetPetByNoteOptions.new(note: 'a b', rank: 3))
@@ -362,7 +342,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_by_name without its positional argument or options' do
-    # bhv: misc007
     it 'a missing required path parameter and options object are named and nothing is sent' do
       client = RecordingPetClient.new
       config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
@@ -374,14 +353,12 @@ describe Petstore::Client::Api::PetApi do
       _(client.calls).must_equal(0)
     end
 
-    # bhv: misc010
     it 'an operation whose options have required fields refuses a call that omits the options' do
       _(-> { @api.get_pet_by_name('Rex') }).must_raise ArgumentError
     end
   end
 
   describe '#get_pet_by_name required query that is not nullable' do
-    # bhv: operations125
     it 'a null required query parameter raises the languages argument error naming the parameter' do
       client = RecordingPetClient.new
       config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
@@ -398,7 +375,6 @@ describe Petstore::Client::Api::PetApi do
 
   # F1158: a deepObject query parameter reaches the wire as bracketed keys.
   describe '#find_pets_by_status deepObject filter' do
-    # bhv: operations044
     it 'find pets by status sends the deep object filter as bracketed pairs' do
       api, captured = capture_wire_request('[]')
       api.find_pets_by_status(
@@ -412,7 +388,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_by_id' do
-    # bhv: operations047
     it 'getting a pet by id returns that pet' do
       result = @api.get_pet_by_id(1)
 
@@ -423,7 +398,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#update_pet' do
-    # bhv: operations087
     it 'updating a pet sends the pet and returns the updated pet' do
       pet = Petstore::Client::Models::Pet.new(
         id: 1,
@@ -439,14 +413,12 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#delete_pet' do
-    # bhv: operations027
     it 'deleting a pet sends the delete request and returns nothing' do
       @authed_api.delete_pet(1)
     end
   end
 
   describe '#set_pet_avatar' do
-    # bhv: operations070
     it 'setting a pet avatar uploads the avatar bytes' do
       @api.set_pet_avatar_jpeg(1, Petstore::Client::BodySource.of("\xFF\xD8\xFF"))
     end
@@ -473,7 +445,6 @@ describe Petstore::Client::Api::PetApi do
       [api, captured_body, captured_content_type]
     end
 
-    # bhv: operations073
     it 'set pet avatar streams raw bytes with declared content type' do
       api, captured_body, captured_content_type = capture_avatar_request
       # JPEG SOI marker — a known, non-trivial binary payload. The high bytes
@@ -500,7 +471,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     # The image/png variant of setPetAvatar (D261) sends its own declared type.
-    # bhv: operations150
     it 'set pet avatar as png sends the image/png variant' do
       api, captured_body, captured_content_type = capture_avatar_request
       raw = "\x89PNG\r\n\x1A\n".b
@@ -509,7 +479,6 @@ describe Petstore::Client::Api::PetApi do
       _(captured_body.pop.b).must_equal raw
     end
 
-    # bhv: operations151
     it 'a passport in a second media type with the same schema decodes to the same model' do
       result = @api.get_pet_passport(1)
       _(result).wont_be_nil
@@ -534,7 +503,6 @@ describe Petstore::Client::Api::PetApi do
     # application/octet-stream is sent when it picks none, the Accept header is
     # the declared */*, the bytes go out and come back verbatim, and a type
     # outside the range or a range itself is refused.
-    # bhv: operations850
     it 'upload pet scan sends the chosen type inside the declared media range' do
       payload = 'RIFF'.b
       sent = []
@@ -560,7 +528,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_avatar' do
-    # bhv: merged333
     it 'the streaming response method asks the server for json.' do
       accepts = Queue.new
       url = mount do |socket, head|
@@ -574,7 +541,6 @@ describe Petstore::Client::Api::PetApi do
       _(accepts.pop).must_equal 'application/json'
     end
 
-    # bhv: streaming009
     it 'a stream exposes the status and the lower cased response headers' do
       stream = @api.get_pet_avatar(1)
       begin
@@ -601,7 +567,6 @@ describe Petstore::Client::Api::PetApi do
     # Same regression pinned against a canned wire response so it does not
     # depend on the mock's example: a JSON string literal of the base64 text
     # must be JSON-parsed and then base64-decoded to the raw bytes.
-    # bhv: operations062
     it 'get pet avatar thumbnail decodes a JSON string literal as base64 bytes' do
       api, captured = capture_wire_request('"dGVzdC1pbWFnZQ=="')
       result = api.get_pet_avatar_thumbnail(1)
@@ -615,7 +580,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#set_pet_avatar_thumbnail on the wire' do
-    # bhv: operations077
     it 'set pet avatar thumbnail still sends a byte body as a base64 json string' do
       api, captured = capture_wire_request('{}')
       api.set_pet_avatar_thumbnail(1, [0x89, 0x50, 0x4E, 0x47].pack('C*'))
@@ -624,7 +588,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#upload_pet_certificate' do
-    # bhv: operations090
     it 'uploading a pet certificate sends the certificate and returns the result' do
       options = Petstore::Client::Api::Options::UploadPetCertificateOptions.new(
         file: Petstore::Client::BodySource.once(StringIO.new('cert-data'))
@@ -636,7 +599,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#upload_pet_document' do
-    # bhv: operations091
     it 'uploading a pet document sends the document and returns the result' do
       result = @api.upload_pet_document(
         1,
@@ -650,7 +612,6 @@ describe Petstore::Client::Api::PetApi do
       _(result).wont_be_nil
     end
 
-    # bhv: operations147
     it 'multipart parts are built and sent in declaration order' do
       api, captured_body, _captured_content_type = capture_document_request
       api.upload_pet_document(
@@ -690,7 +651,6 @@ describe Petstore::Client::Api::PetApi do
       [api, captured_body, captured_content_type]
     end
 
-    # bhv: operations092
     it 'upload pet document octet stream selection sends raw bytes not multipart' do
       api, captured_body, captured_content_type = capture_document_request
       raw = "\x00\x01\x02PDFBYTES\xFF".b
@@ -715,7 +675,6 @@ describe Petstore::Client::Api::PetApi do
 
     # F1125: non-string scalar form fields go out as plain text parts in their
     # canonical wire form, not as JSON parts and not through to_s.
-    # bhv: operations095
     it 'upload pet document sends primitive fields as plain text parts' do
       api, captured_body = capture_document_request
       api.upload_pet_document(
@@ -734,7 +693,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     # S16 / F406: a caller-supplied stream is read, never closed.
-    # bhv: transport091
     it 'the SDK leaves a caller supplied file or upload stream open after sending the request' do
       api, captured_body = capture_document_request
       io = StringIO.new('doc')
@@ -744,7 +702,6 @@ describe Petstore::Client::Api::PetApi do
       _(io.closed?).must_equal(false)
     end
 
-    # bhv: operations094
     it 'upload pet document default selection still sends a multipart body' do
       # Guards against over-correction: the plain method (the first declared
       # type) must keep shipping a multipart/form-data envelope.
@@ -795,7 +752,6 @@ describe Petstore::Client::Api::PetApi do
       _(captured.pop).must_match(/name="files".*?\r\n\r\nin-memory-photo\r\n--/m)
     end
 
-    # bhv: operations023
     it 'adding pet photos sends the photos and returns the pet' do
       metadata = Petstore::Client::Models::PhotoMetadata.new(caption: 'Test photo', is_primary: true)
 
@@ -813,7 +769,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#download_pet_document' do
-    # bhv: operations035
     it 'downloading a pet document returns the document stream' do
       result = @api.download_pet_document(1, 1)
 
@@ -823,7 +778,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_photo' do
-    # bhv: operations055
     it 'getting a pet photo returns the photo bytes' do
       result = @api.get_pet_photo(1, 1)
 
@@ -831,7 +785,6 @@ describe Petstore::Client::Api::PetApi do
       result.close
     end
 
-    # bhv: operations501
     it 'a per call Accept header replaces the declared response media types on the wire' do
       api, captured = capture_wire_request('{}')
       api.get_pet_photo(
@@ -843,7 +796,6 @@ describe Petstore::Client::Api::PetApi do
       _(request[:headers]['accept']).must_equal 'image/png'
     end
 
-    # bhv: operations502
     it 'a method named for a non primary media type sends only that type in Accept' do
       api, captured = capture_wire_request('{}')
       api.get_pet_photo_jpeg(1, 1).close
@@ -852,7 +804,6 @@ describe Petstore::Client::Api::PetApi do
       _(request[:headers]['accept']).must_equal 'image/jpeg'
     end
 
-    # bhv: operations503
     it 'a call without a per call Accept sends every declared media type in order' do
       api, captured = capture_wire_request('{}')
       api.get_pet_photo(1, 1).close
@@ -863,7 +814,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_passport' do
-    # bhv: operations053
     it 'getting a pet passport returns the passport with its fields' do
       result = @api.get_pet_passport(1)
 
@@ -873,7 +823,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_tag' do
-    # bhv: operations058
     it 'getting a pet tag returns the tag' do
       result = @api.get_pet_tag(
         5,
@@ -887,7 +836,6 @@ describe Petstore::Client::Api::PetApi do
     # F1143 / F1158: the styled path segments, the deepObject and the
     # object-valued query and header parameters reach the wire as the OAS
     # style tables say, never as an object's to_s.
-    # bhv: operations060
     it 'get pet tag uses the matrix and label path styles' do
       api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
       api.get_pet_tag(5, 'cute')
@@ -896,7 +844,6 @@ describe Petstore::Client::Api::PetApi do
       _(request[:request_line]).must_match(%r{\AGET /pet/(;|%3B)petId(=|%3D)5/tag/\.cute[ ?]})
     end
 
-    # bhv: operations067
     it 'get pet tag sends object valued query and header parameters in their styles' do
       api, captured = capture_wire_request('{"name":"Rex","photoUrls":["u"]}')
       criteria = Petstore::Client::Models::PetCriteria.new(breed: 'lab', min_age: 3)
@@ -926,7 +873,6 @@ describe Petstore::Client::Api::PetApi do
       Petstore::Client::Api::PetApi.new(client, config)
     end
 
-    # bhv: operations057
     it 'a call sends the matrix date segment the session cookie and the date array' do
       client = RecordingPetClient.new(body: 'hello', content_type: 'text/plain')
       options = Petstore::Client::Api::Options::GetPetSummaryOptions.new(
@@ -941,7 +887,6 @@ describe Petstore::Client::Api::PetApi do
       _(client.headers['Cookie']).must_equal('session=abc')
     end
 
-    # bhv: operations056
     it 'get pet summary refuses an empty required cookie before sending' do
       [nil, ''].each_case do |session|
         client = RecordingPetClient.new
@@ -957,7 +902,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_by_name required header' do
-    # bhv: operations050
     it 'get pet by name refuses an empty required header before sending' do
       [nil, ''].each_case do |value|
         client = RecordingPetClient.new
@@ -977,7 +921,6 @@ describe Petstore::Client::Api::PetApi do
   # F1142: a request body that is the anyOf wrapper, with a path parameter and
   # OAuth, is sent as the matched variant's JSON and the answer decoded back.
   describe '#add_pet_treatment' do
-    # bhv: operations024
     it 'add pet treatment sends the chosen any of variant as the body' do
       client = RecordingPetClient.new(body: '{"drugName":"aspirin","dosage":"5mg"}')
       config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
@@ -995,7 +938,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_pet_summary doc comments' do
-    # bhv: merged250
     it 'operation prose from the spec reaches the generated doc comment verbatim.' do
       path = String(Object.const_source_location(Petstore::Client::Api::PetApi.name)&.first)
       source = File.read(path)
@@ -1003,21 +945,18 @@ describe Petstore::Client::Api::PetApi do
       _(source).must_include(%q(# Returns '''plain''' text for <tt>/pets/#{id}</tt> and <b> & "c" it's done))
     end
 
-    # bhv: merged294
     it 'an operations options argument is documented in its generated doc comment.' do
       path = String(Object.const_source_location(Petstore::Client::Api::PetApi.name)&.first)
       source = File.read(path)
       _(source).must_include('# @param options [GetPetSummaryOptions] The query, header, form and cookie parameters')
     end
 
-    # bhv: merged252
     it 'parameter description prose from the spec reaches the generated doc comment verbatim.' do
       path = String(Object.const_source_location(Petstore::Client::Api::Options::GetPetSummaryOptions.name)&.first)
       source = File.read(path)
       _(source).must_include(%q(# @param session [String] Session token: "a<b>" & it's required))
     end
 
-    # bhv: merged251
     it 'operations without a request body do not mention a request content type selector in their docs.' do
       path = String(Object.const_source_location(Petstore::Client::Api::PetApi.name)&.first)
       lines = File.read(path).lines
@@ -1035,7 +974,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe 'per-operation server variables' do
-    # bhv: servers020
     it 'a per operation server variable value outside its enum is rejected' do
       err = _(lambda {
         Petstore::Client::Api::GetStagingPetInfoServerStagingServer.new(environment: 'attacker.net/x#', version: 'v2')
@@ -1046,7 +984,6 @@ describe Petstore::Client::Api::PetApi do
       )
     end
 
-    # bhv: misc260
     it 'passing null for an enum variable is rejected with an error instead of being substituted' do
       err = _(lambda {
         Petstore::Client::Api::GetMultiServerPetInfoServerRegional.new(region: nil) # steep:ignore ArgumentTypeMismatch
@@ -1057,7 +994,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe '#get_external_pet_info' do
-    # bhv: operations061
     it 'get external pet info uses the per operation server' do
       # The operation's own server wins over the client's base URL: the client
       # points at a host that never resolves, the per-operation server at the mock server.
@@ -1083,7 +1019,6 @@ describe Petstore::Client::Api::PetApi do
   # not just the path param — previously only path/body were guarded so a nil
   # required query param sailed through to the wire.
   describe '#get_pet_by_name required-param validation' do
-    # bhv: operations132
     it 'a missing required options object or body names the first required field' do
       err = assert_raises(ArgumentError) do
         @api.get_pet_by_name('Rex', nil)
@@ -1091,7 +1026,6 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_include "Missing the required parameter 'category' when calling PetApi.get_pet_by_name"
     end
 
-    # bhv: misc012
     it 'a call whose required argument is null raises an argument error naming it and nothing is sent' do
       err = assert_raises(ArgumentError) do
         @api.get_pet_by_name(nil, Petstore::Client::Api::Options::GetPetByNameOptions.new(category: 'dogs', x_correlation_id: 'corr-1'))
@@ -1099,7 +1033,44 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_include "Missing the required parameter 'name' when calling PetApi.get_pet_by_name"
     end
 
-    # bhv: operations049
+    it 'a null required request body is refused before anything is sent' do
+      # Every operation of the document with a required body; the first one is called.
+      operations = [] # : Array[[String, Symbol, Symbol]]
+      operations << ['AdoptionsApi', :create_adoption, :adoption]
+      operations << ['AdoptionsApi', :upload_adoption_contract, :body]
+      operations << ['NoticesApi', :attach_notice_image, :body]
+      operations << ['PetApi', :add_pet, :pet]
+      operations << ['PetApi', :add_pet_label, :pet_label]
+      operations << ['PetApi', :add_pet_treatment, :pet_treatment]
+      operations << ['PetApi', :create_adoption, :adoption]
+      operations << ['PetApi', :post_note, :post_note_request]
+      operations << ['PetApi', :post_note_xml, :post_note_request]
+      operations << ['PetApi', :record_pet_catalog_entry, :pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields]
+      operations << ['PetApi', :set_pet_avatar, :set_pet_avatar_request]
+      operations << ['PetApi', :set_pet_avatar_jpeg, :body]
+      operations << ['PetApi', :set_pet_avatar_png, :body]
+      operations << ['PetApi', :set_pet_avatar_thumbnail, :set_pet_avatar_thumbnail_request]
+      operations << ['PetApi', :update_pet, :pet]
+      operations << ['PetApi', :update_pet_profile, :pet_profile_update]
+      operations << ['PetApi', :upload_pet_document_octet, :body]
+      operations << ['PetApi', :upload_pet_scan, :body]
+      operations << ['StoreApi', :create_account, :account]
+      operations << ['StoreApi', :patch_memo, :memo]
+      operations << ['StoreApi', :submit_allowance, :allowance]
+      operations << ['StoreApi', :submit_ticket, :submit_ticket]
+      operations.first(1).each do |api_name, operation, argument|
+        client = RecordingPetClient.new
+        config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
+        api = Petstore::Client::Api.const_get(api_name).new(client, config)
+        required = api.method(operation).parameters.filter_map { |kind, name| name if kind == :req }
+        err = assert_raises(ArgumentError) do
+          api.public_send(operation, *required.map { |name| name == argument ? nil : 'sample' })
+        end
+        _(err.message).must_be :start_with?, "Missing the required parameter '#{argument}' when calling #{api_name}.#{operation}"
+        _(client.calls).must_equal 0
+      end
+    end
+
     it 'get pet by name empty required string query param raises' do
       # required-string-empty parity (go/rust/swift/elixir): an empty
       # string for a required string param means the caller omitted it,
@@ -1110,7 +1081,6 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_include "Missing the required parameter 'category' when calling PetApi.get_pet_by_name"
     end
 
-    # bhv: operations052
     it 'an empty required path parameter is refused' do
       err = assert_raises(ArgumentError) do
         @api.get_pet_by_name('', Petstore::Client::Api::Options::GetPetByNameOptions.new(category: 'dogs', x_correlation_id: 'corr-1'))
@@ -1118,7 +1088,6 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_include 'name'
     end
 
-    # bhv: operations051
     it 'get pet by name rejects a dot segment before dispatch' do
       ['.', '..'].each_case do |segment|
         client = RecordingPetClient.new
@@ -1131,7 +1100,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: operations064
     it 'get pet by name keeps a name that only contains dots' do
       client = RecordingPetClient.new
       config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
@@ -1160,13 +1128,11 @@ describe Petstore::Client::Api::PetApi do
       _(error.typed_error_body('Hash<String, String>')).must_equal({ 'message' => 'missing' })
     end
 
-    # bhv: operations037
     it 'error handling returns a not found error for a missing pet' do
       api = new_pet_api_for_mock(404, 'application/json', '{"message":"Pet not found"}')
       _(-> { api.get_pet_by_id(99_999) }).must_raise Petstore::Client::Errors::NotFoundException
     end
 
-    # bhv: mocking004
     it 'a fake raises the SDK typed error from an operation as the real client does' do
       fake = new_fake_pet_api(fail_with: Petstore::Client::Errors::NotFoundException.new(message: 'missing'))
       real = new_pet_api_for_mock(404, 'application/json', '{"message":"Pet not found"}')
@@ -1175,20 +1141,17 @@ describe Petstore::Client::Api::PetApi do
       _(-> { look_up(fake, 1) }).must_raise Petstore::Client::Errors::ApiException
     end
 
-    # bhv: operations038
     it 'error handling raises the server error for a failing pet call' do
       api = new_pet_api_for_mock(500, 'application/json', '{"message":"Internal server error"}')
       _(-> { api.get_pet_by_id(1) }).must_raise Petstore::Client::Errors::InternalServerErrorException
     end
 
-    # bhv: operations034
     it 'downloading a binary mock returns the bytes' do
       api = new_pet_api_for_mock(200, 'application/octet-stream', 'FAKE_BINARY_DATA')
       result = api.get_pet_avatar(1)
       _(result.read_all).must_equal 'FAKE_BINARY_DATA'
     end
 
-    # bhv: serialization860
     it 'a binary result keeps the bytes of a JSON body and only a JSON string is base64 decoded' do
       ['"dGVzdA=="', '[1,2,3]', '5', 'true', 'null'].each do |body|
         expected = { get_pet_avatar: body, get_pet_avatar_thumbnail: body.start_with?('"') ? 'test' : body }
@@ -1210,7 +1173,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: operations089
     it 'uploading a multipart mock sends the parts and returns the result' do
       api = new_pet_api_for_mock(200, 'application/json', '{"code":200,"type":"","message":"success"}')
       options = Petstore::Client::Api::Options::UploadPetCertificateOptions.new(
@@ -1221,7 +1183,6 @@ describe Petstore::Client::Api::PetApi do
       _(result.message).must_equal 'success'
     end
 
-    # bhv: operations136
     it 'a bare JSON null body from a model operation raises an API error naming the operation' do
       api = new_pet_api_for_mock(200, 'application/json', 'null')
       err = assert_raises(Petstore::Client::Errors::ApiException) do
@@ -1234,7 +1195,6 @@ describe Petstore::Client::Api::PetApi do
     # convenience-empty-body-handling: a body-returning operation that
     # receives an empty 200 body must raise a typed ApiException from the
     # unwrapped convenience method, never return a silent nil.
-    # bhv: operations036
     it 'an empty body on an operation that returns a value raises an API error' do
       api = new_pet_api_for_mock(200, 'application/json', '')
       err = assert_raises(Petstore::Client::Errors::ApiException) do
@@ -1244,13 +1204,11 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_include 'Expected a response body for get_pet_by_id but received none'
     end
 
-    # bhv: operations127
     it 'a malformed 2xx body fails with a serialization error instead of returning the raw string' do
       api = new_pet_api_for_mock(200, 'application/json', '{not valid json')
       _(-> { api.get_pet_by_id(1) }).must_raise Petstore::Client::Errors::SerializationException
     end
 
-    # bhv: operations138
     it 'an error response is thrown as the exception class for its status through the typed routes' do
       api = new_pet_api_for_mock(400, 'application/json', '{"message":"Bad request"}')
       _(-> { api.get_pet_by_id(1) }).must_raise Petstore::Client::Errors::BadRequestException
@@ -1261,7 +1219,6 @@ describe Petstore::Client::Api::PetApi do
     # deserialize failure, never return the raw string or a silent nil. The
     # SDK wraps the parse error as SerializationException; the convenience method
     # must let it surface so a corrupt-upstream bug is loud at the call site.
-    # bhv: operations130
     it 'a malformed 2xx JSON body propagates the deserialization error' do
       api = new_pet_api_for_mock(200, 'application/json', '{"id":1,"name":')
       _(-> { api.get_pet_by_id(1) }).must_raise Petstore::Client::Errors::SerializationException
@@ -1282,7 +1239,6 @@ describe Petstore::Client::Api::PetApi do
       [Petstore::Client::Api::PetApi.new(nil, Petstore::Client::Configuration.new(base_url: url, default_headers: {})), captured]
     end
 
-    # bhv: operations059
     it 'get pet tag sends byte parameters as standard padded base64 text' do
       client = RecordingPetClient.new
       config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
@@ -1297,7 +1253,6 @@ describe Petstore::Client::Api::PetApi do
       _(alphabet.url).must_include 'fingerprint=%2B%2F8%3D'
     end
 
-    # bhv: operations066
     it 'an allow reserved tag value keeps reserved characters and percent encodes the hash sign' do
       client = RecordingPetClient.new
       config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
@@ -1309,7 +1264,6 @@ describe Petstore::Client::Api::PetApi do
 
   describe 'with_http_info methods' do
     describe '#get_pet_by_id_with_http_info' do
-      # bhv: operations048
       it 'get pet by id with http info returns the full result with its status code' do
         result = @api.get_pet_by_id_with_http_info(1)
 
@@ -1321,7 +1275,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     describe '#add_pet_with_http_info' do
-      # bhv: operations025
       it 'add pet with http info returns the full result with its status code' do
         pet = Petstore::Client::Models::Pet.new(
           id: 99,
@@ -1340,7 +1293,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     describe '#update_pet_with_http_info' do
-      # bhv: operations088
       it 'update pet with http info returns the full result with its status code' do
         pet = Petstore::Client::Models::Pet.new(
           id: 1,
@@ -1358,7 +1310,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     describe '#delete_pet_with_http_info' do
-      # bhv: operations031
       it 'delete pet with http info returns the full result with its status code' do
         result = @authed_api.delete_pet_with_http_info(1)
 
@@ -1369,7 +1320,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     describe '#find_pets_by_status_with_http_info' do
-      # bhv: operations042
       it 'find pets by status with http info returns the full result with its status code' do
         result = @api.find_pets_by_status_with_http_info(
           Petstore::Client::Api::Options::FindPetsByStatusOptions.new(status: 'available')
@@ -1381,7 +1331,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     describe '#get_pet_passport_with_http_info' do
-      # bhv: operations054
       it 'get pet passport with http info returns the full result with its status code' do
         result = @api.get_pet_passport_with_http_info(1)
 
@@ -1409,7 +1358,6 @@ describe Petstore::Client::Api::PetApi do
     # F857: the credential the client holds for the scheme the operation names
     # is applied to the outgoing request. The default header carries one token;
     # the scheme credential carries a different one and must win on the wire.
-    # bhv: operations079
     it 'add pet uses the credential of the scheme the spec requires' do
       url, captured = capture_auth_header
       config = Petstore::Client::Configuration.new(
@@ -1433,7 +1381,6 @@ describe Petstore::Client::Api::PetApi do
     # no-scheme-credential-uses-config-default: when the client holds no
     # credential for a scheme the operation names, the base client falls back to
     # the credentials configured on the Configuration object.
-    # bhv: operations081
     it 'adding a pet with a client level authenticator sends its credential' do
       url, captured = capture_auth_header
       config = Petstore::Client::Configuration.new(
@@ -1455,7 +1402,6 @@ describe Petstore::Client::Api::PetApi do
       _(header_line).must_include 'Bearer config-default-token'
     end
 
-    # bhv: operations020
     it 'a credential held for a scheme the operation does not name is never sent' do
       url, captured = capture_auth_header
       config = Petstore::Client::Configuration.new(base_url: url, default_headers: {})
@@ -1468,7 +1414,6 @@ describe Petstore::Client::Api::PetApi do
       _(captured.pop).must_equal :none
     end
 
-    # bhv: operations026
     it 'an operation no scheme credential matches uses the client level authenticator' do
       url, captured = capture_auth_header
       config = Petstore::Client::Configuration.new(base_url: url, default_headers: {})
@@ -1482,7 +1427,6 @@ describe Petstore::Client::Api::PetApi do
       _(captured.pop).must_include 'Bearer client-token'
     end
 
-    # bhv: operations078
     it 'add pet uses the client credentials when no scheme credential is held' do
       url, captured = capture_auth_header
       config = Petstore::Client::Configuration.new(
@@ -1497,7 +1441,6 @@ describe Petstore::Client::Api::PetApi do
       _(captured.pop).must_include 'Bearer config-no-options-token'
     end
 
-    # bhv: operations080
     it 'test add pet uses the first declared scheme the client holds a credential for' do
       _api, captured, url = capture_wire_request('{"id":1,"name":"x","photoUrls":[]}')
       config = Petstore::Client::Configuration.new(base_url: url, default_headers: {})
@@ -1519,7 +1462,6 @@ describe Petstore::Client::Api::PetApi do
     # arguments only. The generated classes expose attr_reader members and
     # freeze themselves at the end of #initialize, so reading values works
     # but no writer (setter) is exposed and the instance is frozen.
-    # bhv: options063
     it 'a built per call options object cannot have its fields changed' do
       options = Petstore::Client::Api::Options::FindPetsByStatusOptions.new(status: 'available')
 
@@ -1535,7 +1477,6 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_equal 'unknown keyword: :server'
     end
 
-    # bhv: merged073
     it 'a header map given to an option is copied when the option is built' do
       headers = { 'X-Trace' => 'first' }
       options = Petstore::Client::Api::Options::FindPetsByStatusOptions.new(status: 'available', headers: headers)
@@ -1549,7 +1490,6 @@ describe Petstore::Client::Api::PetApi do
     # security scheme (F857), so no Options object carries an `auth` member,
     # whether or not its operation is secured. Each still carries the per-call
     # timeout, headers and max_retries.
-    # bhv: operations086
     it 'unsecured operation options has no auth field' do
       %w[AddPetOptions DeletePetOptions GetPetByIdOptions].each do |name|
         options = Petstore::Client::Api::Options.const_get(name).new
@@ -1579,7 +1519,6 @@ describe Petstore::Client::Api::PetApi do
       [api, captured, url]
     end
 
-    # bhv: operations156
     it 'an operation sends its form encoded body fields in the order the specification declares them' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(
@@ -1592,7 +1531,6 @@ describe Petstore::Client::Api::PetApi do
 
     # Canonical behavior 1 — a repeated-key array (`tags=a&tags=b`), not a
     # comma-joined value or a bracketed `tags[]` form.
-    # bhv: serializationwire053
     it 'an array form field emits repeated keys' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(
@@ -1607,7 +1545,6 @@ describe Petstore::Client::Api::PetApi do
 
     # A form field whose Encoding Object sets allowReserved keeps the RFC 3986
     # reserved characters literal and still encodes a space and a '#'.
-    # bhv: serializationwire501
     it 'a form field whose encoding sets allow reserved keeps reserved characters literal' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(
@@ -1619,7 +1556,6 @@ describe Petstore::Client::Api::PetApi do
 
     # A form field whose Encoding Object sets style is written with the
     # query-parameter styling, then form-encoded as one field.
-    # bhv: serializationwire502
     it 'a form field whose encoding declares a style is written with that styles separator' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(
@@ -1631,7 +1567,6 @@ describe Petstore::Client::Api::PetApi do
 
     # A multipart part whose Encoding Object declares a Content-Type and a
     # part header carries both after its Content-Disposition line.
-    # bhv: serializationwire503
     it 'a multipart part whose encoding declares a content type sends it after its disposition' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::AttachPetFilesOptions.new(
@@ -1643,7 +1578,6 @@ describe Petstore::Client::Api::PetApi do
       _(sent).must_include "name=\"file\"; filename=\"file\"\r\nContent-Type: application/octet-stream\r\n\r\nbin\r\n"
     end
 
-    # bhv: merged124
     it 'a nested multipart part keeps the property order and ends with its closing delimiter and a blank line' do
       _api, captured, url = capture_request_body
       nested = Petstore::Client::ValueSerializer::NestedEncoding.new({}, [], nil)
@@ -1662,7 +1596,6 @@ describe Petstore::Client::Api::PetApi do
 
     # A multipart part whose Encoding Object lists several types sends the one
     # the caller chose as its Content-Type.
-    # bhv: serializationwire504
     it 'a multipart part whose encoding lists several content types is sent with the one the caller picks' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::AttachPetImageOptions.new(
@@ -1674,7 +1607,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     # With no content type chosen, the multipart part is sent as it was before.
-    # bhv: serializationwire505
     it 'a multipart part whose encoding lists several content types sends the SDK default when none is picked' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::AttachPetImageOptions.new(
@@ -1686,7 +1618,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     # A content type the Encoding Object does not list is refused before anything is sent.
-    # bhv: serializationwire506
     it 'a chosen content type outside the declared list is refused and nothing is sent' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::AttachPetImageOptions.new(
@@ -1698,7 +1629,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     # A supplied part header is sent after the fixed header of the same part.
-    # bhv: serializationwire507
     it 'a supplied part header with no fixed value is sent on its part after the fixed headers' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::AttachPetImageOptions.new(
@@ -1710,7 +1640,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     # A supplied part header holding a line break is refused before anything is sent.
-    # bhv: serializationwire508
     it 'a part header value holding a line break is refused and nothing is sent' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::AttachPetImageOptions.new(
@@ -1722,7 +1651,6 @@ describe Petstore::Client::Api::PetApi do
     end
 
     # A part header the caller does not supply is left out, and the fixed header stays.
-    # bhv: serializationwire509
     it 'a part header the caller does not supply is not sent and the fixed one still is' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::AttachPetImageOptions.new(
@@ -1734,7 +1662,6 @@ describe Petstore::Client::Api::PetApi do
       _(sent).wont_include 'X-Note-Id'
     end
 
-    # bhv: operations900
     it 'a multipart file part is streamed from a single-use source' do
       api, captured = capture_request_body
       payload = '0123456789abcdef' * (3 * 1024 * 1024 / 16)
@@ -1749,7 +1676,6 @@ describe Petstore::Client::Api::PetApi do
 
     # Case 14 — a `format: date` form field serializes date-only (YYYY-MM-DD),
     # never as a date-time.
-    # bhv: operations019
     it 'a date only form field serializes as YYYY MM DD' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(
@@ -1766,7 +1692,6 @@ describe Petstore::Client::Api::PetApi do
       _(sent).wont_include 'note'
     end
 
-    # bhv: operations075
     it 'a date time form field is serialised in its canonical form' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(
@@ -1780,7 +1705,6 @@ describe Petstore::Client::Api::PetApi do
 
     # Canonical behavior 3 — a space inside a form value is encoded as '+',
     # never '%20' (WHATWG application/x-www-form-urlencoded rules).
-    # bhv: serializationwire055
     it 'a space in a form value encodes as plus' do
       api, captured = capture_request_body
       options = Petstore::Client::Api::Options::SetPetPreferencesOptions.new(
@@ -1804,7 +1728,6 @@ describe Petstore::Client::Api::PetApi do
       lines.first(index.to_i).reverse.take_while { |line| line.strip.start_with?('#') }.reverse.map(&:strip)
     end
 
-    # bhv: operations041
     it 'find pets by status omitting status sends no status key in query' do
       block = doc_block('find_pets_by_status')
       _(block.first).must_equal '# Finds Pets by status'
@@ -1840,7 +1763,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: operations901
     it 'the deprecation marker carries the reason the replacement and the removal date' do
       _(doc_block('find_pets_by_status')).must_include(
         '# @deprecated This operation is deprecated. Listing by status moved to the paged catalog. ' \
@@ -1849,7 +1771,6 @@ describe Petstore::Client::Api::PetApi do
       )
     end
 
-    # bhv: operations902
     it 'the documentation of a pre release operation says so' do
       _(doc_block('get_pet_passport').join("\n")).must_include 'Pre-release (beta): this operation can change or be removed without notice.'
     end
@@ -1857,21 +1778,18 @@ describe Petstore::Client::Api::PetApi do
     # F1155: the deprecation marker sits on the data method and on its
     # with_http_info twin, only on the deprecated operations, and on the
     # deprecated parameter and model.
-    # bhv: operations033
     it 'deprecation markers sit on every variant of a deprecated operation' do
       %w[find_pets_by_status find_pets_by_status_with_http_info get_pet_by_id get_pet_by_id_with_http_info].each do |name|
         _(doc_block(name).join("\n")).must_include '# @deprecated This operation is deprecated.'
       end
     end
 
-    # bhv: merged147
     it 'an operation that is not deprecated carries no deprecation marker.' do
       %w[add_pet add_pet_with_http_info delete_pet].each do |name|
         _(doc_block(name).join("\n")).wont_include '# @deprecated This operation is deprecated.'
       end
     end
 
-    # bhv: operations032
     it 'deprecated operations parameters and models carry the deprecation marker' do
       path = String(Object.const_source_location(Petstore::Client::Models::Tag.name)&.first)
       _(File.read(path)).must_include '# @deprecated This schema is deprecated.'
@@ -1880,13 +1798,11 @@ describe Petstore::Client::Api::PetApi do
       _(doc_block('find_pets_by_status').join("\n")).must_include '# @deprecated This operation is deprecated.'
     end
 
-    # bhv: merged056
     it 'a deprecated field keeps its description and gains a deprecation note' do
       path = String(Object.const_source_location(Petstore::Client::Models::PetWithOwner.name)&.first)
       _(File.read(path)).must_include "      # pet status in the store\n      # @deprecated This property is deprecated.\n"
     end
 
-    # bhv: operations082
     it 'no operation options object offers a per call authenticator' do
       _(doc_block('add_pet')).must_include '# @param options [AddPetOptions] ' \
                                            'The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.'
@@ -1899,8 +1815,6 @@ describe Petstore::Client::Api::PetApi do
 
     # Binary downloads are returned as a ByteStream, never a File, so the YARD
     # tag and the RBS signature say so.
-    # bhv: langruby008
-    # bhv: langruby009
     it 'a binary download declares a byte stream as its result type' do
       %w[get_pet_avatar download_pet_document get_pet_photo].each do |name|
         _(doc_block(name)).must_include '# @return [ByteStream]'
@@ -1917,7 +1831,6 @@ describe Petstore::Client::Api::PetApi do
   end
 
   describe 'format:date path parameter' do
-    # bhv: operations043
     it 'a date format path parameter serializes as YYYY MM DD' do
       api, captured = capture_wire_request('[]')
       api.find_pets_born_on(Date.new(2024, 1, 1))
@@ -1930,7 +1843,6 @@ describe Petstore::Client::Api::PetApi do
     # F840: a value that holds a character outside RFC 6265's cookie-octet set
     # (space, double quote, comma, semicolon, backslash, a control character or
     # anything non-ASCII) fails before a request is sent; the caller encodes it.
-    # bhv: operations029
     it 'delete pet cookie param with CRLF fails closed' do
       ["abc\r\nInjected: yes", "abc\ndef", "abc\0def", 'a b', 'a"b', 'a,b', 'a;b', 'a\\b', "caf\u00e9"].each_case do |value|
         client = RecordingPetClient.new
@@ -1945,7 +1857,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: operations028
     it 'delete pet cookie param with a character outside cookie octet fails before sending' do
       client = RecordingPetClient.new
       config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
@@ -1971,7 +1882,6 @@ describe Petstore::Client::Api::PetApi do
 
     # Every character of these is a legal cookie-octet, so the value goes out
     # exactly as given: nothing is percent-encoded or decoded.
-    # bhv: operations030
     it 'delete pet sends a legal cookie value raw' do
       ['a=b==', 'a%20b', 'a/b+c', 'a.b~c_d-e', 'a:b@c!d'].each_case do |value|
         client = RecordingPetClient.new
@@ -1993,13 +1903,11 @@ describe Petstore::Client::Api::PetApi do
       client.url
     end
 
-    # bhv: merged191
     it 'a server variant documents itself with the operation server description' do
       source = File.read(Dir.glob(File.expand_path('../../lib/**/api/pet_api.rb', __dir__)).fetch(0))
       _(source).must_include "    # Staging server\n    class GetStagingPetInfoServerStagingServer < GetStagingPetInfoServer"
     end
 
-    # bhv: operations083
     it 'the generated staging server variant resolves its variables into the request URL' do
       url = url_sent_to(Petstore::Client::Api::GetExternalPetInfoServerServer0.new) do |api, server|
         api.get_external_pet_info(7, server: server)
@@ -2017,7 +1925,6 @@ describe Petstore::Client::Api::PetApi do
       _(url).must_equal 'https://sandbox.example.com/api/v2/pet/1/staging'
     end
 
-    # bhv: operations153
     it 'an operation with no chosen server is sent to the client base URL' do
       url = url_sent_to(nil) { |api, server| api.get_external_pet_info(7, server: server) }
       _(url).must_equal 'http://api.invalid/pet/7/external'
@@ -2033,7 +1940,6 @@ describe Petstore::Client::Api::PetApi do
       _(url).must_equal 'https://ap.example.com/v1/pet/7/multi'
     end
 
-    # bhv: operations085
     it 'the multi server operation offers a fixed and a templated server' do
       primary = url_sent_to(Petstore::Client::Api::GetMultiServerPetInfoServerPrimary.new) do |api, server|
         api.get_multi_server_pet_info(7, server: server)
@@ -2048,7 +1954,6 @@ describe Petstore::Client::Api::PetApi do
       _(regional).must_equal 'https://eu.example.com/v1/pet/7/multi'
     end
 
-    # bhv: misc219
     it 'an operation with several servers sends its request to the server chosen for it' do
       server = Petstore::Client::Api::GetStagingPetInfoServerStagingServer.new(
         environment: Petstore::Client::Api::GetStagingPetInfoServerEnvironment::SANDBOX,
@@ -2061,7 +1966,6 @@ describe Petstore::Client::Api::PetApi do
 
     # The Mirror variant has two variables, and its channel values hold
     # characters that are special in a URL and in a string literal.
-    # bhv: operations084
     it 'the mirror operation server resolves reserved characters raw' do
       {
         'a&b' => 'https://eu.mirror.example.com/a&b/v1/pet/7/multi',
@@ -2094,7 +1998,6 @@ describe Petstore::Client::Api::PetApi do
     'api error'
   end
 
-  # bhv: mocking003
   it 'a hand written fake of a group is accepted wherever the group interface is' do
     fake = new_fake_pet_api
 
@@ -2104,7 +2007,6 @@ describe Petstore::Client::Api::PetApi do
     _(fake.calls.map(&:first)).must_equal [42]
   end
 
-  # bhv: mocking005
   it 'an operation called through the interface sends the same request and returns the same result' do
     group = @api
 
@@ -2116,7 +2018,6 @@ describe Petstore::Client::Api::PetApi do
     _(through.data).must_equal direct.data
   end
 
-  # bhv: mocking006
   it 'calling an operation without per call options reaches the fake with the options absent' do
     fake = new_fake_pet_api
 
@@ -2133,7 +2034,6 @@ describe Petstore::Client::Api::PetApi do
       Petstore::Client::Api::PetApi.new(RecordingPetClient.new(body: '[]'), config)
     end
 
-    # bhv: hooks009
     it 'the plain and the WithHttpInfo variant of an operation call the hook once each' do
       hook = RecordingCallHook.new
       api = hooked_pet_api(hook)
@@ -2176,7 +2076,6 @@ describe Petstore::Client::Api::PetApi do
       Petstore::Client::Models::Pet.new(name: 'tom', photo_urls: Set.new)
     end
 
-    # bhv: options961
     it 'omitHeaders keeps a header of the call itself and the credential' do
       with_pets do |server|
         api = controlled_pet_api(server, defaults: { 'X-Config' => 'c', 'Authorization' => 'default' })
@@ -2189,7 +2088,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: options962
     it 'a call with a request url is sent there and returns the typed model' do
       with_pets do |server|
         api = controlled_pet_api(server)
@@ -2208,7 +2106,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: options963
     it 'a call with a request url on another origin goes out without the credential' do
       with_pets do |home|
         with_pets do |other|
@@ -2226,7 +2123,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: options964
     it 'a request url that is not an absolute http or https url is refused with the canonical message before any request is sent' do
       with_pets do |server|
         api = controlled_pet_api(server)
@@ -2238,7 +2134,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: operations960
     it 'an unnamed file part takes its filename and media type from its body source' do
       source = Petstore::Client::BodySource.of('data')
       [
@@ -2273,7 +2168,6 @@ describe Petstore::Client::Api::PetApi do
       _(-> { once.open }).must_raise ArgumentError
     end
 
-    # bhv: operations961
     it 'a filename or a media type with a line break or NUL is refused before any request' do
       with_pets do |server|
         api = controlled_pet_api(server)
@@ -2290,7 +2184,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: operations962
     it 'the as request method returns the request of the call and sends nothing' do
       with_pets do |server|
         hook = RecordingCallHook.new
@@ -2332,7 +2225,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: operations960
     it 'a copy of a single use body shares its one send' do
       source = Petstore::Client::BodySource.once(StringIO.new('once'))
       copy = source.with_filename('a.bin')
@@ -2341,7 +2233,6 @@ describe Petstore::Client::Api::PetApi do
       _ { source.open }.must_raise ArgumentError
     end
 
-    # bhv: operations962
     it 'the built request of an event stream has the headers that every event stream sends' do
       with_pets do |server|
         store = Petstore::Client::Api::StoreApi.new(nil, Petstore::Client::Configuration.builder.base_url(server.url).build)
@@ -2351,7 +2242,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: operations963
     it 'the printed form of a built request shows its method and url without the query and never a header or the body' do
       with_pets do |server|
         options = Petstore::Client::Api::Options::AddPetOptions.new(raw_query: 'key=secret')
@@ -2362,7 +2252,6 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
-    # bhv: streaming960
     it 'the WithStreamingResponse method returns when the headers arrive with the body unread' do
       server = RawServer.serve do |raw, socket, _hit, _head|
         RawHttp.head(socket, 200, 'Content-Type: application/json', 'X-Rate: 9', 'Transfer-Encoding: chunked')
@@ -2385,7 +2274,6 @@ describe Petstore::Client::Api::PetApi do
       server&.close
     end
 
-    # bhv: streaming961
     it 'the WithStreamingResponse method raises the typed error of a status outside 2xx' do
       with_pets(404) do |server|
         _(-> { controlled_pet_api(server).get_pet_by_id_with_streaming_response(7) }).must_raise Petstore::Client::Errors::NotFoundException
@@ -2402,7 +2290,6 @@ describe Petstore::Client::Api::PetApi do
     hook.infos.fetch(0)
   end
 
-  # bhv: opmeta001
   it 'the call hook is told the tags, summary, deprecation, security and extensions of the operation' do
     info = find_pets_by_status_info
 
@@ -2418,7 +2305,6 @@ describe Petstore::Client::Api::PetApi do
     _(info.extensions['x-ms-deprecation']).must_equal '{"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}'
   end
 
-  # bhv: opmeta003
   it 'a call hook refuses an operation by its tag and nothing is sent' do
     refusal = RuntimeError.new('refused')
     client = RecordingPetClient.new(body: '[]')

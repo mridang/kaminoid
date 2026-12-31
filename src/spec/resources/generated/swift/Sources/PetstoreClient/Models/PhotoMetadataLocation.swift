@@ -60,3 +60,5 @@ public struct PhotoMetadataLocation: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.lng), forKey: .lng)
   }
 }
+
+extension PhotoMetadataLocation: JSONObjectModel {}

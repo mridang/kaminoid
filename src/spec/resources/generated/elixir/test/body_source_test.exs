@@ -3,7 +3,6 @@ defmodule PetstoreClient.BodySourceTest do
 
   alias PetstoreClient.BodySource
 
-  @tag bhv: "langelixir121"
   test "the internal multipart body factory is hidden from the public documentation" do
     {:docs_v1, _, _, _, _, _, docs} = Code.fetch_docs(BodySource)
 

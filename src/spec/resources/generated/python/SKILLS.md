@@ -318,7 +318,7 @@ async def create_adoption_or_report(client: Client, adoption: Adoption, options:
     except ApiException as e:
         print(f"API error: {e}")
     except OpenAPIException as e:
-        print(f"SDK error (serialization or OAuth2): {e}")
+        print(f"SDK error: {e}")
 ```
 
 ## Configuration

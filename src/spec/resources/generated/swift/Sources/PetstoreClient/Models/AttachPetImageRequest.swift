@@ -60,3 +60,5 @@ public struct AttachPetImageRequest: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.note), forKey: .note)
   }
 }
+
+extension AttachPetImageRequest: JSONObjectModel {}

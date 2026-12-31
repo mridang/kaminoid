@@ -132,7 +132,7 @@ class IdOrCode(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "IdOrCode has no actualInstance to serialize",
+                        "IdOrCode holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -186,7 +186,7 @@ class IdOrCode(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported IdOrCode variant: ${instance::class.simpleName}",
+                "IdOrCode holds a value that is not one of its variants",
             )
         }
 

@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Guards the claims the README makes about the SDK's own API. */
@@ -114,7 +113,6 @@ class ReadmeTest {
     return readme().replaceAll("\\s+", " ");
   }
 
-  @Tag("merged303")
   @Test
   @DisplayName("the readme carries its sections in the shared order")
   void theREADMECarriesTheSharedSectionsInTheSharedOrder() throws IOException {
@@ -150,7 +148,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("options044")
   @DisplayName("the README names the builder setter that rejects a SOCKS proxy")
   void theReadmeNamesTheBuilderSetterThatRejectsASocksProxy() throws IOException {
     String readme = flattened();
@@ -161,7 +158,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged316")
   @DisplayName("the readme schema constraints section states the order of a unique items array")
   void theREADMESchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray() throws IOException {
     String readme = flattened();
@@ -172,7 +168,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged308")
   @DisplayName("the readme documents the retry option and does not say requests are never retried")
   void theReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() throws IOException {
     String readme = flattened();
@@ -181,7 +176,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged315")
   @DisplayName("the readme says every operation takes an options object")
   void theREADMESaysEveryOperationTakesAnOptionsObject() throws IOException {
     String readme = flattened();
@@ -191,7 +185,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("mocking009")
   @DisplayName(
       "the README has a Testing your code section that names the interfaces and shows a fake")
   void theREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake() throws IOException {
@@ -205,7 +198,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged280")
   @DisplayName("the README shows how to stub the transport in tests with a custom HTTP client")
   void theREADMEShowsHowToStubTheTransportInTestsWithACustomHttpClient() throws IOException {
     String readme = flattened();
@@ -220,7 +212,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("readme001")
   @DisplayName("the README names the environment variable of every credential")
   void theREADMENamesTheEnvironmentVariableOfEveryCredential() throws IOException {
     String readme = readme();
@@ -299,7 +290,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples001")
   @DisplayName(
       "a generated SDK ships a quickstart example that builds a client and calls one operation")
   void generatedSdkShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation()
@@ -312,7 +302,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples002")
   @DisplayName(
       "the quickstart reads the host and token from the environment and holds no literal"
           + " credential")
@@ -331,7 +320,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples003")
   @DisplayName("the README usage fence and the quickstart hold the same statements line for line")
   void theREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForLine() throws IOException {
     String readme = readme();
@@ -353,7 +341,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples004")
   @DisplayName(
       "every fence in the README and SKILLS tagged with the SDK language declares its kind")
   void everyFenceInTheREADMEAndSKILLSTaggedWithTheSDKLanguageDeclaresItsKind() throws IOException {
@@ -367,7 +354,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples005")
   @DisplayName("no fence tagged with the SDK language holds a placeholder line")
   void noFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine() throws IOException {
     Pattern fromNothing = Pattern.compile("new [A-Z][A-Za-z0-9]*\\(\\)(?! \\{)");
@@ -384,7 +370,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples006")
   @DisplayName("the SDK makefile has an examples target that builds every file under examples")
   void theSDKMakefileHasAnExamplesTargetThatBuildsEveryFileUnderExamples() throws IOException {
     String makefile = read("Makefile");
@@ -394,7 +379,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples007")
   @DisplayName("the reference has every operation and a call of each one that is not deprecated")
   void theReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprecated() throws IOException {
     long operations =
@@ -408,7 +392,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged310")
   @DisplayName("the readme lists the unsupported features by heading")
   void theReadmeListsTheUnsupportedFeaturesByHeading() throws IOException {
     String readme = readme();
@@ -419,7 +402,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged305")
   @DisplayName("the readme documents per call options error request context and design notes")
   void theReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes() throws IOException {
     String readme = readme();
@@ -430,7 +412,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged279")
   @DisplayName(
       "the cancellation section says interrupting the calling thread cancels that one call")
   void theCancellationSectionSaysInterruptingTheCallingThreadCancelsThatOneCall()
@@ -447,14 +428,12 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged311")
   @DisplayName("the readme makes no claim about how other sdks behave")
   void theReadmeMakesNoClaimAboutHowOtherSdksBehave() throws IOException {
     assertFalse(flattened().toLowerCase(java.util.Locale.ROOT).contains("other sdk"));
   }
 
   @Test
-  @Tag("merged300")
   @DisplayName("the readme and the skills guide describe a graceful close")
   void theReadmeAndTheSkillsGuideDescribeAGracefulClose() throws IOException {
     String skills = Files.readString(Path.of("SKILLS.md"));
@@ -465,7 +444,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged301")
   @DisplayName("the readme and the skills guide name the credential of each security scheme")
   void theReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme() throws IOException {
     java.util.regex.Pattern scheme = java.util.regex.Pattern.compile("(?m)^- `[A-Za-z0-9_.-]+`: ");
@@ -476,7 +454,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged302")
   @DisplayName("the readme and the skills guide use the manifest package name")
   void theReadmeAndTheSkillsGuideUseTheManifestPackageName() throws IOException {
     java.util.regex.Matcher artifact =
@@ -490,7 +467,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged312")
   @DisplayName("the readme names the authors")
   void theReadmeNamesTheAuthors() throws IOException {
     assertTrue(
@@ -499,7 +475,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged314")
   @DisplayName("the readme names the versioning policy the package follows")
   void theReadmeNamesTheVersioningPolicyThePackageFollows() throws IOException {
     String readme = readme();
@@ -508,7 +483,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged285")
   @DisplayName("the generated usage notes import only from the published package")
   void theGeneratedUsageNotesImportOnlyFromThePublishedPackage() throws IOException {
     String readme = readme();
@@ -534,7 +508,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("merged309")
   @DisplayName("the readme lists the license in the package section")
   void theReadmeListsTheLicenseInThePackageSection() throws IOException {
     String readme = readme();

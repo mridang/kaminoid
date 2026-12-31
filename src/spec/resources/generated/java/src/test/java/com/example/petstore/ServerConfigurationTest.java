@@ -20,7 +20,6 @@ import com.example.petstore.errors.OpenAPIException;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class ServerConfigurationTest {
@@ -33,7 +32,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers028")
   @DisplayName("the generated server list and its variables cannot be changed after creation")
   void theGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation() {
     org.junit.jupiter.api.Assertions.assertThrows(
@@ -48,7 +46,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers001")
   @DisplayName("a partial override keeps the other variables defaults")
   void partialOverrideKeepsTheOtherVariablesDefaults() {
     // "env" is overridden, "version" is left to its default — the resolved
@@ -65,7 +62,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers008")
   @DisplayName("rejects override value outside the variable enum")
   void rejectsOverrideValueOutsideTheVariableEnum() {
     // server-variable-enum-validation: an override that is not in the
@@ -87,7 +83,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers004")
   @DisplayName("default value outside the enum is rejected")
   void defaultValueOutsideTheEnumIsRejected() {
     ServerConfiguration config =
@@ -103,7 +98,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers014")
   @DisplayName("variable without an enum accepts any override")
   void variableWithoutAnEnumAcceptsAnyOverride() {
     ServerConfiguration config =
@@ -117,7 +111,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers011")
   @DisplayName("template without variables is returned unchanged")
   void templateWithoutVariablesIsReturnedUnchanged() {
     ServerConfiguration config =
@@ -128,7 +121,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers002")
   @DisplayName("a variable repeated in the template is replaced everywhere")
   void variableRepeatedInTheTemplateIsReplacedEverywhere() {
     ServerConfiguration config =
@@ -142,7 +134,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers005")
   @DisplayName("does not expand a placeholder that a substituted value introduces")
   void doesNotExpandAPlaceholderThatASubstitutedValueIntroduces() {
     ServerConfiguration config =
@@ -159,7 +150,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers007")
   @DisplayName("leaves an unknown placeholder in the template untouched")
   void leavesAnUnknownPlaceholderInTheTemplateUntouched() {
     ServerConfiguration config =
@@ -172,7 +162,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers025")
   @DisplayName(
       "changing the variables map a server configuration was built from does not change it")
   void changingTheVariablesMapAServerConfigurationWasBuiltFromDoesNotChangeIt() {
@@ -189,7 +178,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers026")
   @DisplayName("changing the allowed values a server variable was built from does not change them")
   void changingTheAllowedValuesAServerVariableWasBuiltFromDoesNotChangeThem() {
     java.util.List<String> allowed = new java.util.ArrayList<>(List.of("prod"));
@@ -204,7 +192,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers003")
   @DisplayName("accepts an override value that is in the variable enum")
   void acceptsAnOverrideValueThatIsInTheVariableEnum() {
     ServerConfiguration config =
@@ -217,7 +204,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers010")
   @DisplayName("substitutes variables with their default values")
   void substitutesVariablesWithTheirDefaultValues() {
     ServerConfiguration config =
@@ -232,7 +218,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers501")
   @DisplayName(
       "a server keeps the name it was built with and a server built without a name has none")
   void serverKeepsTheNameItWasBuiltWithAndAServerBuiltWithoutANameHasNone() {
@@ -246,7 +231,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers502")
   @DisplayName("looking up a server by a name that no server has fails listing the known names")
   void lookingUpAServerByANameThatNoServerHasFailsListingTheKnownNames() {
     IllegalArgumentException ex =
@@ -255,7 +239,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers015")
   @DisplayName("a null description is allowed")
   void nullDescriptionIsAllowed() {
     ServerConfiguration config = new ServerConfiguration("https://api.example.com", null, Map.of());
@@ -265,7 +248,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("servers023")
   @DisplayName("a server variable value containing replacement patterns is substituted literally")
   void serverVariableValueContainingReplacementPatternsIsSubstitutedLiterally() {
     ServerConfiguration config =
@@ -278,7 +260,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc154")
   @DisplayName(
       "editing the variables map from a server configuration does not change the configuration")
   void editingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration() {
@@ -295,7 +276,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc156")
   @DisplayName("the list of all generated servers keeps the order in which they are declared")
   void theListOfAllGeneratedServersKeepsTheOrderInWhichTheyAreDeclared() throws Exception {
     List<ServerConfiguration> declared = new java.util.ArrayList<>();
@@ -310,7 +290,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc157")
   @DisplayName("a server built with explicit variable values resolves those values into its URL")
   void serverBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsUrl() {
     ServerConfiguration config =
@@ -328,7 +307,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc158")
   @DisplayName("a server built with a fixed URL reports exactly that URL unchanged")
   void serverBuiltWithAFixedUrlReportsExactlyThatUrlUnchanged() {
     assertEquals(
@@ -337,7 +315,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc278")
   @DisplayName(
       "a templated server URL resolves from each variables default when no overrides are given")
   void templatedServerUrlResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven() {
@@ -369,7 +346,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc297")
   @DisplayName(
       "server URL template variables are replaced with the supplied values when the URL is built")
   void serverURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt() {
@@ -389,7 +365,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc258")
   @DisplayName("a variable default value drives the substituted server url")
   void whenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL() {
     ServerConfiguration config =
@@ -413,7 +388,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc260")
   @DisplayName(
       "passing null for an enum variable is rejected with an error instead of being substituted")
   void passingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted() {
@@ -428,7 +402,6 @@ class ServerConfigurationTest {
   }
 
   @Test
-  @Tag("misc261")
   @DisplayName("a value containing backslash sequences is inserted into the URL exactly as given")
   void valueContainingBackslashSequencesIsInsertedIntoTheUrlExactlyAsGiven() {
     ServerConfiguration config =

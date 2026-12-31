@@ -19,7 +19,8 @@ namespace PetstoreClient.Models;
 [JsonConverter(typeof(CountShelvesResponseConverter))]
 public class CountShelvesResponse(object value)
     : IEquatable<CountShelvesResponse>,
-        global::PetstoreClient.IOneOfWrapper
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -174,7 +175,7 @@ public class CountShelvesResponse(object value)
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the CountShelvesResponse union"
+                    "CountShelvesResponse holds a value that is not one of its variants"
                 );
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(

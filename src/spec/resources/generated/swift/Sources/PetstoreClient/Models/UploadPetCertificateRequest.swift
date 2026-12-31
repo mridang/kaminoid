@@ -55,3 +55,5 @@ public struct UploadPetCertificateRequest: Codable, Sendable, Equatable, Hashabl
     try container.encode(ObjectSerializer.ordered(self.file), forKey: .file)
   }
 }
+
+extension UploadPetCertificateRequest: JSONObjectModel {}

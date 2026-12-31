@@ -338,9 +338,10 @@ async fn create_adoption_or_report(
         Ok(value) => println!("Found: {value:?}"),
         Err(Error::NotFound(e)) => println!("Not found: {e}"),
         Err(e) => match e.api_error().map(|api| api.status_code()) {
-            Some(400..=499) => println!("Client error: {e}"),
+            Some(status @ 400..=499) => println!("Client error {status}: {e}"),
             Some(500..=599) => println!("Server error: {e}"),
-            _ => println!("Error: {e}"),
+            Some(_) => println!("API error: {e}"),
+            None => println!("SDK error: {e}"),
         },
     }
 }

@@ -19,8 +19,7 @@ import (
 	"testing"
 )
 
-// bhv: merged269
-func TestSkills_TheErrorHandlingExampleEndsWithTheBaseErrorArm(t *testing.T) {
+func TestSkills_TheErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
 	for _, want := range []string{
@@ -32,9 +31,26 @@ func TestSkills_TheErrorHandlingExampleEndsWithTheBaseErrorArm(t *testing.T) {
 			t.Errorf("expected the SKILLS.md error handling example to contain %q", want)
 		}
 	}
+	code := errorHandlingExample(t, skills)
+	last := -1
+	for _, label := range []string{"Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "} {
+		at := strings.Index(code, label)
+		if strings.Count(code, label) != 1 || at < last {
+			t.Errorf("expected the label %q once and in its place", label)
+		}
+		last = at
+	}
+	arms := regexp.MustCompile(`errors\.As\(err, &(\w+)\)`).FindAllStringSubmatch(code, -1)
+	if len(arms) != 5 || !strings.Contains(code, "var "+arms[len(arms)-1][1]+" petstore.OpenAPIException\n") {
+		t.Errorf("expected five arms that end with the root error, got %q", arms)
+	}
+	for _, sibling := range []string{"SerializationException", "OAuth2ServerException", "OAuth2TokenException"} {
+		if strings.Contains(code, sibling) {
+			t.Errorf("expected no arm for %s", sibling)
+		}
+	}
 }
 
-// bhv: skills001
 func TestSkills_TheSkillsGuideNamesTheRootErrorAndTheErrorTypesThatAreSiblingsOfTheAPIError(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -52,7 +68,6 @@ func TestSkills_TheSkillsGuideNamesTheRootErrorAndTheErrorTypesThatAreSiblingsOf
 	}
 }
 
-// bhv: skills002
 func TestSkills_TheSkillsGuideDocumentsTheRetriesInItsConfigurationSection(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -63,7 +78,6 @@ func TestSkills_TheSkillsGuideDocumentsTheRetriesInItsConfigurationSection(t *te
 	}
 }
 
-// bhv: merged327
 func TestSkills_TheSkillDocumentsTheEnvironmentVariableOfEveryCredential(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -201,7 +215,6 @@ func errorHandlingExample(t *testing.T, skills string) string {
 	return ""
 }
 
-// bhv: merged268
 func TestSkills_TheErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation(t *testing.T) {
 	t.Parallel()
 	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))
@@ -210,7 +223,6 @@ func TestSkills_TheErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOper
 	}
 }
 
-// bhv: merged270
 func TestSkills_TheErrorHandlingExampleInTheSkillsGuidePassesRealArguments(t *testing.T) {
 	t.Parallel()
 	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))
@@ -230,7 +242,6 @@ func TestSkills_TheErrorHandlingExampleInTheSkillsGuidePassesRealArguments(t *te
 	}
 }
 
-// bhv: merged271
 func TestSkills_TheErrorHandlingExampleLeavesNoUndefinedVariable(t *testing.T) {
 	t.Parallel()
 	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))
@@ -248,7 +259,6 @@ func TestSkills_TheErrorHandlingExampleLeavesNoUndefinedVariable(t *testing.T) {
 	}
 }
 
-// bhv: merged272
 func TestSkills_TheErrorHandlingExampleParsesAsWritten(t *testing.T) {
 	t.Parallel()
 	code := errorHandlingExample(t, readSourceFile(t, "../SKILLS.md"))

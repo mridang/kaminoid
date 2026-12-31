@@ -22,7 +22,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: auth049
   test("the implicit flow builds an exact authorize URL with response type token and percent encoded scopes", () => {
     const url = authenticator.buildAuthorizationUrl("a b");
     expect(url).toContain("response_type=token");
@@ -33,37 +32,31 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoimplicit003
   test("builds authorization url with response type token", () => {
     const url = authenticator.buildAuthorizationUrl();
     expect(url).toContain("https://auth.example.com/authorize?");
     expect(url).toContain("response_type=token");
   });
 
-  // bhv: authoauthtwoimplicit002
   test("builds authorization url with client id", () => {
     const url = authenticator.buildAuthorizationUrl();
     expect(url).toContain("client_id=my-client-id");
   });
 
-  // bhv: authoauthtwoimplicit004
   test("builds authorization url with scopes", () => {
     const url = authenticator.buildAuthorizationUrl();
     expect(url).toContain("scope=read%20write");
   });
 
-  // bhv: authoauthtwoauthcode007
   test("the authorization url carries the state value", () => {
     const url = authenticator.buildAuthorizationUrl("my-state");
     expect(url).toContain("state=my-state");
   });
 
-  // bhv: authoauthtwoauthcode018
   test("omits an empty state from the authorization url", () => {
     expect(authenticator.buildAuthorizationUrl("")).not.toContain("state=");
   });
 
-  // bhv: authoauthtwoimplicit016
   test("an implicit access token may contain a tab", () => {
     authenticator.setAccessToken("tok\ten");
 
@@ -72,7 +65,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoimplicit013
   test("an empty access token is refused", () => {
     authenticator.setAccessToken("");
 
@@ -81,7 +73,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoimplicit007
   test("get auth headers returns bearer after set access token", () => {
     authenticator.setAccessToken("implicit-tok");
 
@@ -90,7 +81,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     expect(headers["Authorization"]).toBe("Bearer implicit-tok");
   });
 
-  // bhv: authoauthtwoauthcode004
   test("the implicit authorization URL percent encodes reserved punctuation and keeps tilde", () => {
     const auth = new OAuth2ImplicitAuthenticator(
       "https://api.example.com",
@@ -104,7 +94,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: langnode091
   test("an access token with a character outside printable ASCII is refused when it is set", () => {
     for (const [, token] of [
       ["CR/LF", "abc\r\nInjected: yes"],
@@ -123,14 +112,12 @@ describe("OAuth2ImplicitAuthenticator", () => {
     }
   });
 
-  // bhv: authoauthtwoimplicit014
   test("rejects a non ASCII access token with the RFC 7230 message", () => {
     expect(() => authenticator.setAccessToken("tök")).toThrow(
       "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
     );
   });
 
-  // bhv: authoauthtwoimplicit012
   test("a request fails when the access token is not set", () => {
     let caught: unknown;
     try {
@@ -144,12 +131,10 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoauthcode014
   test("the authenticator reports the host it was configured with", () => {
     expect(authenticator.getHost()).toBe("https://api.example.com");
   });
 
-  // bhv: authbasic006
   it("the string form of the implicit scheme masks the access token", () => {
     authenticator.setAccessToken("implicit-tok");
     expect(util.inspect(authenticator)).not.toContain("implicit-tok");
@@ -158,7 +143,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     expect(JSON.stringify(authenticator)).toContain("***");
   });
 
-  // bhv: authoauthtwoauthcode025
   test("the redacted repr shows the non secret fields", () => {
     expect(util.inspect(authenticator)).toBe(
       "OAuth2ImplicitAuthenticator(host=https://api.example.com, clientId=my-client-id, authorizationUrl=https://auth.example.com/authorize, scopes=[read, write], accessToken=null)",

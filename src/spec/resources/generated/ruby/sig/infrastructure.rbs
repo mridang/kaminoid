@@ -610,6 +610,19 @@ module Petstore::Client
     ABORT_WAIT_S: Integer
     WAIT_SLICE_S: Float
     SINK_KEY: Symbol
+    class GzipMemberInflater
+      MAGIC: String
+      @gzip: bool
+      @ended: bool
+      @trailer: String
+      @inflater: Zlib::Inflate?
+      def initialize: (bool) -> void
+      def inflate: (String) -> String
+      def finished?: () -> bool
+      def close: () -> void
+      private def next_member: (String) -> Zlib::Inflate?
+      private def new_inflater: () -> Zlib::Inflate
+    end
     attr_reader status: Integer?
     attr_reader headers: ResponseHeaders?
     def initialize: (method: String, url: String, idle_ms: (Integer | Float)?, ?clock: untyped) -> void
@@ -934,6 +947,7 @@ module Petstore::Client
     @idle: Array[Lease]
     @permits: Thread::Queue
 
+    def self.proxy_address: (untyped) -> String
     def initialize: (?untyped, ?http1_only: bool) -> void
     def call: (untyped) -> untyped
     def close: () -> void
@@ -1019,6 +1033,7 @@ module Petstore::Client
     def enter_request: () -> void
     def leave_request: () -> void
     def release_connection: () -> void
+    def fold_headers: (Array[[String, String]]) -> Hash[String, String]
     def transmit: (Symbol | String, String, Hash[String, String], untyped, bool, Float?, Hash[String, String], Numeric?, ?StreamSpec?) -> untyped
     def transmit_with_retries: (Symbol | String, String, Hash[String, String], untyped, bool, Float?, (^() -> Hash[String, String])?, Hash[String, String], Numeric?, Integer, ?StreamSpec?, ?(^(RetryInfo) -> untyped)?, ?(^() -> String)?, ?(^(RetryInfo, bool) -> bool)?) -> untyped
     def guarded_notice: ((^(RetryInfo) -> untyped)?, ?CancellationToken?) -> (^(RetryInfo) -> untyped)?
@@ -1047,6 +1062,7 @@ module Petstore::Client
     def redact_url_text: (String?) -> String
     def network_error_class: (Faraday::Error) -> singleton(Errors::NetworkException)
     def validate_ca_cert_path: (String?) -> void
+    def ca_cert_fault: (String) -> String?
     def https_to_http_downgrade?: (String, String) -> bool
     def text_content_type?: (String) -> bool
     def decode_text_body: (String, String?) -> String
@@ -1055,6 +1071,7 @@ module Petstore::Client
     def unusable_response: (untyped, String) -> Errors::ApiException
     def advertised_encodings: () -> String
     def decompress_body: (untyped, untyped, Hash[String, _ContentDecoder]) -> untyped
+    def inflate_body: (String, bool) -> String
     def zstd_inflate: (String) -> String
     def connection: () -> untyped
     def build_connection: () -> untyped
@@ -1152,6 +1169,7 @@ module Petstore::Client
     def self.object_fields: (untyped) -> Hash[untyped, untyped]?
     def self.serialize_object: (String, Hash[untyped, untyped], Symbol, String?, bool) -> String
     def self.object_field_text: (String, untyped, untyped) -> String
+    def self.refuse_nested: (String, untyped, untyped) -> void
     def self.cookie_octets: (String, String) -> String
   end
 
@@ -1181,6 +1199,13 @@ module Petstore::Client
     private def self.merge_raw_body: (untyped, Hash[String, untyped]) -> untyped
     private def self.raw_json_value: (untyped) -> untyped
     def self.encode_oneof_body: (untyped, String) -> untyped
+    SCALAR_TYPES: Array[String]
+    private def self.check_union: (untyped, String) -> void
+    private def self.union?: (String) -> bool
+    private def self.union_value?: (untyped, String) -> bool
+    private def self.declared_class: (String) -> untyped
+    private def self.variant_value?: (untyped, String) -> bool
+    private def self.named_variant_value?: (untyped, String) -> bool
     def self.parse_json: (String, ?symbolize_names: bool, ?decimal: bool) -> untyped
     private def self.exact_number_pattern: () -> Regexp
     def self.decimal_to_plain: (BigDecimal) -> String
@@ -1200,7 +1225,9 @@ module Petstore::Client
     def self.to_cookie_value: (untyped) -> String
     def self.to_form_value: (untyped) -> String
     def self.convert_element: (untyped, String) -> untyped
+    private def self.refuses_null?: (String) -> bool
     def self.model_type?: (String) -> bool
+    def self.json_type_name: (untyped) -> String
     def self.convert_to_type: (untyped, String) -> untyped
     private def self.sanitize_for_serialization: (untyped, ?Set[Integer]) -> untyped
     def self.sort_scalar_set: (Array[untyped]) -> Array[untyped]

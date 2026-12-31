@@ -17,7 +17,10 @@ namespace PetstoreClient.Models;
 /// A count per label, or a medication
 /// </summary>
 [JsonConverter(typeof(TallyConverter))]
-public class Tally(object value) : IEquatable<Tally>, global::PetstoreClient.IOneOfWrapper
+public class Tally(object value)
+    : IEquatable<Tally>,
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -165,9 +168,7 @@ public class Tally(object value) : IEquatable<Tally>, global::PetstoreClient.IOn
         {
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
-                throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the Tally union"
-                );
+                throw new JsonException("Tally holds a value that is not one of its variants");
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(
                 writer,

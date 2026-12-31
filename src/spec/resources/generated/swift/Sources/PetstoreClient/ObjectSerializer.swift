@@ -9,6 +9,10 @@
 
 import Foundation
 
+/// A generated model that is written as a JSON object: an object model, or a union read by its discriminator. A
+/// document of another JSON type is refused for it before the decoder runs.
+internal protocol JSONObjectModel {}
+
 /// Handles JSON serialization and deserialization for API requests and responses.
 ///
 /// All serde operations in the generated client route through this class.
@@ -376,7 +380,9 @@ internal enum ObjectSerializer {
       /* JSONSerialization traps, rather than throws, on a value it cannot write
          (a URL, a bare scalar), which would end the process. */
       guard JSONSerialization.isValidJSONObject(marked) else {
-        throw SerializationException(message: "Failed to serialize object to JSON")
+        throw SerializationException(
+          message: "Failed to serialize object to JSON",
+          cause: SerializationException(message: "a value in it has no JSON form"))
       }
       let data = removeDecimalMarks(
         try JSONSerialization.data(
@@ -493,6 +499,13 @@ internal enum ObjectSerializer {
     let bytes = [UInt8](stripped)
     var parser = JsonShapeParser(bytes: bytes)
     let shape = parser.parseDocument()
+    if type is any JSONObjectModel.Type, let shape, isWellFormed(shape, bytes: bytes),
+      let found = jsonTypeName(of: shape, bytes: bytes)
+    {
+      throw SerializationException(
+        message: "Failed to deserialize JSON",
+        cause: SerializationException(message: "Expected a JSON object for \(type), got \(found)"))
+    }
     let longKeys: Set<String> = shape.map { longNumberKeys(in: $0, bytes: bytes) } ?? []
     let source = shape.map { NumberSource(shape: $0, bytes: bytes) }
     var payload = stripped
@@ -555,6 +568,20 @@ internal enum ObjectSerializer {
       }
     }
     return " (at \(text))"
+  }
+
+  /// The JSON type of a document that is not an object, or nil for an object. A null has been answered before.
+  private static func jsonTypeName(of shape: JsonShape, bytes: [UInt8]) -> String? {
+    switch shape {
+    case .object:
+      return nil
+    case .array:
+      return "array"
+    case .number:
+      return "number"
+    case .scalar(let range):
+      return bytes[range.lowerBound] == 0x22 ? "string" : "boolean"
+    }
   }
 
   /// Whether every literal of a parsed document is JSON, which the shape parser does not check.

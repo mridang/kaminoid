@@ -902,9 +902,8 @@ abstract class BaseApi {
         val headers = headerSelector.selectHeaders(call.accepts.toTypedArray(), contentType, isMultipart)
         val defaultHeaders = withoutHeaders(config.defaultHeaders, call.omitHeaders)
         // A default header replaces a negotiated one of the same name in any letter case.
-        headers.keys.removeAll { name -> defaultHeaders.keys.any { it.equals(name, ignoreCase = true) } }
-        headers.putAll(defaultHeaders)
-        headers.putAll(call.headerParams)
+        headerSelector.fold(headers, defaultHeaders)
+        headerSelector.fold(headers, call.headerParams)
         if (effectiveAuth != null) {
             headers.putAll(authHeaders)
             // A Digest authenticator answers the challenge it remembers up front (D192).
@@ -940,11 +939,8 @@ abstract class BaseApi {
             }
         }
         TraceContextUtil.injectTraceContext(headers)
-        for ((name, value) in call.headers.orEmpty()) {
-            // Header names are case-insensitive: the per-call header replaces any layer before it.
-            headers.keys.removeAll { it.equals(name, ignoreCase = true) }
-            headers[name] = value
-        }
+        // Header names are case-insensitive: the per-call headers replace any layer before them.
+        headerSelector.fold(headers, call.headers.orEmpty())
 
         val omitted = call.omitHeaders.orEmpty()
         addIdempotencyKey(call.method, headers, omitted)
@@ -1691,7 +1687,9 @@ abstract class BaseApi {
                             //   * other text content types: the transport keeps the body
                             //     as a decoded string, so the raw bytes are its UTF-8.
                             //   * binary content types: base64-encoded by the transport.
-                            if (headerSelector.isJsonMime(responseContentType)) {
+                            // An absent Content-Type is read as JSON: the body is then the JSON string
+                            // of a format: byte value, or a JSON document that is handed over raw.
+                            if (responseContentType.isEmpty() || headerSelector.isJsonMime(responseContentType)) {
                                 val document = response.body.trimStart()
                                 if (!document.startsWith("\"")) {
                                     // Any JSON document but a string (content negotiation

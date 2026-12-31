@@ -10,6 +10,8 @@
 /**
  * Selects Accept and Content-Type headers for API requests based on the MIME
  * types declared in the OpenAPI specification.
+ *
+ * @internal Not part of the public API.
  */
 export class HeaderSelector {
   private static readonly JSON_MIME_PATTERN =

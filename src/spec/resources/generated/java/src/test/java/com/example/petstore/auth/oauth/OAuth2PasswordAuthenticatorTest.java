@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
@@ -50,7 +49,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred008")
   @DisplayName("the access token is returned as a bearer authorization header")
   void theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
     ApiClient client =
@@ -69,7 +67,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword019")
   @DisplayName("uses refresh token on subsequent calls")
   void usesRefreshTokenOnSubsequentCalls() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -108,7 +105,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword021")
   @DisplayName("the password grant token request body uses a fixed parameter order")
   void thePasswordGrantTokenRequestBodyUsesAFixedParameterOrder() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -132,7 +128,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword009")
   @DisplayName("refresh in body mode carries the client credentials")
   void refreshInBodyModeCarriesTheClientCredentials() {
     List<String> urls = new java.util.ArrayList<>();
@@ -176,7 +171,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword008")
   @DisplayName("refresh in basic mode carries the basic header and no client id")
   void refreshInBasicModeCarriesTheBasicHeaderAndNoClientId() {
     List<String> bodies = new java.util.ArrayList<>();
@@ -223,7 +217,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword010")
   @DisplayName("rejected refresh re runs the password grant")
   void rejectedRefreshReRunsThePasswordGrant() {
     List<String> urls = new java.util.ArrayList<>();
@@ -273,7 +266,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode014")
   @DisplayName("the authenticator reports the host it was configured with")
   void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2PasswordAuthenticator auth = createAuthenticator();
@@ -282,7 +274,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred002")
   @DisplayName("basic auth url encodes client id and secret")
   void basicAuthUrlEncodesClientIdAndSecret() {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -329,7 +320,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword017")
   @DisplayName("the first grant goes to token url and the refresh grant to refresh url")
   void theFirstGrantGoesToTokenUrlAndTheRefreshGrantToRefreshUrl() {
     // RFC 6749 §4.3.2 and §6: the password grant goes to the token
@@ -370,7 +360,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword006")
   @DisplayName("the password refresh grant goes to the refresh URL and falls back to the token URL")
   void thePasswordRefreshGrantGoesToTheRefreshURLAndFallsBackToTheTokenURL() {
     List<String> urls = new java.util.ArrayList<>();
@@ -399,7 +388,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword022")
   @DisplayName(
       "the password wrapper sends the first grant to the token URL and refreshes at its URL")
   void thePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL() {
@@ -432,7 +420,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode020")
   @DisplayName("the password scheme wrapper sends the spec scopes and urls")
   void thePasswordSchemeWrapperSendsTheSpecScopesAndUrls() {
     List<String> urls = new java.util.ArrayList<>();
@@ -468,7 +455,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred001")
   @DisplayName(
       "basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
   void basicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation() {
@@ -531,7 +517,6 @@ class OAuth2PasswordAuthenticatorTest {
    * resource-owner password may appear, and a {@code ***} redaction marker must be present.
    */
   @Test
-  @Tag("authbasic006")
   @DisplayName("the string form of the password scheme masks the client secret and the password")
   void theStringFormOfThePasswordSchemeMasksTheClientSecretAndThePassword() {
     OAuth2PasswordAuthenticator auth = createAuthenticator();
@@ -550,7 +535,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred006")
   @DisplayName(
       "the password token body keeps tilde literal and percent encodes reserved punctuation")
   void thePasswordTokenBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() {
@@ -582,7 +566,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword015")
   @DisplayName("sends scopes with spaces as plus in the token body")
   void sendsScopesWithSpacesAsPlusInTheTokenBody() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -606,7 +589,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode025")
   @DisplayName("the redacted repr shows the non secret fields")
   void theRedactedReprShowsTheNonSecretFields() {
     String repr = createAuthenticator().toString();
@@ -618,7 +600,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword004")
   @DisplayName("invalidate access token keeps the refresh token and refreshes with it")
   void invalidateAccessTokenKeepsTheRefreshTokenAndRefreshesWithIt() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
@@ -646,7 +627,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme014")
   @DisplayName("an empty password scheme variable counts as unset and fails naming it")
   void anEmptyPasswordSchemeVariableCountsAsUnsetAndFailsNamingIt() {
     Map<String, String> environment =
@@ -669,7 +649,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth051")
   @DisplayName("the password grant posts to the token URL and refreshes at the refresh URL")
   void thePasswordGrantPostsToTheTokenURLAndRefreshesAtTheRefreshURL() {
     java.util.concurrent.atomic.AtomicReference<String> calledUrl =
@@ -703,7 +682,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword950")
   @DisplayName(
       "the password authenticator sends its token parameters, hands its token to the listener and"
           + " revokes it with its own client authentication")

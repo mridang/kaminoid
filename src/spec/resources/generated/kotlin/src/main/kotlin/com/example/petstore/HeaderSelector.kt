@@ -51,6 +51,21 @@ internal class HeaderSelector {
     }
 
     /**
+     * Adds one header set to [into]. The names are taken in ascending ordinal order and each one
+     * replaces every spelling of it already held, so two spellings of one name in the same set send
+     * one header, whose value is the one of the last spelling in that order.
+     */
+    internal fun fold(
+        into: MutableMap<String, String>,
+        set: Map<String, String>,
+    ) {
+        for (name in set.keys.sorted()) {
+            into.keys.removeAll { it.equals(name, ignoreCase = true) }
+            into[name] = set.getValue(name)
+        }
+    }
+
+    /**
      * Return the header 'Accept' based on an array of Accept provided.
      *
      * Null and blank entries are removed and the remaining media types are joined, in their

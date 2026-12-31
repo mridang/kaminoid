@@ -14,7 +14,6 @@ import Testing
 
 @Suite final class ServerConfigurationTests {
 
-  // bhv: servers011
   @Test("template without variables is returned unchanged")
   func testTemplateWithoutVariablesIsReturnedUnchanged() throws {
     let server = ServerConfiguration(urlTemplate: "https://api.example.com/v1")
@@ -35,7 +34,6 @@ import Testing
     }
   }
 
-  // bhv: servers010
   @Test("substitutes variables with their default values")
   func testSubstitutesVariablesWithTheirDefaultValues() throws {
     let server = ServerConfiguration(
@@ -49,7 +47,6 @@ import Testing
     #expect(resolved == "https://staging.api.example.com/v1")
   }
 
-  // bhv: misc297
   @Test("server URL template variables are replaced with the supplied values when the URL is built")
   func testServerURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt() throws {
     let server = ServerConfiguration(
@@ -63,7 +60,6 @@ import Testing
     #expect(resolved == "https://staging.api.example.com/v2")
   }
 
-  // bhv: servers003
   @Test("accepts an override value that is in the variable enum")
   func testAcceptsAnOverrideValueThatIsInTheVariableEnum() throws {
     let server = ServerConfiguration(
@@ -76,7 +72,6 @@ import Testing
   }
 
   /* A per-operation server variable value outside its allowed values is refused. */
-  // bhv: servers020
   @Test("a per operation server variable value outside its enum is rejected")
   func testAPerOperationServerVariableValueOutsideItsEnumIsRejected() throws {
     let server = ServerConfiguration(
@@ -89,7 +84,6 @@ import Testing
 
   /* An absent value cannot be passed for an enum variable; the empty value that stands for it is refused, never
      substituted by the default. */
-  // bhv: misc260
   @Test("passing null for an enum variable is rejected with an error instead of being substituted")
   func testPassingNullForAnEnumVariableIsRejectedWithAnErrorInsteadOfBeingSubstituted() throws {
     let server = ServerConfiguration(
@@ -101,7 +95,6 @@ import Testing
   }
 
   /* A server variable keeps its allowed values: changing a copy of the list does not change the variable. */
-  // bhv: servers024
   @Test("a server variable freezes its enum values so they cannot be mutated")
   func testAServerVariableFreezesItsEnumValuesSoTheyCannotBeMutated() {
     let variable = ServerVariable(defaultValue: "prod", enumValues: ["prod", "staging"])
@@ -110,7 +103,6 @@ import Testing
     #expect(variable.enumValues == ["prod", "staging"])
   }
 
-  // bhv: servers008
   @Test("rejects override value outside the variable enum")
   func testRejectsOverrideValueOutsideTheVariableEnum() throws {
     let server = ServerConfiguration(
@@ -127,7 +119,6 @@ import Testing
     }
   }
 
-  // bhv: servers501
   @Test("a server keeps the name it was built with and a server built without a name has none")
   func testAServerKeepsTheNameItWasBuiltWithAndAServerBuiltWithoutANameHasNone() {
     let named = ServerConfiguration(urlTemplate: "https://api.example.com", name: "primary")
@@ -136,7 +127,6 @@ import Testing
     #expect(unnamed.name.isEmpty)
   }
 
-  // bhv: servers502
   @Test("looking up a server by a name that no server has fails listing the known names")
   func testLookingUpAServerByANameThatNoServerHasFailsListingTheKnownNames() {
     #expect(
@@ -147,7 +137,6 @@ import Testing
     }
   }
 
-  // bhv: servers014
   @Test("variable without an enum accepts any override")
   func testVariableWithoutAnEnumAcceptsAnyOverride() throws {
     let server = ServerConfiguration(
@@ -159,7 +148,6 @@ import Testing
     )
   }
 
-  // bhv: servers001
   @Test("a partial override keeps the other variables defaults")
   func testAPartialOverrideKeepsTheOtherVariablesDefaults() throws {
     let server = ServerConfiguration(
@@ -172,7 +160,6 @@ import Testing
     #expect(try server.url(variables: ["version": "2"]) == "https://prod.api.example.com/v2")
   }
 
-  // bhv: servers007
   @Test("leaves an unknown placeholder in the template untouched")
   func testLeavesAnUnknownPlaceholderInTheTemplateUntouched() throws {
     let server = ServerConfiguration(
@@ -182,7 +169,6 @@ import Testing
     #expect(try server.url(variables: ["nope": "x"]) == "https://prod.api.example.com")
   }
 
-  // bhv: langswift068
   @Test("a server without a description is allowed")
   func testAServerWithoutADescriptionIsAllowed() {
     #expect(ServerConfiguration(urlTemplate: "https://api.example.com").description == "")
@@ -190,7 +176,6 @@ import Testing
 
   /* A value that contains another variable's placeholder is inserted as
    * written: the template is read once. */
-  // bhv: servers005
   @Test("does not expand a placeholder that a substituted value introduces")
   func testDoesNotExpandAPlaceholderThatASubstitutedValueIntroduces() throws {
     let server = ServerConfiguration(
@@ -203,7 +188,6 @@ import Testing
     #expect(try server.url() == "https://{version}.api.example.com/v2")
   }
 
-  // bhv: servers002
   @Test("a variable repeated in the template is replaced everywhere")
   func testAVariableRepeatedInTheTemplateIsReplacedEverywhere() throws {
     let server = ServerConfiguration(
@@ -213,7 +197,6 @@ import Testing
     #expect(try server.url() == "https://prod.api.example.com/prod/{other}/{")
   }
 
-  // bhv: servers004
   @Test("default value outside the enum is rejected")
   func testDefaultValueOutsideTheEnumIsRejected() throws {
     // When no override is supplied, the default value is still validated
@@ -232,7 +215,6 @@ import Testing
   // MARK: - Behaviour catalogue: server variables are values
 
   /* Changing the variables a server was built from, after building it, changes nothing. */
-  // bhv: servers025
   @Test("changing the variables map a server configuration was built from does not change it")
   func testChangingTheVariablesMapAServerConfigurationWasBuiltFromDoesNotChangeIt() {
     var variables = ["env": ServerVariable(defaultValue: "prod")]
@@ -242,7 +224,6 @@ import Testing
   }
 
   /* Changing the allowed-values list a variable was built from does not change its allowed values. */
-  // bhv: servers026
   @Test("changing the allowed values a server variable was built from does not change them")
   func testChangingTheAllowedValuesAServerVariableWasBuiltFromDoesNotChangeThem() {
     var allowed = ["prod", "dev"]
@@ -252,7 +233,6 @@ import Testing
   }
 
   /* Two server variables with the same default, description and allowed values are equal. */
-  // bhv: servers027
   @Test("two server variables built with the same default description and allowed values are equal")
   func testTwoServerVariablesBuiltWithTheSameDefaultDescriptionAndAllowedValuesAreEqual() {
     let first = ServerVariable(
@@ -266,7 +246,6 @@ import Testing
   }
 
   /* When no override is supplied for a variable, its default value is used in the URL. */
-  // bhv: misc258
   @Test("when no override is supplied for a variable its default value is used in the URL")
   func testWhenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL() throws {
     let server = ServerConfiguration(
@@ -280,7 +259,6 @@ import Testing
   }
 
   /* A value containing backslash sequences is inserted into the URL exactly as given, with no escape processing. */
-  // bhv: misc261
   @Test("a value containing backslash sequences is inserted into the URL exactly as given")
   func testAValueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven() throws {
     let server = ServerConfiguration(
@@ -291,7 +269,6 @@ import Testing
   }
 
   /* Editing the variables map read back from a server configuration does not change the configuration. */
-  // bhv: misc154
   @Test("editing the variables map from a server configuration does not change the configuration")
   func testEditingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration() {
     let server = ServerConfiguration(
@@ -303,7 +280,6 @@ import Testing
   }
 
   /* A server URL with templated variables resolves to the URL formed from each variable's default value when no overrides are supplied. */
-  // bhv: misc278
   @Test("a templated server URL resolves from each variables default when no overrides are given")
   func testATemplatedServerURLResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven() throws {
     let server = ServerConfiguration(
@@ -316,7 +292,6 @@ import Testing
     #expect(try server.url() == "https://staging.api.example.com/v3")
   }
 
-  // bhv: misc156
   @Test("the list of all generated servers keeps the order in which they are declared")
   func testTheListOfAllGeneratedServersKeepsTheOrderInWhichTheyAreDeclared() {
     #expect(
@@ -325,7 +300,6 @@ import Testing
       ])
   }
 
-  // bhv: misc157
   @Test("a server built with explicit variable values resolves those values into its URL")
   func testAServerBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsURL() throws {
     let server = ServerConfiguration(
@@ -339,7 +313,6 @@ import Testing
     #expect(resolved == "https://prod.api.example.com/v2")
   }
 
-  // bhv: misc158
   @Test("a server built with a fixed URL reports exactly that URL unchanged")
   func testAServerBuiltWithAFixedURLReportsExactlyThatURLUnchanged() throws {
     let server = ServerConfiguration(urlTemplate: "https://api.example.com/v1")

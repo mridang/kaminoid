@@ -384,8 +384,10 @@ public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator
       refuseWhenCancelled(cancellation);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      throw new java.util.concurrent.CancellationException(
-          "Polling for the device token was interrupted");
+      java.util.concurrent.CancellationException cancelled =
+          new java.util.concurrent.CancellationException("The call was cancelled");
+      cancelled.initCause(e);
+      throw cancelled;
     }
   }
 

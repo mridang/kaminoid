@@ -80,6 +80,8 @@ public struct Blobs: Codable, Sendable, Equatable, Hashable {
   }
 }
 
+extension Blobs: JSONObjectModel {}
+
 /// A coding key that can represent any string value.
 private struct DynamicCodingKey: CodingKey {
   var stringValue: String

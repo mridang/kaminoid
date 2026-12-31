@@ -50,11 +50,11 @@ class AliasContainers(ApiModel):
 
         The serializer drops every None value, but a required property that
         is nullable, and an optional nullable property with a schema default
-        (D222), must stay on the wire as an explicit null.
+        (D222), must stay on the wire as an explicit null, in its declared place.
         """
         data = handler(self)
         data.setdefault("bagsOrNone" if info.by_alias else "bags_or_none", None)
-        return data
+        return self._in_declared_order(data)
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs

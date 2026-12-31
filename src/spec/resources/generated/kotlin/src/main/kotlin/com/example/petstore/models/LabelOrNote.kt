@@ -132,7 +132,7 @@ class LabelOrNote(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "LabelOrNote has no actualInstance to serialize",
+                        "LabelOrNote holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -186,7 +186,7 @@ class LabelOrNote(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported LabelOrNote variant: ${instance::class.simpleName}",
+                "LabelOrNote holds a value that is not one of its variants",
             )
         }
 

@@ -55,3 +55,5 @@ public struct RequiredNullable: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.note), forKey: .note)
   }
 }
+
+extension RequiredNullable: JSONObjectModel {}

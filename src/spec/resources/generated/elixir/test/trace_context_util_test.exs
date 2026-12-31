@@ -44,42 +44,36 @@ defmodule PetstoreClient.TraceContextUtilTest do
   end
 
   describe "inject_trace_context/1" do
-    @tag bhv: "tracing003"
     test "empty headers do not cause exception" do
       headers = %{}
       result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
       assert result == %{}
     end
 
-    @tag bhv: "tracing001"
     test "does not inject traceparent without OTel" do
       headers = %{}
       result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
       refute Map.has_key?(result, "traceparent")
     end
 
-    @tag bhv: "tracing002"
     test "does not inject tracestate without OTel" do
       headers = %{}
       result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
       refute Map.has_key?(result, "tracestate")
     end
 
-    @tag bhv: "tracing010"
     test "adding trace context preserves the Authorization header" do
       headers = %{"Authorization" => "Bearer token123"}
       result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
       assert result["Authorization"] == "Bearer token123"
     end
 
-    @tag bhv: "tracing012"
     test "preserves X Request ID header" do
       headers = %{"X-Request-ID" => "req-12345"}
       result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
       assert result["X-Request-ID"] == "req-12345"
     end
 
-    @tag bhv: "tracing009"
     test "adding trace context preserves all existing headers" do
       headers = %{
         "Authorization" => "Bearer token",
@@ -95,7 +89,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
     end
   end
 
-  @tag bhv: "misc002"
   test "a trace propagator the caller registers injects trace context and keeps existing headers" do
     previous = :opentelemetry.get_text_map_injector()
     :opentelemetry.set_text_map_injector(MarkedPropagator)
@@ -130,10 +123,24 @@ defmodule PetstoreClient.TraceContextUtilTest do
           do: PetstoreClient.TraceContextUtil.inject_trace_context(%{"x-marked" => "1"})
     end
 
+    parent = self()
+
+    refs =
+      for fun <- List.flatten(List.duplicate([replacing, injecting], 4)) do
+        ref = make_ref()
+        spawn(fn -> send(parent, {ref, fun.()}) end)
+        ref
+      end
+
     results =
-      1..4
-      |> Enum.flat_map(fn _ -> [Task.async(replacing), Task.async(injecting)] end)
-      |> Task.await_many(30_000)
+      refs
+      |> Enum.map(fn ref ->
+        receive do
+          {^ref, value} -> value
+        after
+          30_000 -> flunk("a concurrent trace context call did not finish")
+        end
+      end)
       |> List.flatten()
 
     assert length(results) == 800
@@ -156,7 +163,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
       :ok
     end
 
-    @tag bhv: "tracing006"
     test "injects traceparent when a span is active" do
       Tracer.with_span "request" do
         headers = PetstoreClient.TraceContextUtil.inject_trace_context(%{})
@@ -166,7 +172,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
       assert_receive {:span, _span}
     end
 
-    @tag bhv: "tracing005"
     test "includes tracestate when present on the active span" do
       remote_parent("01", "vendor=value")
 
@@ -176,7 +181,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
       end
     end
 
-    @tag bhv: "tracing008"
     test "omits tracestate when empty on the active span" do
       Tracer.with_span "request" do
         headers = PetstoreClient.TraceContextUtil.inject_trace_context(%{})
@@ -185,7 +189,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
       end
     end
 
-    @tag bhv: "tracing004"
     test "formats trace flags correctly on the active span" do
       Tracer.with_span "sampled" do
         headers = PetstoreClient.TraceContextUtil.inject_trace_context(%{})
@@ -203,7 +206,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
     end
   end
 
-  @tag bhv: "merged262"
   test "the adapter writes trace headers through the globally installed propagator" do
     previous = :opentelemetry.get_text_map_injector()
     :opentelemetry.set_text_map_injector(MarkedPropagator)

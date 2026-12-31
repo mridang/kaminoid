@@ -55,9 +55,9 @@ from {{packageName}}.auth.oauth.oauth2_client_credentials_authenticator import O
 from {{packageName}}.secret_string import {{secretTypeName}}
 from {{packageName}}.auth.oauth.oauth2_token import OAuth2Token
 from {{packageName}}.auth.oauth.openid_connect_authenticator import OpenIdConnectAuthenticator
-{{#decided.clientWhen.hasDigestAuth}}
-from {{packageName}}.auth.digest_authenticator import DigestAuthenticator
-{{/decided.clientWhen.hasDigestAuth}}
+{{#pySdk.digestImports}}
+{{{.}}}
+{{/pySdk.digestImports}}
 from {{packageName}}.auth.http_aware_authenticator import HttpAwareAuthenticator
 from {{packageName}}.api_http_response import ResponseHeaders
 from {{packageName}}.errors import ApiException, NetworkException, {{rootErrorClassName}}

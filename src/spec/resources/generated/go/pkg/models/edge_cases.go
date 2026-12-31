@@ -485,7 +485,7 @@ func (o *EdgeCases) UnmarshalJSON(data []byte) error {
 		}
 	}
 	if value, ok := members["cutoff"]; ok {
-		if err := decodeProperty(value, &out.Cutoff, "cutoff"); err != nil {
+		if err := decodeChecked(value, &out.Cutoff, "cutoff", checkTimeOfDay); err != nil {
 			return err
 		}
 	}

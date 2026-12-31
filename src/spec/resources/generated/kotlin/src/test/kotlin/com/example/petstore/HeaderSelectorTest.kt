@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class HeaderSelectorTest {
@@ -66,21 +65,18 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers020")
         @DisplayName("returns true for application json with a charset")
         fun returnsTrueForApplicationJsonWithACharset() {
             assertTrue(selector.isJsonMime("application/json; charset=UTF-8"))
         }
 
         @Test
-        @Tag("headers021")
         @DisplayName("returns true for APPLICATION JSON in any case")
         fun returnsTrueForApplicationJsonInAnyCase() {
             assertTrue(selector.isJsonMime("APPLICATION/JSON"))
         }
 
         @Test
-        @Tag("headers022")
         @DisplayName("returns true for vendor JSON types")
         fun returnsTrueForVendorJsonTypes() {
             assertTrue(selector.isJsonMime("application/vnd.api+json"))
@@ -89,35 +85,30 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers016")
         @DisplayName("returns false for text html")
         fun returnsFalseForTextHtml() {
             assertFalse(selector.isJsonMime("text/html"))
         }
 
         @Test
-        @Tag("headers013")
         @DisplayName("returns false for application xml")
         fun returnsFalseForApplicationXml() {
             assertFalse(selector.isJsonMime("application/xml"))
         }
 
         @Test
-        @Tag("headers015")
         @DisplayName("a null media type is not a JSON media type")
         fun aNullMediaTypeIsNotAJsonMediaType() {
             assertFalse(selector.isJsonMime(null))
         }
 
         @Test
-        @Tag("headers014")
         @DisplayName("returns false for empty string")
         fun returnsFalseForEmptyString() {
             assertFalse(selector.isJsonMime(""))
         }
 
         @Test
-        @Tag("headers012")
         @DisplayName("returns false for application octet stream")
         fun returnsFalseForApplicationOctetStream() {
             assertFalse(selector.isJsonMime("application/octet-stream"))
@@ -128,14 +119,12 @@ class HeaderSelectorTest {
     @DisplayName("selectAcceptHeader")
     inner class SelectAcceptHeaderTests {
         @Test
-        @Tag("headers027")
         @DisplayName("returns empty string for empty accept array")
         fun returnsEmptyStringForEmptyAcceptArray() {
             assertEquals("", selector.selectAcceptHeader(arrayOf()))
         }
 
         @Test
-        @Tag("headers029")
         @DisplayName("the Accept header is empty when every entry is blank")
         fun theAcceptHeaderIsEmptyWhenEveryEntryIsBlank() {
             assertEquals("", selector.selectAcceptHeader(arrayOf("", "   ")))
@@ -146,7 +135,6 @@ class HeaderSelectorTest {
     @DisplayName("selectHeaders")
     inner class SelectHeadersTests {
         @Test
-        @Tag("headers011")
         @DisplayName("joins media types in declaration order with a comma")
         fun joinsMediaTypesInDeclarationOrderWithAComma() {
             val headers =
@@ -159,7 +147,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers017")
         @DisplayName("returns single accept as is")
         fun returnsSingleAcceptAsIs() {
             val headers =
@@ -172,7 +159,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers003")
         @DisplayName("does not reorder or prioritize JSON types")
         fun doesNotReorderOrPrioritizeJsonTypes() {
             val headers =
@@ -185,7 +171,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers032")
         @DisplayName("the Accept header lists media types without quality weights")
         fun theAcceptHeaderListsMediaTypesWithoutQualityWeights() {
             val headers =
@@ -201,7 +186,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers009")
         @DisplayName("filters out empty and blank entries")
         fun filtersOutEmptyAndBlankEntries() {
             val headers =
@@ -214,7 +198,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers008")
         @DisplayName("drops whitespace only entries")
         fun dropsWhitespaceOnlyEntries() {
             val headers =
@@ -227,7 +210,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers010")
         @DisplayName("filters out empty entries")
         fun filtersOutEmptyEntries() {
             val headers =
@@ -240,7 +222,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers024")
         @DisplayName("sets Accept header when accepts provided")
         fun setsAcceptHeaderWhenAcceptsProvided() {
             val headers =
@@ -253,7 +234,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers004")
         @DisplayName("does not set Accept header for empty accepts")
         fun doesNotSetAcceptHeaderForEmptyAccepts() {
             val headers =
@@ -266,7 +246,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers005")
         @DisplayName("does not set Accept header for null accepts")
         fun doesNotSetAcceptHeaderForNullAccepts() {
             val headers =
@@ -279,7 +258,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers007")
         @DisplayName("does not set Content-Type header when multipart")
         fun doesNotSetContentTypeHeaderWhenMultipart() {
             val headers =
@@ -292,7 +270,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers025")
         @DisplayName("sets Content-Type header when not multipart")
         fun setsContentTypeHeaderWhenNotMultipart() {
             val headers =
@@ -305,7 +282,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers001")
         @DisplayName("defaults Content-Type to application json when empty")
         fun defaultsContentTypeToApplicationJsonWhenEmpty() {
             val headers =
@@ -318,7 +294,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers002")
         @DisplayName("the Content-Type defaults to application/json when none is given")
         fun theContentTypeDefaultsToApplicationJsonWhenNoneIsGiven() {
             val headers =
@@ -335,7 +310,6 @@ class HeaderSelectorTest {
     @DisplayName("declaration-order Accept join")
     inner class DeclarationOrderJoin {
         @Test
-        @Tag("headers026")
         @DisplayName("should join non JSON types in declaration order")
         fun shouldJoinNonJsonTypesInDeclarationOrder() {
             val headers =
@@ -351,7 +325,6 @@ class HeaderSelectorTest {
         }
 
         @Test
-        @Tag("headers018")
         @DisplayName("returns single non JSON accept as is")
         fun returnsSingleNonJsonAcceptAsIs() {
             val headers =

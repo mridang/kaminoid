@@ -1,7 +1,6 @@
 defmodule PetstoreClient.ReadmeTest do
   use ExUnit.Case, async: true
 
-  @tag bhv: "mocking009"
   test "the README has a Testing your code section that names the interfaces and shows a fake" do
     readme = File.read!("README.md")
     [_, rest] = String.split(readme, "### Testing your code", parts: 2)
@@ -12,7 +11,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert section =~ "@behaviour"
   end
 
-  @tag bhv: "readme001"
   test "the README names the environment variable of every credential" do
     readme = File.read!("README.md")
 
@@ -55,7 +53,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert readme =~ "`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI`"
   end
 
-  @tag bhv: "metadata001"
   test "the README carries an API information section with the spec metadata" do
     assert File.read!("README.md") =~ "\n## API information\n"
 
@@ -64,7 +61,6 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  @tag bhv: "metadata040"
   test "the Makefile has the target names that every SDK shares" do
     makefile = File.read!("Makefile")
 
@@ -73,7 +69,6 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  @tag bhv: "options044"
   test "the README names the builder setter that rejects a SOCKS proxy" do
     readme = File.read!("README.md")
 
@@ -81,13 +76,11 @@ defmodule PetstoreClient.ReadmeTest do
     refute readme =~ "TransportOptions.proxy()"
   end
 
-  @tag bhv: "merged331"
   test "the skills guide types multipart file parameters as the body source" do
     assert File.read!("SKILLS.md") =~
              "Multipart file parameters are typed as `BodySource`"
   end
 
-  @tag bhv: "skills002"
   test "the skills guide documents the retries in its configuration section" do
     skills = File.read!("SKILLS.md")
 
@@ -106,7 +99,6 @@ defmodule PetstoreClient.ReadmeTest do
     |> Enum.map(fn [_, info, body] -> {info, body} end)
   end
 
-  @tag bhv: "examples001"
   test "a generated SDK ships a quickstart example that builds a client and calls one operation" do
     quickstart = File.read!("examples/quickstart.ex")
 
@@ -115,7 +107,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert quickstart =~ "PetstoreClient.Client.close(client)"
   end
 
-  @tag bhv: "examples002"
   test "the quickstart reads the host and token from the environment and holds no literal credential" do
     quickstart = File.read!("examples/quickstart.ex")
     readme = File.read!("README.md")
@@ -128,7 +119,6 @@ defmodule PetstoreClient.ReadmeTest do
     refute quickstart =~ "your-token"
   end
 
-  @tag bhv: "examples003"
   test "the README usage fence and the quickstart hold the same statements line for line" do
     quickstart = File.read!("examples/quickstart.ex")
     [_, rest] = String.split(File.read!("README.md"), "\n## Usage\n", parts: 2)
@@ -145,14 +135,12 @@ defmodule PetstoreClient.ReadmeTest do
     end)
   end
 
-  @tag bhv: "examples004"
   test "every fence in the README and SKILLS tagged with the SDK language declares its kind" do
     for name <- ["README.md", "SKILLS.md"], {info, _} <- elixir_fences(File.read!(name)) do
       assert info in ["elixir file", "elixir statements"], "#{name}: #{info}"
     end
   end
 
-  @tag bhv: "examples005"
   test "no fence tagged with the SDK language holds a placeholder line" do
     for name <- ["README.md", "SKILLS.md"],
         {_, body} <- elixir_fences(File.read!(name)),
@@ -168,7 +156,6 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  @tag bhv: "examples006"
   test "the SDK makefile has an examples target that builds every file under examples" do
     makefile = File.read!("Makefile")
 
@@ -177,7 +164,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert makefile =~ "elixirc --warnings-as-errors"
   end
 
-  @tag bhv: "examples007"
   test "the reference has every operation and a call of each one that is not deprecated" do
     operations = Regex.scan(~r/^\| `\w+` \| `[A-Z]+ /m, File.read!("README.md"))
     [_ | sections] = String.split(File.read!("REFERENCE.md"), "\n### ")
@@ -228,7 +214,6 @@ defmodule PetstoreClient.ReadmeTest do
       assert test_lines == ["\tmix test"]
     end
 
-    @tag bhv: "merged290"
     test "the makefile carries a dependency audit target" do
       makefile = File.read!("Makefile")
 
@@ -236,7 +221,6 @@ defmodule PetstoreClient.ReadmeTest do
       assert makefile =~ "mix hex.audit"
     end
 
-    @tag bhv: "merged298"
     test "the project link is declared in the package metadata and the readme" do
       links = PetstoreClient.MixProject.project()[:package][:links]
 
@@ -244,7 +228,6 @@ defmodule PetstoreClient.ReadmeTest do
       assert File.read!("README.md") =~ links["Repository"]
     end
 
-    @tag bhv: "merged302"
     test "the readme and the skills guide use the manifest package name" do
       app = Atom.to_string(PetstoreClient.MixProject.project()[:app])
 
@@ -253,7 +236,6 @@ defmodule PetstoreClient.ReadmeTest do
       assert File.read!("SKILLS.md") =~ "{:#{app}, "
     end
 
-    @tag bhv: "merged303"
     test "the readme carries its sections in the shared order" do
       readme = File.read!("README.md")
 
@@ -266,19 +248,16 @@ defmodule PetstoreClient.ReadmeTest do
       assert positions == Enum.sort(positions)
     end
 
-    @tag bhv: "merged312"
     test "the readme names the authors" do
       authors = Enum.join(PetstoreClient.MixProject.project()[:package][:maintainers], ", ")
 
       assert File.read!("README.md") =~ "Authors: #{authors}"
     end
 
-    @tag bhv: "merged314"
     test "the readme names the versioning policy the package follows" do
       assert File.read!("README.md") =~ "The package follows semantic versioning"
     end
 
-    @tag bhv: "merged300"
     test "the readme and the skills guide describe a graceful close" do
       for name <- ["README.md", "SKILLS.md"] do
         assert File.read!(name) =~ "PetstoreClient.Client.close(client)"
@@ -286,7 +265,6 @@ defmodule PetstoreClient.ReadmeTest do
       end
     end
 
-    @tag bhv: "merged301"
     test "the readme and the skills guide name the credential of each security scheme" do
       for name <- ["README.md", "SKILLS.md"] do
         readme_or_skills = File.read!(name)
@@ -296,7 +274,6 @@ defmodule PetstoreClient.ReadmeTest do
       end
     end
 
-    @tag bhv: "merged242"
     test "generated documentation text carries no escaped characters" do
       for name <- ["README.md", "SKILLS.md", "REFERENCE.md"] do
         text = File.read!(name)
@@ -307,12 +284,10 @@ defmodule PetstoreClient.ReadmeTest do
       end
     end
 
-    @tag bhv: "merged330"
     test "the skills guide names the authenticator seam of the language" do
       assert File.read!("SKILLS.md") =~ "The `Authenticator` behaviour is the seam"
     end
 
-    @tag bhv: "merged332"
     test "the skills models sample builds or copies a valid model" do
       [_, from_models] = String.split(File.read!("SKILLS.md"), "\n## Models\n", parts: 2)
       [models | _] = String.split(from_models, "\n## ", parts: 2)
@@ -334,7 +309,6 @@ defmodule PetstoreClient.ReadmeTest do
     ~r/^### (.+)$/m |> Regex.scan(section) |> Enum.map(fn [_, heading] -> heading end)
   end
 
-  @tag bhv: "merged267"
   test "the configuration section lists its transport subsections in the shared order." do
     transport = [
       "Custom Transport Options",
@@ -348,7 +322,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert Enum.filter(configuration_headings(), &(&1 in transport)) == transport
   end
 
-  @tag bhv: "merged328"
   test "the skills configuration has the shared subsections in the shared order" do
     assert configuration_headings() == [
              "Custom Transport Options",
@@ -368,7 +341,6 @@ defmodule PetstoreClient.ReadmeTest do
            ]
   end
 
-  @tag bhv: "merged268"
   test "the error handling example defines a function taking the client and the operation." do
     example = error_handling_fence()
 
@@ -376,17 +348,29 @@ defmodule PetstoreClient.ReadmeTest do
     assert example =~ "PetstoreClient.Api.AdoptionsApi.create_adoption(client.adoptions, adoption"
   end
 
-  @tag bhv: "merged269"
-  test "the error handling example ends with the base error arm." do
+  test "the error handling example has five arms and ends with the root error" do
+    example = error_handling_fence()
+    labels = ["Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "]
+
+    for label <- labels do
+      assert length(String.split(example, label)) == 2, "#{label} occurs exactly once"
+    end
+
+    positions = Enum.map(labels, fn label -> elem(:binary.match(example, label), 0) end)
+    assert positions == Enum.sort(positions)
+
+    for old_arm <- ["SerializationException", "OAuth2ServerException", "OAuth2TokenException"] do
+      refute example =~ old_arm
+    end
+
     arms =
-      Regex.scan(~r/^      (\{:(?:ok|error),[^\n]*) ->$/m, error_handling_fence())
+      Regex.scan(~r/^      (\{:(?:ok|error),[^\n]*) ->$/m, example)
       |> Enum.map(fn [_, arm] -> arm end)
 
     assert List.last(arms) == "{:error, e}"
-    assert error_handling_fence() =~ "PetstoreClient.Errors.OpenAPIException.open_api_error?(e)"
+    assert example =~ "PetstoreClient.Errors.OpenAPIException.open_api_error?(e)"
   end
 
-  @tag bhv: "merged271"
   test "the error handling example leaves no undefined variable." do
     source =
       String.replace(
@@ -401,13 +385,11 @@ defmodule PetstoreClient.ReadmeTest do
     assert diagnostics == []
   end
 
-  @tag bhv: "merged272"
   test "the error handling example parses as written." do
     assert {:ok, {:defmodule, _meta, [_name, [do: _body]]}} =
              Code.string_to_quoted(error_handling_fence())
   end
 
-  @tag bhv: "merged286"
   test "the generated usage notes show error handling with real arguments" do
     example = error_handling_fence()
 
@@ -415,7 +397,6 @@ defmodule PetstoreClient.ReadmeTest do
     refute example =~ ~r/create_adoption\([^)]*(\.\.\.|\/\*|<)/
   end
 
-  @tag bhv: "merged279"
   test "the generated docs cancel through the per call option only" do
     readme = File.read!("README.md")
 
@@ -427,7 +408,6 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  @tag bhv: "merged280"
   test "the generated docs show how to stub the transport in tests" do
     readme = File.read!("README.md")
     [_, rest] = String.split(readme, "### Custom HTTP client", parts: 2)
@@ -460,7 +440,6 @@ defmodule PetstoreClient.ReadmeTest do
     refute Enum.any?(files.excluded, &Regex.match?(&1, "lib/client.ex"))
   end
 
-  @tag bhv: "merged282"
   test "the generated readme documents schema constraints and cancellation" do
     readme = File.read!("README.md")
 
@@ -470,7 +449,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert readme =~ "PetstoreClient.CancellationToken"
   end
 
-  @tag bhv: "merged310"
   test "the readme lists the unsupported features by heading" do
     [_, section] = String.split(File.read!("README.md"), "\n## Not supported\n", parts: 2)
     headings = ~r/^### (.+)$/m |> Regex.scan(section) |> Enum.map(fn [_, heading] -> heading end)
@@ -488,7 +466,6 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  @tag bhv: "merged284"
   test "the generated readme opens with an installation and a usage section" do
     headings =
       ~r/^## (.+)$/m
@@ -498,7 +475,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert Enum.take(headings, 4) == ["API information", "Requirements", "Installation", "Usage"]
   end
 
-  @tag bhv: "merged285"
   test "the generated usage notes import only from the published package" do
     for name <- ["README.md", "SKILLS.md"],
         [_, body] <- Regex.scan(~r/^```elixir[^\n]*\n(.*?)^```/ms, File.read!(name)),
@@ -510,7 +486,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert File.read!("README.md") =~ "PetstoreClient.Client.with_token(host, token)"
   end
 
-  @tag bhv: "merged305"
   test "the readme documents per call options error request context and design notes" do
     readme = File.read!("README.md")
 
@@ -526,7 +501,6 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  @tag bhv: "merged307"
   test "the readme documents the credential per security scheme" do
     [_, rest] =
       String.split(File.read!("README.md"), "### Credentials per security scheme", parts: 2)
@@ -591,7 +565,6 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  @tag bhv: "merged308"
   test "the readme documents the retry option and does not say requests are never retried" do
     readme = File.read!("README.md")
 
@@ -600,12 +573,10 @@ defmodule PetstoreClient.ReadmeTest do
     refute readme =~ ~r/never retried requests|requests are never retried/i
   end
 
-  @tag bhv: "merged315"
   test "the readme says every operation takes an options object" do
     assert File.read!("README.md") =~ "Every operation takes an optional options struct"
   end
 
-  @tag bhv: "merged316"
   test "the readme schema constraints section states the order of a unique items array" do
     [_, rest] = String.split(File.read!("README.md"), "### Schema constraints", parts: 2)
     [section | _] = String.split(rest, "\n## ", parts: 2)
@@ -614,7 +585,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert section =~ "strings in code point order and\nnumbers in numeric order"
   end
 
-  @tag bhv: "merged326"
   test "the skill documents the credential of each security scheme." do
     skills = File.read!("SKILLS.md")
     [_, rest] = String.split(skills, "### Credentials from the environment", parts: 2)
@@ -634,7 +604,6 @@ defmodule PetstoreClient.ReadmeTest do
     end
   end
 
-  @tag bhv: "merged327"
   test "the skill documents the environment variable of every credential." do
     skills = File.read!("SKILLS.md")
 
@@ -677,7 +646,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert skills =~ "| `SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI` |"
   end
 
-  @tag bhv: "merged296"
   test "the package manifest declares the metadata that the registry shows" do
     project = PetstoreClient.MixProject.project()
     package = project[:package]
@@ -688,7 +656,6 @@ defmodule PetstoreClient.ReadmeTest do
     assert package[:links]["Repository"] =~ ~r/\Ahttps?:\/\//
   end
 
-  @tag bhv: "merged309"
   test "the readme lists the license in the package section" do
     [_, package] = String.split(File.read!("README.md"), "### Package", parts: 2)
     section = package |> String.split("\n##", parts: 2) |> hd()
@@ -697,12 +664,10 @@ defmodule PetstoreClient.ReadmeTest do
     assert section =~ "Apache-2.0"
   end
 
-  @tag bhv: "merged311"
   test "the readme makes no claim about how other SDKs handle a discriminator with no match" do
     refute File.read!("README.md") =~ ~r/other (SDKs?|languages|clients)/i
   end
 
-  @tag bhv: "merged306"
   test "the readme documents the behaviours that most surprise callers in its caveats section" do
     [_, rest] = String.split(File.read!("README.md"), "## Caveats", parts: 2)
     [caveats | _] = String.split(rest, "\n## ", parts: 2)

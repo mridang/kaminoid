@@ -14,7 +14,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.time.OffsetDateTime
 
@@ -28,7 +27,6 @@ class MetadataTest {
         }
 
     @Test
-    @Tag("models008")
     @DisplayName("serialize empty metadata")
     fun testSerializeEmptyMetadata() {
         val metadata = Metadata()
@@ -39,7 +37,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models003")
     @DisplayName("an empty JSON object decodes to an empty model")
     fun testAnEmptyJsonObjectDecodesToAnEmptyModel() {
         val jsonString = "{}"
@@ -50,7 +47,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models030")
     @DisplayName("a schema named with dots, a hyphen and an accent is one model with a plain name")
     fun testASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName() {
         val model = json.decodeFromString<WarehouseStockEntryCafe>("{\"label\":\"x\"}")
@@ -59,7 +55,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged011")
     @DisplayName("a builder adds bulk adds removes and replaces additional properties")
     fun aBuilderAddsBulkAddsRemovesAndReplacesAdditionalProperties() {
         val metadata = Metadata()
@@ -71,7 +66,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langkotlin029")
     @DisplayName("values stored in additional properties are returned unchanged when read back by key")
     fun valuesStoredInAdditionalPropertiesAreReturnedUnchangedWhenReadBackByKey() {
         val metadata = Metadata()
@@ -92,7 +86,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models012")
     @DisplayName("the string form shows the fields and the additional properties map")
     fun theStringFormShowsTheFieldsAndTheAdditionalPropertiesMap() {
         val metadata = Metadata()
@@ -101,7 +94,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langkotlin030")
     @DisplayName("a model with an additional properties map keeps those entries and its copy compares equal")
     fun aModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
         val metadata = Metadata(additionalProperties = mutableMapOf("k" to "v"))
@@ -113,7 +105,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models005")
     @DisplayName("equality includes additional properties")
     fun testEqualityIncludesAdditionalProperties() {
         // The overflow bucket is a @Transient property in the class body, which
@@ -132,7 +123,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("equality001")
     @DisplayName("models built from the same values are equal and a nested change makes them unequal")
     fun testModelsBuiltFromTheSameValuesAreEqualAndANestedChangeMakesThemUnequal() {
         val first = Freeform(label = "x")
@@ -155,7 +145,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("equality002")
     @DisplayName("models decoded from the same JSON are equal and a nested change makes them unequal")
     fun testModelsDecodedFromTheSameJsonAreEqualAndANestedChangeMakesThemUnequal() {
         val serializer = ObjectSerializer()
@@ -177,7 +166,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("equality010")
     @DisplayName("models that differ only in a secret field are not equal")
     fun modelsThatDifferOnlyInASecretFieldAreNotEqual() {
         val serializer = ObjectSerializer()
@@ -189,7 +177,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models024")
     @DisplayName("a newly built model leaves its optional properties unset")
     fun testANewlyBuiltModelLeavesItsOptionalPropertiesUnset() {
         val metadata = Metadata()
@@ -198,7 +185,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models011")
     @DisplayName("a round trip preserves the additional properties of a model")
     fun testARoundTripPreservesTheAdditionalPropertiesOfAModel() {
         val original = Metadata(additionalProperties = mutableMapOf("customField" to "hello", "anotherField" to "world"))
@@ -211,7 +197,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models004")
     @DisplayName("deserializes additional string properties")
     fun testDeserializesAdditionalStringProperties() {
         val serializer = ObjectSerializer()
@@ -223,7 +208,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models009")
     @DisplayName("additional properties with a declared value type are exposed as a string keyed map of it")
     fun testAdditionalPropertiesWithADeclaredValueTypeAreExposedAsAStringKeyedMapOfIt() {
         val serializer = ObjectSerializer()
@@ -235,7 +219,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models704")
     @DisplayName("a pattern properties value schema types the extra properties and a wrong type fails decoding")
     fun testAPatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTypeFailsDecoding() {
         val serializer = ObjectSerializer()
@@ -250,7 +233,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models025")
     @DisplayName("an additional property with the wrong json type fails the decode and extras affect equality")
     fun testAnAdditionalPropertyWithTheWrongJsonTypeFailsTheDecodeAndExtrasAffectEquality() {
         val serializer = ObjectSerializer()
@@ -268,7 +250,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models026")
     @DisplayName("a typed additional property decodes to its model and undeclared keys survive a round trip")
     fun testATypedAdditionalPropertyDecodesToItsModelAndUndeclaredKeysSurviveARoundTrip() {
         val serializer = ObjectSerializer()
@@ -284,7 +265,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models027")
     @DisplayName("a null additional property value is rejected unless the value schema is nullable")
     fun testANullAdditionalPropertyValueIsRejectedUnlessTheValueSchemaIsNullable() {
         val serializer = ObjectSerializer()
@@ -299,7 +279,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models028")
     @DisplayName("a typed additional property is written back at the top level after the declared properties")
     fun testATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDeclaredProperties() {
         val serializer = ObjectSerializer()
@@ -315,7 +294,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models029")
     @DisplayName("a free-form additionalProperties keeps accepting and returning any JSON value")
     fun testAFreeFormAdditionalpropertiesKeepsAcceptingAndReturningAnyJsonValue() {
         val serializer = ObjectSerializer()
@@ -328,7 +306,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models010")
     @DisplayName("a declared property wins over a colliding additional property")
     fun testADeclaredPropertyWinsOverACollidingAdditionalProperty() {
         val serializer = ObjectSerializer()
@@ -342,7 +319,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged099")
     @DisplayName("an additional property named like an unset declared property is not written")
     fun anAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten() {
         val serializer = ObjectSerializer()
@@ -354,7 +330,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models001")
     @DisplayName("undeclared keys are captured into additional properties")
     fun testUndeclaredKeysAreCapturedIntoAdditionalProperties() {
         // The on-the-wire round-trip must preserve free-form extras: the SDK's
@@ -379,7 +354,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models002")
     @DisplayName("declares a non empty description")
     fun testDeclaresANonEmptyDescription() {
         // The Maven POM produced for the published artifact must carry a
@@ -412,7 +386,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged296")
     @DisplayName("the build declares the licence name and licence url that the registry shows")
     fun theBuildDeclaresTheLicenceNameAndLicenceUrlThatTheRegistryShows() {
         // The POM's <licenses> block is what the registry lists for the artifact.
@@ -428,7 +401,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("operations032")
     @DisplayName("deprecated operations parameters and models carry the deprecation marker")
     fun deprecatedOperationsParametersAndModelsCarryTheDeprecationMarker() {
         // F1155: reflection, so the test itself does not call a deprecated member.
@@ -455,7 +427,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged147")
     @DisplayName("an operation that is not deprecated carries no deprecation marker")
     fun anOperationThatIsNotDeprecatedCarriesNoDeprecationMarker() {
         val api = Class.forName("com.example.petstore.api.PetApi")
@@ -465,7 +436,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("operations901")
     @DisplayName("the deprecation marker carries the reason the replacement and the removal date")
     fun theDeprecationMarkerCarriesTheReasonTheReplacementAndTheRemovalDate() {
         val api = Class.forName("com.example.petstore.api.PetApi")
@@ -482,7 +452,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("operations902")
     @DisplayName("the documentation of a pre release operation says so")
     fun theDocumentationOfAPreReleaseOperationSaysSo() {
         val source =
@@ -495,7 +464,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged057")
     @DisplayName("a deprecated operation is marked on its interface type as it is on the class")
     fun aDeprecatedOperationIsMarkedOnItsInterfaceTypeAsItIsOnTheClass() {
         // F1155: reflection, so the test itself does not call a deprecated member.
@@ -517,7 +485,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("operations033")
     @DisplayName("deprecation markers sit on every variant of a deprecated operation")
     fun deprecationMarkersSitOnEveryVariantOfADeprecatedOperation() {
         // F1155: reflection, so the test itself does not call a deprecated member.
@@ -534,7 +501,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models006")
     @DisplayName("file header prints the info description without backslash escaped quotes")
     fun testFileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuotes() {
         // F1156: the header comment of every generated source file renders the
@@ -556,7 +522,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langkotlin031")
     @DisplayName("the hand written spec directory is compiled, run and linted by the project's own build")
     fun theHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjectsOwnBuild() {
         assertTrue(java.io.File("src/spec/kotlin").isDirectory, "src/spec/kotlin must exist")
@@ -591,7 +556,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged237")
     @DisplayName("every development dependency the generated tests use is declared in the project manifest")
     fun everyDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheProjectManifest() {
         // A generated test may import a package that only the generator knows
@@ -619,7 +583,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models007")
     @DisplayName("no generated model carries a literal example null doc line")
     fun testNoGeneratedModelCarriesALiteralExampleNullDocLine() {
         // L1 regression: OpenAPI Generator supplies the literal string "null" as
@@ -644,7 +607,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged242")
     @DisplayName("generated documentation text carries no escaped characters")
     fun generatedDocumentationTextCarriesNoEscapedCharacters() {
         val sourceDir = java.io.File("src/main/kotlin")
@@ -660,7 +622,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged294")
     @DisplayName("the options argument of an operation is documented in its generated doc comment")
     fun theOptionsArgumentOfAnOperationIsDocumentedInItsGeneratedDocComment() {
         val apiFile = java.io.File("src/main/kotlin/com.example.petstore.api".replace('.', '/') + "/PetApi.kt")
@@ -669,7 +630,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged324")
     @DisplayName("the sensitive header names listed in a comment have no dangling separator")
     fun theSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator() {
         val clientFile =
@@ -686,7 +646,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged250")
     @DisplayName("operation prose from the spec reaches the generated doc comment verbatim")
     fun operationProseFromTheSpecReachesTheGeneratedDocCommentVerbatim() {
         val apiFile = java.io.File("src/main/kotlin/com.example.petstore.api".replace('.', '/') + "/PetApi.kt")
@@ -697,7 +656,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("skills001")
     @DisplayName("the skills guide names the root error and the error types that are siblings of the API error")
     fun theSkillsGuideNamesTheRootErrorAndTheErrorTypesThatAreSiblingsOfTheAPIError() {
         val section =
@@ -713,7 +671,33 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("skills002")
+    @DisplayName("the error handling example has five arms and ends with the root error")
+    fun theErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError() {
+        val section =
+            java.io
+                .File("SKILLS.md")
+                .readText()
+                .substringAfter("## Error Handling", "")
+        val example = section.substringAfter("```kotlin", "").substringBefore("```")
+        val labels = listOf("Not found: ", "Client error ", "Server error: ", "API error", "SDK error: ")
+        val positions =
+            labels.map { label ->
+                assertEquals(1, example.split(label).size - 1, "the label '$label' must occur exactly once")
+                example.indexOf(label)
+            }
+        assertEquals(positions.sorted(), positions, "the labels must be in the order $labels")
+        val arms = Regex("catch \\(e: (\\w+)\\)").findAll(example).map { it.groupValues[1] }.toList()
+        assertEquals(
+            listOf("NotFoundException", "ClientException", "ServerException", "ApiException", "OpenAPIException"),
+            arms,
+            "the arms go from the most specific to the root error",
+        )
+        for (sibling in listOf("SerializationException", "OAuth2ServerException", "OAuth2TokenException", "NetworkTimeoutException")) {
+            assertFalse(example.contains(sibling), "the example must not name $sibling")
+        }
+    }
+
+    @Test
     @DisplayName("the skills guide documents the retries in its configuration section")
     fun theSkillsGuideDocumentsTheRetriesInItsConfigurationSection() {
         val section =
@@ -732,7 +716,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("serializationobject227")
     @DisplayName("a model external docs description is documented verbatim without HTML entities")
     fun aModelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntities() {
         // Gradle runs tests with the project root as the working directory.
@@ -748,7 +731,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models013")
     @DisplayName("a newly built models additional properties start as an empty collection never null")
     fun aNewlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionNeverNull() {
         val metadata = Metadata()
@@ -757,7 +739,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models014")
     @DisplayName("once a model is built its properties cannot be reassigned")
     fun onceAModelIsBuiltItsPropertiesCannotBeReassigned() {
         val fields =
@@ -776,7 +757,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models015")
     @DisplayName("a changed copy of a model keeps the additional properties of the original")
     fun aChangedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal() {
         val original = Metadata(additionalProperties = mutableMapOf("k" to "v"))
@@ -785,7 +765,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models016")
     @DisplayName("a copy clears an optional field only when null is passed explicitly else keeps it")
     fun aCopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt() {
         val pet =
@@ -810,7 +789,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models017")
     @DisplayName("a copy can set or clear an optional field and the original model keeps its value")
     fun aCopyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue() {
         val pet =
@@ -836,7 +814,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models020")
     @DisplayName("models with the same field values compare equal and hash alike so a set stores them once")
     fun modelsWithTheSameFieldValuesCompareEqualAndHashAlikeSoASetStoresThemOnce() {
         val a =
@@ -851,14 +828,12 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models022")
     @DisplayName("a generated model whose schema allows undeclared properties reports that it does")
     fun aGeneratedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatItDoes() {
         assertTrue(Metadata::class.java.declaredFields.any { it.name == "additionalProperties" })
     }
 
     @Test
-    @Tag("models023")
     @DisplayName("undeclared keys named like the SDKs own methods are kept as additional properties")
     fun undeclaredKeysNamedLikeTheSdksOwnMethodsAreKeptAsAdditionalProperties() {
         val metadata = ObjectSerializer().deserialize<Metadata>("{\"toString\":\"x\",\"hashCode\":\"y\"}")
@@ -879,7 +854,6 @@ class MetadataTest {
             .toList()
 
     @Test
-    @Tag("examples001")
     @DisplayName("a generated SDK ships a quickstart example that builds a client and calls one operation")
     fun aGeneratedSDKShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation() {
         val quickstart = quickstart()
@@ -890,7 +864,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged284")
     @DisplayName("the readme opens with an installation and a usage section")
     fun theReadmeOpensWithAnInstallationAndAUsageSection() {
         val readme = java.io.File("README.md").readText()
@@ -900,7 +873,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged303")
     @DisplayName("the readme carries its sections in the shared order")
     fun theReadmeCarriesItsSectionsInTheSharedOrder() {
         val readme = java.io.File("README.md").readText()
@@ -909,7 +881,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged310")
     @DisplayName("the readme lists the unsupported features by heading")
     fun theReadmeListsTheUnsupportedFeaturesByHeading() {
         val readme = java.io.File("README.md").readText()
@@ -919,7 +890,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged314")
     @DisplayName("the readme names the versioning policy the package follows")
     fun theReadmeNamesTheVersioningPolicyThePackageFollows() {
         val readme = java.io.File("README.md").readText()
@@ -927,7 +897,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged306")
     @DisplayName("the readme documents the behaviours that most surprise callers")
     fun theReadmeDocumentsTheBehavioursThatMostSurpriseCallers() {
         val readme = java.io.File("README.md").readText()
@@ -935,7 +904,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged305")
     @DisplayName("the readme documents per call options error request context and design notes")
     fun theReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes() {
         val readme = java.io.File("README.md").readText()
@@ -945,7 +913,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged315")
     @DisplayName("the readme says every operation takes an options object")
     fun theReadmeSaysEveryOperationTakesAnOptionsObject() {
         val readme = java.io.File("README.md").readText()
@@ -953,7 +920,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged307")
     @DisplayName("the readme documents the credential per security scheme")
     fun theReadmeDocumentsTheCredentialPerSecurityScheme() {
         val readme = java.io.File("README.md").readText()
@@ -961,7 +927,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged308")
     @DisplayName("the readme documents the retry option and does not say requests are never retried")
     fun theReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() {
         val readme = java.io.File("README.md").readText()
@@ -970,7 +935,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged316")
     @DisplayName("the readme schema constraints section states the order of a unique items array")
     fun theReadmeSchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray() {
         val section =
@@ -1012,7 +976,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged282")
     @DisplayName("the generated readme documents schema constraints and cancellation")
     fun theGeneratedReadmeDocumentsSchemaConstraintsAndCancellation() {
         val readme = java.io.File("README.md").readText()
@@ -1022,7 +985,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged312")
     @DisplayName("the readme names the authors")
     fun theReadmeNamesTheAuthors() {
         val readme = java.io.File("README.md").readText()
@@ -1030,7 +992,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged298")
     @DisplayName("the project link is declared in the package metadata and the readme")
     fun theProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() {
         val readme = java.io.File("README.md").readText()
@@ -1044,7 +1005,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged311")
     @DisplayName("the readme makes no claim about how other sdks behave")
     fun theReadmeMakesNoClaimAboutHowOtherSdksBehave() {
         val readme = java.io.File("README.md").readText()
@@ -1053,7 +1013,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged300")
     @DisplayName("the readme and the skills guide describe a graceful close")
     fun theReadmeAndTheSkillsGuideDescribeAGracefulClose() {
         assertTrue(
@@ -1073,7 +1032,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged301")
     @DisplayName("the readme and the skills guide name the credential of each security scheme")
     fun theReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme() {
         assertTrue(
@@ -1093,7 +1051,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged252")
     @DisplayName("a parameter description keeps quotes angle brackets and ampersands unescaped")
     fun aParameterDescriptionKeepsQuotesAngleBracketsAndAmpersandsUnescaped() {
         val source =
@@ -1142,7 +1099,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged279")
     @DisplayName("the generated docs cancel through the per call coroutine")
     fun theGeneratedDocsCancelThroughThePerCallCoroutine() {
         val readme = java.io.File("README.md").readText()
@@ -1150,7 +1106,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged285")
     @DisplayName("the generated usage notes import only from the published package")
     fun theGeneratedUsageNotesImportOnlyFromThePublishedPackage() {
         val imports =
@@ -1173,7 +1128,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged286")
     @DisplayName("the generated usage notes show error handling with real arguments")
     fun theGeneratedUsageNotesShowErrorHandlingWithRealArguments() {
         val skills = java.io.File("SKILLS.md").readText()
@@ -1186,7 +1140,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged290")
     @DisplayName("the Makefile carries no dependency audit target and the readme says why")
     fun theMakefileCarriesNoDependencyAuditTargetAndTheReadmeSaysWhy() {
         // D181: the toolchain has no audit command without an external scanner, so there is no target.
@@ -1200,7 +1153,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("readme001")
     @DisplayName("the README names the environment variable of every credential")
     fun theREADMENamesTheEnvironmentVariableOfEveryCredential() {
         val readme = java.io.File("README.md").readText()
@@ -1244,7 +1196,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("metadata001")
     @DisplayName("the README carries an API information section with the spec metadata")
     fun theREADMECarriesAnAPIInformationSectionWithTheSpecMetadata() {
         val readme = java.io.File("README.md").readText()
@@ -1255,7 +1206,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("metadata040")
     @DisplayName("the Makefile has the target names that every SDK shares")
     fun theMakefileHasTheTargetNamesThatEverySDKShares() {
         val makefile = java.io.File("Makefile").readText()
@@ -1309,7 +1259,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("mocking009")
     @DisplayName("the generated docs show how to stub the transport in tests")
     fun theREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake() {
         val readme = java.io.File("README.md").readText()
@@ -1323,7 +1272,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples002")
     @DisplayName("the quickstart reads the host and token from the environment and holds no literal credential")
     fun theQuickstartReadsTheHostAndTokenFromTheEnvironmentAndHoldsNoLiteralCredential() {
         val quickstart = quickstart()
@@ -1336,7 +1284,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples003")
     @DisplayName("the README usage fence and the quickstart hold the same statements line for line")
     fun theREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForLine() {
         val usage =
@@ -1361,7 +1308,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples004")
     @DisplayName("every fence in the README and SKILLS tagged with the SDK language declares its kind")
     fun everyFenceInTheREADMEAndSKILLSTaggedWithTheSDKLanguageDeclaresItsKind() {
         for (name in listOf("README.md", "SKILLS.md")) {
@@ -1372,7 +1318,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples005")
     @DisplayName("no fence tagged with the SDK language holds a placeholder line")
     fun noFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine() {
         val fromNothing = Regex("(?<![.\\w])[A-Z][A-Za-z0-9]*\\(\\)")
@@ -1391,7 +1336,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples006")
     @DisplayName("the SDK makefile has an examples target that builds every file under examples")
     fun theSDKMakefileHasAnExamplesTargetThatBuildsEveryFileUnderExamples() {
         val makefile = java.io.File("Makefile").readText()
@@ -1401,7 +1345,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples007")
     @DisplayName("the reference has every operation and a call of each one that is not deprecated")
     fun theReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprecated() {
         val row = Regex("\\| `\\w+` \\| `[A-Z]+ .*")
@@ -1424,7 +1367,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged332")
     @DisplayName("the skills models sample builds or copies a valid model")
     fun theSkillsModelsSampleBuildsOrCopiesAValidModel() {
         val model = AccessRefusal(error = AccessRefusalError(code = "denied"))
@@ -1435,7 +1377,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged095")
     @DisplayName("a model deserializes from its json form")
     fun aModelDeserializesFromItsJsonForm() {
         val pet = json.decodeFromString<Pet>("{\"name\":\"rex\",\"photoUrls\":[\"https://example.com/rex.png\"],\"nickname\":\"rex\"}")
@@ -1445,7 +1386,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged052")
     @DisplayName("additional properties are written through the builder and the built object has no setter")
     fun additionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter() {
         val metadata = Metadata()
@@ -1455,7 +1395,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged289")
     @DisplayName("the license name and url in the package manifest come from one license choice")
     fun theLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice() {
         val manifest = java.io.File("build.gradle.kts").readText()
@@ -1466,7 +1405,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged309")
     @DisplayName("the readme lists the license in the package section")
     fun theReadmeListsTheLicenseInThePackageSection() {
         val manifest = java.io.File("build.gradle.kts").readText()
@@ -1484,7 +1422,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged295")
     @DisplayName("the package manifest declares a valid package name")
     fun thePackageManifestDeclaresAValidPackageName() {
         val manifest = java.io.File("build.gradle.kts").readText()
@@ -1494,7 +1431,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged291")
     @DisplayName("the manifest declares the language version floor it requires")
     fun theManifestDeclaresTheLanguageVersionFloorItRequires() {
         val manifest = java.io.File("build.gradle.kts").readText()
@@ -1508,7 +1444,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged292")
     @DisplayName("the manifest names the contact of the specification as its author")
     fun theManifestNamesTheContactOfTheSpecificationAsItsAuthor() {
         val manifest = java.io.File("build.gradle.kts").readText()
@@ -1524,7 +1459,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged302")
     @DisplayName("the readme and the skills guide use the manifest package name")
     fun theReadmeAndTheSkillsGuideUseTheManifestPackageName() {
         val manifest = java.io.File("build.gradle.kts").readText()
@@ -1547,7 +1481,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged330")
     @DisplayName("the skills guide names the authenticator seam of the language")
     fun theSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage() {
         val skills = java.io.File("SKILLS.md").readText()
@@ -1556,7 +1489,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged270")
     @DisplayName("the error handling example in the skills guide passes real arguments")
     fun theErrorHandlingExampleInTheSkillsGuidePassesRealArguments() {
         val block =
@@ -1577,7 +1509,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged268")
     @DisplayName("the error handling example defines a function taking the client and the operation")
     fun theErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation() {
         val block =
@@ -1590,7 +1521,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged271")
     @DisplayName("the error handling example leaves no undefined variable")
     fun theErrorHandlingExampleLeavesNoUndefinedVariable() {
         val block =
@@ -1607,7 +1537,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged272")
     @DisplayName("the error handling example parses as written")
     fun theErrorHandlingExampleParsesAsWritten() {
         val block =
@@ -1635,26 +1564,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged269")
-    @DisplayName("the error handling example ends with the base error arm")
-    fun theErrorHandlingExampleEndsWithTheBaseErrorArm() {
-        val block =
-            java.io
-                .File("SKILLS.md")
-                .readText()
-                .substringAfter("## Error Handling")
-                .substringBefore("## Configuration")
-        val last = Regex("catch \\(e: (\\w+)\\)").findAll(block).map { it.groupValues[1] }.last()
-        assertEquals("ApiException", last, "the error handling example ends with the base error arm")
-        val arms = listOf("NotFoundException", "ClientException", "ServerException", "ApiException")
-        val positions = arms.map { block.indexOf("catch (e: $it) {") }
-        assertFalse(positions.contains(-1), "the example must have an arm for each of $arms, got positions $positions")
-        assertEquals(positions.sorted(), positions, "the arms go from the most specific to the base error")
-        assertFalse(block.contains("catch (e: NetworkTimeoutException)"), "the example must not add an arm the other SDKs lack")
-    }
-
-    @Test
-    @Tag("merged267")
     @DisplayName("the configuration section lists its transport subsections in the shared order")
     fun theConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() {
         val skills = java.io.File("SKILLS.md").readText()
@@ -1665,7 +1574,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged328")
     @DisplayName("the skills configuration has the shared subsections in the shared order")
     fun theSkillsConfigurationHasTheSharedSubsectionsInTheSharedOrder() {
         val skills = java.io.File("SKILLS.md").readText()
@@ -1676,7 +1584,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged331")
     @DisplayName("the skills guide types multipart file parameters as the body source")
     fun theSkillsGuideTypesMultipartFileParametersAsTheBodySource() {
         val skills = java.io.File("SKILLS.md").readText()
@@ -1687,7 +1594,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged326")
     @DisplayName("the skill documents the credential of each security scheme")
     fun theSkillDocumentsTheCredentialOfEachSecurityScheme() {
         val manifestClient =
@@ -1708,7 +1614,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged327")
     @DisplayName("the skill documents the environment variable of every credential")
     fun theSkillDocumentsTheEnvironmentVariableOfEveryCredential() {
         val source =
@@ -1724,7 +1629,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged313")
     @DisplayName("the readme names the request context that errors carry")
     fun theReadmeNamesTheRequestContextThatErrorsCarry() {
         val errors =
@@ -1737,7 +1641,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged329")
     @DisplayName("the skills guide documents every generated server")
     fun theSkillsGuideDocumentsEveryGeneratedServer() {
         val skills = java.io.File("SKILLS.md").readText()
@@ -1753,7 +1656,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged243")
     @DisplayName("genuine examples declared in the spec are still documented")
     fun genuineExamplesDeclaredInTheSpecAreStillDocumented() {
         val category =
@@ -1767,7 +1669,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged281")
     @DisplayName("the generated model sources are found on disk for documentation checks")
     fun theGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks() {
         val modelDir = java.io.File("src/main/kotlin/com/example/petstore/models")
@@ -1782,7 +1683,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged225")
     @DisplayName("building a model in code does not enforce schema constraints")
     fun buildingAModelInCodeDoesNotEnforceSchemaConstraints() {
         val pet = Pet(name = "rex", photoUrls = setOf("https://example.com/rex.png"), nickname = "x")
@@ -1792,7 +1692,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("merged056")
     @DisplayName("a deprecated field keeps its description and gains a deprecation note.")
     fun aDeprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote() {
         val source = java.io.File("src/main/kotlin/com/example/petstore/models/TrackEntry.kt").readText()
@@ -1820,6 +1719,7 @@ class MetadataTest {
                 "kotlinx.serialization." to "org.jetbrains.kotlinx:kotlinx-serialization-json",
                 "kotlinx.coroutines." to "org.jetbrains.kotlinx:kotlinx-coroutines-core",
                 "okhttp3." to "com.squareup.okhttp3:okhttp",
+                "okio." to "com.squareup.okio:okio",
                 "io.opentelemetry." to "io.opentelemetry:opentelemetry-api",
                 "org.slf4j." to "org.slf4j:slf4j-api",
             )

@@ -157,6 +157,16 @@ module Petstore::Client
     Lease = Struct.new(:session, :key, :connection, :idle_since)
     private_constant :Lease
 
+    # The address of the proxy the transport dials: its host and its port, which
+    # is 80 for an +http+ and 443 for an +https+ proxy URL that names none.
+    #
+    # @api private
+    # @param uri [URI::HTTP] the proxy URL
+    # @return [String] +host:port+, with an IPv6 host in brackets
+    def self.proxy_address(uri)
+      "#{uri.host}:#{uri.port}"
+    end
+
     # @param http1_only [Boolean] whether to offer HTTP/1.1 alone
     def initialize(app = nil, http1_only: false)
       super(app)
@@ -324,8 +334,7 @@ module Petstore::Client
     # an +https+ target is tunnelled through it with +CONNECT+. +httpx+ decodes
     # the credentials, so they are handed over percent-encoded.
     def proxy_options(proxy)
-      uri = proxy.uri
-      options = { uri: "http://#{uri.host}:#{uri.port}" }
+      options = { uri: "http://#{self.class.proxy_address(proxy.uri)}" }
       options[:username] = URI.encode_uri_component(proxy.user) if proxy.user
       options[:password] = URI.encode_uri_component(proxy.password) if proxy.password
       options

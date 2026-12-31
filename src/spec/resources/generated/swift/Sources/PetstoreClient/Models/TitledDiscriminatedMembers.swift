@@ -92,12 +92,10 @@ public struct TitledDiscriminatedMembers: Codable, @unchecked Sendable {
       self._value = v
       return
     }
-    throw DecodingError.dataCorrupted(
-      DecodingError.Context(
-        codingPath: decoder.codingPath,
-        debugDescription: "Data does not match any oneOf schemas for TitledDiscriminatedMembers"
-      )
+    throw SerializationException(
+      message: "Data does not match any oneOf schemas for TitledDiscriminatedMembers"
     )
+    .at(decoder.codingPath)
   }
 
   public func encode(to encoder: Encoder) throws {

@@ -14,7 +14,6 @@ import Testing
 
 @Suite final class ServerVariableTests {
 
-  // bhv: servers017
   @Test("exposes the default value description and enum values")
   func testExposesTheDefaultValueDescriptionAndEnumValues() {
     let variable = ServerVariable(defaultValue: "prod")
@@ -22,7 +21,6 @@ import Testing
     #expect(variable.enumValues.isEmpty)
   }
 
-  // bhv: servers015
   @Test("a null description is allowed")
   func testANullDescriptionIsAllowed() {
     let variable = ServerVariable(
@@ -35,7 +33,6 @@ import Testing
   }
 
   /* An explicitly empty enum list means any override is allowed, as an omitted one is. */
-  // bhv: servers016
   @Test("empty enum values means any value allowed")
   func testEmptyEnumValuesMeansAnyValueAllowed() throws {
     let server = ServerConfiguration(
@@ -51,7 +48,6 @@ import Testing
    * cleanly through ServerConfiguration; a default outside the constraint
    * is rejected. These lock the enum-validation contract at the variable
    * level. */
-  // bhv: merged219
   @Test("a variable default value drives the substituted server url")
   func testAVariableDefaultValueDrivesTheSubstitutedServerUrl() throws {
     let server = ServerConfiguration(
@@ -63,7 +59,6 @@ import Testing
     #expect(try server.url() == "https://prod.api.example.com")
   }
 
-  // bhv: servers019
   @Test("enum does not contain a value outside the allowed set")
   func testEnumDoesNotContainAValueOutsideTheAllowedSet() throws {
     let server = ServerConfiguration(
@@ -78,7 +73,6 @@ import Testing
   }
 
   /* A server URL with special characters in its default and enum values resolves to the raw characters. */
-  // bhv: servers021
   @Test("a server URL with special characters in its defaults and enum values resolves them raw")
   func testAServerURLWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw() throws {
     let server = ServerConfiguration(
@@ -92,7 +86,6 @@ import Testing
   }
 
   /* A variable value holding replacement patterns is substituted exactly as written. */
-  // bhv: servers023
   @Test("a server variable value containing replacement patterns is substituted literally")
   func testAServerVariableValueContainingReplacementPatternsIsSubstitutedLiterally() throws {
     let server = ServerConfiguration(

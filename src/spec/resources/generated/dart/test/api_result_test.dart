@@ -12,62 +12,45 @@ import 'package:petstore_client/petstore_client.dart';
 
 void main() {
   group('ApiResult', () {
-    test(
-      'exposes status code data raw body and headers',
-      tags: ['results003'],
-      () {
-        final result = ApiResult<String>(
-          statusCode: 200,
-          data: 'payload',
-          rawBody: '{"value":"payload"}',
-          headers: ResponseHeaders.fromMap({
-            'content-type': 'application/json',
-          }),
-        );
+    test('exposes status code data raw body and headers', () {
+      final result = ApiResult<String>(
+        statusCode: 200,
+        data: 'payload',
+        rawBody: '{"value":"payload"}',
+        headers: ResponseHeaders.fromMap({'content-type': 'application/json'}),
+      );
 
-        expect(result.statusCode, equals(200));
-        expect(result.data, equals('payload'));
-        expect(result.rawBody, equals('{"value":"payload"}'));
-        expect(
-          result.headers.value('content-type'),
-          equals('application/json'),
-        );
-      },
-    );
+      expect(result.statusCode, equals(200));
+      expect(result.data, equals('payload'));
+      expect(result.rawBody, equals('{"value":"payload"}'));
+      expect(result.headers.value('content-type'), equals('application/json'));
+    });
 
-    test(
-      'an API result allows null data for an empty response',
-      tags: ['results001'],
-      () {
-        final result = ApiResult<String>(
-          statusCode: 204,
-          data: null,
-          rawBody: '',
-          headers: ResponseHeaders.fromMap({}),
-        );
+    test('an API result allows null data for an empty response', () {
+      final result = ApiResult<String>(
+        statusCode: 204,
+        data: null,
+        rawBody: '',
+        headers: ResponseHeaders.fromMap({}),
+      );
 
-        expect(result.statusCode, equals(204));
-        expect(result.data, isNull);
-        expect(result.rawBody, isEmpty);
-        expect(result.headers.names, isEmpty);
-      },
-    );
+      expect(result.statusCode, equals(204));
+      expect(result.data, isNull);
+      expect(result.rawBody, isEmpty);
+      expect(result.headers.names, isEmpty);
+    });
 
-    test(
-      'an API result exposes the deserialized data',
-      tags: ['results004'],
-      () {
-        final data = {'id': 1, 'name': 'example'};
-        final result = ApiResult<Map<String, Object?>>(
-          statusCode: 200,
-          data: data,
-          rawBody: '{"id":1,"name":"example"}',
-          headers: ResponseHeaders.fromMap({}),
-        );
+    test('an API result exposes the deserialized data', () {
+      final data = {'id': 1, 'name': 'example'};
+      final result = ApiResult<Map<String, Object?>>(
+        statusCode: 200,
+        data: data,
+        rawBody: '{"id":1,"name":"example"}',
+        headers: ResponseHeaders.fromMap({}),
+      );
 
-        expect(result.data, equals(data));
-      },
-    );
+      expect(result.data, equals(data));
+    });
 
     test('an API result exposes the deserialized model as its data', () {
       const pet = Pet(id: 7, name: 'rex', photoUrls: {});
@@ -86,7 +69,6 @@ void main() {
 
     test(
       'the headers of an API result are a read only copy taken when the result is built',
-      tags: ['results006'],
       () {
         final source = {
           'content-type': ['text/plain'],
@@ -103,7 +85,6 @@ void main() {
 
     test(
       'the response headers say whether they are empty and give a copy without the named headers',
-      tags: ['merged322'],
       () {
         final headers = ResponseHeaders({
           'X-A': ['1', '2'],
@@ -118,44 +99,36 @@ void main() {
       },
     );
 
-    test(
-      'an API result exposes the response headers it was built with',
-      tags: ['results002'],
-      () {
-        final source = {
-          'content-type': ['application/json'],
-        };
-        final result = ApiResult<String>(
-          statusCode: 200,
-          data: 'payload',
-          rawBody: '',
-          headers: ResponseHeaders(source),
-        );
+    test('an API result exposes the response headers it was built with', () {
+      final source = {
+        'content-type': ['application/json'],
+      };
+      final result = ApiResult<String>(
+        statusCode: 200,
+        data: 'payload',
+        rawBody: '',
+        headers: ResponseHeaders(source),
+      );
 
-        source['x-added'] = ['late'];
+      source['x-added'] = ['late'];
 
-        expect(result.headers.value('x-added'), isNull);
-      },
-    );
+      expect(result.headers.value('x-added'), isNull);
+    });
 
-    test(
-      'an api result cannot be changed after it is built',
-      tags: ['merged108'],
-      () {
-        final result = ApiResult<String>(
-          statusCode: 200,
-          data: 'payload',
-          rawBody: '',
-          headers: ResponseHeaders.fromMap({'x-a': 'one'}),
-        );
+    test('an api result cannot be changed after it is built', () {
+      final result = ApiResult<String>(
+        statusCode: 200,
+        data: 'payload',
+        rawBody: '',
+        headers: ResponseHeaders.fromMap({'x-a': 'one'}),
+      );
 
-        expect(
-          () => result.headers.values('x-a').add('two'),
-          throwsUnsupportedError,
-        );
-        expect(result.headers.values('x-a'), equals(['one']));
-      },
-    );
+      expect(
+        () => result.headers.values('x-a').add('two'),
+        throwsUnsupportedError,
+      );
+      expect(result.headers.values('x-a'), equals(['one']));
+    });
 
     test('building a result leaves the caller\'s own header map unchanged', () {
       final headers = {

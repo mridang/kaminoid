@@ -146,3 +146,5 @@ extension Vessel: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension Vessel: JSONObjectModel {}

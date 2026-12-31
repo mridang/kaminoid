@@ -142,7 +142,7 @@ class JournalEntry(
     internal object Serializer : kotlinx.serialization.KSerializer<JournalEntry> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("JournalEntry") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         @Suppress("UNCHECKED_CAST")
@@ -157,7 +157,7 @@ class JournalEntry(
                     )
             if (value.matchedInstances.isEmpty()) {
                 throw kotlinx.serialization.SerializationException(
-                    "JournalEntry has no instance to serialize",
+                    "JournalEntry holds a value that is not one of its variants",
                 )
             }
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
@@ -230,6 +230,10 @@ class JournalEntry(
                         // wrapped value is not this variant; try the next
                     }
                 }
+                // A value that no variant accepts is refused, never dropped from the payload.
+                if (element == null) {
+                    throw kotlinx.serialization.SerializationException("JournalEntry holds a value that is not one of its variants")
+                }
                 val obj = element as? kotlinx.serialization.json.JsonObject
                 if (obj != null) {
                     merged.putAll(obj)
@@ -247,8 +251,7 @@ class JournalEntry(
             // An object variant with no fields (an empty map) is still written, as {}.
             if (!sawObject) {
                 throw kotlinx.serialization.SerializationException(
-                    "Unsupported JournalEntry variant: " +
-                        "${value.matchedInstances.first()!!::class.simpleName}",
+                    "JournalEntry holds a value that is not one of its variants",
                 )
             }
             jsonEncoder.encodeJsonElement(kotlinx.serialization.json.JsonObject(merged))

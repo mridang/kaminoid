@@ -32,7 +32,7 @@ test('a oneOf value with a dry food payload decodes to its dry food variant', fu
     expect($instance)->toBeInstanceOf(DryFood::class);
     assert($instance instanceof DryFood);
     expect($instance->foodType)->toBe('dry');
-})->group('unions012');
+});
 
 test('a oneOf value with a wet food payload decodes to its wet food variant', function (): void {
     $data = ['foodType' => 'wet', 'volumeMl' => 400];
@@ -41,7 +41,7 @@ test('a oneOf value with a wet food payload decodes to its wet food variant', fu
     expect($instance)->toBeInstanceOf(WetFood::class);
     assert($instance instanceof WetFood);
     expect($instance->foodType)->toBe('wet');
-})->group('unions013');
+});
 
 test('a one Of wrappers typed accessor returns the held variant and nothing for the other', function (): void {
     $dry = new DryFood(weightKg: 2.5);
@@ -52,7 +52,7 @@ test('a one Of wrappers typed accessor returns the held variant and nothing for 
     expect($food->isWetFood())->toBeFalse();
     expect($food->asDryFood())->toBe($dry);
     expect($food->asWetFood())->toBeNull();
-})->group('unions034');
+});
 
 test('a typed union factory accepts its own variant and refuses another type', function (): void {
     $dry = new DryFood(weightKg: 2.5);
@@ -77,7 +77,7 @@ test('the accessor of a value type variant that is not held is null rather than 
     expect($measure->asInt())->toBeNull();
     expect($measure->asInt())->not->toBe(0);
     expect($measure->asString())->toBe('tall');
-})->group('unions044');
+});
 
 test('a factory wraps its variant and only its is accessor answers true', function (): void {
     $surgery = new Surgery(procedureName: 'Spay');
@@ -87,7 +87,7 @@ test('a factory wraps its variant and only its is accessor answers true', functi
     expect($treatment->isMedication())->toBeFalse();
     expect($treatment->asSurgery())->toBe($surgery);
     expect($treatment->asMedication())->toBeNull();
-})->group('unions001');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an anyOf value that holds two matching variants equals one built from a single variant with the same json', function (): void {
@@ -113,7 +113,7 @@ test('a missing discriminator raises a serialization error', function (): void {
     $data = ['weightKg' => 2.5];
     expect(fn () => PetFood::build($data))
         ->toThrow(\InvalidArgumentException::class, "Missing discriminator property 'foodType' in PetFood");
-})->group('unions015');
+});
 
 test('a discriminator set to null inside a variant payload is refused', function (): void {
     expect(fn () => ObjectSerializer::deserialize('{"foodType":null,"weightKg":2.5}', DryFood::class))
@@ -125,7 +125,7 @@ test('an unknown discriminator value raises a serialization error', function ():
     $data = ['foodType' => 'raw', 'calories' => 300];
     expect(fn () => PetFood::build($data))
         ->toThrow(\InvalidArgumentException::class, "Unknown discriminator value 'raw' for PetFood");
-})->group('unions016');
+});
 
 test('a DryFood serializes back to JSON', function (): void {
     $data = ['foodType' => 'dry', 'weightKg' => 2.5];
@@ -133,14 +133,14 @@ test('a DryFood serializes back to JSON', function (): void {
     $serialized = ObjectSerializer::serialize($result->getActualInstance());
     expect($serialized)->not->toBeFalse();
     expect($serialized)->toContain('dry');
-})->group('unions020');
+});
 
 test('a subtype whose discriminator key is absent is filled with the mapping default', function (): void {
     $food = ObjectSerializer::deserialize('{"weightKg":2.5}', DryFood::class);
     \assert($food instanceof DryFood);
 
     expect($food->foodType)->toBe('dry');
-})->group('unions030');
+});
 
 test('a union wrapper built from a variant holds that exact variant', function (): void {
     $dry = new DryFood(weightKg: 2.5);
@@ -170,7 +170,7 @@ test('a one Of wrapper built from a variant holds it and serializes it with its 
     $decoded = json_decode(ObjectSerializer::serialize($food), true);
     \assert(is_array($decoded));
     expect($decoded['foodType'] ?? null)->toBe('dry');
-})->group('unions032');
+});
 
 // -- anyOf without discriminator: PetTreatment --
 
@@ -181,13 +181,13 @@ test('an anyOf value with a medication payload decodes to its medication variant
     expect($instance)->toBeInstanceOf(Medication::class);
     assert($instance instanceof Medication);
     expect($instance->drugName)->toBe('Amoxicillin');
-})->group('unions014');
+});
 
 test('an anyOf value with a surgery payload decodes to its surgery variant', function (): void {
     $data = ['procedureName' => 'Spay', 'durationMinutes' => 45];
     $result = PetTreatment::build($data);
     expect($result->getActualInstance())->toBeInstanceOf(Surgery::class);
-})->group('unions006');
+});
 
 test('an anyOf value survives a serialize and deserialize round trip', function (): void {
     $data = ['drugName' => 'Amoxicillin', 'dosage' => '500mg'];
@@ -195,7 +195,7 @@ test('an anyOf value survives a serialize and deserialize round trip', function 
     $serialized = ObjectSerializer::serialize($result->getActualInstance());
     expect($serialized)->not->toBeFalse();
     expect($serialized)->not->toBeEmpty();
-})->group('unions008');
+});
 
 test('an any Of value that matched two variants equals the value a factory builds from it', function (): void {
     $data = [
@@ -206,14 +206,14 @@ test('an any Of value that matched two variants equals the value a factory build
     ];
     $decoded = ObjectSerializer::deserialize((string) json_encode($data), PetTreatment::class);
     expect($decoded == PetTreatment::build($data))->toBeTrue();
-})->group('merged105');
+});
 
 test('an anyOf payload that matches no variant is refused', function (): void {
     $json = '{"unrelatedKey":"value","anotherUnknown":123}';
 
     expect(fn (): mixed => ObjectSerializer::deserialize($json, PetTreatment::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('unions007');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a oneof with no discriminator decodes as the first declared variant that can read the payload', function (string $json, ?string $text): void {
@@ -227,14 +227,14 @@ test('a oneof with no discriminator decodes as the first declared variant that c
     ['{"number":3}', null],
     ['{"text":"a","later":1}', 'a'],
     ['{"other":1}', null],
-])->group('unions050');
+]);
 
 test('a base64 string or an empty array is refused by a union with no byte variant', function (string $json): void {
     expect(fn (): mixed => ObjectSerializer::deserialize($json, SlotChoice::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
     expect(fn (): mixed => ObjectSerializer::deserialize($json, PetTreatment::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->with(['"YWJj"', '[]'])->group('unions051');
+})->with(['"YWJj"', '[]']);
 
 test('an any Of keeps all matching variants medication and surgery losslessly', function (): void {
     // anyOf matches one OR MORE schemas: a payload that co-satisfies BOTH
@@ -281,7 +281,7 @@ test('an any Of keeps all matching variants medication and surgery losslessly', 
     // round-trip — all four fields present, nothing silently dropped.
     expect(ObjectSerializer::serialize($result))
         ->toBe('{"drugName":"Amoxicillin","dosage":"250mg","procedureName":"Spay","durationMinutes":45}');
-})->group('unions009');
+});
 
 test('any Of shared property collision keeps the last variant emitted once', function (): void {
     // anyOf-collision-last-wins: both Medication and Surgery declare `notes`.
@@ -297,7 +297,7 @@ test('any Of shared property collision keeps the last variant emitted once', fun
     // Surgery is the later-declared member, so its `notes` wins the collision, and `notes` appears
     // exactly once, in the place the first member gives it.
     expect($serialized)->toBe('{"drugName":"Amoxicillin","notes":"from-surgery","procedureName":"Spay"}');
-})->group('unions010');
+});
 
 test('an anyOf value is written with its variants and their properties in declaration order', function (): void {
     /* TreatmentRecord lists Surgery before Medication, the reverse of the
@@ -309,7 +309,7 @@ test('an anyOf value is written with its variants and their properties in declar
     expect($instances[0])->toBeInstanceOf(Surgery::class);
     expect($instances[1])->toBeInstanceOf(Medication::class);
     expect($result->getActualInstance())->toBe($instances[0]);
-})->group('unions005');
+});
 
 test('a shared property keeps the value of the later declared variant emitted once', function (): void {
     $surgery = new Surgery('Spay', notes: 'from-surgery');
@@ -320,7 +320,7 @@ test('a shared property keeps the value of the later declared variant emitted on
     expect($serialized)->toContain('from-medication');
     expect($serialized)->not->toContain('from-surgery');
     expect(substr_count($serialized, '"notes"'))->toBe(1);
-})->group('unions002');
+});
 
 test('a union of variants with only numeric additional properties serializes as a JSON object', function (): void {
     /** @var \Ds\Map<string, string> $firstExtra */
@@ -332,7 +332,7 @@ test('a union of variants with only numeric additional properties serializes as 
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ObjectSerializer::serialize(new \PetstoreClient\Models\SlotChoice2([$first, $second])))->toBe('{"0":"x","1":"y"}');
-})->group('langphp061');
+});
 
 test('a single variant any Of is its own actual and matched instance', function (): void {
     // The retain-all change must not regress the single-variant case: a
@@ -348,7 +348,7 @@ test('a single variant any Of is its own actual and matched instance', function 
     \assert(is_array($roundTripped));
     expect($roundTripped)->toMatchArray(['drugName' => 'Amoxicillin', 'dosage' => '500mg']);
     expect($roundTripped)->not->toHaveKey('procedureName');
-})->group('unions003');
+});
 
 // -- allOf with a discriminator: Vehicle (explicit mapping) and Shape (schema name mapping) --
 
@@ -360,36 +360,36 @@ test('an all Of base decodes to the subtype its explicit discriminator mapping n
     expect($car->doorCount)->toBe(4);
     expect(ObjectSerializer::deserialize(['vehicleType' => 'truck', 'plate' => 'T-1'], Vehicle::class))
         ->toBeInstanceOf(Truck::class);
-})->group('unions301');
+});
 
 test('an all Of base decodes to the subtype its implicit schema name mapping names', function (): void {
     $circle = ObjectSerializer::deserialize(['shapeType' => 'Circle', 'radius' => 1.5], Shape::class);
     expect($circle)->toBeInstanceOf(Circle::class);
     assert($circle instanceof Circle);
     expect($circle->radius)->toBe(1.5);
-})->group('unions302');
+});
 
 test('an unknown all Of discriminator value fails and the error names the value', function (): void {
     expect(fn () => ObjectSerializer::deserialize(['vehicleType' => 'boat', 'plate' => 'B-1'], Vehicle::class))
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\PetstoreClient\Errors\SerializationException::class, "Unknown discriminator value 'boat' for Vehicle");
-})->group('unions303');
+});
 
 test('an all Of base payload without its discriminator fails', function (): void {
     expect(fn () => ObjectSerializer::deserialize(['plate' => 'AB-12'], Vehicle::class))
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\PetstoreClient\Errors\SerializationException::class, "Missing discriminator property 'vehicleType' in Vehicle");
-})->group('unions304');
+});
 
 test('an all Of subtype writes its discriminator value when serialized', function (): void {
     $json = ObjectSerializer::serialize(new Car(plate: 'AB-12', doorCount: 4));
     expect($json)->toContain('"vehicleType":"car"');
-})->group('serializationobject301');
+});
 
 test('an all Of subtype of a base with an optional discriminator writes its mapping value', function (): void {
     $json = ObjectSerializer::serialize(new Boat(registration: 'R-1'));
     expect($json)->toContain('"vesselType":"boat"');
-})->group('serializationobject302');
+});
 
 // -- allOf: PetWithOwner --
 
@@ -402,7 +402,7 @@ test('an all Of composite deserializes all of its properties', function (): void
     expect($result->name)->toBe('doggie');
     expect($result->ownerName)->toBe('John');
     expect($result->ownerEmail)->toBe('john@example.com');
-})->group('unions004');
+});
 
 test('a PetWithOwner serializes to JSON', function (): void {
     $json = '{"name":"Fido","photoUrls":["http://example.com/fido.jpg"],"ownerName":"John Doe"}';
@@ -412,7 +412,7 @@ test('a PetWithOwner serializes to JSON', function (): void {
     expect($serialized)->not->toBeFalse();
     expect($serialized)->toContain('Fido');
     expect($serialized)->toContain('John Doe');
-})->group('unions021');
+});
 
 test('an allOf PetWithOwner round trip preserves all fields', function (): void {
     $json = '{"name":"Buddy","photoUrls":["http://example.com/buddy.jpg"],"ownerName":"Jane Smith"}';
@@ -423,7 +423,7 @@ test('an allOf PetWithOwner round trip preserves all fields', function (): void 
     $restored = ObjectSerializer::deserialize($serialized, PetWithOwner::class);
     expect($restored->name)->toBe($original->name);
     expect($restored->ownerName)->toBe($original->ownerName);
-})->group('unions017');
+});
 
 // -- 4.7 discriminator non-listed $ref --
 
@@ -436,7 +436,7 @@ test('a discriminator value that is not a listed mapping name raises a clear err
     $data = ['foodType' => 'frozen', 'weightKg' => 1.0];
     expect(fn () => PetFood::build($data))
         ->toThrow(\InvalidArgumentException::class, 'Unknown discriminator');
-})->group('unions047');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a union body that cannot be decoded raises the serialization error such as a bad discriminator', function (): void {
@@ -445,7 +445,7 @@ test('a union body that cannot be decoded raises the serialization error such as
     $data = ['foodType' => 42, 'weightKg' => 1.0];
     expect(fn () => PetFood::build($data))
         ->toThrow(\InvalidArgumentException::class);
-})->group('unions038');
+});
 
 // -- C2/R1/H12: byte oneOf round-trips through base64 --
 //
@@ -473,7 +473,7 @@ test('a byte variant of a oneOf round trips through base64 text', function (): v
     /** @var SetPetAvatarThumbnailRequest $restored */
     $restored = ObjectSerializer::deserialize($json, SetPetAvatarThumbnailRequest::class);
     expect($restored->getActualInstance())->toBe($raw);
-})->group('unions023');
+});
 
 test('an array of byte variant of a oneOf round trips through base64 text', function (): void {
     // (2) ARRAY variant: a list of two raw byte payloads. Both payloads are
@@ -494,7 +494,7 @@ test('an array of byte variant of a oneOf round trips through base64 text', func
     expect($instance)->toBeInstanceOf(\Ds\Vector::class);
     assert($instance instanceof \Ds\Vector);
     expect($instance->toArray())->toBe([$first, $second]);
-})->group('unions022');
+});
 
 test('treatment Record tries variants in declaration order', function (): void {
     $result = TreatmentRecord::build(['drugName' => 'Amoxicillin', 'procedureName' => 'Spay']);
@@ -502,12 +502,12 @@ test('treatment Record tries variants in declaration order', function (): void {
     $instances = $result->getMatchedInstances();
     expect($instances[0])->toBeInstanceOf(Surgery::class);
     expect($instances[1])->toBeInstanceOf(Medication::class);
-})->group('unions025');
+});
 
 test('unknown discriminator error names the offending value', function (): void {
     expect(fn () => PetFood::build(['foodType' => 'raw', 'calories' => 300]))
         ->toThrow(\InvalidArgumentException::class, "Unknown discriminator value 'raw' for PetFood");
-})->group('unions026');
+});
 
 test('any Of wrappers have value equality and a matching hash', function (): void {
     $data = ['drugName' => 'Amoxicillin', 'procedureName' => 'Spay'];
@@ -517,7 +517,7 @@ test('any Of wrappers have value equality and a matching hash', function (): voi
 
     expect($first->equals($second))->toBeTrue();
     expect($first->equals($other))->toBeFalse();
-})->group('unions011');
+});
 
 test('one Of wrappers have value equality', function (): void {
     $first = ObjectSerializer::deserialize('"AQIDBA=="', SetPetAvatarThumbnailRequest::class);
@@ -529,7 +529,7 @@ test('one Of wrappers have value equality', function (): void {
 
     expect($first->equals($second))->toBeTrue();
     expect($first->equals($other))->toBeFalse();
-})->group('unions029');
+});
 
 test('a union wrapper built from a variant holds that exact value and cannot replace it', function (): void {
     $dry = new DryFood(weightKg: 2.5);
@@ -538,7 +538,7 @@ test('a union wrapper built from a variant holds that exact value and cannot rep
     expect($food->getActualInstance())->toBe($dry);
     expect(array_filter(get_class_methods($food), fn (string $method): bool => str_starts_with($method, 'set')))
         ->toBe([]);
-})->group('unions037');
+});
 
 test('building a union wrapper from a value never validates it or throws even for null', function (): void {
     foreach ([null, 'not a variant', 42] as $value) {
@@ -546,14 +546,14 @@ test('building a union wrapper from a value never validates it or throws even fo
 
         expect($food->getActualInstance())->toBe($value);
     }
-})->group('unions039');
+});
 
 test('a union wrappers typed accessor returns the variant it holds and nothing for the others', function (): void {
     $food = PetFood::build(['foodType' => 'wet', 'volumeMl' => 400]);
 
     expect($food->asDryFood())->toBeNull();
     expect($food->asWetFood())->toBeInstanceOf(WetFood::class);
-})->group('unions040');
+});
 
 test('a one Of without a discriminator decodes each JSON shape to the variant that describes it', function (): void {
     /** @var SetPetAvatarThumbnailRequest $byString */
@@ -563,7 +563,7 @@ test('a one Of without a discriminator decodes each JSON shape to the variant th
 
     expect($byString->getActualInstance())->toBe("\x01\x02\x03\x04");
     expect($byArray->getActualInstance())->toBeInstanceOf(\Ds\Vector::class);
-})->group('unions041');
+});
 
 test('a union wrapper built with no variant holds no instance so every is accessor is false', function (): void {
     $nullVariant = null;
@@ -575,7 +575,7 @@ test('a union wrapper built with no variant holds no instance so every is access
         expect($food->asDryFood())->toBeNull();
         expect($food->asWetFood())->toBeNull();
     }
-})->group('unions042');
+});
 
 test('a discriminator value set on a subtype is written as given not replaced by the default', function (): void {
     $dry = new DryFood(weightKg: 1.0, foodType: 'custom');
@@ -584,7 +584,7 @@ test('a discriminator value set on a subtype is written as given not replaced by
     \assert(is_array($decoded));
 
     expect($decoded['foodType'] ?? null)->toBe('custom');
-})->group('unions043');
+});
 
 test('a payload that breaks a variants schema is not accepted as that variant and fails', function (): void {
     foreach ([['foodType' => 'dry'], ['foodType' => 'dry', 'weightKg' => 'heavy']] as $data) {
@@ -594,7 +594,7 @@ test('a payload that breaks a variants schema is not accepted as that variant an
     $json = '{"procedureName":"Spay","durationMinutes":"forty-five"}';
     expect(fn (): mixed => ObjectSerializer::deserialize($json, PetTreatment::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('misc045');
+});
 
 test('unions with equal content compare and hash equally and unequal content compares unequal', function (): void {
     $a = PetTreatment::build(['drugName' => 'Amoxicillin', 'dosage' => '500mg']);
@@ -603,10 +603,9 @@ test('unions with equal content compare and hash equally and unequal content com
 
     expect($a->equals($b))->toBeTrue();
     expect($a->equals($c))->toBeFalse();
-})->group('misc046');
+});
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('serializing a union holding a value outside its variants fails with an error naming it', function (array $data): void {
+test('writing a union that holds none of its variants is refused naming the union', function (array $data): void {
     expect(fn () => PetFood::build($data))->toThrow(\InvalidArgumentException::class, 'PetFood');
 
     /* Built with a value that is no variant, the wrapper is refused when it is written. */
@@ -619,7 +618,287 @@ test('serializing a union holding a value outside its variants fails with an err
         expect(fn (): string => ObjectSerializer::serialize($union))
             ->toThrow(SerializationException::class, $name . ' holds a value that is not one of its variants');
     }
-})->group('misc047')->with([
+
+    /* The unions of the document: a oneOf without a discriminator holds one wrong value, and an anyOf
+     * holds a wrong value alone and beside a valid one. Neither is written nor sent. */
+    foreach (
+        [
+        \PetstoreClient\Models\AccessRefusal::class,
+        \PetstoreClient\Models\AccessRefusalError::class,
+        \PetstoreClient\Models\Account::class,
+        \PetstoreClient\Models\AcknowledgeNoticeRequest::class,
+        \PetstoreClient\Models\Adoption::class,
+        \PetstoreClient\Models\AdoptionOutcome::class,
+        \PetstoreClient\Models\AdoptionResult::class,
+        \PetstoreClient\Models\AliasContainers::class,
+        \PetstoreClient\Models\AliasOfUnion::class,
+        \PetstoreClient\Models\Allowance::class,
+        \PetstoreClient\Models\AllowanceBadge::class,
+        \PetstoreClient\Models\AllowanceTier::class,
+        \PetstoreClient\Models\ApiResponse::class,
+        \PetstoreClient\Models\AppendPetNoteRequest::class,
+        \PetstoreClient\Models\ApprovedAdoption::class,
+        \PetstoreClient\Models\Audit::class,
+        \PetstoreClient\Models\AuditShelvesResponse::class,
+        \PetstoreClient\Models\Availability::class,
+        \PetstoreClient\Models\BinaryVault::class,
+        \PetstoreClient\Models\Blobs::class,
+        \PetstoreClient\Models\Boat::class,
+        \PetstoreClient\Models\Bucket::class,
+        \PetstoreClient\Models\Car::class,
+        \PetstoreClient\Models\CatalogEntry::class,
+        \PetstoreClient\Models\CatalogEntryBase::class,
+        \PetstoreClient\Models\Category::class,
+        \PetstoreClient\Models\Circle::class,
+        \PetstoreClient\Models\ClientErrorModel::class,
+        \PetstoreClient\Models\Color::class,
+        \PetstoreClient\Models\ConflictErrorModel::class,
+        \PetstoreClient\Models\ConstChildA::class,
+        \PetstoreClient\Models\ConstChildB::class,
+        \PetstoreClient\Models\ConstUnion::class,
+        \PetstoreClient\Models\CountShelvesResponse::class,
+        \PetstoreClient\Models\Counters::class,
+        \PetstoreClient\Models\Coverage::class,
+        \PetstoreClient\Models\CrewRoster::class,
+        \PetstoreClient\Models\DayRestriction::class,
+        \PetstoreClient\Models\DecimalContainers::class,
+        \PetstoreClient\Models\DefaultedUnionHolder::class,
+        \PetstoreClient\Models\Defaults::class,
+        \PetstoreClient\Models\DefaultsMeasure::class,
+        \PetstoreClient\Models\Department::class,
+        \PetstoreClient\Models\DocumentShapes::class,
+        \PetstoreClient\Models\DossierClassification::class,
+        \PetstoreClient\Models\DossierEither::class,
+        \PetstoreClient\Models\DossierEnvelope::class,
+        \PetstoreClient\Models\DossierFormType::class,
+        \PetstoreClient\Models\DossierHighlight::class,
+        \PetstoreClient\Models\DossierHighlightSubject::class,
+        \PetstoreClient\Models\DossierLetter::class,
+        \PetstoreClient\Models\DossierLifetime::class,
+        \PetstoreClient\Models\DossierMode::class,
+        \PetstoreClient\Models\DossierOrigin::class,
+        \PetstoreClient\Models\DossierParcel::class,
+        \PetstoreClient\Models\DossierRecord::class,
+        \PetstoreClient\Models\DossierRemainder::class,
+        \PetstoreClient\Models\DossierSeconds::class,
+        \PetstoreClient\Models\DossierSigner::class,
+        \PetstoreClient\Models\DossierStanding::class,
+        \PetstoreClient\Models\DossierStep::class,
+        \PetstoreClient\Models\DossierStepGate::class,
+        \PetstoreClient\Models\DossierStepKind::class,
+        \PetstoreClient\Models\DossierTag::class,
+        \PetstoreClient\Models\DossierVerdict::class,
+        \PetstoreClient\Models\DryFood::class,
+        \PetstoreClient\Models\EdgeCases::class,
+        \PetstoreClient\Models\Employee::class,
+        \PetstoreClient\Models\EnumFlags::class,
+        \PetstoreClient\Models\Environment::class,
+        \PetstoreClient\Models\EpisodeEntry::class,
+        \PetstoreClient\Models\Error::class,
+        \PetstoreClient\Models\ExportShelvesResponse::class,
+        \PetstoreClient\Models\File::class,
+        \PetstoreClient\Models\File2::class,
+        \PetstoreClient\Models\FormatDefaults::class,
+        \PetstoreClient\Models\Freeform::class,
+        \PetstoreClient\Models\FulfilmentState::class,
+        \PetstoreClient\Models\GetStagingPetInfoServerModel::class,
+        \PetstoreClient\Models\GetWorkspaceWindowParameter::class,
+        \PetstoreClient\Models\IPAM::class,
+        \PetstoreClient\Models\IdOrCode::class,
+        \PetstoreClient\Models\JournalEntry::class,
+        \PetstoreClient\Models\Label::class,
+        \PetstoreClient\Models\LabelFilter::class,
+        \PetstoreClient\Models\LabelMatch::class,
+        \PetstoreClient\Models\LabelNot::class,
+        \PetstoreClient\Models\LabelOrNote::class,
+        \PetstoreClient\Models\Ledger::class,
+        \PetstoreClient\Models\Letter::class,
+        \PetstoreClient\Models\LinesEntry::class,
+        \PetstoreClient\Models\LooseListing::class,
+        \PetstoreClient\Models\Measurement::class,
+        \PetstoreClient\Models\Medication::class,
+        \PetstoreClient\Models\MemberNotFound::class,
+        \PetstoreClient\Models\Memo::class,
+        \PetstoreClient\Models\Metadata::class,
+        \PetstoreClient\Models\Model2faSettingsValueValue::class,
+        \PetstoreClient\Models\ModelDefault::class,
+        \PetstoreClient\Models\Moments::class,
+        \PetstoreClient\Models\NativeValues::class,
+        \PetstoreClient\Models\NestedMapHolder::class,
+        \PetstoreClient\Models\Network::class,
+        \PetstoreClient\Models\NotImplemented::class,
+        \PetstoreClient\Models\Note::class,
+        \PetstoreClient\Models\NoticeAcknowledgement::class,
+        \PetstoreClient\Models\NullableBalance::class,
+        \PetstoreClient\Models\NullableContainers::class,
+        \PetstoreClient\Models\NumberChoice::class,
+        \PetstoreClient\Models\Order::class,
+        \PetstoreClient\Models\PackageRoots::class,
+        \PetstoreClient\Models\Packet::class,
+        \PetstoreClient\Models\Parcel::class,
+        \PetstoreClient\Models\ParcelList::class,
+        \PetstoreClient\Models\ParcelListParcelsItem::class,
+        \PetstoreClient\Models\ParcelSeal::class,
+        \PetstoreClient\Models\ParcelSealKeyed::class,
+        \PetstoreClient\Models\Pet::class,
+        \PetstoreClient\Models\PetAfterPage::class,
+        \PetstoreClient\Models\PetArchivePage::class,
+        \PetstoreClient\Models\PetCatalogPage::class,
+        \PetstoreClient\Models\PetCriteria::class,
+        \PetstoreClient\Models\PetEventPage::class,
+        \PetstoreClient\Models\PetFood::class,
+        \PetstoreClient\Models\PetFoodType::class,
+        \PetstoreClient\Models\PetHousingUpdate::class,
+        \PetstoreClient\Models\PetKeeperUpdate::class,
+        \PetstoreClient\Models\PetKennelUpdate::class,
+        \PetstoreClient\Models\PetLabel::class,
+        \PetstoreClient\Models\PetMatchPage::class,
+        \PetstoreClient\Models\PetNextUrlPage::class,
+        \PetstoreClient\Models\PetNotePage::class,
+        \PetstoreClient\Models\PetOffsetPage::class,
+        \PetstoreClient\Models\PetPageNumberPage::class,
+        \PetstoreClient\Models\PetPassport::class,
+        \PetstoreClient\Models\PetProfileUpdate::class,
+        \PetstoreClient\Models\PetStoreCatalogEntryBatchOfRevisionHistoryEntries::class,
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        \PetstoreClient\Models\PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields::class,
+        \PetstoreClient\Models\PetTreatUpdate::class,
+        \PetstoreClient\Models\PetTreatment::class,
+        \PetstoreClient\Models\PetWithOwner::class,
+        \PetstoreClient\Models\Phase2::class,
+        \PetstoreClient\Models\PhaseHolder::class,
+        \PetstoreClient\Models\Photo::class,
+        \PetstoreClient\Models\PhotoMetadata::class,
+        \PetstoreClient\Models\PhotoMetadataLocation::class,
+        \PetstoreClient\Models\PlanShelvesRequest::class,
+        \PetstoreClient\Models\Platform::class,
+        \PetstoreClient\Models\PortExposure::class,
+        \PetstoreClient\Models\PostNoteRequest::class,
+        \PetstoreClient\Models\PriceBounds::class,
+        \PetstoreClient\Models\Priority::class,
+        \PetstoreClient\Models\ProbeHealthProbeParameter::class,
+        \PetstoreClient\Models\ProjectNotFound::class,
+        \PetstoreClient\Models\Quota::class,
+        \PetstoreClient\Models\QuotaRolesValue::class,
+        \PetstoreClient\Models\Range::class,
+        \PetstoreClient\Models\Rank::class,
+        \PetstoreClient\Models\Reading::class,
+        \PetstoreClient\Models\ReadingInlineLevel::class,
+        \PetstoreClient\Models\ReadingLevel::class,
+        \PetstoreClient\Models\ReadingShape::class,
+        \PetstoreClient\Models\Reference::class,
+        \PetstoreClient\Models\RegisterPetWebhookRequest::class,
+        \PetstoreClient\Models\RejectedAdoption::class,
+        \PetstoreClient\Models\RejectedRequest::class,
+        \PetstoreClient\Models\RequiredNullable::class,
+        \PetstoreClient\Models\Reservation::class,
+        \PetstoreClient\Models\ReservationReceipt::class,
+        \PetstoreClient\Models\ReserveStockResponse::class,
+        \PetstoreClient\Models\ReservedWordFields::class,
+        \PetstoreClient\Models\ReservedWordRequired::class,
+        \PetstoreClient\Models\ResponseTooLarge::class,
+        \PetstoreClient\Models\Result::class,
+        \PetstoreClient\Models\RetentionLength::class,
+        \PetstoreClient\Models\Roster::class,
+        \PetstoreClient\Models\Runtime::class,
+        \PetstoreClient\Models\Sensors::class,
+        \PetstoreClient\Models\Separator::class,
+        \PetstoreClient\Models\SetPetAvatarRequest::class,
+        \PetstoreClient\Models\SetPetAvatarThumbnailRequest::class,
+        \PetstoreClient\Models\SetPetPreferencesRequest::class,
+        \PetstoreClient\Models\Shape::class,
+        \PetstoreClient\Models\ShelfCounts::class,
+        \PetstoreClient\Models\ShelfLabel::class,
+        \PetstoreClient\Models\ShelfSlot::class,
+        \PetstoreClient\Models\Ship::class,
+        \PetstoreClient\Models\Shipment::class,
+        \PetstoreClient\Models\Slot::class,
+        \PetstoreClient\Models\SlotChoice::class,
+        \PetstoreClient\Models\SlotChoice2::class,
+        \PetstoreClient\Models\Sparse::class,
+        \PetstoreClient\Models\Square::class,
+        \PetstoreClient\Models\Stage::class,
+        \PetstoreClient\Models\StampBase::class,
+        \PetstoreClient\Models\StampedRecord::class,
+        \PetstoreClient\Models\StateConflict::class,
+        \PetstoreClient\Models\StockItem::class,
+        \PetstoreClient\Models\StrictTag::class,
+        \PetstoreClient\Models\SubmitTicket::class,
+        \PetstoreClient\Models\SubmitTicketOptionsModel::class,
+        \PetstoreClient\Models\Subscription::class,
+        \PetstoreClient\Models\Surgery::class,
+        \PetstoreClient\Models\Swatch::class,
+        \PetstoreClient\Models\Tag::class,
+        \PetstoreClient\Models\Tagged::class,
+        \PetstoreClient\Models\Tally::class,
+        \PetstoreClient\Models\Task::class,
+        \PetstoreClient\Models\TextChoice::class,
+        \PetstoreClient\Models\TextEntry::class,
+        \PetstoreClient\Models\Thread::class,
+        \PetstoreClient\Models\TicketKeyProof::class,
+        \PetstoreClient\Models\TicketMood::class,
+        \PetstoreClient\Models\TicketProof::class,
+        \PetstoreClient\Models\TicketSettings::class,
+        \PetstoreClient\Models\TicketSettingsPace::class,
+        \PetstoreClient\Models\TicketTempo::class,
+        \PetstoreClient\Models\Tier::class,
+        \PetstoreClient\Models\TitledDiscriminatedMembers::class,
+        \PetstoreClient\Models\TitledMembers::class,
+        \PetstoreClient\Models\Token::class,
+        \PetstoreClient\Models\TracingConfiguration::class,
+        \PetstoreClient\Models\TracingConfiguration2::class,
+        \PetstoreClient\Models\TrackEntry::class,
+        \PetstoreClient\Models\TreatmentChoice::class,
+        \PetstoreClient\Models\TreatmentRecord::class,
+        \PetstoreClient\Models\TreeNode::class,
+        \PetstoreClient\Models\Truck::class,
+        \PetstoreClient\Models\UnexpectedFailure::class,
+        \PetstoreClient\Models\UniqueRanking::class,
+        \PetstoreClient\Models\UniqueRosters::class,
+        \PetstoreClient\Models\UpstreamFailure::class,
+        \PetstoreClient\Models\Vehicle::class,
+        \PetstoreClient\Models\Vessel::class,
+        \PetstoreClient\Models\WarehouseStockEntryCafe::class,
+        \PetstoreClient\Models\WeeklyRestriction::class,
+        \PetstoreClient\Models\WetFood::class,
+        \PetstoreClient\Models\WireNameShapes::class,
+        \PetstoreClient\Models\Workspace::class,
+        \PetstoreClient\Models\WorkspaceChannels::class,
+        \PetstoreClient\Models\Wrapper::class,
+        \PetstoreClient\Models\WrapperInner::class,
+        ] as $class
+    ) {
+        $reflection = new \ReflectionClass($class);
+        $types = $reflection->getConstants()['VARIANT_TYPES'] ?? null;
+        if (!is_array($types) || $reflection->hasConstant('DISCRIMINATOR_PROPERTY')) {
+            continue;
+        }
+        $isVariant = static fn (mixed $value): bool => in_array(get_debug_type($value), $types, true)
+            || (is_int($value) && in_array('float', $types, true));
+        $candidates = [true, 12, 'text'];
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $wrong = array_values(array_filter($candidates, static fn (mixed $value): bool => !$isVariant($value)))[0] ?? null;
+        if ($wrong === null) {
+            continue;
+        }
+        $valid = array_values(array_filter($candidates, $isVariant));
+        $held = method_exists($class, 'getMatchedInstances')
+            ? [[$wrong], ...array_map(static fn (mixed $value): array => [$value, $wrong], $valid)]
+            : [$wrong];
+        foreach ($held as $value) {
+            $union = $reflection->newInstance($value);
+            $text = $reflection->getShortName() . ' holds a value that is not one of its variants';
+            expect(fn (): string => ObjectSerializer::serialize($union))->toThrow(SerializationException::class, $text);
+            $transport = new \PetstoreClient\Test\ScriptedApiClient();
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            $api = new \PetstoreClient\Test\TestableApi($transport, new \PetstoreClient\Configuration('http://localhost'));
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            expect(fn (): mixed => $api->call('POST', '/items', [], [], $union, ['application/json'], 'application/json'))
+                ->toThrow(SerializationException::class, $text);
+            expect($transport->requests)->toBe([]);
+        }
+    }
+})->with([
     'unknown discriminator' => [['foodType' => 'raw', 'calories' => 300]],
     'missing discriminator' => [['weightKg' => 2.5]],
     'empty discriminator' => [['foodType' => '', 'weightKg' => 2.5]],
@@ -629,7 +908,7 @@ test('serializing a union holding a value outside its variants fails with an err
 test('a union that holds no instance is refused when it is serialized with an error naming the union', function (object $union, string $name): void {
     expect(fn (): string => ObjectSerializer::serialize($union))
         ->toThrow(SerializationException::class, $name . ' holds a value that is not one of its variants');
-})->group('merged212')->with([
+})->with([
     'one of' => [new PetFood(), 'PetFood'],
     'any of' => [new \PetstoreClient\Models\ReadingLevel(), 'ReadingLevel'],
 ]);
@@ -640,7 +919,7 @@ test('a union prints the value it holds rather than its type name', function ():
     expect((string) $reading)->toContain('level=ReadingLevel(5)');
     expect((string) PetFood::fromDryFood(new DryFood(weightKg: 1.5)))->toStartWith('PetFood(DryFood(')
         ->toContain('weightKg=1.5');
-})->group('merged211');
+});
 
 test('two union variants of the same type each have their own factory and accessor', function (): void {
     $code = \PetstoreClient\Models\IdOrCode::fromString2('a1');
@@ -649,7 +928,7 @@ test('two union variants of the same type each have their own factory and access
     expect($code->asString2())->toBe('a1');
     expect($code->equals(\PetstoreClient\Models\IdOrCode::fromString('a1')))->toBeTrue();
     expect(\PetstoreClient\Models\DossierSeconds::fromFloat2(45.0)->asFloat2())->toBe(45.0);
-})->group('langphp084');
+});
 
 test('a binary value or a list of binary values is written as a list of base64 text items', function (): void {
     $request = new SetPetAvatarThumbnailRequest(new \Ds\Vector(["\x01\x02\x03\x04"]));
@@ -658,7 +937,7 @@ test('a binary value or a list of binary values is written as a list of base64 t
 
     expect($json)->toBe('["AQIDBA=="]');
     expect($json)->not->toContain('[1,2,3,4]');
-})->group('misc049');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a union wrapper serializes to the bare variant payload and reading it back restores the value', function (): void {
@@ -674,7 +953,7 @@ test('a union wrapper serializes to the bare variant payload and reading it back
     /** @var \PetstoreClient\Models\Medication $restoredMedication */
     $restoredMedication = $restored?->getActualInstance();
     expect($restoredMedication->drugName)->toBe('Amoxicillin');
-})->group('misc292');
+});
 
 test('strings in a merged anyOf variant are written verbatim without HTML escaping', function (): void {
     $treatment = PetTreatment::fromMedication(new Medication('a<b>&c'));
@@ -689,7 +968,7 @@ test('a subtype payload without its discriminator decodes as the variant its map
     expect($instance)->toBeInstanceOf(DryFood::class);
     assert($instance instanceof DryFood);
     expect($instance->foodType)->toBe('dry');
-})->group('misc294');
+});
 
 test('a one Of with a byte string variant round trips through base64 and a non list is refused', function (): void {
     // (1) SCALAR variant: constructed from raw bytes [0x01,0x02,0x03,0x04].
@@ -706,7 +985,7 @@ test('a one Of with a byte string variant round trips through base64 and a non l
     /** @var SetPetAvatarThumbnailRequest $restored */
     $restored = ObjectSerializer::deserialize($json, SetPetAvatarThumbnailRequest::class);
     expect($restored->getActualInstance())->toBe($raw);
-})->group('misc295');
+});
 
 test('decoding a union value that matches none of its candidates raises a serialization error', function (): void {
     // oneof-nondiscriminator-no-match-silent: a body matching neither
@@ -715,14 +994,14 @@ test('decoding a union value that matches none of its candidates raises a serial
     $data = ['unrelatedKey' => 'value', 'anotherUnknown' => 123];
     expect(fn () => PetTreatment::build($data))
         ->toThrow(\UnexpectedValueException::class);
-})->group('serialization076');
+});
 
 test('a missing or null discriminator property makes decoding fail naming the missing key', function (): void {
     // Gap AU: missing discriminator field must throw, not silently wrap.
     $data = ['weightKg' => 2.5];
     expect(fn () => PetFood::build($data))
         ->toThrow(\InvalidArgumentException::class, 'Missing discriminator');
-})->group('serialization082');
+});
 
 test('two union values built from the same data compare equal decoded or built by a factory', function (): void {
     $first = ObjectSerializer::deserialize('"AQIDBA=="', SetPetAvatarThumbnailRequest::class);
@@ -742,7 +1021,7 @@ test('two union values built from the same data compare equal decoded or built b
     expect($decoded->getMatchedInstances())->toHaveCount(2);
     expect($decoded->equals(\PetstoreClient\Models\DossierSeconds::fromFloat(45.0)))->toBeTrue();
     expect($decoded->equals(\PetstoreClient\Models\DossierSeconds::fromFloat(46.0)))->toBeFalse();
-})->group('unions045');
+});
 
 test('when a payload matches several any Of variants each matching variant reports itself', function (): void {
     // anyOf matches one OR MORE schemas: a payload that co-satisfies BOTH
@@ -800,4 +1079,4 @@ test('when a payload matches several any Of variants each matching variant repor
         'procedureName' => 'Spay',
         'durationMinutes' => 45,
     ]);
-})->group('unions046');
+});

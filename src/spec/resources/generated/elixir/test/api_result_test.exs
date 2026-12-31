@@ -4,7 +4,6 @@ defmodule PetstoreClient.ApiResultTest do
   alias PetstoreClient.ApiResult
 
   describe "ApiResult struct" do
-    @tag bhv: "results003"
     test "exposes status code data raw body and headers" do
       result = %ApiResult{
         status_code: 200,
@@ -22,7 +21,7 @@ defmodule PetstoreClient.ApiResultTest do
     end
 
     test "an API result exposes the deserialized model as its data" do
-      model = %PetstoreClient.Models.Pet{name: "rex", photo_urls: []}
+      model = %{"name" => "lorem", "links" => []}
 
       result = %ApiResult{
         status_code: 201,
@@ -35,14 +34,12 @@ defmodule PetstoreClient.ApiResultTest do
       assert PetstoreClient.ResponseHeaders.get(result.headers, "location") == "/resources/7"
     end
 
-    @tag bhv: "results004"
     test "an API result exposes the deserialized data" do
       result = %ApiResult{status_code: 200, data: %{"id" => 1}}
 
       assert result.data == %{"id" => 1}
     end
 
-    @tag bhv: "results002"
     test "an API result exposes the response headers it was built with" do
       result = %ApiResult{
         status_code: 200,
@@ -53,7 +50,6 @@ defmodule PetstoreClient.ApiResultTest do
                "application/json"
     end
 
-    @tag bhv: "results001"
     test "an API result allows null data for an empty response" do
       result = %ApiResult{status_code: 204}
 
@@ -62,7 +58,6 @@ defmodule PetstoreClient.ApiResultTest do
       assert result.raw_body == ""
     end
 
-    @tag bhv: "langelixir057"
     test "a result built without headers has an empty header collection" do
       result = %ApiResult{status_code: 200}
 
@@ -71,7 +66,6 @@ defmodule PetstoreClient.ApiResultTest do
   end
 
   describe "headers" do
-    @tag bhv: "results006"
     test "the headers of an API result are a read only copy taken when the result is built" do
       source = %{"x-request-id" => "1"}
       result = %ApiResult{status_code: 200, headers: PetstoreClient.ResponseHeaders.new(source)}

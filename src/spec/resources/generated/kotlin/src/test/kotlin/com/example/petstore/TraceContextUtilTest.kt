@@ -26,7 +26,6 @@ import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 
@@ -37,7 +36,6 @@ import org.junit.jupiter.api.parallel.Isolated
 @Isolated
 class TraceContextUtilTest {
     @Test
-    @Tag("tracing003")
     @DisplayName("empty headers do not cause exception")
     fun emptyHeadersDoNotCauseException() {
         val headers = mutableMapOf<String, String>()
@@ -45,7 +43,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("tracing001")
     @DisplayName("does not inject traceparent without OTel")
     fun doesNotInjectTraceparentWithoutOTel() {
         val headers = mutableMapOf<String, String>()
@@ -54,7 +51,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("tracing002")
     @DisplayName("does not inject tracestate without OTel")
     fun doesNotInjectTracestateWithoutOTel() {
         val headers = mutableMapOf<String, String>()
@@ -63,7 +59,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("tracing010")
     @DisplayName("adding trace context preserves the Authorization header")
     fun addingTraceContextPreservesTheAuthorizationHeader() {
         val headers = mutableMapOf("Authorization" to "Bearer token123")
@@ -72,7 +67,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("tracing012")
     @DisplayName("preserves X Request ID header")
     fun preservesXRequestIdHeader() {
         val headers = mutableMapOf("X-Request-ID" to "req-12345")
@@ -81,7 +75,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("tracing009")
     @DisplayName("adding trace context preserves all existing headers")
     fun addingTraceContextPreservesAllExistingHeaders() {
         val headers =
@@ -98,7 +91,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("misc002")
     @DisplayName("a trace propagator the caller registers injects trace context and keeps existing headers")
     fun aTracePropagatorTheCallerRegistersInjectsTraceContextAndKeepsExistingHeaders() {
         GlobalOpenTelemetry.resetForTest()
@@ -217,7 +209,6 @@ class TraceContextUtilTest {
         )
 
     @Test
-    @Tag("tracing006")
     @DisplayName("injects traceparent when a span is active")
     fun injectsTraceparentWhenASpanIsActive() {
         withTracing { exporter ->
@@ -231,7 +222,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("tracing005")
     @DisplayName("includes tracestate when present on the active span")
     fun includesTracestateWhenPresentOnTheActiveSpan() {
         withTracing {
@@ -245,7 +235,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("tracing008")
     @DisplayName("omits tracestate when empty on the active span")
     fun omitsTracestateWhenEmptyOnTheActiveSpan() {
         withTracing {
@@ -256,7 +245,6 @@ class TraceContextUtilTest {
     }
 
     @Test
-    @Tag("tracing004")
     @DisplayName("formats trace flags correctly on the active span")
     fun formatsTraceFlagsCorrectlyOnTheActiveSpan() {
         withTracing {

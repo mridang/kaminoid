@@ -26,7 +26,6 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
@@ -37,7 +36,6 @@ class MetadataTest {
   private final ObjectSerializer serializer = new ObjectSerializer();
 
   @Test
-  @Tag("models008")
   @DisplayName("serialize empty metadata")
   void serializeEmptyMetadata() {
     Metadata metadata = Metadata.builder().build();
@@ -48,7 +46,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models003")
   @DisplayName("an empty JSON object decodes to an empty model")
   void anEmptyJsonObjectDecodesToAnEmptyModel() {
     String json = "{}";
@@ -59,7 +56,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models030")
   @DisplayName("a schema named with dots, a hyphen and an accent is one model with a plain name")
   void schemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName() {
     String json = "{\"label\":\"x\"}";
@@ -73,7 +69,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models004")
   @DisplayName("deserializes additional string properties")
   void deserializesAdditionalStringProperties() {
     String json = "{\"createdAt\":\"2024-01-01T00:00:00Z\",\"customField\":\"hello\"}";
@@ -106,7 +101,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models001")
   @DisplayName("undeclared keys are captured into additional properties")
   void undeclaredKeysAreCapturedIntoAdditionalProperties() {
     String json = "{\"createdAt\":\"2024-01-01T00:00:00Z\",\"undeclaredKey\":\"extra\"}";
@@ -117,7 +111,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models011")
   @DisplayName("a round trip preserves the additional properties of a model")
   void testARoundTripPreservesTheAdditionalPropertiesOfAModel() {
     Metadata metadata =
@@ -134,7 +127,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged052")
   @DisplayName(
       "additional properties are written through the builder and the built object has no setter")
   void additionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter() {
@@ -153,7 +145,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged011")
   @DisplayName("a builder adds bulk adds removes and replaces additional properties")
   void builderAddsBulkAddsRemovesAndReplacesAdditionalProperties() {
     Metadata.Builder builder =
@@ -171,7 +162,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models023")
   @DisplayName("undeclared keys named like the SDKs own methods are kept as additional properties")
   void undeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties() {
     Metadata metadata =
@@ -186,7 +176,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models009")
   @DisplayName(
       "additional properties with a declared value type are exposed as a string keyed map of it")
   void additionalPropertiesWithADeclaredValueTypeAreExposedAsAStringKeyedMapOfIt() {
@@ -197,7 +186,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models704")
   @DisplayName(
       "a pattern properties value schema types the extra properties and a wrong type fails"
           + " decoding")
@@ -219,7 +207,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models005")
   @DisplayName("equality includes additional properties")
   void equalityIncludesAdditionalProperties() {
     Metadata first = Metadata.builder().putAdditionalProperty("customField", "hello").build();
@@ -234,7 +221,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("equality001")
   @DisplayName("models built from the same values are equal and a nested change makes them unequal")
   void modelsBuiltFromTheSameValuesAreEqualAndANestedChangeMakesThemUnequal() {
     java.time.OffsetDateTime created = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z");
@@ -258,7 +244,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("equality002")
   @DisplayName("models decoded from the same JSON are equal and a nested change makes them unequal")
   void modelsDecodedFromTheSameJSONAreEqualAndANestedChangeMakesThemUnequal() {
     String pet =
@@ -287,7 +272,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("equality010")
   @DisplayName("models that differ only in a secret field are not equal")
   void modelsThatDifferOnlyInASecretFieldAreNotEqual() {
     String account = "{\"username\":\"u\",\"password\":\"a\"}";
@@ -302,7 +286,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models010")
   @DisplayName("a declared property wins over a colliding additional property")
   void testADeclaredPropertyWinsOverACollidingAdditionalProperty() {
     Metadata metadata =
@@ -317,7 +300,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models012")
   @DisplayName("the string form shows the fields and the additional properties map")
   void theStringFormShowsTheFieldsAndTheAdditionalPropertiesMap() {
     Metadata metadata = Metadata.builder().putAdditionalProperty("customField", "hello").build();
@@ -327,7 +309,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models014")
   @DisplayName("once a model is built its properties cannot be reassigned")
   void onceAModelIsBuiltItsPropertiesCannotBeReassigned() throws NoSuchFieldException {
     assertThat(
@@ -336,7 +317,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged229")
   @DisplayName("changing a builder after build leaves the built object unchanged")
   void changingABuilderAfterBuildLeavesTheBuiltObjectUnchanged() {
     Metadata.Builder builder = Metadata.builder().putAdditionalProperty("a", "1");
@@ -348,7 +328,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models006")
   @DisplayName("file header prints the info description without backslash escaped quotes")
   void fileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuotes() throws IOException {
     java.util.List<Path> sources;
@@ -378,7 +357,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("serializationobject227")
   @DisplayName("a model external docs description is documented verbatim without HTML entities")
   void modelExternalDocsDescriptionIsDocumentedVerbatimWithoutHtmlEntities() throws IOException {
     java.util.List<Path> found;
@@ -394,7 +372,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged294")
   @DisplayName("the options argument of an operation is documented in its generated doc comment")
   void theOptionsArgumentOfAnOperationIsDocumentedInItsGeneratedDocComment() throws IOException {
     java.util.List<Path> found;
@@ -408,7 +385,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models002")
   @DisplayName("declares a non empty description")
   void declaresANonEmptyDescription() throws IOException {
     Path pom = Path.of("pom.xml");
@@ -442,7 +418,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged289")
   @DisplayName("the license name and url in the package manifest come from one license choice")
   void theLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice() throws IOException {
     String contents = Files.readString(Path.of("pom.xml"));
@@ -454,7 +429,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("metadata001")
   @DisplayName("the README carries an API information section with the spec metadata")
   void theREADMECarriesAnAPIInformationSectionWithTheSpecMetadata() throws IOException {
     String readme = Files.readString(Path.of("README.md"));
@@ -463,7 +437,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("metadata040")
   @DisplayName("the Makefile has the target names that every SDK shares")
   void theMakefileHasTheTargetNamesThatEverySDKShares() throws IOException {
     String makefile = Files.readString(Path.of("Makefile"));
@@ -475,7 +448,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged237")
   @DisplayName(
       "every development dependency the generated tests use is declared in the project manifest")
   void everyDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheProjectManifest()
@@ -505,7 +477,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models007")
   @DisplayName("no generated model carries a literal example null doc line")
   void noGeneratedModelCarriesALiteralExampleNullDocLine() throws IOException {
     Path model =
@@ -521,7 +492,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models013")
   @DisplayName("a newly built models additional properties start as an empty collection never null")
   void newlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionNeverNull() {
     assertTrue(
@@ -529,7 +499,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models015")
   @DisplayName("a changed copy of a model keeps the additional properties of the original")
   void changedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal() {
     com.example.petstore.models.Metadata original =
@@ -542,7 +511,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models016")
   @DisplayName("a copy clears an optional field only when null is passed explicitly else keeps it")
   void copyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt() {
     java.time.OffsetDateTime when = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z");
@@ -566,7 +534,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models017")
   @DisplayName("a copy can set or clear an optional field and the original model keeps its value")
   void copyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue() {
     com.example.petstore.models.Category original =
@@ -577,7 +544,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models020")
   @DisplayName(
       "models with the same field values compare equal and hash alike so a set stores them once")
   void modelsWithTheSameFieldValuesCompareEqualAndHashAlikeSoASetStoresThemOnce() {
@@ -590,21 +556,18 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models021")
   @DisplayName("each member of an integer backed enum carries its declared number as its value")
   void eachMemberOfAnIntegerBackedEnumCarriesItsDeclaredNumberAsItsValue() {
     assertEquals(3, com.example.petstore.models.Priority.NUMBER_3.getValue());
   }
 
   @Test
-  @Tag("models022")
   @DisplayName("a generated model whose schema allows undeclared properties reports that it does")
   void generatedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatItDoes() {
     assertNotNull(com.example.petstore.models.Metadata.builder().build().getAdditionalProperties());
   }
 
   @Test
-  @Tag("misc092")
   @DisplayName(
       "properties are read and matched only by their wire name never by the SDKs attribute name")
   void propertiesAreReadAndMatchedOnlyByTheirWireNameNeverByTheSDKsAttributeName() {
@@ -614,7 +577,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("misc093")
   @DisplayName(
       "additional properties with numeric names are written as members beside the named fields")
   void additionalPropertiesWithNumericNamesAreWrittenAsMembersBesideTheNamedFields() {
@@ -629,7 +591,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged099")
   @DisplayName("an additional property named like an unset declared property is not written")
   void anAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten() {
     Metadata metadata = Metadata.builder().putAdditionalProperty("createdAt", "2024-01-01").build();
@@ -641,7 +602,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged166")
   @DisplayName("a property is set only from the key whose letter case matches its wire name")
   void propertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName() {
     String json = "{\"CreatedAt\":\"2024-01-01T00:00:00Z\"}";
@@ -654,7 +614,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged242")
   @DisplayName("generated documentation text carries no escaped characters")
   void generatedDocumentationTextCarriesNoEscapedCharacters() throws IOException {
     java.util.List<Path> sources;
@@ -673,7 +632,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged291")
   @DisplayName("the manifest declares the language version floor it requires")
   void theManifestDeclaresTheLanguageVersionFloorItRequires() throws IOException {
     String pom = Files.readString(Path.of("pom.xml"));
@@ -686,7 +644,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged292")
   @DisplayName("the manifest names the contact of the specification as its author")
   void theManifestNamesTheContactOfTheSpecificationAsItsAuthor() throws IOException {
     Matcher contact =
@@ -700,7 +657,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged295")
   @DisplayName("the package manifest declares a valid package name")
   void thePackageManifestDeclaresAValidPackageName() throws IOException {
     String pom = Files.readString(Path.of("pom.xml"));
@@ -713,7 +669,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged298")
   @DisplayName("the project link is declared in the package metadata and the readme")
   void theProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() throws IOException {
     Matcher link =
@@ -729,7 +684,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("merged150")
   @DisplayName("a nullable field with no value is unset")
   void nullableFieldWithNoValueIsUnset() {
     assertNull(Metadata.builder().build().createdAt);

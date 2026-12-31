@@ -16,13 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class ApiResultTest {
 
   @Test
-  @Tag("results003")
   @DisplayName("exposes status code data raw body and headers")
   void exposesStatusCodeDataRawBodyAndHeaders() {
     ApiResult<String> result =
@@ -40,7 +38,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results001")
   @DisplayName("an API result allows null data for an empty response")
   void anApiResultAllowsNullDataForAnEmptyResponse() {
     // data is @Nullable — void responses carry a null payload but still
@@ -55,7 +52,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("merged322")
   @DisplayName(
       "the response headers say whether they are empty and give a copy without the named headers")
   void theResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders() {
@@ -74,7 +70,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results002")
   @DisplayName("an API result exposes the response headers it was built with")
   void anApiResultExposesTheResponseHeadersItWasBuiltWith() {
     ApiResult<String> result =
@@ -88,7 +83,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results004")
   @DisplayName("an API result exposes the deserialized data")
   void anAPIResultExposesTheDeserializedData() {
     Map<String, Object> data = Map.of("id", 1, "name", "example");
@@ -129,7 +123,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results006")
   @DisplayName("the headers of an API result are a read only copy taken when the result is built")
   void theHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt() {
     // The headers are built from a copy of the lines, so a later change to the
@@ -144,7 +137,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("merged320")
   @DisplayName(
       "the response headers give the first value of a header whatever the letter case of its name")
   void theResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName() {
@@ -157,7 +149,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("merged108")
   @DisplayName("an api result cannot be changed after it is built")
   void anAPIResultCannotBeChangedAfterItIsBuilt() throws NoSuchFieldException {
     for (java.lang.reflect.RecordComponent component : ApiResult.class.getRecordComponents()) {

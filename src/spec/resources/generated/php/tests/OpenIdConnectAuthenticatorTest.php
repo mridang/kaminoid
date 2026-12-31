@@ -98,7 +98,7 @@ test('builds authorization url from discovery', function (): void {
     expect($url)->toContain('client_id=my-client-id');
     expect($url)->toContain('state=state-123');
     expect($url)->toContain('scope=openid%20profile');
-})->group('authoidc002');
+});
 
 test('discovery follows a redirect and carries none of the transport default headers', function (): void {
     $seen = [];
@@ -136,7 +136,7 @@ test('discovery follows a redirect and carries none of the transport default hea
     expect($seen[1][0])->toBe('https://auth.example.com/discovery/v1');
     expect($seen[0][1])->not->toContain('authorization:');
     expect($seen[1][1])->not->toContain('authorization:');
-})->group('authoidc054');
+});
 
 test('the authorization url always requests the openid scope once', function (array $scopes, string $expected): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
@@ -156,7 +156,7 @@ test('the authorization url always requests the openid scope once', function (ar
     parse_str((string) $query, $params);
 
     expect($params['scope'])->toBe($expected);
-})->group('authoidc022')->with([
+})->with([
     'no caller scopes' => [[], 'openid'],
     'caller scope without openid' => [['profile'], 'openid profile'],
     'openid only' => [['openid'], 'openid'],
@@ -183,7 +183,7 @@ test('a discovery issuer that does not match the discovery URL is refused', func
 
     expect(fn () => $authenticator->buildAuthorizationUrl())
         ->toThrow(SerializationException::class, 'OIDC discovery document issuer does not match the discovery URL');
-})->group('authoidc024');
+});
 
 test('discovery accepts a matching issuer with a trailing slash', function (): void {
     $client = new MockTokenApiClient();
@@ -203,7 +203,7 @@ test('discovery accepts a matching issuer with a trailing slash', function (): v
     $authenticator->setApiClient($client);
 
     expect($authenticator->buildAuthorizationUrl())->toContain('https://auth.example.com/authorize?');
-})->group('authoidc004');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('discovery rejects a clear text endpoint unless it is loopback', function (string $endpoint, bool $accepted): void {
@@ -229,7 +229,7 @@ test('discovery rejects a clear text endpoint unless it is loopback', function (
         expect(fn () => $authenticator->buildAuthorizationUrl())
             ->toThrow(SerializationException::class, "'token_endpoint' must be an https URL");
     }
-})->group('authoidc005')->with([
+})->with([
     'https' => ['https://auth.example.com/token', true],
     'clear text host' => ['http://auth.example.com/token', false],
     'loopback name' => ['http://localhost:8080/token', true],
@@ -245,7 +245,7 @@ test('a discovery document without an issuer is rejected', function (array $issu
 
     expect(fn () => $authenticator->buildAuthorizationUrl())
         ->toThrow(SerializationException::class, 'OIDC discovery document issuer does not match the discovery URL');
-})->group('authoidc050')->with([
+})->with([
     'absent' => [[]],
     'null' => [['issuer' => null]],
     'not a string' => [['issuer' => 7]],
@@ -271,7 +271,7 @@ test('a clear text discovery url on a host that is not loopback is refused befor
         'token_endpoint' => 'https://auth.example.com/token',
     ], 'http://127.0.0.2:8080/.well-known/openid-configuration');
     expect($loopback->buildAuthorizationUrl())->toContain('https://auth.example.com/authorize?');
-})->group('authoidc051');
+});
 
 test('a clear text endpoint is accepted on a loopback host only', function (string $host, bool $accepted): void {
     [$authenticator] = openIdConnectAuthenticatorServing([
@@ -288,7 +288,7 @@ test('a clear text endpoint is accepted on a loopback host only', function (stri
             "OIDC discovery document 'token_endpoint' must be an https URL"
         );
     }
-})->group('authoidc052')->with([
+})->with([
     ['localhost', true],
     ['127.0.0.1', true],
     ['127.0.0.2', true],
@@ -312,7 +312,7 @@ test('a max age too long for an integer is read as the one year ceiling', functi
         ->getValue($authenticator);
     expect($expiry)->toBeGreaterThanOrEqual($before + 31536000);
     expect($expiry)->toBeLessThanOrEqual(time() + 31536000);
-})->group('authoidc053');
+});
 
 test('omits an empty state from the authorization url', function (): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
@@ -334,7 +334,7 @@ test('omits an empty state from the authorization url', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $withoutChallenge = static fn (string $u): string => (string) preg_replace('/(code_challenge|nonce)=[^&]*/', '', $u);
     expect($withoutChallenge($url))->toBe($withoutChallenge($authenticator->buildAuthorizationUrl()));
-})->group('authoauthtwoauthcode018');
+});
 
 test('obtains token after code exchange', function (): void {
     $client = new MockTokenApiClient();
@@ -369,7 +369,7 @@ test('obtains token after code exchange', function (): void {
     expect($tokenRequest['url'])->toBe('https://auth.example.com/token');
     expect($tokenRequest['body'] ?? '')->toContain('grant_type=authorization_code');
     expect($tokenRequest['body'] ?? '')->toContain('code=oidc-code-123');
-})->group('authoidc017');
+});
 
 test('get auth headers returns bearer after exchange', function (): void {
     $client = new MockTokenApiClient();
@@ -399,7 +399,7 @@ test('get auth headers returns bearer after exchange', function (): void {
     $headers = $authenticator->getAuthHeaders();
 
     expect($headers['Authorization'])->toBe('Bearer oidc-tok');
-})->group('authoidc013');
+});
 
 test('fetches discovery document only once', function (): void {
     $client = new MockTokenApiClient();
@@ -426,7 +426,7 @@ test('fetches discovery document only once', function (): void {
     // Discovery should only be fetched once
     $discoveryRequests = array_filter($client->capturedRequests, fn(array $r): bool => $r['method'] === 'GET');
     expect($discoveryRequests)->toHaveCount(1);
-})->group('authoidc011');
+});
 
 test('the OpenID Connect authenticator fetches the discovery document', function (): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
@@ -446,7 +446,7 @@ test('the OpenID Connect authenticator fetches the discovery document', function
     expect($client->capturedRequests[0]['method'])->toBe('GET');
     expect($client->capturedRequests[0]['url'])
         ->toBe('https://auth.example.com/.well-known/openid-configuration');
-})->group('authoidc010');
+});
 
 test('a cached discovery document is fetched again once its max age has elapsed', function (): void {
     $client = new MockTokenApiClient();
@@ -480,7 +480,7 @@ test('a cached discovery document is fetched again once its max age has elapsed'
     $authenticator->buildAuthorizationUrl();
 
     expect($client->capturedRequests)->toHaveCount(2);
-})->group('authoidc031');
+});
 
 test('a discovered endpoint that is not https is rejected', function (): void {
     $client = new MockTokenApiClient();
@@ -502,7 +502,7 @@ test('a discovered endpoint that is not https is rejected', function (): void {
 
     expect(fn () => $authenticator->buildAuthorizationUrl())
         ->toThrow(SerializationException::class, "'authorization_endpoint' must be an https URL");
-})->group('authoidc032');
+});
 
 test('a failed discovery request reports its method and path in the error', function (): void {
     $client = new MockTokenApiClient();
@@ -524,7 +524,7 @@ test('a failed discovery request reports its method and path in the error', func
         expect($e->getRequestMethod())->toBe('GET');
         expect($e->getRequestPath())->toBe('/.well-known/openid-configuration');
     });
-})->group('authoidc033');
+});
 
 test('a discovery response with a non-2xx status raises an error', function (): void {
     $client = new MockTokenApiClient();
@@ -554,7 +554,7 @@ test('a discovery response with a non-2xx status raises an error', function (): 
             expect($e->getCode())->toBe(500);
             expect($e)->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
         });
-})->group('authoidc027');
+});
 
 function makeOpenIdConnectAuthenticatorForErrors(MockTokenApiClient $client): OpenIdConnectAuthenticator
 {
@@ -580,7 +580,7 @@ test('a discovery response with status 404 raises the not found error', function
             expect($e::class)->toBe(\PetstoreClient\Errors\NotFoundException::class);
             expect($e->getCode())->toBe(404);
         });
-})->group('authoidc007');
+});
 
 test('discovery transport failure propagates network exception', function (): void {
     /* Discovery is an HTTP call like any other: a transport failure from
@@ -594,7 +594,7 @@ test('discovery transport failure propagates network exception', function (): vo
         ->toThrow(function (\Exception $e) use ($failure): void {
             expect($e)->toBe($failure);
         });
-})->group('authoidc006');
+});
 
 test('malformed discovery document raises serialization exception', function (): void {
     $client = new MockTokenApiClient();
@@ -606,7 +606,7 @@ test('malformed discovery document raises serialization exception', function ():
             expect($e::class)->toBe(\PetstoreClient\Errors\SerializationException::class);
             expect($e)->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
         });
-})->group('authoidc016');
+});
 
 test('a call without an injected api client raises an error', function (): void {
     $authenticator = new OpenIdConnectAuthenticator(
@@ -622,7 +622,7 @@ test('a call without an injected api client raises an error', function (): void 
         ->toThrow(function (\Exception $e): void {
             expect($e::class)->toBe(\LogicException::class);
         });
-})->group('authoauthtwotokenmgr030');
+});
 
 test('the authenticator reports the host it was configured with', function (): void {
     $authenticator = new OpenIdConnectAuthenticator(
@@ -635,7 +635,7 @@ test('the authenticator reports the host it was configured with', function (): v
     );
 
     expect($authenticator->getHost())->toBe('https://api.example.com');
-})->group('authoauthtwoauthcode014');
+});
 
 test('does not send the transport default headers to the discovery endpoint', function (): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
@@ -656,7 +656,7 @@ test('does not send the transport default headers to the discovery endpoint', fu
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/.well-known/openid-configuration');
     /* The API's default headers (an Authorization or API key) must not reach the identity provider. */
     expect($client->capturedRequests[0]['noDefaultHeaders'])->toBeTrue();
-})->group('authoidc008');
+});
 
 test('a discovery document without an authorization endpoint is refused', function (): void {
     $client = new MockTokenApiClient();
@@ -678,7 +678,7 @@ test('a discovery document without an authorization endpoint is refused', functi
     expect(fn () => $authenticator->buildAuthorizationUrl())
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\PetstoreClient\Errors\SerializationException::class, "OIDC discovery document is missing 'authorization_endpoint'");
-})->group('authoidc025');
+});
 
 test('a discovery document without a token endpoint is refused', function (): void {
     $client = new MockTokenApiClient();
@@ -701,7 +701,7 @@ test('a discovery document without a token endpoint is refused', function (): vo
     expect(fn () => $authenticator->buildAuthorizationUrl())
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\PetstoreClient\Errors\SerializationException::class, "OIDC discovery document is missing 'token_endpoint'");
-})->group('authoidc026');
+});
 
 /**
  * Asserts that the client secret never leaks through print_r()'s use of
@@ -722,7 +722,7 @@ test('the string form of an OpenID Connect authenticator masks the client secret
 
     expect($printR)->not->toContain('my-client-secret');
     expect($printR)->toContain('***');
-})->group('authbasic006');
+});
 
 test('rediscovery after max age expiry keeps the exchanged session', function (): void {
     $client = new MockTokenApiClient();
@@ -755,7 +755,7 @@ test('rediscovery after max age expiry keeps the exchanged session', function ()
     // The cached document has expired, so this call rediscovers; the exchange made
     // before it must still count.
     expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer at-1']);
-})->group('authoidc020');
+});
 
 /** Endpoints of a discovery document whose host is the given label. */
 function oidcDiscoveryFor(string $host): string
@@ -796,7 +796,7 @@ test('failed rediscovery keeps the old delegate', function (): void {
 
     expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer oidc-tok']);
     expect($client->capturedRequests)->toHaveCount(4);
-})->group('authoidc009');
+});
 
 test('invalidate access token keeps the session and the refresh token', function (): void {
     $client = new MockTokenApiClient();
@@ -826,7 +826,7 @@ test('invalidate access token keeps the session and the refresh token', function
     expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer at2']);
     expect((string) $client->capturedRequests[2]['body'])->toContain('grant_type=refresh_token');
     expect((string) $client->capturedRequests[2]['body'])->toContain('refresh_token=rt');
-})->group('authoidc015');
+});
 
 test('rediscovery keeps the pkce verifier of the authorization url', function (): void {
     $client = new MockTokenApiClient();
@@ -857,7 +857,7 @@ test('rediscovery keeps the pkce verifier of the authorization url', function ()
     expect($verifier)->not->toBe('');
     expect(rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='))
         ->toBe($query['code_challenge']);
-})->group('authoidc021');
+});
 
 test('generated scheme wrapper discovers from its spec url and sends the open id scope', function (): void {
     $client = new MockTokenApiClient();
@@ -875,7 +875,7 @@ test('generated scheme wrapper discovers from its spec url and sends the open id
 
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/.well-known/openid-configuration');
     expect($url)->toContain('scope=openid');
-})->group('authoidc012');
+});
 
 test('caches the discovery document for the Cache-Control max age', function (): void {
     $client = new MockTokenApiClient();
@@ -899,7 +899,7 @@ test('caches the discovery document for the Cache-Control max age', function ():
     $authenticator->buildAuthorizationUrl();
 
     expect($client->capturedRequests)->toHaveCount(1);
-})->group('authoidc003');
+});
 
 test('a max age beyond one year is clamped to one year', function (string $maxAge): void {
     $client = new MockTokenApiClient();
@@ -925,7 +925,7 @@ test('a max age beyond one year is clamped to one year', function (string $maxAg
     expect($expiry)->toBeInt();
     expect($expiry)->toBeLessThanOrEqual(time() + 31536000);
     expect($expiry)->toBeGreaterThan(time() + 31536000 - 120);
-})->group('authoidc001')->with(['9999999999', '99999999999999999999999999', '31536001']);
+})->with(['9999999999', '99999999999999999999999999', '31536001']);
 
 test('the redacted repr shows the non secret fields', function (): void {
     $authenticator = new OpenIdConnectAuthenticator(
@@ -944,7 +944,7 @@ test('the redacted repr shows the non secret fields', function (): void {
     expect($printR)->toContain('[clientId] => my-client-id');
     expect($printR)->toContain('[clientSecret] => ***');
     expect($printR)->toContain('[redirectUri] => https://app.example.com/callback');
-})->group('authoauthtwoauthcode025');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a discovery response without a usable max age is cached for the default lifetime', function (array $headers): void {
@@ -971,7 +971,7 @@ test('a discovery response without a usable max age is cached for the default li
     $authenticator->buildAuthorizationUrl();
 
     expect($client->capturedRequests)->toHaveCount(1);
-})->group('auth011')->with([
+})->with([
     'no cache header' => [[]],
     'a cache header without max-age' => [['Cache-Control' => 'no-cache']],
     'an unparseable max-age' => [['Cache-Control' => 'max-age=soon']],
@@ -1007,7 +1007,7 @@ test('after the cached discovery document expires later calls use the newly fetc
 
     expect($authenticator->buildAuthorizationUrl())->toStartWith('https://auth2.example.com/authorize?');
     expect($client->capturedRequests)->toHaveCount(2);
-})->group('auth029');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a discovery document that does not parse raises the serialization error with no parser detail', function (string $body, string $message): void {
@@ -1016,7 +1016,7 @@ test('a discovery document that does not parse raises the serialization error wi
     $authenticator = makeOpenIdConnectAuthenticatorForErrors($client);
 
     expect(fn (): string => $authenticator->buildAuthorizationUrl())->toThrow(new SerializationException($message));
-})->group('merged061')->with([
+})->with([
     'an HTML page' => ['<html></html>', 'OIDC discovery document is not valid JSON'],
     'an empty body' => ['', 'OIDC discovery document is not valid JSON'],
     'a list' => ['["issuer"]', 'OIDC discovery document is not a JSON object'],
@@ -1056,7 +1056,7 @@ test('a discovery request answered with a 503 is sent again under the transport 
         'GET https://auth.example.com/.well-known/openid-configuration',
         'POST https://auth.example.com/token',
     ]);
-})->group('authoidc055');
+});
 
 test('a discovery document that is not a JSON object raises a serialization error without the body', function (): void {
     $client = new MockTokenApiClient();
@@ -1076,7 +1076,7 @@ test('a discovery document that is not a JSON object raises a serialization erro
     expect($caught->getMessage())->toBe('OIDC discovery document is not a JSON object');
     expect($caught->getPrevious())->toBeNull();
     expect($caught->getMessage())->not->toContain('leaked-body');
-})->group('misc070');
+});
 
 test('an Open ID Connect authorization URL carries an S256 PKCE challenge and a nonce', function (): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
@@ -1099,7 +1099,7 @@ test('an Open ID Connect authorization URL carries an S256 PKCE challenge and a 
     $nonce = $params['nonce'] ?? '';
     assert(is_string($nonce));
     expect(preg_match('/^[A-Za-z0-9_-]{43}$/', $nonce))->toBe(1);
-})->group('misc078');
+});
 
 test('OIDC discovery runs again when the cached document expires or its max age is zero', function (): void {
     $client = new MockTokenApiClient();
@@ -1126,7 +1126,7 @@ test('OIDC discovery runs again when the cached document expires or its max age 
     $authenticator->buildAuthorizationUrl();
 
     expect($client->capturedRequests)->toHaveCount(2);
-})->group('misc199');
+});
 
 test('a failed OIDC discovery request reports its request path without the query string', function (): void {
     $client = new MockTokenApiClient();
@@ -1148,7 +1148,7 @@ test('a failed OIDC discovery request reports its request path without the query
     } catch (\PetstoreClient\Errors\ApiException $e) {
         expect($e->getRequestPath())->toBe('/.well-known/openid-configuration');
     }
-})->group('misc201');
+});
 test('a call made during a code exchange reuses the discovered configuration', function (): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -1172,7 +1172,7 @@ test('a call made during a code exchange reuses the discovered configuration', f
     expect($client->capturedRequests)->toHaveCount(3);
     expect($client->capturedRequests[2]['url'])->toBe('https://auth.example.com/token');
     expect($authenticator->getAuthHeaders()['Authorization'] ?? null)->toBe('Bearer tok');
-})->group('misc076');
+});
 
 test('a cancelled code exchange keeps the discovery document for later calls', function (): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
@@ -1322,7 +1322,7 @@ test('each authorization url carries a fresh nonce', function (): void {
     assert(is_string($nonce));
     expect(preg_match('/^[A-Za-z0-9_-]{43}$/', $nonce))->toBe(1);
     expect($second['nonce'] ?? null)->not->toBe($nonce);
-})->group('authoidc034');
+});
 
 test('an id token with the right nonce issuer audience and a future expiry is accepted', function (): void {
     $authenticator = oidcAuthenticatorReturning(
@@ -1332,7 +1332,7 @@ test('an id token with the right nonce issuer audience and a future expiry is ac
     $authenticator->exchangeCode('oidc-code');
 
     expect($authenticator->getAuthHeaders()['Authorization'] ?? null)->toBe('Bearer oidc-tok');
-})->group('authoidc035');
+});
 
 test('an id token with a different nonce from the authorization URL is rejected', function (): void {
     $authenticator = oidcAuthenticatorReturning(
@@ -1343,7 +1343,7 @@ test('an id token with a different nonce from the authorization URL is rejected'
         \PetstoreClient\Errors\OAuth2TokenException::class,
         'The id_token nonce does not match the authorization request'
     );
-})->group('authoidc036');
+});
 
 test('an id token with a different issuer from the discovered issuer is rejected', function (): void {
     $authenticator = oidcAuthenticatorReturning(
@@ -1354,7 +1354,7 @@ test('an id token with a different issuer from the discovered issuer is rejected
         \PetstoreClient\Errors\OAuth2TokenException::class,
         'The id_token issuer does not match the discovered issuer'
     );
-})->group('authoidc037');
+});
 
 test('an id token whose audience lacks the client id is rejected with the OAuth2 token error', function (): void {
     $authenticator = oidcAuthenticatorReturning(
@@ -1365,7 +1365,7 @@ test('an id token whose audience lacks the client id is rejected with the OAuth2
         \PetstoreClient\Errors\OAuth2TokenException::class,
         'The id_token audience does not contain the client id'
     );
-})->group('authoidc038');
+});
 
 test('an id token expired beyond the clock skew is rejected with the OAuth2 token error', function (): void {
     $authenticator = oidcAuthenticatorReturning(
@@ -1376,7 +1376,7 @@ test('an id token expired beyond the clock skew is rejected with the OAuth2 toke
         \PetstoreClient\Errors\OAuth2TokenException::class,
         'The id_token has expired'
     );
-})->group('authoidc039');
+});
 
 test('an id token that is not a decodable JWT is rejected with the OAuth2 token error', function (): void {
     $authenticator = oidcAuthenticatorReturning(fn (string $nonce): string => 'not-a-jwt');
@@ -1385,7 +1385,7 @@ test('an id token that is not a decodable JWT is rejected with the OAuth2 token 
         \PetstoreClient\Errors\OAuth2TokenException::class,
         'The id_token is malformed'
     );
-})->group('authoidc040');
+});
 
 test('a rejected id token leaves no session behind', function (): void {
     $authenticator = oidcAuthenticatorReturning(
@@ -1395,7 +1395,7 @@ test('a rejected id token leaves no session behind', function (): void {
         ->toThrow(\PetstoreClient\Errors\OAuth2TokenException::class);
 
     expect(fn () => $authenticator->getAuthHeaders())->toThrow(\LogicException::class);
-})->group('authoidc041');
+});
 
 test('an empty sso auth credential variable makes construction fail and the error names it', function (): void {
     $variables = [
@@ -1416,7 +1416,7 @@ test('an empty sso auth credential variable makes construction fail and the erro
             putenv($value === false ? $name : $name . '=' . $value);
         }
     }
-})->group('authscheme008');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error', function (): void {
@@ -1440,4 +1440,38 @@ test('a token restored before discovery authenticates without a code exchange, a
         ->toBe('client_id=my-client-id&client_secret=my-client-secret&token=saved&token_type_hint=access_token');
     expect(fn () => $authenticator->getAuthHeaders())
         ->toThrow(new \LogicException('Must call exchangeCode() before making API requests'));
-})->group('authoidc950');
+});
+
+test('a call waiting for discovery leaves when its own cancellation fires', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        holdUntilGone($socket);
+        gone();
+        PHP);
+    $authenticator = new OpenIdConnectAuthenticator(
+        'https://api.example.com',
+        $server->url('/.well-known/openid-configuration'),
+        'my-client-id',
+        'my-client-secret',
+        'https://app.example.com/callback',
+        []
+    );
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $authenticator->setApiClient(new \PetstoreClient\DefaultApiClient(TransportOptions::builder()->timeout(20000)->maxRetries(0)->build()));
+    $token = new \PetstoreClient\CancellationToken();
+    \PetstoreClient\CancellationScope::cancelAfter($token, 300);
+    $started = microtime(true);
+    $caught = null;
+
+    try {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        \PetstoreClient\CancellationScope::run($token, static fn (): string => $authenticator->buildAuthorizationUrl('state'));
+    } catch (\Throwable $e) {
+        $caught = $e;
+    }
+
+    expect(microtime(true) - $started)->toBeLessThan(5.0);
+    expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\CancelledException::class);
+    expect($caught?->getMessage())->toBe('The call was cancelled');
+    expect($server->awaitClientGone())->toBeTrue();
+    expect($server->hits())->toBe(1);
+});

@@ -162,6 +162,69 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     }
 
     /// <summary>
+    /// The headers of one set in ascending ordinal order of their names. Two spellings of one name are
+    /// folded in this order, so the last one wins and its value does not depend on the caller's order.
+    /// </summary>
+    internal static IEnumerable<KeyValuePair<string, string>> InNameOrder(
+        IEnumerable<KeyValuePair<string, string>> headers
+    )
+    {
+        return headers.OrderBy(header => header.Key, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The host and the port of the proxy that the transport connects to. A URL without a port means the
+    /// default port of its scheme: 80 for http and 443 for https.
+    /// </summary>
+    internal static string ProxyAddress(Uri proxy)
+    {
+        return proxy.Host
+            + ":"
+            + proxy.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// The certificates of a CA file. Every certificate block must be a certificate: a damaged one
+    /// refuses the whole file, because a certificate that is skipped fails a later TLS handshake.
+    /// </summary>
+    private static X509Certificate2Collection ParseCaCertificates(
+        string pem,
+        TransportOptions transportOptions
+    )
+    {
+        const string blockStart = "-----BEGIN ";
+        const string certificateStart = "-----BEGIN CERTIFICATE-----";
+        string failed = $"failed to parse CA certificate from \"{transportOptions.CaCertPath}\": ";
+        if (!pem.Contains(blockStart, StringComparison.Ordinal))
+        {
+            throw new ArgumentException(failed + "no PEM blocks found", nameof(transportOptions));
+        }
+        int blocks = pem.Split(certificateStart).Length - 1;
+        if (blocks == 0)
+        {
+            throw new ArgumentException(
+                failed + "no X.509 certificate found in a PEM block",
+                nameof(transportOptions)
+            );
+        }
+        X509Certificate2Collection certificates = [];
+        try
+        {
+            certificates.ImportFromPem(pem);
+        }
+        catch (System.Security.Cryptography.CryptographicException ex)
+        {
+            throw new ArgumentException(failed + ex.Message, nameof(transportOptions), ex);
+        }
+        return certificates.Count == blocks
+            ? certificates
+            : throw new ArgumentException(
+                failed + "a CERTIFICATE block is damaged",
+                nameof(transportOptions)
+            );
+    }
+
+    /// <summary>
     /// The SDK's configured JSON serializer. A multipart JSON model part MUST
     /// be serialized through this — not a bare
     /// <see cref="System.Text.Json.JsonSerializer"/> call — so the part uses
@@ -350,7 +413,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
 
         if (transportOptions.CaCertPath != null)
         {
-            X509Certificate2Collection caCerts = [];
+            X509Certificate2Collection caCerts;
             if (!System.IO.File.Exists(transportOptions.CaCertPath))
             {
                 /* A missing file (or missing directory) is reported as a file-not-found
@@ -371,7 +434,10 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                  * a bundle written on Windows (or by keytool) must load the same
                  * as an LF one, and ImportFromPemFile does not accept CRLF. */
                 string caPem = System.IO.File.ReadAllText(transportOptions.CaCertPath);
-                caCerts.ImportFromPem(caPem.Replace("\r\n", "\n", StringComparison.Ordinal));
+                caCerts = ParseCaCertificates(
+                    caPem.Replace("\r\n", "\n", StringComparison.Ordinal),
+                    transportOptions
+                );
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
             {
@@ -379,22 +445,6 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                     $"failed to read CA certificate from \"{transportOptions.CaCertPath}\": {ex.Message}",
                     nameof(transportOptions),
                     ex
-                );
-            }
-            catch (System.Security.Cryptography.CryptographicException ex)
-            {
-                throw new ArgumentException(
-                    $"failed to parse CA certificate from \"{transportOptions.CaCertPath}\": {ex.Message}",
-                    nameof(transportOptions),
-                    ex
-                );
-            }
-
-            if (caCerts.Count == 0)
-            {
-                throw new ArgumentException(
-                    $"failed to parse CA certificate from \"{transportOptions.CaCertPath}\": no PEM blocks found",
-                    nameof(transportOptions)
                 );
             }
             if (transportOptions.VerifySsl)
@@ -416,21 +466,21 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         if (transportOptions.Proxy != null)
         {
             Uri proxyUri = new(transportOptions.Proxy);
+            Uri proxyAddress = new(proxyUri.Scheme + "://" + ProxyAddress(proxyUri));
             WebProxy webProxy;
             if (!string.IsNullOrEmpty(proxyUri.UserInfo))
             {
                 string[] parts = proxyUri.UserInfo.Split(':', 2);
                 string user = Uri.UnescapeDataString(parts[0]);
                 string pass = parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : "";
-                UriBuilder stripped = new(proxyUri) { UserName = "", Password = "" };
-                webProxy = new WebProxy(stripped.Uri)
+                webProxy = new WebProxy(proxyAddress)
                 {
                     Credentials = new NetworkCredential(user, pass),
                 };
             }
             else
             {
-                webProxy = new WebProxy(proxyUri);
+                webProxy = new WebProxy(proxyAddress);
             }
             handler.Proxy = webProxy;
             handler.UseProxy = true;
@@ -801,6 +851,15 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     private sealed class AttemptState
     {
         public bool ResponseReceived { get; set; }
+
+        /// <summary>The timeout of the whole call in milliseconds, or null when the call has none.</summary>
+        public int? Timeout { get; init; }
+    }
+
+    /// <summary>The text of a call that used up its timeout.</summary>
+    private static string TimedOutText(int? timeout)
+    {
+        return timeout is int budget ? $"Request timed out after {budget} ms" : "Request timed out";
     }
 
     /// <inheritdoc/>
@@ -1145,7 +1204,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         int attempt = 0;
         while (true)
         {
-            AttemptState state = new();
+            AttemptState state = new() { Timeout = effectiveTimeout };
             TimeSpan delay;
             RetryInfo retry;
             bool byDefault;
@@ -1234,7 +1293,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 catch (OperationCanceledException ex)
                     when (timeoutSource?.IsCancellationRequested == true)
                 {
-                    throw new Errors.NetworkTimeoutException("Request timed out", ex);
+                    throw new Errors.NetworkTimeoutException(TimedOutText(effectiveTimeout), ex);
                 }
                 attempt++;
                 /* Every retry is a fresh request: the headers are rebuilt, so a
@@ -1258,7 +1317,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 /* A deadline that passed while the headers were obtained refuses the retry. */
                 if (timeoutSource?.IsCancellationRequested == true)
                 {
-                    throw new Errors.NetworkTimeoutException("Request timed out");
+                    throw new Errors.NetworkTimeoutException(TimedOutText(effectiveTimeout));
                 }
             }
             finally
@@ -1313,11 +1372,11 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
          * headers: an Authorization or API-key header meant for the API is
          * not sent there, and a call may leave some of them out. Redirect hops
          * reuse these merged headers, so they stay off too. */
-        foreach (KeyValuePair<string, string> header in defaultHeaders)
+        foreach (KeyValuePair<string, string> header in InNameOrder(defaultHeaders))
         {
             mergedHeaders[header.Key] = header.Value;
         }
-        foreach (KeyValuePair<string, string> header in headers)
+        foreach (KeyValuePair<string, string> header in InNameOrder(headers))
         {
             _ = mergedHeaders.Remove(header.Key);
             mergedHeaders[header.Key] = header.Value;
@@ -1754,7 +1813,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 || ex.InnerException is TimeoutException
             )
         {
-            throw new Errors.NetworkTimeoutException("Request timed out", ex);
+            throw new Errors.NetworkTimeoutException(TimedOutText(state.Timeout), ex);
         }
 
         return response;
@@ -1868,7 +1927,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             /* Only our own timeout becomes NetworkTimeoutException. Any other
                cancellation is the caller's and propagates untouched. */
             response.Dispose();
-            throw new Errors.NetworkTimeoutException("Request timed out", ex);
+            throw new Errors.NetworkTimeoutException(TimedOutText(state.Timeout), ex);
         }
 
         /* Gap AL (cont.): a real HttpClientHandler strips the Content-Encoding
@@ -2318,7 +2377,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 || ex.InnerException is TimeoutException
             )
         {
-            throw new Errors.NetworkTimeoutException("Request timed out", ex);
+            throw new Errors.NetworkTimeoutException(TimedOutText(state.Timeout), ex);
         }
         finally
         {

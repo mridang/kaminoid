@@ -370,6 +370,9 @@ defmodule ErrorHandling do
           PetstoreClient.Errors.ServerException.server_error?(e) ->
             IO.puts("Server error: #{e.message}")
 
+          PetstoreClient.Errors.ApiException.api_error?(e) ->
+            IO.puts("API error: #{e.message}")
+
           PetstoreClient.Errors.OpenAPIException.open_api_error?(e) ->
             IO.puts("SDK error: #{Exception.message(e)}")
 

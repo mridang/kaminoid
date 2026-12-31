@@ -55,3 +55,5 @@ public struct Slot: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.choice), forKey: .choice)
   }
 }
+
+extension Slot: JSONObjectModel {}

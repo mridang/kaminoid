@@ -57,7 +57,6 @@ _INFO = CallInfo(
 
 
 class TestChain:
-    @pytest.mark.bhv("merged018")
     def test_a_call_hook_chain_returns_no_observer_when_no_hook_returns_one(
         self,
     ) -> None:
@@ -66,7 +65,6 @@ class TestChain:
 
         assert hook.start(_INFO, {}) is None
 
-    @pytest.mark.bhv("hooks020")
     def test_chained_hooks_start_in_order_finish_their_observers_in_reverse_and_skip_a_no_op_hook(
         self,
     ) -> None:
@@ -93,7 +91,6 @@ class TestChain:
             "finish a",
         ]
 
-    @pytest.mark.bhv("hooks025")
     def test_a_later_hook_that_refuses_the_call_finishes_the_observers_already_started_and_the_caller_gets_its_error(
         self,
     ) -> None:
@@ -143,7 +140,6 @@ class TestChain:
             )
         ]
 
-    @pytest.mark.bhv("hooks024")
     def test_a_hook_sees_the_headers_as_edited_by_the_hooks_before_it(self) -> None:
         seen: dict[str, str] = {}
 
@@ -165,16 +161,13 @@ class TestChain:
 
         assert seen == {"X-First": "1"}
 
-    @pytest.mark.bhv("merged029")
     def test_a_chain_of_no_hooks_does_nothing(self) -> None:
-        # No hook gives an observer, so the chain gives none (merged018).
+        # No hook gives an observer, so the chain gives none.
         assert chain().start(_INFO, {}) is None
 
-    @pytest.mark.bhv("langpython041")
     def test_a_chain_of_call_hooks_is_itself_a_call_hook(self) -> None:
         assert isinstance(chain(), CallHook)
 
-    @pytest.mark.bhv("merged069")
     def test_a_failing_observer_does_not_stop_the_other_observers_from_finishing(
         self,
     ) -> None:
@@ -204,7 +197,6 @@ class TestChain:
 
 
 class TestCallOutcome:
-    @pytest.mark.bhv("merged257")
     def test_response_header_names_are_lower_cased_whatever_case_the_server_sent(
         self,
     ) -> None:
@@ -299,7 +291,6 @@ def _logged(level: int) -> list[logging.LogRecord]:
 
 
 class TestLoggingCallHook:
-    @pytest.mark.bhv("logging001")
     def test_the_logging_hook_writes_one_debug_record_with_the_agreed_fields(
         self,
     ) -> None:
@@ -314,7 +305,6 @@ class TestLoggingCallHook:
             == "operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id"
         )
 
-    @pytest.mark.bhv("logging002")
     def test_no_record_of_the_logging_hook_holds_a_query_string_a_header_value_or_a_credential(
         self,
     ) -> None:
@@ -322,7 +312,6 @@ class TestLoggingCallHook:
             f"{record.getMessage()} {vars(record)}" for record in _logged(1)
         )
 
-    @pytest.mark.bhv("logging003")
     def test_the_logging_hook_writes_one_warning_record_for_a_retry(self) -> None:
         logger, handler = _recording_logger(logging.DEBUG)
         observer = LoggingCallHook(logger).start(_INFO, {})

@@ -20,7 +20,6 @@ fn sample_headers() -> HashMap<String, String> {
 }
 
 #[test]
-/* bhv: results003 */
 fn exposes_status_code_data_raw_body_and_headers() {
     let result: ApiResult<String> = ApiResult::new(
         200,
@@ -32,7 +31,6 @@ fn exposes_status_code_data_raw_body_and_headers() {
 }
 
 #[test]
-/* bhv: results004 */
 fn an_api_result_exposes_the_deserialized_data() {
     let result: ApiResult<String> = ApiResult::new(
         200,
@@ -44,7 +42,6 @@ fn an_api_result_exposes_the_deserialized_data() {
 }
 
 #[test]
-/* bhv: results001 */
 fn an_api_result_allows_null_data_for_an_empty_response() {
     let result: ApiResult<String> =
         ApiResult::new(204, None, String::new(), ResponseHeaders::default());
@@ -52,7 +49,6 @@ fn an_api_result_allows_null_data_for_an_empty_response() {
 }
 
 #[test]
-/* bhv: results002 */
 fn an_api_result_exposes_the_response_headers_it_was_built_with() {
     let result: ApiResult<String> = ApiResult::new(
         200,
@@ -67,7 +63,6 @@ fn an_api_result_exposes_the_response_headers_it_was_built_with() {
 }
 
 #[test]
-/* bhv: results006 */
 fn the_headers_of_an_api_result_are_a_read_only_copy_taken_when_the_result_is_built() {
     let mut source = HashMap::new();
     source.insert("X-Trace".to_string(), "one".to_string());
@@ -98,7 +93,6 @@ fn building_a_result_leaves_the_callers_own_header_map_unchanged() {
 }
 
 #[test]
-/* bhv: merged321 */
 fn the_response_headers_list_their_names_lower_cased() {
     let headers =
         ResponseHeaders::from(HashMap::from([("X-Trace".to_string(), "one".to_string())]));
@@ -107,7 +101,6 @@ fn the_response_headers_list_their_names_lower_cased() {
 }
 
 #[test]
-/* bhv: merged322 */
 fn the_response_headers_say_whether_they_are_empty() {
     assert!(ResponseHeaders::default().is_empty());
     assert!(!ResponseHeaders::from(sample_headers()).is_empty());

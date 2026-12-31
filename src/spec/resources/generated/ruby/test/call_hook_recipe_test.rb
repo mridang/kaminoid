@@ -210,7 +210,6 @@ describe TelemetryCallHook do
     RecipeClient.new { raise error }
   end
 
-  # bhv: telemetry001
   it 'the span is named with the spec operation id and has kind client' do
     telemetry = RecipeTelemetry.new
 
@@ -221,7 +220,6 @@ describe TelemetryCallHook do
     _(span.kind).must_equal :client
   end
 
-  # bhv: telemetry002
   it 'a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset' do
     telemetry = RecipeTelemetry.new
 
@@ -239,7 +237,6 @@ describe TelemetryCallHook do
     _(span.status.code).must_equal OpenTelemetry::Trace::Status::UNSET
   end
 
-  # bhv: telemetry003
   it 'a 4xx or 5xx response sets the error type to the status code and marks the span as an error' do
     [404, 503].each_case do |status|
       telemetry = RecipeTelemetry.new
@@ -254,7 +251,6 @@ describe TelemetryCallHook do
     end
   end
 
-  # bhv: telemetry004
   it 'the error type is timeout network error serialization error cancelled or OTHER as matched' do
     {
       'timeout' => -> { raise Petstore::Client::Errors::NetworkTimeoutException.new(message: 'timed out') },
@@ -272,7 +268,6 @@ describe TelemetryCallHook do
     end
   end
 
-  # bhv: telemetry005
   it 'a call with no response sets no status code on the span' do
     telemetry = RecipeTelemetry.new
 
@@ -282,7 +277,6 @@ describe TelemetryCallHook do
     _(telemetry.spans.first.attributes).wont_include 'http.response.status_code'
   end
 
-  # bhv: merged262
   it 'the adapter writes trace headers through the globally installed propagator' do
     telemetry = RecipeTelemetry.new(propagator: RecipeConfiguredPropagator.new)
     client = ok_client
@@ -294,7 +288,6 @@ describe TelemetryCallHook do
     _(sent.keys.any? { |name| name.casecmp?('traceparent') }).must_equal false
   end
 
-  # bhv: telemetry006
   it 'the span is a child of the callers active span and the traceparent names it as parent' do
     telemetry = RecipeTelemetry.new
     client = ok_client
@@ -312,7 +305,6 @@ describe TelemetryCallHook do
     _(sent['traceparent']).must_equal "00-#{child.hex_trace_id}-#{child.hex_span_id}-01"
   end
 
-  # bhv: telemetry007
   it 'a call retried by the transport records one span and one count' do
     telemetry = RecipeTelemetry.new
     answers = [[503, { 'Retry-After' => '0' }, 'busy'], [200, { 'content-type' => 'application/json' }, '{}']]
@@ -335,7 +327,6 @@ describe TelemetryCallHook do
     _(telemetry.metric('http.client.request.count').data_points.sum(&:value)).must_equal 1
   end
 
-  # bhv: telemetry008
   it 'the request count is incremented once per call with the same attributes as the span' do
     telemetry = RecipeTelemetry.new
 
@@ -349,7 +340,6 @@ describe TelemetryCallHook do
     _(count.data_points.first.attributes).must_equal telemetry.spans.first.attributes
   end
 
-  # bhv: telemetry009
   it 'the duration histogram records one value in seconds per call with the spans attributes' do
     clock = FakeClock.new(1000.0)
     telemetry = RecipeTelemetry.new
@@ -370,7 +360,6 @@ describe TelemetryCallHook do
     _(point.attributes).must_equal telemetry.spans.first.attributes
   end
 
-  # bhv: clock001
   it 'a call hook is told the duration measured on the injected clock' do
     clock = FakeClock.new(1000.0)
     telemetry = RecipeTelemetry.new
@@ -386,7 +375,6 @@ describe TelemetryCallHook do
     _(point.sum).must_be_close_to 0.25, 1e-9
   end
 
-  # bhv: telemetry010
   it 'the instrumentation scope is named after the published package and carries the SDK version' do
     telemetry = RecipeTelemetry.new
 
@@ -400,7 +388,6 @@ describe TelemetryCallHook do
     _(meter_scope.version).must_equal Petstore::Client::VERSION
   end
 
-  # bhv: telemetry011
   it 'a provider handed to the adapter is used instead of the global one' do
     telemetry = RecipeTelemetry.new
     other = RecipeTelemetry.new
@@ -412,7 +399,6 @@ describe TelemetryCallHook do
     _(other.metrics).must_be_empty
   end
 
-  # bhv: telemetry040
   it 'a propagator handed to the adapter writes the trace headers instead of the global one' do
     telemetry = RecipeTelemetry.new(propagator: RecipeMarkerPropagator.new)
     client = ok_client
@@ -424,7 +410,6 @@ describe TelemetryCallHook do
     _(sent.keys.any? { |name| name.casecmp?('traceparent') }).must_equal false
   end
 
-  # bhv: telemetry012
   it 'with no provider configured the adapter does nothing and the call is unchanged' do
     plain = ok_client
     hooked = ok_client
@@ -436,7 +421,6 @@ describe TelemetryCallHook do
     _(hooked.sent).must_equal plain.sent
   end
 
-  # bhv: telemetry013
   it 'the span ends exactly once, also when the call fails' do
     telemetry = RecipeTelemetry.new
     counting = RecipeCountingTracerProvider.new(telemetry.tracer_provider)
@@ -449,7 +433,6 @@ describe TelemetryCallHook do
     _(telemetry.spans.length).must_equal 2
   end
 
-  # bhv: telemetry014
   it 'no attribute carries a query string a header value or a credential' do
     telemetry = RecipeTelemetry.new
     config = Petstore::Client::Configuration.builder.base_url('https://api.example.com').call_hook(telemetry.hook).build

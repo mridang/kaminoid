@@ -43,7 +43,6 @@ import Testing
   }
 
   /* Two URLs share an origin when their scheme, host and effective port match; the host and the default port are compared the way a browser compares them. */
-  // bhv: merged342
   @Test("two urls with the same origin are recognised as the same origin")
   func testTwoURLsWithTheSameOriginAreRecognisedAsTheSameOrigin() throws {
     let base = try #require(URL(string: "https://api.example.com/v1/items"))
@@ -58,7 +57,6 @@ import Testing
   }
 
   /* Clearing the proxy with no value removes a proxy set earlier; an empty string is never a way to clear it. */
-  // bhv: misc056
   @Test(
     "clearing the proxy with no value removes a proxy set earlier and an empty string is refused")
   func testClearingTheProxyWithNoValueRemovesAProxySetEarlierAndAnEmptyStringIsRefused() throws {
@@ -70,7 +68,6 @@ import Testing
   }
 
   /* A proxy credential exists only when the proxy URL carries user information. */
-  // bhv: misc031
   @Test("a proxy credential is sent to the proxy exactly when the proxy URL has user information")
   func testAProxyCredentialIsSentToTheProxyExactlyWhenTheProxyURLHasUserInformation() throws {
     let withUser = try TransportOptionsBuilder().proxy("http://user:pass@127.0.0.1:8080").build()
@@ -84,7 +81,6 @@ import Testing
 
   /* Percent-escapes in the user information are decoded before the credentials are used, and a plus sign stays a
      plus sign. */
-  // bhv: transport076
   @Test(
     "percent escapes in a proxy URLs user information are decoded before the credentials are sent")
   func testPercentEscapesInAProxyURLsUserInformationAreDecodedBeforeTheCredentialsAreSent() throws {
@@ -95,7 +91,6 @@ import Testing
   }
 
   /* With no proxy configured there is no proxy credential, and no Proxy-Authorization header is sent. */
-  // bhv: transport046
   @Test("leaves proxy auth header null when no proxy configured")
   func testLeavesProxyAuthHeaderNullWhenNoProxyConfigured() async throws {
     #expect(DefaultApiClient.buildProxyCredential(nil) == nil)
@@ -109,7 +104,6 @@ import Testing
   }
 
   /* The raw response returned to the caller exposes its status code, body and headers under public names. */
-  // bhv: misc032
   @Test("the raw HTTP response exposes its status code body and headers under public names")
   func testTheRawHTTPResponseExposesItsStatusCodeBodyAndHeadersUnderPublicNames() async throws {
     let (client, origin) = try makeClient { _ in
@@ -123,7 +117,6 @@ import Testing
   }
 
   /* A caller's body stream stays readable after the request it was sent with fails. */
-  // bhv: misc036
   @Test("a callers body part stays readable after the request it was sent with fails")
   func testACallersBodyPartStaysReadableAfterTheRequestItWasSentWithFails() async throws {
     let (client, origin) = try makeClient { _ in
@@ -139,7 +132,6 @@ import Testing
   }
 
   /* A response body that is not decoded keeps its Content-Length header. */
-  // bhv: misc037
   @Test("a response body that is not decoded keeps its Content-Length header")
   func testAResponseBodyThatIsNotDecodedKeepsItsContentLengthHeader() async throws {
     let (client, origin) = try makeClient { _ in (Data("hello".utf8), 200, ["Content-Length": "5"])
@@ -152,7 +144,6 @@ import Testing
   /* A well-formed gzip stream whose decoded content is an empty string or zero is returned as that content.
    * Linux ships no zlib module, so the SDK cannot inflate any gzip stream there; this runs only where zlib exists. */
   #if canImport(zlib)
-    // bhv: misc039
     @Test(
       "a well formed gzip or deflate stream of empty or zero content is returned as that content")
     func testAWellFormedGzipOrDeflateStreamOfEmptyOrZeroContentIsReturnedAsThatContent()
@@ -188,7 +179,6 @@ import Testing
      libcurl on Linux refuses the coding itself before the response reaches the SDK, so this runs on the Apple
      platforms. */
   #if !os(Linux)
-    // bhv: misc285
     @Test(
       "a response with an encoding the SDK cannot decode is refused with the unsupported message")
     func testAResponseWithAnEncodingTheSDKCannotDecodeIsRefusedWithTheUnsupportedMessage()
@@ -206,7 +196,6 @@ import Testing
   #endif
 
   /* An unsupported Content-Encoding surfaces as an ApiException. */
-  // bhv: errors042
   @Test("surfaces api error for an unsupported content encoding")
   func testSurfacesApiErrorForAnUnsupportedContentEncoding() async throws {
     let (client, origin) = try makeClient { _ in
@@ -238,7 +227,6 @@ import Testing
   #endif
 
   /* Response header names are returned in lower case. */
-  // bhv: misc040
   @Test("response header names are returned in lower case")
   func testResponseHeaderNamesAreReturnedInLowerCase() async throws {
     let (client, origin) = try makeClient { _ in (Data("{}".utf8), 200, ["X-Custom-Thing": "v"]) }
@@ -250,7 +238,6 @@ import Testing
   }
 
   /* A request with an HTTP method outside the standard set is sent with its body intact. */
-  // bhv: misc041
   @Test("a request with an HTTP method outside the standard set is sent with its body intact")
   func testARequestWithAnHTTPMethodOutsideTheStandardSetIsSentWithItsBodyIntact() async throws {
     var sentMethod: String?
@@ -275,7 +262,7 @@ import Testing
       bodies.append(request.httpBody)
       types.append(request.value(forHTTPHeaderField: "Content-Type"))
       if bodies.count == 1 {
-        return (self.body(""), 307, ["Location": "/landed"])
+        return (self.body(""), 307, ["Location": "landed"])
       }
       return (self.body(), 200, [:])
     }
@@ -290,7 +277,6 @@ import Testing
 
   // MARK: - User-Agent injection
 
-  // bhv: transport026
   @Test("a callers lower case accept encoding suppresses the SDKs own")
   func testACallersLowerCaseAcceptEncodingSuppressesTheSDKsOwn() async throws {
     let transport = try TransportOptionsBuilder()
@@ -316,7 +302,6 @@ import Testing
   /* allowReserved: the encoder keeps the query-legal reserved set literal and
      writes [ and ] as %5B and %5D itself, so Foundation's URL leaves the
      encoder bytes untouched on the wire. */
-  // bhv: serializationparam122
   @Test("an allow Reserved query value keeps its reserved characters literal on the wire")
   func testAnAllowReservedQueryValueKeepsItsReservedCharactersLiteralOnTheWire() async throws {
     let value = ":/?@!$()*+,;~'[]"
@@ -336,7 +321,6 @@ import Testing
     #expect(sentValue.removingPercentEncoding == value)
   }
 
-  // bhv: transport042
   @Test("injects default user agent when not explicitly set")
   func testInjectsDefaultUserAgentWhenNotExplicitlySet() async throws {
     var capturedUA: String?
@@ -351,7 +335,6 @@ import Testing
 
   /* An explicitly empty User-Agent is sent as an empty header, like the
    * other SDKs, instead of being silently omitted. */
-  // bhv: transport052
   @Test("sends an empty User-Agent header when the option is the empty string")
   func testSendsAnEmptyUserAgentHeaderWhenTheOptionIsTheEmptyString() async throws {
     var capturedUA: String?
@@ -366,7 +349,6 @@ import Testing
 
   // MARK: - X-Request-ID injection
 
-  // bhv: transport043
   @Test("a request id header is added when request id injection is turned on")
   func testARequestIdHeaderIsAddedWhenRequestIdInjectionIsTurnedOn() async throws {
     var capturedId: String?
@@ -383,7 +365,6 @@ import Testing
 
   /* A caller header replaces a transport default whose name differs only in letter case,
      so the request carries one value for that header, the caller's. */
-  // bhv: transport047
   @Test("lets a caller header replace a default of another case")
   func testLetsACallerHeaderReplaceADefaultOfAnotherCase() async throws {
     var capturedFields: [String: String] = [:]
@@ -400,7 +381,6 @@ import Testing
     #expect(Array(accepts.values) == ["application/json"])
   }
 
-  // bhv: transport036
   @Test("does not inject request id when disabled")
   func testDoesNotInjectRequestIdWhenDisabled() async throws {
     var capturedId: String?
@@ -413,7 +393,6 @@ import Testing
     #expect(capturedId == nil)
   }
 
-  // bhv: options006
   @Test("does not override caller request id")
   func testDoesNotOverrideCallerRequestId() async throws {
     var capturedId: String?
@@ -428,7 +407,6 @@ import Testing
     #expect(capturedId == "caller-id")
   }
 
-  // bhv: transport007
   @Test("sends a different request id with every request")
   func testSendsADifferentRequestIdWithEveryRequest() async throws {
     var capturedIds: [String] = []
@@ -445,7 +423,6 @@ import Testing
 
   // MARK: - Default headers
 
-  // bhv: transport010
   @Test("sends the transport default headers to the server")
   func testSendsTheTransportDefaultHeadersToTheServer() async throws {
     var capturedValue: String?
@@ -460,7 +437,6 @@ import Testing
     #expect(capturedValue == "custom-value")
   }
 
-  // bhv: options005
   @Test("a header the caller passes for a call overrides the default header of the same name")
   func testAHeaderTheCallerPassesForACallOverridesTheDefaultHeaderOfTheSameName() async throws {
     var capturedAccept: String?
@@ -478,7 +454,6 @@ import Testing
 
   // MARK: - Basic HTTP
 
-  // bhv: transport054
   @Test("sends get request and returns response")
   func testSendsGetRequestAndReturnsResponse() async throws {
     let (client, origin) = try makeClient { _ in (self.body(#"{"method":"GET"}"#), 200, [:]) }
@@ -488,7 +463,6 @@ import Testing
     #expect(resp.body.contains("GET"))
   }
 
-  // bhv: serializationwire052
   @Test("sends post with json body")
   func testSendsPostWithJsonBody() async throws {
     let (client, origin) = try makeClient { _ in
@@ -502,7 +476,6 @@ import Testing
     #expect(resp.body.contains("key"))
   }
 
-  // bhv: transport051
   @Test("the transport returns the response headers with the response")
   func testTheTransportReturnsTheResponseHeadersWithTheResponse() async throws {
     let (client, origin) = try makeClient { _ in
@@ -515,7 +488,6 @@ import Testing
     #expect(value == "test-value")
   }
 
-  // bhv: transport050
   @Test("the transport returns the status code of a non-2xx response")
   func testTheTransportReturnsTheStatusCodeOfANon2xxResponse() async throws {
     let (client, origin) = try makeClient { _ in (self.body("not found"), 404, [:]) }
@@ -525,7 +497,6 @@ import Testing
     #expect(resp.body == "not found")
   }
 
-  // bhv: transport055
   @Test("the transport sends a PUT request with its body")
   func testTheTransportSendsAPutRequestWithItsBody() async throws {
     let (client, origin) = try makeClient { _ in (self.body(#"{"method":"PUT"}"#), 200, [:]) }
@@ -535,7 +506,6 @@ import Testing
     #expect(resp.body.contains("PUT"))
   }
 
-  // bhv: transport053
   @Test("the transport sends a DELETE request")
   func testTheTransportSendsADeleteRequest() async throws {
     let (client, origin) = try makeClient { _ in (self.body(#"{"method":"DELETE"}"#), 200, [:]) }
@@ -545,7 +515,6 @@ import Testing
     #expect(resp.body.contains("DELETE"))
   }
 
-  // bhv: serializationwire051
   @Test("returns json body for vendor json content type")
   func testReturnsJsonBodyForVendorJsonContentType() async throws {
     let (client, origin) = try makeClient { _ in
@@ -557,7 +526,6 @@ import Testing
     #expect(resp.body.contains("vendor"))
   }
 
-  // bhv: transport044
   @Test("keeps multi value response headers as separate values")
   func testKeepsMultiValueResponseHeadersAsSeparateValues() async throws {
     let server = try RawServer { connection, _, _ in
@@ -586,7 +554,6 @@ import Testing
 
   // MARK: - Multipart filename sanitisation (Gap F)
 
-  // bhv: serializationwire043
   @Test("a multipart filename with a CR or LF is refused before sending")
   func testAMultipartFilenameWithACROrLFIsRefusedBeforeSending() {
     let formParts: [String: Any] = ["a\r\nX-Injected: yes": Data([0x01, 0x02])]
@@ -608,7 +575,6 @@ import Testing
     _ = try DefaultApiClient.buildMultipartBody(["plain": Data([0x01])], boundary: "BOUNDARY")
   }
 
-  // bhv: serialization057
   @Test("a multipart field or file name with a NUL byte or line break is refused before sending")
   func testAMultipartFieldOrFileNameWithANULByteOrLineBreakIsRefusedBeforeSending() {
     let formParts: [String: Any] = ["foo\nbar": Data([0x01])]
@@ -617,7 +583,6 @@ import Testing
     }
   }
 
-  // bhv: serializationwire061
   @Test("a multipart filename with an embedded quote is backslash escaped")
   func testAMultipartFilenameWithAnEmbeddedQuoteIsBackslashEscaped() throws {
     let formParts: [String: Any] = ["a\"b.txt": Data([0x01])]
@@ -630,7 +595,6 @@ import Testing
   }
 
   /* An ASCII-only filename needs no RFC 5987 parameter: only filename= is sent. */
-  // bhv: serializationwire041
   @Test("multipart filename ascii only omits filename star")
   func testMultipartFilenameAsciiOnlyOmitsFilenameStar() throws {
     let value = try DefaultApiClient.buildContentDisposition(name: "file", filename: "report.pdf")
@@ -638,7 +602,6 @@ import Testing
     #expect(!value.contains("filename*"))
   }
 
-  // bhv: serializationwire512
   @Test("a multipart filename of ASCII characters with a tab has no filename star")
   func testAMultipartFilenameOfASCIICharactersWithATabHasNoFilenameStar() throws {
     let value = try DefaultApiClient.buildContentDisposition(name: "file", filename: "a\tb.txt")
@@ -646,7 +609,6 @@ import Testing
     #expect(!value.contains("filename*"))
   }
 
-  // bhv: serializationwire044
   @Test("a non-ASCII multipart filename is sent with an RFC 5987 encoded form")
   func testANonASCIIMultipartFilenameIsSentWithAnRFC5987EncodedForm() throws {
     let formParts: [String: Any] = ["日本.pdf": Data([0x01])]
@@ -665,7 +627,6 @@ import Testing
       reservedStr.contains("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"), "got: \(reservedStr)")
   }
 
-  // bhv: serializationwire513
   @Test(
     "a control character in a non ASCII multipart filename becomes an underscore in the fallback")
   func testAControlCharacterInANonASCIIMultipartFilenameBecomesAnUnderscoreInTheFallback() throws {
@@ -685,7 +646,6 @@ import Testing
     )
   }
 
-  // bhv: serializationwire510
   @Test(
     "a multipart decimal and secret are text parts a list of integers repeats its part and a map is one json part"
   )
@@ -714,7 +674,6 @@ import Testing
     }
   }
 
-  // bhv: serializationwire511
   @Test(
     "a multipart part that cannot be serialized raises the serialization error and sends nothing")
   func testAMultipartPartThatCannotBeSerializedRaisesTheSerializationErrorAndSendsNothing()
@@ -738,7 +697,6 @@ import Testing
 
   /* Every primitive is a plain text part in its canonical stringify form
    * with no part Content-Type; only a model is an application/json part. */
-  // bhv: serializationwire048
   @Test("multipart primitive parts are plain text and only models are json")
   func testMultipartPrimitivePartsArePlainTextAndOnlyModelsAreJson() throws {
     let parser = ISO8601DateFormatter()
@@ -768,7 +726,6 @@ import Testing
 
   // MARK: - Per-part MIME sniffing (Gap J)
 
-  // bhv: serializationwire038
   @Test("multipart file with pdf extension sets application pdf content type")
   func testMultipartFileWithPdfExtensionSetsApplicationPdfContentType() throws {
     let formParts: [String: Any] = ["doc.pdf": Data([0x25, 0x50, 0x44, 0x46])]
@@ -785,7 +742,6 @@ import Testing
     ("a.zip", "application/zip"), ("a.txt", "text/plain"), ("a.csv", "text/csv"),
     ("a.html", "text/html"), ("a.mp4", "video/mp4"), ("a.mp3", "audio/mpeg"),
   ])
-  // bhv: serializationwire047
   func testMultipartPngFileGetsImagePngContentType(filename: String, mime: String) {
     #expect(DefaultApiClient.mimeTypeForFilename(filename) == mime)
   }
@@ -808,7 +764,6 @@ import Testing
 
   /* A character outside the BMP is one underscore in the ASCII fallback and
    * its four UTF-8 bytes in filename*. */
-  // bhv: serializationwire028
   @Test("a non BMP character in a multipart filename becomes one underscore")
   func testANonBMPCharacterInAMultipartFilenameBecomesOneUnderscore() throws {
     let value = try DefaultApiClient.buildContentDisposition(
@@ -817,7 +772,6 @@ import Testing
     #expect(value.contains("filename*=UTF-8''a%F0%9F%98%80b.txt"))
   }
 
-  // bhv: serializationwire040
   @Test("multipart file without extension defaults to octet stream")
   func testMultipartFileWithoutExtensionDefaultsToOctetStream() throws {
     let formParts: [String: Any] = ["data.xyz123": Data([0x01])]
@@ -838,7 +792,6 @@ import Testing
   // would crash on a struct) or any alternate encoder that disagrees on key
   // names or date encoding. The part is a local Codable stand-in so the test
   // exercises the branch without depending on any model in the spec.
-  // bhv: serializationwire045
   @Test("multipart model part uses wire property names and date time format")
   func testMultipartModelPartUsesWirePropertyNamesAndDateTimeFormat() throws {
     let parser = ISO8601DateFormatter()
@@ -880,7 +833,6 @@ import Testing
 
   // MARK: - Response charset handling (Gap H)
 
-  // bhv: serializationwire032
   @Test("a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text")
   func testAResponseBodyWithADeclaredISO88591CharsetIsDecodedToUTF8Text() async throws {
     let (client, origin) = try makeClient { _ in
@@ -891,7 +843,6 @@ import Testing
     #expect(resp.body == "é", "ISO-8859-1 0xE9 should decode to 'é', got: \(resp.body)")
   }
 
-  // bhv: serializationwire034
   @Test("a response body with no declared charset is decoded with the UTF-8 encoding")
   func testAResponseBodyWithNoDeclaredCharsetIsDecodedWithTheUtf8Encoding() async throws {
     let utf8Body = "héllo"
@@ -903,7 +854,6 @@ import Testing
     #expect(resp.body == utf8Body, "missing charset should default to UTF-8")
   }
 
-  // bhv: serializationwire036
   @Test("a file extension is matched to its media type without regard to case")
   func testAFileExtensionIsMatchedToItsMediaTypeWithoutRegardToCase() {
     #expect(DefaultApiClient.mimeTypeForFilename("IMAGE.PNG") == "image/png")
@@ -912,7 +862,6 @@ import Testing
 
   /* A byte that is invalid in the declared charset AND in UTF-8 must not
    * blank the whole body: it decodes leniently with U+FFFD for the bad byte. */
-  // bhv: langswift028
   @Test("a response body with bytes invalid in its charset decodes with replacement characters")
   func testAResponseBodyWithBytesInvalidInItsCharsetDecodesWithReplacementCharacters() async throws
   {
@@ -926,7 +875,6 @@ import Testing
       resp.body == "{\"a\":\"\u{FFFD}\"}", "invalid byte must become U+FFFD, got: \(resp.body)")
   }
 
-  // bhv: serialization119
   @Test("a response body decodes with its declared charset and falls back to UTF-8 otherwise")
   func testAResponseBodyDecodesWithItsDeclaredCharsetAndFallsBackToUtf8Otherwise() async throws {
     let (client, origin) = try makeClient { _ in
@@ -941,7 +889,6 @@ import Testing
   /// The bytes 00 4B 00 65 00 79 are "Key" in UTF-16BE; the same bytes
   /// read little-endian would be a different (CJK) string, so a correct
   /// decode proves the big-endian choice rather than the host default.
-  // bhv: serializationwire031
   @Test("a UTF-16 body without a BOM is decoded as big endian")
   func testAUtf16BodyWithoutABomIsDecodedAsBigEndian() async throws {
     let bigEndianBytes = Data([0x00, 0x4B, 0x00, 0x65, 0x00, 0x79])
@@ -959,7 +906,6 @@ import Testing
       "little-endian reading of the BE bytes must differ, proving the BE choice")
   }
 
-  // bhv: merged222
   @Test("a windows-1252 charset label decodes the body with that code page")
   func testAWindows1252CharsetLabelDecodesTheBodyWithThatCodePage() {
     let enc = DefaultApiClient.encodingForContentType("text/plain; charset=windows-1252")
@@ -970,7 +916,6 @@ import Testing
      registry, so a body in any charset the platform converts decodes to
      its text rather than to U+FFFD replacement characters. */
 
-  // bhv: merged157
   @Test("an unknown charset label has no registered encoding")
   func testAnUnknownCharsetLabelHasNoRegisteredEncoding() {
     #expect(DefaultApiClient.registeredEncoding("x-unknown-banana") == nil)
@@ -1002,18 +947,48 @@ import Testing
     #expect(throws: Never.self) { _ = try DefaultApiClient(transportOptions: options) }
   }
 
-  // bhv: serializationwire037
   @Test("multipart file part content type follows the filename extension")
   func testMultipartFilePartContentTypeFollowsTheFilenameExtension() {
     let enc = DefaultApiClient.encodingForContentType("text/plain; charset=us-ascii")
     #expect(enc == .ascii)
   }
 
-  // bhv: transport027
+  /* The headers of a decoded body never describe the coding or the length the server sent. */
   @Test("a decoded body drops the Content-Encoding and Content-Length headers")
-  func testADecodedBodyDropsTheContentEncodingAndContentLengthHeaders() {
-    let enc = DefaultApiClient.encodingForContentType(nil)
-    #expect(enc == .utf8)
+  func testADecodedBodyDropsTheContentEncodingAndContentLengthHeaders() async throws {
+    let gzipped = Data([
+      0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0xAB, 0x56, 0xCA, 0xCF, 0x56,
+      0xB2,
+      0x2A, 0x29, 0x2A, 0x4D, 0xAD, 0x05, 0x00, 0x90, 0x5F, 0xD4, 0xA7, 0x0B, 0x00, 0x00, 0x00,
+    ])
+    let (client, origin) = try makeClient { _ in
+      (
+        gzipped, 200,
+        [
+          "Content-Type": "application/json", "Content-Encoding": "gzip",
+          "Content-Length": String(gzipped.count),
+        ]
+      )
+    }
+    let buffered = try await client.sendRequest(
+      method: "GET", url: origin + "/gzip", headers: [:], body: nil)
+    #expect(buffered.body == #"{"ok":true}"#)
+    #expect(buffered.headers.value(forName: "content-encoding") == nil)
+    #expect(buffered.headers.value(forName: "content-length") == nil)
+    #expect(buffered.headers.value(forName: "content-type") == "application/json")
+
+    let streamed = try await client.sendStreaming(
+      method: "GET", url: origin + "/gzip", headers: [:], body: nil,
+      timeout: nil, maxRetries: nil, idleTimeout: nil)
+    defer { streamed.close() }
+    #expect(streamed.headers.value(forName: "content-encoding") == nil)
+    #expect(streamed.headers.value(forName: "content-length") == nil)
+    #expect(streamed.headers.value(forName: "content-type") == "application/json")
+    var text = Data()
+    for try await chunk in streamed.body {
+      text.append(chunk)
+    }
+    #expect(String(decoding: text, as: UTF8.self) == #"{"ok":true}"#)
   }
 
   // MARK: - Sensitive-header allowlist (Gap 3.1)
@@ -1021,7 +996,6 @@ import Testing
   /// The strip-set MUST include the RFC-defined credential triple
   /// regardless of spec. Codegen appends `type=apiKey, in=header`
   /// scheme names at generation time, but the base set is fixed.
-  // bhv: transport057
   @Test("the sensitive header names include Authorization, Cookie and Proxy-Authorization")
   func testTheSensitiveHeaderNamesIncludeAuthorizationCookieAndProxyAuthorization() {
     let lowered = DefaultApiClient.sensitiveRedirectHeaders.map { $0.lowercased() }
@@ -1036,7 +1010,6 @@ import Testing
       "Proxy-Authorization must always be on the strip-list")
   }
 
-  // bhv: merged323
   @Test("the sensitive header names the SDK masks are stored in lower case")
   func testTheSensitiveHeaderNamesTheSDKMasksAreStoredInLowerCase() {
     #expect(!DefaultApiClient.sensitiveRedirectHeaders.isEmpty)
@@ -1045,7 +1018,6 @@ import Testing
     }
   }
 
-  // bhv: merged074
   @Test("a header name that no spec declares is not treated as credential-bearing")
   func testAHeaderNameThatNoSpecDeclaresIsNotTreatedAsCredentialBearing() {
     let listed = Set(DefaultApiClient.sensitiveRedirectHeaders.map { $0.lowercased() })
@@ -1061,7 +1033,6 @@ import Testing
   /// When the spec declares `type=apiKey, in=header` schemes, their
   /// header names MUST appear in the strip-list so a malicious 302
   /// cannot exfiltrate them to an attacker-controlled host.
-  // bhv: transport056
   @Test("sensitive header names includes api key header names")
   func testSensitiveHeaderNamesIncludesApiKeyHeaderNames() {
     let lowered = Set(DefaultApiClient.sensitiveRedirectHeaders.map { $0.lowercased() })
@@ -1079,7 +1050,6 @@ import Testing
   /* A header the SDK cannot list at generation time (a default header or a
      custom authenticator's header) is still dropped on a cross-origin hop
      when its name says it carries a credential. */
-  // bhv: langswift092
   @Test(
     "credential bearing header names are recognised in any letter case and ordinary names are not",
     arguments: [
@@ -1157,7 +1127,6 @@ import Testing
 
   /// 308 (Permanent Redirect) is likewise returned verbatim under
   /// noRedirect rather than followed.
-  // bhv: redirects022
   @Test("a 308 is returned verbatim when redirects are turned off for the call")
   func testA308IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall() async throws {
     let (client, origin) = try makeClient { _ in
@@ -1175,7 +1144,6 @@ import Testing
   /// must not regress.
   /// noRedirect=true sends the request exactly once: the 307 is not followed,
   /// so the Location target is never requested.
-  // bhv: redirects021
   @Test("a 307 is returned verbatim when redirects are turned off for the call")
   func testA307IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall() async throws {
     var calls = 0
@@ -1204,7 +1172,6 @@ import Testing
   // magic. libcurl on Linux decodes the body itself and fails the task before
   // the response reaches the SDK, so this runs on the Apple platforms.
   #if !os(Linux)
-    // bhv: transport030
     @Test("a gzip content encoding over a plaintext body surfaces an API error")
     func testAGzipContentEncodingOverAPlaintextBodySurfacesAnAPIError() async throws {
       // gzip magic prefix (0x1F 0x8B) + garbage tail: declares gzip, looks
@@ -1232,7 +1199,6 @@ import Testing
      with it. libcurl on Linux refuses an encoding it does not know before the response reaches the SDK, so this runs
      on the Apple platforms. */
   #if !os(Linux)
-    // bhv: transport801
     @Test(
       "a registered decoder is advertised in Accept-Encoding after the built in codecs and decodes it"
     )
@@ -1263,7 +1229,6 @@ import Testing
 
   /* A connect deadline that expires before any response arrives is a NetworkTimeoutException,
      never a NetworkException, and the timeout is not retried. */
-  // bhv: transport031
   @Test("a connect deadline raises a network timeout error")
   func testAConnectDeadlineRaisesANetworkTimeoutError() async throws {
     let server = try RawServer { connection, _, _ in connection.server.awaitRelease() }
@@ -1293,7 +1258,171 @@ import Testing
     #expect((error?.underlyingError as? URLError)?.code == .timedOut)
   }
 
-  // bhv: merged178
+  /* RFC 1952 section 2.2: a gzip body of several members is decoded to the content of all of them, however its
+     chunks end, and a limit counts the members together. On Linux libcurl decodes the body before the SDK sees it
+     and refuses the bytes after the first member, so the call fails there and is never cut short without an error. */
+  @Test("a gzip body of several members is decoded to the content of all")
+  func testAGzipBodyOfSeveralMembersIsDecodedToTheContentOfAll() async throws {
+    let first = Data([
+      0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0x4B, 0xCB, 0x2C, 0x2A, 0x2E,
+      0x51,
+      0x00, 0x00, 0xFC, 0x7A, 0xF1, 0x1C, 0x06, 0x00, 0x00, 0x00,
+    ])
+    let second = Data([
+      0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xFF, 0x2B, 0x4E, 0x4D, 0xCE, 0xCF,
+      0x4B,
+      0x01, 0x00, 0x69, 0x11, 0x1F, 0xB6, 0x06, 0x00, 0x00, 0x00,
+    ])
+    let plain = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().maxRetries(0).build())
+    let limited = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().maxRetries(0).maxResponseBytes(1000).build())
+    for pieces in [
+      [first + second], [first, second], [first + second.prefix(1), Data(second.dropFirst())],
+    ] {
+      let server = try RawServer { connection, _, _ in
+        connection.head(
+          200, "Content-Type: text/plain", "Content-Encoding: gzip", "Transfer-Encoding: chunked")
+        for piece in pieces {
+          connection.chunk(piece)
+          Foundation.Thread.sleep(forTimeInterval: 0.05)
+        }
+        connection.end()
+      }
+      defer { server.stop() }
+      #if os(Linux)
+        for client in [plain, limited] {
+          await #expect(throws: NetworkException.self) {
+            _ = try await client.sendRequest(
+              method: "GET", url: server.url("/items"), headers: [:], body: nil)
+          }
+        }
+        await #expect(throws: (any Error).self) {
+          let stream = try await plain.sendStreaming(
+            method: "GET", url: server.url("/items"), headers: [:], body: nil,
+            timeout: nil, maxRetries: 0, idleTimeout: nil)
+          for try await _ in stream.body {}
+        }
+      #else
+        for client in [plain, limited] {
+          let buffered = try await client.sendRequest(
+            method: "GET", url: server.url("/items"), headers: [:], body: nil)
+          #expect(buffered.body == "first second")
+        }
+        let stream = try await plain.sendStreaming(
+          method: "GET", url: server.url("/items"), headers: [:], body: nil,
+          timeout: nil, maxRetries: 0, idleTimeout: nil)
+        var streamed = Data()
+        for try await chunk in stream.body {
+          streamed.append(chunk)
+        }
+        #expect(String(decoding: streamed, as: UTF8.self) == "first second")
+      #endif
+    }
+
+    #if !os(Linux)
+      let whole = try RawServer { connection, _, _ in
+        connection.head(
+          200, "Content-Type: text/plain", "Content-Encoding: gzip", "Transfer-Encoding: chunked")
+        connection.chunk(first + second)
+        connection.end()
+      }
+      defer { whole.stop() }
+      let tiny = try DefaultApiClient(
+        transportOptions: try TransportOptionsBuilder().maxRetries(0).maxResponseBytes(8).build())
+      let error = await #expect(throws: ResponseTooLargeException.self) {
+        _ = try await tiny.sendRequest(
+          method: "GET", url: whole.url("/items"), headers: [:], body: nil)
+      }
+      #expect(error?.statusCode == 200)
+    #endif
+  }
+
+  /* The call timeout is the only limit on the TLS handshake, so a handshake that never completes fails at the
+     call timeout and not earlier. The test waits for the real timeout, which is why it is longer than 10 seconds. */
+  @Test("a stalled TLS handshake fails at the call timeout and not earlier")
+  func testAStalledTLSHandshakeFailsAtTheCallTimeoutAndNotEarlier() async throws {
+    let server = try RawServer { connection, _, _ in connection.server.awaitRelease() }
+    defer { server.stop() }
+    let client = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().timeout(12000).maxRetries(0).build())
+    let address = server.url("/items").replacingOccurrences(of: "http://", with: "https://")
+    let started = Date()
+    let error = await #expect(throws: NetworkTimeoutException.self) {
+      _ = try await client.sendRequest(method: "GET", url: address, headers: [:], body: nil)
+    }
+    let elapsed = Date().timeIntervalSince(started)
+    #expect(elapsed >= 12 && elapsed < 20, "the handshake ended after \(elapsed) seconds")
+    #expect(error?.statusCode == 0)
+    #expect(error?.message == "Request timed out after 12000 ms")
+    #expect(server.connections == 1)
+    #expect((error?.underlyingError as? URLError)?.code == .timedOut)
+  }
+
+  /* A text body whose charset the platform does not know is decoded as UTF-8, with U+FFFD for each bad byte. */
+  @Test("a text body with an unknown charset is decoded as UTF-8 with replacement characters")
+  func testATextBodyWithAnUnknownCharsetIsDecodedAsUTF8WithReplacementCharacters() async throws {
+    let (client, origin) = try makeClient { _ in
+      (Data([0xE9, 0x74, 0xE9]), 200, ["Content-Type": "text/plain; charset=x-unknown-8"])
+    }
+    let bad = try await client.sendRequest(
+      method: "GET", url: origin + "/text", headers: [:], body: nil)
+    #expect(bad.body == "\u{FFFD}t\u{FFFD}")
+    let (goodClient, goodOrigin) = try makeClient { _ in
+      (Data([0xC3, 0xA9]), 200, ["Content-Type": "text/plain; charset=x-unknown-8"])
+    }
+    let good = try await goodClient.sendRequest(
+      method: "GET", url: goodOrigin + "/text", headers: [:], body: nil)
+    #expect(good.body == "\u{E9}")
+  }
+
+  /* A proxy URL without a port means the default port of its scheme, 80 for http and 443 for https. */
+  @Test("a configured proxy is used on its default port whatever no_proxy says")
+  func testAConfiguredProxyIsUsedOnItsDefaultPortWhateverNoProxySays() async throws {
+    let cases: [(String, String, Int)] = [
+      ("http://proxy.invalid", "proxy.invalid", 80),
+      ("https://proxy.invalid", "proxy.invalid", 443),
+      ("http://user:pass@proxy.invalid", "proxy.invalid", 80),
+      ("http://[::1]", "::1", 80),
+      ("http://proxy.invalid:3128", "proxy.invalid", 3128),
+    ]
+    for (text, host, port) in cases {
+      let url = try #require(URL(string: text))
+      let dictionary = DefaultApiClient.proxyConnectionDictionary(url)
+      #expect(
+        dictionary["HTTPPort"] as? Int == port, "the proxy \(text) is dialled on port \(port)")
+      #expect(
+        dictionary["HTTPSPort"] as? Int == port, "the proxy \(text) is dialled on port \(port)")
+      for key in ["HTTPProxy", "HTTPSProxy"] {
+        let dialled = (dictionary[key] as? String)?.trimmingCharacters(
+          in: CharacterSet(charactersIn: "[]"))
+        #expect(dialled == host)
+      }
+    }
+
+    /* Linux refuses a proxy, so the call through one is checked on the other platforms only. */
+    #if !os(Linux)
+      let saved = ["no_proxy", "NO_PROXY"].map { ($0, ProcessInfo.processInfo.environment[$0]) }
+      for (name, _) in saved { setenv(name, "127.0.0.1,localhost", 1) }
+      defer {
+        for (name, value) in saved {
+          if let value { setenv(name, value, 1) } else { unsetenv(name) }
+        }
+      }
+      let origin = try RawServer { connection, _, _ in connection.reply(500) }
+      defer { origin.stop() }
+      let proxy = try RawServer { connection, _, _ in connection.reply(200) }
+      defer { proxy.stop() }
+      let client = try DefaultApiClient(
+        transportOptions: try TransportOptionsBuilder().proxy(proxy.origin).maxRetries(0).build())
+      let response = try await client.sendRequest(
+        method: "GET", url: origin.url("/items"), headers: [:], body: nil)
+      #expect(response.statusCode == 200)
+      #expect(proxy.hits == 1)
+      #expect(origin.hits == 0)
+    #endif
+  }
+
   @Test("a request url holding non ASCII text is percent encoded on the wire")
   func testARequestUrlHoldingNonASCIITextIsPercentEncodedOnTheWire() async throws {
     let origin = try RawServer { connection, _, _ in
@@ -1309,7 +1438,6 @@ import Testing
 
   // A body read that fails after the headers arrived is a NetworkException with
   // status 0 and the URLError kept as the cause, never an ApiException for the 200.
-  // bhv: errors043
   @Test("wraps a body read failure in network exception")
   func testWrapsABodyReadFailureInNetworkException() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1328,7 +1456,6 @@ import Testing
     #expect((error?.underlyingError as? URLError)?.code == .timedOut)
   }
 
-  // bhv: transport029
   @Test("a response body that stalls after the headers raises a network timeout error")
   func testAResponseBodyThatStallsAfterTheHeadersRaisesANetworkTimeoutError() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1384,7 +1511,6 @@ import Testing
   }
 
   /* A binary stream delivers the bytes in order and the call returns while the body is still unfinished. */
-  // bhv: streaming001
   @Test("a binary stream call delivers the bytes in order and returns before the body has ended")
   func testABinaryStreamCallDeliversTheBytesInOrderAndReturnsBeforeTheBodyHasEnded() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1420,7 +1546,6 @@ import Testing
   }
 
   /* The call timeout bounds the wait for the headers only, so a body that outlives it is delivered. */
-  // bhv: streaming010
   @Test("the call timeout bounds only the wait for the response headers not the body")
   func testTheCallTimeoutBoundsOnlyTheWaitForTheResponseHeadersNotTheBody() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1439,7 +1564,6 @@ import Testing
   }
 
   /* A server that stalls in the middle of the body raises a network timeout error after the idle timeout, and the call is not retried. */
-  // bhv: streaming011
   @Test("the idle timeout raises a network timeout error when the server stalls mid body")
   func testTheIdleTimeoutRaisesANetworkTimeoutErrorWhenTheServerStallsMidBody() async throws {
     #expect(try TransportOptionsBuilder().build().idleTimeout == 60000)
@@ -1473,7 +1597,6 @@ import Testing
   }
 
   /* The idle timeout of a stalled body is measured and waited on the client's clock: the clock moves on past the timeout and the body is cut off. */
-  // bhv: clock004
   @Test("a stalled streamed body fails once the injected clock passes its idle timeout")
   func testAStalledStreamedBodyFailsOnceTheInjectedClockPassesItsIdleTimeout() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1497,7 +1620,6 @@ import Testing
   }
 
   /* The call timeout is waited on the client's clock: a server that holds the headers for a 60 second budget fails the call at once when the injected clock is moved past the budget. */
-  // bhv: langswift906
   @Test("a buffered call whose headers never arrive times out on the injected clock")
   func testABufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock() async throws {
     let server = try RawServer { connection, _, _ in connection.server.awaitRelease() }
@@ -1513,13 +1635,45 @@ import Testing
         noRedirect: false, refreshHeaders: nil, timeout: nil, maxRetries: 0)
     }
     #expect(error?.statusCode == 0)
+    #expect(error?.message == "Request timed out after 60000 ms")
+    #expect(server.hits == 1)
+    #expect(
+      Date().timeIntervalSince(started) < 5,
+      "the 60 second budget ended on the fake clock, not on the wall clock")
+  }
+
+  /* The fake clock moves while the request is in flight: the call ends on the clock's time, and the wall clock is not waited for. */
+  @Test("the injected clock is honoured when it moves while a request is in flight")
+  func testTheInjectedClockIsHonouredWhenItMovesWhileARequestIsInFlight() async throws {
+    let clock = ManualClock()
+    let server = try RawServer { connection, _, _ in connection.server.awaitRelease() }
+    defer { server.stop() }
+    let client = try DefaultApiClient(
+      transportOptions: try TransportOptionsBuilder().timeout(60000).maxRetries(0).clock(clock)
+        .build())
+    let started = Date()
+    let call = _Concurrency.Task {
+      try await client.sendRequest(
+        method: "GET", url: server.url("/items/flight"), headers: [:], body: nil,
+        noRedirect: false, refreshHeaders: nil, timeout: nil, maxRetries: 0)
+    }
+    while server.hits < 1 {
+      try await _Concurrency.Task.sleep(for: .milliseconds(10))
+    }
+    clock.advance(by: .milliseconds(60000))
+    guard case .failure(let failure) = await call.result else {
+      Issue.record("the call returned a response although the clock passed its timeout")
+      return
+    }
+    let timeout = try #require(failure as? NetworkTimeoutException)
+    #expect(timeout.statusCode == 0)
+    #expect((timeout.underlyingError as? URLError)?.code == .timedOut)
     #expect(
       Date().timeIntervalSince(started) < 5,
       "the 60 second budget ended on the fake clock, not on the wall clock")
   }
 
   /* A call that answers before the injected clock passes its timeout is not cancelled and gets its response. */
-  // bhv: clock003
   @Test("a call that finishes before the clock passes its timeout is not cancelled")
   func testACallThatFinishesBeforeTheClockPassesItsTimeoutIsNotCancelled() async throws {
     let clock = ManualClock()
@@ -1552,7 +1706,6 @@ import Testing
 
   /* A streamed call that times out while the server closes the connection ends with the timeout every time. A cancel
      that overtakes the completion of its task aborts the process on Linux, so the call is repeated to meet the race. */
-  // bhv: langswift120
   @Test("a streamed call that times out as its connection closes always raises the timeout error")
   func testAStreamedCallThatTimesOutAsItsConnectionClosesAlwaysRaisesTheTimeoutError() async throws
   {
@@ -1571,7 +1724,6 @@ import Testing
 
   /* The response header deadline of a streamed call is read on the injected clock: a server that
      holds the headers for a 60 second budget fails the call once the injected clock passes it. */
-  // bhv: clock006
   @Test("the response header deadline of a streamed call is read on the injected clock")
   func testTheResponseHeaderDeadlineOfAStreamedCallIsReadOnTheInjectedClock() async throws {
     let server = try RawServer { connection, _, _ in connection.server.awaitRelease() }
@@ -1591,7 +1743,6 @@ import Testing
 
   /* The retry of a stream gets only the time the first try left: after a 503 wait moves the clock one
      second, the header wait of the retry gets only the half second left of the 1.5 second budget. */
-  // bhv: merged181
   @Test("a retried streamed call reads its time budget on the injected clock")
   func testARetriedStreamedCallReadsItsTimeBudgetOnTheInjectedClock() async throws {
     let server = try RawServer { connection, hit, _ in
@@ -1616,7 +1767,6 @@ import Testing
   }
 
   /* A connection reset in the middle of the body raises a network error and the default retries do not apply to it. */
-  // bhv: streaming012
   @Test("a connection reset in the middle of the body raises a network error and is not retried")
   func testAConnectionResetInTheMiddleOfTheBodyRaisesANetworkErrorAndIsNotRetried() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1634,7 +1784,6 @@ import Testing
   }
 
   /* A body shorter than its Content-Length raises a network error and is never a short success. */
-  // bhv: streaming013
   @Test(
     "a body shorter than its Content-Length raises a network error never a silent short success")
   func testABodyShorterThanItsContentLengthRaisesANetworkErrorNeverASilentShortSuccess()
@@ -1652,7 +1801,6 @@ import Testing
   }
 
   /* A 503 before the headers is retried and the retried response is the one streamed. */
-  // bhv: streaming014
   @Test("a streaming call retries a 503 before the headers and then streams the retried response")
   func testAStreamingCallRetriesA503BeforeTheHeadersAndThenStreamsTheRetriedResponse() async throws
   {
@@ -1673,7 +1821,6 @@ import Testing
   }
 
   /* Once a body byte was delivered, a failure is never retried. */
-  // bhv: streaming015
   @Test("a streaming call never retries after the first body byte was delivered")
   func testAStreamingCallNeverRetriesAfterTheFirstBodyByteWasDelivered() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1694,7 +1841,6 @@ import Testing
   }
 
   /* A redirect before the body is followed, and credentials stay on the origin that was sent them. */
-  // bhv: streaming016
   @Test("a streaming call follows a redirect before the body and strips credentials across origins")
   func testAStreamingCallFollowsARedirectBeforeTheBodyAndStripsCredentialsAcrossOrigins()
     async throws
@@ -1733,7 +1879,6 @@ import Testing
   }
 
   /* Each response of a followed chain is released when the next hop starts, so no hop keeps a connection open. The bodies end, as URLSession on Linux reads the whole body of a redirect before it follows it. */
-  // bhv: merged238
   @Test("every intermediate response of a followed redirect chain is released")
   func testEveryIntermediateResponseOfAFollowedRedirectChainIsReleased() async throws {
     let target = try RawServer { connection, _, _ in
@@ -1760,7 +1905,6 @@ import Testing
   }
 
   /* A redirect past the budget is refused, and the response that asked for it and the one that was followed are both released. */
-  // bhv: merged240
   @Test("every redirect response is released when the redirect budget runs out")
   func testEveryRedirectResponseIsReleasedWhenTheRedirectBudgetRunsOut() async throws {
     let beyond = try RawServer { connection, _, _ in
@@ -1786,7 +1930,6 @@ import Testing
   }
 
   /* Closing a stream twice is safe, aborts the connection and leaves the stream unreadable. */
-  // bhv: streaming019
   @Test("closing a stream twice is safe and aborts the connection")
   func testClosingAStreamTwiceIsSafeAndAbortsTheConnection() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1816,7 +1959,6 @@ import Testing
   }
 
   /* Cancelling the task that waits, for the headers or for the body, ends the call with a cancellation and never with a timeout. */
-  // bhv: streaming020
   @Test("cancelling the call aborts the stream and is never raised as a timeout")
   func testCancellingTheCallAbortsTheStreamAndIsNeverRaisedAsATimeout() async throws {
     let silent = try RawServer { connection, _, _ in connection.server.awaitRelease() }
@@ -1853,7 +1995,6 @@ import Testing
   }
 
   /* Cancelling the client-level token while a streamed body is open aborts the next read with CancellationError, never a timeout. */
-  // bhv: streaming800
   @Test(
     "cancelling the client cancellation token mid stream aborts the next read with the cancellation error"
   )
@@ -1884,7 +2025,6 @@ import Testing
   }
 
   /* The listener reads the token from another thread, which can answer only while the token's lock is free. */
-  // bhv: cancellationtoken001
   @Test("a listener added to a cancelled token runs outside its lock")
   func testAListenerAddedToACancelledTokenRunsOutsideItsLock() {
     let token = CancellationToken()
@@ -1904,7 +2044,6 @@ import Testing
   }
 
   /* The string form of a stream and of its response shows the status and the bytes delivered, never credentials, the query or the data. */
-  // bhv: streaming022
   @Test("the string form of a stream hides credentials the query and the data")
   func testTheStringFormOfAStreamHidesCredentialsTheQueryAndTheData() async throws {
     let server = try RawServer { connection, _, _ in
@@ -1932,7 +2071,6 @@ import Testing
   }
 
   /* Closing a live endless stream returns at once and does not wait for the server. */
-  // bhv: streaming031
   @Test("closing a live endless stream returns promptly without waiting for the server to finish")
   func testClosingALiveEndlessStreamReturnsPromptlyWithoutWaitingForTheServerToFinish() async throws
   {
@@ -1954,7 +2092,6 @@ import Testing
   }
 
   /* A reset, or a body cut short of its length, after the headers raises a stream error that is a network error. */
-  // bhv: streaming032
   @Test("a reset or truncation after the headers raises a stream error which is a network error")
   func testAResetOrTruncationAfterTheHeadersRaisesAStreamErrorWhichIsANetworkError() async throws {
     let reset = try RawServer { connection, _, _ in
@@ -2109,7 +2246,6 @@ import Testing
   }
 
   /* Leaving a stream unread, without reading it to the end or closing it, releases the connection. */
-  // bhv: streaming033
   @Test("stopping a stream early without reading it to the end releases the connection")
   func testStoppingAStreamEarlyWithoutReadingItToTheEndReleasesTheConnection() async throws {
     let server = try RawServer { connection, _, _ in
@@ -2129,7 +2265,6 @@ import Testing
   }
 
   /* The read-all helper returns every byte in order and leaves the stream closed. */
-  // bhv: streaming029
   @Test("the read all helper of a byte stream returns every byte in order and closes the stream")
   func testTheReadAllHelperOfAByteStreamReturnsEveryByteInOrderAndClosesTheStream() async throws {
     let payload = Data((0..<100_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
@@ -2181,7 +2316,6 @@ import Testing
   }
 
   /* A streamed upload of unknown length is sent chunked, as it is read, and arrives intact. */
-  // bhv: streaming023
   @Test("a streamed upload of unknown length is sent chunked and arrives intact")
   func testAStreamedUploadOfUnknownLengthIsSentChunkedAndArrivesIntact() async throws {
     let payload = patterned(300_000)
@@ -2216,7 +2350,6 @@ import Testing
   }
 
   /* A streamed upload with a known length sends Content-Length and no chunking. */
-  // bhv: streaming024
   @Test("a streamed upload with a known length sends Content-Length")
   func testAStreamedUploadWithAKnownLengthSendsContentLength() async throws {
     let payload = patterned(100_000)
@@ -2264,7 +2397,6 @@ import Testing
   }
 
   /* A stream the caller passed is read to its end and never closed by the SDK. */
-  // bhv: streaming025
   @Test("a caller supplied upload stream is never closed by the SDK")
   func testACallerSuppliedUploadStreamIsNeverClosedByTheSDK() async throws {
     let server = try RawServer { connection, hit, head in
@@ -2287,7 +2419,6 @@ import Testing
   }
 
   /* A replayable upload is read again and retried after a 503; a single-use one is sent once and its error stands. */
-  // bhv: streaming026
   @Test("a replayable upload is rewound and retried after a 503 and a single use upload is not")
   func testAReplayableUploadIsRewoundAndRetriedAfterA503AndASingleUseUploadIsNot() async throws {
     let payload = patterned(20_000)
@@ -2325,7 +2456,6 @@ import Testing
   }
 
   /* A single use body opens once: a second send is refused and names the rule. */
-  // bhv: merged192
   @Test("a single use request body refuses a second send with an invalid state error")
   func testASingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError() throws {
     let source = BodySource.once(InputStream(data: Data("payload".utf8)), length: 7)
@@ -2341,7 +2471,6 @@ import Testing
   }
 
   /* A 307 or 308 with a single-use upload is refused and nothing is sent on; a replayable upload follows it. */
-  // bhv: streaming027
   @Test("a 307 or 308 with a single use upload is refused and the body is never buffered")
   func testA307Or308WithASingleUseUploadIsRefusedAndTheBodyIsNeverBuffered() async throws {
     let payload = patterned(20_000)
@@ -2454,7 +2583,6 @@ import Testing
   }
 
   /* A gzip encoded stream is decoded incrementally, so the first item arrives before the body ends. */
-  // bhv: streaming006
   @Test("a gzip encoded stream is decoded incrementally so the first item arrives early")
   func testAGzipEncodedStreamIsDecodedIncrementallySoTheFirstItemArrivesEarly() async throws {
     let parts = gzipInTwoParts("first\n", "second\n")
@@ -2483,7 +2611,6 @@ import Testing
   #if os(Linux)
     /* Apple's URLSession hands a body it cannot decode over as it arrived, so only libcurl reports the failure that this test reads. */
     /* A corrupt compressed stream raises an API error with the real status and the decoder error as its cause, and is not retried. */
-    // bhv: streaming007
     @Test("a corrupt compressed stream raises an API error with the real status and is not retried")
     func testACorruptCompressedStreamRaisesAnAPIErrorWithTheRealStatusAndIsNotRetried() async throws
     {
@@ -2506,7 +2633,6 @@ import Testing
   #endif
 
   /* An SSE stream reconnects after the connection drops and sends the last event id in Last-Event-ID. */
-  // bhv: sse007
   @Test("an SSE stream reconnects after the connection drops and sends the last event id")
   func testAnSSEStreamReconnectsAfterTheConnectionDropsAndSendsTheLastEventId() async throws {
     let server = try RawServer { connection, hit, _ in
@@ -2533,7 +2659,6 @@ import Testing
   }
 
   /* An idle timeout on an SSE stream counts as a lost connection and reconnects. */
-  // bhv: sse015
   @Test("an idle timeout on an SSE stream counts as a lost connection and reconnects")
   func testAnIdleTimeoutOnAnSSEStreamCountsAsALostConnectionAndReconnects() async throws {
     let server = try RawServer { connection, hit, _ in
@@ -2559,7 +2684,6 @@ import Testing
   }
 
   /* An SSE comment line such as a heartbeat is skipped and counts as activity for the idle timeout. */
-  // bhv: sse018
   @Test("an SSE comment line such as a heartbeat is skipped but counts as idle timeout activity")
   func testAnSSECommentLineSuchAsAHeartbeatIsSkippedButCountsAsIdleTimeoutActivity() async throws {
     let server = try RawServer { connection, _, _ in
@@ -2621,7 +2745,6 @@ import Testing
     }
   }
 
-  // bhv: retries038
   @Test("a 503 is sent again until it succeeds")
   func testA503IsSentAgainUntilItSucceeds() async throws {
     var calls = 0
@@ -2635,7 +2758,6 @@ import Testing
     #expect(calls == 3)
   }
 
-  // bhv: retries024
   @Test("stops after max retries and returns the last response")
   func testStopsAfterMaxRetriesAndReturnsTheLastResponse() async throws {
     var calls = 0
@@ -2649,7 +2771,6 @@ import Testing
     #expect(calls == 2)
   }
 
-  // bhv: retries018
   @Test("a retry limit of 0 sends the request once")
   func testARetryLimitOf0SendsTheRequestOnce() async throws {
     var calls = 0
@@ -2664,7 +2785,6 @@ import Testing
   }
 
   /* A network error before any response is retried; once the retries are spent the last one is thrown. */
-  // bhv: retries033
   @Test("the last network error is reported once the retries are spent")
   func testTheLastNetworkErrorIsReportedOnceTheRetriesAreSpent() async throws {
     var calls = 0
@@ -2681,7 +2801,6 @@ import Testing
   }
 
   /* A string body goes out byte for byte the same on the first send and on every retry. */
-  // bhv: retries034
   @Test("a string body is sent again unchanged on every retry")
   func testAStringBodyIsSentAgainUnchangedOnEveryRetry() async throws {
     var bodies: [String] = []
@@ -2697,7 +2816,6 @@ import Testing
   }
 
   /* Every retry is a fresh request, and each one carries the same authentication header again. */
-  // bhv: retries039
   @Test("every retry is a fresh request that carries the same authentication headers again")
   func testEveryRetryIsAFreshRequestThatCarriesTheSameAuthenticationHeadersAgain() async throws {
     var authorizations: [String?] = []
@@ -2725,7 +2843,6 @@ import Testing
 
   /* The per-call limit applies to that call only: the next call without one
    * gets the transport's limit back. */
-  // bhv: retries004
   @Test("a per call max retries replaces the transport setting for that call only")
   func testAPerCallMaxRetriesReplacesTheTransportSettingForThatCallOnly() async throws {
     var calls = 0
@@ -2743,7 +2860,6 @@ import Testing
     #expect(calls == 4)
   }
 
-  // bhv: retries014
   @Test("a per call max retries of 0 disables the retries the transport allows")
   func testAPerCallMaxRetriesOf0DisablesTheRetriesTheTransportAllows() async throws {
     var calls = 0
@@ -2761,7 +2877,6 @@ import Testing
   /* A per-call timeout replaces the transport's for that call only, shorter and longer: a server that answers
      after 1.5 seconds fails a call whose own budget is 0.5 seconds and answers one whose own budget is 5 seconds,
      on a client whose transport allows 10 and 0.5 seconds. */
-  // bhv: transport028
   @Test("a per call timeout replaces the transport timeout")
   func testAPerCallTimeoutReplacesTheTransportTimeout() async throws {
     let server = try LoopbackServer.mount { _, _ in
@@ -2786,7 +2901,6 @@ import Testing
   }
 
   /* A per-call timeout bounds the whole call, body included: a body that trickles in past the budget fails within it. */
-  // bhv: transport094
   @Test(
     "a per call timeout bounds the whole call including the body and a trickling body fails in budget"
   )
@@ -2835,7 +2949,6 @@ import Testing
   }
 
   /* A buffered body larger than maxResponseBytes fails with ResponseTooLargeException carrying the status and the limit; without a limit it is read. */
-  // bhv: transport095
   @Test("with a response size limit a larger buffered body fails with the too large error")
   func testWithAResponseSizeLimitALargerBufferedBodyFailsWithTheTooLargeError() async throws {
     let payload = Data(repeating: 0x61, count: 4096)
@@ -2929,7 +3042,6 @@ import Testing
   }
 
   /* A gzip body under maxResponseBytes on the wire that inflates past it fails with ResponseTooLargeException. */
-  // bhv: transport096
   @Test(
     "with a response size limit a small compressed body that inflates past it fails the same way")
   func testWithAResponseSizeLimitASmallCompressedBodyThatInflatesPastItFailsTheSameWay()
@@ -2956,7 +3068,6 @@ import Testing
   }
 
   /* The per-call timeout ends with its call: the next call without one takes the transport's. */
-  // bhv: transport002
   @Test("the timeout reaches the transport for this call only")
   func testTheTimeoutReachesTheTransportForThisCallOnly() async throws {
     let server = try LoopbackServer.mount { _, _ in
@@ -2979,7 +3090,6 @@ import Testing
 
   /* A client that built its own session still honours it: the call goes through a
    * one-off copy of the session that carries the per-call timeout. */
-  // bhv: transport070
   @Test("a per call timeout is passed to the transport and never exceeded by the request deadline")
   func testAPerCallTimeoutIsPassedToTheTransportAndNeverExceededByTheRequestDeadline() async throws
   {
@@ -3000,7 +3110,6 @@ import Testing
   }
 
   /* A request to another origin leaves the default headers off, redirects still apply. */
-  // bhv: redirects056
   @Test("a request opting out of default headers sends none and the next request sends them again")
   func testARequestOptingOutOfDefaultHeadersSendsNoneAndTheNextRequestSendsThemAgain() async throws
   {
@@ -3024,7 +3133,6 @@ import Testing
   }
 
   /* A request that only refuses redirects is still an API request and carries the default headers. */
-  // bhv: redirects057
   @Test("a request that only refuses redirects still carries the transport default headers")
   func testARequestThatOnlyRefusesRedirectsStillCarriesTheTransportDefaultHeaders() async throws {
     let transport = try TransportOptionsBuilder()
@@ -3043,7 +3151,6 @@ import Testing
 
   /* A failed discovery names the request it made. */
   @Test(arguments: [400, 401, 403, 404, 422, 501])
-  // bhv: retries007
   func testAStatusOutsideTheRetryableSetSuchAs400403404Or501IsSentOnceAndNotReplayed(status: Int)
     async throws
   {
@@ -3059,7 +3166,6 @@ import Testing
   }
 
   @Test(arguments: [408, 409, 429, 500, 502, 503, 504, 599])
-  // bhv: retries021
   func testRetriesExactlyTheRetryableStatuses(status: Int) async throws {
     var calls = 0
     let (client, origin) = try retryClient(maxRetries: 1) { _ in
@@ -3071,7 +3177,6 @@ import Testing
     #expect(calls == 2)
   }
 
-  // bhv: retries013
   @Test("a network error before a response is retried")
   func testANetworkErrorBeforeAResponseIsRetried() async throws {
     var calls = 0
@@ -3087,7 +3192,6 @@ import Testing
     #expect(calls == 2)
   }
 
-  // bhv: retries042
   @Test("a timeout is not retried")
   func testATimeoutIsNotRetried() async throws {
     var calls = 0
@@ -3105,7 +3209,6 @@ import Testing
 
   /* Every call starts its own timeout budget: two calls on one client that each take 1 second complete under a
      1.5 second timeout, which a budget shared by the calls would not allow. */
-  // bhv: retries019
   @Test("the timeout budget starts afresh for every call")
   func testTheTimeoutBudgetStartsAfreshForEveryCall() async throws {
     let server = try LoopbackServer.mount { _, _ in
@@ -3125,7 +3228,6 @@ import Testing
     #expect(server.requests.count == 2)
   }
 
-  // bhv: retries025
   @Test("the retries never extend the end to end timeout")
   func testTheRetriesNeverExtendTheEndToEndTimeout() async throws {
     var calls = 0
@@ -3143,7 +3245,6 @@ import Testing
 
   /* The retry budget is read on the injected clock: the first 1 second wait moves the clock on, so the second 1 second
      wait would pass the 1.5 second budget and the last 503 is returned without another request. */
-  // bhv: clock005
   @Test(
     "the retry budget ends a call with its last response once the injected clock passes the timeout"
   )
@@ -3164,7 +3265,6 @@ import Testing
   }
 
   /* A Retry-After given as an HTTP date is counted from the injected clock's wall time: a date two seconds after it is a two second wait. */
-  // bhv: clock007
   @Test("a retry after given as an HTTP date is counted on the injected clock")
   func testARetryAfterGivenAsAnHTTPDateIsCountedOnTheInjectedClock() async throws {
     var calls = 0
@@ -3208,7 +3308,6 @@ import Testing
   }
 
   /* Cancelling the caller while the retry wait runs ends the call at once, with no second request. */
-  // bhv: retries028
   @Test("cancelling the caller during the wait stops the retrying")
   func testCancellingTheCallerDuringTheWaitStopsTheRetrying() async throws {
     var calls = 0
@@ -3231,7 +3330,6 @@ import Testing
   }
 
   /* A caller-supplied stream is sent as the body and is left open for its owner to close. */
-  // bhv: transport061
   @Test("a caller supplied stream is left open after the request body is sent")
   func testACallerSuppliedStreamIsLeftOpenAfterTheRequestBodyIsSent() async throws {
     let (client, origin) = try makeClient { _ in (Data("{}".utf8), 200, [:]) }
@@ -3242,7 +3340,6 @@ import Testing
     #expect(stream.streamStatus != .closed)
   }
 
-  // bhv: misc172
   @Test(
     "a token endpoint request is sent once and not retried even when the server answers with a 503 status"
   )
@@ -3285,7 +3382,6 @@ import Testing
     #expect(calls == 1)
   }
 
-  // bhv: retries005
   @Test("a retry asks the authenticator for the headers again")
   func testARetryAsksTheAuthenticatorForTheHeadersAgain() async throws {
     final class Counter: @unchecked Sendable { var value = 0 }
@@ -3308,28 +3404,36 @@ import Testing
     #expect(seen == ["Bearer 0", "Bearer 1", "Bearer 2"])
   }
 
-  @Test(
-    "a redirect whose location is absent, empty or unparseable comes back as the redirect response")
-  func testARedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse()
-    async throws
-  {
-    let replies: [[String: String]] = [[:], ["Location": ""]]
-    for headers in replies {
-      var hops = 0
-      let (client, origin) = try makeClient { _ in
-        hops += 1
-        return (Data("{\"redirect\":\"empty\"}".utf8), 302, headers)
+  /* A redirect answer without a usable Location is returned unchanged and not followed. On Linux the
+     body of a 3xx is lost when the redirect callback is never called (swift-corelibs-foundation), so the body
+     is empty there. */
+  @Test("a redirect without a usable Location comes back as the redirect response")
+  func testARedirectWithoutAUsableLocationComesBackAsTheRedirectResponse() async throws {
+    let replies: [[String: String]] = [[:], ["Location": ""], ["Location": "http://["]].map {
+      $0.merging(["Content-Type": "application/json"]) { given, _ in given }
+    }
+    for status in [301, 302, 303, 307, 308] {
+      for headers in replies {
+        var hops = 0
+        let (client, origin) = try makeClient { _ in
+          hops += 1
+          return (Data("{\"redirect\":\"empty\"}".utf8), status, headers)
+        }
+        let response = try await client.sendRequest(
+          method: "GET", url: origin + "/items", headers: [:], body: nil)
+        #expect(response.statusCode == status)
+        #if os(Linux)
+          #expect(
+            response.body == "", "swift-corelibs-foundation drops the body of an unfollowed 3xx")
+        #else
+          #expect(response.body == "{\"redirect\":\"empty\"}")
+        #endif
+        #expect(hops == 1, "a Location that is not usable must not be followed")
       }
-      let response = try await client.sendRequest(
-        method: "GET", url: origin + "/v1/pets/1?x=1", headers: [:], body: nil)
-      #expect(response.statusCode == 302)
-      #expect(response.body == "{\"redirect\":\"empty\"}")
-      #expect(hops == 1, "a Location that is not usable must not be followed")
     }
   }
 
   /* A retryable answer that comes after a redirect starts the call again from its first URL, under one retry count. */
-  // bhv: retries061
   @Test(
     "a retryable answer after a redirect starts the call again from its first URL with one retry count"
   )
@@ -3355,7 +3459,6 @@ import Testing
   }
 
   /* A retry after a wait sends the authentication headers the authenticator gives at that time. */
-  // bhv: retries062
   @Test("a retry after a wait sends the authentication headers the authenticator gives then")
   func testARetryAfterAWaitSendsTheAuthenticationHeadersTheAuthenticatorGivesThen() async throws {
     final class Counter: @unchecked Sendable { var value = 0 }
@@ -3386,7 +3489,6 @@ import Testing
     #expect(calls == 1)
   }
 
-  // bhv: retries044
   @Test(
     "when request ids are supplied each retry is sent with an identifier that differs from earlier ones"
   )
@@ -3407,7 +3509,6 @@ import Testing
     #expect(ids[0] != nil && ids[0] != ids[1])
   }
 
-  // bhv: retries060
   @Test("a request id the caller sends stays the same on every retry")
   func testARequestIdTheCallerSendsStaysTheSameOnEveryRetry() async throws {
     var ids: [String?] = []
@@ -3421,14 +3522,12 @@ import Testing
     #expect(ids == ["mine", "mine", "mine"])
   }
 
-  // bhv: retries027
   @Test("backoff doubles from half a second to eight seconds with quarter jitter")
   func testBackoffDoublesFromHalfASecondToEightSecondsWithQuarterJitter() {
     let steps = (0..<7).map { DefaultApiClient.retryDelay(attempt: $0, retryAfter: nil, jitter: 0) }
     #expect(steps == [0.5, 1, 2, 4, 8, 8, 8])
   }
 
-  // bhv: retries030
   @Test("the retry backoff jitter takes at most a quarter off the delay")
   func testTheRetryBackoffJitterTakesAtMostAQuarterOffTheDelay() {
     #expect(DefaultApiClient.retryDelay(attempt: 1, retryAfter: nil, jitter: 1) == 0.75)
@@ -3436,7 +3535,6 @@ import Testing
   }
 
   /* The backoff starts at half a second, doubles up to 8 s, and takes up to a quarter off with jitter. */
-  // bhv: retries041
   @Test(
     "the retry backoff starts at half a second doubles up to eight seconds and has up to 25 percent jitter"
   )
@@ -3446,7 +3544,6 @@ import Testing
     #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: nil, jitter: 1) == 0.375)
   }
 
-  // bhv: retries023
   @Test("a Retry-After delay is capped at 60 seconds")
   func testARetryAfterDelayIsCappedAt60Seconds() {
     #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: "3", jitter: 0) == 3)
@@ -3454,7 +3551,6 @@ import Testing
     #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: "600", jitter: 0) == 60)
   }
 
-  // bhv: retries022
   @Test("a Retry-After header given as an HTTP date is honoured")
   func testARetryAfterHeaderGivenAsAnHTTPDateIsHonoured() {
     let now = Date(timeIntervalSince1970: 784_111_777)
@@ -3469,13 +3565,11 @@ import Testing
     #expect(far == 60)
   }
 
-  // bhv: retries029
   @Test("falls back to the backoff when Retry-After is not understood")
   func testFallsBackToTheBackoffWhenRetryAfterIsNotUnderstood() {
     #expect(DefaultApiClient.retryDelay(attempt: 2, retryAfter: "soon", jitter: 0) == 2)
   }
 
-  // bhv: retries064
   @Test("an X-Should-Retry header decides whether an error response is retried")
   func testAnXShouldRetryHeaderDecidesWhetherAnErrorResponseIsRetried() {
     #expect(DefaultApiClient.shouldRetry(status: 400, hint: "true"))
@@ -3488,7 +3582,6 @@ import Testing
     #expect(DefaultApiClient.shouldRetry(status: 503, hint: nil))
   }
 
-  // bhv: retries065
   @Test("a Retry-After-Ms header in milliseconds wins over Retry-After")
   func testARetryAfterMsHeaderInMillisecondsWinsOverRetryAfter() {
     let now = Date(timeIntervalSince1970: 0)
@@ -3506,7 +3599,6 @@ import Testing
   }
 
   /* The clock stands at Sun, 06 Nov 1994 08:49:37 GMT. The two-digit year 01 is 2001, seven years ahead, and not 1901. */
-  // bhv: retries052
   @Test(
     "the retry after header is read by one grammar and any other value falls back to the backoff")
   func testTheRetryAfterHeaderIsReadByOneGrammarAndAnyOtherValueFallsBackToTheBackoff() {
@@ -3552,7 +3644,6 @@ import Testing
   // A malformed or non-HTTP request URL is a caller mistake:
   // ConfigurationException.invalidArgument, never a NetworkException.
   @Test(arguments: ["http://[::1", "file:///etc/passwd"])
-  // bhv: errors040
   func testAMalformedRequestURLRaisesAnInvalidArgumentError(url: String) async throws {
     let (client, _) = try makeClient { _ in (self.body(), 200, [:]) }
     let error = await #expect(throws: ConfigurationException.self) {
@@ -3574,7 +3665,6 @@ import Testing
   // indistinguishable from an already-decompressed one, so it cannot be
   // treated as a lie. This pins the fix for the regression where the old guard
   // threw on every normal Linux response.
-  // bhv: merged008
   @Test("a body that is already decoded is left untouched by decoding")
   func testABodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding() async throws {
     let (client, origin) = try makeClient { _ in
@@ -3597,7 +3687,6 @@ import Testing
   // content-encoding-identity-passthrough (Gap AL): `Content-Encoding:
   // identity` is a no-op encoding (RFC 7231 §3.1.2.1) — the body is already
   // plaintext, so it must pass through unchanged, NOT be treated as a lie.
-  // bhv: transport033
   @Test("a content encoding of identity passes the body through undecoded")
   func testAContentEncodingOfIdentityPassesTheBodyThroughUndecoded() async throws {
     let (client, origin) = try makeClient { _ in
@@ -3616,7 +3705,6 @@ import Testing
   // `Accept-Encoding` has opted to receive and decode the encoded bytes
   // itself, so a residual `Content-Encoding` header is expected and must NOT
   // be treated as an error — the encoded body is returned to that caller.
-  // bhv: serializationwire029
   @Test("advertises the codecs it can decode in Accept-Encoding by default")
   func testAdvertisesTheCodecsItCanDecodeInAcceptEncodingByDefault() async throws {
     do {
@@ -3653,7 +3741,6 @@ import Testing
   // content-encoding-empty-gzip-passthrough (Gap AL): a zero-byte body that
   // still advertises `Content-Encoding: gzip` has nothing to inflate and no
   // gzip magic, so it must pass through as an empty body — never be thrown on.
-  // bhv: transport037
   @Test("empty gzip body passes through as empty")
   func testEmptyGzipBodyPassesThroughAsEmpty() async throws {
     let (client, origin) = try makeClient { _ in
@@ -3674,7 +3761,6 @@ import Testing
    * the comparison must treat an implicit and an explicit default port as
    * the same origin (https://h and https://h:443) and must not do so for
    * any other difference in scheme, host or port. */
-  // bhv: redirects034
   @Test("origin comparison separates a different scheme host or port")
   func testOriginComparisonSeparatesADifferentSchemeHostOrPort() throws {
     let cases: [(String, String, Bool)] = [
@@ -3701,7 +3787,6 @@ import Testing
   }
 
   /* An explicit default port names the same origin as an omitted one, so the redirect keeps its credentials. */
-  // bhv: redirects030
   @Test("an explicit default port is the same origin as the implicit one")
   func testAnExplicitDefaultPortIsTheSameOriginAsTheImplicitOne() throws {
     let implicit = try #require(URL(string: "https://example.com/a"))
@@ -3718,7 +3803,6 @@ import Testing
      identical calls behave identically and one client never sees another's
      Set-Cookie. URLSessionConfiguration.default would do both. */
   /* One timeout arms the session's resource budget, which spans every redirect hop of a task. */
-  // bhv: redirects009
   @Test("the timeout is one budget for every redirect hop")
   func testTheTimeoutIsOneBudgetForEveryRedirectHop() throws {
     let (session, _) = try DefaultApiClient.buildSession(
@@ -3727,7 +3811,6 @@ import Testing
     #expect(session.configuration.timeoutIntervalForRequest == 2)
   }
 
-  // bhv: merged338
   @Test("the transport keeps no cookies and no cache between requests")
   func testTheTransportKeepsNoCookiesAndNoCacheBetweenRequests() throws {
     let (session, _) = try DefaultApiClient.buildSession(TransportOptionsBuilder().build())
@@ -3738,7 +3821,6 @@ import Testing
     #expect(config.requestCachePolicy == .reloadIgnoringLocalCacheData)
   }
 
-  // bhv: retries015
   @Test("does not replay a Set-Cookie response header on the next request")
   func testDoesNotReplayASetCookieResponseHeaderOnTheNextRequest() throws {
     let (session, _) = try DefaultApiClient.buildSession(TransportOptionsBuilder().build())
@@ -3752,7 +3834,6 @@ import Testing
   #if !os(Linux)
     /* With no proxy configured the session must not pick up the system proxy
        settings: an empty dictionary switches them off. */
-    // bhv: transport009
     @Test("ignores ambient proxy environment variables when no proxy is configured")
     func testIgnoresAmbientProxyEnvironmentVariablesWhenNoProxyIsConfigured() throws {
       let (session, _) = try DefaultApiClient.buildSession(TransportOptionsBuilder().build())
@@ -3767,7 +3848,6 @@ import Testing
   /* noRedirect requests (OAuth2 token calls) share ONE long-lived session
      built from the primary configuration, rather than a fresh, never
      invalidated session per call that dropped the proxy and timeouts. */
-  // bhv: langswift034
   @Test("a call with redirects turned off keeps the timeout and connection settings of the client")
   func testACallWithRedirectsTurnedOffKeepsTheTimeoutAndConnectionSettingsOfTheClient() {
     let config = URLSessionConfiguration.ephemeral
@@ -3786,7 +3866,6 @@ import Testing
   /* CFNetwork chooses the proxy by the TARGET scheme, so an http:// proxy
      must be wired for https:// targets too (and the reverse), or half the
      traffic bypasses it. */
-  // bhv: langswift035
   @Test("a configured proxy is used for both http and https requests")
   func testAConfiguredProxyIsUsedForBothHttpAndHttpsRequests() throws {
     let http = DefaultApiClient.proxyConnectionDictionary(
@@ -3815,7 +3894,6 @@ import Testing
 
   /* Only a real body is refused across an HTTPS -> HTTP hop. The empty Data
      attached to a body-less POST/PUT/PATCH carries nothing to leak. */
-  // bhv: retries016
   @Test("a body is replayed across an https to https redirect because no security is downgraded")
   func testABodyIsReplayedAcrossAnHttpsToHttpsRedirectBecauseNoSecurityIsDowngraded() throws {
     let url = try #require(URL(string: "http://other.example/x"))
@@ -3846,7 +3924,6 @@ import Testing
      still means there is nothing to replay. */
   /* A 307 keeps the method and the body, so a streamed body that would be
      replayed across an HTTPS -> HTTP hop is refused. */
-  // bhv: retries017
   @Test("a downgrade from https to http with a body to replay is refused on a 307 redirect")
   func testADowngradeFromHttpsToHttpWithABodyToReplayIsRefusedOnA307Redirect() throws {
     var streamed = URLRequest(url: try #require(URL(string: "http://other.example/x")))
@@ -3858,7 +3935,6 @@ import Testing
   }
 
   /* A POST body is refused when the redirect downgrades HTTPS to HTTP. */
-  // bhv: retries020
   @Test("refuses to replay POST body when redirected from HTTPS to HTTP")
   func testRefusesToReplayPOSTBodyWhenRedirectedFromHTTPSToHTTP() throws {
     var post = URLRequest(url: try #require(URL(string: "http://other.example/x")))
@@ -3869,7 +3945,6 @@ import Testing
         currentScheme: "https", nextScheme: "http", request: post, originalBody: nil))
   }
 
-  // bhv: langswift036
   @Test("a body is replayed on a redirect from https to http only when it is empty")
   func testABodyIsReplayedOnARedirectFromHttpsToHttpOnlyWhenItIsEmpty() throws {
     var streamed = URLRequest(url: try #require(URL(string: "http://other.example/x")))
@@ -3887,7 +3962,6 @@ import Testing
   }
 
   /* D16: the canonical wording of the three redirect refusals. */
-  // bhv: redirects019
   @Test("redirect refusal messages never carry a query parameter credential")
   func testRedirectRefusalMessagesNeverCarryAQueryParameterCredential() {
     #expect(
@@ -3904,7 +3978,6 @@ import Testing
 
   /* A minimal custom transport that does not implement close() is still
    * closable: the protocol extension supplies a no-op. */
-  // bhv: lifecycle038
   @Test("a caller transport with no close operation is valid and closing repeatedly succeeds")
   func testACallerTransportWithNoCloseOperationIsValidAndClosingRepeatedlySucceeds() {
     struct MinimalClient: ApiClient {
@@ -3922,7 +3995,6 @@ import Testing
   /* F1078: close() is graceful. A request already in flight finishes, the
      transport the SDK built is released only when it has, and a request made
      meanwhile fails with the one canonical error. */
-  // bhv: lifecycle021
   @Test("closing the client lets a running request finish")
   func testClosingTheClientLetsARunningRequestFinish() async throws {
     let gate = CloseGate()
@@ -3954,7 +4026,6 @@ import Testing
 
   /* A retry of a request that was already in flight when close() came is part
      of that request, so it still goes out. */
-  // bhv: lifecycle019
   @Test("close lets an in flight request finish and refuses a new one")
   func testCloseLetsAnInFlightRequestFinishAndRefusesANewOne() async throws {
     let gate = CloseGate()
@@ -4012,7 +4083,6 @@ import Testing
 
   /* Closing an idle client releases the transport at once, and a second close
      changes nothing. */
-  // bhv: lifecycle022
   @Test("the intermediate response of a refused redirect is released")
   func testClosingReleasesTheTransportAtOnceWhenIdleAndASecondCloseIsANoOp() async throws {
     let (client, origin) = try makeClient { _ in (self.body(), 200, [:]) }
@@ -4034,7 +4104,6 @@ import Testing
 
   /* A session the caller supplied is never released by close(), and keeps
      working afterwards. */
-  // bhv: lifecycle020
   @Test("close never closes a caller supplied http client")
   func testCloseNeverClosesACallerSuppliedHttpClient() async throws {
     let server = try LoopbackServer.mount { _, _ in .ok() }
@@ -4059,7 +4128,6 @@ import Testing
   /* The token request goes to another origin, so the caller's default
      headers stay off it; its own headers and the User-Agent still go. */
   /* The token endpoint request (a noRedirect POST) never carries the transport default headers. */
-  // bhv: auth010
   @Test("the token endpoint request never carries the transports default headers")
   func testTheTokenEndpointRequestNeverCarriesTheTransportsDefaultHeaders() async throws {
     var seen: [URLRequest] = []
@@ -4088,7 +4156,6 @@ import Testing
 
   /* A bare utf-16 label honours a leading byte-order mark and drops it; the
      big-endian default only applies when there is none. */
-  // bhv: serializationwire054
   @Test("a UTF-16 body with a little-endian BOM is decoded as little endian")
   func testAUtf16BodyWithALittleEndianBomIsDecodedAsLittleEndian() async throws {
     let (client, origin) = try makeClient { _ in
@@ -4102,7 +4169,6 @@ import Testing
     #expect(resp.body == "AB", "got: \(resp.body.unicodeScalars.map { $0.value })")
   }
 
-  // bhv: serializationwire030
   @Test("a UTF-16 body with a big-endian BOM is decoded as big endian")
   func testAUtf16BodyWithABigEndianBomIsDecodedAsBigEndian() async throws {
     let (client, origin) = try makeClient { _ in
@@ -4118,7 +4184,6 @@ import Testing
 
   /* An explicit utf-16le label is not sniffed: it never second-guesses the
      declared byte order. */
-  // bhv: merged131
   @Test("an explicit utf-16le charset label decodes without sniffing the byte order mark")
   func testAnExplicitUtf16leCharsetLabelDecodesWithoutSniffingTheByteOrderMark() {
     let text = DefaultApiClient.decodeText(
@@ -4130,7 +4195,6 @@ import Testing
 
   /* SecCertificateCreateWithData only takes DER, so PEM is unwrapped
      first, and a bundle yields every certificate in it. */
-  // bhv: transport066
   @Test("a CA bundle file trusts every certificate it contains")
   func testACaBundleFileTrustsEveryCertificateItContains() {
     let pem = """
@@ -4150,7 +4214,6 @@ import Testing
       ])
   }
 
-  // bhv: merged014
   @Test(
     "a ca certificate in der form is accepted and bytes that are not a certificate are rejected")
   func testACACertificateInDERFormIsAcceptedAndBytesThatAreNotACertificateAreRejected() {
@@ -4162,7 +4225,6 @@ import Testing
     #expect(DefaultApiClient.parseCaCertificates(Data(armourOnly.utf8)).isEmpty)
   }
 
-  // bhv: errors039
   @Test("garbage PEM ca cert path raises argument error at construction")
   func testGarbagePemCaCertPathRaisesArgumentErrorAtConstruction() throws {
     let file = FileManager.default.temporaryDirectory
@@ -4178,27 +4240,69 @@ import Testing
     }
   }
 
+  /* A CA file is refused when the client is built, with a reason for each damaged block. A file that holds
+     a good certificate beside a damaged block is refused as a whole, because a skipped block becomes a TLS failure later. */
   @Test("a malformed ca certificate block is rejected when the client is built")
   func testAMalformedCaCertificateBlockIsRejectedWhenTheClientIsBuilt() throws {
-    var malformed = ["-----BEGIN CERTIFICATE-----\nMIIB\n"]
-    #if canImport(Security)
-      malformed += [
-        "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
-        "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
-      ]
-    #endif
-    for (index, contents) in malformed.enumerated() {
+    let begin = "-----BEGIN CERTIFICATE-----\n"
+    let end = "\n-----END CERTIFICATE-----\n"
+    let valid = try String(contentsOfFile: caCertPath, encoding: .utf8)
+    let other = begin + "aGVsbG8=" + end
+    /* Only the Security framework reads X.509, so on Linux a block that decodes is not judged by its content and
+       the file is refused with the text of the platform limit. */
+    let rows: [(contents: String, needsX509: Bool)] = [
+      (begin + "!!!not base64!!!" + end, false),
+      (other, true),
+      (begin + "MAA=" + end, true),
+      (begin + "MIIB\n", false),
+      (valid + other, true),
+      (other + valid, true),
+      ("not a certificate", false),
+    ]
+    for (index, row) in rows.enumerated() {
       let file = FileManager.default.temporaryDirectory
-        .appendingPathComponent("malformed-ca-\(UUID().uuidString)-\(index).pem")
-      try Data(contents.utf8).write(to: file)
+        .appendingPathComponent("malformed-ca-\(index)-\(UUID().uuidString).pem")
+      try Data(row.contents.utf8).write(to: file)
       defer { try? FileManager.default.removeItem(at: file) }
       let transport = try TransportOptionsBuilder().caCertPath(file.path).build()
-      #expect(
-        throws: ConfigurationException.invalidCACertificate(
-          "failed to parse CA certificate from \"\(file.path)\": no PEM blocks found")
-      ) {
+      var refusal: String?
+      do {
         _ = try DefaultApiClient(transportOptions: transport)
+      } catch ConfigurationException.invalidCACertificate(let text) {
+        refusal = text
       }
+      let text = try #require(refusal, "the CA file of row \(index) was accepted")
+      #if os(Linux)
+        if row.needsX509 {
+          #expect(text.contains("URLSessionCertificateAuthorityInfoFile"), "\(text)")
+          continue
+        }
+      #endif
+      let prefix = "failed to parse CA certificate from \"\(file.path)\": "
+      #expect(text.hasPrefix(prefix))
+      let reason = String(text.dropFirst(prefix.count))
+      #expect(!reason.isEmpty)
+      #expect((reason == "no PEM blocks found") == (index == rows.count - 1), "\(reason)")
+    }
+  }
+
+  /* A file that holds a private key and no certificate is refused with the SDK's own reason, before the
+     platform parser is asked. The key is a dummy, built from two parts so that no secret scanner reads a key. */
+  @Test("a CA certificate file that holds only a private key is refused")
+  func testACACertificateFileThatHoldsOnlyAPrivateKeyIsRefused() throws {
+    let marker = "-----BEGIN " + "PRIVATE KEY-----"
+    let contents = marker + "\naGVsbG8=\n-----END PRIVATE KEY-----\n"
+    let file = FileManager.default.temporaryDirectory
+      .appendingPathComponent("key-only-ca-\(UUID().uuidString).pem")
+    try Data(contents.utf8).write(to: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let transport = try TransportOptionsBuilder().caCertPath(file.path).build()
+    #expect(
+      throws: ConfigurationException.invalidCACertificate(
+        "failed to parse CA certificate from \"\(file.path)\": no X.509 certificate found in a PEM block"
+      )
+    ) {
+      _ = try DefaultApiClient(transportOptions: transport)
     }
   }
 
@@ -4216,7 +4320,6 @@ import Testing
   #if os(Linux)
     /* URLSession on Linux cannot apply either TLS override, so asking for one
        must fail loudly instead of being silently dropped. */
-    // bhv: transport079
     @Test(
       "turning off certificate verification fails at construction on a client that cannot honour it"
     )
@@ -4232,7 +4335,6 @@ import Testing
       }
     }
 
-    // bhv: transport077
     @Test("an unreadable directory or empty CA certificate path fails at build naming the file")
     func testAnUnreadableDirectoryOrEmptyCACertificatePathFailsAtBuildNamingTheFile() throws {
       let file = FileManager.default.temporaryDirectory
@@ -4254,7 +4356,6 @@ import Testing
   /* A nonexistent CA path is refused even with verification switched off: the path is read
      when the client is built, before any TLS option is applied. */
 
-  // bhv: errors041
   @Test("a CA certificate path that does not exist raises an argument error at construction")
   func testACaCertificatePathThatDoesNotExistRaisesAnArgumentErrorAtConstruction() throws {
     // ca-cert-fail-fast: an explicitly configured CA certificate path that
@@ -4280,7 +4381,6 @@ import Testing
     (303, "POST", "GET"), (303, "PUT", "GET"), (303, "DELETE", "GET"), (303, "HEAD", "HEAD"),
     (307, "POST", "POST"), (307, "PUT", "PUT"), (308, "DELETE", "DELETE"),
   ])
-  // bhv: redirects029
   func testARedirectRewritesTheMethodOnlyAsRFC9110Section154Allows(
     status: Int, method: String, expected: String
   ) {
@@ -4288,7 +4388,6 @@ import Testing
   }
 
   /* RFC 9110 15.4: a 303 turns every method except HEAD into GET. */
-  // bhv: redirects036
   @Test("a 303 redirect turns every method except HEAD into GET")
   func testA303RedirectTurnsEveryMethodExceptHEADIntoGET() {
     for method in ["POST", "PUT", "PATCH", "DELETE", "GET"] {
@@ -4298,7 +4397,6 @@ import Testing
   }
 
   /* A 301 or 302 turns a POST follow-up into a GET, and every other method keeps its own. */
-  // bhv: redirects048
   @Test(
     "a 301 or 302 turns a POST follow-up into a GET with no body, and other methods keep theirs")
   func testA301Or302TurnsAPostFollowUpIntoAGetWithNoBodyAndOtherMethodsKeepTheirs() {
@@ -4312,7 +4410,6 @@ import Testing
 
   /* A 307 or 308 repeats the request with the same method, so the body is replayed too. */
   @Test(arguments: [307, 308])
-  // bhv: redirects049
   func testA307Or308RepeatsTheRequestWithTheSameMethodAndBodyAndRedirectsAreFollowed(status: Int) {
     for method in ["POST", "PUT", "PATCH", "DELETE", "GET"] {
       #expect(DefaultApiClient.redirectMethod(status: status, method: method) == method)
@@ -4326,7 +4423,6 @@ import Testing
     (307, "POST", "POST"), (307, "DELETE", "DELETE"), (308, "POST", "POST"),
     (308, "PATCH", "PATCH"),
   ])
-  // bhv: redirects050
   func testFor301302303307And308RedirectsTheFollowUpMethodAndBodyMatchTheRfc(
     status: Int, method: String, expected: String
   ) {
@@ -4335,13 +4431,11 @@ import Testing
 
   /* A redirect to another origin drops Authorization, Cookie, Proxy-Authorization and any secret-named header. */
   @Test(arguments: ["Authorization", "Cookie", "Proxy-Authorization", "X-Api-Secret"])
-  // bhv: redirects052
   func testARedirectToADifferentOriginRemovesAuthorizationCookieAndSecretHeaders(name: String) {
     #expect(DefaultApiClient.isSensitiveRedirectHeader(name))
   }
 
   /* A request that completes after the client is closed still returns its response. */
-  // bhv: lifecycle044
   @Test("a request in flight when the client is closed retries included still completes")
   func testARequestInFlightWhenTheClientIsClosedRetriesIncludedStillCompletes() async throws {
     var client: DefaultApiClient? = nil
@@ -4356,7 +4450,6 @@ import Testing
   }
 
   /* A request with no body sends no Content-Type, even when a default header supplied one under another case. */
-  // bhv: operations163
   @Test("a request with no body sends no Content-Type header whatever the default headers case")
   func testARequestWithNoBodySendsNoContentTypeHeaderWhateverTheDefaultHeadersCase() async throws {
     let transport = try TransportOptionsBuilder().defaultHeaders([
@@ -4374,7 +4467,6 @@ import Testing
 
   // MARK: - Behaviour catalogue: header refusal and lifecycle
 
-  // bhv: headers031
   @Test("a request header value with a carriage return or line feed is refused before sending")
   func testARequestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending() async throws {
     let server = try headerServer()
@@ -4383,7 +4475,6 @@ import Testing
     #expect(server.hits == 0)
   }
 
-  // bhv: headers811
   @Test("a header value with a control character other than a tab is refused without showing it")
   func testAHeaderValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt() async throws {
     let server = try headerServer()
@@ -4401,7 +4492,6 @@ import Testing
     #expect(server.heads.allSatisfy { $0.contains("a\tb\r\n") })
   }
 
-  // bhv: headers812
   @Test("a header value outside ascii is refused without showing it")
   func testAHeaderValueOutsideASCIIIsRefusedWithoutShowingIt() async throws {
     let server = try headerServer()
@@ -4444,7 +4534,6 @@ import Testing
   }
 
   /* Closing while a request is in flight releases the transport only after that request finishes, once. */
-  // bhv: lifecycle037
   @Test("closing during in flight requests releases resources only after the last one finishes")
   func testClosingDuringInFlightRequestsReleasesResourcesOnlyAfterTheLastOneFinishes() async throws
   {
@@ -4470,7 +4559,6 @@ import Testing
   }
 
   /* Leaving a scope that defers close() closes the client and releases its transport. */
-  // bhv: lifecycle040
   @Test("leaving the languages scoped disposal construct closes the client and its transport")
   func testLeavingTheLanguagesScopedDisposalConstructClosesTheClientAndItsTransport() async throws {
     let (client, origin) = try makeClient { _ in (Data("{}".utf8), 200, [:]) }
@@ -4487,7 +4575,6 @@ import Testing
   // MARK: - Behaviour catalogue: charsets and multipart parts
 
   /* A charset is matched by its parameter name, so a parameter whose name only ends in charset is ignored. */
-  // bhv: serialization055
   @Test("the charset in a response content type is honoured matched by parameter name only")
   func testTheCharsetInAResponseContentTypeIsHonouredMatchedByParameterNameOnly() {
     let decoded = DefaultApiClient.decodeText(
@@ -4498,7 +4585,6 @@ import Testing
         == "\u{00E9}")
   }
 
-  // bhv: langswift909
   @Test("the charset parameter name is read regardless of its letter case")
   func testTheCharsetParameterNameIsReadRegardlessOfItsLetterCase() async throws {
     let (client, origin) = try makeClient { _ in
@@ -4510,7 +4596,6 @@ import Testing
   }
 
   /* Quotes and backslashes in a multipart field name are escaped so the part header stays well formed. */
-  // bhv: serialization056
   @Test(
     "quotes and backslashes in multipart names are escaped so the part header stays well formed")
   func testQuotesAndBackslashesInMultipartNamesAreEscapedSoThePartHeaderStaysWellFormed() throws {
@@ -4520,7 +4605,6 @@ import Testing
   }
 
   /* A multipart part with no filename is sent as application/octet-stream. */
-  // bhv: serialization058
   @Test("a multipart part with no filename is sent as application octet stream")
   func testAMultipartPartWithNoFilenameIsSentAsApplicationOctetStream() throws {
     let body = try DefaultApiClient.buildMultipartBody(
@@ -4530,7 +4614,6 @@ import Testing
   }
 
   /* A byte stream given as a multipart part is sent as a file part that carries exactly its bytes. */
-  // bhv: serialization059
   @Test(
     "a byte stream or raw binary value sent as a multipart part is a file part with exactly its bytes"
   )
@@ -4546,7 +4629,6 @@ import Testing
   }
 
   /* A model sent as a multipart part declares the application/json media type. */
-  // bhv: serialization060
   @Test("a model sent as a multipart part declares the application json media type")
   func testAModelSentAsAMultipartPartDeclaresTheApplicationJsonMediaType() throws {
     let body = try DefaultApiClient.buildMultipartBody(
@@ -4555,7 +4637,6 @@ import Testing
   }
 
   /* A CA path that does not exist fails at construction, naming the path and wrapping the read failure. */
-  // bhv: errors098
   @Test("a CA certificate path that does not exist fails construction naming the certificate")
   func testACACertificatePathThatDoesNotExistFailsConstructionNamingTheCertificate() throws {
     let transport = try TransportOptionsBuilder().caCertPath("/nonexistent/ca.pem").build()
@@ -4572,7 +4653,6 @@ import Testing
   }
 
   /* Invalid bytes in the declared charset decode with each bad byte replaced by U+FFFD. */
-  // bhv: misc095
   @Test("a response body with bytes invalid in its charset decodes each bad byte to UFFFD")
   func testAResponseBodyWithBytesInvalidInItsCharsetDecodesEachBadByteToUFFFD() {
     let bytes = Data([0x61, 0xFF, 0x62, 0xFE])
@@ -4582,7 +4662,6 @@ import Testing
   }
 
   /* A text part carries only its Content-Disposition, with no transfer encoding or content type. */
-  // bhv: misc096
   @Test("a multipart part has no Content-Transfer-Encoding and a text part only its disposition")
   func testAMultipartPartHasNoContentTransferEncodingAndATextPartOnlyItsDisposition() throws {
     let body = String(
@@ -4596,7 +4675,6 @@ import Testing
   }
 
   /* Each element of an array field is sent as its own part, in the order given. */
-  // bhv: misc097
   @Test("each element of a multipart array field is sent as its own part in order")
   func testEachElementOfAMultipartArrayFieldIsSentAsItsOwnPartInOrder() throws {
     let body = String(
@@ -4610,7 +4688,6 @@ import Testing
 
   /* A multipart request keeps its declared multipart subtype with a boundary, and falls back to form-data when the
      declared value is unsafe. */
-  // bhv: misc100
   @Test("a multipart request keeps its declared subtype with a boundary or falls back to form data")
   func testAMultipartRequestKeepsItsDeclaredSubtypeWithABoundaryOrFallsBackToFormData() async throws
   {
@@ -4653,7 +4730,6 @@ import Testing
   }
 
   /* A non-ASCII filename has one plain fallback and one RFC 5987 extended form. */
-  // bhv: misc099
   @Test("every multipart filename becomes one canonical content disposition")
   func testEveryMultipartFilenameBecomesOneCanonicalContentDisposition() throws {
     let value = try DefaultApiClient.buildContentDisposition(name: "upload", filename: "résumé.pdf")
@@ -4662,7 +4738,6 @@ import Testing
   }
 
   /* An error that is not a network failure is never retried. */
-  // bhv: misc160
   @Test("an error that is not a network failure is never retried")
   func testAnErrorThatIsNotANetworkFailureIsNeverRetried() {
     #expect(
@@ -4670,7 +4745,6 @@ import Testing
   }
 
   /* A request dropped before any response, when it is idempotent, is sent again exactly once. */
-  // bhv: misc162
   @Test("after a dropped connection an idempotent request is sent again exactly once")
   func testAfterADroppedConnectionAnIdempotentRequestIsSentAgainExactlyOnce() async throws {
     var calls = 0
@@ -4690,7 +4764,6 @@ import Testing
   }
 
   /* A body held as a one-shot stream is not replayed, while text, bytes and an absent body remain replayable. */
-  // bhv: misc163
   @Test("a one shot stream body is not replayed on retry while text bytes and absent bodies are")
   func testAOneShotStreamBodyIsNotReplayedOnRetryWhileTextBytesAndAbsentBodiesAre() {
     #expect(!DefaultApiClient.isReplayable(InputStream(data: Data())))
@@ -4704,7 +4777,6 @@ import Testing
   }
 
   /* A retry whose wait fits within the remaining timeout budget is sent. */
-  // bhv: misc164
   @Test("a retry whose wait fits within the remaining timeout budget is sent")
   func testARetryWhoseWaitFitsWithinTheRemainingTimeoutBudgetIsSent() async throws {
     var calls = 0
@@ -4723,7 +4795,6 @@ import Testing
   }
 
   /* A call that disables its deadline is not cut short while it waits to retry. */
-  // bhv: misc166
   @Test("a call that disables its deadline is not cut short while it waits to retry")
   func testACallThatDisablesItsDeadlineIsNotCutShortWhileItWaitsToRetry() async throws {
     var calls = 0
@@ -4742,7 +4813,6 @@ import Testing
   }
 
   /* With no retry setting, the pauses between attempts are half a second, then one second. */
-  // bhv: misc168
   @Test("with no retry setting a failing request is sent three times with pauses between")
   func testWithNoRetrySettingAFailingRequestIsSentThreeTimesWithPausesBetween() {
     #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: nil, jitter: 0) == 0.5)
@@ -4750,7 +4820,6 @@ import Testing
   }
 
   /* The pause between retries starts at half a second, doubles on each attempt, and never exceeds eight seconds. */
-  // bhv: misc169
   @Test("the retry pause starts at half a second doubles each attempt and caps at eight seconds")
   func testTheRetryPauseStartsAtHalfASecondDoublesEachAttemptAndCapsAtEightSeconds() {
     #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: nil, jitter: 0) == 0.5)
@@ -4759,7 +4828,6 @@ import Testing
   }
 
   /* Credential-bearing header names are recognised regardless of letter case, and ordinary header names are not. */
-  // bhv: misc175
   @Test("credential bearing header names are recognised in any letter case others are not")
   func testCredentialBearingHeaderNamesAreRecognisedInAnyLetterCaseOthersAreNot() {
     #expect(DefaultApiClient.isSensitiveRedirectHeader("AUTHORIZATION"))
@@ -4768,7 +4836,6 @@ import Testing
   }
 
   /* A default Content-Type header given in any letter case is not sent when the request has no body. */
-  // bhv: misc177
   @Test("a default Content-Type header in any letter case is not sent when the request has no body")
   func testADefaultContentTypeHeaderInAnyLetterCaseIsNotSentWhenTheRequestHasNoBody() async throws {
     var seen: URLRequest?
@@ -4787,7 +4854,6 @@ import Testing
   }
 
   /* Content placed in a header is sent exactly as serialised, with no percent-encoding applied. */
-  // bhv: misc181
   @Test("content placed in a header is sent exactly as serialised with no percent encoding applied")
   func testContentPlacedInAHeaderIsSentExactlyAsSerialisedWithNoPercentEncodingApplied()
     async throws
@@ -4804,7 +4870,6 @@ import Testing
   }
 
   /* A client reports itself as closed only after close has been called on it. */
-  // bhv: misc188
   @Test("a client reports itself as closed only after close has been called on it")
   func testAClientReportsItselfAsClosedOnlyAfterCloseHasBeenCalledOnIt() throws {
     let (client, _) = try makeClient { _ in (self.body(), 200, [:]) }
@@ -4814,7 +4879,6 @@ import Testing
   }
 
   /* Calling close on a client that is already closed does nothing and raises no error. */
-  // bhv: misc203
   @Test("calling close on a client that is already closed does nothing and raises no error")
   func testCallingCloseOnAClientThatIsAlreadyClosedDoesNothingAndRaisesNoError() throws {
     let (client, _) = try makeClient { _ in (self.body(), 200, [:]) }
@@ -4824,7 +4888,6 @@ import Testing
   }
 
   /* When the connection drops before any response arrives, a POST or PATCH is sent exactly once, and QUERY is treated as an idempotent method. */
-  // bhv: misc161
   @Test("after a dropped connection a POST or PATCH is sent once while QUERY is replayed")
   func testAfterADroppedConnectionAPOSTOrPATCHIsSentOnceWhileQUERYIsReplayed() async throws {
     for method in ["POST", "PATCH"] {
@@ -4858,7 +4921,6 @@ import Testing
   }
 
   /* A missing CA certificate file is rejected even when certificate verification is disabled, and the error names the file. */
-  // bhv: misc270
   @Test("a missing CA certificate file is rejected even when verification is off naming the file")
   func testAMissingCACertificateFileIsRejectedEvenWhenVerificationIsOffNamingTheFile() throws {
     let transport = try TransportOptionsBuilder()
@@ -4873,7 +4935,6 @@ import Testing
     #expect(message.contains("/nonexistent/ca.pem"))
   }
 
-  // bhv: merged010
   @Test("a bounded read of a streamed response gives a buffered response")
   func testABoundedReadOfAStreamedResponseGivesABufferedResponse() async throws {
     let (client, origin) = try makeClient { _ in
@@ -4918,7 +4979,6 @@ import Testing
   }
 
   #if !os(Linux)
-    // bhv: merged042
     @Test("a corrupt compressed body raises a decoding error that does not blame a missing library")
     func testACorruptCompressedBodyRaisesADecodingErrorThatDoesNotBlameAMissingLibrary()
       async throws
@@ -4935,7 +4995,6 @@ import Testing
     }
   #endif
 
-  // bhv: merged079
   @Test("a json body is sent with its content type header set")
   func testAJsonBodyIsSentWithItsContentTypeHeaderSet() async throws {
     let server = try LoopbackServer.mount { _, _ in .ok() }
@@ -4950,7 +5009,6 @@ import Testing
     #expect(String(decoding: request.body, as: UTF8.self) == json)
   }
 
-  // bhv: merged175
   @Test("a request header value with a nul byte is refused before sending")
   func testARequestHeaderValueWithANulByteIsRefusedBeforeSending() async throws {
     let server = try LoopbackServer.mount { _, _ in .ok() }
@@ -4962,7 +5020,6 @@ import Testing
     #expect(server.hits == 0)
   }
 
-  // bhv: merged183
   @Test("a retry after header in seconds is read as that many seconds.")
   func testARetryAfterHeaderInSecondsIsReadAsThatManySeconds() {
     let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -4971,7 +5028,6 @@ import Testing
     #expect(DefaultApiClient.parseRetryAfter("2.5", now: now) == 2.5)
   }
 
-  // bhv: merged184
   @Test("a retry after value that cannot be read is absent.")
   func testARetryAfterValueThatCannotBeReadIsAbsent() {
     let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -4980,7 +5036,6 @@ import Testing
     #expect(DefaultApiClient.parseRetryAfter("", now: now) == nil)
   }
 
-  // bhv: merged182
   @Test("a retry after date already in the past means no wait")
   func testARetryAfterDateAlreadyInThePastMeansNoWait() {
     let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -5082,7 +5137,6 @@ private final class SessionInvalidationProbe: NSObject, URLSessionDelegate, @unc
 }
 
 extension DefaultApiClientUnitTests {
-  // bhv: merged043
   @Test("a corrupt compressed error response keeps its status")
   func testACorruptCompressedErrorResponseKeepsItsStatus() async throws {
     let (client, origin) = try makeClient { _ in
@@ -5095,7 +5149,6 @@ extension DefaultApiClientUnitTests {
     #expect(error?.statusCode == 500)
   }
 
-  // bhv: merged086
   @Test("a leading byte order mark stays in a utf-8 text body")
   func testALeadingByteOrderMarkStaysInAUtf8TextBody() async throws {
     let (client, origin) = try makeClient { _ in
@@ -5109,7 +5162,6 @@ extension DefaultApiClientUnitTests {
     #expect(response.body == "\u{FEFF}hi")
   }
 
-  // bhv: merged241
   @Test("exactly the five redirect statuses are followed and no other status is")
   func testExactlyTheFiveRedirectStatusesAreFollowedAndNoOtherStatusIs() async throws {
     for status in [301, 302, 303, 307, 308] {
@@ -5130,7 +5182,6 @@ extension DefaultApiClientUnitTests {
     }
   }
 
-  // bhv: merged299
   @Test("the public cancellation token exposes only cancel and a cancelled flag")
   func testThePublicCancellationTokenExposesOnlyCancelAndACancelledFlag() {
     let token = CancellationToken()
@@ -5141,7 +5192,6 @@ extension DefaultApiClientUnitTests {
 }
 
 extension DefaultApiClientUnitTests {
-  // bhv: merged254
   @Test("plain requests are still sent when max redirects is set")
   func testPlainRequestsAreStillSentWhenMaxRedirectsIsSet() async throws {
     let transport = try TransportOptionsBuilder().maxRedirects(5).build()

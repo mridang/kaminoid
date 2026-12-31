@@ -54,9 +54,12 @@ from petstore_client.default_api_client import (
     _brotli,
     _Drain,
     _Exchange,
+    _GZIP_MAGIC,
     _has_header,
+    _proxy_address,
     _response_headers,
     _Steps,
+    _timed_out,
     _too_large,
     _zstandard,
 )
@@ -135,6 +138,8 @@ class _Decoder:
         self._encoding = encoding
         self._codec: Any = None
         self._started = False
+        self._between = b""
+        self._ended = False
 
     def decode(self, data: bytes) -> Iterator[bytes]:
         """The decoded bytes of the next piece of the body."""
@@ -154,10 +159,17 @@ class _Decoder:
 
     def _inflate(self, data: bytes) -> Iterator[bytes]:
         deflate = self._encoding == "deflate"
-        while data:
+        while data and not self._ended:
             if self._codec is None or self._codec.eof:
-                if self._codec is not None and (deflate or not data.strip(b"\x00")):
-                    return
+                if self._codec is not None:
+                    # Another gzip member may follow, and its first bytes may arrive in two pieces.
+                    # Anything else after the end is ignored.
+                    self._between += data
+                    if deflate or not self._between.startswith(_GZIP_MAGIC):
+                        if deflate or not _GZIP_MAGIC.startswith(self._between):
+                            self._ended = True
+                        return
+                    data, self._between = self._between, b""
                 # wbits 31 reads a gzip member, 15 a zlib stream and -15 a bare deflate stream.
                 self._codec = zlib.decompressobj(15 if deflate else 31)
             try:
@@ -458,9 +470,8 @@ class HttpxApiClient(DefaultApiClient):
         proxy: Optional[httpx2.Proxy] = None
         if self._transport_options.proxy:
             parts = urlsplit(self._transport_options.proxy)
-            host = parts.netloc.rpartition("@")[2]
             proxy = httpx2.Proxy(
-                f"{parts.scheme}://{host}",
+                f"{parts.scheme}://{_proxy_address(self._transport_options.proxy)}",
                 auth=(unquote(parts.username), unquote(parts.password or ""))
                 if parts.username is not None
                 else None,
@@ -535,6 +546,39 @@ class HttpxApiClient(DefaultApiClient):
             response: _Response = done.value
             return response
 
+    async def _before(
+        self, work: Coroutine[Any, Any, _T], deadline: Optional[float]
+    ) -> _T:
+        """Await ``work``, which must end before ``deadline``, an instant of the client's clock.
+
+        With the system clock the event loop is the timer. An injected clock is looked at every
+        tick of real time, so a test that moves a fake clock ends the wait at once; what was left
+        of the budget at the start stays as the limit in real time for a clock that never moves.
+
+        Raises:
+            NetworkTimeoutException: If the deadline passes first; the work is cancelled.
+        """
+        if deadline is None:
+            return await work
+        loop = asyncio.get_running_loop()
+        injected = not isinstance(self._clock, SystemClock)
+        stop_at = loop.time() + deadline - self._clock.monotonic()
+        task = asyncio.ensure_future(work)
+        try:
+            while not task.done():
+                left = min(stop_at - loop.time(), deadline - self._clock.monotonic())
+                if left <= 0:
+                    raise _timed_out(self._timeout_ms(deadline))
+                await asyncio.wait(
+                    {task},
+                    timeout=min(left, _WATCHDOG_TICK_SECONDS) if injected else left,
+                )
+            return task.result()
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.wait({task})
+
     async def _perform_async(
         self, step: Union[_Exchange, _Drain]
     ) -> Optional[_Response]:
@@ -553,14 +597,10 @@ class HttpxApiClient(DefaultApiClient):
         pool = self._acquire()
         answered = False
         try:
-            response = await asyncio.wait_for(
-                pool.transport.handle_async_request(request), step.timeout
+            response = await self._before(
+                pool.transport.handle_async_request(request), step.deadline
             )
             answered = True
-        except (asyncio.TimeoutError, TimeoutError) as error:
-            raise NetworkTimeoutException(
-                message="Request timed out: the timeout budget was used up before the response arrived"
-            ) from error
         except httpx2.TransportError as error:
             raise _failure(error)
         finally:
@@ -625,21 +665,10 @@ class HttpxApiClient(DefaultApiClient):
                 total += len(chunk)
                 if limit is not None and total > limit:
                     raise _too_large(response, limit)
-                if deadline is not None and self._clock.monotonic() >= deadline:
-                    raise asyncio.TimeoutError
                 chunks.append(chunk)
 
         try:
-            await asyncio.wait_for(
-                read(),
-                None
-                if deadline is None
-                else max(deadline - self._clock.monotonic(), 0.0),
-            )
-        except (asyncio.TimeoutError, TimeoutError) as error:
-            raise NetworkTimeoutException(
-                message="Request timed out: the timeout budget was used up while the response body was read"
-            ) from error
+            await self._before(read(), deadline)
         except httpx2.TransportError as error:
             raise _failure(error)
         finally:
@@ -683,9 +712,7 @@ class HttpxApiClient(DefaultApiClient):
         omit_default_headers: Sequence[str] = (),
     ) -> ApiHttpResponse:
         if deadline is None and self._transport_options.timeout is not None:
-            deadline = (
-                self._clock.monotonic() + self._transport_options.timeout / 1000.0
-            )
+            deadline = self._own_deadline()
 
         async def send() -> ApiHttpResponse:
             response = await self._run_steps(

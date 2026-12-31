@@ -17,7 +17,6 @@ import (
 	petstore "petstore/pkg"
 )
 
-// bhv: results003
 func TestApiResult_ExposesStatusCodeDataRawBodyAndHeaders(t *testing.T) {
 	t.Parallel()
 	data := "payload"
@@ -45,7 +44,6 @@ func TestApiResult_ExposesStatusCodeDataRawBodyAndHeaders(t *testing.T) {
 	}
 }
 
-// bhv: results001
 func TestApiResult_AnAPIResultAllowsNullDataForAnEmptyResponse(t *testing.T) {
 	t.Parallel()
 	// A 204 No Content response carries no deserialized body, so Data is nil
@@ -80,7 +78,6 @@ func TestApiResult_BuildingAResultLeavesTheCallersOwnHeaderMapUnchanged(t *testi
 	}
 }
 
-// bhv: langgo011
 func TestApiResult_AnAPIResultExposesTheDeserializedModelAsItsData(t *testing.T) {
 	t.Parallel()
 	// ApiResult is generic over the deserialized body type, so it must carry
@@ -107,7 +104,6 @@ func TestApiResult_AnAPIResultExposesTheDeserializedModelAsItsData(t *testing.T)
 	}
 }
 
-// bhv: results004
 func TestApiResult_AnAPIResultExposesTheDeserializedData(t *testing.T) {
 	t.Parallel()
 	data := "payload"
@@ -122,7 +118,6 @@ func TestApiResult_AnAPIResultExposesTheDeserializedData(t *testing.T) {
 	}
 }
 
-// bhv: results002
 func TestApiResult_AnAPIResultExposesTheResponseHeadersItWasBuiltWith(t *testing.T) {
 	t.Parallel()
 	source := map[string][]string{"Content-Type": {"application/json"}}
@@ -141,7 +136,6 @@ func TestApiResult_AnAPIResultExposesTheResponseHeadersItWasBuiltWith(t *testing
 
 // The headers are a copy taken when the result is built, so a later removal from
 // the source map does not reach the result either.
-// bhv: results006
 func TestApiResult_TheHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt(t *testing.T) {
 	t.Parallel()
 	source := map[string][]string{"Content-Type": {"application/json"}, "X-Trace": {"abc"}}
@@ -161,7 +155,6 @@ func TestApiResult_TheHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBu
 	}
 }
 
-// bhv: merged322
 func TestApiResult_TheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders(t *testing.T) {
 	t.Parallel()
 	headers := petstore.NewResponseHeaders(map[string][]string{"X-One": {"1"}, "X-Two": {"2", "3"}})
@@ -186,7 +179,6 @@ func TestApiResult_AResultBuiltWithoutHeadersHasAnEmptyHeaderCollection(t *testi
 }
 
 // The header lookup matches the name in any letter case and gives the first value the response carried.
-// bhv: merged320
 func TestApiResult_TheResponseHeadersGiveTheFirstValueOfAHeaderInAnyLetterCase(t *testing.T) {
 	t.Parallel()
 	headers := petstore.NewResponseHeaders(map[string][]string{"Content-Type": {"application/json", "text/plain"}})

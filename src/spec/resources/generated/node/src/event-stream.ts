@@ -69,6 +69,8 @@ export class TooLongError extends Error {
  * dropping a leading byte order mark. A CR sets a flag that skips an LF that
  * follows it, so a CRLF split over two reads is one line end and no read
  * blocks to look ahead.
+ *
+ * @internal Not part of the public API.
  */
 export class LineReader {
   private readonly decoder = new TextDecoder("utf-8");
@@ -188,7 +190,11 @@ export function withEventText<
   return Object.freeze(event);
 }
 
-/** Reads server-sent events from a line reader (WHATWG HTML, "Server-sent events"). */
+/**
+ * Reads server-sent events from a line reader (WHATWG HTML, "Server-sent events").
+ *
+ * @internal Not part of the public API.
+ */
 export class SseParser {
   private readonly lines: LineReader;
   private lastId: string;

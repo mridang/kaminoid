@@ -157,9 +157,7 @@ public class ParcelSeal(object value) : IEquatable<ParcelSeal>, global::Petstore
         {
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
-                throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the ParcelSeal union"
-                );
+                throw new JsonException("ParcelSeal holds a value that is not one of its variants");
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(
                 writer,

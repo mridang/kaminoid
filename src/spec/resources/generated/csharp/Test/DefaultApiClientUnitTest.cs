@@ -28,7 +28,6 @@ public class DefaultApiClientUnitTest
     private static readonly TimeSpan[] OneSecondWait = [TimeSpan.FromSeconds(1)];
 
     [Fact(DisplayName = "sends get request and returns response")]
-    [Trait("bhv", "transport054")]
     public async global::System.Threading.Tasks.Task SendsGetRequestAndReturnsResponse()
     {
         var httpClient = CreateMockHttpClient(HttpStatusCode.OK, "{\"method\":\"GET\"}");
@@ -46,7 +45,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "sends post with json body")]
-    [Trait("bhv", "serializationwire052")]
     public async global::System.Threading.Tasks.Task SendsPostWithJsonBody()
     {
         var httpClient = CreateMockHttpClient(
@@ -87,7 +85,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the transport returns the response headers with the response")]
-    [Trait("bhv", "transport051")]
     public async global::System.Threading.Tasks.Task TheTransportReturnsTheResponseHeadersWithTheResponse()
     {
         var headers = new Dictionary<string, string> { { "X-Test-Header", "test-value" } };
@@ -114,7 +111,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the raw HTTP response exposes its status code body and headers under public names"
     )]
-    [Trait("bhv", "misc032")]
     public async global::System.Threading.Tasks.Task TheRawHTTPResponseExposesItsStatusCodeBodyAndHeadersUnderPublicNames()
     {
         var httpClient = CreateMockHttpClient(
@@ -140,7 +136,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a response body that is not decoded keeps its Content-Length header")]
-    [Trait("bhv", "misc037")]
     public async global::System.Threading.Tasks.Task AResponseBodyThatIsNotDecodedKeepsItsContentLengthHeader()
     {
         var httpClient = CreateMockHttpClient(
@@ -164,7 +159,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "response header names are returned in lower case")]
-    [Trait("bhv", "misc040")]
     public async global::System.Threading.Tasks.Task ResponseHeaderNamesAreReturnedInLowerCase()
     {
         var httpClient = CreateMockHttpClient(
@@ -189,7 +183,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the transport keeps no cookies and no cache between requests")]
-    [Trait("bhv", "merged338")]
     public async global::System.Threading.Tasks.Task TheTransportKeepsNoCookiesAndNoCacheBetweenRequests()
     {
         var handler = new FreshEveryTimeHandler();
@@ -217,7 +210,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the transport returns the status code of a non-2xx response")]
-    [Trait("bhv", "transport050")]
     public async global::System.Threading.Tasks.Task TheTransportReturnsTheStatusCodeOfANon2xxResponse()
     {
         var httpClient = CreateMockHttpClient(HttpStatusCode.NotFound, "not found");
@@ -235,7 +227,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the transport sends a PUT request with its body")]
-    [Trait("bhv", "transport055")]
     public async global::System.Threading.Tasks.Task TheTransportSendsAPutRequestWithItsBody()
     {
         var httpClient = CreateMockHttpClient(HttpStatusCode.OK, "{\"method\":\"PUT\"}");
@@ -253,7 +244,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the transport sends a DELETE request")]
-    [Trait("bhv", "transport053")]
     public async global::System.Threading.Tasks.Task TheTransportSendsADeleteRequest()
     {
         var httpClient = CreateMockHttpClient(HttpStatusCode.OK, "{\"method\":\"DELETE\"}");
@@ -271,7 +261,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "returns json body for vendor json content type")]
-    [Trait("bhv", "serializationwire051")]
     public async global::System.Threading.Tasks.Task ReturnsJsonBodyForVendorJsonContentType()
     {
         var httpClient = CreateMockHttpClient(
@@ -293,7 +282,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "keeps multi value response headers as separate values")]
-    [Trait("bhv", "transport044")]
     public async global::System.Threading.Tasks.Task KeepsMultiValueResponseHeadersAsSeparateValues()
     {
         var handler = new MockHandler(
@@ -323,7 +311,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "generates unique X Request ID per request")]
-    [Trait("bhv", "transport008")]
     public async global::System.Threading.Tasks.Task GeneratesUniqueXRequestIDPerRequest()
     {
         var requestIds = new List<string>();
@@ -353,7 +340,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "includes transport level default headers")]
-    [Trait("bhv", "transport011")]
     public async global::System.Threading.Tasks.Task IncludesTransportLevelDefaultHeaders()
     {
         List<string>? customHeaders = null;
@@ -381,7 +367,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "injects X Request ID header with UUID format")]
-    [Trait("bhv", "transport014")]
     public async global::System.Threading.Tasks.Task InjectsXRequestIDHeaderWithUUIDFormat()
     {
         string? requestId = null;
@@ -404,7 +389,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "sends an empty User-Agent header when the option is the empty string")]
-    [Trait("bhv", "transport052")]
     public async global::System.Threading.Tasks.Task SendsAnEmptyUserAgentHeaderWhenTheOptionIsTheEmptyString()
     {
         List<string>? userAgents = null;
@@ -431,7 +415,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request with an HTTP method outside the standard set is sent with its body intact"
     )]
-    [Trait("bhv", "misc041")]
     public async global::System.Threading.Tasks.Task ARequestWithAnHTTPMethodOutsideTheStandardSetIsSentWithItsBodyIntact()
     {
         string? method = null;
@@ -457,7 +440,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a user agent that is explicitly cleared is omitted from the request entirely"
     )]
-    [Trait("bhv", "misc043")]
     public async global::System.Threading.Tasks.Task AUserAgentThatIsExplicitlyClearedIsOmittedFromTheRequestEntirely()
     {
         bool present = true;
@@ -480,7 +462,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "leaves proxy auth header null when no proxy configured")]
-    [Trait("bhv", "transport046")]
     public void LeavesProxyAuthHeaderNullWhenNoProxyConfigured()
     {
         var client = new DefaultApiClient();
@@ -491,7 +472,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a response body with bytes invalid in its charset decodes each bad byte to UFFFD"
     )]
-    [Trait("bhv", "misc095")]
     public async global::System.Threading.Tasks.Task AResponseBodyWithBytesInvalidInItsCharsetDecodesEachBadByteToUFFFD()
     {
         var handler = new RawBodyHandler(new byte[] { 0x61, 0xff, 0x62, 0xfe });
@@ -624,7 +604,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a negative body length is refused with one text and the argument error")]
-    [Trait("bhv", "streaming046")]
     public void ANegativeBodyLengthIsRefusedWithOneTextAndTheArgumentError()
     {
         using var stream = new MemoryStream();
@@ -637,7 +616,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a caller supplied stream is left open after the request body is sent")]
-    [Trait("bhv", "transport061")]
     public async global::System.Threading.Tasks.Task ACallerSuppliedStreamIsLeftOpenAfterTheRequestBodyIsSent()
     {
         var handler = new CapturingHandler(async req =>
@@ -668,7 +646,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a callers body part stays readable after the request it was sent with fails"
     )]
-    [Trait("bhv", "misc036")]
     public async global::System.Threading.Tasks.Task ACallersBodyPartStaysReadableAfterTheRequestItWasSentWithFails()
     {
         var handler = new CapturingHandler(req =>
@@ -695,7 +672,6 @@ public class DefaultApiClientUnitTest
     // -- Gap BI: RFC 5987 filename* for non-ASCII multipart filenames --
 
     [Fact(DisplayName = "a non-ASCII multipart filename is sent with an RFC 5987 encoded form")]
-    [Trait("bhv", "serializationwire044")]
     public void ANonAsciiMultipartFilenameIsSentWithAnRfc5987EncodedForm()
     {
         string directive = DefaultApiClient.BuildFilenameDirective("日本.pdf");
@@ -723,7 +699,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a control character in a non ASCII multipart filename becomes an underscore in the fallback"
     )]
-    [Trait("bhv", "serializationwire513")]
     public void AControlCharacterInANonASCIIMultipartFilenameBecomesAnUnderscoreInTheFallback()
     {
         string directive = DefaultApiClient.BuildFilenameDirective("é\tb.txt");
@@ -742,7 +717,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Theory(DisplayName = "a non BMP character in a multipart filename becomes one underscore")]
-    [Trait("bhv", "serializationwire028")]
     [InlineData(
         "r\u00e9sum\u00e9*(1).pdf",
         "filename=\"r_sum_*(1).pdf\"; filename*=UTF-8''r%C3%A9sum%C3%A9%2A%281%29.pdf"
@@ -757,7 +731,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "multipart filename ascii only omits filename star")]
-    [Trait("bhv", "serializationwire041")]
     public void MultipartFilenameAsciiOnlyOmitsFilenameStar()
     {
         string directive = DefaultApiClient.BuildFilenameDirective("file.png");
@@ -766,7 +739,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a multipart filename of ASCII characters with a tab has no filename star")]
-    [Trait("bhv", "serializationwire512")]
     public void AMultipartFilenameOfASCIICharactersWithATabHasNoFilenameStar()
     {
         string directive = DefaultApiClient.BuildFilenameDirective("a\tb.txt");
@@ -775,7 +747,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a multipart filename with a CR or LF is refused before sending")]
-    [Trait("bhv", "serializationwire043")]
     public void AMultipartFilenameWithACrOrLfIsRefusedBeforeSending()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -797,7 +768,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a multipart field name with a NUL byte or line break is refused before sending"
     )]
-    [Trait("bhv", "langcsharp081")]
     [InlineData("a\rb")]
     [InlineData("a\nb")]
     [InlineData("a\0b")]
@@ -901,7 +871,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a response body with a declared ISO-8859-1 charset is decoded to UTF-8 text"
     )]
-    [Trait("bhv", "serializationwire032")]
     public async global::System.Threading.Tasks.Task AResponseBodyWithADeclaredIso88591CharsetIsDecodedToUtf8Text()
     {
         Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
@@ -925,7 +894,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "quotes and backslashes in multipart names are escaped so the part header stays well formed"
     )]
-    [Trait("bhv", "serialization056")]
     public async global::System.Threading.Tasks.Task QuotesAndBackslashesInMultipartNamesAreEscapedSoThePartHeaderStaysWellFormed()
     {
         string? wireText = null;
@@ -954,7 +922,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a multipart field or file name with a NUL byte or line break is refused before sending"
     )]
-    [Trait("bhv", "serialization057")]
     public async global::System.Threading.Tasks.Task AMultipartFieldOrFileNameWithANULByteOrLineBreakIsRefusedBeforeSending()
     {
         var handler = new SequenceHandler(_ => Respond(200, null));
@@ -974,7 +941,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a multipart filename with an embedded quote is backslash escaped")]
-    [Trait("bhv", "serializationwire061")]
     public void AMultipartFilenameWithAnEmbeddedQuoteIsBackslashEscaped()
     {
         string directive = DefaultApiClient.BuildFilenameDirective("a\"b.png");
@@ -985,7 +951,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the charset in a response content type is honoured matched by parameter name only"
     )]
-    [Trait("bhv", "serialization055")]
     public async global::System.Threading.Tasks.Task TheCharsetInAResponseContentTypeIsHonouredMatchedByParameterNameOnly()
     {
         byte[] latin1Bytes = new byte[] { 0x63, 0x61, 0x66, 0xE9 }; // "caf" plus an ISO-8859-1 e-acute
@@ -1009,7 +974,6 @@ public class DefaultApiClientUnitTest
     // -- Gap H: response body charset handling --
 
     [Fact(DisplayName = "decodes response body using declared charset")]
-    [Trait("bhv", "serializationwire033")]
     public async global::System.Threading.Tasks.Task DecodesResponseBodyUsingDeclaredCharset()
     {
         // Register code-page encodings (ISO-8859-1) on .NET Core/5+
@@ -1034,7 +998,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a response body with no declared charset is decoded with the UTF-8 encoding"
     )]
-    [Trait("bhv", "serializationwire034")]
     public async global::System.Threading.Tasks.Task AResponseBodyWithNoDeclaredCharsetIsDecodedWithTheUtf8Encoding()
     {
         byte[] utf8Bytes = Encoding.UTF8.GetBytes("héllo");
@@ -1076,7 +1039,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a response body with an unknown charset is decoded with the UTF-8 encoding"
     )]
-    [Trait("bhv", "serializationwire035")]
     public async global::System.Threading.Tasks.Task AResponseBodyWithAnUnknownCharsetIsDecodedWithTheUtf8Encoding()
     {
         byte[] utf8Bytes = Encoding.UTF8.GetBytes("héllo");
@@ -1097,7 +1059,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a UTF-16 body without a BOM is decoded as big endian")]
-    [Trait("bhv", "serializationwire031")]
     public async global::System.Threading.Tasks.Task AUtf16BodyWithoutABomIsDecodedAsBigEndian()
     {
         // RFC 2781: a UTF-16 stream with no BOM defaults to big-endian. A bare
@@ -1127,7 +1088,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a UTF-16 body with a little-endian BOM is decoded as little endian")]
-    [Trait("bhv", "serializationwire054")]
     public async global::System.Threading.Tasks.Task AUtf16BodyWithALittleEndianBomIsDecodedAsLittleEndian()
     {
         // A BOM wins over the big-endian default for a bare "utf-16" label,
@@ -1149,7 +1109,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a UTF-16 body with a big-endian BOM is decoded as big endian")]
-    [Trait("bhv", "serializationwire030")]
     public async global::System.Threading.Tasks.Task AUtf16BodyWithABigEndianBomIsDecodedAsBigEndian()
     {
         byte[] utf16BeBytes = { 0xFE, 0xFF, 0x00, 0x44, 0x00, 0x6F, 0x00, 0x63 };
@@ -1173,7 +1132,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the sensitive header names include Authorization, Cookie and Proxy-Authorization"
     )]
-    [Trait("bhv", "transport057")]
     public void TheSensitiveHeaderNamesIncludeAuthorizationCookieAndProxyAuthorization()
     {
         Assert.Contains("Authorization", DefaultApiClient.SensitiveHeaderNames);
@@ -1185,7 +1143,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a file extension is matched to its media type without regard to case")]
-    [Trait("bhv", "serializationwire036")]
     public void AFileExtensionIsMatchedToItsMediaTypeWithoutRegardToCase()
     {
         Assert.Equal("image/png", DefaultApiClient.GetMimeType("IMAGE.PNG"));
@@ -1196,7 +1153,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "removing a header matches its name in any letter case so every spelling of it is removed"
     )]
-    [Trait("bhv", "misc182")]
     [InlineData("Authorization")]
     [InlineData("authorization")]
     [InlineData("AUTHORIZATION")]
@@ -1223,7 +1179,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "cross origin redirect strips sensitive headers")]
-    [Trait("bhv", "redirects012")]
     public async global::System.Threading.Tasks.Task CrossOriginRedirectStripsSensitiveHeaders()
     {
         var handler = new RedirectingHandler(
@@ -1249,7 +1204,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "same origin redirect keeps sensitive headers")]
-    [Trait("bhv", "redirects024")]
     public async global::System.Threading.Tasks.Task SameOriginRedirectKeepsSensitiveHeaders()
     {
         var handler = new RedirectingHandler(
@@ -1271,7 +1225,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "on a cross origin redirect the SDK keeps its own proxy credential and drops authorization headers"
     )]
-    [Trait("bhv", "redirects044")]
     public async global::System.Threading.Tasks.Task OnACrossOriginRedirectTheSDKKeepsItsOwnProxyCredentialAndDropsAuthorizationHeaders()
     {
         var handler = new RedirectingHandler(
@@ -1301,7 +1254,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "strips credential named headers and keeps the other default headers on a cross origin redirect"
     )]
-    [Trait("bhv", "redirects025")]
     [InlineData("Cookie")]
     [InlineData("Proxy-Authorization")]
     [InlineData("X-Tenant-Token")]
@@ -1344,7 +1296,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a redirect to the explicit default port of the same origin keeps the Authorization header"
     )]
-    [Trait("bhv", "redirects037")]
     [InlineData("http://origin.example.com/start", "http://origin.example.com:80/landed")]
     [InlineData("https://origin.example.com/start", "https://origin.example.com:443/landed")]
     [InlineData("http://origin.example.com:80/start", "http://origin.example.com/landed")]
@@ -1372,7 +1323,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Theory(DisplayName = "an explicit default port is the same origin as the implicit one")]
-    [Trait("bhv", "redirects030")]
     [InlineData("http://origin.example.com/start", "http://origin.example.com:80/landed")]
     [InlineData("https://origin.example.com/start", "https://origin.example.com:443/landed")]
     [InlineData("http://origin.example.com:80/start", "http://origin.example.com/landed")]
@@ -1402,7 +1352,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect to a different port is a different origin and drops the credentials"
     )]
-    [Trait("bhv", "redirects033")]
     public async global::System.Threading.Tasks.Task ARedirectToADifferentPortIsADifferentOriginAndDropsTheCredentials()
     {
         var handler = new RedirectingHandler(
@@ -1422,7 +1371,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Theory(DisplayName = "a redirect rewrites the method only as RFC 9110 section 15 4 allows")]
-    [Trait("bhv", "redirects029")]
     [InlineData(301, "POST", "GET")]
     [InlineData(301, "PUT", "PUT")]
     [InlineData(301, "DELETE", "DELETE")]
@@ -1455,34 +1403,52 @@ public class DefaultApiClientUnitTest
         Assert.Equal(expected, handler.Requests[1].Method.Method);
     }
 
-    [Fact(
-        DisplayName = "a redirect whose location is absent, empty or unparseable comes back as the redirect response"
-    )]
-    public async global::System.Threading.Tasks.Task ARedirectWhoseLocationIsAbsentEmptyOrUnparseableComesBackAsTheRedirectResponse()
+    [Fact(DisplayName = "a redirect without a usable Location comes back as the redirect response")]
+    public async global::System.Threading.Tasks.Task ARedirectWithoutAUsableLocationComesBackAsTheRedirectResponse()
     {
-        foreach (var location in new[] { "", "http://[unparseable" })
+        const string body = "{\"redirect\":\"empty\"}";
+        foreach (int status in new[] { 301, 302, 303, 307, 308 })
         {
-            var handler = new RawLocationRedirectHandler(location);
-            var transport = TransportOptions.Builder().FollowRedirects(true).Build();
-            var client = new DefaultApiClient(new HttpClient(handler), transport);
+            foreach (
+                string[] location in new string[][] { [], ["Location: "], ["Location: http://["] }
+            )
+            {
+                using RawServer server = RawServer.Serve(
+                    async (_, socket, _, _) =>
+                    {
+                        await RawServer.HeadAsync(
+                            socket,
+                            status,
+                            [
+                                .. location,
+                                "Content-Type: application/json",
+                                "Content-Length: " + body.Length,
+                            ]
+                        );
+                        await RawServer.WriteAsync(socket, body);
+                    }
+                );
+                using var client = new DefaultApiClient(
+                    TransportOptions.Builder().FollowRedirects(true).MaxRetries(0).Build()
+                );
 
-            var response = await client.SendRequestAsync(
-                "GET",
-                new Uri("https://h.example.com/v1/pets/1?x=1"),
-                new Dictionary<string, string>(),
-                null
-            );
+                var response = await client.SendRequestAsync(
+                    "GET",
+                    new Uri(server.Url("/items")),
+                    new Dictionary<string, string>(),
+                    null
+                );
 
-            Assert.Equal(302, response.StatusCode);
-            Assert.Equal("{\"redirect\":\"empty\"}", response.Body);
-            Assert.Single(handler.Requests);
+                Assert.Equal(status, response.StatusCode);
+                Assert.Equal(body, response.Body);
+                Assert.Equal(1, server.Hits);
+            }
         }
     }
 
     [Fact(
         DisplayName = "a 3xx response without a Location header is returned unchanged instead of failing"
     )]
-    [Trait("bhv", "redirects031")]
     public async global::System.Threading.Tasks.Task A3xxResponseWithoutALocationHeaderIsReturnedUnchangedInsteadOfFailing()
     {
         var handler = new ScriptedRedirectHandler([(HttpStatusCode.TemporaryRedirect, null)]);
@@ -1501,7 +1467,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Theory(DisplayName = "origin comparison separates a different scheme host or port")]
-    [Trait("bhv", "redirects034")]
     [InlineData("https://origin.example.com/start", "http://origin.example.com/landed")]
     [InlineData("http://origin.example.com/start", "https://origin.example.com/landed")]
     [InlineData("http://origin.example.com/start", "http://other.example.com/landed")]
@@ -1534,7 +1499,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Theory(DisplayName = "a 303 redirect turns every method except HEAD into GET")]
-    [Trait("bhv", "redirects036")]
     [InlineData("POST", "GET")]
     [InlineData("PUT", "GET")]
     [InlineData("PATCH", "GET")]
@@ -1570,7 +1534,6 @@ public class DefaultApiClientUnitTest
     // trio is present (see SensitiveHeaderNamesIncludesUniversalCredentialHeaders).
 
     [Fact(DisplayName = "sensitive header names includes api key header names")]
-    [Trait("bhv", "transport056")]
     public void SensitiveHeaderNamesIncludesApiKeyHeaderNames()
     {
         Assert.Contains("X-API-Key", DefaultApiClient.SensitiveHeaderNames);
@@ -1579,7 +1542,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "api key header stripped on cross origin redirect")]
-    [Trait("bhv", "redirects011")]
     public async global::System.Threading.Tasks.Task ApiKeyHeaderStrippedOnCrossOriginRedirect()
     {
         // Use the first spec-declared API-key header for the assertion.
@@ -1607,7 +1569,6 @@ public class DefaultApiClientUnitTest
     // ---- 307/308 replays every kind of request body ----
 
     [Fact(DisplayName = "a multipart body is replayed on a 307 redirect")]
-    [Trait("bhv", "retries012")]
     public async global::System.Threading.Tasks.Task AMultipartBodyIsReplayedOnA307Redirect()
     {
         var handler = new RedirectingHandler(
@@ -1641,7 +1602,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a 307 or 308 redirect keeps the method and resends the original body with its Content-Type"
     )]
-    [Trait("bhv", "redirects038")]
     public async global::System.Threading.Tasks.Task A307Or308RedirectKeepsTheMethodAndResendsTheOriginalBodyWithItsContentType()
     {
         var handler = new RedirectingHandler(
@@ -1678,7 +1638,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a method keeping redirect sends a text body again with its content type")]
-    [Trait("bhv", "langcsharp044")]
     public async global::System.Threading.Tasks.Task AMethodKeepingRedirectSendsATextBodyAgainWithItsContentType()
     {
         var handler = new RedirectingHandler(
@@ -1706,7 +1665,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a body is sent with exactly the content type the caller declared with no charset added"
     )]
-    [Trait("bhv", "serialization010")]
     [InlineData("application/json")]
     [InlineData("application/x-www-form-urlencoded")]
     [InlineData("text/plain")]
@@ -1735,7 +1693,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a text body sent with no declared content type goes out as JSON with no parameters"
     )]
-    [Trait("bhv", "misc202")]
     public async global::System.Threading.Tasks.Task ATextBodySentWithNoDeclaredContentTypeGoesOutAsJSONWithNoParameters()
     {
         string? sent = null;
@@ -1759,7 +1716,6 @@ public class DefaultApiClientUnitTest
     // ---- 3.2: noRedirect=true skips the redirect loop ----
 
     [Fact(DisplayName = "a 307 is returned verbatim when redirects are turned off for the call")]
-    [Trait("bhv", "redirects021")]
     public async global::System.Threading.Tasks.Task A307IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall()
     {
         var handler = new RedirectingHandler(
@@ -1780,7 +1736,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a call that does not turn redirects off follows redirects as before")]
-    [Trait("bhv", "redirects014")]
     public async global::System.Threading.Tasks.Task ACallThatDoesNotTurnRedirectsOffFollowsRedirectsAsBefore()
     {
         var handler = new RedirectingHandler(
@@ -1803,7 +1758,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect chain that completes inside the timeout budget returns its final response"
     )]
-    [Trait("bhv", "merged173")]
     public async global::System.Threading.Tasks.Task ARedirectChainThatCompletesInsideTheTimeoutBudgetReturnsItsFinalResponse()
     {
         var handler = new SequenceHandler(n =>
@@ -1826,7 +1780,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "returns redirect response when disabled")]
-    [Trait("bhv", "redirects007")]
     public async global::System.Threading.Tasks.Task ReturnsRedirectResponseWhenDisabled()
     {
         var handler = new RedirectingHandler(
@@ -1850,7 +1803,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "keeps Authorization and Cookie on a same origin redirect")]
-    [Trait("bhv", "redirects013")]
     public async global::System.Threading.Tasks.Task KeepsAuthorizationAndCookieOnASameOriginRedirect()
     {
         var handler = new RedirectingHandler(
@@ -1878,7 +1830,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect response is returned as is when redirects are turned off for the call"
     )]
-    [Trait("bhv", "redirects015")]
     public async global::System.Threading.Tasks.Task ARedirectResponseIsReturnedAsIsWhenRedirectsAreTurnedOffForTheCall()
     {
         var handler = new RedirectingHandler(
@@ -1900,7 +1851,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a 308 is returned verbatim when redirects are turned off for the call")]
-    [Trait("bhv", "redirects022")]
     public async global::System.Threading.Tasks.Task A308IsReturnedVerbatimWhenRedirectsAreTurnedOffForTheCall()
     {
         var handler = new RedirectingHandler(
@@ -1922,7 +1872,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "redirect refusal messages never carry a query parameter credential")]
-    [Trait("bhv", "redirects019")]
     public async global::System.Threading.Tasks.Task RedirectRefusalMessagesNeverCarryAQueryParameterCredential()
     {
         var handler = new RedirectingHandler(
@@ -2036,6 +1985,28 @@ public class DefaultApiClientUnitTest
         _ = await Assert.ThrowsAsync<NetworkTimeoutException>(() => call);
     }
 
+    [Fact(
+        DisplayName = "the injected clock is honoured when it moves while a request is in flight"
+    )]
+    public async global::System.Threading.Tasks.Task TheInjectedClockIsHonouredWhenItMovesWhileARequestIsInFlight()
+    {
+        var url = new Uri("http://example.com/items");
+        var time = new FakeTimeProvider();
+        var client = new DefaultApiClient(
+            new HttpClient(new HangingHandler()),
+            TransportOptions.Builder().TimeProvider(time).Timeout(7000).MaxRetries(0).Build()
+        );
+        var call = client.SendRequestAsync("GET", url, new Dictionary<string, string>(), null);
+        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(7000));
+
+        time.Advance(TimeSpan.FromMilliseconds(3000));
+        time.Advance(TimeSpan.FromMilliseconds(3999));
+        Assert.False(call.IsCompleted);
+
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        _ = await Assert.ThrowsAsync<NetworkTimeoutException>(() => call);
+    }
+
     [Fact(DisplayName = "a configured proxy is used for both http and https requests")]
     public async global::System.Threading.Tasks.Task AConfiguredProxyIsUsedForBothHttpAndHttpsRequests()
     {
@@ -2081,7 +2052,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "refuses to replay POST body when redirected from HTTPS to HTTP")]
-    [Trait("bhv", "retries020")]
     public async global::System.Threading.Tasks.Task RefusesToReplayPOSTBodyWhenRedirectedFromHTTPSToHTTP()
     {
         var handler = new RedirectingHandler(
@@ -2106,7 +2076,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a downgrade from https to http with a body to replay is refused on a 307 redirect"
     )]
-    [Trait("bhv", "retries017")]
     public async global::System.Threading.Tasks.Task ADowngradeFromHttpsToHttpWithABodyToReplayIsRefusedOnA307Redirect()
     {
         var handler = new RedirectingHandler(
@@ -2146,7 +2115,6 @@ public class DefaultApiClientUnitTest
     // ---- T-D3: non-http(s) redirect target is refused with a typed error ----
 
     [Fact(DisplayName = "a redirect to a non http or https scheme raises an API exception")]
-    [Trait("bhv", "redirects020")]
     public async global::System.Threading.Tasks.Task ARedirectToANonHttpOrHttpsSchemeRaisesAnAPIException()
     {
         var handler = new RedirectingHandler(
@@ -2179,7 +2147,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect chain past the configured limit raises a too many redirects error with the 3xx status"
     )]
-    [Trait("bhv", "redirects046")]
     public async global::System.Threading.Tasks.Task ARedirectChainPastTheConfiguredLimitRaisesATooManyRedirectsErrorWithThe3xxStatus()
     {
         var handler = new RedirectingHandler(
@@ -2203,7 +2170,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a 301 or 302 turns a POST follow-up into a GET with no body, and other methods keep theirs"
     )]
-    [Trait("bhv", "redirects048")]
     [InlineData(301, "POST", "GET")]
     [InlineData(302, "POST", "GET")]
     [InlineData(301, "PUT", "PUT")]
@@ -2237,7 +2203,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a 307 or 308 repeats the request with the same method and body and redirects are followed"
     )]
-    [Trait("bhv", "redirects049")]
     [InlineData(307, "POST")]
     [InlineData(308, "PUT")]
     [InlineData(307, "DELETE")]
@@ -2266,7 +2231,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a 303 turns a follow-up request into a GET except that a HEAD request stays HEAD"
     )]
-    [Trait("bhv", "redirects051")]
     public async global::System.Threading.Tasks.Task A303TurnsAFollowUpRequestIntoAGETExceptThatAHEADRequestStaysHEAD()
     {
         var handler = new RedirectingHandler(
@@ -2289,7 +2253,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect to a different origin removes authorization cookie and secret headers"
     )]
-    [Trait("bhv", "redirects052")]
     public async global::System.Threading.Tasks.Task ARedirectToADifferentOriginRemovesAuthorizationCookieAndSecretHeaders()
     {
         var handler = new RedirectingHandler(
@@ -2323,7 +2286,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "Authorization is kept on same-origin redirects and removed when the scheme changes"
     )]
-    [Trait("bhv", "redirects053")]
     [InlineData("https://origin.example.com/start", "http://origin.example.com/landed", false)]
     [InlineData("http://origin.example.com/start", "https://origin.example.com/landed", false)]
     [InlineData("https://origin.example.com/start", "https://origin.example.com/landed", true)]
@@ -2352,7 +2314,6 @@ public class DefaultApiClientUnitTest
     // ---- T-D1: exceeding maxRedirects throws "too many redirects" ----
 
     [Fact(DisplayName = "raises api error when the redirect budget is exhausted")]
-    [Trait("bhv", "redirects018")]
     public async global::System.Threading.Tasks.Task RaisesApiErrorWhenTheRedirectBudgetIsExhausted()
     {
         // Always-redirect handler: every response is a 302 pointing at the
@@ -2377,7 +2338,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "the client returns the last 3xx without a Location when the redirect budget is used up"
     )]
-    [Trait("bhv", "redirects023")]
     [InlineData(0)]
     [InlineData(1)]
     public async global::System.Threading.Tasks.Task TheClientReturnsTheLast3xxWithoutALocationWhenTheRedirectBudgetIsUsedUp(
@@ -2413,7 +2373,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a 3xx whose Location is absent or unparseable comes back as the redirect response"
     )]
-    [Trait("bhv", "redirects010")]
     public async global::System.Threading.Tasks.Task A3xxWhoseLocationIsAbsentOrUnparseableComesBackAsTheRedirectResponse()
     {
         /* D71: a Location that cannot be parsed is not a place to go, so the
@@ -2433,7 +2392,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "exceeding the redirect limit raises an API error")]
-    [Trait("bhv", "redirects026")]
     public async global::System.Threading.Tasks.Task ExceedingTheRedirectLimitRaisesAnApiError()
     {
         var handler = new ScriptedRedirectHandler([
@@ -2455,7 +2413,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a redirect is followed when the call does not suppress redirects")]
-    [Trait("bhv", "redirects017")]
     public async global::System.Threading.Tasks.Task ARedirectIsFollowedWhenTheCallDoesNotSuppressRedirects()
     {
         var handler = new ReleaseTrackingRedirectHandler([
@@ -2475,7 +2432,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the intermediate response of a refused redirect is released")]
-    [Trait("bhv", "transport064")]
     public async global::System.Threading.Tasks.Task TheIntermediateResponseOfARefusedRedirectIsReleased()
     {
         var handler = new ReleaseTrackingRedirectHandler([
@@ -2535,7 +2491,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the timeout budget starts afresh for every call")]
-    [Trait("bhv", "retries019")]
     public async global::System.Threading.Tasks.Task TheTimeoutBudgetStartsAfreshForEveryCall()
     {
         /* Each call takes two thirds of the budget, so a budget shared by the calls would end the second one. */
@@ -2584,7 +2539,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "every redirect response is released when the redirect budget runs out")]
-    [Trait("bhv", "merged240")]
     public async global::System.Threading.Tasks.Task EveryRedirectResponseIsReleasedWhenTheRedirectBudgetRunsOut()
     {
         var handler = new ReleaseTrackingRedirectHandler([
@@ -2610,7 +2564,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "credentials removed by a cross origin redirect are not restored on a later return"
     )]
-    [Trait("bhv", "misc130")]
     public async global::System.Threading.Tasks.Task CredentialsRemovedByACrossOriginRedirectAreNotRestoredOnALaterReturn()
     {
         // F898: A -> B -> A. The hop to B strips the credentials; the hop back
@@ -2645,7 +2598,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a cookie value already percent encoded by the caller reaches the wire unchanged"
     )]
-    [Trait("bhv", "misc123")]
     public async global::System.Threading.Tasks.Task ACookieValueAlreadyPercentEncodedByTheCallerReachesTheWireUnchanged()
     {
         var handler = new ScriptedRedirectHandler([]);
@@ -2663,7 +2615,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a body is not replayed across a redirect from https to http")]
-    [Trait("bhv", "merged007")]
     public async global::System.Threading.Tasks.Task ARequestBodyIsNotReplayedAcrossA301FromHTTPSToHTTPAndTheCallFails()
     {
         var handler = new RedirectingHandler(
@@ -2687,7 +2638,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a 307 redirect that stays on one scheme or upgrades to HTTPS is not refused"
     )]
-    [Trait("bhv", "misc125")]
     [InlineData("https://secure.example.com/start")]
     [InlineData("http://plain.example.com/start")]
     public async global::System.Threading.Tasks.Task A307RedirectThatStaysOnOneSchemeOrUpgradesToHTTPSIsNotRefused(
@@ -2714,7 +2664,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a HEAD request redirected with a 303 is followed as HEAD rather than converted to GET"
     )]
-    [Trait("bhv", "misc126")]
     public async global::System.Threading.Tasks.Task AHEADRequestRedirectedWithA303IsFollowedAsHEADRatherThanConvertedToGET()
     {
         var handler = new RedirectingHandler(
@@ -2737,7 +2686,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a Location holding only a query keeps the redirected path and replaces its query"
     )]
-    [Trait("bhv", "misc127")]
     public async global::System.Threading.Tasks.Task ALocationHoldingOnlyAQueryKeepsTheRedirectedPathAndReplacesItsQuery()
     {
         var handler = new ScriptedRedirectHandler([
@@ -2761,7 +2709,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a cross origin redirect never removes the proxy credential applied to every request"
     )]
-    [Trait("bhv", "misc128")]
     public async global::System.Threading.Tasks.Task ACrossOriginRedirectNeverRemovesTheProxyCredentialAppliedToEveryRequest()
     {
         var handler = new RedirectingHandler(
@@ -2784,7 +2731,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a proxy credential the SDK adds is not sent again when a redirect changes origin"
     )]
-    [Trait("bhv", "misc129")]
     public async global::System.Threading.Tasks.Task AProxyCredentialTheSDKAddsIsNotSentAgainWhenARedirectChangesOrigin()
     {
         var handler = new RedirectingHandler(
@@ -2806,7 +2752,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a session the caller supplies still has the SDKs redirect rules applied")]
-    [Trait("bhv", "misc131")]
     public async global::System.Threading.Tasks.Task ASessionTheCallerSuppliesStillHasTheSDKsRedirectRulesApplied()
     {
         var handler = new RedirectingHandler(
@@ -2829,7 +2774,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a header set for a single call is treated as a credential header when a redirect is followed"
     )]
-    [Trait("bhv", "misc132")]
     public async global::System.Threading.Tasks.Task AHeaderSetForASingleCallIsTreatedAsACredentialHeaderWhenARedirectIsFollowed()
     {
         var handler = new RedirectingHandler(
@@ -2852,7 +2796,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a 300 or 305 response is returned as it is even when it carries a Location header"
     )]
-    [Trait("bhv", "misc133")]
     [InlineData(300)]
     [InlineData(305)]
     public async global::System.Threading.Tasks.Task A300Or305ResponseIsReturnedAsItIsEvenWhenItCarriesALocationHeader(
@@ -2878,7 +2821,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a bodyless request is followed across a redirect from https to http since no body is sent"
     )]
-    [Trait("bhv", "redirects039")]
     public async global::System.Threading.Tasks.Task ABodylessRequestIsFollowedAcrossARedirectFromHttpsToHttpSinceNoBodyIsSent()
     {
         // GET without a body has nothing to replay — the downgrade
@@ -2935,7 +2877,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request header value with a carriage return or line feed is refused before sending"
     )]
-    [Trait("bhv", "headers031")]
     public async global::System.Threading.Tasks.Task ARequestHeaderValueWithACarriageReturnOrLineFeedIsRefusedBeforeSending()
     {
         await RefusedHeaderAsync("secret\r\nvalue", "Invalid value for header 'X-Name'");
@@ -2944,7 +2885,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a header value with a control character other than a tab is refused without showing it"
     )]
-    [Trait("bhv", "headers811")]
     public async global::System.Threading.Tasks.Task AHeaderValueWithAControlCharacterOtherThanATabIsRefusedWithoutShowingIt()
     {
         foreach (
@@ -2976,7 +2916,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a header value outside ascii is refused without showing it")]
-    [Trait("bhv", "headers812")]
     public async global::System.Threading.Tasks.Task AHeaderValueOutsideAsciiIsRefusedWithoutShowingIt()
     {
         foreach (
@@ -3000,12 +2939,11 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a 303 from https to http is followed while a 301 or 302 that carries a body is refused"
     )]
-    [Trait("bhv", "redirects040")]
     public async global::System.Threading.Tasks.Task A303FromHttpsToHttpIsFollowedWhileA301Or302ThatCarriesABodyIsRefused()
     {
         // 303 sends the next request without a body, so there is nothing to
         // replay across the downgrade and the hop is followed. 301 and 302
-        // with a body are refused (misc124, redirects001).
+        // with a body are refused.
         var handler = new RedirectingHandler(
             firstStatus: HttpStatusCode.SeeOther,
             location: new Uri("http://downgraded.example.com/landed")
@@ -3026,7 +2964,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a 301, 302 or 303 that turns a POST into a GET sends no Content-Length or Content-Type"
     )]
-    [Trait("bhv", "redirects041")]
     [InlineData(301)]
     [InlineData(302)]
     [InlineData(303)]
@@ -3056,7 +2993,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a 307 redirect of a bodyless POST stays a POST and sends content length zero"
     )]
-    [Trait("bhv", "redirects042")]
     public async global::System.Threading.Tasks.Task A307RedirectOfABodylessPOSTStaysAPOSTAndSendsContentLengthZero()
     {
         // A 307 preserves the method. With no body to send, the follow-up is
@@ -3082,7 +3018,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a relative Location is resolved against the URL of the request that received the redirect"
     )]
-    [Trait("bhv", "redirects043")]
     public async global::System.Threading.Tasks.Task ARelativeLocationIsResolvedAgainstTheURLOfTheRequestThatReceivedTheRedirect()
     {
         // RFC 3986 section 5.2: "../d/e?y=2" resolved against "/a/b/c" is "/a/d/e".
@@ -3200,7 +3135,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a body is replayed across an https to https redirect because no security is downgraded"
     )]
-    [Trait("bhv", "retries016")]
     public async global::System.Threading.Tasks.Task ABodyIsReplayedAcrossAnHttpsToHttpsRedirectBecauseNoSecurityIsDowngraded()
     {
         // No downgrade — both legs are HTTPS. Body replay is allowed
@@ -3224,7 +3158,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a body truncated after the headers raises NetworkError with a zero status"
     )]
-    [Trait("bhv", "errors038")]
     public async global::System.Threading.Tasks.Task ABodyTruncatedAfterTheHeadersRaisesNetworkerrorWithAZeroStatus()
     {
         var client = new DefaultApiClient(new HttpClient(new FailingBodyHandler()));
@@ -3246,7 +3179,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a response body that stalls after the headers raises a network timeout error"
     )]
-    [Trait("bhv", "transport029")]
     public async global::System.Threading.Tasks.Task AResponseBodyThatStallsAfterTheHeadersRaisesANetworkTimeoutError()
     {
         var client = new DefaultApiClient(
@@ -3284,7 +3216,7 @@ public class DefaultApiClientUnitTest
             )
         );
 
-        Assert.Equal("Request timed out", ex.Message);
+        Assert.Equal("Request timed out after 300 ms", ex.Message);
         Assert.IsAssignableFrom<OperationCanceledException>(ex.InnerException);
     }
 
@@ -3302,7 +3234,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "wraps a body read failure in network exception")]
-    [Trait("bhv", "errors043")]
     public async global::System.Threading.Tasks.Task WrapsABodyReadFailureInNetworkException()
     {
         // A failure that happens AFTER headers (during body read) must surface
@@ -3338,7 +3269,6 @@ public class DefaultApiClientUnitTest
     // ---- Gap AL: Content-Encoding lie surfaces as ApiException ----
 
     [Fact(DisplayName = "a gzip content encoding over a plaintext body surfaces an API error")]
-    [Trait("bhv", "transport030")]
     public async global::System.Threading.Tasks.Task AGzipContentEncodingOverAPlaintextBodySurfacesAnAPIError()
     {
         // Canonical scenario AL: the server sets Content-Encoding: gzip but the
@@ -3386,7 +3316,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "surfaces api error for an unsupported content encoding")]
-    [Trait("bhv", "errors042")]
     public async global::System.Threading.Tasks.Task SurfacesApiErrorForAnUnsupportedContentEncoding()
     {
         // An unrecognised Content-Encoding the client cannot decode throws
@@ -3450,7 +3379,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a content encoding of identity passes the body through undecoded")]
-    [Trait("bhv", "transport033")]
     public async global::System.Threading.Tasks.Task AContentEncodingOfIdentityPassesTheBodyThroughUndecoded()
     {
         /* identity is the no-op coding (RFC 9110 section 8.4.1): the body is already
@@ -3475,7 +3403,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "empty gzip body passes through as empty")]
-    [Trait("bhv", "transport037")]
     public async global::System.Threading.Tasks.Task EmptyGzipBodyPassesThroughAsEmpty()
     {
         // A zero-byte body still declared Content-Encoding: gzip has nothing to
@@ -3501,7 +3428,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "decompresses a zlib wrapped deflate response")]
-    [Trait("bhv", "transport035")]
     public async global::System.Threading.Tasks.Task DecompressesAZlibWrappedDeflateResponse()
     {
         /* HTTP deflate is the zlib format (RFC 1950): the body must be decoded
@@ -3540,7 +3466,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "raw headerless deflate surfaces API exception with the real status")]
-    [Trait("bhv", "transport049")]
     public async global::System.Threading.Tasks.Task RawHeaderlessDeflateSurfacesApiExceptionWithTheRealStatus()
     {
         /* A headerless RFC 1951 stream is not the HTTP deflate format and must
@@ -3594,7 +3519,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a client built with a caller supplied HTTP transport sends its requests through it"
     )]
-    [Trait("bhv", "lifecycle042")]
     public async global::System.Threading.Tasks.Task AClientBuiltWithACallerSuppliedHTTPTransportSendsItsRequestsThroughIt()
     {
         var handler = new DisposeTrackingHandler();
@@ -3613,7 +3537,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "after close a new request fails with a closed client error and never reaches the network"
     )]
-    [Trait("bhv", "lifecycle043")]
     public async global::System.Threading.Tasks.Task AfterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork()
     {
         var handler = new DisposeTrackingHandler();
@@ -3635,7 +3558,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request in flight when the client is closed retries included still completes"
     )]
-    [Trait("bhv", "lifecycle044")]
     public async global::System.Threading.Tasks.Task ARequestInFlightWhenTheClientIsClosedRetriesIncludedStillCompletes()
     {
         using var gate = new GatedHandler();
@@ -3690,7 +3612,7 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "closing a client releases the transport it created at once")]
-    public void ClosingAClientReleasesTheTransportItCreatedAtOnce()
+    public void ClosingAClientReleasesItsOwnTransportAtOnce()
     {
         var handler = new DisposeTrackingHandler();
         var client = Owning(handler);
@@ -3756,7 +3678,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "closing the SDK client does not close an HTTP client or session the caller supplied"
     )]
-    [Trait("bhv", "lifecycle045")]
     public async global::System.Threading.Tasks.Task ClosingTheSDKClientDoesNotCloseAnHTTPClientOrSessionTheCallerSupplied()
     {
         var handler = new DisposeTrackingHandler();
@@ -3773,7 +3694,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a cancellation handle given to the builder is stored on the built configuration"
     )]
-    [Trait("bhv", "misc135")]
     public void ACancellationHandleGivenToTheBuilderIsStoredOnTheBuiltConfiguration()
     {
         using var source = new CancellationTokenSource();
@@ -3786,7 +3706,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a CA certificate path that does not exist raises an argument error at construction"
     )]
-    [Trait("bhv", "errors041")]
     public void ACaCertificatePathThatDoesNotExistRaisesAnArgumentErrorAtConstruction()
     {
         // ca-cert-fail-fast: an explicitly configured CA certificate path that
@@ -3808,7 +3727,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Theory(DisplayName = "garbage PEM ca cert path raises argument error at construction")]
-    [Trait("bhv", "errors039")]
     [InlineData("this is not a certificate", "no PEM blocks found")]
     [InlineData("-----BEGIN CERTIFICATE-----\nbm90LWEtY2VydA==\n-----END CERTIFICATE-----\n", null)]
     public void GarbagePemCaCertPathRaisesArgumentErrorAtConstruction(
@@ -3855,7 +3773,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a zero timeout is refused when the configuration is built with an argument error"
     )]
-    [Trait("bhv", "misc134")]
     public void AZeroTimeoutIsRefusedWhenTheConfigurationIsBuiltWithAnArgumentError()
     {
         var ex = Assert.ThrowsAny<ArgumentException>(() => TransportOptions.Builder().Timeout(0));
@@ -3868,7 +3785,6 @@ public class DefaultApiClientUnitTest
     // ---- network failures: no HTTP response ----
 
     [Fact(DisplayName = "connection refused raises network error")]
-    [Trait("bhv", "transport032")]
     public async global::System.Threading.Tasks.Task ConnectionRefusedRaisesNetworkError()
     {
         using RefusingPort refusing = new();
@@ -3888,7 +3804,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "timeout raises network timeout error")]
-    [Trait("bhv", "transport058")]
     public async global::System.Threading.Tasks.Task TimeoutRaisesNetworkTimeoutError()
     {
         var httpClient = new HttpClient(new HangingHandler())
@@ -3912,7 +3827,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a single configured timeout applies to every timed phase of a request and the overall deadline"
     )]
-    [Trait("bhv", "transport071")]
     public async global::System.Threading.Tasks.Task ASingleConfiguredTimeoutAppliesToEveryTimedPhaseOfARequestAndTheOverallDeadline()
     {
         var client = new DefaultApiClient(
@@ -3936,7 +3850,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a deadline that expires during connection or body send raises the timeout error not a connection error"
     )]
-    [Trait("bhv", "transport072")]
     public async global::System.Threading.Tasks.Task ADeadlineThatExpiresDuringConnectionOrBodySendRaisesTheTimeoutErrorNotAConnectionError()
     {
         using RefusingPort refusing = new();
@@ -3977,7 +3890,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a connect deadline raises a network timeout error")]
-    [Trait("bhv", "transport031")]
     public async global::System.Threading.Tasks.Task AConnectDeadlineRaisesANetworkTimeoutError()
     {
         /* The connect callback never returns, so the budget runs out in the
@@ -4011,7 +3923,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "cancelling requests on the underlying HTTP client surfaces the cancellation unwrapped"
     )]
-    [Trait("bhv", "misc262")]
     public async global::System.Threading.Tasks.Task CancellingRequestsOnTheUnderlyingHTTPClientSurfacesTheCancellationUnwrapped()
     {
         // Only the SDK's own timeout becomes NetworkTimeoutException. A
@@ -4040,7 +3951,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a cancellation supplied at client level aborts a request that is already in flight"
     )]
-    [Trait("bhv", "transport083")]
     public async global::System.Threading.Tasks.Task ACancellationSuppliedAtClientLevelAbortsARequestThatIsAlreadyInFlight()
     {
         var handler = new SignallingHangingHandler();
@@ -4070,7 +3980,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a call whose cancellation has already happened raises the cancellation error and sends nothing"
     )]
-    [Trait("bhv", "transport068")]
     public async global::System.Threading.Tasks.Task ACallWhoseCancellationHasAlreadyHappenedRaisesTheCancellationErrorAndSendsNothing()
     {
         var handler = new SignallingHangingHandler();
@@ -4094,7 +4003,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a call whose cancel signal is already aborted rejects at once and sends nothing"
     )]
-    [Trait("bhv", "misc152")]
     public async global::System.Threading.Tasks.Task ACallWhoseCancelSignalIsAlreadyAbortedRejectsAtOnceAndSendsNothing()
     {
         var handler = new SignallingHangingHandler();
@@ -4118,7 +4026,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a cancel signal set on the client or on a call cancels the same in flight request"
     )]
-    [Trait("bhv", "misc153")]
     public async global::System.Threading.Tasks.Task ACancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest()
     {
         var handler = new SignallingHangingHandler();
@@ -4139,7 +4046,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "an error that is not a network failure is never retried")]
-    [Trait("bhv", "misc160")]
     public async global::System.Threading.Tasks.Task AnErrorThatIsNotANetworkFailureIsNeverRetried()
     {
         var handler = new SequenceHandler(_ => Respond(400));
@@ -4156,7 +4062,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "after a dropped connection a POST or PATCH is sent once while QUERY is replayed"
     )]
-    [Trait("bhv", "misc161")]
     public async global::System.Threading.Tasks.Task AfterADroppedConnectionAPOSTOrPATCHIsSentOnceWhileQUERYIsReplayed()
     {
         var dropped = new SequenceHandler(_ =>
@@ -4193,7 +4098,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "after a dropped connection an idempotent request is sent again exactly once"
     )]
-    [Trait("bhv", "misc162")]
     public async global::System.Threading.Tasks.Task AfterADroppedConnectionAnIdempotentRequestIsSentAgainExactlyOnce()
     {
         var handler = new SequenceHandler(n =>
@@ -4213,7 +4117,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a one shot stream body is not replayed on retry while text bytes and absent bodies are"
     )]
-    [Trait("bhv", "misc163")]
     public async global::System.Threading.Tasks.Task AOneShotStreamBodyIsNotReplayedOnRetryWhileTextBytesAndAbsentBodiesAre()
     {
         var streamed = new SequenceHandler(_ => Respond(503));
@@ -4262,7 +4165,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a retry whose wait fits within the remaining timeout budget is sent")]
-    [Trait("bhv", "misc164")]
     public async global::System.Threading.Tasks.Task ARetryWhoseWaitFitsWithinTheRemainingTimeoutBudgetIsSent()
     {
         var handler = new SequenceHandler(n => n == 0 ? Respond(503) : Respond(200, null));
@@ -4280,7 +4182,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request body is replayed across a redirect that keeps the same plain text scheme"
     )]
-    [Trait("bhv", "misc165")]
     public async global::System.Threading.Tasks.Task ARequestBodyIsReplayedAcrossARedirectThatKeepsTheSamePlainTextScheme()
     {
         var handler = new RedirectingHandler(
@@ -4303,7 +4204,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a call that disables its deadline is not cut short while it waits to retry"
     )]
-    [Trait("bhv", "misc166")]
     public async global::System.Threading.Tasks.Task ACallThatDisablesItsDeadlineIsNotCutShortWhileItWaitsToRetry()
     {
         var handler = new SequenceHandler(n => n == 0 ? Respond(503, "1") : Respond(200, null));
@@ -4321,7 +4221,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request still receiving a retryable status is attempted up to the limit then fails"
     )]
-    [Trait("bhv", "misc167")]
     public async global::System.Threading.Tasks.Task ARequestStillReceivingARetryableStatusIsAttemptedUpToTheLimitThenFails()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -4339,7 +4238,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "with no retry setting a failing request is sent three times with pauses between"
     )]
-    [Trait("bhv", "misc168")]
     public async global::System.Threading.Tasks.Task WithNoRetrySettingAFailingRequestIsSentThreeTimesWithPausesBetween()
     {
         var handler = new SequenceHandler(_ => Respond(503, null));
@@ -4356,7 +4254,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the retry pause starts at half a second doubles each attempt and caps at eight seconds"
     )]
-    [Trait("bhv", "misc169")]
     public void TheRetryPauseStartsAtHalfASecondDoublesEachAttemptAndCapsAtEightSeconds()
     {
         var none = ResponseHeaders.Empty;
@@ -4370,7 +4267,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a tls or certificate failure is a network error on the first attempt and is never retried"
     )]
-    [Trait("bhv", "misc170")]
     public async global::System.Threading.Tasks.Task ATLSOrCertificateFailureIsANetworkErrorOnTheFirstAttemptAndIsNeverRetried()
     {
         var handler = new SequenceHandler(_ =>
@@ -4390,7 +4286,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "an in flight call that is cancelled through its token sends nothing more")]
-    [Trait("bhv", "transport084")]
     public async global::System.Threading.Tasks.Task AnInFlightCallThatIsCancelledThroughItsTokenSendsNothingMore()
     {
         using var cts = new CancellationTokenSource();
@@ -4412,7 +4307,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "every tls or certificate failure is recognised even when it is wrapped")]
-    [Trait("bhv", "misc170")]
     public async global::System.Threading.Tasks.Task EveryTLSOrCertificateFailureIsRecognisedEvenWhenItIsWrapped()
     {
         var wrapped = new Func<Exception>[]
@@ -4447,7 +4341,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "other failures are not tls or certificate failures")]
-    [Trait("bhv", "misc170")]
     public async global::System.Threading.Tasks.Task OtherFailuresAreNotTLSOrCertificateFailures()
     {
         var handler = new SequenceHandler(_ =>
@@ -4466,7 +4359,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a per call retry count above the transport limit applies to that call and allows more"
     )]
-    [Trait("bhv", "misc171")]
     public async global::System.Threading.Tasks.Task APerCallRetryCountAboveTheTransportLimitAppliesToThatCallAndAllowsMore()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -4483,7 +4375,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a body is replayed across a 307 or 308 from HTTPS to HTTP only when it is empty"
     )]
-    [Trait("bhv", "misc173")]
     public async global::System.Threading.Tasks.Task ABodyIsReplayedAcrossA307Or308FromHTTPSToHTTPOnlyWhenItIsEmpty()
     {
         var empty = new RedirectingHandler(
@@ -4528,7 +4419,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a header value refused for a line break or NUL byte is not repeated in the error"
     )]
-    [Trait("bhv", "misc174")]
     public async global::System.Threading.Tasks.Task AHeaderValueRefusedForALineBreakOrNULByteIsNotRepeatedInTheError()
     {
         var client = new DefaultApiClient(
@@ -4552,7 +4442,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a timeout still raises the network timeout error when an unused cancellation token is supplied"
     )]
-    [Trait("bhv", "transport085")]
     public async global::System.Threading.Tasks.Task ATimeoutStillRaisesTheNetworkTimeoutErrorWhenAnUnusedCancellationTokenIsSupplied()
     {
         var client = new DefaultApiClient(
@@ -4574,7 +4463,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "injected http client receives the request with sdk defaults applied")]
-    [Trait("bhv", "transport040")]
     public async global::System.Threading.Tasks.Task InjectedHttpClientReceivesTheRequestWithSdkDefaultsApplied()
     {
         HttpRequestMessage? seen = null;
@@ -4608,7 +4496,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "close never closes a caller supplied http client")]
-    [Trait("bhv", "lifecycle020")]
     public async global::System.Threading.Tasks.Task CloseNeverClosesACallerSuppliedHttpClient()
     {
         var injected = new HttpClient(new MockHandler(HttpStatusCode.OK, "ok"));
@@ -4624,7 +4511,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "closing a client never closes a transport the caller supplied")]
-    [Trait("bhv", "lifecycle009")]
     public async global::System.Threading.Tasks.Task ClosingAClientNeverClosesATransportTheCallerSupplied()
     {
         var handler = new DisposeTrackingHandler();
@@ -4736,7 +4622,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a successful response with no body is returned as a success with an empty body"
     )]
-    [Trait("bhv", "transport067")]
     public async global::System.Threading.Tasks.Task ASuccessfulResponseWithNoBodyIsReturnedAsASuccessWithAnEmptyBody()
     {
         var client = new DefaultApiClient(CreateMockHttpClient(HttpStatusCode.NoContent, ""));
@@ -4753,7 +4638,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a url written into diagnostics keeps only scheme host port and path")]
-    [Trait("bhv", "errors077")]
     public void AUrlWrittenIntoDiagnosticsKeepsOnlySchemeHostPortAndPath()
     {
         Assert.Equal(
@@ -4767,7 +4651,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a transport failure message never shows the query string of the request URL"
     )]
-    [Trait("bhv", "errors078")]
     public async global::System.Threading.Tasks.Task ATransportFailureMessageNeverShowsTheQueryStringOfTheRequestURL()
     {
         using RefusingPort refusing = new();
@@ -4791,7 +4674,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a per call timeout is passed to the transport and never exceeded by the request deadline"
     )]
-    [Trait("bhv", "transport070")]
     public async global::System.Threading.Tasks.Task APerCallTimeoutIsPassedToTheTransportAndNeverExceededByTheRequestDeadline()
     {
         var client = new DefaultApiClient(
@@ -4810,7 +4692,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a caller supplied HTTP client is the one every request is sent through unchanged"
     )]
-    [Trait("bhv", "transport081")]
     public async global::System.Threading.Tasks.Task ACallerSuppliedHTTPClientIsTheOneEveryRequestIsSentThroughUnchanged()
     {
         var seen = new List<HttpRequestMessage>();
@@ -4842,7 +4723,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "percent escapes in a proxy URLs user information are decoded before the credentials are sent"
     )]
-    [Trait("bhv", "transport076")]
     public void PercentEscapesInAProxyURLsUserInformationAreDecodedBeforeTheCredentialsAreSent()
     {
         Assert.Equal(
@@ -4860,7 +4740,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an unreadable directory or empty CA certificate path fails at build naming the file"
     )]
-    [Trait("bhv", "transport077")]
     public void AnUnreadableDirectoryOrEmptyCACertificatePathFailsAtBuildNamingTheFile()
     {
         string directory = Path.GetTempPath()
@@ -4946,7 +4825,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "plain requests are still honoured when maxRedirects is set")]
-    [Trait("bhv", "merged254")]
     public async global::System.Threading.Tasks.Task PlainRequestsAreStillHonouredWhenMaxRedirectsIsSet()
     {
         var handler = new ScriptedRedirectHandler(
@@ -5004,29 +4882,6 @@ public class DefaultApiClientUnitTest
             {
                 response.Headers.Location = step.Location;
             }
-            return global::System.Threading.Tasks.Task.FromResult(response);
-        }
-    }
-
-    private sealed class RawLocationRedirectHandler(string location) : HttpMessageHandler
-    {
-        public List<HttpRequestMessage> Requests { get; } = [];
-
-        protected override global::System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken
-        )
-        {
-            Requests.Add(request);
-            var response = new HttpResponseMessage(HttpStatusCode.Found)
-            {
-                Content = new StringContent(
-                    "{\"redirect\":\"empty\"}",
-                    Encoding.UTF8,
-                    "application/json"
-                ),
-            };
-            response.Headers.TryAddWithoutValidation("Location", location);
             return global::System.Threading.Tasks.Task.FromResult(response);
         }
     }
@@ -5325,7 +5180,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a per call header is sent and takes precedence over a configured header of the same name"
     )]
-    [Trait("bhv", "misc218")]
     public async global::System.Threading.Tasks.Task APerCallHeaderIsSentAndTakesPrecedenceOverAConfiguredHeaderOfTheSameName()
     {
         HttpRequestMessage? sent = null;
@@ -5350,7 +5204,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an operation with several servers sends its request to the server chosen for it"
     )]
-    [Trait("bhv", "misc219")]
     public async global::System.Threading.Tasks.Task AnOperationWithSeveralServersSendsItsRequestToTheServerChosenForIt()
     {
         var chosen = new ServerConfiguration(
@@ -5377,7 +5230,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a call returning the full response keeps the status code and decodes the bodys union type"
     )]
-    [Trait("bhv", "misc220")]
     public async global::System.Threading.Tasks.Task ACallReturningTheFullResponseKeepsTheStatusCodeAndDecodesTheBodysUnionType()
     {
         var client = new DefaultApiClient(
@@ -5394,7 +5246,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a credential is sent with the security scheme the operation declares such as an API key header"
     )]
-    [Trait("bhv", "misc221")]
     public async global::System.Threading.Tasks.Task ACredentialIsSentWithTheSecuritySchemeTheOperationDeclaresSuchAsAnAPIKeyHeader()
     {
         string[] apiKeyHeaderNames = ["X-API-Key", "X-Internal-Key", "X-Legacy'n&Key"];
@@ -5424,7 +5275,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a success response with a 201 status and an empty body returns no data without an error"
     )]
-    [Trait("bhv", "misc222")]
     public async global::System.Threading.Tasks.Task ASuccessResponseWithA201StatusAndAnEmptyBodyReturnsNoDataWithoutAnError()
     {
         var client = new DefaultApiClient(
@@ -5441,7 +5291,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect that turns the follow-up into a GET drops the body and its length"
     )]
-    [Trait("bhv", "misc223")]
     public async global::System.Threading.Tasks.Task ARedirectThatTurnsTheFollowUpIntoAGETDropsTheBodyAndItsLength()
     {
         var seeOther = new RedirectingHandler(
@@ -5472,7 +5321,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "credential default headers are not sent to another origin after a redirect"
     )]
-    [Trait("bhv", "misc224")]
     public async global::System.Threading.Tasks.Task CredentialDefaultHeadersAreNotSentToAnotherOriginAfterARedirect()
     {
         var handler = new RedirectingHandler(
@@ -5494,7 +5342,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a 3xx response with no Location header is returned to the caller as the final response"
     )]
-    [Trait("bhv", "misc225")]
     public async global::System.Threading.Tasks.Task A3xxResponseWithNoLocationHeaderIsReturnedToTheCallerAsTheFinalResponse()
     {
         var handler = new ScriptedRedirectHandler([(HttpStatusCode.Redirect, null)]);
@@ -5512,7 +5359,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "with redirects followed a 302 is followed to its target and the final 200 is returned"
     )]
-    [Trait("bhv", "misc226")]
     public async global::System.Threading.Tasks.Task WithRedirectsFollowedA302IsFollowedToItsTargetAndTheFinal200IsReturned()
     {
         var handler = new RedirectingHandler(
@@ -5533,7 +5379,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a network error before any response is retried so a dropped connection sends again"
     )]
-    [Trait("bhv", "misc227")]
     public async global::System.Threading.Tasks.Task ANetworkErrorBeforeAnyResponseIsRetriedSoADroppedConnectionSendsAgain()
     {
         var handler = new DropThenAnswerHandler();
@@ -5551,7 +5396,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an unparseable Retry-After header is ignored and the retry uses the normal backoff delay"
     )]
-    [Trait("bhv", "misc228")]
     public async global::System.Threading.Tasks.Task AnUnparseableRetryAfterHeaderIsIgnoredAndTheRetryUsesTheNormalBackoffDelay()
     {
         var handler = new SequenceHandler(n =>
@@ -5569,7 +5413,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a per call max retries value overrides the client setting for that call")]
-    [Trait("bhv", "misc229")]
     public async global::System.Threading.Tasks.Task APerCallMaxRetriesValueOverridesTheClientSettingForThatCall()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -5586,7 +5429,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a retryable answer after a redirect starts the call again from its first URL with one retry count"
     )]
-    [Trait("bhv", "retries061")]
     public async global::System.Threading.Tasks.Task ARetryableAnswerAfterARedirectStartsTheCallAgainFromItsFirstUrlWithOneRetryCount()
     {
         var handler = new SequenceHandler(index =>
@@ -5632,7 +5474,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a retry after a wait sends the authentication headers the authenticator gives then"
     )]
-    [Trait("bhv", "retries062")]
     public async global::System.Threading.Tasks.Task ARetryAfterAWaitSendsTheAuthenticationHeadersTheAuthenticatorGivesThen()
     {
         var handler = new SequenceHandler(index => index == 0 ? Respond(503) : Respond(200, null));
@@ -5663,7 +5504,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a retry whose authenticator fails reports the failure that asked for it"
     )]
-    [Trait("bhv", "retries062")]
     [InlineData(false)]
     [InlineData(true)]
     public async global::System.Threading.Tasks.Task ARetryWhoseAuthenticatorFailsReportsTheFailureThatAskedForIt(
@@ -5713,7 +5553,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "an ISO 8859 1 error response body decodes to UTF-8 text in the error")]
-    [Trait("bhv", "misc237")]
     public async global::System.Threading.Tasks.Task AnISO88591ErrorResponseBodyDecodesToUTF8TextInTheError()
     {
         var handler = new RawByteHandler(
@@ -5736,7 +5575,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an operations query parameter is serialized when no authenticator is configured"
     )]
-    [Trait("bhv", "misc239")]
     public async global::System.Threading.Tasks.Task AnOperationsQueryParameterIsSerializedWhenNoAuthenticatorIsConfigured()
     {
         HttpRequestMessage? sent = null;
@@ -5837,7 +5675,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a multipart form upload sends its file part with the file content in the request"
     )]
-    [Trait("bhv", "misc240")]
     public async global::System.Threading.Tasks.Task AMultipartFormUploadSendsItsFilePartWithTheFileContentInTheRequest()
     {
         string? wireText = null;
@@ -5866,7 +5703,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect to a non HTTP scheme surfaces as an API error carrying the redirect status"
     )]
-    [Trait("bhv", "misc265")]
     public async global::System.Threading.Tasks.Task ARedirectToANonHTTPSchemeSurfacesAsAnAPIErrorCarryingTheRedirectStatus()
     {
         var handler = new RedirectingHandler(
@@ -5890,7 +5726,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a text plain response is returned as raw text and never decoded even if it looks like base64 text"
     )]
-    [Trait("bhv", "operations161")]
     public async global::System.Threading.Tasks.Task ATextPlainResponseIsReturnedAsRawTextAndNeverDecodedEvenIfItLooksLikeBase64Text()
     {
         var client = new DefaultApiClient(
@@ -5926,7 +5761,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect refusal in one request does not change the outcome of concurrent requests"
     )]
-    [Trait("bhv", "redirects047")]
     public async global::System.Threading.Tasks.Task ARedirectRefusalInOneRequestDoesNotChangeTheOutcomeOfConcurrentRequests()
     {
         var refused = new DefaultApiClient(
@@ -5946,7 +5780,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect chain past the timeout budget fails with a timeout error shared across all hops"
     )]
-    [Trait("bhv", "redirects054")]
     public async global::System.Threading.Tasks.Task ARedirectChainPastTheTimeoutBudgetFailsWithATimeoutErrorSharedAcrossAllHops()
     {
         var handler = new SlowRedirectHandler();
@@ -5964,7 +5797,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a redirect to a scheme other than http or https is refused with an error")]
-    [Trait("bhv", "redirects055")]
     public async global::System.Threading.Tasks.Task ARedirectToASchemeOtherThanHttpOrHttpsIsRefusedWithAnError()
     {
         var handler = new RedirectingHandler(
@@ -5981,7 +5813,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request opting out of default headers sends none and the next request sends them again"
     )]
-    [Trait("bhv", "redirects056")]
     public async global::System.Threading.Tasks.Task ARequestOptingOutOfDefaultHeadersSendsNoneAndTheNextRequestSendsThemAgain()
     {
         var sent = new List<HttpRequestMessage>();
@@ -6017,7 +5848,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request body is resent unchanged when a 307 redirect keeps the same scheme"
     )]
-    [Trait("bhv", "retries046")]
     public async global::System.Threading.Tasks.Task ARequestBodyIsResentUnchangedWhenA307RedirectKeepsTheSameScheme()
     {
         var handler = new RedirectingHandler(
@@ -6037,7 +5867,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "all attempts and their waits stay within the callers timeout and an overrunning wait is skipped"
     )]
-    [Trait("bhv", "retries047")]
     public async global::System.Threading.Tasks.Task AllAttemptsAndTheirWaitsStayWithinTheCallersTimeoutAndAnOverrunningWaitIsSkipped()
     {
         var handler = new SequenceHandler(_ => Respond(429, "10"));
@@ -6075,7 +5904,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the default client retries a 503 over a real connection and returns the later success"
     )]
-    [Trait("bhv", "retries048")]
     public async global::System.Threading.Tasks.Task TheDefaultClientRetriesA503OverARealConnectionAndReturnsTheLaterSuccess()
     {
         var handler = new SequenceHandler(n => n == 0 ? Respond(503, "0") : Respond(200, null));
@@ -6093,7 +5921,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the max retries setting allows that many retries after the first attempt then the last failure"
     )]
-    [Trait("bhv", "retries049")]
     public async global::System.Threading.Tasks.Task TheMaxRetriesSettingAllowsThatManyRetriesAfterTheFirstAttemptThenTheLastFailure()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -6111,7 +5938,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a Retry-After header given as an HTTP date is honoured as the time left until that date"
     )]
-    [Trait("bhv", "retries050")]
     public void ARetryAfterHeaderGivenAsAnHTTPDateIsHonouredAsTheTimeLeftUntilThatDate()
     {
         var now = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -6127,7 +5953,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request with a body fails with status 307 when a redirect downgrades https to http"
     )]
-    [Trait("bhv", "retries051")]
     public async global::System.Threading.Tasks.Task ARequestWithABodyFailsWithStatus307WhenARedirectDowngradesHttpsToHttp()
     {
         var handler = new RedirectingHandler(
@@ -6182,12 +6007,11 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a missing CA certificate file is rejected even when verification is off naming the file"
     )]
-    [Trait("bhv", "misc270")]
     public void AMissingCACertificateFileIsRejectedEvenWhenVerificationIsOffNamingTheFile()
     {
         string path = Path.Combine(
             Path.GetTempPath(),
-            "misc270-" + Guid.NewGuid().ToString("N") + ".pem"
+            "missing-ca-" + Guid.NewGuid().ToString("N") + ".pem"
         );
         var transport = TransportOptions.Builder().VerifySsl(false).CaCertPath(path).Build();
 
@@ -6250,7 +6074,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a registered decoder is advertised in Accept-Encoding after the built in codecs and decodes it"
     )]
-    [Trait("bhv", "transport801")]
     public async global::System.Threading.Tasks.Task ARegisteredDecoderIsAdvertisedInAcceptEncodingAfterTheBuiltInCodecsAndDecodesIt()
     {
         using RawServer server = ContentEncodingServer();
@@ -6282,7 +6105,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a zstd response is decoded through a registered zstd decoder")]
-    [Trait("bhv", "transport006")]
     public async global::System.Threading.Tasks.Task AZstdResponseIsDecodedThroughARegisteredZstdDecoder()
     {
         using RawServer server = ContentEncodingServer();
@@ -6304,7 +6126,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a zstd body whose frame does not declare its size is decoded whatever the expansion ratio"
     )]
-    [Trait("bhv", "transport075")]
     public async global::System.Threading.Tasks.Task AZstdBodyWhoseFrameDoesNotDeclareItsSizeIsDecodedWhateverTheExpansionRatio()
     {
         using RawServer server = ContentEncodingServer();
@@ -6332,7 +6153,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a response with an encoding the SDK cannot decode is refused with the unsupported message"
     )]
-    [Trait("bhv", "misc285")]
     public async global::System.Threading.Tasks.Task AResponseWithAnEncodingTheSDKCannotDecodeIsRefusedWithTheUnsupportedMessage()
     {
         var handler = new SequenceHandler(_ =>
@@ -6357,7 +6177,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "default headers the caller supplies replace the SDK user agent and request id on the wire"
     )]
-    [Trait("bhv", "misc266")]
     public async global::System.Threading.Tasks.Task DefaultHeadersTheCallerSuppliesReplaceTheSDKUserAgentAndRequestIdOnTheWire()
     {
         var values = new List<string>();
@@ -6390,7 +6209,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a caller supplied HTTP clients own default headers are sent on the wire with each request"
     )]
-    [Trait("bhv", "misc267")]
     public async global::System.Threading.Tasks.Task ACallerSuppliedHTTPClientsOwnDefaultHeadersAreSentOnTheWireWithEachRequest()
     {
         var values = new List<string>();
@@ -6480,7 +6298,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "stops after max retries and returns the last response")]
-    [Trait("bhv", "retries024")]
     public async global::System.Threading.Tasks.Task StopsAfterMaxRetriesAndReturnsTheLastResponse()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -6498,7 +6315,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "by default a failed request is retried twice with backoff so three requests reach the wire"
     )]
-    [Trait("bhv", "misc296")]
     public async global::System.Threading.Tasks.Task ByDefaultAFailedRequestIsRetriedTwiceWithBackoffSoThreeRequestsReachTheWire()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -6513,7 +6329,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Theory(DisplayName = "retries exactly the retryable statuses")]
-    [Trait("bhv", "retries021")]
     [InlineData(408)]
     [InlineData(409)]
     [InlineData(429)]
@@ -6537,7 +6352,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a status outside the retryable set, such as 400, 403, 404 or 501, is sent once and not replayed"
     )]
-    [Trait("bhv", "retries007")]
     [InlineData(400)]
     [InlineData(404)]
     [InlineData(501)]
@@ -6558,7 +6372,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a retry limit of 0 sends the request once")]
-    [Trait("bhv", "retries018")]
     public async global::System.Threading.Tasks.Task ARetryLimitOf0SendsTheRequestOnce()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -6593,7 +6406,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a per call max retries replaces the transport setting for that call only")]
-    [Trait("bhv", "retries004")]
     public async global::System.Threading.Tasks.Task APerCallMaxRetriesReplacesTheTransportSettingForThatCallOnly()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -6638,7 +6450,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a shouldRetry that answers false stops a retry the SDK would make")]
-    [Trait("bhv", "retries971")]
     public async global::System.Threading.Tasks.Task AShouldRetryThatAnswersFalseStopsARetryTheSDKWouldMake()
     {
         Assert.Equal(1, await SentWith("GET", _ => Respond(503), (_, _) => false));
@@ -6648,7 +6459,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a shouldRetry that answers true retries a status the SDK would not up to max retries"
     )]
-    [Trait("bhv", "retries972")]
     public async global::System.Threading.Tasks.Task AShouldRetryThatAnswersTrueRetriesAStatusTheSDKWouldNotUpToMaxRetries()
     {
         Assert.Equal(3, await SentWith("POST", _ => Respond(423), (_, _) => true));
@@ -6658,7 +6468,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a shouldRetry is given each failed attempt and the decision of the SDK and is not asked for a success or without a retry left"
     )]
-    [Trait("bhv", "retries973")]
     public async global::System.Threading.Tasks.Task AShouldretryIsGivenEachFailedAttemptAndTheDecisionOfTheSdkAndIsNotAskedForASuccessOrWithoutARetryLeft()
     {
         List<string> asked = [];
@@ -6681,7 +6490,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a shouldRetry can retry a dropped connection of a POST which the SDK does not retry"
     )]
-    [Trait("bhv", "retries974")]
     public async global::System.Threading.Tasks.Task AShouldretryCanRetryADroppedConnectionOfAPostWhichTheSdkDoesNotRetry()
     {
         List<string> asked = [];
@@ -6703,7 +6511,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "an error that shouldRetry throws ends the call and reaches the caller")]
-    [Trait("bhv", "retries975")]
     public async global::System.Threading.Tasks.Task AnErrorThatShouldRetryThrowsEndsTheCallAndReachesTheCaller()
     {
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -6718,7 +6525,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a per call max retries of 0 disables the retries the transport allows")]
-    [Trait("bhv", "retries014")]
     public async global::System.Threading.Tasks.Task APerCallMaxRetriesOf0DisablesTheRetriesTheTransportAllows()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -6734,7 +6540,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a per call timeout replaces the transport timeout")]
-    [Trait("bhv", "transport028")]
     public async global::System.Threading.Tasks.Task APerCallTimeoutReplacesTheTransportTimeout()
     {
         var client = new DefaultApiClient(
@@ -6750,7 +6555,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a per call timeout bounds the whole call including the body and a trickling body fails in budget"
     )]
-    [Trait("bhv", "transport094")]
     public async global::System.Threading.Tasks.Task APerCallTimeoutBoundsTheWholeCallIncludingTheBodyAndATricklingBodyFailsInBudget()
     {
         using RawServer server = RawServer.Serve(
@@ -6797,7 +6601,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "with a response size limit a larger buffered body fails with the too large error"
     )]
-    [Trait("bhv", "transport095")]
     public async global::System.Threading.Tasks.Task WithAResponseSizeLimitALargerBufferedBodyFailsWithTheTooLargeError()
     {
         using RawServer server = RawServer.Serve(
@@ -6864,7 +6667,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "with a response size limit a small compressed body that inflates past it fails the same way"
     )]
-    [Trait("bhv", "transport096")]
     public async global::System.Threading.Tasks.Task WithAResponseSizeLimitASmallCompressedBodyThatInflatesPastItFailsTheSameWay()
     {
         byte[] compressed = GzipBytes(new string('\0', 100000));
@@ -6904,7 +6706,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a timeout is not retried")]
-    [Trait("bhv", "retries042")]
     public async global::System.Threading.Tasks.Task ATimeoutIsNotRetried()
     {
         /* A timeout raised by the transport carries a TimeoutException inside the
@@ -6924,7 +6725,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a network error before a response is retried")]
-    [Trait("bhv", "retries013")]
     public async global::System.Threading.Tasks.Task ANetworkErrorBeforeAResponseIsRetried()
     {
         var handler = new SequenceHandler(n =>
@@ -6942,7 +6742,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the last network error is reported once the retries are spent")]
-    [Trait("bhv", "retries033")]
     public async global::System.Threading.Tasks.Task TheLastNetworkErrorIsReportedOnceTheRetriesAreSpent()
     {
         var handler = new SequenceHandler(_ => throw new HttpRequestException("refused"));
@@ -6956,7 +6755,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a multipart body with a single use file part is not retried")]
-    [Trait("bhv", "retries003")]
     public async global::System.Threading.Tasks.Task AMultipartBodyWithASingleUseFilePartIsNotRetried()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -6979,7 +6777,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a multipart body whose file parts are replayable is retried")]
-    [Trait("bhv", "retries003")]
     public async global::System.Threading.Tasks.Task AMultipartBodyWhoseFilePartsAreReplayableIsRetried()
     {
         var handler = new SequenceHandler(n => n == 0 ? Respond(503) : Respond(200, null));
@@ -7003,7 +6800,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a string body is sent again unchanged on every retry")]
-    [Trait("bhv", "retries034")]
     public async global::System.Threading.Tasks.Task AStringBodyIsSentAgainUnchangedOnEveryRetry()
     {
         var handler = new SequenceHandler(_ => Respond(503));
@@ -7019,7 +6815,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a 503 is sent again until it succeeds")]
-    [Trait("bhv", "retries038")]
     public async global::System.Threading.Tasks.Task A503IsSentAgainUntilItSucceeds()
     {
         var handler = new SequenceHandler(n => n < 2 ? Respond(503) : Respond(200, null));
@@ -7076,7 +6871,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an unauthorized response is returned after one request when no authenticator can refresh"
     )]
-    [Trait("bhv", "retries043")]
     public async global::System.Threading.Tasks.Task AnUnauthorizedResponseIsReturnedAfterOneRequestWhenNoAuthenticatorCanRefresh()
     {
         var handler = new SequenceHandler(_ => Respond(401));
@@ -7094,7 +6888,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "when request ids are supplied each retry is sent with an identifier that differs from earlier ones"
     )]
-    [Trait("bhv", "retries044")]
     public async global::System.Threading.Tasks.Task WhenRequestIdsAreSuppliedEachRetryIsSentWithAnIdentifierThatDiffersFromEarlierOnes()
     {
         var handler = new SequenceHandler(n => n < 2 ? Respond(503) : Respond(200, null));
@@ -7109,7 +6902,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a request id the caller sends stays the same on every retry")]
-    [Trait("bhv", "retries060")]
     public async global::System.Threading.Tasks.Task ARequestIdTheCallerSendsStaysTheSameOnEveryRetry()
     {
         var handler = new SequenceHandler(n => n < 2 ? Respond(503) : Respond(200, null));
@@ -7129,7 +6921,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a request without a body carries no content length unless its method is POST PUT or PATCH"
     )]
-    [Trait("bhv", "headers810")]
     public async global::System.Threading.Tasks.Task ARequestWithoutABodyCarriesNoContentLengthUnlessItsMethodIsPostPutOrPatch()
     {
         using RawServer server = RawServer.Serve(
@@ -7159,7 +6950,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "every retry is a fresh request that carries the same authentication headers again"
     )]
-    [Trait("bhv", "retries039")]
     public async global::System.Threading.Tasks.Task EveryRetryIsAFreshRequestThatCarriesTheSameAuthenticationHeadersAgain()
     {
         var handler = new SequenceHandler(n => n < 2 ? Respond(503) : Respond(200, null));
@@ -7187,7 +6977,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a retry asks the authenticator for the headers again")]
-    [Trait("bhv", "retries005")]
     public async global::System.Threading.Tasks.Task ARetryAsksTheAuthenticatorForTheHeadersAgain()
     {
         var handler = new SequenceHandler(n => n == 0 ? Respond(503) : Respond(200, null));
@@ -7215,7 +7004,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "waits for a Retry-After given in seconds")]
-    [Trait("bhv", "retries026")]
     public async global::System.Threading.Tasks.Task WaitsForARetryAfterGivenInSeconds()
     {
         var handler = new SequenceHandler(n => n == 0 ? Respond(429, "1") : Respond(200, null));
@@ -7240,7 +7028,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the retry budget ends a call with its last response once the injected clock passes the timeout"
     )]
-    [Trait("bhv", "clock005")]
     public async global::System.Threading.Tasks.Task TheRetryBudgetEndsACallWithItsLastResponseOnceTheInjectedClockPassesTheTimeout()
     {
         var handler = new SequenceHandler(_ => Respond(503, null));
@@ -7260,7 +7047,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a retry after given as an HTTP date is counted on the injected clock")]
-    [Trait("bhv", "clock007")]
     public async global::System.Threading.Tasks.Task ARetryAfterGivenAsAnHttpDateIsCountedOnTheInjectedClock()
     {
         var time = new FakeTimeProvider();
@@ -7296,7 +7082,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the retries never extend the end to end timeout")]
-    [Trait("bhv", "retries025")]
     public async global::System.Threading.Tasks.Task TheRetriesNeverExtendTheEndToEndTimeout()
     {
         var handler = new SequenceHandler(_ => Respond(503, "5"));
@@ -7317,7 +7102,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "cancelling the caller during the wait stops the retrying")]
-    [Trait("bhv", "retries028")]
     public async global::System.Threading.Tasks.Task CancellingTheCallerDuringTheWaitStopsTheRetrying()
     {
         var handler = new SequenceHandler(_ => Respond(503, "30"));
@@ -7334,7 +7118,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "backoff doubles from half a second to eight seconds with quarter jitter")]
-    [Trait("bhv", "retries027")]
     public void BackoffDoublesFromHalfASecondToEightSecondsWithQuarterJitter()
     {
         var none = ResponseHeaders.Empty;
@@ -7348,7 +7131,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the retry backoff jitter takes at most a quarter off the delay")]
-    [Trait("bhv", "retries030")]
     public void TheRetryBackoffJitterTakesAtMostAQuarterOffTheDelay()
     {
         var none = ResponseHeaders.Empty;
@@ -7361,7 +7143,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the retry backoff starts at half a second doubles up to eight seconds and has up to 25 percent jitter"
     )]
-    [Trait("bhv", "retries041")]
     public void TheRetryBackoffStartsAtHalfASecondDoublesUpToEightSecondsAndHasUpTo25PercentJitter()
     {
         var none = ResponseHeaders.Empty;
@@ -7375,7 +7156,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "falls back to the backoff when Retry-After is not understood")]
-    [Trait("bhv", "retries029")]
     public void FallsBackToTheBackoffWhenRetryAfterIsNotUnderstood()
     {
         var now = DateTimeOffset.UtcNow;
@@ -7394,7 +7174,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "the retry after header is read by one grammar and any other value falls back to the backoff"
     )]
-    [Trait("bhv", "retries052")]
     [InlineData("0", 0.0)]
     [InlineData("7", 7.0)]
     [InlineData("1.5", 1.5)]
@@ -7433,7 +7212,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "an X-Should-Retry header decides whether an error response is retried")]
-    [Trait("bhv", "retries064")]
     public void AnXShouldRetryHeaderDecidesWhetherAnErrorResponseIsRetried()
     {
         Assert.True(DefaultApiClient.ShouldRetry(400, Named("X-Should-Retry", "true")));
@@ -7446,7 +7224,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a Retry-After-Ms header in milliseconds wins over Retry-After")]
-    [Trait("bhv", "retries065")]
     public void ARetryAfterMsHeaderInMillisecondsWinsOverRetryAfter()
     {
         var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -7479,7 +7256,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a Retry-After header given as an HTTP date is honoured")]
-    [Trait("bhv", "retries022")]
     public void ARetryAfterHeaderGivenAsAnHttpDateIsHonoured()
     {
         var wall = DateTimeOffset.UtcNow;
@@ -7497,7 +7273,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a Retry-After delay is capped at 60 seconds")]
-    [Trait("bhv", "retries023")]
     public void ARetryAfterDelayIsCappedAt60Seconds()
     {
         var wall = DateTimeOffset.UtcNow;
@@ -7641,7 +7416,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "credential bearing header names are recognised in any letter case others are not"
     )]
-    [Trait("bhv", "misc175")]
     [InlineData("authorization")]
     [InlineData("COOKIE")]
     public void CredentialBearingHeaderNamesAreRecognisedInAnyLetterCaseOthersAreNot(string name)
@@ -7653,7 +7427,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a default Content-Type header in any letter case is not sent when the request has no body"
     )]
-    [Trait("bhv", "misc177")]
     public async global::System.Threading.Tasks.Task ADefaultContentTypeHeaderInAnyLetterCaseIsNotSentWhenTheRequestHasNoBody()
     {
         HttpRequestMessage? seen = null;
@@ -7685,7 +7458,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "closing a client returns without waiting for a running request and does not cancel it"
     )]
-    [Trait("bhv", "misc184")]
     public async global::System.Threading.Tasks.Task ClosingAClientReturnsWithoutWaitingForARunningRequestAndDoesNotCancelIt()
     {
         var entered = new TaskCompletionSource<bool>();
@@ -7715,7 +7487,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a body or multipart file that can no longer be read fails the call not sending empty"
     )]
-    [Trait("bhv", "misc101")]
     public async global::System.Threading.Tasks.Task ABodyOrMultipartFileThatCanNoLongerBeReadFailsTheCallNotSendingEmpty()
     {
         var handler = new CapturingHandler(async req =>
@@ -7767,7 +7538,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a multipart file part takes its content type from its extension or octet stream if unknown"
     )]
-    [Trait("bhv", "serialization120")]
     public async global::System.Threading.Tasks.Task AMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown()
     {
         string? wireText = null;
@@ -7932,7 +7702,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a model sent as a multipart part uses its wire property names and the SDK date format"
     )]
-    [Trait("bhv", "serialization121")]
     public async global::System.Threading.Tasks.Task AModelSentAsAMultipartPartUsesItsWirePropertyNamesAndTheSDKDateFormat()
     {
         string? wireText = null;
@@ -7968,7 +7737,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a multipart name with a carriage return line feed or NUL is refused and a quote is escaped"
     )]
-    [Trait("bhv", "serialization123")]
     public async global::System.Threading.Tasks.Task AMultipartNameWithACarriageReturnLineFeedOrNULIsRefusedAndAQuoteIsEscaped()
     {
         var rejecting = new SequenceHandler(_ => Respond(200, null));
@@ -8013,7 +7781,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a non ASCII multipart filename is sent with an ASCII fallback and an RFC 5987 encoded form"
     )]
-    [Trait("bhv", "serialization124")]
     public void ANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC5987EncodedForm()
     {
         string directive = DefaultApiClient.BuildFilenameDirective("naïve.txt");
@@ -8024,7 +7791,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a non ASCII multipart field name is preserved as UTF-8 in the part header"
     )]
-    [Trait("bhv", "serialization126")]
     public async global::System.Threading.Tasks.Task ANonASCIIMultipartFieldNameIsPreservedAsUTF8InThePartHeader()
     {
         byte[]? wireBytes = null;
@@ -8053,7 +7819,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "primitive multipart parts are sent as plain text and only model parts are sent as JSON"
     )]
-    [Trait("bhv", "serialization127")]
     public async global::System.Threading.Tasks.Task PrimitiveMultipartPartsAreSentAsPlainTextAndOnlyModelPartsAreSentAsJSON()
     {
         string? wireText = null;
@@ -8078,7 +7843,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a response body decodes with its declared charset and falls back to UTF-8 otherwise"
     )]
-    [Trait("bhv", "serialization119")]
     public async global::System.Threading.Tasks.Task AResponseBodyDecodesWithItsDeclaredCharsetAndFallsBackToUtf8Otherwise()
     {
         Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
@@ -8123,7 +7887,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a response whose Content-Encoding does not match its body raises the API error not a crash"
     )]
-    [Trait("bhv", "transport089")]
     public async global::System.Threading.Tasks.Task AResponseWhoseContentEncodingDoesNotMatchItsBodyRaisesTheAPIErrorNotACrash()
     {
         var client = new DefaultApiClient(new HttpClient(new GzipLieHandler()));
@@ -8142,7 +7905,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the SDK leaves a caller supplied file or upload stream open after sending the request"
     )]
-    [Trait("bhv", "transport091")]
     public async global::System.Threading.Tasks.Task TheSDKLeavesACallerSuppliedFileOrUploadStreamOpenAfterSendingTheRequest()
     {
         var stream = new MemoryStream(new byte[] { 1, 2, 3 });
@@ -8166,7 +7928,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a caller supplied HTTP client or connection pool receives the SDKs request"
     )]
-    [Trait("bhv", "transport092")]
     public async global::System.Threading.Tasks.Task ACallerSuppliedHTTPClientOrConnectionPoolReceivesTheSDKsRequest()
     {
         Uri? received = null;
@@ -8260,7 +8021,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a binary stream call delivers the bytes in order and returns before the body has ended"
     )]
-    [Trait("bhv", "streaming001")]
     public async global::System.Threading.Tasks.Task ABinaryStreamCallDeliversTheBytesInOrderAndReturnsBeforeTheBodyHasEnded()
     {
         using RawServer server = RawServer.Serve(
@@ -8294,7 +8054,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the call timeout bounds only the wait for the response headers not the body"
     )]
-    [Trait("bhv", "streaming010")]
     public async global::System.Threading.Tasks.Task TheCallTimeoutBoundsOnlyTheWaitForTheResponseHeadersNotTheBody()
     {
         using RawServer server = RawServer.Serve(
@@ -8324,7 +8083,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the idle timeout raises a network timeout error when the server stalls mid body"
     )]
-    [Trait("bhv", "streaming011")]
     public async global::System.Threading.Tasks.Task TheIdleTimeoutRaisesANetworkTimeoutErrorWhenTheServerStallsMidBody()
     {
         using RawServer server = RawServer.Serve(
@@ -8359,7 +8117,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a stalled streamed body fails once the injected clock passes its idle timeout"
     )]
-    [Trait("bhv", "clock004")]
     public async global::System.Threading.Tasks.Task AStalledStreamedBodyFailsOnceTheInjectedClockPassesItsIdleTimeout()
     {
         using RawServer server = RawServer.Serve(
@@ -8411,26 +8168,106 @@ public class DefaultApiClientUnitTest
     )]
     public async global::System.Threading.Tasks.Task ABufferedCallWhoseHeadersNeverArriveTimesOutOnTheInjectedClock()
     {
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using RawServer server = RawServer.Serve(
+            async (self, _, _, _) =>
+            {
+                asked.TrySetResult();
+                _ = await self.AwaitReleaseAsync();
+            }
+        );
         var time = new FakeTimeProvider();
-        var client = new DefaultApiClient(
-            new HttpClient(new HangingHandler()),
+        using var client = new DefaultApiClient(
             TransportOptions.Builder().TimeProvider(time).Timeout(60000).MaxRetries(0).Build()
         );
+        long started = Stopwatch.GetTimestamp();
 
-        var call = SendGet(client);
-        await time.AwaitArmedAsync(TimeSpan.FromMilliseconds(60000));
+        var call = client.SendRequestAsync(
+            "GET",
+            new Uri(server.Url("/items/blob")),
+            new Dictionary<string, string>(),
+            null
+        );
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(5));
         time.Advance(TimeSpan.FromMilliseconds(59999));
         Assert.False(call.IsCompleted);
 
         time.Advance(TimeSpan.FromMilliseconds(1));
         var error = await Assert.ThrowsAsync<NetworkTimeoutException>(() => call);
         Assert.Equal(0, error.StatusCode);
+        Assert.Equal("Request timed out after 60000 ms", error.Message);
+        Assert.Equal(1, server.Hits);
+        Assert.True(Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(5));
+    }
+
+    [Fact(DisplayName = "a stalled TLS handshake fails at the call timeout and not earlier")]
+    public async global::System.Threading.Tasks.Task AStalledTlsHandshakeFailsAtTheCallTimeoutAndNotEarlier()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int connections = 0;
+        _ = global::System.Threading.Tasks.Task.Run(async () =>
+        {
+            while (true)
+            {
+                TcpClient socket;
+                try
+                {
+                    socket = await listener.AcceptTcpClientAsync();
+                }
+                catch (Exception ex)
+                    when (ex
+                            is ObjectDisposedException
+                                or SocketException
+                                or InvalidOperationException
+                    )
+                {
+                    return;
+                }
+                Interlocked.Increment(ref connections);
+                _ = global::System.Threading.Tasks.Task.Run(async () =>
+                {
+                    using (socket)
+                    {
+                        try
+                        {
+                            byte[] buffer = new byte[4096];
+                            while (await socket.GetStream().ReadAsync(buffer) > 0) { }
+                        }
+                        catch (IOException)
+                        {
+                            /* the client gave up */
+                        }
+                    }
+                });
+            }
+        });
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var client = new DefaultApiClient(
+            TransportOptions.Builder().Timeout(12000).MaxRetries(0).Build()
+        );
+        long started = Stopwatch.GetTimestamp();
+
+        var error = await Assert.ThrowsAsync<NetworkTimeoutException>(() =>
+            client.SendRequestAsync(
+                "GET",
+                new Uri($"https://127.0.0.1:{port}/items"),
+                new Dictionary<string, string>(),
+                null
+            )
+        );
+
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
+        Assert.Equal(0, error.StatusCode);
+        Assert.Equal("Request timed out after 12000 ms", error.Message);
+        /* A timer and the stopwatch round differently, by less than one timer tick. */
+        Assert.InRange(elapsed.TotalMilliseconds, 11984, 20000);
+        Assert.Equal(1, Volatile.Read(ref connections));
     }
 
     [Fact(
         DisplayName = "a call whose credential fetch moves the injected clock past its timeout fails before it is sent"
     )]
-    [Trait("bhv", "clock002")]
     public async global::System.Threading.Tasks.Task ACallWhoseCredentialFetchMovesTheInjectedClockPastItsTimeoutFailsBeforeItIsSent()
     {
         var time = new FakeTimeProvider();
@@ -8451,7 +8288,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a call that finishes before the clock passes its timeout is not cancelled"
     )]
-    [Trait("bhv", "clock003")]
     public async global::System.Threading.Tasks.Task ACallThatFinishesBeforeTheClockPassesItsTimeoutIsNotCancelled()
     {
         var handler = new GatedHandler();
@@ -8474,7 +8310,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the response header deadline of a streamed call is read on the injected clock"
     )]
-    [Trait("bhv", "clock006")]
     public async global::System.Threading.Tasks.Task TheResponseHeaderDeadlineOfAStreamedCallIsReadOnTheInjectedClock()
     {
         using RawServer server = RawServer.Serve(
@@ -8505,7 +8340,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a connection reset in the middle of the body raises a network error and is not retried"
     )]
-    [Trait("bhv", "streaming012")]
     public async global::System.Threading.Tasks.Task AConnectionResetInTheMiddleOfTheBodyRaisesANetworkErrorAndIsNotRetried()
     {
         using RawServer server = RawServer.Serve(
@@ -8528,7 +8362,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a body shorter than its Content-Length raises a network error never a silent short success"
     )]
-    [Trait("bhv", "streaming013")]
     public async global::System.Threading.Tasks.Task ABodyShorterThanItsContentLengthRaisesANetworkErrorNeverASilentShortSuccess()
     {
         using RawServer server = RawServer.Serve(
@@ -8787,7 +8620,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a streaming call retries a 503 before the headers and then streams the retried response"
     )]
-    [Trait("bhv", "streaming014")]
     public async global::System.Threading.Tasks.Task AStreamingCallRetriesA503BeforeTheHeadersAndThenStreamsTheRetriedResponse()
     {
         using RawServer server = RawServer.Serve(
@@ -8813,7 +8645,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a streaming call never retries after the first body byte was delivered")]
-    [Trait("bhv", "streaming015")]
     public async global::System.Threading.Tasks.Task AStreamingCallNeverRetriesAfterTheFirstBodyByteWasDelivered()
     {
         using RawServer server = RawServer.Serve(
@@ -8838,7 +8669,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a streaming call follows a redirect before the body and strips credentials across origins"
     )]
-    [Trait("bhv", "streaming016")]
     public async global::System.Threading.Tasks.Task AStreamingCallFollowsARedirectBeforeTheBodyAndStripsCredentialsAcrossOrigins()
     {
         using RawServer target = RawServer.Serve(
@@ -8885,7 +8715,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "closing a stream twice is safe and aborts the connection")]
-    [Trait("bhv", "streaming019")]
     public async global::System.Threading.Tasks.Task ClosingAStreamTwiceIsSafeAndAbortsTheConnection()
     {
         using RawServer server = RawServer.Serve(
@@ -8911,7 +8740,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "cancelling the call aborts the stream and is never raised as a timeout")]
-    [Trait("bhv", "streaming020")]
     public async global::System.Threading.Tasks.Task CancellingTheCallAbortsTheStreamAndIsNeverRaisedAsATimeout()
     {
         using RawServer silent = RawServer.Serve(
@@ -8973,7 +8801,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "cancelling the client cancellation token mid stream aborts the next read with the cancellation error"
     )]
-    [Trait("bhv", "streaming800")]
     public async global::System.Threading.Tasks.Task CancellingTheClientCancellationTokenMidStreamAbortsTheNextReadWithTheCancellationError()
     {
         using RawServer stalled = RawServer.Serve(
@@ -9012,7 +8839,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the string form of a stream hides credentials the query and the data")]
-    [Trait("bhv", "streaming022")]
     public async global::System.Threading.Tasks.Task TheStringFormOfAStreamHidesCredentialsTheQueryAndTheData()
     {
         using RawServer server = RawServer.Serve(
@@ -9050,7 +8876,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "closing a live endless stream returns promptly without waiting for the server to finish"
     )]
-    [Trait("bhv", "streaming031")]
     public async global::System.Threading.Tasks.Task ClosingALiveEndlessStreamReturnsPromptlyWithoutWaitingForTheServerToFinish()
     {
         using RawServer server = RawServer.Serve(
@@ -9077,7 +8902,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a reset or truncation after the headers raises a stream error which is a network error"
     )]
-    [Trait("bhv", "streaming032")]
     public async global::System.Threading.Tasks.Task AResetOrTruncationAfterTheHeadersRaisesAStreamErrorWhichIsANetworkError()
     {
         using RawServer reset = RawServer.Serve(
@@ -9112,7 +8936,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "stopping a stream early without reading it to the end releases the connection"
     )]
-    [Trait("bhv", "streaming033")]
     public async global::System.Threading.Tasks.Task StoppingAStreamEarlyWithoutReadingItToTheEndReleasesTheConnection()
     {
         using RawServer server = RawServer.Serve(
@@ -9134,7 +8957,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the read all helper of a byte stream returns every byte in order and closes the stream"
     )]
-    [Trait("bhv", "streaming029")]
     public async global::System.Threading.Tasks.Task TheReadAllHelperOfAByteStreamReturnsEveryByteInOrderAndClosesTheStream()
     {
         byte[] payload = new byte[100_000];
@@ -9220,7 +9042,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a gzip encoded stream is decoded incrementally so the first item arrives early"
     )]
-    [Trait("bhv", "streaming006")]
     public async global::System.Threading.Tasks.Task AGzipEncodedStreamIsDecodedIncrementallySoTheFirstItemArrivesEarly()
     {
         using MemoryStream sink = new();
@@ -9277,7 +9098,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a corrupt compressed stream raises an API error with the real status and is not retried"
     )]
-    [Trait("bhv", "streaming007")]
     public async global::System.Threading.Tasks.Task ACorruptCompressedStreamRaisesAnAPIErrorWithTheRealStatusAndIsNotRetried()
     {
         using RawServer server = RawServer.Serve(
@@ -9316,7 +9136,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an SSE stream reconnects after the connection drops and sends the last event id"
     )]
-    [Trait("bhv", "sse007")]
     public async global::System.Threading.Tasks.Task AnSSEStreamReconnectsAfterTheConnectionDropsAndSendsTheLastEventId()
     {
         using RawServer server = RawServer.Serve(
@@ -9356,7 +9175,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an idle timeout on an SSE stream counts as a lost connection and reconnects"
     )]
-    [Trait("bhv", "sse015")]
     public async global::System.Threading.Tasks.Task AnIdleTimeoutOnAnSSEStreamCountsAsALostConnectionAndReconnects()
     {
         using RawServer server = RawServer.Serve(
@@ -9388,7 +9206,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an SSE comment line such as a heartbeat is skipped but counts as idle timeout activity"
     )]
-    [Trait("bhv", "sse018")]
     public async global::System.Threading.Tasks.Task AnSSECommentLineSuchAsAHeartbeatIsSkippedButCountsAsIdleTimeoutActivity()
     {
         using RawServer server = RawServer.Serve(
@@ -9509,7 +9326,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a streamed upload of unknown length is sent chunked and arrives intact")]
-    [Trait("bhv", "streaming023")]
     public async global::System.Threading.Tasks.Task AStreamedUploadOfUnknownLengthIsSentChunkedAndArrivesIntact()
     {
         byte[] data = Patterned(300_000);
@@ -9546,7 +9362,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a streamed upload with a known length sends Content-Length")]
-    [Trait("bhv", "streaming024")]
     public async global::System.Threading.Tasks.Task AStreamedUploadWithAKnownLengthSendsContentLength()
     {
         byte[] data = Patterned(100_000);
@@ -9608,7 +9423,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a caller supplied upload stream is never closed by the SDK")]
-    [Trait("bhv", "streaming025")]
     public async global::System.Threading.Tasks.Task ACallerSuppliedUploadStreamIsNeverClosedByTheSDK()
     {
         using RawServer server = RawServer.Serve(
@@ -9647,7 +9461,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a replayable upload is rewound and retried after a 503 and a single use upload is not"
     )]
-    [Trait("bhv", "streaming026")]
     public async global::System.Threading.Tasks.Task AReplayableUploadIsRewoundAndRetriedAfterA503AndASingleUseUploadIsNot()
     {
         byte[] data = Patterned(20_000);
@@ -9701,7 +9514,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a 307 or 308 with a single use upload is refused and the body is never buffered"
     )]
-    [Trait("bhv", "streaming027")]
     public async global::System.Threading.Tasks.Task A307Or308WithASingleUseUploadIsRefusedAndTheBodyIsNeverBuffered()
     {
         byte[] data = Patterned(20_000);
@@ -9755,7 +9567,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "every intermediate response of a followed redirect chain is released")]
-    [Trait("bhv", "merged238")]
     public async global::System.Threading.Tasks.Task EveryIntermediateResponseOfAFollowedRedirectChainIsReleased()
     {
         var handler = new ReleaseTrackingRedirectHandler([
@@ -9778,7 +9589,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Theory(DisplayName = "exactly the five redirect statuses are followed and no other status is")]
-    [Trait("bhv", "merged241")]
     [InlineData(300, false)]
     [InlineData(301, true)]
     [InlineData(302, true)]
@@ -9811,7 +9621,6 @@ public class DefaultApiClientUnitTest
     [Theory(
         DisplayName = "a header value with a line break or nul byte is refused before anything is sent"
     )]
-    [Trait("bhv", "merged076")]
     [InlineData("first\r\nInjected: yes")]
     [InlineData("first\0second")]
     public async global::System.Threading.Tasks.Task AHeaderValueWithALineBreakOrNulByteIsRefusedBeforeAnythingIsSent(
@@ -9832,45 +9641,133 @@ public class DefaultApiClientUnitTest
         Assert.Empty(handler.Requests);
     }
 
+    /* The refusal of a CA file with this content, up to the parameter name that ArgumentException adds. */
+    private static string CaRefusal(string contents)
+    {
+        string path = Path.Combine(
+            Path.GetTempPath(),
+            "refused-ca-" + Guid.NewGuid().ToString("N") + ".pem"
+        );
+        File.WriteAllText(path, contents);
+        try
+        {
+            var transport = TransportOptions.Builder().CaCertPath(path).Build();
+            var ex = Assert.Throws<ArgumentException>(() => new DefaultApiClient(transport));
+            string start = $"failed to parse CA certificate from \"{path}\": ";
+            Assert.StartsWith(start, ex.Message, StringComparison.Ordinal);
+            return ex.Message[start.Length..];
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact(DisplayName = "a malformed ca certificate block is rejected when the client is built")]
-    [Trait("bhv", "merged088")]
     public void AMalformedCaCertificateBlockIsRejectedWhenTheClientIsBuilt()
     {
+        const string damaged = "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n";
+        string valid = File.ReadAllText(
+            Path.Combine(Directory.GetCurrentDirectory(), "Test", "Resources", "certs", "ca.pem")
+        );
+        if (!valid.EndsWith('\n'))
+        {
+            valid += "\n";
+        }
         foreach (
             string contents in new[]
             {
-                "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n",
-                "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n",
+                "-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n",
+                damaged,
                 "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
                 "-----BEGIN CERTIFICATE-----\nMIIB\n",
+                valid + damaged,
+                damaged + valid,
             }
         )
         {
-            string path = Path.Combine(
-                Path.GetTempPath(),
-                "merged088-" + Guid.NewGuid().ToString("N") + ".pem"
-            );
-            File.WriteAllText(path, contents);
-            try
-            {
-                var transport = TransportOptions.Builder().CaCertPath(path).Build();
+            string reason = CaRefusal(contents);
+            Assert.False(string.IsNullOrWhiteSpace(reason.Split(" (Parameter")[0]), contents);
+            Assert.DoesNotContain("no PEM blocks found", reason, StringComparison.Ordinal);
+        }
+        Assert.StartsWith(
+            "no PEM blocks found",
+            CaRefusal("not a certificate"),
+            StringComparison.Ordinal
+        );
+    }
 
-                var ex = Assert.Throws<ArgumentException>(() => new DefaultApiClient(transport));
-                Assert.Contains(
-                    "failed to parse CA certificate",
-                    ex.Message,
-                    StringComparison.Ordinal
-                );
-            }
-            finally
+    [Fact(DisplayName = "a CA certificate file that holds only a private key is refused")]
+    public void ACaCertificateFileThatHoldsOnlyAPrivateKeyIsRefused()
+    {
+        const string kind = "PRIVATE KEY-----\n";
+        string reason = CaRefusal("-----BEGIN " + kind + "aGVsbG8=\n-----END " + kind);
+
+        Assert.StartsWith(
+            "no X.509 certificate found in a PEM block",
+            reason,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact(DisplayName = "a gzip body of several members is decoded to the content of all")]
+    public async global::System.Threading.Tasks.Task AGzipBodyOfSeveralMembersIsDecodedToTheContentOfAll()
+    {
+        byte[] first = GzipBytes("first ");
+        byte[] all = [.. first, .. GzipBytes("second")];
+        using DefaultApiClient plain = new(TransportOptions.Builder().MaxRetries(0).Build());
+        using DefaultApiClient capped = new(
+            TransportOptions.Builder().MaxRetries(0).MaxResponseBytes(1000).Build()
+        );
+        using DefaultApiClient tight = new(
+            TransportOptions.Builder().MaxRetries(0).MaxResponseBytes(8).Build()
+        );
+
+        foreach (int cut in new[] { all.Length, first.Length, first.Length + 1 })
+        {
+            using RawServer server = RawServer.Serve(
+                async (_, socket, _, _) =>
+                {
+                    await RawServer.HeadAsync(
+                        socket,
+                        200,
+                        "Content-Type: text/plain",
+                        "Content-Encoding: gzip",
+                        "Content-Length: " + all.Length
+                    );
+                    await RawServer.WriteBytesAsync(socket, all[..cut]);
+                    if (cut < all.Length)
+                    {
+                        await global::System.Threading.Tasks.Task.Delay(100);
+                        await RawServer.WriteBytesAsync(socket, all[cut..]);
+                    }
+                }
+            );
+            var url = new Uri(server.Url("/items"));
+            foreach (DefaultApiClient client in new[] { plain, capped })
             {
-                File.Delete(path);
+                var buffered = await client.SendRequestAsync(
+                    "GET",
+                    url,
+                    new Dictionary<string, string>(),
+                    null
+                );
+                Assert.Equal("first second", buffered.Body);
+            }
+            await using ByteStream streamed = Wrap(await OpenStreamAsync(plain, server, "/items"));
+            Assert.Equal("first second", Text(await streamed.ReadAllAsync()));
+
+            if (cut == all.Length)
+            {
+                var error = await Assert.ThrowsAsync<ResponseTooLargeException>(() =>
+                    tight.SendRequestAsync("GET", url, new Dictionary<string, string>(), null)
+                );
+                Assert.Equal(200, error.StatusCode);
             }
         }
     }
 
     [Fact(DisplayName = "a body that is already decoded is left untouched by decoding")]
-    [Trait("bhv", "merged008")]
     public async global::System.Threading.Tasks.Task ABodyThatIsAlreadyDecodedIsLeftUntouchedByDecoding()
     {
         var client = new DefaultApiClient(
@@ -9890,7 +9787,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "an explicit utf-16le charset label decodes without sniffing the byte order mark"
     )]
-    [Trait("bhv", "merged131")]
     public async global::System.Threading.Tasks.Task AnExplicitUtf16LeCharsetLabelDecodesWithoutSniffingTheByteOrderMark()
     {
         byte[] bytes = [0xFF, 0xFE, 0x61, 0x00, 0x62, 0x00];
@@ -9908,7 +9804,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "an unknown charset label has no registered encoding")]
-    [Trait("bhv", "merged157")]
     public void AnUnknownCharsetLabelHasNoRegisteredEncoding()
     {
         byte[] bytes = Encoding.UTF8.GetBytes("caf\u00e9");
@@ -9924,7 +9819,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a windows-1252 charset label decodes the body with that code page")]
-    [Trait("bhv", "merged222")]
     public async global::System.Threading.Tasks.Task AWindows1252CharsetLabelDecodesTheBodyWithThatCodePage()
     {
         Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
@@ -9949,7 +9843,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a corrupt compressed body raises a decoding error that is not a missing library error"
     )]
-    [Trait("bhv", "merged042")]
     public async global::System.Threading.Tasks.Task ACorruptCompressedBodyRaisesADecodingErrorThatIsNotAMissingLibraryError()
     {
         var client = new DefaultApiClient(
@@ -9976,7 +9869,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a corrupt compressed error response keeps its status")]
-    [Trait("bhv", "merged043")]
     public async global::System.Threading.Tasks.Task ACorruptCompressedErrorResponseKeepsItsStatus()
     {
         var client = new DefaultApiClient(
@@ -10003,7 +9895,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a declared list header reads every line of a repeated header.")]
-    [Trait("bhv", "merged054")]
     public async global::System.Threading.Tasks.Task ADeclaredListHeaderReadsEveryLineOfARepeatedHeader()
     {
         var httpClient = new HttpClient(
@@ -10027,7 +9918,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a header name that no spec declares is not treated as credential-bearing")]
-    [Trait("bhv", "merged074")]
     public void AHeaderNameThatNoSpecDeclaresIsNotTreatedAsCredentialBearing()
     {
         Assert.Contains("Authorization", DefaultApiClient.SensitiveHeaderNames);
@@ -10038,7 +9928,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a request header value with a nul byte is refused before sending")]
-    [Trait("bhv", "merged175")]
     public async global::System.Threading.Tasks.Task ARequestHeaderValueWithANulByteIsRefusedBeforeSending()
     {
         var client = new DefaultApiClient(CreateMockHttpClient(HttpStatusCode.OK, "{}"));
@@ -10054,7 +9943,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a retry after date already in the past means no wait")]
-    [Trait("bhv", "merged182")]
     public void ARetryAfterDateAlreadyInThePastMeansNoWait()
     {
         var now = DateTimeOffset.UtcNow;
@@ -10067,7 +9955,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "text xml and javascript content types are text while pdf and png are not")]
-    [Trait("bhv", "merged261")]
     public void TextXmlAndJavascriptContentTypesAreTextWhilePdfAndPngAreNot()
     {
         Assert.True(DefaultApiClient.IsTextContentType("text/xml"));
@@ -10092,7 +9979,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "the sensitive header names are stored in lower case")]
-    [Trait("bhv", "merged323")]
     public void TheSensitiveHeaderNamesAreStoredInLowerCase()
     {
         Assert.All(
@@ -10102,7 +9988,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "two urls with the same origin are recognised as the same origin")]
-    [Trait("bhv", "merged342")]
     public void TwoUrlsWithTheSameOriginAreRecognisedAsTheSameOrigin()
     {
         Assert.True(
@@ -10120,7 +10005,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a bounded read of a streamed response gives a buffered response")]
-    [Trait("bhv", "merged010")]
     public async global::System.Threading.Tasks.Task ABoundedReadOfAStreamedResponseGivesABufferedResponse()
     {
         var client = new DefaultApiClient(CreateMockHttpClient(HttpStatusCode.OK, "streamed-body"));
@@ -10181,7 +10065,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a cancellation token is cancelled once the injected clock passes its deadline"
     )]
-    [Trait("bhv", "merged026")]
     public async global::System.Threading.Tasks.Task ACancellationTokenIsCancelledOnceTheInjectedClockPassesItsDeadline()
     {
         var time = new FakeTimeProvider();
@@ -10267,7 +10150,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a redirect answered after the injected clock passed the timeout is not followed"
     )]
-    [Trait("bhv", "merged172")]
     public async global::System.Threading.Tasks.Task ARedirectAnsweredAfterTheInjectedClockPassedTheTimeoutIsNotFollowed()
     {
         var time = new FakeTimeProvider();
@@ -10303,7 +10185,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a retried streamed call reads its time budget on the injected clock")]
-    [Trait("bhv", "merged181")]
     public async global::System.Threading.Tasks.Task ARetriedStreamedCallReadsItsTimeBudgetOnTheInjectedClock()
     {
         var time = new FakeTimeProvider();
@@ -10348,7 +10229,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a streamed retry is refused once the injected clock passes the deadline")]
-    [Trait("bhv", "merged194")]
     public async global::System.Threading.Tasks.Task AStreamedRetryIsRefusedOnceTheInjectedClockPassesTheDeadline()
     {
         var time = new FakeTimeProvider();
@@ -10396,7 +10276,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "the sensitive header names listed in a comment have no dangling separator"
     )]
-    [Trait("bhv", "merged324")]
     public void TheSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator()
     {
         Assert.NotEmpty(DefaultApiClient.SensitiveHeaderNames);
@@ -10414,7 +10293,6 @@ public class DefaultApiClientUnitTest
     [Fact(
         DisplayName = "a single use request body refuses a second send with an invalid state error"
     )]
-    [Trait("bhv", "merged192")]
     public void ASingleUseRequestBodyRefusesASecondSendWithAnInvalidStateError()
     {
         var body = BodySource.Once(new MemoryStream(Encoding.UTF8.GetBytes("once")));
@@ -10427,7 +10305,6 @@ public class DefaultApiClientUnitTest
     }
 
     [Fact(DisplayName = "a relative redirect location is resolved against the request url")]
-    [Trait("bhv", "merged174")]
     public async global::System.Threading.Tasks.Task ARelativeRedirectLocationIsResolvedAgainstTheRequestUrl()
     {
         var handler = new RedirectingHandler(

@@ -62,3 +62,5 @@ public struct ParcelList: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.parcels), forKey: .parcels)
   }
 }
+
+extension ParcelList: JSONObjectModel {}

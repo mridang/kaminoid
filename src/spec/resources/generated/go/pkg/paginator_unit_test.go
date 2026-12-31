@@ -16,7 +16,6 @@ import (
 	"testing"
 )
 
-// bhv: pagination033
 func TestPaginator_ALinkHeaderOnSeveralLinesIsReadWholeAndARelNextOnTheSecondLineIsFollowed(t *testing.T) {
 	t.Parallel()
 	var asked []string
@@ -41,7 +40,6 @@ func TestPaginator_ALinkHeaderOnSeveralLinesIsReadWholeAndARelNextOnTheSecondLin
 	}
 }
 
-// bhv: pagination034
 func TestPaginator_AnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(t *testing.T) {
 	t.Parallel()
 	for _, next := range []string{"", "  "} {
@@ -62,7 +60,6 @@ func TestPaginator_AnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(t *t
 	}
 }
 
-// bhv: merged336
 func TestPaginator_TheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody(t *testing.T) {
 	t.Parallel()
 	pages := newLinkPaginator("http://localhost/items", "/items", func(_ *string) (*ApiResult[[]string], error) {
@@ -84,7 +81,6 @@ func TestPaginator_TheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsO
 	}
 }
 
-// bhv: merged277
 func TestPaginator_TheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty(t *testing.T) {
 	t.Parallel()
 	for header, want := range map[string]string{
@@ -98,7 +94,6 @@ func TestPaginator_TheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty(t *testing
 	}
 }
 
-// bhv: merged317
 func TestPaginator_TheRelationsOfALinkAreSplitOnAnyWhiteSpace(t *testing.T) {
 	t.Parallel()
 	const want = "https://api.example.com/items?page=2"

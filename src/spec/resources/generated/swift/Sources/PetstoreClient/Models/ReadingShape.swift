@@ -109,12 +109,10 @@ public struct ReadingShape: Codable, @unchecked Sendable {
       matched.append(v)
     }
     if matched.isEmpty {
-      throw DecodingError.dataCorrupted(
-        DecodingError.Context(
-          codingPath: decoder.codingPath,
-          debugDescription: "Data does not match any anyOf schemas for ReadingShape"
-        )
+      throw SerializationException(
+        message: "Data does not match any anyOf schemas for ReadingShape"
       )
+      .at(decoder.codingPath)
     }
     self._values = matched
   }

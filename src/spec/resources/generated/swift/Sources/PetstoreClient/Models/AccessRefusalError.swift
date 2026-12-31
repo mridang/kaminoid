@@ -56,3 +56,5 @@ public struct AccessRefusalError: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.code), forKey: .code)
   }
 }
+
+extension AccessRefusalError: JSONObjectModel {}

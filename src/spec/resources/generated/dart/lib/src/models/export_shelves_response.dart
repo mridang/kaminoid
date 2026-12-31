@@ -48,12 +48,12 @@ class ExportShelvesResponse {
         'Cannot serialize ExportShelvesResponse: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is Uint8List || v is ReservationReceipt || false)) {
       throw SerializationException(
-        'Cannot serialize ExportShelvesResponse: ${v.runtimeType} is not a variant of ExportShelvesResponse',
+        'ExportShelvesResponse holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {

@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
@@ -72,7 +71,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("hooks024")
   @DisplayName("a hook sees the headers as edited by the hooks before it")
   void hookSeesTheHeadersAsEditedByTheHooksBeforeIt() {
     CallHook first =
@@ -93,7 +91,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("hooks020")
   @DisplayName(
       "chained hooks start in order finish their observers in reverse and skip a no op hook")
   void chainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() {
@@ -130,7 +127,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("hooks025")
   @DisplayName(
       "a later hook that refuses the call finishes the observers already started and the caller"
           + " gets its error")
@@ -345,7 +341,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("logging001")
   @DisplayName("the logging hook writes one debug record with the agreed fields")
   void theLoggingHookWritesOneDebugRecordWithTheAgreedFields() {
     RecordingLogger logger = logged(Level.DEBUG);
@@ -357,14 +352,12 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("logging002")
   @DisplayName("no record of the logging hook holds a query string a header value or a credential")
   void noRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() {
     assertFalse(logged(Level.TRACE).records().toString().contains("hidden-value"));
   }
 
   @Test
-  @Tag("logging003")
   @DisplayName("the logging hook writes one warning record for a retry")
   void theLoggingHookWritesOneWarningRecordForARetry() {
     RecordingLogger logger = new RecordingLogger(Level.DEBUG);
@@ -381,7 +374,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("merged018")
   @DisplayName("a call hook chain returns no observer when no hook returns one.")
   void callHookChainReturnsNoObserverWhenNoHookReturnsOne() {
     CallHook silent = (info, headers) -> null;
@@ -389,7 +381,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("merged029")
   @DisplayName("a chain of no hooks does nothing")
   void chainOfNoHooksDoesNothing() {
     assertNull(CallHook.chain().start(INFO, new HashMap<>()));
@@ -404,7 +395,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("merged069")
   @DisplayName("a failing observer does not stop the other observers from finishing")
   void failingObserverDoesNotStopTheOtherObserversFromFinishing() {
     List<String> events = new ArrayList<>();
@@ -426,7 +416,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("merged226")
   @DisplayName("call info cuts the query string and the fragment and reads the host")
   void callInfoCutsTheQueryStringAndTheFragmentAndReadsTheHost() throws ApiException {
     List<CallInfo> seen = new ArrayList<>();
@@ -456,7 +445,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("merged227")
   @DisplayName("call info reads the host without port userinfo or brackets")
   void callInfoReadsTheHostWithoutPortUserinfoOrBrackets() throws ApiException {
     List<CallInfo> seen = new ArrayList<>();
@@ -488,7 +476,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("merged020")
   @DisplayName(
       "a call that names no spec operation falls back to the operation name and request path")
   void callThatNamesNoSpecOperationFallsBackToTheOperationNameAndRequestPath() throws ApiException {

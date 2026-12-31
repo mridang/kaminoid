@@ -18,7 +18,6 @@ from petstore_client.object_serializer import ObjectSerializer
 
 
 class TestMetadataTypedAdditionalProperties:
-    @pytest.mark.bhv("models008")
     def test_serialize_empty_metadata(self) -> None:
         from petstore_client.models import Metadata
 
@@ -26,12 +25,10 @@ class TestMetadataTypedAdditionalProperties:
         result = ObjectSerializer().serialize(metadata)
         assert result is not None
 
-    @pytest.mark.bhv("models003")
     def test_an_empty_json_object_decodes_to_an_empty_model(self) -> None:
         metadata = ObjectSerializer().deserialize("{}", "Metadata")
         assert metadata is not None
 
-    @pytest.mark.bhv("models030")
     def test_a_schema_named_with_dots_a_hyphen_and_an_accent_is_one_model_with_a_plain_name(
         self,
     ) -> None:
@@ -40,7 +37,6 @@ class TestMetadataTypedAdditionalProperties:
         )
         assert model.label == "x"
 
-    @pytest.mark.bhv("models004")
     def test_deserializes_additional_string_properties(self) -> None:
         metadata = ObjectSerializer().deserialize(
             '{"createdAt":"2024-01-01T00:00:00Z","customField":"hello"}', "Metadata"
@@ -48,7 +44,6 @@ class TestMetadataTypedAdditionalProperties:
         assert metadata is not None
         assert metadata.additional_properties == {"customField": "hello"}
 
-    @pytest.mark.bhv("models011")
     def test_a_round_trip_preserves_the_additional_properties_of_a_model(self) -> None:
         from petstore_client.models import Metadata
 
@@ -60,7 +55,6 @@ class TestMetadataTypedAdditionalProperties:
         assert metadata is not None
         assert metadata.additional_properties == extras
 
-    @pytest.mark.bhv("misc093")
     def test_additional_properties_with_numeric_names_are_written_as_members_beside_the_named_fields(
         self,
     ) -> None:
@@ -72,7 +66,6 @@ class TestMetadataTypedAdditionalProperties:
         assert data["404"] == "missing"
         assert data["7"] == "seven"
 
-    @pytest.mark.bhv("models009")
     def test_additional_properties_with_a_declared_value_type_are_exposed_as_a_string_keyed_map_of_it(
         self,
     ) -> None:
@@ -82,7 +75,6 @@ class TestMetadataTypedAdditionalProperties:
         assert isinstance(metadata.additional_properties["customField"], str)
         assert metadata.additional_properties["customField"] == "hello"
 
-    @pytest.mark.bhv("models704")
     def test_a_pattern_properties_value_schema_types_the_extra_properties_and_a_wrong_type_fails_decoding(
         self,
     ) -> None:
@@ -94,7 +86,6 @@ class TestMetadataTypedAdditionalProperties:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"s1":"three"}', "Sensors")
 
-    @pytest.mark.bhv("models025")
     def test_an_additional_property_with_the_wrong_json_type_fails_the_decode_and_extras_affect_equality(
         self,
     ) -> None:
@@ -114,7 +105,6 @@ class TestMetadataTypedAdditionalProperties:
         assert first.created_at == second.created_at
         assert first != second
 
-    @pytest.mark.bhv("models026")
     def test_a_typed_additional_property_decodes_to_its_model_and_undeclared_keys_survive_a_round_trip(
         self,
     ) -> None:
@@ -138,7 +128,6 @@ class TestMetadataTypedAdditionalProperties:
         wire = json.loads(ObjectSerializer().serialize(metadata))
         assert wire["region"] == "eu"
 
-    @pytest.mark.bhv("models027")
     def test_a_null_additional_property_value_is_rejected_unless_the_value_schema_is_nullable(
         self,
     ) -> None:
@@ -148,7 +137,6 @@ class TestMetadataTypedAdditionalProperties:
         assert sparse is not None
         assert sparse.additional_properties == {"a": None}
 
-    @pytest.mark.bhv("models028")
     def test_a_typed_additional_property_is_written_back_at_the_top_level_after_the_declared_properties(
         self,
     ) -> None:
@@ -170,7 +158,6 @@ class TestMetadataTypedAdditionalProperties:
             ObjectSerializer().serialize(Blobs(additional_properties={"b": b"hi"}))
         ) == {"b": "aGk="}
 
-    @pytest.mark.bhv("models029")
     def test_a_free_form_additional_properties_keeps_accepting_and_returning_any_json_value(
         self,
     ) -> None:
@@ -185,7 +172,6 @@ class TestMetadataTypedAdditionalProperties:
             "d": None,
         }
 
-    @pytest.mark.bhv("models023")
     def test_undeclared_keys_named_like_the_sdks_own_methods_are_kept_as_additional_properties(
         self,
     ) -> None:
@@ -207,7 +193,6 @@ class TestMetadataTypedAdditionalProperties:
             "additional_properties": "bar",
         }
 
-    @pytest.mark.bhv("misc287")
     def test_a_wire_key_named_additional_properties_is_kept_as_an_extra_rather_than_clashing_with_them(
         self,
     ) -> None:
@@ -224,7 +209,6 @@ class TestMetadataTypedAdditionalProperties:
         assert metadata.additional_properties["additional_properties"] == "bar"
         assert metadata.additional_properties["region"] == "eu"
 
-    @pytest.mark.bhv("langpython086")
     def test_additional_properties_given_when_a_model_is_built_are_read_back_unchanged_by_key(
         self,
     ) -> None:
@@ -235,7 +219,6 @@ class TestMetadataTypedAdditionalProperties:
         metadata = Metadata(additional_properties={"k": "v"})
         assert metadata.additional_properties == {"k": "v"}
 
-    @pytest.mark.bhv("misc290")
     def test_an_undeclared_key_whose_value_is_a_dictionary_survives_a_serialize_and_deserialize_round_trip(
         self,
     ) -> None:
@@ -254,7 +237,6 @@ class TestMetadataTypedAdditionalProperties:
             pytest.fail(f"round-trip raised unexpectedly: {exc}")
         assert restored.additional_properties["additional_properties"] == "bar"
 
-    @pytest.mark.bhv("models001")
     def test_undeclared_keys_are_captured_into_additional_properties(self) -> None:
         from petstore_client.models import Metadata
 
@@ -264,7 +246,6 @@ class TestMetadataTypedAdditionalProperties:
 
         assert metadata.additional_properties == {"region": "eu"}
 
-    @pytest.mark.bhv("models010")
     def test_an_additional_property_named_like_an_unset_declared_property_is_not_written(
         self,
     ) -> None:
@@ -297,7 +278,6 @@ class TestMetadataTypedAdditionalProperties:
 
 
 class TestModelDocstringNoExampleNull:
-    @pytest.mark.bhv("models007")
     def test_no_generated_model_carries_a_literal_example_null_doc_line(self) -> None:
         # L1 parity — a generated model file must not carry a literal
         # "Example: null" / "@example null" documentation line (a JS/Java-style
@@ -312,7 +292,6 @@ class TestModelDocstringNoExampleNull:
         assert "Example: null" not in source
         assert "@example null" not in source
 
-    @pytest.mark.bhv("models006")
     def test_file_header_prints_the_info_description_without_backslash_escaped_quotes(
         self,
     ) -> None:
@@ -327,7 +306,6 @@ class TestModelDocstringNoExampleNull:
 
 
 class TestPackageManifest:
-    @pytest.mark.bhv("models002")
     def test_declares_a_non_empty_description(self) -> None:
         # manifest-description-missing: the published pyproject.toml must carry
         # a non-empty description (wired from the spec's appDescription) so the
@@ -340,7 +318,6 @@ class TestPackageManifest:
         assert isinstance(description, str)
         assert description.strip() != ""
 
-    @pytest.mark.bhv("merged292")
     def test_the_manifest_names_the_contact_of_the_specification_as_its_author(
         self,
     ) -> None:
@@ -350,7 +327,6 @@ class TestPackageManifest:
             {"name": "Petstore API support", "email": "support@example.com"}
         ]
 
-    @pytest.mark.bhv("merged242")
     def test_generated_documentation_text_carries_no_escaped_characters(self) -> None:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             description = tomllib.load(handle)["project"]["description"]
@@ -360,7 +336,6 @@ class TestPackageManifest:
 
 
 class TestMakefileTestTarget:
-    @pytest.mark.bhv("langpython088")
     def test_the_makefile_test_target_also_runs_the_hand_written_spec_directory(
         self,
     ) -> None:
@@ -386,7 +361,6 @@ class TestReadmeAndSkillsText:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             return str(tomllib.load(handle)["project"]["name"])
 
-    @pytest.mark.bhv("merged312")
     def test_the_readme_names_the_authors_of_the_manifest(self) -> None:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             authors = tomllib.load(handle)["project"]["authors"]
@@ -395,7 +369,6 @@ class TestReadmeAndSkillsText:
         for author in authors:
             assert author["name"] in readme
 
-    @pytest.mark.bhv("merged279")
     def test_the_cancellation_section_documents_the_client_wide_token_not_only_the_per_call_cancel(
         self,
     ) -> None:
@@ -409,15 +382,30 @@ class TestReadmeAndSkillsText:
         assert "does the same for every call of the client" in flat
 
     @pytest.mark.parametrize(
-        "helper", ["HeaderSelector", "ValueSerializer", "SseParser"]
+        "module,helper",
+        [
+            ("header_selector", "HeaderSelector"),
+            ("value_serializer", "ValueSerializer"),
+            ("event_stream", "SseParser"),
+        ],
     )
     def test_the_internal_helper_types_are_hidden_from_the_public_documentation(
-        self, helper: str
+        self, module: str, helper: str
     ) -> None:
         import petstore_client
 
         assert helper not in petstore_client.__all__
         assert not hasattr(petstore_client, helper)
+        loaded = importlib.import_module(f"petstore_client.{module}")
+        for documented in (loaded, getattr(loaded, helper)):
+            assert (documented.__doc__ or "").startswith(
+                "Internal, not part of the public API."
+            )
+        with open(os.path.join(os.getcwd(), "Makefile"), encoding="utf-8") as handle:
+            generated = next(
+                line for line in handle if line.startswith("\tsphinx-apidoc ")
+            )
+        assert f" petstore_client/{module}.py" in generated
 
     def test_the_internal_multipart_body_factory_is_hidden_from_the_public_documentation(
         self,
@@ -438,11 +426,9 @@ class TestReadmeAndSkillsText:
         assert "`TransportOptions.builder().proxy()` accepts only" in readme
         assert "dead code" not in readme
 
-    @pytest.mark.bhv("merged302")
     def test_readme_package_name_is_the_manifest_name(self) -> None:
         assert f"- Name: `{self._manifest_name()}`\n" in self._read("README.md")
 
-    @pytest.mark.bhv("metadata001")
     def test_the_readme_carries_an_api_information_section_with_the_spec_metadata(
         self,
     ) -> None:
@@ -450,7 +436,6 @@ class TestReadmeAndSkillsText:
         for name in ("`offset`", "`page`", "`has_more`", "`next_url`"):
             assert name in self._read("README.md")
 
-    @pytest.mark.bhv("metadata040")
     def test_the_makefile_has_the_target_names_that_every_sdk_shares(self) -> None:
         makefile = self._read("Makefile")
         for target in (
@@ -465,13 +450,11 @@ class TestReadmeAndSkillsText:
         ):
             assert f"\n{target}:" in makefile
 
-    @pytest.mark.bhv("langpython090")
     def test_the_install_command_in_the_skills_guide_uses_the_manifest_package_name(
         self,
     ) -> None:
         assert f"pip install {self._manifest_name()}\n" in self._read("SKILLS.md")
 
-    @pytest.mark.bhv("mocking009")
     def test_the_readme_has_a_testing_your_code_section_that_names_the_interfaces_and_shows_a_fake(
         self,
     ) -> None:
@@ -483,7 +466,6 @@ class TestReadmeAndSkillsText:
         assert "ClientProtocol" in section
         assert "class Fake" in section
 
-    @pytest.mark.bhv("merged303")
     def test_readme_opens_with_installation_and_usage_that_link_the_skills(
         self,
     ) -> None:
@@ -496,7 +478,6 @@ class TestReadmeAndSkillsText:
         assert f"pip install {self._manifest_name()}\n" in readme
         assert "[SKILLS.md](SKILLS.md)" in readme
 
-    @pytest.mark.bhv("langpython092")
     def test_the_readme_describes_the_supported_features_before_its_not_supported_section(
         self,
     ) -> None:
@@ -510,7 +491,6 @@ class TestReadmeAndSkillsText:
         ):
             assert readme.index(heading) < not_supported
 
-    @pytest.mark.bhv("merged306")
     def test_the_readme_documents_the_behaviours_that_most_surprise_callers(
         self,
     ) -> None:
@@ -534,7 +514,6 @@ class TestReadmeAndSkillsText:
         assert "Streaming is not supported" not in readme
         assert "They stay two objects on purpose" in readme
 
-    @pytest.mark.bhv("langpython094")
     def test_the_readme_lists_xml_bodies_link_objects_and_mutual_tls_as_not_supported(
         self,
     ) -> None:
@@ -542,13 +521,11 @@ class TestReadmeAndSkillsText:
         for heading in ("### XML bodies", "### Link Objects", "### Mutual TLS"):
             assert readme.index(heading) > readme.index("## Not supported")
 
-    @pytest.mark.bhv("merged332")
     def test_the_skills_models_sample_builds_or_copies_a_valid_model(self) -> None:
         skills = self._read("SKILLS.md")
         sample = skills[skills.index("## Models") : skills.index("## Binary")]
         assert "Required fields must be passed to the constructor" in sample
 
-    @pytest.mark.bhv("readme001")
     def test_the_readme_names_the_environment_variable_of_every_credential(
         self,
     ) -> None:
@@ -596,7 +573,6 @@ class TestReadmeAndSkillsText:
         assert "`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET`" in readme
         assert "`SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI`" in readme
 
-    @pytest.mark.bhv("merged301")
     def test_the_readme_and_the_skills_guide_name_the_credential_of_each_security_scheme(
         self,
     ) -> None:
@@ -625,7 +601,6 @@ class TestReadmeAndSkillsText:
             assert f"`{name}`" in self._read("README.md")
             assert f"`{name}`" in self._read("SKILLS.md")
 
-    @pytest.mark.bhv("merged300")
     def test_the_readme_and_the_skills_guide_describe_a_graceful_close(self) -> None:
         for document in ("README.md", "SKILLS.md"):
             text = self._read(document)
@@ -633,7 +608,6 @@ class TestReadmeAndSkillsText:
             assert "cancels every request" not in text
             assert "cookie-octet" in text
 
-    @pytest.mark.bhv("options044")
     def test_the_readme_names_the_builder_setter_that_rejects_a_socks_proxy(
         self,
     ) -> None:
@@ -644,7 +618,6 @@ class TestReadmeAndSkillsText:
         )
         assert "`TransportOptions.proxy()`" not in readme
 
-    @pytest.mark.bhv("merged267")
     def test_the_skills_configuration_section_lists_its_transport_subsections_in_the_shared_order(
         self,
     ) -> None:
@@ -660,7 +633,6 @@ class TestReadmeAndSkillsText:
         positions = [section.index(heading) for heading in headings]
         assert positions == sorted(positions)
 
-    @pytest.mark.bhv("skills001")
     def test_the_skills_guide_names_the_root_error_and_the_error_types_that_are_siblings_of_the_api_error(
         self,
     ) -> None:
@@ -675,7 +647,6 @@ class TestReadmeAndSkillsText:
         assert "  - `OAuth2TokenException`" in section
         assert "  - `ApiException`" in section
 
-    @pytest.mark.bhv("skills002")
     def test_the_skills_guide_documents_the_retries_in_its_configuration_section(
         self,
     ) -> None:
@@ -688,7 +659,6 @@ class TestReadmeAndSkillsText:
         for name in ("`offset`", "`page`", "`has_more`", "`next_url`"):
             assert name in self._read("SKILLS.md")
 
-    @pytest.mark.bhv("merged330")
     def test_the_skills_guide_names_the_authenticator_seam_of_the_language(
         self,
     ) -> None:
@@ -696,7 +666,6 @@ class TestReadmeAndSkillsText:
         assert "The `Authenticator` abstract base class is the seam for tests" in skills
         assert "`Authenticator` protocol" not in skills
 
-    @pytest.mark.bhv("merged270")
     def test_the_error_handling_example_in_the_skills_guide_passes_real_arguments(
         self,
     ) -> None:
@@ -734,7 +703,6 @@ class TestReadmeAndSkillsText:
         pattern = re.compile(r"^```(python[^\n]*)\n(.*?)^```", re.S | re.M)
         return [(match.group(1), match.group(2)) for match in pattern.finditer(text)]
 
-    @pytest.mark.bhv("examples001")
     def test_a_generated_sdk_ships_a_quickstart_example_that_builds_a_client_and_calls_one_operation(
         self,
     ) -> None:
@@ -744,7 +712,6 @@ class TestReadmeAndSkillsText:
         assert " as client:" in quickstart
         assert "await client.documents.search_documents(" in quickstart
 
-    @pytest.mark.bhv("examples002")
     def test_the_quickstart_reads_the_host_and_token_from_the_environment_and_holds_no_literal_credential(
         self,
     ) -> None:
@@ -758,7 +725,6 @@ class TestReadmeAndSkillsText:
             assert name in readme
         assert "your-token" not in quickstart
 
-    @pytest.mark.bhv("examples003")
     def test_the_readme_usage_fence_and_the_quickstart_hold_the_same_statements_line_for_line(
         self,
     ) -> None:
@@ -776,7 +742,6 @@ class TestReadmeAndSkillsText:
             assert found >= 0, stripped
             position = found + len(stripped)
 
-    @pytest.mark.bhv("examples004")
     def test_every_fence_in_the_readme_and_skills_tagged_with_the_sdk_language_declares_its_kind(
         self,
     ) -> None:
@@ -784,7 +749,6 @@ class TestReadmeAndSkillsText:
             for info, _ in self._fences(self._read(name)):
                 assert info in ("python file", "python statements"), (name, info)
 
-    @pytest.mark.bhv("examples005")
     def test_no_fence_tagged_with_the_sdk_language_holds_a_placeholder_line(
         self,
     ) -> None:
@@ -799,7 +763,6 @@ class TestReadmeAndSkillsText:
                     )
                     assert "model_construct(" not in line, (name, line)
 
-    @pytest.mark.bhv("examples006")
     def test_the_sdk_makefile_has_an_examples_target_that_builds_every_file_under_examples(
         self,
     ) -> None:
@@ -808,7 +771,6 @@ class TestReadmeAndSkillsText:
         assert "\nexamples-run: examples\n" in makefile
         assert "mypy examples/" in makefile
 
-    @pytest.mark.bhv("examples007")
     def test_the_reference_has_every_operation_and_a_call_of_each_one_that_is_not_deprecated(
         self,
     ) -> None:
@@ -823,7 +785,6 @@ class TestReadmeAndSkillsText:
 
 
 class TestOptionsImmutability:
-    @pytest.mark.bhv("options063")
     def test_a_built_per_call_options_object_cannot_have_its_fields_changed(
         self,
     ) -> None:
@@ -848,7 +809,6 @@ class TestOptionsPerCallSettings:
 
         return FindPetsByStatusOptions
 
-    @pytest.mark.bhv("options055")
     def test_a_call_made_without_per_call_options_keeps_the_client_timeout_retry_limit_and_headers(
         self,
     ) -> None:
@@ -859,7 +819,6 @@ class TestOptionsPerCallSettings:
         assert options.max_retries is None
 
     @pytest.mark.parametrize("timeout", [-1, 0, 0.5])
-    @pytest.mark.bhv("options070")
     def test_a_per_call_timeout_is_refused_with_the_message_of_the_transport_options(
         self, timeout: Any
     ) -> None:
@@ -870,7 +829,6 @@ class TestOptionsPerCallSettings:
         )
 
     @pytest.mark.parametrize("max_retries", [-1, True, 1.5])
-    @pytest.mark.bhv("misc053")
     def test_a_per_call_retry_budget_of_zero_is_accepted_and_a_negative_or_fractional_budget_is_refused(
         self, max_retries: Any
     ) -> None:
@@ -881,7 +839,6 @@ class TestOptionsPerCallSettings:
             self._options()(should_retry=max_retries)
 
     @pytest.mark.parametrize("timeout, max_retries", [(0, None), (None, -1)])
-    @pytest.mark.bhv("misc055")
     def test_an_invalid_per_call_timeout_retry_count_or_header_set_is_refused_with_an_argument_error(
         self,
         timeout: Any,
@@ -894,12 +851,10 @@ class TestOptionsPerCallSettings:
         ):
             self._options()(omit_headers="X-Default")
 
-    @pytest.mark.bhv("merged276")
     def test_the_first_invalid_per_call_option_is_the_one_reported(self) -> None:
         with pytest.raises(ValueError, match="Invalid timeout"):
             self._options()(timeout=0, max_retries=-1)
 
-    @pytest.mark.bhv("misc054")
     def test_a_header_map_given_to_an_option_is_copied_when_the_option_is_built(
         self,
     ) -> None:
@@ -1755,7 +1710,6 @@ class TestEveryOperationTakesOptions:
     @pytest.mark.parametrize(
         "module,api,operation,options_name,call_settings_only", OPERATIONS
     )
-    @pytest.mark.bhv("options054")
     def test_an_operation_accepts_per_call_request_options_alongside_its_other_arguments(
         self,
         module: str,
@@ -1780,7 +1734,6 @@ class TestEveryOperationTakesOptions:
         "module,api,operation,options_name,call_settings_only",
         [entry for entry in OPERATIONS if entry[4]],
     )
-    @pytest.mark.bhv("misc011")
     def test_an_options_object_for_an_operation_with_no_parameters_accepts_timeout_headers_and_retries(
         self,
         module: str,
@@ -1802,7 +1755,6 @@ class TestEveryOperationTakesOptions:
     @pytest.mark.parametrize(
         "module,api,operation,options_name,call_settings_only", OPERATIONS
     )
-    @pytest.mark.bhv("authintegration011")
     def test_has_no_per_call_authenticator_on_any_options_object(
         self,
         module: str,
@@ -1824,13 +1776,11 @@ class TestMetadataEquality:
     def _decode(raw: str) -> Any:
         return ObjectSerializer().deserialize(raw, "Metadata")
 
-    @pytest.mark.bhv("models005")
     def test_equality_includes_additional_properties(self) -> None:
         raw = '{"createdAt":"2024-01-01T00:00:00Z","origin":"a"}'
 
         assert self._decode(raw) == self._decode(raw)
 
-    @pytest.mark.bhv("models012")
     def test_the_string_form_shows_the_fields_and_the_additional_properties_map(
         self,
     ) -> None:
@@ -1841,7 +1791,6 @@ class TestMetadataEquality:
         assert "created_at=None" in repr(metadata)
         assert "additional_properties={'customField': 'hello'}" in repr(metadata)
 
-    @pytest.mark.bhv("models018")
     def test_models_whose_decimal_fields_are_numerically_equal_compare_equal_whatever_their_trailing_zeros(
         self,
     ) -> None:
@@ -1853,7 +1802,6 @@ class TestMetadataEquality:
 
 
 class TestMetadataBehaviours:
-    @pytest.mark.bhv("models013")
     def test_a_newly_built_models_additional_properties_start_as_an_empty_collection_never_null(
         self,
     ) -> None:
@@ -1861,7 +1809,6 @@ class TestMetadataBehaviours:
 
         assert Metadata().additional_properties == {}
 
-    @pytest.mark.bhv("models015")
     def test_a_changed_copy_of_a_model_keeps_the_additional_properties_of_the_original(
         self,
     ) -> None:
@@ -1900,7 +1847,6 @@ class TestMetadataBehaviours:
         assert entries is not None
         assert entries["k"].additional_properties == {"zone": "z1"}
 
-    @pytest.mark.bhv("models016")
     def test_a_copy_clears_an_optional_field_only_when_null_is_passed_explicitly_else_keeps_it(
         self,
     ) -> None:
@@ -1916,7 +1862,6 @@ class TestMetadataBehaviours:
         assert kept.created_at == original.created_at
         assert cleared.created_at is None
 
-    @pytest.mark.bhv("models017")
     def test_a_copy_can_set_or_clear_an_optional_field_and_the_original_model_keeps_its_value(
         self,
     ) -> None:
@@ -1933,7 +1878,6 @@ class TestMetadataBehaviours:
         assert original.created_at is not None
         assert filled.created_at == original.created_at
 
-    @pytest.mark.bhv("models021")
     def test_each_member_of_an_integer_backed_enum_carries_its_declared_number_as_its_value(
         self,
     ) -> None:
@@ -1942,7 +1886,6 @@ class TestMetadataBehaviours:
         assert [member.value for member in Priority] == [1, 2, 3]
         assert Priority.NUMBER_3.value == 3
 
-    @pytest.mark.bhv("models022")
     def test_a_generated_model_whose_schema_allows_undeclared_properties_reports_that_it_does(
         self,
     ) -> None:
@@ -1952,7 +1895,6 @@ class TestMetadataBehaviours:
         assert "additional_properties" in Metadata.model_fields
         assert "additional_properties" not in Category.model_fields
 
-    @pytest.mark.bhv("models019")
     def test_two_models_with_a_different_value_in_any_field_compare_unequal(
         self,
     ) -> None:
@@ -1963,7 +1905,6 @@ class TestMetadataBehaviours:
 
         assert first != second
 
-    @pytest.mark.bhv("models020")
     def test_models_with_the_same_field_values_compare_equal_and_hash_alike_so_a_set_stores_them_once(
         self,
     ) -> None:
@@ -1975,7 +1916,6 @@ class TestMetadataBehaviours:
         assert first == second
         assert hash(first) == hash(second)
 
-    @pytest.mark.bhv("options056")
     def test_a_per_call_timeout_of_zero_or_less_or_a_negative_retry_count_is_refused_before_sending(
         self,
     ) -> None:
@@ -2027,7 +1967,6 @@ class TestSharedDocumentationAndManifest:
         with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
             return tomllib.load(handle)
 
-    @pytest.mark.bhv("merged247")
     def test_no_generated_doc_comment_carries_an_html_entity(self) -> None:
         entities = tuple(
             "&" + name for name in ("amp;", "lt;", "gt;", "quot;", "#39;", "#x27;")
@@ -2038,7 +1977,6 @@ class TestSharedDocumentationAndManifest:
             for entity in entities:
                 assert entity not in text, (entity, path)
 
-    @pytest.mark.bhv("merged248")
     def test_no_two_security_schemes_share_a_credential_environment_variable(
         self,
     ) -> None:
@@ -2069,7 +2007,6 @@ class TestSharedDocumentationAndManifest:
         }
         assert shared == {}
 
-    @pytest.mark.bhv("merged281")
     def test_the_generated_model_sources_are_found_on_disk_for_documentation_checks(
         self,
     ) -> None:
@@ -2082,7 +2019,6 @@ class TestSharedDocumentationAndManifest:
         assert os.path.isdir(folder)
         assert len(modules) > 0
 
-    @pytest.mark.bhv("merged243")
     def test_genuine_examples_declared_in_the_spec_are_still_documented(self) -> None:
         from petstore_client.models import __file__ as models_file
 
@@ -2095,7 +2031,6 @@ class TestSharedDocumentationAndManifest:
 
         assert any("    # Example: " in source for source in sources)
 
-    @pytest.mark.bhv("merged268")
     def test_the_error_handling_example_defines_a_function_taking_the_client_and_the_operation(
         self,
     ) -> None:
@@ -2106,8 +2041,31 @@ class TestSharedDocumentationAndManifest:
         names = [arg.arg for arg in function.args.args]
         assert names[:2] == ["client", "adoption"]
 
-    @pytest.mark.bhv("merged269")
-    def test_the_error_handling_example_ends_with_the_base_error_arm(self) -> None:
+    def test_the_error_handling_example_has_five_arms_and_ends_with_the_root_error(
+        self,
+    ) -> None:
+        section = (
+            self._read("SKILLS.md")
+            .split("## Error Handling", 1)[1]
+            .split("\n## ", 1)[0]
+        )
+        fence = section.split("```python", 1)[1].split("```", 1)[0]
+        labels = [
+            "Not found: ",
+            "Client error ",
+            "Server error: ",
+            "API error",
+            "SDK error: ",
+        ]
+        assert [fence.count(label) for label in labels] == [1] * 5
+        positions = [fence.index(label) for label in labels]
+        assert positions == sorted(positions)
+        for removed in (
+            "SerializationException",
+            "OAuth2ServerException",
+            "OAuth2TokenException",
+        ):
+            assert removed not in fence
         function = next(
             n
             for n in ast.parse(self._error_example()).body
@@ -2116,10 +2074,10 @@ class TestSharedDocumentationAndManifest:
         statement = function.body[0]
         assert isinstance(statement, ast.Try)
         handlers = statement.handlers
+        assert len(handlers) == 5
         assert isinstance(handlers[-1].type, ast.Name)
         assert handlers[-1].type.id == "OpenAPIException"
 
-    @pytest.mark.bhv("merged271")
     def test_the_error_handling_example_leaves_no_undefined_variable(self) -> None:
         import builtins
 
@@ -2145,7 +2103,6 @@ class TestSharedDocumentationAndManifest:
         }
         assert loaded <= defined, loaded - defined
 
-    @pytest.mark.bhv("merged272")
     def test_the_error_handling_example_parses_as_written(self) -> None:
         ast.parse(self._error_example())
 
@@ -2158,7 +2115,6 @@ class TestSharedDocumentationAndManifest:
         section = text.split("## Error Handling", 1)[1]
         return section.split("```python file", 1)[1].split("```", 1)[0]
 
-    @pytest.mark.bhv("merged282")
     def test_the_generated_readme_documents_schema_constraints_and_cancellation(
         self,
     ) -> None:
@@ -2167,7 +2123,6 @@ class TestSharedDocumentationAndManifest:
         assert "uniqueItems" in readme
         assert "### Cancellation" in readme
 
-    @pytest.mark.bhv("merged285")
     def test_generated_usage_notes_import_every_symbol_from_the_published_package(
         self,
     ) -> None:
@@ -2179,7 +2134,6 @@ class TestSharedDocumentationAndManifest:
             ):
                 assert module.split(".")[0] in allowed, module
 
-    @pytest.mark.bhv("merged296")
     def test_the_package_manifest_declares_the_metadata_that_the_registry_shows(
         self,
     ) -> None:
@@ -2194,7 +2148,6 @@ class TestSharedDocumentationAndManifest:
         ):
             assert project.get(key), key
 
-    @pytest.mark.bhv("merged280")
     def test_the_generated_docs_show_how_to_stub_the_transport_in_tests(self) -> None:
         readme = self._read("README.md")
         assert "### Testing your code" in readme
@@ -2202,7 +2155,6 @@ class TestSharedDocumentationAndManifest:
         assert "pool_manager" in section
         assert "urllib3.PoolManager" in section
 
-    @pytest.mark.bhv("merged327")
     def test_the_skill_documents_the_environment_variable_of_every_credential(
         self,
     ) -> None:
@@ -2249,7 +2201,6 @@ class TestSharedReadmeAndManifestRules:
             for entry in entries
         }
 
-    @pytest.mark.bhv("merged237")
     def test_every_development_dependency_the_generated_tests_use_is_declared_in_the_project_manifest(
         self,
     ) -> None:
@@ -2288,7 +2239,6 @@ class TestSharedReadmeAndManifestRules:
                 item == name or item.startswith(name + "_") for item in declared
             ), name
 
-    @pytest.mark.bhv("merged289")
     def test_the_license_name_and_its_url_in_the_manifest_come_from_the_same_license_choice(
         self,
     ) -> None:
@@ -2296,13 +2246,11 @@ class TestSharedReadmeAndManifestRules:
         readme = self._read("README.md")
         assert f"https://spdx.org/licenses/{license_id}.html" in readme
 
-    @pytest.mark.bhv("merged290")
     def test_the_makefile_carries_a_dependency_audit_target(self) -> None:
         makefile = self._read("Makefile")
         assert re.search(r"^audit:", makefile, re.M) is not None
         assert "pip-audit" in makefile
 
-    @pytest.mark.bhv("merged291")
     def test_the_manifest_declares_the_language_version_floor_it_requires(self) -> None:
         floor = str(self._manifest()["project"]["requires-python"])
         assert re.fullmatch(r">=\d+\.\d+", floor) is not None
@@ -2354,7 +2302,6 @@ class TestSharedReadmeAndManifestRules:
                     module.__name__
                 )
 
-    @pytest.mark.bhv("merged295")
     def test_the_package_manifest_declares_a_valid_package_name(self) -> None:
         name = str(self._manifest()["project"]["name"])
         assert (
@@ -2390,7 +2337,6 @@ class TestSharedReadmeAndManifestRules:
             assert "spec" not in str(tools[tool].get("exclude", ""))
             assert f"\n{tool} " in self._read("README.md")
 
-    @pytest.mark.bhv("merged305")
     def test_the_readme_documents_per_call_options_error_request_context_and_design_notes(
         self,
     ) -> None:
@@ -2411,7 +2357,6 @@ class TestSharedReadmeAndManifestRules:
         ]:
             assert text in readme, text
 
-    @pytest.mark.bhv("merged308")
     def test_the_readme_documents_the_retry_option_and_does_not_say_requests_are_never_retried(
         self,
     ) -> None:
@@ -2419,7 +2364,6 @@ class TestSharedReadmeAndManifestRules:
         assert "max_retries(n)" in readme
         assert "requests are never retried" not in readme
 
-    @pytest.mark.bhv("merged311")
     def test_the_readme_makes_no_claim_about_how_other_sdks_handle_a_discriminator_with_no_match(
         self,
     ) -> None:
@@ -2429,23 +2373,19 @@ class TestSharedReadmeAndManifestRules:
         assert "other sdk" not in section
         assert "other language" not in section
 
-    @pytest.mark.bhv("merged313")
     def test_the_readme_names_the_request_context_that_errors_carry(self) -> None:
         section = self._section(self._read("README.md"), "### Errors")
         assert "request_method" in section
         assert "request_path" in section
 
-    @pytest.mark.bhv("merged314")
     def test_the_readme_names_the_versioning_policy_the_package_follows(self) -> None:
         assert "The package follows semantic versioning" in self._read("README.md")
 
-    @pytest.mark.bhv("merged315")
     def test_the_readme_says_every_operation_takes_an_options_object(self) -> None:
         assert "Every operation takes an optional `options` argument" in self._read(
             "README.md"
         )
 
-    @pytest.mark.bhv("merged316")
     def test_the_readme_schema_constraints_section_states_the_order_of_a_unique_items_array(
         self,
     ) -> None:
@@ -2457,7 +2397,6 @@ class TestSharedReadmeAndManifestRules:
 
 
 class TestSharedDeprecationDocsHarmonised:
-    @pytest.mark.bhv("merged056")
     def test_a_deprecated_field_keeps_its_description_and_gains_a_deprecation_note(
         self,
     ) -> None:
@@ -2482,7 +2421,6 @@ class TestSharedSkillsGuideHarmonised:
         end = text.index("\n## ", start + len(heading))
         return text[start:end]
 
-    @pytest.mark.bhv("merged328")
     def test_the_skills_configuration_has_the_shared_subsections_in_the_shared_order(
         self,
     ) -> None:
@@ -2506,7 +2444,6 @@ class TestSharedSkillsGuideHarmonised:
         positions = [section.index(heading) for heading in headings]
         assert positions == sorted(positions)
 
-    @pytest.mark.bhv("merged329")
     def test_the_skills_servers_section_documents_every_server_of_the_spec(
         self,
     ) -> None:
@@ -2516,7 +2453,6 @@ class TestSharedSkillsGuideHarmonised:
         for index in range(len(ALL)):
             assert f"SERVER_{index}" in section
 
-    @pytest.mark.bhv("merged331")
     def test_the_skills_binary_section_types_multipart_file_parameters_as_the_body_source(
         self,
     ) -> None:

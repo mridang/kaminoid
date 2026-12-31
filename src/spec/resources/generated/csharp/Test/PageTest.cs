@@ -18,7 +18,6 @@ public class PageTest
     [Fact(
         DisplayName = "the text form of a page shows its item count and status and never its items or body"
     )]
-    [Trait("bhv", "merged336")]
     public void TheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody()
     {
         var result = new ApiResult<string>(

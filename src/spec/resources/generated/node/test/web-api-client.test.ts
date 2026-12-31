@@ -46,7 +46,6 @@ afterAll(async () => {
 });
 
 describe("Web (portable) transport", () => {
-  // bhv: langnode102
   it("sends post with json body", async () => {
     const client = new WebApiClient();
     const response = await client.sendRequest(
@@ -64,7 +63,6 @@ describe("Web (portable) transport", () => {
     expect(parsed.body).toContain("key");
   });
 
-  // bhv: transport003
   it("a caller header in any letter case suppresses the injected User-Agent and X Request ID", async () => {
     const transport = TransportOptions.builder().userAgent("Edge/1.0").build();
     const client = new WebApiClient(transport);
@@ -78,7 +76,6 @@ describe("Web (portable) transport", () => {
     expect(response.headers.get("x-test-header")).toBe("test-value");
   });
 
-  // bhv: transport080
   it("a proxy setting the client cannot apply fails construction rather than being dropped", () => {
     const transport = TransportOptions.builder()
       .proxy("http://127.0.0.1:3128")
@@ -86,13 +83,11 @@ describe("Web (portable) transport", () => {
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
-  // bhv: transport079
   it("turning off certificate verification fails at construction on a client that cannot honour it", () => {
     const transport = TransportOptions.builder().verifySsl(false).build();
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
-  // bhv: merged254
   it("plain requests are still sent when max redirects is set", async () => {
     const transport = TransportOptions.builder().maxRedirects(3).build();
     const client = new WebApiClient(transport);

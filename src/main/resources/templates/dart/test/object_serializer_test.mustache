@@ -4546,8 +4546,8 @@ final _objectModels = <_ModelFacts>[
     const [{{#modelFields}}{{#requiredDefaults}}'{{{wireLiteral}}}', {{/requiredDefaults}}{{/modelFields}}],
     const [{{#modelFields}}{{#timeValues}}'{{{wireLiteral}}}', {{/timeValues}}{{/modelFields}}],
     const [{{#modelFields}}{{#nullKeepers}}'{{{wireLiteral}}}', {{/nullKeepers}}{{/modelFields}}],
-    const [{{#modelFields}}{{#anyValues}}'{{{wireLiteral}}}', {{/anyValues}}{{/modelFields}}],
-    {{^untypedExtras}}false{{/untypedExtras}}{{#untypedExtras}}true{{/untypedExtras}},
+    const [{{#modelFields}}{{#untypedValues}}'{{{wireLiteral}}}', {{/untypedValues}}{{/modelFields}}],
+    {{{untypedExtrasText}}},
   ),
 {{/view.objects}}
 {{/dartModelChecks}}
@@ -4583,20 +4583,20 @@ final _checkedUnions = <(String, bool Function(Object?), Object Function(List<Ob
   ('{{classname}}', (v) => {{#variants}}v is {{{typeText}}} || {{/variants}}false, (values) => {{classname}}(values.last)),
 {{/typeChecks}}
 {{/view.valueAnyOfs}}
-{{#view.anyOfs}}
+{{#view.alternativeOfs}}
 {{#typeChecks}}
   ('{{classname}}', (v) => {{#variants}}v is {{{typeText}}} || {{/variants}}false, {{classname}}.ofValues),
 {{/typeChecks}}
-{{/view.anyOfs}}
+{{/view.alternativeOfs}}
 {{/dartModelChecks}}
 ];
 
 /// A valid instance of each anyOf of models, decoded from its first sample.
 final _anyOfVariants = <String, Object? Function(Object?)>{
 {{#dartModelChecks}}
-{{#view.anyOfs}}
+{{#view.alternativeOfs}}
   '{{classname}}': (json) => {{classname}}.fromJson(json).actualInstance,
-{{/view.anyOfs}}
+{{/view.alternativeOfs}}
 {{/dartModelChecks}}
 };
 

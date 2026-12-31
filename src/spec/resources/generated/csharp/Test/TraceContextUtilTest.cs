@@ -21,7 +21,6 @@ public class TraceContextUtilTest
     [Fact(
         DisplayName = "a trace propagator the caller registers injects trace context and keeps existing headers"
     )]
-    [Trait("bhv", "misc002")]
     public void ATracePropagatorTheCallerRegistersInjectsTraceContextAndKeepsExistingHeaders()
     {
         using var listener = new ActivityListener
@@ -141,7 +140,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "injects traceparent when a span is active")]
-    [Trait("bhv", "tracing006")]
     public void InjectsTraceparentWhenASpanIsActive()
     {
         using var listener = new ActivityListener
@@ -170,7 +168,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "includes tracestate when present on the active span")]
-    [Trait("bhv", "tracing005")]
     public void IncludesTracestateWhenPresentOnTheActiveSpan()
     {
         using var listener = new ActivityListener
@@ -194,7 +191,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "omits tracestate when empty on the active span")]
-    [Trait("bhv", "tracing008")]
     public void OmitsTracestateWhenEmptyOnTheActiveSpan()
     {
         using var listener = new ActivityListener
@@ -217,7 +213,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "formats trace flags correctly on the active span")]
-    [Trait("bhv", "tracing004")]
     public void FormatsTraceFlagsCorrectlyOnTheActiveSpan()
     {
         using var listener = new ActivityListener
@@ -244,7 +239,6 @@ public class TraceContextUtilTest
     // Universal "no active trace" scenarios — verify existing headers pass through unmodified
 
     [Fact(DisplayName = "empty headers do not cause exception")]
-    [Trait("bhv", "tracing003")]
     public void EmptyHeadersDoNotCauseException()
     {
         Activity.Current = null;
@@ -257,7 +251,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "does not inject traceparent without OTel")]
-    [Trait("bhv", "tracing001")]
     public void DoesNotInjectTraceparentWithoutOTel()
     {
         Activity.Current = null;
@@ -269,7 +262,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "does not inject tracestate without OTel")]
-    [Trait("bhv", "tracing002")]
     public void DoesNotInjectTracestateWithoutOTel()
     {
         Activity.Current = null;
@@ -281,7 +273,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "adding trace context preserves the Authorization header")]
-    [Trait("bhv", "tracing010")]
     public void AddingTraceContextPreservesTheAuthorizationHeader()
     {
         Activity.Current = null;
@@ -293,7 +284,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "preserves X Request ID header")]
-    [Trait("bhv", "tracing012")]
     public void PreservesXRequestIDHeader()
     {
         Activity.Current = null;
@@ -305,7 +295,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "adding trace context preserves all existing headers")]
-    [Trait("bhv", "tracing009")]
     public void AddingTraceContextPreservesAllExistingHeaders()
     {
         Activity.Current = null;

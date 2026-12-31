@@ -13,7 +13,6 @@ import com.example.petstore.errors.OpenAPIException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ServerConfigurationTest {
@@ -32,7 +31,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers028")
     @DisplayName("the generated server list and its variables cannot be changed after creation")
     fun theGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation() {
         val servers = Servers.ALL
@@ -48,7 +46,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers010")
     @DisplayName("substitutes variables with their default values")
     fun substitutesVariablesWithTheirDefaultValues() {
         val server =
@@ -64,7 +61,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers005")
     @DisplayName("does not expand a placeholder that a substituted value introduces")
     fun doesNotExpandAPlaceholderThatASubstitutedValueIntroduces() {
         val variables =
@@ -85,7 +81,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers011")
     @DisplayName("template without variables is returned unchanged")
     fun templateWithoutVariablesIsReturnedUnchanged() {
         val server = ServerConfiguration("https://api.example.com", null, emptyMap())
@@ -93,7 +88,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers008")
     @DisplayName("rejects override value outside the variable enum")
     fun rejectsOverrideValueOutsideTheVariableEnum() {
         val server =
@@ -112,7 +106,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers003")
     @DisplayName("accepts an override value that is in the variable enum")
     fun acceptsAnOverrideValueThatIsInTheVariableEnum() {
         val server =
@@ -128,7 +121,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers007")
     @DisplayName("leaves an unknown placeholder in the template untouched")
     fun leavesAnUnknownPlaceholderInTheTemplateUntouched() {
         val server =
@@ -141,7 +133,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers014")
     @DisplayName("variable without an enum accepts any override")
     fun variableWithoutAnEnumAcceptsAnyOverride() {
         val server =
@@ -157,7 +148,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers501")
     @DisplayName("a server keeps the name it was built with and a server built without a name has none")
     fun aServerKeepsTheNameItWasBuiltWithAndAServerBuiltWithoutANameHasNone() {
         val named = ServerConfiguration("https://api.example.com", null, emptyMap(), "primary")
@@ -167,7 +157,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers502")
     @DisplayName("looking up a server by a name that no server has fails listing the known names")
     fun lookingUpAServerByANameThatNoServerHasFailsListingTheKnownNames() {
         val ex =
@@ -178,7 +167,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers004")
     @DisplayName("default value outside the enum is rejected")
     fun defaultValueOutsideTheEnumIsRejected() {
         val server =
@@ -192,7 +180,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers001")
     @DisplayName("a partial override keeps the other variables defaults")
     fun aPartialOverrideKeepsTheOtherVariablesDefaults() {
         val server =
@@ -208,7 +195,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers002")
     @DisplayName("a variable repeated in the template is replaced everywhere")
     fun aVariableRepeatedInTheTemplateIsReplacedEverywhere() {
         val server =
@@ -221,7 +207,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers025")
     @DisplayName("changing the variables map a server configuration was built from does not change it")
     fun changingTheVariablesMapAServerConfigurationWasBuiltFromDoesNotChangeIt() {
         val source = mutableMapOf("env" to ServerVariable("api", null, emptyList()))
@@ -231,7 +216,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers021")
     @DisplayName("a server URL with special characters in its defaults and enum values resolves them raw")
     fun aServerUrlWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw() {
         val server =
@@ -248,7 +232,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("servers023")
     @DisplayName("a server variable value containing replacement patterns is substituted literally")
     fun aServerVariableValueContainingReplacementPatternsIsSubstitutedLiterally() {
         val server =
@@ -262,7 +245,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("misc278")
     @DisplayName("a templated server URL resolves from each variables default when no overrides are given")
     fun aTemplatedServerURLResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven() =
         runBlocking<Unit> {
@@ -279,7 +261,6 @@ class ServerConfigurationTest {
         }
 
     @Test
-    @Tag("misc154")
     @DisplayName("editing the variables map from a server configuration does not change the configuration")
     fun editingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration() {
         val server =
@@ -301,7 +282,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("misc156")
     @DisplayName("the list of all generated servers keeps the order in which they are declared")
     fun theListOfAllGeneratedServersKeepsTheOrderInWhichTheyAreDeclared() {
         val declared = mutableListOf<ServerConfiguration>()
@@ -313,7 +293,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("misc157")
     @DisplayName("a server built with explicit variable values resolves those values into its URL")
     fun aServerBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsURL() {
         val server =
@@ -325,14 +304,12 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("misc158")
     @DisplayName("a server built with a fixed URL reports exactly that URL unchanged")
     fun aServerBuiltWithAFixedURLReportsExactlyThatURLUnchanged() {
         assertEquals("https://api.example.com/v1", ServerConfiguration(urlTemplate = "https://api.example.com/v1").getUrl())
     }
 
     @Test
-    @Tag("misc297")
     @DisplayName("server URL template variables are replaced with the supplied values when the URL is built")
     fun serverURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt() =
         runBlocking<Unit> {
@@ -350,7 +327,6 @@ class ServerConfigurationTest {
         }
 
     @Test
-    @Tag("misc258")
     @DisplayName("when no override is supplied for a variable its default value is used in the URL")
     fun whenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL() {
         val server =
@@ -363,7 +339,6 @@ class ServerConfigurationTest {
     }
 
     @Test
-    @Tag("misc261")
     @DisplayName("a value containing backslash sequences is inserted into the URL exactly as given")
     fun aValueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven() {
         val server =

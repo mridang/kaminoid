@@ -79,7 +79,7 @@ func (o CatalogEntry) MarshalJSON() ([]byte, error) {
 	case TrackEntry, EpisodeEntry:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of CatalogEntry", o.value)
+	return nil, fmt.Errorf("CatalogEntry holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

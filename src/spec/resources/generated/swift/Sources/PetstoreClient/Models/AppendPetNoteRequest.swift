@@ -60,3 +60,5 @@ public struct AppendPetNoteRequest: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.pinned), forKey: .pinned)
   }
 }
+
+extension AppendPetNoteRequest: JSONObjectModel {}

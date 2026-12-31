@@ -709,6 +709,20 @@ class ObjectSerializer
                 );
             }
         }
+        /* Declared properties keep their declared order, including the
+         * ones written as null above, and any other key comes after them. */
+        $declaredFirst = [];
+        foreach (array_keys($properties) as $wireName) {
+            if (array_key_exists($wireName, $normalized)) {
+                $declaredFirst[$wireName] = $normalized[$wireName];
+            }
+        }
+        foreach ($normalized as $key => $item) {
+            if (!array_key_exists($key, $declaredFirst)) {
+                $declaredFirst[$key] = $item;
+            }
+        }
+        $normalized = $declaredFirst;
         if (
             property_exists($value, 'additionalProperties')
             && $value->additionalProperties instanceof \Ds\Map
@@ -1416,7 +1430,9 @@ class ObjectSerializer
         }
         $bare = ltrim($elementClass, '\\');
         $strictPrimitive = in_array($bare, ['int', 'integer', 'float', 'number', 'bool', 'boolean'], true);
-        if ($strictPrimitive || str_starts_with($bare, 'PetstoreClient\Models\\')) {
+        /* A nested list or map is a container, so a null in it is refused too. */
+        $nestedContainer = preg_match('/^Ds\\\\(Vector|Set|Map)</', $bare) === 1;
+        if ($strictPrimitive || $nestedContainer || str_starts_with($bare, 'PetstoreClient\Models\\')) {
             throw new \InvalidArgumentException("Null is not a valid '$elementClass' element");
         }
     }
@@ -1692,7 +1708,7 @@ class ObjectSerializer
                     $data = $literal;
                 }
             }
-            if (is_string($data) && $data !== '') {
+            if (is_string($data)) {
                 /* A full RFC 3339 date-time is read as the same instant as a date-time field (D57). */
                 if (preg_match('/^\d{4}-\d{2}-\d{2}[Tt]/', $data) === 1) {
                     return \DateTimeImmutable::createFromInterface(self::parseRfc3339($data));
@@ -1796,6 +1812,8 @@ class ObjectSerializer
             return $result;
         }
 
+        self::assertObjectForModel($data, $class, $decoded);
+
         /* A classic allOf base (a schema with a discriminator that subtypes
          * compose with allOf) decodes to the subtype its discriminator value
          * names. subtypeClass() throws on a missing, non-string or unknown
@@ -1806,7 +1824,13 @@ class ObjectSerializer
             $payload = !$decoded && is_string($data)
                 ? json_decode($data, true, self::JSON_DECODE_DEPTH)
                 : $data;
-            if (is_array($payload)) {
+            /* A subtype read as itself takes its own discriminator value when the key is absent; only
+             * the base needs the key to choose a subtype. */
+            $base = (new \ReflectionMethod($class, 'subtypeClass'))->getDeclaringClass();
+            $key = $base->getConstant('DISCRIMINATOR_PROPERTY');
+            $names = is_array($payload)
+                && ($base->getName() === $class || (is_string($key) && array_key_exists($key, $payload)));
+            if (is_array($payload) && $names) {
                 $subtype = $class::subtypeClass($payload);
                 if ($subtype !== $class) {
                     return self::deserializeInternal($data, $subtype, $httpHeaders, $decoded, $path);
@@ -1910,7 +1934,7 @@ class ObjectSerializer
                 }
                 if (!is_array($payload) || (self::isEmptyListText($payload, $data) && !self::isListClass($class))) {
                     throw new \InvalidArgumentException(
-                        sprintf('Expected a JSON object, got %s', get_debug_type($payload))
+                        self::notAnObject($class, $payload)
                     );
                 }
                 self::assertRequiredPresent($payload, $class);
@@ -1944,7 +1968,7 @@ class ObjectSerializer
                 || ($data === [] && self::$emptyList && !self::isListClass($class))
             ) {
                 throw new \InvalidArgumentException(
-                    sprintf('Expected a JSON object, got %s', get_debug_type($data))
+                    self::notAnObject($class, $data)
                 );
             }
             if (is_array($data)) {
@@ -1969,6 +1993,60 @@ class ObjectSerializer
         } catch (\Throwable $e) {
             throw self::asDecodeFailure(self::decodeFailureMessage($e, $data), $e);
         }
+    }
+
+    /**
+     * Refuses a value that is not a JSON object where the class is read from one: a model, or a union
+     * that names its variants by a discriminator. It runs before anything reads the value, so every model
+     * and union fails with the same text. JSON text that is not valid is left to the decoder, and a JSON
+     * null means no data.
+     *
+     * @throws \InvalidArgumentException when the value is an array, a string, a number or a boolean
+     */
+    private static function assertObjectForModel(mixed $data, string $class, bool $decoded): void
+    {
+        if (
+            !str_starts_with($class, 'PetstoreClient\Models\\')
+            || !class_exists($class)
+            || self::isTupleClass($class)
+            || self::isListClass($class)
+            || (method_exists($class, 'getActualInstance')
+                && !(new \ReflectionClass($class))->hasConstant('DISCRIMINATOR_PROPERTY'))
+        ) {
+            return;
+        }
+        if (!$decoded && is_string($data)) {
+            /* json_decode gives an array for a JSON object and for a JSON array, so the text decides. */
+            if (str_starts_with(ltrim($data), '{') || !json_validate($data, self::JSON_DECODE_DEPTH)) {
+                return;
+            }
+            $data = json_decode($data, true, self::JSON_DECODE_DEPTH);
+            if (is_array($data)) {
+                throw new \InvalidArgumentException(self::notAnObject($class, $data));
+            }
+        }
+        if ($data !== null && !is_array($data)) {
+            throw new \InvalidArgumentException(self::notAnObject($class, $data));
+        }
+    }
+
+    /**
+     * The text for a value that is not a JSON object where a model is read. It names the model and the
+     * JSON type of the value, and never the value, which can hold personal data.
+     *
+     * @internal
+     */
+    public static function notAnObject(string $class, mixed $value): string
+    {
+        $type = match (true) {
+            is_array($value) => 'array',
+            is_string($value) => 'string',
+            is_bool($value) => 'boolean',
+            is_int($value), is_float($value) => 'number',
+            default => get_debug_type($value),
+        };
+
+        return sprintf('Expected a JSON object for %s, got %s', basename(str_replace('\\', '/', $class)), $type);
     }
 
     /**
@@ -2443,6 +2521,30 @@ class ObjectSerializer
                     }
                     throw self::failedAt($failure, $wireName);
                 }
+            }
+        }
+    }
+
+    /**
+     * Refuses an explicit null for a required property whose default the constructor builds. Its
+     * constructor parameter allows null, which stands for an absent key, so the null would otherwise be
+     * read as the default. A model lists these properties in its protected REQUIRED_DEFAULT_PROPERTIES
+     * constant.
+     *
+     * @internal
+     *
+     * @param array<array-key, mixed> $data the decoded JSON object of the model
+     *
+     * @throws \InvalidArgumentException when one of the properties is null
+     */
+    public static function refuseNullForDefaults(array $data, string $class): void
+    {
+        foreach (self::dateProperties($class, 'REQUIRED_DEFAULT_PROPERTIES') as $wireName) {
+            if (array_key_exists($wireName, $data) && $data[$wireName] === null) {
+                $refused = new \InvalidArgumentException(
+                    sprintf("Required property '%s' on %s must not be null", $wireName, $class)
+                );
+                throw self::failedAt($refused, $wireName);
             }
         }
     }

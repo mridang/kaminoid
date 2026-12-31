@@ -116,7 +116,7 @@ class TitledDiscriminatedMembers(
     internal object Serializer : kotlinx.serialization.KSerializer<TitledDiscriminatedMembers> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("TitledDiscriminatedMembers") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         @Suppress("UNCHECKED_CAST")
@@ -132,7 +132,7 @@ class TitledDiscriminatedMembers(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "TitledDiscriminatedMembers has no actualInstance to serialize",
+                        "TitledDiscriminatedMembers holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -186,7 +186,7 @@ class TitledDiscriminatedMembers(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported TitledDiscriminatedMembers variant: ${instance::class.simpleName}",
+                "TitledDiscriminatedMembers holds a value that is not one of its variants",
             )
         }
 

@@ -15,30 +15,26 @@ import 'package:petstore_client/petstore_client.dart';
 
 void main() {
   group('ApiException', () {
-    test(
-      'exposes status code message body headers error body',
-      tags: ['errors004'],
-      () {
-        final err = ApiException(
-          statusCode: 404,
-          message: 'not found',
-          responseBody: '{"id":7,"name":"missing"}',
-          responseHeaders: ResponseHeaders.fromMap({
-            'content-type': 'application/json',
-          }),
-          errorBody: null,
-        );
+    test('exposes status code message body headers error body', () {
+      final err = ApiException(
+        statusCode: 404,
+        message: 'not found',
+        responseBody: '{"id":7,"name":"missing"}',
+        responseHeaders: ResponseHeaders.fromMap({
+          'content-type': 'application/json',
+        }),
+        errorBody: null,
+      );
 
-        expect(err.statusCode, equals(404));
-        expect(err.message, equals('not found'));
-        expect(err.responseBody, equals('{"id":7,"name":"missing"}'));
-        expect(
-          err.responseHeaders?.value('content-type'),
-          equals('application/json'),
-        );
-        expect(err.errorBody, isNull);
-      },
-    );
+      expect(err.statusCode, equals(404));
+      expect(err.message, equals('not found'));
+      expect(err.responseBody, equals('{"id":7,"name":"missing"}'));
+      expect(
+        err.responseHeaders?.value('content-type'),
+        equals('application/json'),
+      );
+      expect(err.errorBody, isNull);
+    });
 
     test(
       'an error from a response with no headers has an empty header collection rather than null',
@@ -76,7 +72,6 @@ void main() {
 
     test(
       'an error with no headers and no body marks a transport failure with no response',
-      tags: ['errors021'],
       () {
         // apierror-responsebody-headers-nullable-split: null is distinct from an
         // empty header map / empty body so a pre-response transport failure can
@@ -93,49 +88,36 @@ void main() {
       },
     );
 
-    test(
-      'a wrapper error renders the same text as the api error it wraps',
-      tags: ['merged223'],
-      () {
-        const wrapped = ApiException(statusCode: 404, message: 'missing');
-        const wrapper = NotFoundException(message: 'missing');
+    test('a wrapper error renders the same text as the api error it wraps', () {
+      const wrapped = ApiException(statusCode: 404, message: 'missing');
+      const wrapper = NotFoundException(message: 'missing');
 
-        expect(wrapper.toString(), equals(wrapped.toString()));
-      },
-    );
+      expect(wrapper.toString(), equals(wrapped.toString()));
+    });
 
-    test(
-      'an API error carries its status in its string form',
-      tags: ['errors019'],
-      () {
-        const err = ApiException(statusCode: 500, message: 'boom');
+    test('an API error carries its status in its string form', () {
+      const err = ApiException(statusCode: 500, message: 'boom');
 
-        expect(err, isA<Exception>());
-        expect(err, isA<OpenAPIException>());
-        expect(err.toString(), contains('500'));
-      },
-    );
+      expect(err, isA<Exception>());
+      expect(err, isA<OpenAPIException>());
+      expect(err.toString(), contains('500'));
+    });
 
-    test(
-      'get typed error body deserializes the body into the given class',
-      tags: ['errors013'],
-      () {
-        const err = ApiException(
-          statusCode: 400,
-          message: 'bad request',
-          responseBody: '{"id":42,"name":"Dogs"}',
-        );
+    test('get typed error body deserializes the body into the given class', () {
+      const err = ApiException(
+        statusCode: 400,
+        message: 'bad request',
+        responseBody: '{"id":42,"name":"Dogs"}',
+      );
 
-        final typed = err.getTypedErrorBody(Category.fromJson);
-        expect(typed, isNotNull);
-        expect(typed!.id, equals(42));
-        expect(typed.name, equals('Dogs'));
-      },
-    );
+      final typed = err.getTypedErrorBody(Category.fromJson);
+      expect(typed, isNotNull);
+      expect(typed!.id, equals(42));
+      expect(typed.name, equals('Dogs'));
+    });
 
     test(
       'a declared error schema exception holds no typed body until a body is decoded.',
-      tags: ['merged053'],
       () {
         const err = ApiException(
           statusCode: 400,
@@ -151,7 +133,6 @@ void main() {
 
     test(
       'get typed error body returns null when there is no response body',
-      tags: ['errors015'],
       () {
         const err = ApiException(
           statusCode: 500,
@@ -163,43 +144,34 @@ void main() {
       },
     );
 
-    test(
-      'a problem json error body deserializes into the requested type',
-      tags: ['errors015'],
-      () {
-        final err = ApiException(
-          statusCode: 404,
-          message: 'not found',
-          responseHeaders: ResponseHeaders.fromMap({
-            'content-type': 'application/problem+json',
-          }),
-          responseBody: '{"id":7,"name":"Cats"}',
-        );
+    test('a problem json error body deserializes into the requested type', () {
+      final err = ApiException(
+        statusCode: 404,
+        message: 'not found',
+        responseHeaders: ResponseHeaders.fromMap({
+          'content-type': 'application/problem+json',
+        }),
+        responseBody: '{"id":7,"name":"Cats"}',
+      );
 
-        final typed = err.getTypedErrorBody(Category.fromJson);
-        expect(typed, isNotNull);
-        expect(typed!.id, equals(7));
-        expect(typed.name, equals('Cats'));
-      },
-    );
+      final typed = err.getTypedErrorBody(Category.fromJson);
+      expect(typed, isNotNull);
+      expect(typed!.id, equals(7));
+      expect(typed.name, equals('Cats'));
+    });
 
-    test(
-      'the typed error body is null for an empty response body',
-      tags: ['errors016'],
-      () {
-        const err = ApiException(
-          statusCode: 500,
-          message: 'oops',
-          responseBody: '',
-        );
+    test('the typed error body is null for an empty response body', () {
+      const err = ApiException(
+        statusCode: 500,
+        message: 'oops',
+        responseBody: '',
+      );
 
-        expect(err.getTypedErrorBody(Category.fromJson), isNull);
-      },
-    );
+      expect(err.getTypedErrorBody(Category.fromJson), isNull);
+    });
 
     test(
       'from response leaves the error body null when the body is not json',
-      tags: ['errors005'],
       () {
         const err = ApiException(
           statusCode: 500,
@@ -213,7 +185,6 @@ void main() {
 
     test(
       'the typed error body of a malformed JSON body raises a serialization error',
-      tags: ['errors017'],
       () {
         const err = ApiException(
           statusCode: 500,
@@ -230,7 +201,6 @@ void main() {
 
     test(
       'a typed error body that is valid JSON but not an object is refused with a serialization error',
-      tags: ['misc015'],
       () {
         const err = ApiException(
           statusCode: 500,
@@ -244,7 +214,9 @@ void main() {
             isA<SerializationException>().having(
               (e) => e.message,
               'message',
-              equals('Expected JSON object, got List<dynamic>'),
+              equals(
+                'Failed to deserialize JSON: Expected a JSON object for Category, got array',
+              ),
             ),
           ),
         );
@@ -253,7 +225,6 @@ void main() {
 
     test(
       'a typed error body with a field of the wrong type raises a serialization error.',
-      tags: ['merged209'],
       () {
         const err = ApiException(
           statusCode: 500,
@@ -268,28 +239,23 @@ void main() {
       },
     );
 
-    test(
-      'get typed error body ignores extraneous fields not on the model',
-      tags: ['errors014'],
-      () {
-        const err = ApiException(
-          statusCode: 422,
-          message: 'unprocessable',
-          responseBody: '{"id":1,"name":"Cat","extra":"drop-me"}',
-        );
+    test('get typed error body ignores extraneous fields not on the model', () {
+      const err = ApiException(
+        statusCode: 422,
+        message: 'unprocessable',
+        responseBody: '{"id":1,"name":"Cat","extra":"drop-me"}',
+      );
 
-        final typed = err.getTypedErrorBody(Category.fromJson);
-        expect(typed, isNotNull);
-        expect(typed!.id, equals(1));
-        expect(typed.name, equals('Cat'));
-      },
-    );
+      final typed = err.getTypedErrorBody(Category.fromJson);
+      expect(typed, isNotNull);
+      expect(typed!.id, equals(1));
+      expect(typed.name, equals('Cat'));
+    });
   });
 
   group('exception hierarchy', () {
     test(
       'a typed internal server error is an API error a server error and the branded root',
-      tags: ['errors047'],
       () {
         const err = InternalServerErrorException(message: 'boom');
 
@@ -301,7 +267,6 @@ void main() {
 
     test(
       'a typed client error is caught by a base API error handler and chains to the root',
-      tags: ['errors052'],
       () {
         const error = BadRequestException(message: 'bad request');
         ApiException? caught;
@@ -317,211 +282,188 @@ void main() {
       },
     );
 
-    test(
-      'each named error pins its own HTTP status code',
-      tags: ['errors053'],
-      () {
-        expect(const BadRequestException(message: 'x').statusCode, equals(400));
-        expect(
-          const UnauthorizedException(message: 'x').statusCode,
-          equals(401),
-        );
-        expect(const ForbiddenException(message: 'x').statusCode, equals(403));
-        expect(const NotFoundException(message: 'x').statusCode, equals(404));
-        expect(const ConflictException(message: 'x').statusCode, equals(409));
-        expect(
-          const UnprocessableEntityException(message: 'x').statusCode,
-          equals(422),
-        );
-        expect(
-          const TooManyRequestsException(message: 'x').statusCode,
-          equals(429),
-        );
-        expect(
-          const TooManyRequestsException(message: 'x'),
-          isA<ClientException>(),
-        );
-        expect(
-          const PaymentRequiredException(message: 'x').statusCode,
-          equals(402),
-        );
-        expect(
-          const PaymentRequiredException(message: 'x'),
-          isA<ClientException>(),
-        );
-        expect(
-          const MethodNotAllowedException(message: 'x').statusCode,
-          equals(405),
-        );
-        expect(
-          const MethodNotAllowedException(message: 'x'),
-          isA<ClientException>(),
-        );
-        expect(
-          const RequestTimeoutException(message: 'x').statusCode,
-          equals(408),
-        );
-        expect(
-          const RequestTimeoutException(message: 'x'),
-          isA<ClientException>(),
-        );
-        expect(const GoneException(message: 'x').statusCode, equals(410));
-        expect(const GoneException(message: 'x'), isA<ClientException>());
-        expect(
-          const PayloadTooLargeException(message: 'x').statusCode,
-          equals(413),
-        );
-        expect(
-          const PayloadTooLargeException(message: 'x'),
-          isA<ClientException>(),
-        );
-        expect(
-          const UnsupportedMediaTypeException(message: 'x').statusCode,
-          equals(415),
-        );
-        expect(
-          const UnsupportedMediaTypeException(message: 'x'),
-          isA<ClientException>(),
-        );
-        expect(const LockedException(message: 'x').statusCode, equals(423));
-        expect(const LockedException(message: 'x'), isA<ClientException>());
-        expect(
-          const NotImplementedException(message: 'x').statusCode,
-          equals(501),
-        );
-        expect(
-          const NotImplementedException(message: 'x'),
-          isA<ServerException>(),
-        );
-        expect(const BadGatewayException(message: 'x').statusCode, equals(502));
-        expect(const BadGatewayException(message: 'x'), isA<ServerException>());
-        expect(
-          const ServiceUnavailableException(message: 'x').statusCode,
-          equals(503),
-        );
-        expect(
-          const ServiceUnavailableException(message: 'x'),
-          isA<ServerException>(),
-        );
-        expect(
-          const GatewayTimeoutException(message: 'x').statusCode,
-          equals(504),
-        );
-        expect(
-          const GatewayTimeoutException(message: 'x'),
-          isA<ServerException>(),
-        );
-        expect(
-          const InternalServerErrorException(message: 'x').statusCode,
-          equals(500),
-        );
-      },
-    );
+    test('each named error pins its own HTTP status code', () {
+      expect(const BadRequestException(message: 'x').statusCode, equals(400));
+      expect(const UnauthorizedException(message: 'x').statusCode, equals(401));
+      expect(const ForbiddenException(message: 'x').statusCode, equals(403));
+      expect(const NotFoundException(message: 'x').statusCode, equals(404));
+      expect(const ConflictException(message: 'x').statusCode, equals(409));
+      expect(
+        const UnprocessableEntityException(message: 'x').statusCode,
+        equals(422),
+      );
+      expect(
+        const TooManyRequestsException(message: 'x').statusCode,
+        equals(429),
+      );
+      expect(
+        const TooManyRequestsException(message: 'x'),
+        isA<ClientException>(),
+      );
+      expect(
+        const PaymentRequiredException(message: 'x').statusCode,
+        equals(402),
+      );
+      expect(
+        const PaymentRequiredException(message: 'x'),
+        isA<ClientException>(),
+      );
+      expect(
+        const MethodNotAllowedException(message: 'x').statusCode,
+        equals(405),
+      );
+      expect(
+        const MethodNotAllowedException(message: 'x'),
+        isA<ClientException>(),
+      );
+      expect(
+        const RequestTimeoutException(message: 'x').statusCode,
+        equals(408),
+      );
+      expect(
+        const RequestTimeoutException(message: 'x'),
+        isA<ClientException>(),
+      );
+      expect(const GoneException(message: 'x').statusCode, equals(410));
+      expect(const GoneException(message: 'x'), isA<ClientException>());
+      expect(
+        const PayloadTooLargeException(message: 'x').statusCode,
+        equals(413),
+      );
+      expect(
+        const PayloadTooLargeException(message: 'x'),
+        isA<ClientException>(),
+      );
+      expect(
+        const UnsupportedMediaTypeException(message: 'x').statusCode,
+        equals(415),
+      );
+      expect(
+        const UnsupportedMediaTypeException(message: 'x'),
+        isA<ClientException>(),
+      );
+      expect(const LockedException(message: 'x').statusCode, equals(423));
+      expect(const LockedException(message: 'x'), isA<ClientException>());
+      expect(
+        const NotImplementedException(message: 'x').statusCode,
+        equals(501),
+      );
+      expect(
+        const NotImplementedException(message: 'x'),
+        isA<ServerException>(),
+      );
+      expect(const BadGatewayException(message: 'x').statusCode, equals(502));
+      expect(const BadGatewayException(message: 'x'), isA<ServerException>());
+      expect(
+        const ServiceUnavailableException(message: 'x').statusCode,
+        equals(503),
+      );
+      expect(
+        const ServiceUnavailableException(message: 'x'),
+        isA<ServerException>(),
+      );
+      expect(
+        const GatewayTimeoutException(message: 'x').statusCode,
+        equals(504),
+      );
+      expect(
+        const GatewayTimeoutException(message: 'x'),
+        isA<ServerException>(),
+      );
+      expect(
+        const InternalServerErrorException(message: 'x').statusCode,
+        equals(500),
+      );
+    });
 
-    test(
-      'status error constructors default the response context to null',
-      tags: ['errors055'],
-      () {
-        const err = BadRequestException();
+    test('status error constructors default the response context to null', () {
+      const err = BadRequestException();
 
-        expect(err.statusCode, equals(400));
-        expect(err.message, equals(''));
-        expect(err.responseHeaders, isNull);
-        expect(err.responseBody, isNull);
-        expect(err.errorBody, isNull);
-        expect(
-          const NotFoundException(message: 'gone').responseHeaders,
-          isNull,
-        );
-      },
-    );
+      expect(err.statusCode, equals(400));
+      expect(err.message, equals(''));
+      expect(err.responseHeaders, isNull);
+      expect(err.responseBody, isNull);
+      expect(err.errorBody, isNull);
+      expect(const NotFoundException(message: 'gone').responseHeaders, isNull);
+    });
 
-    test(
-      'every status specific error accepts an optional cause',
-      tags: ['errors003'],
-      () {
-        final cause = StateError('root');
-        final errors = <ApiException>[
-          BadRequestException(cause: cause),
-          UnauthorizedException(cause: cause),
-          ForbiddenException(cause: cause),
-          NotFoundException(cause: cause),
-          ConflictException(cause: cause),
-          UnprocessableEntityException(cause: cause),
-          TooManyRequestsException(cause: cause),
-          PaymentRequiredException(cause: cause),
-          MethodNotAllowedException(cause: cause),
-          RequestTimeoutException(cause: cause),
-          GoneException(cause: cause),
-          PayloadTooLargeException(cause: cause),
-          UnsupportedMediaTypeException(cause: cause),
-          LockedException(cause: cause),
-          NotImplementedException(cause: cause),
-          BadGatewayException(cause: cause),
-          ServiceUnavailableException(cause: cause),
-          GatewayTimeoutException(cause: cause),
-          InternalServerErrorException(cause: cause),
-          ClientException(statusCode: 418, message: 'x', cause: cause),
-          ServerException(statusCode: 503, message: 'x', cause: cause),
-        ];
+    test('every status specific error accepts an optional cause', () {
+      final cause = StateError('root');
+      final errors = <ApiException>[
+        BadRequestException(cause: cause),
+        UnauthorizedException(cause: cause),
+        ForbiddenException(cause: cause),
+        NotFoundException(cause: cause),
+        ConflictException(cause: cause),
+        UnprocessableEntityException(cause: cause),
+        TooManyRequestsException(cause: cause),
+        PaymentRequiredException(cause: cause),
+        MethodNotAllowedException(cause: cause),
+        RequestTimeoutException(cause: cause),
+        GoneException(cause: cause),
+        PayloadTooLargeException(cause: cause),
+        UnsupportedMediaTypeException(cause: cause),
+        LockedException(cause: cause),
+        NotImplementedException(cause: cause),
+        BadGatewayException(cause: cause),
+        ServiceUnavailableException(cause: cause),
+        GatewayTimeoutException(cause: cause),
+        InternalServerErrorException(cause: cause),
+        ClientException(statusCode: 418, message: 'x', cause: cause),
+        ServerException(statusCode: 503, message: 'x', cause: cause),
+      ];
 
-        for (final err in errors) {
-          expect(err.cause, same(cause));
-        }
-        expect(const NotFoundException().cause, isNull);
-      },
-    );
+      for (final err in errors) {
+        expect(err.cause, same(cause));
+      }
+      expect(const NotFoundException().cause, isNull);
+    });
   });
 
   group('fromResponse', () {
-    test(
-      'from response maps every status to its exception',
-      tags: ['errors006'],
-      () {
-        final cases = <int, Type>{
-          400: BadRequestException,
-          401: UnauthorizedException,
-          403: ForbiddenException,
-          404: NotFoundException,
-          409: ConflictException,
-          422: UnprocessableEntityException,
-          429: TooManyRequestsException,
-          402: PaymentRequiredException,
-          405: MethodNotAllowedException,
-          408: RequestTimeoutException,
-          410: GoneException,
-          413: PayloadTooLargeException,
-          415: UnsupportedMediaTypeException,
-          423: LockedException,
-          501: NotImplementedException,
-          502: BadGatewayException,
-          503: ServiceUnavailableException,
-          504: GatewayTimeoutException,
-          418: ClientException,
-          500: InternalServerErrorException,
-          599: ServerException,
-          302: ApiException,
-        };
+    test('from response maps every status to its exception', () {
+      final cases = <int, Type>{
+        400: BadRequestException,
+        401: UnauthorizedException,
+        403: ForbiddenException,
+        404: NotFoundException,
+        409: ConflictException,
+        422: UnprocessableEntityException,
+        429: TooManyRequestsException,
+        402: PaymentRequiredException,
+        405: MethodNotAllowedException,
+        408: RequestTimeoutException,
+        410: GoneException,
+        413: PayloadTooLargeException,
+        415: UnsupportedMediaTypeException,
+        423: LockedException,
+        501: NotImplementedException,
+        502: BadGatewayException,
+        503: ServiceUnavailableException,
+        504: GatewayTimeoutException,
+        418: ClientException,
+        500: InternalServerErrorException,
+        599: ServerException,
+        302: ApiException,
+      };
 
-        cases.forEach((status, expected) {
-          final err = ApiException.fromResponse(
-            status,
-            ResponseHeaders.fromMap({'x-request-id': 'abc'}),
-            '{"code":7}',
-          );
+      cases.forEach((status, expected) {
+        final err = ApiException.fromResponse(
+          status,
+          ResponseHeaders.fromMap({'x-request-id': 'abc'}),
+          '{"code":7}',
+        );
 
-          expect(err.runtimeType, equals(expected));
-          expect(err.statusCode, equals(status));
-          expect(err.responseHeaders?.value('x-request-id'), equals('abc'));
-          expect(err.responseBody, equals('{"code":7}'));
-          expect(err.errorBody, equals({'code': 7}));
-        });
-      },
-    );
+        expect(err.runtimeType, equals(expected));
+        expect(err.statusCode, equals(status));
+        expect(err.responseHeaders?.value('x-request-id'), equals('abc'));
+        expect(err.responseBody, equals('{"code":7}'));
+        expect(err.errorBody, equals({'code': 7}));
+      });
+    });
 
     test(
       'a status at or above 600 yields the base error and not a server error',
-      tags: ['errors056'],
       () {
         // The 5xx arm is bounded at < 600: a status outside 400-599 yields the
         // base ApiException, never ServerException.
@@ -537,7 +479,7 @@ void main() {
       },
     );
 
-    test('a deeply nested error body is refused', tags: ['errors009'], () {
+    test('a deeply nested error body is refused', () {
       // The error body is attacker-controlled, so parsing is depth-capped: an
       // over-deep payload leaves errorBody null instead of crashing the VM.
       final body = '${'[' * 2000}${']' * 2000}';
@@ -549,25 +491,20 @@ void main() {
       expect(err.errorBody, isNull);
     });
 
-    test(
-      'an error body that starts with a BOM is parsed',
-      tags: ['errors008'],
-      () {
-        final err = ApiException.fromResponse(
-          400,
-          ResponseHeaders.empty,
-          '\u{FEFF}{"code": 7}',
-        );
+    test('an error body that starts with a BOM is parsed', () {
+      final err = ApiException.fromResponse(
+        400,
+        ResponseHeaders.empty,
+        '\u{FEFF}{"code": 7}',
+      );
 
-        expect(err.errorBody, equals({'code': 7}));
-      },
-    );
+      expect(err.errorBody, equals({'code': 7}));
+    });
   });
 
   group('request context', () {
     test(
       'an error built from a response names the request in its message and fields',
-      tags: ['errors011'],
       () {
         final err = ApiException.fromResponse(
           404,
@@ -592,7 +529,6 @@ void main() {
 
     test(
       'an error built from a response with no request keeps the plain message',
-      tags: ['errors012'],
       () {
         final err = ApiException.fromResponse(500, ResponseHeaders.empty, null);
 
@@ -602,40 +538,35 @@ void main() {
       },
     );
 
-    test(
-      'every status exception carries the request context',
-      tags: ['errors002'],
-      () {
-        for (final status in [
-          400,
-          401,
-          403,
-          404,
-          409,
-          418,
-          422,
-          429,
-          500,
-          503,
-          302,
-        ]) {
-          final err = ApiException.fromResponse(
-            status,
-            ResponseHeaders.empty,
-            null,
-            requestMethod: 'POST',
-            requestPath: '/x',
-          );
+    test('every status exception carries the request context', () {
+      for (final status in [
+        400,
+        401,
+        403,
+        404,
+        409,
+        418,
+        422,
+        429,
+        500,
+        503,
+        302,
+      ]) {
+        final err = ApiException.fromResponse(
+          status,
+          ResponseHeaders.empty,
+          null,
+          requestMethod: 'POST',
+          requestPath: '/x',
+        );
 
-          expect(err.requestMethod, equals('POST'), reason: '$status');
-          expect(err.requestPath, equals('/x'), reason: '$status');
-        }
-      },
-    );
+        expect(err.requestMethod, equals('POST'), reason: '$status');
+        expect(err.requestPath, equals('/x'), reason: '$status');
+      }
+    });
 
     test(
       'the request method and path appear on their own line and never carry the query string',
-      tags: ['errors026'],
       () {
         final err = ApiException.fromResponse(
           404,
@@ -656,7 +587,6 @@ void main() {
 
     test(
       'the typed error body accessor returns null without a response body',
-      tags: ['errors015'],
       () {
         final err = ApiException.fromResponse(500, ResponseHeaders.empty, null);
 
@@ -666,7 +596,6 @@ void main() {
 
     test(
       'from response records the request method and path without the query string',
-      tags: ['errors007'],
       () {
         const timeout = NetworkTimeoutException(message: 'slow');
         const plain = ApiException(statusCode: 302, message: 'moved');
@@ -713,7 +642,6 @@ void main() {
 
     test(
       'an error is retryable exactly for the statuses the client retries',
-      tags: ['errors201'],
       () {
         for (final status in [408, 409, 429, 500, 502, 503, 504, 599]) {
           expect(
@@ -742,7 +670,6 @@ void main() {
 
     test(
       'an error exposes the x request id response header as its request id',
-      tags: ['errors202'],
       () {
         expect(
           ApiException.fromResponse(
@@ -777,7 +704,6 @@ void main() {
 
     test(
       'the error factory of an operation is chosen by exact status then range then default',
-      tags: ['errors203'],
       () {
         ErrorFactory factory(String message) =>
             ({
@@ -838,7 +764,6 @@ void main() {
 
     test(
       'the message of an API error is the words of the server read in one fixed order',
-      tags: ['errors209'],
       () {
         for (final (body, expected) in [
           (
@@ -872,7 +797,6 @@ void main() {
 
     test(
       'a short line of plain text is the message of its error and markup is not',
-      tags: ['errors210'],
       () {
         for (final (body, expected) in [
           ("gone\n", 'gone'),
@@ -901,7 +825,6 @@ void main() {
 
     test(
       'a message taken from a response is one line and is cut at a fixed size',
-      tags: ['errors211'],
       () {
         String messageOf(String words) => ApiException.fromResponse(
           400,
@@ -918,7 +841,6 @@ void main() {
 
     test(
       'an error with no words from the server takes the description of its response',
-      tags: ['errors213'],
       () {
         final factories = {
           '404': ApiException.describedFactory('The thing does not exist'),
@@ -948,7 +870,6 @@ void main() {
 
     test(
       'the member a declared error schema marks as its message is read first',
-      tags: ['errors212'],
       () {
         for (final title in ['"other"', '7']) {
           final err = NotImplementedModelException.fromErrorResponse(
@@ -963,7 +884,6 @@ void main() {
 
     test(
       'a body that does not match its declared error schema keeps the raw body and a cause',
-      tags: ['errors204'],
       () {
         final err = UnexpectedFailureException.fromErrorResponse(
           statusCode: 400,
@@ -1027,7 +947,7 @@ void main() {
       },
     );
 
-    test('renders the message status headers and body', tags: ['errors024'], () {
+    test('renders the message status headers and body', () {
       final err = ApiException(
         statusCode: 404,
         message: 'not found',
@@ -1045,7 +965,6 @@ void main() {
 
     test(
       'response headers render in the error text as compact sorted JSON',
-      tags: ['errors050'],
       () {
         final err = ApiException(
           statusCode: 500,
@@ -1061,7 +980,6 @@ void main() {
 
     test(
       'the error text cuts a long response body at 1 KiB and counts the bytes left out',
-      tags: ['errors065'],
       () {
         final err = ApiException(
           statusCode: 502,
@@ -1081,7 +999,6 @@ void main() {
 
     test(
       'when a rendered message truncates a response body it states how many bytes were left out',
-      tags: ['misc280'],
       () {
         final body = 'x' * 1030;
         final err = ApiException(
@@ -1102,7 +1019,6 @@ void main() {
 
     test(
       'a rendered error body cut at its size limit never splits a multi byte character',
-      tags: ['errors075'],
       () {
         final body = '${'x' * 1023}\u00e9tail';
         final err = ApiException(
@@ -1118,26 +1034,22 @@ void main() {
       },
     );
 
-    test(
-      'escapes control characters in the rendered body',
-      tags: ['errors001'],
-      () {
-        const err = ApiException(
-          statusCode: 500,
-          message: 'boom',
-          responseBody: 'a\r\nHTTP status code: 200\u0001\u007f',
-        );
+    test('escapes control characters in the rendered body', () {
+      const err = ApiException(
+        statusCode: 500,
+        message: 'boom',
+        responseBody: 'a\r\nHTTP status code: 200\u0001\u007f',
+      );
 
-        expect(
-          err.toString(),
-          equals(
-            'boom\nHTTP status code: 500\nResponse body: a\\x0D\\x0AHTTP status code: 200\\x01\\x7F',
-          ),
-        );
-      },
-    );
+      expect(
+        err.toString(),
+        equals(
+          'boom\nHTTP status code: 500\nResponse body: a\\x0D\\x0AHTTP status code: 200\\x01\\x7F',
+        ),
+      );
+    });
 
-    test('rendered form masks credential headers', tags: ['errors023'], () {
+    test('rendered form masks credential headers', () {
       final err = ApiException(
         statusCode: 401,
         message: 'denied',
@@ -1179,7 +1091,6 @@ void main() {
 
     test(
       'the sensitive header names include Authorization, Cookie and Proxy-Authorization',
-      tags: ['transport057'],
       () {
         final err = ApiException(
           statusCode: 401,
@@ -1222,33 +1133,28 @@ void main() {
       },
     );
 
-    test(
-      'sensitive header names includes api key header names',
-      tags: ['transport056'],
-      () {
-        final err = ApiException(
-          statusCode: 401,
-          message: 'denied',
-          responseHeaders: ResponseHeaders.fromMap({
-            'X-Api-Key': 'k1',
-            'api_key': 'k2',
-            'X-Trace': 'visible',
-          }),
-        );
+    test('sensitive header names includes api key header names', () {
+      final err = ApiException(
+        statusCode: 401,
+        message: 'denied',
+        responseHeaders: ResponseHeaders.fromMap({
+          'X-Api-Key': 'k1',
+          'api_key': 'k2',
+          'X-Trace': 'visible',
+        }),
+      );
 
-        final text = err.toString();
-        expect(text, contains('"x-api-key":"***"'));
-        expect(text, contains('"api_key":"***"'));
-        expect(text, contains('"x-trace":"visible"'));
-        for (final leaked in ['k1', 'k2']) {
-          expect(text, isNot(contains(leaked)));
-        }
-      },
-    );
+      final text = err.toString();
+      expect(text, contains('"x-api-key":"***"'));
+      expect(text, contains('"api_key":"***"'));
+      expect(text, contains('"x-trace":"visible"'));
+      for (final leaked in ['k1', 'k2']) {
+        expect(text, isNot(contains(leaked)));
+      }
+    });
 
     test(
       'an error with no HTTP response renders its text as the message alone',
-      tags: ['errors074'],
       () {
         const err = NetworkException(message: 'connection refused');
 
@@ -1256,7 +1162,7 @@ void main() {
       },
     );
 
-    test('omits empty headers and an empty body', tags: ['errors022'], () {
+    test('omits empty headers and an empty body', () {
       final err = ApiException(
         statusCode: 500,
         message: 'boom',
@@ -1269,7 +1175,6 @@ void main() {
 
     test(
       'an empty error message renders the default text like a missing one',
-      tags: ['errors064'],
       () {
         const empty = ApiException(statusCode: 0, message: '');
         const missing = BadRequestException();
@@ -1284,7 +1189,6 @@ void main() {
 
     test(
       'an error built from a response keeps a scalar JSON body as its error body',
-      tags: ['errors010'],
       () {
         final err = ApiException.fromResponse(
           400,
@@ -1299,7 +1203,9 @@ void main() {
             isA<SerializationException>().having(
               (e) => e.message,
               'message',
-              equals('Expected JSON object, got String'),
+              equals(
+                'Failed to deserialize JSON: Expected a JSON object for Category, got string',
+              ),
             ),
           ),
         );
@@ -1309,7 +1215,6 @@ void main() {
   group('error layout', () {
     test(
       'every error lives in the errors package and the package root exports it',
-      tags: ['errors044'],
       () {
         final lib = Directory('${Directory.current.path}/lib');
         final root = io.File(
@@ -1345,7 +1250,6 @@ void main() {
 
     test(
       'a typed view of an error body with a byte order mark decodes the same as without it',
-      tags: ['errors072'],
       () {
         final withBom = ApiException(
           statusCode: 400,
@@ -1366,7 +1270,6 @@ void main() {
 
     test(
       'an error body within the shared depth limit is parsed and kept as structured data',
-      tags: ['errors073'],
       () {
         final nested =
             List.filled(500, '[').join() + List.filled(500, ']').join();
@@ -1385,7 +1288,6 @@ void main() {
 
     test(
       'an error the SDK did not raise is not classified as one of its own even when wrapped',
-      tags: ['errors076'],
       () {
         final foreign = FormatException('not an SDK error');
         final wrapped = Exception(foreign);
@@ -1397,7 +1299,6 @@ void main() {
 
     test(
       'a url written into diagnostics keeps only scheme host port and path',
-      tags: ['errors077'],
       () {
         expect(
           AbstractApiClient.redactUrl(
@@ -1410,7 +1311,6 @@ void main() {
 
     test(
       'attaching request details keeps the first complete request and ignores later ones',
-      tags: ['errors079'],
       () {
         final first = ApiException(
           statusCode: 500,
@@ -1425,7 +1325,6 @@ void main() {
 
     test(
       'a typed HTTP error is caught by a handler for the SDK root error and keeps its status code',
-      tags: ['errors080'],
       () {
         Object? caught;
         try {
@@ -1441,7 +1340,6 @@ void main() {
 
     test(
       'a credential refused at construction names whether the username or password is wrong',
-      tags: ['errors081'],
       () {
         expect(
           () => BasicAuthenticator(
@@ -1477,7 +1375,6 @@ void main() {
   group('ApiException contract', () {
     test(
       'a control character in an error body appears escaped in the rendered message',
-      tags: ['errors085'],
       () {
         const err = ApiException(
           statusCode: 500,
@@ -1494,7 +1391,6 @@ void main() {
 
     test(
       'authorization cookie and challenge headers are masked in the rendered message',
-      tags: ['errors087'],
       () {
         final err = ApiException(
           statusCode: 401,
@@ -1513,7 +1409,6 @@ void main() {
 
     test(
       'every set cookie line is masked in the rendered message and both lines are kept',
-      tags: ['errors087'],
       () {
         final err = ApiException(
           statusCode: 401,
@@ -1536,7 +1431,6 @@ void main() {
 
     test(
       'the rendered message omits the status header and body sections that are absent or empty',
-      tags: ['errors088'],
       () {
         final err = ApiException(
           statusCode: 500,
@@ -1551,7 +1445,6 @@ void main() {
 
     test(
       'an error with no message whether null or empty renders a default message text',
-      tags: ['errors089'],
       () {
         const err = ApiException(statusCode: 0, message: '');
         const bad = BadRequestException();
@@ -1569,7 +1462,6 @@ void main() {
 
     test(
       'an error with no response data keeps its body and headers as null rather than empty values',
-      tags: ['errors090'],
       () {
         final err = ApiException.fromResponse(0, null, null);
 
@@ -1580,7 +1472,6 @@ void main() {
 
     test(
       'the rendered error message includes the method and path with path parameters substituted',
-      tags: ['errors091'],
       () {
         final err = ApiException.fromResponse(
           0,
@@ -1599,7 +1490,6 @@ void main() {
 
     test(
       'an error built from a response exposes the decoded error body alongside the raw body',
-      tags: ['errors093'],
       () {
         const raw = '\u{FEFF}{"code": 7}';
         final err = ApiException.fromResponse(400, ResponseHeaders.empty, raw);
@@ -1611,7 +1501,6 @@ void main() {
 
     test(
       'a typed error for a 4xx or 5xx status is found by its status class family check',
-      tags: ['errors095'],
       () {
         final err = ApiException.fromResponse(404, ResponseHeaders.empty, null);
 
@@ -1657,7 +1546,6 @@ void main() {
 
     test(
       'a status outside a class range is not classified into that class',
-      tags: ['errors096'],
       () {
         for (final status in [399, 600]) {
           final err = ApiException.fromResponse(
@@ -1675,7 +1563,6 @@ void main() {
   });
   test(
     'a rendered error body shows a fixed number of characters and states how many were omitted',
-    tags: ['misc016'],
     () {
       final err = ApiException(
         statusCode: 502,
@@ -1690,7 +1577,6 @@ void main() {
 
   test(
     'the rendered error text shows the request line only when the method and path are known',
-    tags: ['misc020'],
     () {
       final pathOnly = ApiException.fromResponse(
         404,
@@ -1723,7 +1609,6 @@ void main() {
 
   test(
     'a server error is an SDK root error whose cause is the API error it wraps',
-    tags: ['misc022'],
     () {
       final err = ApiException.fromResponse(503, ResponseHeaders.empty, '{}');
 
@@ -1734,7 +1619,6 @@ void main() {
 
   test(
     'a 5xx status with no specific class is a generic server error and any other status is a generic error',
-    tags: ['misc023'],
     () {
       expect(
         ApiException.fromResponse(599, ResponseHeaders.empty, '{}'),
@@ -1750,7 +1634,6 @@ void main() {
 
   test(
     'headers from a received response are copied onto the error raised for that response',
-    tags: ['misc281'],
     () {
       final err = ApiException.fromResponse(
         503,
@@ -1764,7 +1647,6 @@ void main() {
 
   test(
     'the packages root module re exports every error type in the error tree',
-    tags: ['misc283'],
     () {
       final types = <Type>[
         ApiException,
@@ -1812,30 +1694,22 @@ void main() {
   );
 
   group('error body of a status', () {
-    test(
-      'a boolean error body is kept and a null one is absent',
-      tags: ['merged009'],
-      () {
-        final flag = ApiException.fromResponse(500, null, 'true');
-        expect(flag.errorBody, equals(true));
+    test('a boolean error body is kept and a null one is absent', () {
+      final flag = ApiException.fromResponse(500, null, 'true');
+      expect(flag.errorBody, equals(true));
 
-        final none = ApiException.fromResponse(500, null, 'null');
-        expect(none.errorBody, isNull);
-      },
-    );
+      final none = ApiException.fromResponse(500, null, 'null');
+      expect(none.errorBody, isNull);
+    });
   });
 
   group('errors built directly', () {
-    test(
-      'a directly built api error keeps its own type name',
-      tags: ['merged060'],
-      () {
-        final err = ApiException(statusCode: 500, message: 'boom');
+    test('a directly built api error keeps its own type name', () {
+      final err = ApiException(statusCode: 500, message: 'boom');
 
-        expect(err.runtimeType, equals(ApiException));
-        expect(err.statusCode, equals(500));
-      },
-    );
+      expect(err.runtimeType, equals(ApiException));
+      expect(err.statusCode, equals(500));
+    });
   });
 
   group('an api error as a language error', () {});

@@ -276,7 +276,6 @@ fn next_url_server(pages: usize) -> RawServer {
 }
 
 #[tokio::test]
-/* bhv: pagination001 */
 async fn a_paged_operation_reads_no_page_until_the_first_item_or_page_is_requested() {
     let server = catalog_server(2, 2);
     let paginator = paged_api(&server, 0).list_pet_catalog_pages(None);
@@ -292,7 +291,6 @@ async fn a_paged_operation_reads_no_page_until_the_first_item_or_page_is_request
 }
 
 #[tokio::test]
-/* bhv: pagination002 */
 async fn a_token_cursor_operation_yields_every_item_of_every_page_in_order_sending_each_next_cursor(
 ) {
     let server = catalog_server(3, 2);
@@ -307,7 +305,6 @@ async fn a_token_cursor_operation_yields_every_item_of_every_page_in_order_sendi
 }
 
 #[tokio::test]
-/* bhv: pagination003 */
 async fn the_next_request_is_sent_only_when_the_consumer_asks_for_more_items() {
     let server = catalog_server(3, 2);
     let mut items = paged_api(&server, 0).list_pet_catalog_pages(None).items();
@@ -325,7 +322,6 @@ async fn the_next_request_is_sent_only_when_the_consumer_asks_for_more_items() {
 }
 
 #[tokio::test]
-/* bhv: pagination004 */
 async fn an_offset_and_limit_operation_advances_the_offset_by_the_items_received_and_ends_on_an_empty_page(
 ) {
     let server = offset_server();
@@ -350,7 +346,6 @@ async fn an_offset_and_limit_operation_advances_the_offset_by_the_items_received
 }
 
 #[tokio::test]
-/* bhv: pagination005 */
 async fn a_page_number_operation_starts_at_the_supplied_page_and_increments_it() {
     let server = page_number_server();
 
@@ -379,7 +374,6 @@ async fn a_page_number_operation_starts_at_the_supplied_page_and_increments_it()
 }
 
 #[tokio::test]
-/* bhv: pagination006 */
 async fn an_id_cursor_operation_ends_when_has_more_is_false() {
     let server = after_server();
 
@@ -398,7 +392,6 @@ async fn an_id_cursor_operation_ends_when_has_more_is_false() {
 }
 
 #[tokio::test]
-/* bhv: pagination007 */
 async fn a_link_header_operation_follows_rel_next_and_ends_when_it_is_absent() {
     for absolute in [false, true] {
         let server = feed_server(3, absolute);
@@ -420,7 +413,6 @@ async fn a_link_header_operation_follows_rel_next_and_ends_when_it_is_absent() {
 }
 
 #[tokio::test]
-/* bhv: merged277 */
 async fn only_the_first_rel_of_a_link_counts_even_when_it_is_empty() {
     let server = RawServer::serve(|conn| {
         let body = format!("[{}]", pet_json("f0"));
@@ -443,7 +435,6 @@ async fn only_the_first_rel_of_a_link_counts_even_when_it_is_empty() {
 }
 
 #[tokio::test]
-/* bhv: pagination008 */
 async fn a_link_next_url_on_another_origin_is_refused_and_no_credentials_are_sent_to_it() {
     let elsewhere =
         RawServer::serve(|conn| reply(conn, 200, &format!("[{}]", pet_json("stolen")), &[]));
@@ -495,7 +486,6 @@ async fn a_link_next_url_on_another_origin_is_refused_and_no_credentials_are_sen
 }
 
 #[tokio::test]
-/* bhv: pagination009 */
 async fn an_empty_page_with_a_next_cursor_continues_and_an_absent_null_or_empty_cursor_ends_iteration(
 ) {
     for end in ["", r#","next_cursor":null"#, r#","next_cursor":"""#] {
@@ -521,7 +511,6 @@ async fn an_empty_page_with_a_next_cursor_continues_and_an_absent_null_or_empty_
 }
 
 #[tokio::test]
-/* bhv: pagination010 */
 async fn pages_yield_one_page_per_response_with_its_items_status_headers_body_and_next_cursor() {
     let server = RawServer::serve(|conn| {
         let page = page_of_cursor(&conn.head);
@@ -555,7 +544,6 @@ async fn pages_yield_one_page_per_response_with_its_items_status_headers_body_an
 }
 
 #[tokio::test]
-/* bhv: merged336 */
 async fn the_text_form_of_a_page_shows_its_item_count_and_status_and_never_its_items_or_body() {
     let server = catalog_server(1, 2);
 
@@ -570,7 +558,6 @@ async fn the_text_form_of_a_page_shows_its_item_count_and_status_and_never_its_i
 }
 
 #[tokio::test]
-/* bhv: pagination011 */
 async fn the_cursor_passed_to_the_paged_method_is_the_starting_position_and_the_first_request_sends_it(
 ) {
     let server = catalog_server(3, 1);
@@ -588,7 +575,6 @@ async fn the_cursor_passed_to_the_paged_method_is_the_starting_position_and_the_
 }
 
 #[tokio::test]
-/* bhv: pagination012 */
 async fn resuming_with_the_next_cursor_of_a_page_continues_with_the_following_page() {
     let server = catalog_server(3, 1);
     let api = paged_api(&server, 0);
@@ -611,7 +597,6 @@ async fn resuming_with_the_next_cursor_of_a_page_continues_with_the_following_pa
 }
 
 #[tokio::test]
-/* bhv: pagination013 */
 async fn every_other_parameter_including_the_page_size_is_repeated_unchanged_on_each_page_request()
 {
     let server = catalog_server(3, 1);
@@ -641,7 +626,6 @@ async fn every_other_parameter_including_the_page_size_is_repeated_unchanged_on_
 }
 
 #[tokio::test]
-/* bhv: pagination014 */
 async fn a_repeated_cursor_or_an_offset_that_does_not_advance_raises_a_pagination_error_not_a_loop()
 {
     let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -688,7 +672,6 @@ async fn a_repeated_cursor_or_an_offset_that_does_not_advance_raises_a_paginatio
 }
 
 #[tokio::test]
-/* bhv: pagination015 */
 async fn an_error_on_a_later_page_is_raised_after_the_earlier_items_are_delivered_and_ends_iteration(
 ) {
     let server = RawServer::serve(|conn| {
@@ -726,7 +709,6 @@ async fn an_error_on_a_later_page_is_raised_after_the_earlier_items_are_delivere
 }
 
 #[tokio::test]
-/* bhv: pagination016 */
 async fn a_503_on_the_second_page_is_retried_under_the_retry_rules_and_iteration_continues() {
     let server = RawServer::serve(|conn| {
         if conn.hit == 2 {
@@ -747,7 +729,6 @@ async fn a_503_on_the_second_page_is_retried_under_the_retry_rules_and_iteration
 }
 
 #[tokio::test]
-/* bhv: pagination017 */
 async fn the_per_call_timeout_headers_and_retry_count_apply_to_each_page_request() {
     let server = RawServer::serve(|conn| {
         if conn.hit % 2 == 1 {
@@ -806,7 +787,6 @@ async fn the_per_call_timeout_headers_and_retry_count_apply_to_each_page_request
 }
 
 #[tokio::test]
-/* bhv: pagination018 */
 async fn stopping_early_sends_no_further_request_and_leaves_nothing_to_close() {
     let server = catalog_server(3, 2);
     let api = paged_api(&server, 0);
@@ -847,7 +827,6 @@ async fn stopping_early_sends_no_further_request_and_leaves_nothing_to_close() {
 }
 
 #[tokio::test]
-/* bhv: pagination019 */
 async fn cancelling_mid_iteration_aborts_the_in_flight_page_request_and_is_not_a_timeout() {
     let server = RawServer::serve(|conn| {
         if query_of(&conn.head).contains_key("cursor") {
@@ -891,7 +870,6 @@ async fn cancelling_mid_iteration_aborts_the_in_flight_page_request_and_is_not_a
 }
 
 #[tokio::test]
-/* bhv: pagination020 */
 async fn iterating_a_second_time_starts_again_from_the_starting_position() {
     let server = catalog_server(2, 2);
     let paginator = paged_api(&server, 0).list_pet_catalog_pages(None);
@@ -908,7 +886,6 @@ async fn iterating_a_second_time_starts_again_from_the_starting_position() {
 }
 
 #[tokio::test]
-/* bhv: pagination021 */
 async fn a_page_that_does_not_decode_fails_with_a_serialization_error_after_the_earlier_items() {
     let server = RawServer::serve(|conn| {
         if query_of(&conn.head).contains_key("cursor") {
@@ -965,7 +942,6 @@ impl petstore::auth::Authenticator for RotatingAuthenticator {
 }
 
 #[tokio::test]
-/* bhv: pagination022 */
 async fn a_refreshed_credential_is_used_for_the_next_page() {
     let server = catalog_server(3, 1);
     let config = ConfigurationBuilder::new()
@@ -1002,7 +978,6 @@ async fn a_refreshed_credential_is_used_for_the_next_page() {
 }
 
 #[tokio::test]
-/* bhv: pagination023 */
 async fn an_error_from_a_link_driven_page_request_carries_the_path_without_the_query() {
     let server = RawServer::serve(|conn| {
         if query_of(&conn.head).contains_key("page") {
@@ -1037,7 +1012,6 @@ async fn an_error_from_a_link_driven_page_request_carries_the_path_without_the_q
 }
 
 #[tokio::test]
-/* bhv: pagination024 */
 async fn an_operation_with_two_candidate_cursors_two_array_properties_a_non_get_method_or_several_2xx_bodies_gets_no_paged_method(
 ) {
     let source = include_str!("../src/api/pet_api.rs");
@@ -1066,7 +1040,6 @@ async fn an_operation_with_two_candidate_cursors_two_array_properties_a_non_get_
 }
 
 #[tokio::test]
-/* bhv: pagination025 */
 async fn a_paged_method_has_the_same_parameters_in_the_same_order_as_the_base_method() {
     let server = catalog_server(2, 1);
     let api = paged_api(&server, 0);
@@ -1086,7 +1059,6 @@ async fn a_paged_method_has_the_same_parameters_in_the_same_order_as_the_base_me
 }
 
 #[tokio::test]
-/* bhv: pagination026 */
 async fn the_generator_option_overrides_inference_and_can_switch_an_operation_or_the_feature_off() {
     let source = include_str!("../src/api/pet_api.rs");
 
@@ -1105,7 +1077,6 @@ async fn the_generator_option_overrides_inference_and_can_switch_an_operation_or
 }
 
 #[tokio::test]
-/* bhv: pagination027 */
 async fn headers_and_options_given_to_the_paged_method_are_sent_on_every_page_request() {
     let server = feed_server(3, false);
     let options = ListPetFeedOptions::new().limit(1).header("X-Keep", "yes");
@@ -1132,7 +1103,6 @@ async fn headers_and_options_given_to_the_paged_method_are_sent_on_every_page_re
 }
 
 #[tokio::test]
-/* bhv: pagination028 */
 async fn the_next_pages_cursor_comes_from_the_accepted_response_never_from_a_retried_attempt() {
     let server = RawServer::serve(|conn| {
         if conn.hit == 1 {
@@ -1162,7 +1132,6 @@ async fn the_next_pages_cursor_comes_from_the_accepted_response_never_from_a_ret
 }
 
 #[tokio::test]
-/* bhv: pagination029 */
 async fn a_next_url_in_the_body_is_followed_and_a_next_url_on_another_origin_is_refused() {
     let server = next_url_server(3);
 
@@ -1228,7 +1197,6 @@ fn authorizations(server: &RawServer) -> Vec<Option<String>> {
 }
 
 #[tokio::test]
-/* bhv: pagination960 */
 async fn a_request_url_on_a_pages_method_is_the_first_page_only_and_the_next_pages_are_requested_as_the_document_says(
 ) {
     let server = catalog_server(3, 1);
@@ -1292,7 +1260,6 @@ async fn a_request_url_on_a_pages_method_is_the_first_page_only_and_the_next_pag
 }
 
 #[tokio::test]
-/* bhv: pagination030 */
 async fn a_vendor_extension_on_an_operation_is_read_as_a_hint_and_the_override_option_wins_over_it()
 {
     let source = include_str!("../src/api/pet_api.rs");
@@ -1306,7 +1273,6 @@ async fn a_vendor_extension_on_an_operation_is_read_as_a_hint_and_the_override_o
 fn is_root_error<E: OpenAPIException>(_: &E) {}
 
 #[tokio::test]
-/* bhv: pagination031 */
 async fn a_repeated_cursor_failure_is_a_pagination_error_and_is_not_a_network_error_or_an_api_error(
 ) {
     let server =
@@ -1333,7 +1299,6 @@ async fn a_repeated_cursor_failure_is_a_pagination_error_and_is_not_a_network_er
 }
 
 #[tokio::test]
-/* bhv: pagination032 */
 async fn an_operation_that_is_streamed_is_never_also_given_a_paged_method() {
     let source = include_str!("../src/api/store_api.rs");
 

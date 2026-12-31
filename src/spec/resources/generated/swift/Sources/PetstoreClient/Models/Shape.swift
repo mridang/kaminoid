@@ -146,3 +146,5 @@ extension Shape: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension Shape: JSONObjectModel {}

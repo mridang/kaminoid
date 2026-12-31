@@ -2,7 +2,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # Not async: two tests set the proxy variables of the whole VM.
   use ExUnit.Case, async: false
 
-  @tag bhv: "transport018"
   test "an HTTPS request with certificate verification off is made" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
 
@@ -24,7 +23,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert json["method"] == "GET"
   end
 
-  @tag bhv: "transport082"
   test "a client built with default configuration or only a timeout completes a request" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -48,7 +46,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "transport017"
   test "makes HTTPS request with custom CA cert" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
     ca_cert_path = System.fetch_env!("CA_CERT_PATH")
@@ -75,7 +72,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert json["method"] == "GET"
   end
 
-  @tag bhv: "misc033"
   test "a pinned CA file holding only a root accepts a server that also sends the intermediate" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
     ca_cert_path = System.fetch_env!("CA_CERT_PATH")
@@ -97,7 +93,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert response.status_code == 200
   end
 
-  @tag bhv: "transport062"
   test "with TLS verification disabled a certificate that fails validation is accepted" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
 
@@ -119,7 +114,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # A bundle is several PEM certificates in one file. The first certificate
   # here signs nothing the server presents, so only the second one, the CA
   # that signed the fixture certificate, can make the handshake succeed.
-  @tag bhv: "transport066"
   test "a CA bundle file trusts every certificate it contains" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
     ca_cert_path = System.fetch_env!("CA_CERT_PATH")
@@ -150,23 +144,37 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert response.status_code == 200
   end
 
-  # TLS verification is on by default: the fixture server's certificate is
-  # signed by a CA the system does not trust, so the handshake must fail.
-  @tag bhv: "transport025"
+  # The certificate names the host of the server and leaves its address out on purpose. The CA is trusted, so
+  # only the host name check can refuse the second call.
   test "with certificate verification on an address the certificate does not name is rejected" do
-    chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
+    named = System.fetch_env!("CHASM_HTTPS_URL")
+    uri = URI.parse(named)
+    {:ok, address} = :inet.getaddr(String.to_charlist(uri.host), :inet)
+    unnamed = URI.to_string(%{uri | host: to_string(:inet.ntoa(address)), authority: nil})
 
-    transport = PetstoreClient.TransportOptions.new()
+    transport =
+      PetstoreClient.TransportOptions.new(
+        ca_cert_path: System.fetch_env!("CA_CERT_PATH"),
+        max_retries: 0
+      )
+
     assert transport.verify_ssl == true
-
     client = PetstoreClient.DefaultApiClient.new(transport)
+
+    assert PetstoreClient.DefaultApiClient.send_request(
+             client,
+             :get,
+             "#{named}/test/echo",
+             %{},
+             nil
+           ).status_code == 200
 
     err =
       assert_raise PetstoreClient.Errors.NetworkException, fn ->
         PetstoreClient.DefaultApiClient.send_request(
           client,
           :get,
-          "#{chasm_url}/test/echo",
+          "#{unnamed}/test/echo",
           %{},
           nil
         )
@@ -175,7 +183,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert err.status_code == 0
   end
 
-  @tag bhv: "misc269"
   test "a self signed endpoint is reached when certificate verification is off and rejected when on" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
 
@@ -198,7 +205,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "transport015"
   test "makes HTTP request through proxy" do
     chasm_url = System.fetch_env!("CHASM_INTERNAL_HTTP_URL")
     proxy_url = System.fetch_env!("PROXY_URL")
@@ -220,7 +226,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert json["method"] == "GET"
   end
 
-  @tag bhv: "transport016"
   test "an HTTPS request through a proxy with certificate verification off is made" do
     chasm_url = System.fetch_env!("CHASM_INTERNAL_HTTPS_URL")
     proxy_url = System.fetch_env!("PROXY_URL")
@@ -245,7 +250,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # The request timeout is ONE end-to-end budget across every redirect hop:
   # two hops of 600 ms each exceed a 1000 ms budget even though no single hop
   # does.
-  @tag bhv: "redirects009"
   test "the timeout is one budget for every redirect hop" do
     {:ok, listener} =
       :gen_tcp.listen(0, [:binary, active: false, reuseaddr: true, ip: {127, 0, 0, 1}])
@@ -295,7 +299,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "transport024"
   test "times out on slow endpoint" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -313,7 +316,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "redirects002"
   test "a redirect chain that completes inside the timeout budget returns its final response" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     chain = "#{chasm_url}/test/redirect/chain/1"
@@ -332,7 +334,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
              200
   end
 
-  @tag bhv: "retries019"
   test "the timeout budget starts afresh for every call" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     chain = "#{chasm_url}/test/redirect/chain/1"
@@ -349,7 +350,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
              200
   end
 
-  @tag bhv: "misc263"
   test "a per call timeout longer than the client timeout lets a slow response complete" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     chain = "#{chasm_url}/test/redirect/chain/1"
@@ -362,7 +362,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
            ).status_code == 200
   end
 
-  @tag bhv: "retries015"
   test "does not replay a Set-Cookie response header on the next request" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
@@ -399,7 +398,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     refute "cookie" in sent
   end
 
-  @tag bhv: "merged338"
   test "a repeated GET is sent again with its new headers and is not answered from a cache" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
@@ -418,7 +416,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
              "two"
   end
 
-  @tag bhv: "transport097"
   test "each Set-Cookie response line stays its own value, in order, and get returns the first" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
@@ -441,7 +438,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
              "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/"
   end
 
-  @tag bhv: "transport067"
   test "a successful response with no body is returned as a success with an empty body" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
@@ -461,7 +457,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
   # D74: no ambient proxy. The request still reaches the mock server although
   # every proxy variable names a proxy that does not exist.
-  @tag bhv: "transport009"
   test "ignores ambient proxy environment variables when no proxy is configured" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     names = ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
@@ -490,7 +485,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "misc271"
   test "with no proxy configured the client connects directly even when a proxy variable is set" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     saved = System.get_env("HTTP_PROXY")
@@ -511,7 +505,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "transport012"
   test "the configured User-Agent header is sent" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -533,7 +526,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert json["headers"]["user-agent"] == "MyApp/1.0"
   end
 
-  @tag bhv: "transport013"
   test "injects request id header" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -560,7 +552,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
            )
   end
 
-  @tag bhv: "misc275"
   test "the request is sent with the intended HTTP method and its response is returned" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
@@ -578,7 +569,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert Jason.decode!(response.body)["method"] == "POST"
   end
 
-  @tag bhv: "transport007"
   test "generates unique request ids" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -610,7 +600,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert request_id1 != request_id2
   end
 
-  @tag bhv: "transport003"
   test "a caller header in any letter case suppresses the injected User-Agent and X Request ID" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -639,7 +628,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     refute response.body =~ "sdk-default-agent"
   end
 
-  @tag bhv: "transport010"
   test "includes transport default headers" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -662,7 +650,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert json["headers"]["x-custom"] == "custom-value"
   end
 
-  @tag bhv: "options004"
   test "caller headers override transport defaults" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -707,42 +694,34 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert Jason.decode!(again.body)["headers"]["x-default"] == "api-secret"
   end
 
-  test "a redirect whose location is absent, empty or unparseable comes back as the redirect response" do
-    test_pid = self()
+  test "a redirect without a usable Location comes back as the redirect response" do
+    for status <- [301, 302, 303, 307, 308],
+        location <- [[], ["Location: "], ["Location: http://["]] do
+      body = ~s({"redirect":"empty"})
 
-    adapter = fn request ->
-      send(test_pid, {:hop, URI.to_string(request.url)})
+      server =
+        PetstoreClient.RawServer.start(fn _server, socket, _hit, _head ->
+          headers =
+            ["Content-Type: application/json", "Content-Length: #{byte_size(body)}"] ++ location
 
-      response =
-        Req.Response.new(
-          status: 302,
-          headers: [{"location", ""}, {"content-type", "application/json"}],
-          body: ~s({"redirect":"empty"})
+          PetstoreClient.RawServer.head(socket, status, headers)
+          PetstoreClient.RawServer.body(socket, body)
+        end)
+
+      client =
+        PetstoreClient.DefaultApiClient.new(
+          PetstoreClient.TransportOptions.new(follow_redirects: true, max_retries: 0)
         )
 
-      {request, response}
+      url = PetstoreClient.RawServer.url(server, "/items")
+      response = PetstoreClient.DefaultApiClient.send_request(client, :get, url, %{}, nil)
+
+      assert response.status_code == status
+      assert response.body == body
+      assert PetstoreClient.RawServer.hits(server) == 1, "#{status} #{inspect(location)}"
     end
-
-    transport =
-      PetstoreClient.TransportOptions.new(follow_redirects: true, req_options: [adapter: adapter])
-
-    client = PetstoreClient.DefaultApiClient.new(transport)
-
-    response =
-      PetstoreClient.DefaultApiClient.send_request(
-        client,
-        :get,
-        "https://h.example.com/v1/pets/1?x=1",
-        %{},
-        nil
-      )
-
-    assert response.status_code == 302
-    assert response.body == ~s({"redirect":"empty"})
-    assert length(received_hops()) == 1
   end
 
-  @tag bhv: "redirects008"
   test "a redirect response is returned to the caller when following redirects is disabled" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -761,7 +740,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert response.status_code == 302
   end
 
-  @tag bhv: "merged254"
   test "plain requests are still sent when max redirects is set" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -781,7 +759,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert Jason.decode!(response.body)["method"] == "GET"
   end
 
-  @tag bhv: "redirects005"
   test "a 303 redirect switches the method to GET and drops the body" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -817,7 +794,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "misc173"
   test "a body is replayed across a 307 or 308 from HTTPS to HTTP only when it is empty" do
     test_pid = self()
 
@@ -873,7 +849,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert length(received_hops()) == 1
   end
 
-  @tag bhv: "misc226"
   test "with redirects followed a 302 is followed to its target and the final 200 is returned" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -892,7 +867,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert response.status_code == 200
   end
 
-  @tag bhv: "misc223"
   test "a redirect that turns the follow-up into a GET drops the body and its length" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -926,7 +900,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
            ) == "é"
   end
 
-  @tag bhv: "misc237"
   test "an ISO 8859 1 error response body decodes to UTF-8 text in the error" do
     assert PetstoreClient.DefaultApiClient.decode_text_body(
              <<0xE9>>,
@@ -944,7 +917,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # body is present AND the hop downgrades https -> http) — no chasm, no network
   # round-trip — so the canonical N1 scenario (an https->http 302) is verified
   # without depending on a harness that cannot model cross-scheme redirects.
-  @tag bhv: "redirects001"
   test "a 302 from https to http with a body is refused because the body is never replayed in plain text" do
     https = "https://example.com/x"
     http = "http://example.com/x"
@@ -965,7 +937,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # T-new-3: multipart bodies must be replayed across 307 redirects per
   # RFC 7231 §6.4.7 / RFC 7538. Regression test: ensure the follow-up
   # request after a 307 still carries the multipart form parts.
-  @tag bhv: "retries012"
   test "a multipart body is replayed on a 307 redirect" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -1014,7 +985,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert String.contains?(json["body"], "file-content-bytes")
   end
 
-  @tag bhv: "redirects006"
   test "respects max Redirects limit" do
     transport =
       PetstoreClient.TransportOptions.new(
@@ -1030,7 +1000,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # One client is shared by 50 processes calling at once. Each call sends its
   # own X-Call-Id, and the mock server echoes the request it received, so
   # every response must carry the id of the call that got it.
-  @tag bhv: "transport800"
   test "one client shared by 50 concurrent calls returns each call the response to its own request" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new())
@@ -1076,7 +1045,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # redirect state were shared, the max_redirects: 0 refusal — or the hop
   # consumed by the redirecting request — would leak onto the others and
   # fail them. A correct (per-request) SDK passes.
-  @tag bhv: "redirects003"
   test "concurrent requests do not share their redirect budget" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -1176,14 +1144,12 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end)
   end
 
-  @tag bhv: "streaming046"
   test "a negative body length is refused with one text and the argument error" do
     error = assert_raise ArgumentError, fn -> PetstoreClient.BodySource.once(["x"], -5) end
 
     assert error.message == "The length of a body cannot be negative"
   end
 
-  @tag bhv: "serializationwire027"
   test "sends multipart form data" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -1248,7 +1214,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # W-new-2: multipart field-name validation must run on every branch (not
   # just binary). Confirm that even for a plain String value, a CR/LF in the
   # field name is rejected, preventing Content-Disposition smuggling.
-  @tag bhv: "serializationwire026"
   test "multipart field name with crlf rejected on string value" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -1266,7 +1231,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     end
   end
 
-  @tag bhv: "transport005"
   test "decompresses gzip response" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
@@ -1286,7 +1250,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert PetstoreClient.ResponseHeaders.get(response.headers, "content-length") == nil
   end
 
-  @tag bhv: "transport006"
   test "a zstd response from the fixture server is decompressed" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
@@ -1312,7 +1275,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # Task.yield(opts.timeout) to enforce a hard total timeout. Drive the
   # slow endpoint with a tight budget and confirm the wall-clock cap
   # fires before the response would normally arrive.
-  @tag bhv: "langelixir027"
   test "a call to a slow endpoint times out" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
@@ -1352,7 +1314,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # Content-Length: 0. Some servers / WAFs reject body-bearing verbs
   # with no Content-Length (411 Length Required). The client sends an
   # empty string and Content-Length: 0 explicitly on body-bearing verbs.
-  @tag bhv: "transport019"
   test "post with null body sends content length zero" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
@@ -1394,29 +1355,24 @@ defmodule PetstoreClient.DefaultApiClientTest do
     protocol
   end
 
-  @tag bhv: "alpn001"
   test "a call to a server that offers HTTP/2 over TLS uses HTTP/2 for the request" do
     assert protocol_of(alpn_client(), System.fetch_env!("HTTP2_URL")) == "HTTP/2.0"
   end
 
-  @tag bhv: "alpn002"
   test "a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds" do
     assert protocol_of(alpn_client(), System.fetch_env!("HTTP1_TLS_URL")) == "HTTP/1.1"
   end
 
-  @tag bhv: "alpn003"
   test "a plain http call uses HTTP/1.1 for the request" do
     client = PetstoreClient.DefaultApiClient.new()
     assert protocol_of(client, System.fetch_env!("HTTP2_PLAIN_URL")) == "HTTP/1.1"
   end
 
-  @tag bhv: "alpn004"
   test "with http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1 for the request" do
     assert protocol_of(alpn_client(http1_only: true), System.fetch_env!("HTTP2_URL")) ==
              "HTTP/1.1"
   end
 
-  @tag bhv: "alpn005"
   test "a header of an HTTP/2 response is found by its name in any case" do
     url = System.fetch_env!("HTTP2_URL") <> "/test/echo"
     response = PetstoreClient.DefaultApiClient.send_request(alpn_client(), :get, url, %{}, nil)
@@ -1429,7 +1385,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert PetstoreClient.ResponseHeaders.get(response.headers, ":status") == nil
   end
 
-  @tag bhv: "alpn007"
   test "a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds" do
     url = System.fetch_env!("HTTP2_URL")
     client = alpn_client()
@@ -1454,7 +1409,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert protocol_of(client, url) == "HTTP/2.0"
   end
 
-  @tag bhv: "alpn008"
   test "cancelling one call over HTTP/2 leaves a call that runs beside it to succeed" do
     url = System.fetch_env!("HTTP2_URL")
     client = alpn_client()
@@ -1482,7 +1436,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert protocol_of(client, url) == "HTTP/2.0"
   end
 
-  @tag bhv: "alpn011"
   test "a streamed request body sent over HTTP/2 arrives whole" do
     url = System.fetch_env!("HTTP2_URL") <> "/test/echo"
     chunk = String.duplicate("0123456789abcdef", 256)
@@ -1545,7 +1498,6 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert response.status_code == 404
   end
 
-  @tag bhv: "alpn014"
   test "calls over the concurrent-stream limit of an HTTP/2 connection all succeed" do
     client = alpn_client()
     url = System.fetch_env!("HTTP2_URL")
@@ -1606,13 +1558,11 @@ defmodule PetstoreClient.DefaultApiClientTest do
     assert length(connections.() -- before) == 2
   end
 
-  @tag bhv: "alpn012"
   test "a call through an HTTP proxy to a server that offers HTTP/2 succeeds" do
     client = alpn_client(proxy: System.fetch_env!("PROXY_URL"))
     assert protocol_of(client, System.fetch_env!("HTTP2_INTERNAL_URL")) == "HTTP/2.0"
   end
 
-  @tag bhv: "alpn013"
   test "http1Only combined with a caller-supplied HTTP client is refused at construction" do
     adapter = fn request -> {request, Req.Response.new(status: 200)} end
 

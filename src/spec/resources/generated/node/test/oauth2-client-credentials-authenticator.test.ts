@@ -106,7 +106,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(typeof reassign).toBe("function");
   });
 
-  // bhv: authoauthtwoclientcred016
   test("the client credentials token request body uses a fixed parameter order", async () => {
     await authenticator.getAuthHeadersAsync();
     expect(mockClient.lastBody).toBe(
@@ -114,7 +113,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoclientcred005
   test("invalidate access token drops the cached token so the next call fetches a new one", async () => {
     const first = await authenticator.getAuthHeadersAsync();
     mockClient.responseBody = JSON.stringify({
@@ -130,7 +128,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(second["Authorization"]).toBe("Bearer access-token-456");
   });
 
-  // bhv: authoauthtwoclientcred008
   test("the access token is returned as a bearer authorization header", async () => {
     mockClient.responseBody = JSON.stringify({
       access_token: "tok-abc",
@@ -142,19 +139,16 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(headers["Authorization"]).toBe("Bearer tok-abc");
   });
 
-  // bhv: authoauthtwoclientcred012
   test("sends request to token url", async () => {
     await authenticator.getAuthHeadersAsync();
 
     expect(mockClient.lastUrl).toBe("https://auth.example.com/token");
   });
 
-  // bhv: authoauthtwoauthcode014
   test("the authenticator reports the host it was configured with", () => {
     expect(authenticator.getHost()).toBe("https://api.example.com");
   });
 
-  // bhv: authoauthtwoclientcred015
   test("token fetch error is surfaced not swallowed", async () => {
     // oauth-cc-authheaders-error-swallow: a failed client-credentials token
     // exchange must surface to the caller as a thrown error — NOT be
@@ -186,7 +180,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     });
   });
 
-  // bhv: authbasic006
   it("the string form of a client credentials authenticator masks the client secret", () => {
     expect(util.inspect(authenticator)).not.toContain("my-client-secret");
     expect(JSON.stringify(authenticator)).not.toContain("my-client-secret");
@@ -194,7 +187,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(JSON.stringify(authenticator)).toContain("***");
   });
 
-  // bhv: misc198
   test("a new client credentials grant without expires in clears the expiry of the previous token", async () => {
     mockClient.responseBody = JSON.stringify({
       access_token: "expiring-cc-token",
@@ -213,7 +205,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     });
     expect(mockClient.requestCount).toBe(2);
   });
-  // bhv: authscopes001
   test("one token is requested and cached per scope set", async () => {
     mockClient.responseBody = JSON.stringify({
       access_token: "scoped",
@@ -251,7 +242,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(sent).toEqual(["read", "write read", "base"]);
   });
 
-  // bhv: authoauthtwoclientcred003
   test("a fetched token is reused across calls", async () => {
     // The token manager caches the access token until expiry, so two
     // consecutive header requests reuse the same token and issue only a
@@ -269,7 +259,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(mockClient.requestCount).toBe(1);
   });
 
-  // bhv: authoauthtwoclientcred002
   test("basic auth url encodes client id and secret", async () => {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
     // client_id and client_secret MUST be application/x-www-form-
@@ -301,7 +290,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(decoded).toBe("id%2Bwith%2Fspecial:secret%26with%3Dstuff");
   });
 
-  // bhv: authoauthtwoclientcred001
   test("basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation", async () => {
     // RFC 6749 §2.3.1 form-encoding keeps exactly "-._~" literal and
     // percent-encodes the sub-delimiters "* ! ' ( )".
@@ -330,7 +318,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(decoded).toBe("a~b%2Ac:d%21e%27f%28g%29");
   });
 
-  // bhv: authoauthtwoclientcred006
   test("the token request body keeps tilde literal and percent encodes reserved punctuation", async () => {
     const bodyAuth = new OAuth2ClientCredentialsAuthenticator(
       "https://api.example.com",
@@ -353,7 +340,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
     expect(body).toContain("client_secret=d%21e%27f%28g%29");
   });
 
-  // bhv: authoauthtwoauthcode025
   test("the redacted repr shows the non secret fields", () => {
     expect(util.inspect(authenticator)).toBe(
       "OAuth2ClientCredentialsAuthenticator(host=https://api.example.com, clientId=my-client-id, clientSecret=***, tokenUrl=https://auth.example.com/token, scopes=[read, write], clientAuthMethod=body)",
@@ -369,7 +355,6 @@ describe("OAuth2ClientCredentialsAuthenticator", () => {
 describe("OAuth2ClientCredentialsAuthenticator token URL", () => {});
 
 describe("OAuth2ClientCredentialsAuthenticator token parameters and revocation", () => {
-  // bhv: authoauthtwoclientcred950
   test("the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication", async () => {
     const auth = new OAuth2ClientCredentialsAuthenticator(
       "https://api.example.com",
@@ -401,7 +386,6 @@ describe("OAuth2ClientCredentialsAuthenticator token parameters and revocation",
     );
   });
 
-  // bhv: authintegration950
   test("an error from the token listener on renewal after a 401 reaches the caller unchanged", async () => {
     const auth = new OAuth2ClientCredentialsAuthenticator(
       "https://api.example.com",

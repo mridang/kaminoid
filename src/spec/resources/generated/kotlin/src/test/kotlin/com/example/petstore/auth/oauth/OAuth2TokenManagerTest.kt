@@ -35,7 +35,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicInteger
@@ -103,7 +102,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("misc185")
     @DisplayName("stopping a token manager twice is a no op and a later token request fails with a typed error")
     fun stoppingATokenManagerTwiceIsANoOpAndALaterTokenRequestFailsWithATypedError() {
         var attempts = 0
@@ -135,7 +133,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("misc172")
     @DisplayName("a token endpoint request is sent once and not retried even when the server answers with a 503 status")
     fun aTokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAnswersWithA503Status() {
         var attempts = 0
@@ -163,7 +160,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth010")
     @DisplayName("the token endpoint request never carries the transports default headers")
     fun theTokenEndpointRequestNeverCarriesTheTransportsDefaultHeaders() {
         val client = FakeApiClient()
@@ -177,7 +173,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth013")
     @DisplayName("cancelling a call stops the token request it started")
     fun cancellingACallStopsTheTokenRequestItStarted() {
         val client = HangingApiClient()
@@ -194,7 +189,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth026")
     @DisplayName("when refresh and the fallback grant both fail the caller gets the fallback grants error")
     fun whenRefreshAndTheFallbackGrantBothFailTheCallerGetsTheFallbackGrantsError() {
         val client = FakeApiClient()
@@ -214,7 +208,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth030")
     @DisplayName("token state set and read from several threads never shows a value that was not set")
     fun tokenStateSetAndReadFromSeveralThreadsNeverShowsAValueThatWasNotSet() {
         val manager = OAuth2TokenManager()
@@ -235,7 +228,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("merged273")
     @DisplayName("the expiry clock never goes backwards between two reads")
     fun theExpiryClockNeverGoesBackwardsBetweenTwoReads() {
         val first = SystemClock.now()
@@ -244,7 +236,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr800")
     @DisplayName("an injected clock decides when a cached token expires")
     fun anInjectedClockDecidesWhenACachedTokenExpires() =
         runBlocking {
@@ -269,7 +260,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("merged138")
     @DisplayName("an invalidate during a refresh keeps the new token with its expiry")
     fun anInvalidateDuringARefreshKeepsTheNewTokenWithItsExpiry() =
         runBlocking {
@@ -298,7 +288,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr048")
     @DisplayName("an exchange waits for a refresh in flight and its session is kept")
     fun anExchangeWaitsForARefreshInFlightAndItsSessionIsKept() =
         runBlocking {
@@ -344,7 +333,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("merged341")
     @DisplayName("two exchanges at the same time run one after the other")
     fun twoExchangesAtTheSameTimeRunOneAfterTheOther() =
         runBlocking {
@@ -385,7 +373,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("merged021")
     @DisplayName("a call that waited for a failed exchange is not failed by it")
     fun aCallThatWaitedForAFailedExchangeIsNotFailedByIt() {
         runBlocking {
@@ -426,7 +413,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("merged022")
     @DisplayName("a call waiting on a request in flight leaves when its own cancellation fires")
     fun aCallWaitingOnARequestInFlightLeavesWhenItsOwnCancellationFires() {
         runBlocking {
@@ -453,7 +439,48 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr049")
+    @DisplayName("a call cancelled while it waits for a token raises the cancellation error")
+    fun aCallCancelledWhileItWaitsForATokenRaisesTheCancellationError() {
+        val answer = "{\"access_token\":\"t1\",\"token_type\":\"Bearer\",\"expires_in\":3600}"
+        com.example.petstore.DefaultApiClientUnitTest.RawServer
+            .serve { self, socket, _, _ ->
+                self.awaitRelease()
+                val head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${answer.length}\r\nConnection: close\r\n\r\n"
+                socket.getOutputStream().write((head + answer).toByteArray(Charsets.UTF_8))
+                socket.getOutputStream().flush()
+            }.use { server ->
+                com.example.petstore
+                    .DefaultApiClient(
+                        com.example.petstore.TransportOptions
+                            .builder()
+                            .maxRetries(0)
+                            .build(),
+                    ).use { transport ->
+                        val manager = OAuth2TokenManager()
+                        manager.apiClient = transport
+                        val url = server.url("/token")
+                        val params = mapOf("grant_type" to "client_credentials")
+                        runBlocking {
+                            kotlinx.coroutines.supervisorScope {
+                                val first = async(kotlinx.coroutines.Dispatchers.Default) { manager.getAccessToken(url, params) }
+                                kotlinx.coroutines.withTimeout(5_000) { while (server.hits.get() == 0) delay(10) }
+                                val waiting = async(kotlinx.coroutines.Dispatchers.Default) { manager.getAccessToken(url, params) }
+                                delay(100)
+                                waiting.cancel()
+                                val failure = kotlinx.coroutines.withTimeout(5_000) { runCatching { waiting.await() }.exceptionOrNull() }
+                                assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure)
+                                assertFalse(first.isCompleted, "the token request of the other call goes on")
+
+                                server.release.countDown()
+                                assertEquals("t1", first.await())
+                            }
+                        }
+                        assertEquals(1, server.hits.get())
+                    }
+            }
+    }
+
+    @Test
     @DisplayName("only the refused token is dropped and a newer one is kept")
     fun onlyTheRefusedTokenIsDroppedAndANewerOneIsKept() {
         val client = FakeApiClient()
@@ -473,7 +500,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr035")
     @DisplayName("token request is a form post accepting json")
     fun tokenRequestIsAFormPostAcceptingJson() {
         // F1075: RFC 6749 section 4.4.2 / 5.1 headers of the token request.
@@ -493,7 +519,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr034")
     @DisplayName("token post requests no redirect from transport")
     fun tokenPostRequestsNoRedirectFromTransport() {
         // Gap 3.2: token endpoint POSTs must refuse 307/308 redirects so
@@ -516,7 +541,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr033")
     @DisplayName("token endpoint redirect is rejected")
     fun tokenEndpointRedirectIsRejected() {
         // Gap 3.2: RFC 6749 §3.2 forbids redirects at the token endpoint. The
@@ -544,7 +568,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr014")
     @DisplayName("extracts access token from response")
     fun extractsAccessTokenFromResponse() {
         val client = FakeApiClient()
@@ -565,7 +588,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr028")
     @DisplayName("the token manager stores the refresh token from a token response")
     fun theTokenManagerStoresTheRefreshTokenFromATokenResponse() {
         val client = FakeApiClient()
@@ -585,7 +607,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr023")
     @DisplayName("refresh grant in the params is posted exactly once")
     fun refreshGrantInTheParamsIsPostedExactlyOnce() {
         val client = FakeApiClient()
@@ -626,7 +647,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr003")
     @DisplayName("a refresh response without expires in clears the stale expiry")
     fun aRefreshResponseWithoutExpiresInClearsTheStaleExpiry() {
         val client = FakeApiClient()
@@ -645,7 +665,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr015")
     @DisplayName("failed exchange restores the previous session")
     fun failedExchangeRestoresThePreviousSession() {
         val client = FakeApiClient()
@@ -665,7 +684,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr022")
     @DisplayName("refresh grant carries the refresh token and the client credentials only")
     fun refreshGrantCarriesTheRefreshTokenAndTheClientCredentialsOnly() {
         val client = FakeApiClient()
@@ -688,7 +706,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr029")
     @DisplayName("the refresh grant goes to the refresh url")
     fun theRefreshGrantGoesToTheRefreshUrl() {
         val client = FakeApiClient()
@@ -706,7 +723,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr006")
     @DisplayName("exchange bypasses the cached token and the refresh token")
     fun exchangeBypassesTheCachedTokenAndTheRefreshToken() {
         val client = FakeApiClient()
@@ -731,7 +747,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr017")
     @DisplayName("ignores non string refresh token")
     fun ignoresNonStringRefreshToken() {
         // A numeric (non-string) refresh_token must be ignored, not coerced to a
@@ -753,7 +768,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr025")
     @DisplayName("returns cached token when not expired")
     fun returnsCachedTokenWhenNotExpired() {
         val client = FakeApiClient()
@@ -773,7 +787,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr026")
     @DisplayName("set access token bypasses endpoint")
     fun setAccessTokenBypassesEndpoint() {
         val manager = OAuth2TokenManager()
@@ -791,7 +804,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr018")
     @DisplayName("invalidate access token forces refetch")
     fun invalidateAccessTokenForcesRefetch() {
         val client = FakeApiClient()
@@ -813,7 +825,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr030")
     @DisplayName("a call without an injected api client raises an error")
     fun aCallWithoutAnInjectedApiClientRaisesAnError() {
         val manager = OAuth2TokenManager()
@@ -829,7 +840,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr027")
     @DisplayName("single flight refresh coalesces concurrent callers")
     fun singleFlightRefreshCoalescesConcurrentCallers() {
         // 10 coroutines all see no cached token and race into getAccessToken.
@@ -878,7 +888,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr024")
     @DisplayName("refresh token empty string preserves existing")
     fun refreshTokenEmptyStringPreservesExisting() {
         // Gap A3 (RFC 6749 §6): an empty refresh_token in a refresh response
@@ -908,7 +917,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr009")
     @DisplayName("expires in as json string is accepted")
     fun expiresInAsJsonStringIsAccepted() {
         // D1: RFC 6749 §5.1 — providers like Salesforce send expires_in as a
@@ -935,7 +943,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr008")
     @DisplayName("expires in as float is floored")
     fun expiresInAsFloatIsFloored() {
         // D1: some providers send expires_in as a JSON float (e.g. 3600.5).
@@ -961,7 +968,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr005")
     @DisplayName("an expires in beyond one year is clamped to one year")
     fun anExpiresInBeyondOneYearIsClampedToOneYear() {
         for (expiresIn in listOf("1e20", "9223372036854775807", "\"99999999999999999999\"")) {
@@ -984,7 +990,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth056")
     @DisplayName("an expires in value is honoured only as a decimal number otherwise the token is stale")
     fun anExpiresInValueIsHonouredOnlyAsADecimalNumberOtherwiseTheTokenIsStale() {
         val client = FakeApiClient()
@@ -1009,7 +1014,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("misc059")
     @DisplayName("a token whose lifetime is not a finite number is not cached so the next call fetches one")
     fun aTokenWhoseLifetimeIsNotAFiniteNumberIsNotCachedSoTheNextCallFetchesOne() {
         for (raw in listOf("Infinity", "-Infinity", "NaN", "1e400")) {
@@ -1026,7 +1030,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr011")
     @DisplayName("a token response with a negative lifetime is not cached")
     fun aTokenResponseWithANegativeLifetimeIsNotCached() {
         // D1: a negative expires_in (e.g. -1) must mark the token as
@@ -1053,7 +1056,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr031")
     @DisplayName("a failed token request raises an error")
     fun aFailedTokenRequestRaisesAnError() {
         val client = FakeApiClient()
@@ -1076,7 +1078,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr001")
     @DisplayName("a 2xx token response that is not JSON raises the OAuth2 token error")
     fun a2xxTokenResponseThatIsNotJsonRaisesTheOauth2TokenError() {
         // A 2xx answer whose body is not JSON is unusable: OAuth2TokenException.
@@ -1096,7 +1097,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr041")
     @DisplayName("a 2xx token response that is not a JSON object is refused and its body is not echoed")
     fun a2xxTokenResponseThatIsNotAJSONObjectIsRefusedAndItsBodyIsNotEchoed() {
         // A form-encoded 2xx answer carries the token in its body; the parser's
@@ -1120,7 +1120,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr040")
     @DisplayName("unusable token response has the canonical message and no cause")
     fun unusableTokenResponseHasTheCanonicalMessageAndNoCause() {
         val cases =
@@ -1153,7 +1152,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr037")
     @DisplayName("a transport failure during the token request surfaces as a network error")
     fun aTransportFailureDuringTheTokenRequestSurfacesAsANetworkError() {
         // A transport failure on the token POST reaches the caller unchanged.
@@ -1185,7 +1183,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr036")
     @DisplayName("a token response without an access token raises the typed token error")
     fun aTokenResponseWithoutAnAccessTokenRaisesTheTypedTokenError() {
         // A 2xx response whose body omits access_token must surface as the
@@ -1208,7 +1205,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr032")
     @DisplayName("token endpoint error response parsed to typed error")
     fun tokenEndpointErrorResponseParsedToTypedError() {
         // RFC 6749 §5.2: a 4xx response with a JSON error object must surface
@@ -1237,7 +1233,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr020")
     @DisplayName("non string refresh token is ignored")
     fun nonStringRefreshTokenIsIgnored() {
         // RFC 6749 §5.2: error is a string. A numeric error must not be coerced
@@ -1263,7 +1258,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("errors082")
     @DisplayName("a token error keeps a valid error code when its optional fields are malformed")
     fun aTokenErrorKeepsAValidErrorCodeWhenItsOptionalFieldsAreMalformed() {
         // A non-string error_description or error_uri is dropped independently
@@ -1280,7 +1274,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr013")
     @DisplayName("a token with a very short expires_in is not refetched on every call")
     fun aTokenWithAVeryShortExpiresInIsNotRefetchedOnEveryCall() {
         // Gap CM: short-lived token (expires_in < safety buffer) must produce
@@ -1316,7 +1309,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr038")
     @DisplayName("token type other than bearer is refused without echoing it")
     fun tokenTypeOtherThanBearerIsRefusedWithoutEchoingIt() {
         for (tokenType in listOf("DPoP", "mac", "N_A")) {
@@ -1336,7 +1328,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("merged004")
     @DisplayName("a bearer token type is accepted in any letter case")
     fun aBearerTokenTypeIsAcceptedInAnyLetterCase() {
         for (tokenType in listOf("bearer", "Bearer", "BEARER")) {
@@ -1353,7 +1344,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr002")
     @DisplayName("a bearer or absent token type is accepted")
     fun aBearerOrAbsentTokenTypeIsAccepted() {
         for (body in listOf(
@@ -1374,7 +1364,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr007")
     @DisplayName("expires in applies one margin capped at half the lifetime")
     fun expiresInAppliesOneMarginCappedAtHalfTheLifetime() {
         // One safety margin only: a token valid for 60s is reused for 30s, so two
@@ -1407,7 +1396,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr004")
     @DisplayName("a token with a 60 second lifetime is reused and not fetched on every call")
     fun aTokenWithA60SecondLifetimeIsReusedAndNotFetchedOnEveryCall() {
         // F854/F895: the margin is min(60 s, expires_in / 2) and is applied once, at store, so a
@@ -1440,7 +1428,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr012")
     @DisplayName("expires in of zero is stale at once")
     fun expiresInOfZeroIsStaleAtOnce() {
         // Gap CM: expires_in == 0 collapses expiry to now, forcing the next
@@ -1474,7 +1461,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr019")
     @DisplayName("invalidate access token triggers single refetch under concurrency")
     fun invalidateAccessTokenTriggersSingleRefetchUnderConcurrency() {
         // After invalidation, 10 concurrent coroutines must coalesce into
@@ -1526,7 +1512,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr016")
     @DisplayName("failed refresh falls back to the original grant")
     fun failedRefreshFallsBackToTheOriginalGrant() {
         // The refresh grant carries the cached refresh token and the client
@@ -1566,7 +1551,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth027")
     @DisplayName("a cancelled token refresh is rethrown and the original grant is not run as a fallback")
     fun aCancelledTokenRefreshIsRethrownAndTheOriginalGrantIsNotRunAsAFallback() {
         // Coroutine cancellation during the refresh grant must reach the caller;
@@ -1612,7 +1596,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr039")
     @DisplayName("token without expires in is cached indefinitely")
     fun tokenWithoutExpiresInIsCachedIndefinitely() {
         // No expires_in means the lifetime is unknown: the token is kept, so
@@ -1632,7 +1615,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth017")
     @DisplayName("a form token request writes a space as plus and encodes other reserved punctuation")
     fun aFormTokenRequestWritesASpaceAsPlusAndEncodesOtherReservedPunctuation() {
         // application/x-www-form-urlencoded body: a space is '+', '-._~' stay
@@ -1661,7 +1643,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr047")
     @DisplayName("an OAuth2 server error without an error code takes its message from the raw body")
     fun anOAuth2ServerErrorWithoutAnErrorCodeTakesItsMessageFromTheRawBody() {
         val raw = oauth2ErrorFor("upstream exploded")
@@ -1670,7 +1651,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("errors046")
     @DisplayName("an OAuth2 server exception message takes one of three forms by which fields the response carries")
     fun anOauth2ServerExceptionMessageTakesOneOfThreeFormsByWhichFieldsTheResponseCarries() {
         // Three message forms: raw body when the answer is not an OAuth2 error
@@ -1692,12 +1672,10 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth054")
     @DisplayName("a non success token response surfaces as an OAuth2 server error with status and body")
     fun aNonSuccessTokenResponseSurfacesAsAnOAuth2ServerErrorWithStatusAndBody() = tokenServerErrorShowsTheWordsOfTheServerAsItsMessage()
 
     @Test
-    @Tag("auth057")
     @DisplayName("a rejected unreachable or malformed refresh falls back to the original grant")
     fun aRejectedUnreachableOrMalformedRefreshFallsBackToTheOriginalGrant() {
         val params = mapOf("grant_type" to "password", "username" to "u", "password" to "p")
@@ -1716,7 +1694,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("auth055")
     @DisplayName("a network failure during a token request reaches the caller unchanged")
     fun aNetworkFailureDuringATokenRequestReachesTheCallerUnchanged() {
         val manager = OAuth2TokenManager()
@@ -1731,7 +1708,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr042")
     @DisplayName("a token server error shows the words of the server as its message")
     fun tokenServerErrorShowsTheWordsOfTheServerAsItsMessage() {
         val withDescription =
@@ -1747,7 +1723,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr043")
     @DisplayName("the token request body is serialised with its parameters in one fixed key order")
     fun theTokenRequestBodyIsSerialisedWithItsParametersInOneFixedKeyOrder() {
         val client = FakeApiClient()
@@ -1780,7 +1755,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr045")
     @DisplayName("a padded decimal expires in string is accepted as a lifetime")
     fun aPaddedDecimalExpiresInStringIsAcceptedAsALifetime() {
         val client = FakeApiClient()
@@ -1794,7 +1768,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr046")
     @DisplayName("an expires in string outside the plain decimal grammar leaves the token stale")
     fun anExpiresInStringOutsideThePlainDecimalGrammarLeavesTheTokenStale() {
         for (raw in listOf("0x1000", "1e4", "1_000_000", "3600d", "-5")) {
@@ -1811,7 +1784,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("misc198")
     @DisplayName("a new client credentials grant without expires in clears the expiry of the previous token")
     fun aNewClientCredentialsGrantWithoutExpiresInClearsTheExpiryOfThePreviousToken() {
         val client = FakeApiClient()
@@ -1835,7 +1807,6 @@ class OAuth2TokenManagerTest {
     private val clientCredentialsGrant = mapOf("grant_type" to "client_credentials")
 
     @Test
-    @Tag("authoauthtwotokenmgr950")
     @DisplayName("token parameters set by the caller are sent after the grant fields on each token and refresh request and do not replace grant fields")
     fun tokenParametersSetByTheCallerAreSentAfterTheGrantFieldsOnEachTokenAndRefreshRequestAndDoNotReplaceGrantFields() =
         runBlocking<Unit> {
@@ -1858,7 +1829,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr951")
     @DisplayName("the token listener is given each token a grant or a refresh obtains with its refresh token and expiry, and no cached token")
     fun theTokenListenerIsGivenEachTokenAGrantOrARefreshObtainsWithItsRefreshTokenAndExpiryAndNoCachedToken() =
         runBlocking<Unit> {
@@ -1884,7 +1854,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr952")
     @DisplayName("a restored token is used with no token request until it expires, then its refresh token obtains the next token")
     fun aRestoredTokenIsUsedWithNoTokenRequestUntilItExpiresThenItsRefreshTokenObtainsTheNextToken() =
         runBlocking<Unit> {
@@ -1903,7 +1872,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr953")
     @DisplayName("an error of the token listener fails the call and keeps the token and the original grant is not run again")
     fun anErrorOfTheTokenListenerFailsTheCallAndKeepsTheTokenAndTheOriginalGrantIsNotRunAgain() =
         runBlocking<Unit> {
@@ -1926,7 +1894,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr953")
     @DisplayName("an error of the token listener fails the call and keeps the token and the original grant is not run again")
     fun aCallThatJoinedTheTokenRequestOfAnotherCallUsesItsTokenWhenTheTokenListenerOfThatCallFails() =
         runBlocking<Unit> {
@@ -1958,7 +1925,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr954")
     @DisplayName("revoking posts the refresh token, or the access token when none is held, and forgets the session, while a refused revocation keeps it")
     fun revokingPostsTheRefreshTokenOrTheAccessTokenWhenNoneIsHeldAndForgetsTheSessionWhileARefusedRevocationKeepsIt() =
         runBlocking<Unit> {
@@ -1989,7 +1955,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr958")
     @DisplayName("a revocation with no URL uses the one set on the authenticator, and an argument wins over it")
     fun aRevocationWithNoUrlUsesTheOneSetOnTheAuthenticatorAndAnArgumentWinsOverIt() =
         runBlocking<Unit> {
@@ -2013,7 +1978,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr959")
     @DisplayName("a revocation with no URL at all is refused before anything is sent and the token is kept")
     fun aRevocationWithNoUrlAtAllIsRefusedBeforeAnythingIsSentAndTheTokenIsKept() =
         runBlocking<Unit> {
@@ -2033,7 +1997,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr955")
     @DisplayName("a scope set passes on the manager's token parameters and listener, saves its token with sorted scopes, and restores and revokes that token")
     fun aScopeSetPassesOnTheManagersTokenParametersAndListenerSavesItsTokenWithSortedScopesAndRestoresAndRevokesThatToken() =
         runBlocking<Unit> {
@@ -2080,7 +2043,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwotokenmgr956")
     @DisplayName("a token restored while a token request is in flight is kept, the in-flight call returns its own answer, and that answer does not replace the restored token")
     fun aTokenRestoredWhileATokenRequestIsInFlightIsKeptTheInFlightCallReturnsItsOwnAnswerAndThatAnswerDoesNotReplaceTheRestoredToken() =
         runBlocking<Unit> {
@@ -2118,7 +2080,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwotokenmgr957")
     @DisplayName("a call that waited for a revocation does not refresh with the revoked refresh token")
     fun aCallThatWaitedForARevocationDoesNotRefreshWithTheRevokedRefreshToken() =
         runBlocking<Unit> {
@@ -2174,7 +2135,6 @@ class OAuth2TokenManagerTest {
     )
 
     @Test
-    @Tag("authoauthtwodevice700")
     @DisplayName("the device authorization request posts the client id and space separated scopes")
     fun theDeviceAuthorizationRequestPostsTheClientIdAndSpaceSeparatedScopes() =
         runBlocking<Unit> {
@@ -2221,7 +2181,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("merged112")
     @DisplayName("a negative or malformed lifetime of a device response is read as zero")
     fun aNegativeOrMalformedLifetimeOfADeviceResponseIsReadAsZero() {
         val client = FakeApiClient()
@@ -2238,7 +2197,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("merged111")
     @DisplayName("a negative or malformed device interval is five seconds and such a lifetime is zero")
     fun aNegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() {
         for (value in listOf("-1", "-0.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"")) {
@@ -2257,7 +2215,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwodevice701")
     @DisplayName("an unusable device authorization response is a token error")
     fun anUnusableDeviceAuthorizationResponseIsATokenError() {
         val cases =
@@ -2288,7 +2245,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwodevice701")
     @DisplayName("a non success device authorization answer is a server error")
     fun aNonSuccessDeviceAuthorizationAnswerIsAServerError() {
         val client = FakeApiClient()
@@ -2305,7 +2261,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwodevice702")
     @DisplayName("polling posts the device code grant and keeps polling while authorization is pending")
     fun pollingPostsTheDeviceCodeGrantAndKeepsPollingWhileAuthorizationIsPending() =
         runBlocking<Unit> {
@@ -2325,7 +2280,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("merged228")
     @DisplayName("a device poll that the caller cancels ends with the cancelled error and sends no token request")
     fun aDevicePollThatTheCallerCancelsEndsWithTheCancelledErrorAndSendsNoTokenRequest() {
         val client = FakeApiClient()
@@ -2355,7 +2309,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwodevice703")
     @DisplayName("a slow down answer adds five seconds to the polling interval")
     fun aSlowDownAnswerAddsFiveSecondsToThePollingInterval() =
         runBlocking<Unit> {
@@ -2372,7 +2325,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwodevice704")
     @DisplayName("a refused grant or other token error ends polling with the oauth2 server error")
     fun aRefusedGrantOrOtherTokenErrorEndsPollingWithTheOauth2ServerError() {
         for (code in listOf("access_denied", "expired_token", "invalid_grant")) {
@@ -2392,7 +2344,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwodevice704")
     @DisplayName("polling past expires in ends with the oauth2 token error")
     fun pollingPastExpiresInEndsWithTheOauth2TokenError() {
         val client = FakeApiClient()
@@ -2409,7 +2360,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwodevice705")
     @DisplayName("before polling completes the authenticator refuses and afterwards sends the token")
     fun beforePollingCompletesTheAuthenticatorRefusesAndAfterwardsSendsTheToken() =
         runBlocking<Unit> {
@@ -2428,7 +2378,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwodevice707")
     @DisplayName("an expired device token with no refresh token fails locally and sends nothing")
     fun anExpiredDeviceTokenWithNoRefreshTokenFailsLocallyAndSendsNothing() {
         val client = FakeApiClient()
@@ -2446,7 +2395,6 @@ class OAuth2TokenManagerTest {
     }
 
     @Test
-    @Tag("authoauthtwodevice950")
     @DisplayName("a restored token authenticates without a poll and a revoked one needs a new approval")
     fun aRestoredTokenAuthenticatesWithoutAPollAndARevokedOneNeedsANewApproval() =
         runBlocking<Unit> {
@@ -2464,7 +2412,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("authoauthtwodevice706")
     @DisplayName("the generated device scheme wrapper passes the spec urls and scopes in declared order")
     fun theGeneratedDeviceSchemeWrapperPassesTheSpecURLsAndScopesInDeclaredOrder() =
         runBlocking<Unit> {
@@ -2488,7 +2435,6 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
-    @Tag("merged149")
     @DisplayName("an oversized lifetime is clamped rather than overflowing")
     fun anOversizedLifetimeIsClampedRatherThanOverflowing() {
         assertEquals(31_536_000L, OAuth2TokenManager().parseLifetime(kotlinx.serialization.json.JsonPrimitive(1e30)))

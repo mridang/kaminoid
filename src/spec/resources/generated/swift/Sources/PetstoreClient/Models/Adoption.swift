@@ -141,3 +141,5 @@ public struct Adoption: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self._class), forKey: ._class)
   }
 }
+
+extension Adoption: JSONObjectModel {}

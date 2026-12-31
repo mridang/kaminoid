@@ -12,7 +12,9 @@ using System.Text.Json.Serialization;
 
 namespace PetstoreClient.Models;
 
-public record ApprovedAdoption : AdoptionResult
+public record ApprovedAdoption
+    : AdoptionResult,
+        global::System.Text.Json.Serialization.IJsonOnDeserialized
 {
     /// <summary>
     /// Parameterless constructor used by System.Text.Json. Required members are
@@ -50,6 +52,23 @@ public record ApprovedAdoption : AdoptionResult
     [JsonRequired]
     [JsonPropertyName("approvedAt")]
     public required DateTimeOffset ApprovedAt { get; init; }
+
+    /// <summary>
+    /// Runs after a payload is decoded into this model. A required property
+    /// that arrived as an explicit null is refused here, with a
+    /// <see cref="global::System.Text.Json.JsonException"/>. Nothing is checked when a
+    /// model is constructed in code: the check belongs to decoding only.
+    /// </summary>
+    void global::System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
+    {
+        if (this.Outcome is null)
+        {
+            throw global::PetstoreClient.DecodePath.Refuse(
+                "outcome",
+                "Required property 'outcome' on ApprovedAdoption was null"
+            );
+        }
+    }
 
     /// <summary>Value-equality based on all declared fields. Generated so
     /// model instances work correctly as HashSet/Dictionary keys and in

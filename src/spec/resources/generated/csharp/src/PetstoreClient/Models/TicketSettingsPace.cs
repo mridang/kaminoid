@@ -16,7 +16,8 @@ namespace PetstoreClient.Models;
 [JsonConverter(typeof(TicketSettingsPaceConverter))]
 public class TicketSettingsPace(object value)
     : IEquatable<TicketSettingsPace>,
-        global::PetstoreClient.IOneOfWrapper
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -166,7 +167,7 @@ public class TicketSettingsPace(object value)
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the TicketSettingsPace union"
+                    "TicketSettingsPace holds a value that is not one of its variants"
                 );
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(

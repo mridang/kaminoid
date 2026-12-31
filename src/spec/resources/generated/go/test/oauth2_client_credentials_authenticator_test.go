@@ -74,7 +74,6 @@ func createClientCredentialsAuthenticator() *oauth.OAuth2ClientCredentialsAuthen
 }
 
 // An OAuth2 client secret read from the environment, with no line break, is accepted and yields a bearer header.
-// bhv: merged143
 func TestOAuth2ClientCredentialsAuthenticator_AnOAuth2CredentialFromTheEnvironmentWithoutALineBreakIsAccepted(t *testing.T) {
 	t.Setenv("KAMINOID_TEST_OAUTH2_CLIENT_SECRET", "env-client-secret")
 	secret, err := auth.ResolveCredential("", "KAMINOID_TEST_OAUTH2_CLIENT_SECRET", "client secret")
@@ -106,7 +105,6 @@ func TestOAuth2ClientCredentialsAuthenticator_AnOAuth2CredentialFromTheEnvironme
 
 // The per-scheme wrapper requests the scopes its security scheme declares, not
 // the provider's defaults.
-// bhv: authoauthtwoclientcred009
 func TestOAuth2ClientCredentialsAuthenticator_TheSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -131,7 +129,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheSchemeWrapperSendsTheDeclaredSc
 	}
 }
 
-// bhv: authoauthtwoclientcred008
 func TestOAuth2ClientCredentialsAuthenticator_TheAccessTokenIsReturnedAsABearerAuthorizationHeader(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -150,7 +147,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheAccessTokenIsReturnedAsABearerA
 	}
 }
 
-// bhv: authoauthtwoclientcred012
 func TestOAuth2ClientCredentialsAuthenticator_SendsRequestToTokenUrl(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -171,7 +167,6 @@ func TestOAuth2ClientCredentialsAuthenticator_SendsRequestToTokenUrl(t *testing.
 
 // oauth-cc-authheaders-error-swallow: AuthHeadersOrError must surface the real
 // token-endpoint failure instead of swallowing it into an empty header map.
-// bhv: authoauthtwoclientcred015
 func TestOAuth2ClientCredentialsAuthenticator_TokenFetchErrorIsSurfacedNotSwallowed(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -195,7 +190,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TokenFetchErrorIsSurfacedNotSwallo
 // The infallible AuthHeaders interface method collapses the same failure to an
 // empty header map (interface conformance), confirming both the error path and
 // the collapse path exist. Use AuthHeadersOrError to observe the real error.
-// bhv: auth015
 func TestOAuth2ClientCredentialsAuthenticator_WhenTheTokenRequestFailsTheHeaderCallReturnsHeadersWithNoAuthorizationEntry(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -213,7 +207,6 @@ func TestOAuth2ClientCredentialsAuthenticator_WhenTheTokenRequestFailsTheHeaderC
 	}
 }
 
-// bhv: authoauthtwoclientcred003
 func TestOAuth2ClientCredentialsAuthenticator_AFetchedTokenIsReusedAcrossCalls(t *testing.T) {
 	t.Parallel()
 	// The token manager caches the access token until expiry, so two
@@ -240,7 +233,6 @@ func TestOAuth2ClientCredentialsAuthenticator_AFetchedTokenIsReusedAcrossCalls(t
 	}
 }
 
-// bhv: authscopes001
 func TestOAuth2ClientCredentialsAuthenticator_OneTokenIsRequestedAndCachedPerScopeSet(t *testing.T) {
 	t.Parallel()
 	// Three responses are supplied; a fourth token request would index out of range and panic.
@@ -263,7 +255,6 @@ func TestOAuth2ClientCredentialsAuthenticator_OneTokenIsRequestedAndCachedPerSco
 	}
 }
 
-// bhv: authoauthtwoauthcode014
 func TestOAuth2ClientCredentialsAuthenticator_TheAuthenticatorReportsTheHostItWasConfiguredWith(t *testing.T) {
 	t.Parallel()
 	authObj := createClientCredentialsAuthenticator()
@@ -273,7 +264,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheAuthenticatorReportsTheHostItWa
 	}
 }
 
-// bhv: authbasic006
 func TestOAuth2ClientCredentialsAuthenticator_TheStringFormOfAClientCredentialsAuthenticatorMasksTheClientSecret(t *testing.T) {
 	t.Parallel()
 	authObj := createClientCredentialsAuthenticator()
@@ -289,7 +279,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheStringFormOfAClientCredentialsA
 
 // A per-scheme wrapper prints its own type name, not the base authenticator's,
 // and stays redacted when it is formatted as a value or through %#v.
-// bhv: auth016
 func TestOAuth2ClientCredentialsAuthenticator_EveryDebugOrReprFormOfAnAuthenticatorMasksItsSecretsAndNamesItsOwnType(t *testing.T) {
 	t.Parallel()
 	w, err := oauth.NewMachineAuthClientCredentialsAuthenticator("https://api.example.com", "my-client-id", "my-client-secret")
@@ -323,7 +312,6 @@ func TestOAuth2ClientCredentialsAuthenticator_EveryDebugOrReprFormOfAnAuthentica
 	}
 }
 
-// bhv: authoauthtwoclientcred002
 func TestOAuth2ClientCredentialsAuthenticator_BasicAuthUrlEncodesClientIdAndSecret(t *testing.T) {
 	t.Parallel()
 	// Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -369,7 +357,6 @@ func TestOAuth2ClientCredentialsAuthenticator_BasicAuthUrlEncodesClientIdAndSecr
 // RFC 6749 §2.3.1 form-urlencoding, in the token body and in the Basic header:
 // exactly the RFC 3986 unreserved punctuation `-._~` stays literal, and `*`, `!`,
 // `'`, `(` and `)` are percent-encoded.
-// bhv: authoauthtwoclientcred001
 func TestOAuth2ClientCredentialsAuthenticator_BasicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation(t *testing.T) {
 	t.Parallel()
 	const (
@@ -415,7 +402,6 @@ func TestOAuth2ClientCredentialsAuthenticator_BasicAuthKeepsTheUnreservedTildeLi
 
 // The token body keeps the unreserved marks literal and percent-encodes the
 // sub-delimiters of the client id and secret.
-// bhv: authoauthtwoclientcred006
 func TestOAuth2ClientCredentialsAuthenticator_TheTokenRequestBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -437,7 +423,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheTokenRequestBodyKeepsTildeLiter
 
 // The token body is x-www-form-urlencoded, so the space between scopes is a
 // plus, not %20.
-// bhv: auth017
 func TestOAuth2ClientCredentialsAuthenticator_AFormTokenRequestWritesASpaceAsPlusAndEncodesOtherReservedPunctuation(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -460,7 +445,6 @@ func TestOAuth2ClientCredentialsAuthenticator_AFormTokenRequestWritesASpaceAsPlu
 
 // A token endpoint that answers 401 is an *OAuth2ServerException carrying the
 // status and the RFC 6749 error code, not a transport or API error.
-// bhv: auth054
 func TestOAuth2ClientCredentialsAuthenticator_ANonSuccessTokenResponseSurfacesAsAnOAuth2ServerErrorWithStatusAndBody(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -515,7 +499,6 @@ func TestOAuth2ClientCredentialsAuthenticator_ANonSuccessTokenResponseSurfacesAs
 }
 
 // The printed form shows the non-secret fields and masks only the secret.
-// bhv: authoauthtwoauthcode025
 func TestOAuth2ClientCredentialsAuthenticator_TheRedactedReprShowsTheNonSecretFields(t *testing.T) {
 	t.Parallel()
 	repr := createClientCredentialsAuthenticator().String()
@@ -534,7 +517,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheRedactedReprShowsTheNonSecretFi
 
 // The token body is emitted in the one key order every SDK shares, so the
 // whole string is pinned rather than its parts.
-// bhv: authoauthtwoclientcred016
 func TestOAuth2ClientCredentialsAuthenticator_TheClientCredentialsTokenRequestBodyUsesAFixedParameterOrder(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -553,7 +535,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheClientCredentialsTokenRequestBo
 
 // F855: InvalidateAccessToken drops the cached token, so the next call fetches a
 // new one instead of serving the token the API rejected.
-// bhv: authoauthtwoclientcred005
 func TestOAuth2ClientCredentialsAuthenticator_InvalidateAccessTokenDropsTheCachedTokenSoTheNextCallFetchesANewOne(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -579,7 +560,6 @@ func TestOAuth2ClientCredentialsAuthenticator_InvalidateAccessTokenDropsTheCache
 	}
 }
 
-// bhv: auth001
 func TestOAuth2ClientCredentialsAuthenticator_ASynchronousHeaderCallOnACredentialThatNeedsAnAsyncStepRaisesAnError(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{responses: []fakeClientCredsResponse{
@@ -598,7 +578,6 @@ func TestOAuth2ClientCredentialsAuthenticator_ASynchronousHeaderCallOnACredentia
 }
 
 // With no token exchanged yet, invalidating the token must not reach the token endpoint.
-// bhv: auth002
 func TestOAuth2ClientCredentialsAuthenticator_InvalidatingTheTokenBeforeAnyExchangeRaisesNothingAndSendsNoRequest(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{}
@@ -625,7 +604,6 @@ func (c unreachableTokenClient) SendRequestWithOptions(method, url string, heade
 }
 
 // The client-credentials grant posts the declared scopes joined by a plus sign.
-// bhv: auth050
 func TestOAuth2ClientCredentialsAuthenticator_TheClientCredentialsGrantPostsTheDeclaredScopesJoinedByAPlusToTheTokenURL(t *testing.T) {
 	t.Parallel()
 	client := &fakeClientCredsClient{
@@ -645,7 +623,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheClientCredentialsGrantPostsTheD
 }
 
 // A network failure during a token request reaches the caller unchanged.
-// bhv: auth055
 func TestOAuth2ClientCredentialsAuthenticator_ANetworkFailureDuringATokenRequestReachesTheCallerUnchanged(t *testing.T) {
 	t.Parallel()
 	cause := errors.New("connection refused")
@@ -659,7 +636,6 @@ func TestOAuth2ClientCredentialsAuthenticator_ANetworkFailureDuringATokenRequest
 
 // The token endpoint of a client-credentials grant is sent without the transport's
 // default headers, the same as a discovery request.
-// bhv: auth010
 func TestOAuth2ClientCredentialsAuthenticator_TheTokenEndpointRequestNeverCarriesTheTransportsDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	seen := make(chan http.Header, 1)
@@ -699,7 +675,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheTokenEndpointRequestNeverCarrie
 
 // A credential that sends HTTP requests is given the client's transport when the
 // client is built, so its token request reaches the server.
-// bhv: auth025
 func TestOAuth2ClientCredentialsAuthenticator_ACredentialThatSendsHTTPRequestsUsesTheClientsTransport(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -731,7 +706,6 @@ func TestOAuth2ClientCredentialsAuthenticator_ACredentialThatSendsHTTPRequestsUs
 }
 
 // The client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication.
-// bhv: authoauthtwoclientcred950
 func TestOAuth2ClientCredentialsAuthenticator_TheClientCredentialsAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication(t *testing.T) {
 	t.Parallel()
 	client := &recordingTokenClient{responses: []fakeResponse{
@@ -767,7 +741,6 @@ func TestOAuth2ClientCredentialsAuthenticator_TheClientCredentialsAuthenticatorS
 }
 
 // An error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401.
-// bhv: authintegration950
 func TestOAuth2ClientCredentialsAuthenticator_AnErrorFromTheTokenListenerOnRenewalAfterA401ReachesTheCallerUnchanged(t *testing.T) {
 	t.Parallel()
 	var tokens atomic.Int32

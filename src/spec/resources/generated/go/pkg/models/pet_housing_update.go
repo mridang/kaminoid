@@ -58,7 +58,7 @@ func (o PetHousingUpdate) MarshalJSON() ([]byte, error) {
 	case PetKennelUpdate:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of PetHousingUpdate", o.value)
+	return nil, fmt.Errorf("PetHousingUpdate holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

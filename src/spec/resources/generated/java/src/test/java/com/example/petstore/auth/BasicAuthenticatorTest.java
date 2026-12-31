@@ -19,13 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.example.petstore.SecretString;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class BasicAuthenticatorTest {
 
   @Test
-  @Tag("authbasic018")
   @DisplayName("a basic password may contain a colon")
   void basicPasswordMayContainAColon() {
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "p:ss");
@@ -33,7 +31,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic011")
   @DisplayName("valid credentials produce basic header")
   void validCredentialsProduceBasicHeader() {
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -42,7 +39,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic004")
   @DisplayName("non-ASCII credentials are encoded with the UTF-8 character set")
   void nonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet() {
     BasicAuthenticator auth =
@@ -52,7 +48,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic009")
   @DisplayName("rejects username with crlf at construction")
   void rejectsUsernameWithCrlfAtConstruction() {
     assertThrows(
@@ -61,7 +56,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic007")
   @DisplayName("rejects password with nul at construction")
   void rejectsPasswordWithNulAtConstruction() {
     assertThrows(
@@ -70,7 +64,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic008")
   @DisplayName("rejects username with colon at construction")
   void rejectsUsernameWithColonAtConstruction() {
     assertThrows(
@@ -79,7 +72,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic005")
   @DisplayName("the string form of a basic authenticator never contains the password")
   void theStringFormOfABasicAuthenticatorNeverContainsThePassword() {
     // authenticator-secret-in-default-string-repr: the default toString()
@@ -93,7 +85,6 @@ class BasicAuthenticatorTest {
    * and a redaction marker present.
    */
   @Test
-  @Tag("authbasic006")
   @DisplayName("the string form of the basic scheme masks the password")
   void theStringFormOfTheBasicSchemeMasksThePassword() {
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -105,7 +96,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic010")
   @DisplayName("the redacted repr shows host and username and masks the password")
   void theRedactedReprShowsHostAndUsernameAndMasksThePassword() {
     String repr = new BasicAuthenticator("https://api.example.com", "alice", "s3cret").toString();
@@ -114,7 +104,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("errors081")
   @DisplayName(
       "a credential refused at construction names whether the username or password is wrong")
   void credentialRefusedAtConstructionNamesWhetherTheUsernameOrPasswordIsWrong() {
@@ -173,7 +162,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest700")
   @DisplayName(
       "the MD5 answer to the RFC 7616 example challenge has the expected response and field order")
   void theMD5AnswerToTheRFC7616ExampleChallengeHasTheExpectedResponseAndFieldOrder() {
@@ -187,7 +175,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest701")
   @DisplayName(
       "the SHA 256 digest answer to the RFC 7616 example challenge has the expected response")
   void theSHA256DigestAnswerToTheRFC7616ExampleChallengeHasTheExpectedResponse() {
@@ -210,7 +197,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest704")
   @DisplayName("a challenge without qop is answered in the RFC 2069 form")
   void challengeWithoutQopIsAnsweredInTheRfc2069Form() {
     DigestAuthenticator plain = rfcDigest();
@@ -251,7 +237,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest705")
   @DisplayName("a challenge offering only qop auth int or an unknown algorithm is not answered")
   void challengeOfferingOnlyQopAuthIntOrAnUnknownAlgorithmIsNotAnswered() {
     DigestAuthenticator authInt = rfcDigest();
@@ -269,7 +254,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest706")
   @DisplayName("unusable credentials fail at construction and the password is masked")
   void unusableCredentialsFailAtConstructionAndThePasswordIsMasked() {
     String secret = String.join("", "s3", "cret");
@@ -300,7 +284,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authsecret001")
   @DisplayName("a credential given as a secret is sent as its plain value and never printed")
   void secretPasswordIsSentAsTheSameBytes() {
     BasicAuthenticator auth =

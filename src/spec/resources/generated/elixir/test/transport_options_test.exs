@@ -1,18 +1,15 @@
 defmodule PetstoreClient.TransportOptionsTest do
   use ExUnit.Case, async: true
 
-  @tag bhv: "options043"
   test "the verifySsl option defaults to true" do
     opts = PetstoreClient.TransportOptions.new()
     assert opts.verify_ssl == true
   end
 
-  @tag bhv: "misc051"
   test "an operation refuses an option it cannot apply rather than ignoring it" do
     assert_raise KeyError, fn -> PetstoreClient.TransportOptions.new(no_such_option: 1) end
   end
 
-  @tag bhv: "options052"
   test "a proxy URL carrying credentials is accepted" do
     credentials = "user:" <> "pass"
     proxy = "http://" <> credentials <> "@proxy.example.com:8080"
@@ -27,38 +24,32 @@ defmodule PetstoreClient.TransportOptionsTest do
              "Basic " <> Base.encode64(credentials)
   end
 
-  @tag bhv: "options038"
   test "the timeout defaults to 60 seconds" do
     opts = PetstoreClient.TransportOptions.new()
     assert opts.timeout == 60_000
   end
 
-  @tag bhv: "options020"
   test "the followRedirects option defaults to true" do
     opts = PetstoreClient.TransportOptions.new()
     assert opts.follow_redirects == true
   end
 
-  @tag bhv: "options041"
   test "user Agent defaults to non empty string" do
     opts = PetstoreClient.TransportOptions.new()
     assert opts.user_agent != ""
     assert opts.user_agent == "petstore_client/2.4.1 (elixir)"
   end
 
-  @tag bhv: "options019"
   test "default Headers defaults to empty map" do
     opts = PetstoreClient.TransportOptions.new()
     assert opts.default_headers == %{}
   end
 
-  @tag bhv: "options022"
   test "inject request ID defaults to false" do
     opts = PetstoreClient.TransportOptions.new()
     assert opts.inject_request_id == false
   end
 
-  @tag bhv: "config010"
   test "the builder carries every field that is set onto the built object" do
     opts =
       PetstoreClient.TransportOptions.new(
@@ -84,7 +75,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.inject_request_id == true
   end
 
-  @tag bhv: "options021"
   test "the followRedirects option defaults to true with a null maxRedirects" do
     opts = PetstoreClient.TransportOptions.new(follow_redirects: true)
 
@@ -92,7 +82,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.max_redirects == nil
   end
 
-  @tag bhv: "options027"
   test "max Retries is set by the builder and by the constructor 0 disabling retries" do
     client =
       PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(max_retries: 0))
@@ -100,14 +89,12 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert client.transport_options.max_retries == 0
   end
 
-  @tag bhv: "options013"
   test "an invalid proxy URL is rejected at build not in the setter" do
     assert_raise ArgumentError, fn ->
       PetstoreClient.TransportOptions.new(proxy: "not a proxy url")
     end
   end
 
-  @tag bhv: "options010"
   test "a proxy URL with an unterminated IPv6 literal is rejected" do
     error =
       assert_raise ArgumentError, fn ->
@@ -117,7 +104,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert error.message == "Invalid proxy URL: http://[::1:3128"
   end
 
-  @tag bhv: "options031"
   test "a proxy URL is rejected with the canonical message" do
     for {url, message} <- [
           {"proxy.example.com:8080",
@@ -133,7 +119,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "options042"
   test "user Agent defaults to the published artifact name version and language" do
     user_agent = PetstoreClient.TransportOptions.new().user_agent
 
@@ -141,14 +126,12 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert String.ends_with?(user_agent, " (elixir)")
   end
 
-  @tag bhv: "options026"
   test "the retry limit defaults to two retries" do
     assert PetstoreClient.TransportOptions.new().max_retries == 2
     assert PetstoreClient.TransportOptions.new(max_retries: 0).max_retries == 0
     assert PetstoreClient.TransportOptions.new(max_retries: 5).max_retries == 5
   end
 
-  @tag bhv: "options007"
   test "a negative max Retries is rejected" do
     for bad <- [-1, 1.5, nil, "2"] do
       err =
@@ -161,7 +144,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "options071"
   test "a negative idle timeout is refused on the options and for one stream call" do
     text = "Invalid idleTimeout: must be a non-negative number of milliseconds (got -1)"
 
@@ -174,21 +156,18 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "options045"
   test "a negative max Redirects is rejected at configuration" do
     assert_raise ArgumentError,
                  "Invalid maxRedirects: must be a non-negative integer (got -1)",
                  fn -> PetstoreClient.TransportOptions.new(max_redirects: -1) end
   end
 
-  @tag bhv: "options046"
   test "constructing transport options directly with a non http proxy scheme is rejected" do
     assert_raise ArgumentError, ~r/must use http or https scheme/, fn ->
       PetstoreClient.TransportOptions.new(proxy: "socks5://proxy.example.com:1080")
     end
   end
 
-  @tag bhv: "merged276"
   test "the first invalid call option is the one reported" do
     assert_raise ArgumentError,
                  "Invalid timeout: must be a positive number of milliseconds (got -5)",
@@ -203,7 +182,6 @@ defmodule PetstoreClient.TransportOptionsTest do
                  end
   end
 
-  @tag bhv: "options069"
   test "the maximum response size is off by default and refuses zero or a negative value" do
     assert PetstoreClient.TransportOptions.new().max_response_bytes == nil
 
@@ -221,7 +199,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "transport802"
   test "a decoder registered under a non token name or under identity is refused naming the name" do
     for name <- ["", "x reverse", "x,reverse", "identity", "Identity"] do
       err =
@@ -236,7 +213,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "options051"
   test "a proxy URL with a scheme other than http or https is rejected" do
     assert_raise ArgumentError,
                  "Invalid proxy URL (must use http or https scheme): ftp://proxy.example.com:21",
@@ -245,7 +221,6 @@ defmodule PetstoreClient.TransportOptionsTest do
                  end
   end
 
-  @tag bhv: "options033"
   test "rejects a non positive timeout with the canonical message" do
     for bad <- [-1, 0, -0.5, 0.5, "30"] do
       err =
@@ -260,14 +235,12 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert PetstoreClient.TransportOptions.new(timeout: nil).timeout == nil
   end
 
-  @tag bhv: "options024"
   test "an invalid proxy URL is refused" do
     assert_raise ArgumentError, fn ->
       PetstoreClient.TransportOptions.new(proxy: "not-a-valid-url")
     end
   end
 
-  @tag bhv: "options011"
   test "a proxy URL with no host is rejected" do
     for {url, message} <- [
           {"ftp://proxy.example.com:21",
@@ -286,7 +259,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "options008"
   test "a proxy URL error never carries the user info" do
     for {url, message} <- [
           {"ftp://user:s3cret@proxy.example.com:21",
@@ -305,26 +277,22 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "options014"
   test "an upper case proxy scheme is accepted" do
     for url <- ["http://proxy.example.com:3128", "https://proxy.example.com:3129"] do
       assert PetstoreClient.TransportOptions.new(proxy: url).proxy == url
     end
   end
 
-  @tag bhv: "options009"
   test "a proxy URL with an IPv6 literal host is accepted and kept verbatim" do
     assert PetstoreClient.TransportOptions.new(proxy: "http://[::1]:3128").proxy ==
              "http://[::1]:3128"
   end
 
-  @tag bhv: "options030"
   test "null proxy url is accepted" do
     opts = PetstoreClient.TransportOptions.new(proxy: nil)
     assert opts.proxy == nil
   end
 
-  @tag bhv: "options015"
   test "builder methods return same instance" do
     # Elixir uses struct-based API; verify that repeated new() calls behave consistently
     opts1 = PetstoreClient.TransportOptions.new(verify_ssl: true)
@@ -332,7 +300,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts1 == opts2
   end
 
-  @tag bhv: "options012"
   test "accumulates headers from default Header calls" do
     opts =
       PetstoreClient.TransportOptions.new(
@@ -344,7 +311,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.default_headers["X-Second"] == "two"
   end
 
-  @tag bhv: "options028"
   test "merges headers from default Headers call" do
     initial = %{"X-First" => "one"}
     extra = %{"X-Second" => "two", "X-Third" => "three"}
@@ -356,7 +322,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.default_headers["X-Third"] == "three"
   end
 
-  @tag bhv: "options029"
   test "modifying source map does not affect built options" do
     headers = %{"X-Original" => "original"}
 
@@ -367,7 +332,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.default_headers["X-Original"] == "original"
   end
 
-  @tag bhv: "config006"
   test "two objects built from one builder are separate instances" do
     opts1 = PetstoreClient.TransportOptions.new(verify_ssl: false)
     opts2 = PetstoreClient.TransportOptions.new(verify_ssl: false)
@@ -378,7 +342,6 @@ defmodule PetstoreClient.TransportOptionsTest do
 
   # TimeoutConfigTests
 
-  @tag bhv: "options040"
   test "timeout field is named exactly timeout" do
     # Verify via the struct field that the key is :timeout
     # (not e.g. :connection_timeout or :open_timeout).
@@ -387,7 +350,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.timeout == 1000
   end
 
-  @tag bhv: "options037"
   test "timeout can be explicitly disabled" do
     opts = PetstoreClient.TransportOptions.new(timeout: nil)
     assert opts.timeout == nil
@@ -395,20 +357,28 @@ defmodule PetstoreClient.TransportOptionsTest do
 
   # ProxyConfigTests
 
-  @tag bhv: "options035"
   test "setting proxy URL is preserved on read back" do
     opts = PetstoreClient.TransportOptions.new(proxy: "http://proxy.example.com:8080")
     assert opts.proxy == "http://proxy.example.com:8080"
   end
 
-  @tag bhv: "options034"
   test "setting proxy is supported on all platforms" do
     # Proxy configuration must not raise on any Elixir platform.
     opts = PetstoreClient.TransportOptions.new(proxy: "http://proxy.example.com:8080")
     assert opts.proxy == "http://proxy.example.com:8080"
   end
 
-  @tag bhv: "options023"
+  test "the printable form of transport options omits the cancellation handle" do
+    token = PetstoreClient.CancellationToken.new()
+    opts = PetstoreClient.TransportOptions.new(timeout: 5_000, cancellation_token: token)
+
+    for options <- [opts, PetstoreClient.TransportOptions.new(timeout: 5_000)] do
+      shown = inspect(options)
+      refute String.downcase(shown) =~ "cancellation"
+      assert shown =~ "timeout: 5000"
+    end
+  end
+
   test "inspect masks the proxy password and sensitive default headers" do
     opts =
       PetstoreClient.TransportOptions.new(
@@ -432,7 +402,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.proxy == "http://user:hunter2@proxy.example.com:8080"
   end
 
-  @tag bhv: "options058"
   test "an injected HTTP client is none unless supplied and a supplied one is kept as the same instance" do
     adapter = fn request -> {request, Req.Response.new(status: 200)} end
 
@@ -442,7 +411,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert Keyword.fetch!(built.req_options, :adapter) === adapter
   end
 
-  @tag bhv: "misc135"
   test "a cancellation handle given to the builder is stored on the built configuration" do
     token = PetstoreClient.CancellationToken.new()
 
@@ -450,12 +418,10 @@ defmodule PetstoreClient.TransportOptionsTest do
              token
   end
 
-  @tag bhv: "merged266"
   test "the cancellation handle is unset when none is supplied" do
     assert PetstoreClient.TransportOptions.new().cancellation_token == nil
   end
 
-  @tag bhv: "merged299"
   test "the public cancellation token exposes only cancel and a cancelled flag" do
     {:docs_v1, _anno, _lang, _format, _moduledoc, _metadata, docs} =
       Code.fetch_docs(PetstoreClient.CancellationToken)
@@ -470,7 +436,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert Enum.sort(public) == [cancel: 1, cancelled?: 1, new: 0]
   end
 
-  @tag bhv: "options060"
   test "the transport options builder entry point carries the values set on it and the same defaults" do
     built = PetstoreClient.TransportOptions.new(timeout: 5_000, max_retries: 4)
 
@@ -479,7 +444,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert PetstoreClient.TransportOptions.new() == %PetstoreClient.TransportOptions{}
   end
 
-  @tag bhv: "options062"
   test "an options object reports the values it was built with and unset fields read back as absent" do
     built = PetstoreClient.TransportOptions.new(verify_ssl: false, max_retries: 4)
 
@@ -490,7 +454,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert built.req_options == []
   end
 
-  @tag bhv: "options063"
   test "a built per call options object cannot have its fields changed" do
     built = PetstoreClient.TransportOptions.new(timeout: 5_000)
     updated = %{built | timeout: 1_000, max_retries: 9}
@@ -500,14 +463,12 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert updated.timeout == 1_000
   end
 
-  @tag bhv: "options064"
   test "the printable form of transport options shows the configured maximum number of retries" do
     shown = inspect(PetstoreClient.TransportOptions.new(max_retries: 7))
 
     assert shown =~ "max_retries: 7"
   end
 
-  @tag bhv: "merged168"
   test "a proxy user name that stands alone is masked in the printable transport options" do
     alone =
       inspect(PetstoreClient.TransportOptions.new(proxy: "http://tok3n@proxy.example.com:8080"))
@@ -524,13 +485,11 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert pair =~ ~s(proxy: "http://alice:***@proxy.example.com:8080")
   end
 
-  @tag bhv: "options066"
   test "the printable transport options show a proxy URL with no credentials exactly as configured" do
     shown = inspect(PetstoreClient.TransportOptions.new(proxy: "http://proxy.example.com:3128"))
     assert shown =~ ~s(proxy: "http://proxy.example.com:3128")
   end
 
-  @tag bhv: "options067"
   test "transport options built with a valid proxy URL keep it and with no proxy it is unset" do
     proxy = "http://proxy.example.com:8080"
 
@@ -540,7 +499,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert PetstoreClient.TransportOptions.new().proxy == nil
   end
 
-  @tag bhv: "redirects045"
   test "a transport that follows redirects on its own is refused since the SDK manages redirects" do
     assert_raise ArgumentError, ~r/redirect/, fn ->
       PetstoreClient.TransportOptions.new(req_options: [redirect: true])
@@ -553,14 +511,12 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.req_options == [redirect: false]
   end
 
-  @tag bhv: "langelixir011"
   test "extra transport options must be a keyword list and anything else is refused" do
     assert_raise ArgumentError, ~r/req_options/, fn ->
       PetstoreClient.TransportOptions.new(req_options: %{adapter: :none})
     end
   end
 
-  @tag bhv: "misc175"
   test "credential bearing header names are recognised in any letter case others are not" do
     redacted =
       PetstoreClient.TransportOptions.redact_headers(%{
@@ -610,7 +566,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "transport079"
   test "turning off certificate verification fails at construction on a client that cannot honour it" do
     assert_raise ArgumentError, ~r/owns its proxy and TLS settings/, fn ->
       PetstoreClient.TransportOptions.new(
@@ -620,7 +575,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "transport080"
   test "a proxy setting the client cannot apply fails construction rather than being dropped" do
     assert_raise ArgumentError, ~r/owns its proxy and TLS settings/, fn ->
       PetstoreClient.TransportOptions.new(
@@ -630,7 +584,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "lifecycle041"
   test "supplying your own HTTP client with SDK proxy or TLS settings is a conflict" do
     for setting <- [
           [proxy: "http://proxy:8080"],
@@ -658,14 +611,12 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.max_redirects == 3
   end
 
-  @tag bhv: "misc042"
   test "a custom HTTP connection with TLS verification disabled is refused when options are built" do
     assert_raise ArgumentError, ~r/verify_ssl/, fn ->
       PetstoreClient.TransportOptions.new(verify_ssl: false, req_options: [finch: MyFinch])
     end
   end
 
-  @tag bhv: "lifecycle024"
   test "a supplied HTTP client conflicts with sdk proxy and tls settings" do
     assert_raise ArgumentError, ~r/owns its proxy and TLS settings/, fn ->
       PetstoreClient.TransportOptions.new(
@@ -682,14 +633,12 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "langelixir012"
   test "a caller connection setting is accepted when no proxy or tls setting is configured" do
     opts = PetstoreClient.TransportOptions.new(req_options: [connect_options: [timeout: 1]])
 
     assert opts.req_options == [connect_options: [timeout: 1]]
   end
 
-  @tag bhv: "retries069"
   test "an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built" do
     assert PetstoreClient.TransportOptions.new().idempotency_header == nil
 
@@ -708,7 +657,6 @@ defmodule PetstoreClient.TransportOptionsTest do
                  fn -> PetstoreClient.TransportOptions.new(idempotency_header: 5) end
   end
 
-  @tag bhv: "retries962"
   test "an attempt header is off by default and a name that is not a valid header name is refused" do
     off = PetstoreClient.TransportOptions.new()
     assert off.attempt_header == nil
@@ -731,21 +679,18 @@ defmodule PetstoreClient.TransportOptionsTest do
     end
   end
 
-  @tag bhv: "merged037"
   test "a compress requests setting that is not a boolean is refused with a message naming it" do
     assert_raise ArgumentError,
                  "Invalid compressRequests: must be a boolean (got nil)",
                  fn -> PetstoreClient.TransportOptions.new(compress_requests: nil) end
   end
 
-  @tag bhv: "misc134"
   test "a zero timeout is refused when the configuration is built with an argument error" do
     assert_raise ArgumentError,
                  "Invalid timeout: must be a positive number of milliseconds (got 0)",
                  fn -> PetstoreClient.TransportOptions.new(timeout: 0) end
   end
 
-  @tag bhv: "merged323"
   test "the sensitive header names are stored in lower case so a name in any case is masked" do
     headers = %{"AUTHORIZATION" => "a", "x-api-KEY" => "b", "Accept" => "c"}
 

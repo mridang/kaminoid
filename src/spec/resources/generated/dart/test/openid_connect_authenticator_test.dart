@@ -196,7 +196,6 @@ void main() {
   group('OpenIdConnectAuthenticator', () {
     test(
       'the string form of an OpenID Connect authenticator masks the client secret',
-      tags: ['authbasic006'],
       () {
         final rendered = _createAuthenticator().toString();
         expect(rendered, isNot(contains('my-client-secret')));
@@ -204,43 +203,35 @@ void main() {
       },
     );
 
-    test(
-      'omits an empty state from the authorization url',
-      tags: ['authoauthtwoauthcode018'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}',
-        );
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+    test('omits an empty state from the authorization url', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
+        '"token_endpoint":"https://auth.example.com/token"}',
+      );
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        final url = await auth.buildAuthorizationUrl('');
+      final url = await auth.buildAuthorizationUrl('');
 
-        expect(url, isNot(contains('state=')));
-      },
-    );
+      expect(url, isNot(contains('state=')));
+    });
 
-    test(
-      'the authorization url always requests the openid scope once',
-      tags: ['authoidc022'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}',
-        );
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+    test('the authorization url always requests the openid scope once', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
+        '"token_endpoint":"https://auth.example.com/token"}',
+      );
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        final url = await auth.buildAuthorizationUrl('s');
-        final scopes = Uri.parse(url).queryParameters['scope']!.split(' ');
+      final url = await auth.buildAuthorizationUrl('s');
+      final scopes = Uri.parse(url).queryParameters['scope']!.split(' ');
 
-        expect(scopes.where((s) => s == 'openid').length, equals(1));
-        expect(scopes, contains('profile'));
-      },
-    );
+      expect(scopes.where((s) => s == 'openid').length, equals(1));
+      expect(scopes, contains('profile'));
+    });
 
     test(
       'a cancelled code exchange keeps the discovery document for later calls',
@@ -302,7 +293,14 @@ void main() {
             .authHeadersAsync(cancellationToken: cancellation)
             .then<Object?>((_) => null, onError: (Object e) => e);
         cancellation.cancel();
-        expect(await outcome, isA<CancelledException>());
+        expect(
+          await outcome.timeout(const Duration(seconds: 5)),
+          isA<CancelledException>().having(
+            (e) => e.message,
+            'message',
+            'The call was cancelled',
+          ),
+        );
 
         client.gate.complete();
         expect(await held, startsWith('https://auth.example.com/authorize?'));
@@ -310,31 +308,26 @@ void main() {
       },
     );
 
-    test(
-      'builds authorization url from discovery',
-      tags: ['authoidc002'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}',
-        );
+    test('builds authorization url from discovery', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
+        '"token_endpoint":"https://auth.example.com/token"}',
+      );
 
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        final url = await auth.buildAuthorizationUrl('my-state');
+      final url = await auth.buildAuthorizationUrl('my-state');
 
-        expect(url, startsWith('https://auth.example.com/authorize?'));
-        expect(url, contains('response_type=code'));
-        expect(url, contains('client_id=my-client-id'));
-        expect(url, contains('state=my-state'));
-      },
-    );
+      expect(url, startsWith('https://auth.example.com/authorize?'));
+      expect(url, contains('response_type=code'));
+      expect(url, contains('client_id=my-client-id'));
+      expect(url, contains('state=my-state'));
+    });
 
     test(
       'the OpenID Connect authenticator fetches the discovery document',
-      tags: ['authoidc010'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -357,7 +350,6 @@ void main() {
 
     test(
       'discovery follows a redirect and carries none of the transport default headers',
-      tags: ['authoidc054'],
       () async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         final origin = 'http://localhost:${server.port}';
@@ -411,7 +403,6 @@ void main() {
 
     test(
       'does not send the transport default headers to the discovery endpoint',
-      tags: ['authoidc008'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -427,7 +418,7 @@ void main() {
       },
     );
 
-    test('obtains token after code exchange', tags: ['authoidc017'], () async {
+    test('obtains token after code exchange', () async {
       final client = _FakeApiClient();
       client.enqueue(
         '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
@@ -444,37 +435,33 @@ void main() {
       expect(client.lastBody!, contains('code=oidc-code'));
     });
 
-    test(
-      'get auth headers returns bearer after exchange',
-      tags: ['authoidc013'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}',
-        );
-        client.enqueue('{"access_token":"oidc-tok","expires_in":3600}');
-        client.enqueue('{"access_token":"oidc-tok","expires_in":3600}');
+    test('get auth headers returns bearer after exchange', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
+        '"token_endpoint":"https://auth.example.com/token"}',
+      );
+      client.enqueue('{"access_token":"oidc-tok","expires_in":3600}');
+      client.enqueue('{"access_token":"oidc-tok","expires_in":3600}');
 
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        await auth.exchangeCode('oidc-code');
-        final headers = await auth.authHeadersAsync();
+      await auth.exchangeCode('oidc-code');
+      final headers = await auth.authHeadersAsync();
 
-        expect(headers['Authorization'], equals('Bearer oidc-tok'));
-        expect(
-          () => auth.authHeaders(),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-            ),
+      expect(headers['Authorization'], equals('Bearer oidc-tok'));
+      expect(
+        () => auth.authHeaders(),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
 
     test(
       'the auth headers carry the bearer token after a code exchange',
@@ -501,7 +488,6 @@ void main() {
     // loudly rather than building a delegate with empty endpoint URLs.
     test(
       'a discovery document without an authorization endpoint is refused',
-      tags: ['authoidc025'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"token_endpoint":"https://auth.example.com/token"}');
@@ -524,28 +510,23 @@ void main() {
       },
     );
 
-    test(
-      'a discovery document without a token endpoint is refused',
-      tags: ['authoidc026'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize"}',
-        );
+    test('a discovery document without a token endpoint is refused', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize"}',
+      );
 
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        await expectLater(
-          auth.buildAuthorizationUrl(),
-          throwsA(isA<SerializationException>()),
-        );
-      },
-    );
+      await expectLater(
+        auth.buildAuthorizationUrl(),
+        throwsA(isA<SerializationException>()),
+      );
+    });
 
     test(
       'a discovery issuer that does not match the discovery URL is refused',
-      tags: ['authoidc024'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -570,81 +551,68 @@ void main() {
       },
     );
 
-    test(
-      'discovery accepts a matching issuer with a trailing slash',
-      tags: ['authoidc004'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com/",'
-          '"authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}',
-        );
+    test('discovery accepts a matching issuer with a trailing slash', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"issuer":"https://auth.example.com/",'
+        '"authorization_endpoint":"https://auth.example.com/authorize",'
+        '"token_endpoint":"https://auth.example.com/token"}',
+      );
 
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        final url = await auth.buildAuthorizationUrl('s');
+      final url = await auth.buildAuthorizationUrl('s');
 
-        expect(url, startsWith('https://auth.example.com/authorize?'));
-      },
-    );
+      expect(url, startsWith('https://auth.example.com/authorize?'));
+    });
 
-    test(
-      'a discovered endpoint that is not https is rejected',
-      tags: ['authoidc032'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"http://auth.example.com/token"}',
-        );
+    test('a discovered endpoint that is not https is rejected', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
+        '"token_endpoint":"http://auth.example.com/token"}',
+      );
 
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        await expectLater(
-          auth.buildAuthorizationUrl(),
-          throwsA(
-            isA<SerializationException>().having(
-              (e) => e.message,
-              'message',
-              "OIDC discovery document 'token_endpoint' must be an https URL",
-            ),
+      await expectLater(
+        auth.buildAuthorizationUrl(),
+        throwsA(
+          isA<SerializationException>().having(
+            (e) => e.message,
+            'message',
+            "OIDC discovery document 'token_endpoint' must be an https URL",
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
+
+    test('discovery rejects a clear text endpoint unless it is loopback', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"issuer":"https://auth.example.com","authorization_endpoint":"http://auth.example.com/authorize",'
+        '"token_endpoint":"https://auth.example.com/token"}',
+      );
+
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
+
+      await expectLater(
+        auth.buildAuthorizationUrl(),
+        throwsA(
+          isA<SerializationException>().having(
+            (e) => e.message,
+            'message',
+            "OIDC discovery document 'authorization_endpoint' must be an https URL",
+          ),
+        ),
+      );
+    });
 
     test(
       'discovery rejects a clear text endpoint unless it is loopback',
-      tags: ['langdart077'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"http://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}',
-        );
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await expectLater(
-          auth.buildAuthorizationUrl(),
-          throwsA(
-            isA<SerializationException>().having(
-              (e) => e.message,
-              'message',
-              "OIDC discovery document 'authorization_endpoint' must be an https URL",
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'discovery rejects a clear text endpoint unless it is loopback',
-      tags: ['authoidc005'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -661,43 +629,38 @@ void main() {
       },
     );
 
-    test(
-      'a discovery document without an issuer is rejected',
-      tags: ['authoidc050'],
-      () async {
-        for (final issuer in <Map<String, Object?>>[
-          {},
-          {'issuer': null},
-          {'issuer': 7},
-        ]) {
-          final client = _FakeApiClient();
-          client.enqueue(
-            jsonEncode({
-              ...issuer,
-              'authorization_endpoint': 'https://auth.example.com/authorize',
-              'token_endpoint': 'https://auth.example.com/token',
-            }),
-          );
-          final auth = _createAuthenticator();
-          auth.setApiClient(client);
+    test('a discovery document without an issuer is rejected', () async {
+      for (final issuer in <Map<String, Object?>>[
+        {},
+        {'issuer': null},
+        {'issuer': 7},
+      ]) {
+        final client = _FakeApiClient();
+        client.enqueue(
+          jsonEncode({
+            ...issuer,
+            'authorization_endpoint': 'https://auth.example.com/authorize',
+            'token_endpoint': 'https://auth.example.com/token',
+          }),
+        );
+        final auth = _createAuthenticator();
+        auth.setApiClient(client);
 
-          await expectLater(
-            auth.buildAuthorizationUrl(),
-            throwsA(
-              isA<SerializationException>().having(
-                (e) => e.message,
-                'message',
-                'OIDC discovery document issuer does not match the discovery URL',
-              ),
+        await expectLater(
+          auth.buildAuthorizationUrl(),
+          throwsA(
+            isA<SerializationException>().having(
+              (e) => e.message,
+              'message',
+              'OIDC discovery document issuer does not match the discovery URL',
             ),
-          );
-        }
-      },
-    );
+          ),
+        );
+      }
+    });
 
     test(
       'a clear text discovery url on a host that is not loopback is refused before any request is sent',
-      tags: ['authoidc051'],
       () async {
         for (final host in [
           'auth.example.com',
@@ -743,50 +706,45 @@ void main() {
       },
     );
 
-    test(
-      'a clear text endpoint is accepted on a loopback host only',
-      tags: ['authoidc052'],
-      () async {
-        const accepted = ['localhost', '127.0.0.1', '127.0.0.2', '[::1]'];
-        const refused = [
-          'idp.localhost',
-          '127.example.com',
-          '127.0.0.1.example.com',
-          '192.168.1.10',
-        ];
-        for (final host in [...accepted, ...refused]) {
-          final client = _FakeApiClient();
-          client.enqueue(
-            _discoveryNaming('https://auth.example.com', 'http://$host/token'),
-          );
-          final auth = _createAuthenticator();
-          auth.setApiClient(client);
+    test('a clear text endpoint is accepted on a loopback host only', () async {
+      const accepted = ['localhost', '127.0.0.1', '127.0.0.2', '[::1]'];
+      const refused = [
+        'idp.localhost',
+        '127.example.com',
+        '127.0.0.1.example.com',
+        '192.168.1.10',
+      ];
+      for (final host in [...accepted, ...refused]) {
+        final client = _FakeApiClient();
+        client.enqueue(
+          _discoveryNaming('https://auth.example.com', 'http://$host/token'),
+        );
+        final auth = _createAuthenticator();
+        auth.setApiClient(client);
 
-          if (accepted.contains(host)) {
-            expect(
-              await auth.buildAuthorizationUrl(),
-              startsWith('https://auth.example.com/authorize?'),
-            );
-          } else {
-            await expectLater(
-              auth.buildAuthorizationUrl(),
-              throwsA(
-                isA<SerializationException>().having(
-                  (e) => e.message,
-                  'message',
-                  "OIDC discovery document 'token_endpoint' must be an https URL",
-                ),
+        if (accepted.contains(host)) {
+          expect(
+            await auth.buildAuthorizationUrl(),
+            startsWith('https://auth.example.com/authorize?'),
+          );
+        } else {
+          await expectLater(
+            auth.buildAuthorizationUrl(),
+            throwsA(
+              isA<SerializationException>().having(
+                (e) => e.message,
+                'message',
+                "OIDC discovery document 'token_endpoint' must be an https URL",
               ),
-              reason: host,
-            );
-          }
+            ),
+            reason: host,
+          );
         }
-      },
-    );
+      }
+    });
 
     test(
       'a max age too long for an integer is read as the one year ceiling',
-      tags: ['authoidc053'],
       () async {
         final client = _ClockedClient();
         for (var i = 0; i < 2; i++) {
@@ -815,7 +773,6 @@ void main() {
 
     test(
       'a discovery document that is not a JSON object raises a serialization error without the body',
-      tags: ['misc070'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('["leaked-body"]');
@@ -844,7 +801,6 @@ void main() {
 
     test(
       'an Open ID Connect authorization URL carries an S256 PKCE challenge and a nonce',
-      tags: ['misc078'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -865,7 +821,6 @@ void main() {
 
     test(
       'malformed discovery document raises serialization exception',
-      tags: ['authoidc016'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('<html>not json</html>');
@@ -888,7 +843,6 @@ void main() {
 
     test(
       'a discovery document that does not parse raises the serialization error with no parser detail',
-      tags: ['merged061'],
       () async {
         final auth = _createAuthenticator()
           ..setApiClient(_FakeApiClient()..enqueue('<html>not json</html>'));
@@ -910,7 +864,6 @@ void main() {
 
     test(
       'a discovery request answered with a 503 is sent again under the transport retry settings, and the authorization url is then built',
-      tags: ['authoidc055'],
       () async {
         final client = _RetryingClient()
           ..enqueue('', statusCode: 503)
@@ -967,25 +920,17 @@ void main() {
       },
     );
 
-    test(
-      'a call without an injected api client raises an error',
-      tags: ['authoauthtwotokenmgr030'],
-      () {
-        final auth = _createAuthenticator();
+    test('a call without an injected api client raises an error', () {
+      final auth = _createAuthenticator();
 
-        expect(() => auth.buildAuthorizationUrl(), throwsA(isA<StateError>()));
-      },
-    );
+      expect(() => auth.buildAuthorizationUrl(), throwsA(isA<StateError>()));
+    });
 
-    test(
-      'the authenticator reports the host it was configured with',
-      tags: ['authoauthtwoauthcode014'],
-      () {
-        final auth = _createAuthenticator();
+    test('the authenticator reports the host it was configured with', () {
+      final auth = _createAuthenticator();
 
-        expect(auth.host(), equals('https://api.example.com'));
-      },
-    );
+      expect(auth.host(), equals('https://api.example.com'));
+    });
 
     // oauth-oidc-discovery-no-status-check: a non-2xx discovery response (e.g.
     // a 500 HTML error page) must surface as the same status-specific
@@ -993,7 +938,6 @@ void main() {
     // parse failure of the body.
     test(
       'a failed OIDC discovery request reports its request path without the query string',
-      tags: ['misc201'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('', statusCode: 500);
@@ -1016,7 +960,6 @@ void main() {
 
     test(
       'a discovery response with a non-2xx status raises an error',
-      tags: ['authoidc027'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('<html>internal server error</html>', statusCode: 500);
@@ -1041,7 +984,6 @@ void main() {
 
     test(
       'a discovery response with status 404 raises the not found error',
-      tags: ['authoidc007'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('<html>not found</html>', statusCode: 404);
@@ -1062,7 +1004,6 @@ void main() {
 
     test(
       'concurrent callers on a cold authenticator share one discovery request',
-      tags: ['authoidc029'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -1084,7 +1025,7 @@ void main() {
       },
     );
 
-    test('fetches discovery document only once', tags: ['authoidc011'], () async {
+    test('fetches discovery document only once', () async {
       final client = _FakeApiClient();
       client.enqueue(
         '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
@@ -1109,7 +1050,6 @@ void main() {
 
     test(
       'a cached discovery document is fetched again once its max age has elapsed',
-      tags: ['authoidc031'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(document, headers: {'Cache-Control': 'max-age=1'});
@@ -1127,7 +1067,6 @@ void main() {
 
     test(
       'a failed discovery request reports its method and path in the error',
-      tags: ['authoidc033'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('<html>internal server error</html>', statusCode: 500);
@@ -1149,23 +1088,18 @@ void main() {
       },
     );
 
-    test(
-      'discovery transport failure propagates network exception',
-      tags: ['authoidc006'],
-      () async {
-        const failure = NetworkException(message: 'connection refused');
-        final client = _FakeApiClient();
-        client.failure = failure;
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+    test('discovery transport failure propagates network exception', () async {
+      const failure = NetworkException(message: 'connection refused');
+      final client = _FakeApiClient();
+      client.failure = failure;
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        await expectLater(auth.buildAuthorizationUrl(), throwsA(same(failure)));
-      },
-    );
+      await expectLater(auth.buildAuthorizationUrl(), throwsA(same(failure)));
+    });
 
     test(
       'a network failure during a token request reaches the caller unchanged',
-      tags: ['auth055'],
       () async {
         const failure = NetworkException(message: 'connection refused');
         final client = _FakeApiClient();
@@ -1182,32 +1116,27 @@ void main() {
       },
     );
 
-    test(
-      'failed rediscovery keeps the old delegate',
-      tags: ['authoidc009'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(document, headers: {'Cache-Control': 'max-age=0'});
-        client.enqueue('{"error":"unavailable"}', statusCode: 500);
-        client.enqueue(document, headers: {'Cache-Control': 'max-age=3600'});
-        client.enqueue('{"access_token":"oidc-tok","expires_in":3600}');
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+    test('failed rediscovery keeps the old delegate', () async {
+      final client = _FakeApiClient();
+      client.enqueue(document, headers: {'Cache-Control': 'max-age=0'});
+      client.enqueue('{"error":"unavailable"}', statusCode: 500);
+      client.enqueue(document, headers: {'Cache-Control': 'max-age=3600'});
+      client.enqueue('{"access_token":"oidc-tok","expires_in":3600}');
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        await auth.buildAuthorizationUrl('s');
-        await expectLater(auth.exchangeCode('first'), throwsA(anything));
-        await auth.exchangeCode('second');
+      await auth.buildAuthorizationUrl('s');
+      await expectLater(auth.exchangeCode('first'), throwsA(anything));
+      await auth.exchangeCode('second');
 
-        expect(
-          (await auth.authHeadersAsync())['Authorization'],
-          equals('Bearer oidc-tok'),
-        );
-      },
-    );
+      expect(
+        (await auth.authHeadersAsync())['Authorization'],
+        equals('Bearer oidc-tok'),
+      );
+    });
 
     test(
       'rediscovery keeps the pkce verifier of the authorization url',
-      tags: ['authoidc021'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(document, headers: {'Cache-Control': 'max-age=0'});
@@ -1240,7 +1169,6 @@ void main() {
 
     test(
       'invalidate access token keeps the session and the refresh token',
-      tags: ['authoidc015'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(document);
@@ -1263,7 +1191,6 @@ void main() {
 
     test(
       'OIDC discovery runs again when the cached document expires or its max age is zero',
-      tags: ['misc199'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -1286,7 +1213,6 @@ void main() {
 
     test(
       'caches the discovery document for the Cache-Control max age',
-      tags: ['authoidc003'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(document, headers: {'cache-control': 'max-age=3600'});
@@ -1303,35 +1229,27 @@ void main() {
     /* A max-age beyond the one-year ceiling, including a digit run that
      * overflows an int, is clamped before the expiry arithmetic, so the
      * document stays cached instead of the Duration overflowing. */
-    test(
-      'a max age beyond one year is clamped to one year',
-      tags: ['authoidc001'],
-      () async {
-        for (final maxAge in <String>[
-          '9223372036854775807',
-          '18446744073709551615',
-          '31536001',
-        ]) {
-          final client = _FakeApiClient();
-          client.enqueue(
-            document,
-            headers: {'Cache-Control': 'max-age=$maxAge'},
-          );
-          client.enqueue(document, headers: {'Cache-Control': 'max-age=0'});
-          final auth = _createAuthenticator();
-          auth.setApiClient(client);
+    test('a max age beyond one year is clamped to one year', () async {
+      for (final maxAge in <String>[
+        '9223372036854775807',
+        '18446744073709551615',
+        '31536001',
+      ]) {
+        final client = _FakeApiClient();
+        client.enqueue(document, headers: {'Cache-Control': 'max-age=$maxAge'});
+        client.enqueue(document, headers: {'Cache-Control': 'max-age=0'});
+        final auth = _createAuthenticator();
+        auth.setApiClient(client);
 
-          await auth.buildAuthorizationUrl();
-          await auth.buildAuthorizationUrl();
+        await auth.buildAuthorizationUrl();
+        await auth.buildAuthorizationUrl();
 
-          expect(client.getCount, equals(1), reason: 'max-age=$maxAge');
-        }
-      },
-    );
+        expect(client.getCount, equals(1), reason: 'max-age=$maxAge');
+      }
+    });
 
     test(
       'a discovery response without a usable max age is cached for the default lifetime',
-      tags: ['auth011'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(document, headers: {'Cache-Control': 'no-transform'});
@@ -1347,7 +1265,6 @@ void main() {
 
     test(
       'rediscovery after max age expiry keeps the exchanged session',
-      tags: ['authoidc020'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(document, headers: {'Cache-Control': 'max-age=0'});
@@ -1364,22 +1281,17 @@ void main() {
       },
     );
 
-    test(
-      'the redacted repr shows the non secret fields',
-      tags: ['authoauthtwoauthcode025'],
-      () {
-        expect(
-          _createAuthenticator().toString(),
-          equals(
-            'OpenIdConnectAuthenticator(host: https://api.example.com, openIdConnectUrl: https://auth.example.com/.well-known/openid-configuration, clientId: my-client-id, clientSecret: ***, redirectUri: https://app.example.com/callback, scopes: [openid, profile])',
-          ),
-        );
-      },
-    );
+    test('the redacted repr shows the non secret fields', () {
+      expect(
+        _createAuthenticator().toString(),
+        equals(
+          'OpenIdConnectAuthenticator(host: https://api.example.com, openIdConnectUrl: https://auth.example.com/.well-known/openid-configuration, clientId: my-client-id, clientSecret: ***, redirectUri: https://app.example.com/callback, scopes: [openid, profile])',
+        ),
+      );
+    });
 
     test(
       'generated scheme wrapper discovers from its spec url and sends the open id scope',
-      tags: ['authoidc012'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(document);
@@ -1415,7 +1327,6 @@ void main() {
 
     test(
       'after the cached discovery document expires later calls use the newly fetched endpoints',
-      tags: ['auth029'],
       () async {
         final moved = document.replaceFirst('/authorize"', '/authorize-v2"');
         final client = _FakeApiClient();
@@ -1435,30 +1346,25 @@ void main() {
       },
     );
 
-    test(
-      'each authorization url carries a fresh nonce',
-      tags: ['authoidc034'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(_issuerDiscovery);
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
+    test('each authorization url carries a fresh nonce', () async {
+      final client = _FakeApiClient();
+      client.enqueue(_issuerDiscovery);
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
 
-        final first = Uri.parse(
-          await auth.buildAuthorizationUrl('s'),
-        ).queryParameters['nonce'];
-        final second = Uri.parse(
-          await auth.buildAuthorizationUrl('s'),
-        ).queryParameters['nonce'];
+      final first = Uri.parse(
+        await auth.buildAuthorizationUrl('s'),
+      ).queryParameters['nonce'];
+      final second = Uri.parse(
+        await auth.buildAuthorizationUrl('s'),
+      ).queryParameters['nonce'];
 
-        expect(first, matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
-        expect(second, isNot(equals(first)));
-      },
-    );
+      expect(first, matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
+      expect(second, isNot(equals(first)));
+    });
 
     test(
       'an id token with the right nonce issuer audience and a future expiry is accepted',
-      tags: ['authoidc035'],
       () async {
         final auth = await _authenticatorReturning(
           (nonce) => _idToken(
@@ -1479,7 +1385,6 @@ void main() {
 
     test(
       'an id token with a different nonce from the authorization URL is rejected',
-      tags: ['authoidc036'],
       () async {
         final auth = await _authenticatorReturning(
           (nonce) => _idToken(_claims(nonce, {'nonce': 'replayed'})),
@@ -1500,7 +1405,6 @@ void main() {
 
     test(
       'an id token with a different issuer from the discovered issuer is rejected',
-      tags: ['authoidc037'],
       () async {
         final auth = await _authenticatorReturning(
           (nonce) =>
@@ -1522,7 +1426,6 @@ void main() {
 
     test(
       'an id token whose audience lacks the client id is rejected with the OAuth2 token error',
-      tags: ['authoidc038'],
       () async {
         final auth = await _authenticatorReturning(
           (nonce) => _idToken(_claims(nonce, {'aud': 'other-client'})),
@@ -1543,7 +1446,6 @@ void main() {
 
     test(
       'an id token expired beyond the clock skew is rejected with the OAuth2 token error',
-      tags: ['authoidc039'],
       () async {
         final expired = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 120;
         final auth = await _authenticatorReturning(
@@ -1565,7 +1467,6 @@ void main() {
 
     test(
       'an id token that is not a decodable JWT is rejected with the OAuth2 token error',
-      tags: ['authoidc040'],
       () async {
         final auth = await _authenticatorReturning((_) => 'not-a-jwt');
 
@@ -1582,27 +1483,22 @@ void main() {
       },
     );
 
-    test(
-      'a rejected id token leaves no session behind',
-      tags: ['authoidc041'],
-      () async {
-        final auth = await _authenticatorReturning(
-          (nonce) => _idToken(_claims(nonce, {'nonce': 'replayed'})),
-        );
-        await expectLater(
-          auth.exchangeCode('oidc-code'),
-          throwsA(isA<OAuth2TokenException>()),
-        );
+    test('a rejected id token leaves no session behind', () async {
+      final auth = await _authenticatorReturning(
+        (nonce) => _idToken(_claims(nonce, {'nonce': 'replayed'})),
+      );
+      await expectLater(
+        auth.exchangeCode('oidc-code'),
+        throwsA(isA<OAuth2TokenException>()),
+      );
 
-        await expectLater(auth.authHeadersAsync(), throwsA(isA<StateError>()));
-      },
-    );
+      await expectLater(auth.authHeadersAsync(), throwsA(isA<StateError>()));
+    });
   });
 
   group('OpenIdConnectAuthenticator saved tokens', () {
     test(
       'a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error',
-      tags: ['authoidc950'],
       () async {
         final client = _FakeApiClient()
           ..enqueue(

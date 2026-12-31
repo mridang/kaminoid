@@ -17,7 +17,6 @@ import Testing
  * caller mistake that is not part of the SDK error hierarchy. */
 @Suite final class BasicAuthenticatorTests {
 
-  // bhv: authbasic011
   @Test("valid credentials produce basic header")
   func testValidCredentialsProduceBasicHeader() async throws {
     let auth = try BasicAuthenticator(
@@ -30,7 +29,6 @@ import Testing
   }
 
   /* Non-ASCII credentials are sent as their UTF-8 bytes. */
-  // bhv: authbasic004
   @Test("non-ASCII credentials are encoded with the UTF-8 character set")
   func testNonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet() async throws {
     let auth = try BasicAuthenticator(
@@ -44,7 +42,6 @@ import Testing
 
   /* A password may contain ':' (only the user-id may not) and an empty
    * password is still a valid credential. */
-  // bhv: authbasic018
   @Test("a basic password may contain a colon")
   func testABasicPasswordMayContainAColon() async throws {
     let withColon = try BasicAuthenticator(
@@ -74,7 +71,6 @@ import Testing
       "Basic auth username must not contain ':' (RFC 7617 \u{A7}2)"
     ),
   ])
-  // bhv: errors081
   func testACredentialRefusedAtConstructionNamesWhetherTheUsernameOrPasswordIsWrong(
     username: String, password: XMLSafeArgument, message: String
   ) {
@@ -101,7 +97,6 @@ import Testing
 
   /* authenticator-secret-in-default-string-repr: the default string
    * representation must never expose the stored password. */
-  // bhv: authbasic005
   @Test("the string form of a basic authenticator never contains the password")
   func testTheStringFormOfABasicAuthenticatorNeverContainsThePassword() async throws {
     let auth = try BasicAuthenticator(
@@ -112,7 +107,6 @@ import Testing
     #expect(!String(describing: auth).contains("s3cret"))
   }
 
-  // bhv: authbasic006
   @Test("the string form of the basic scheme masks the password")
   func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
     let auth = try BasicAuthenticator(
@@ -138,7 +132,6 @@ import Testing
     ("alice", XMLSafeArgument("NUL in password", "s3c\u{0}ret")),
     ("ali:ce", XMLSafeArgument("plain password, colon in username", "s3cret")),
   ])
-  // bhv: merged244
   func testMalformedBasicCredentialsAreRejectedWhenTheAuthenticatorIsBuilt(
     username: String, password: XMLSafeArgument
   ) {
@@ -156,7 +149,6 @@ import Testing
     }
   }
 
-  // bhv: authbasic008
   @Test("rejects username with colon at construction")
   func testRejectsUsernameWithColonAtConstruction() {
     #expect(
@@ -168,7 +160,6 @@ import Testing
     }
   }
 
-  // bhv: authbasic009
   @Test("rejects username with crlf at construction")
   func testRejectsUsernameWithCrlfAtConstruction() {
     #expect(
@@ -180,7 +171,6 @@ import Testing
     }
   }
 
-  // bhv: authbasic007
   @Test("rejects password with nul at construction")
   func testRejectsPasswordWithNulAtConstruction() {
     #expect(
@@ -197,7 +187,6 @@ import Testing
   /* Each HTTP basic securityScheme generates a wrapper that sends the same
    * Basic header, validates eagerly and masks the password in its repr. */
   @Test(arguments: ["AdminBasic", "PetStoreBasic"])
-  // bhv: authbasic002
   func testGeneratedSchemeWrapperEmitsABasicHeaderAndMasksThePassword(scheme: String) async throws {
     let auth = try Self.schemeWrapper(scheme, username: "alice", password: "s3cret")
     #expect(await auth.authHeaders() == ["Authorization": "Basic YWxpY2U6czNjcmV0"])
@@ -215,7 +204,6 @@ import Testing
   }
 
   /* Each basic authenticator reads its credentials from the environment when none are passed. */
-  // bhv: authbasic001
   @Test("basic credentials are read from the environment when none are passed")
   func testBasicCredentialsAreReadFromTheEnvironmentWhenNoneArePassed() async throws {
     do {
@@ -241,7 +229,6 @@ import Testing
   }
 
   /* An explicit pair wins over the pair the environment holds. */
-  // bhv: authbasic013
   @Test("explicit credentials win over the environment")
   func testExplicitCredentialsWinOverTheEnvironment() async throws {
     do {
@@ -267,7 +254,6 @@ import Testing
   }
 
   /* A credential passed by neither route, or an empty variable (unset), fails when the authenticator is built, before any request; the message names the missing credential by its variable. */
-  // bhv: authbasic003
   @Test("missing or empty credentials fail at construction")
   func testMissingOrEmptyCredentialsFailAtConstruction() throws {
     do {
@@ -301,7 +287,6 @@ import Testing
   }
 
   /* An empty variable counts as unset: construction fails and the message names the missing credential by its variable. */
-  // bhv: authbasic012
   @Test("an empty variable counts as unset")
   func testAnEmptyVariableCountsAsUnset() throws {
     do {
@@ -341,7 +326,6 @@ import Testing
   }
   /* Each HTTP basic wrapper emits the same Basic header as the base authenticator it extends. */
   @Test(arguments: ["AdminBasic", "PetStoreBasic"])
-  // bhv: authbasic019
   func testGeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(scheme: String)
     async throws
   {
@@ -365,7 +349,6 @@ import Testing
   }
 
   /* A basic authenticator masks the password in its debug output. */
-  // bhv: authbasic020
   @Test("a basic authenticator masks the password in its debug output")
   func testABasicAuthenticatorMasksThePasswordInItsDebugOutput() throws {
     let auth = try BasicAuthenticator(
@@ -377,7 +360,6 @@ import Testing
     #expect(Mirror(reflecting: auth).children.isEmpty)
   }
 
-  // bhv: authbasic010
   @Test("the redacted repr shows host and username and masks the password")
   func testTheRedactedReprShowsHostAndUsernameAndMasksThePassword() throws {
     let auth = try BasicAuthenticator(
@@ -390,7 +372,6 @@ import Testing
   // MARK: - Behaviour catalogue: credential resolution
 
   /* A credential that is not passed is read from its own environment variable, and no other. */
-  // bhv: auth007
   @Test("an authenticator reads only the environment variables it is told to read")
   func testAnAuthenticatorReadsOnlyTheEnvironmentVariablesItIsToldToRead() {
     #expect(throws: ConfigurationException.self) {
@@ -400,7 +381,6 @@ import Testing
   }
 
   /* Each credential field takes its own environment variable, independently of the other fields. */
-  // bhv: auth024
   @Test("each credential field takes its passed value or else its own environment variable")
   func testEachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() async throws {
     let environment = ["EXAMPLE_USERNAME": "alice", "EXAMPLE_PASSWORD": "s3cret"]
@@ -433,7 +413,6 @@ import Testing
   }
 
   /* A Basic username may not contain a colon, because the colon separates it from the password. */
-  // bhv: auth036
   @Test("a Basic authenticator rejects a username containing a colon with an error")
   func testABasicAuthenticatorRejectsAUsernameContainingAColonWithAnError() {
     #expect(throws: ConfigurationException.self) {
@@ -443,7 +422,6 @@ import Testing
   }
 
   /* The Basic and Bearer scheme authenticators send the same header as their base authenticators and reject invalid input the same way. */
-  // bhv: misc193
   @Test(
     "the Basic and Bearer scheme authenticators send the same header as their base authenticators")
   func testTheBasicAndBearerSchemeAuthenticatorsSendTheSameHeaderAsTheirBaseAuthenticators()
@@ -527,7 +505,6 @@ import Testing
 
   /* The MD5 answer to the RFC 7616 example challenge has the published
    * response and the header fields in the fixed order. */
-  // bhv: authdigest700
   @Test(
     "the MD5 answer to the RFC 7616 example challenge has the expected response and field order")
   func testTheMD5AnswerToTheRFC7616ExampleChallengeHasTheExpectedResponseAndFieldOrder() throws {
@@ -548,7 +525,6 @@ import Testing
     ("MD5-sess", "e783283f46242139c486a698fec7211d"),
     ("SHA-256-sess", "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7"),
   ])
-  // bhv: authdigest701
   func testTheSHA256DigestAnswerToTheRFC7616ExampleChallengeHasTheExpectedResponse(
     algorithm: String, response: String
   ) throws {
@@ -565,7 +541,6 @@ import Testing
 
   /* A challenge without qop is answered in the RFC 2069 form, with no qop, nc
    * or cnonce; opaque is echoed only when sent and algorithm only when named, as written. */
-  // bhv: authdigest704
   @Test("a challenge without qop is answered in the RFC 2069 form")
   func testAChallengeWithoutQopIsAnsweredInTheRFC2069Form() throws {
     let plain = try digestAnswer(
@@ -591,7 +566,6 @@ import Testing
     "Digest realm=\"r\", nonce=\"n\", algorithm=SHA-512-256",
     "Basic realm=\"r\"",
   ])
-  // bhv: authdigest705
   func testAChallengeOfferingOnlyQopAuthIntOrAnUnknownAlgorithmIsNotAnswered(challenge: String)
     throws
   {
@@ -624,7 +598,6 @@ import Testing
       "Digest username must not contain a double quote"
     ),
   ])
-  // bhv: authdigest706
   func testUnusableCredentialsFailAtConstructionAndThePasswordIsMasked(
     username: String, password: XMLSafeArgument, message: String
   ) throws {

@@ -14,7 +14,6 @@ import { SerializationException } from "../src/errors/index.js";
 import { PetProfileUpdate } from "../src/models/index.js";
 
 describe("SecretString", () => {
-  // bhv: secretstring001
   it("every default text form prints the placeholder and never the value", () => {
     const secret = new SecretString("hunter2");
     expect(String(secret)).toBe("***");
@@ -23,12 +22,10 @@ describe("SecretString", () => {
     expect(util.inspect(secret)).not.toContain("hunter2");
   });
 
-  // bhv: secretstring002
   it("only the accessor reveals the value", () => {
     expect(new SecretString("hunter2").expose()).toBe("hunter2");
   });
 
-  // bhv: secretstring003
   it("a secret is built from a plain string and equality compares the values", () => {
     const secret = new SecretString("abc");
     expect(secret.expose()).toBe("abc");
@@ -39,7 +36,6 @@ describe("SecretString", () => {
     expect(secret.equals(null)).toBe(false);
   });
 
-  // bhv: secretstring003
   it("a json string is read as a secret and written back as the plain string", () => {
     const secret = ObjectSerializer.deserializeSecret(
       "hunter2",
@@ -51,7 +47,6 @@ describe("SecretString", () => {
     expect(ObjectSerializer.stringify(secret)).toBe("hunter2");
   });
 
-  // bhv: secretstring003
   it("a null value is refused", () => {
     expect(() => ObjectSerializer.deserializeSecret(null)).toThrow(
       SerializationException,
@@ -63,7 +58,6 @@ describe("SecretString", () => {
 });
 
 describe("SecretString native serialisation", () => {
-  // bhv: merged293
   it("the native serialisation of a secret is refused so the value is never written", () => {
     const secret = new SecretString("hunter2");
     // The SDK's wire serializer writes the value of a secret it sends; the native JSON form never does.
@@ -73,7 +67,6 @@ describe("SecretString native serialisation", () => {
 });
 
 describe("SecretString held in nested values", () => {
-  // bhv: merged188
   it("a secret held by a nested model is masked at any depth.", () => {
     const update = new PetProfileUpdate({
       accessCode: new SecretString("code-188"),
@@ -84,7 +77,6 @@ describe("SecretString held in nested values", () => {
     expect(JSON.stringify(wrapped)).toContain("***");
   });
 
-  // bhv: merged189
   it("a secret held in a nested value prints as the placeholder at any depth.", () => {
     const nested = { levels: [{ deeper: new SecretString("deep-189") }] };
     expect(JSON.stringify(nested)).toBe('{"levels":[{"deeper":"***"}]}');

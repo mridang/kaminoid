@@ -177,12 +177,12 @@ function numberDecoder(): \Closure
 
 test('a JSON Lines stream yields one decoded item per line and skips blank lines', function (): void {
     expect(lineItems("a\n\n  \nb\nc\n"))->toBe(['a', 'b', 'c']);
-})->group('streaming002');
+});
 
 test('a JSON Lines stream accepts CRLF line ends and a last line without a newline', function (): void {
     expect(lineItems("a\r\nb\r\nc"))->toBe(['a', 'b', 'c']);
     expect(lineItems("a\r", "\nb\r", "\n", 'c'))->toBe(['a', 'b', 'c']);
-})->group('streaming003');
+});
 
 test('a JSON Lines line that does not decode raises a serialization error naming its line', function (): void {
     $stream = EventStream::jsonLines(eventBytes("1\n2\nnope\n4\n"), numberDecoder(), 1024, 'GET', '/items');
@@ -200,7 +200,7 @@ test('a JSON Lines line that does not decode raises a serialization error naming
 
     expect($seen)->toBe([1, 2]);
     expect($stream->valid())->toBeFalse();
-})->group('streaming004');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a null item of a json lines or json sequence stream raises the serialization error naming its line or record', function (): void {
@@ -234,19 +234,19 @@ test('a null item of a json lines or json sequence stream raises the serializati
     }
     expect($seen)->toBe([['a' => 1]]);
     expect($records->valid())->toBeFalse();
-})->group('streaming801');
+});
 
 test('a JSON sequence stream yields one decoded item per record', function (): void {
     expect(recordItems("\x1e{\"a\":1}\n\x1e{\"b\":2}\n"))->toBe(['{"a":1}', '{"b":2}']);
-})->group('streaming034');
+});
 
 test('a JSON sequence record may span several lines', function (): void {
     expect(recordItems("\x1e{\"a\":\n1}\n\x1e[2,\n3]\n"))->toBe(["{\"a\":\n1}", "[2,\n3]"]);
-})->group('streaming035');
+});
 
 test('an empty JSON sequence record is skipped', function (): void {
     expect(recordItems("\x1e\n\x1e{\"a\":1}\n\x1e  \n"))->toBe(['{"a":1}']);
-})->group('streaming036');
+});
 
 test('a JSON sequence record that does not decode names its record number and ends the stream', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -264,7 +264,7 @@ test('a JSON sequence record that does not decode names its record number and en
 
     expect($seen)->toBe([1, 2]);
     expect($stream->valid())->toBeFalse();
-})->group('streaming037');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a JSON sequence body with no record separator is a serialization error naming the first record', function (): void {
@@ -274,21 +274,21 @@ test('a JSON sequence body with no record separator is a serialization error nam
     } catch (SerializationException $failure) {
         expect($failure->getMessage())->toContain('Record 1');
     }
-})->group('streaming038');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a multipart/mixed stream yields one decoded item per part and ignores the preamble and the epilogue', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(partItems("preamble\r\n--XYZ\r\nContent-Type: application/json\r\n\r\na\r\n--XYZ\r\n\r\nb\r\n--XYZ--\r\nepilogue\r\n"))->toBe(['a', 'b']);
-})->group('streaming039');
+});
 
 test('a multipart part may span several lines', function (): void {
     expect(partItems("--XYZ\n\n{\"a\":\n1}\n--XYZ--\n"))->toBe(["{\"a\":\n1}"]);
-})->group('streaming040');
+});
 
 test('an empty multipart part is skipped', function (): void {
     expect(partItems("--XYZ\n\n\n--XYZ\n\na\n--XYZ\n\n  \n--XYZ--\n"))->toBe(['a']);
-})->group('streaming041');
+});
 
 test('a multipart part that does not decode names its part number and ends the stream', function (): void {
     $stream = EventStream::jsonLines(
@@ -311,12 +311,12 @@ test('a multipart part that does not decode names its part number and ends the s
 
     expect($seen)->toBe([1, 2]);
     expect($stream->valid())->toBeFalse();
-})->group('streaming042');
+});
 
 test('a multipart body whose last part has no closing delimiter is still decoded', function (): void {
     expect(partItems("--XYZ\n\na\n--XYZ\n\nb"))->toBe(['a', 'b']);
     expect(partItems("--XYZ\n\na\n--XYZ\n\nb\n"))->toBe(['a', 'b']);
-})->group('streaming043');
+});
 
 test('a multipart/mixed response with no boundary is a serialization error', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -328,13 +328,13 @@ test('a multipart/mixed response with no boundary is a serialization error', fun
         expect($failure->getMessage())->toContain('no boundary');
     }
     expect($stream->valid())->toBeFalse();
-})->group('streaming044');
+});
 
 test('a JSON stream is read in the framing of its response content type', function (): void {
     $lines = EventStream::jsonLines(eventBytesOf('application/jsonl', "1\n2\n"), null, 1024, 'GET', '/items', true);
     expect(iterator_to_array($lines, false))->toBe(['1', '2']);
     expect(partItems("\x1e1\n\x1e2\n", 'application/json-seq; charset=utf-8'))->toBe(['1', '2']);
-})->group('streaming045');
+});
 
 test('a line or event longer than the limit raises a serialization error and ends the stream', function (): void {
     $lines = EventStream::jsonLines(eventBytes("ok\n" . str_repeat('x', 50) . "\nlater\n"), null, 10, 'GET', '/items');
@@ -354,7 +354,7 @@ test('a line or event longer than the limit raises a serialization error and end
         SerializationException::class,
         'An event of the stream is too long: A line is longer than 10 bytes'
     );
-})->group('streaming005');
+});
 
 test('an SSE stream yields the id event data and retry of each event with message as default', function (): void {
     $events = parseEvents("id: 7\nevent: tick\nretry: 250\ndata: one\n\ndata: two\n\n");
@@ -372,14 +372,14 @@ test('an SSE stream yields the id event data and retry of each event with messag
     expect($event)->toBeInstanceOf(ServerSentEvent::class);
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect([$event->id, $event->event, $event->data, $event->retry, $event->raw])->toBe(['7', 'tick', 'one', 250, 'one']);
-})->group('sse001');
+});
 
 test('an SSE stream joins consecutive data lines with a newline and skips comment lines', function (): void {
     $events = parseEvents(": a comment\ndata: one\n: another\ndata: two\n\n");
 
     expect($events)->toHaveCount(1);
     expect($events[0]->data)->toBe("one\ntwo");
-})->group('sse002');
+});
 
 test('an SSE stream drops a leading byte order mark and accepts CR LF and CRLF line ends', function (): void {
     foreach (["\n", "\r", "\r\n"] as $end) {
@@ -390,14 +390,14 @@ test('an SSE stream drops a leading byte order mark and accepts CR LF and CRLF l
     }
     expect(parseEvents("data:x\n\n")[0]->data)->toBe('x');
     expect(parseEvents("\xEF\xBB\xBFdata: caf\u{e9}\r\ndata: b\r\n\r\n")[0]->data)->toBe("caf\u{e9}\nb");
-})->group('sse003');
+});
 
 test('an SSE event with an empty data buffer is not delivered but its id is kept', function (): void {
     $parser = new EventStream(eventBytes("id: 9\n\n"), 1024);
 
     expect($parser->nextEvent())->toBeNull();
     expect($parser->lastEventId())->toBe('9');
-})->group('sse004');
+});
 
 test('an SSE data payload that does not decode raises a serialization error and ends the stream', function (): void {
     $ids = [];
@@ -409,7 +409,7 @@ test('an SSE data payload that does not decode raises a serialization error and 
         $iterator->next();
     })->toThrow(SerializationException::class);
     expect($iterator->valid())->toBeFalse();
-})->group('sse005');
+});
 
 test('an SSE reconnect waits the server retry value else a delay that doubles up to a cap', function (): void {
     expect(SseStream::reconnectWaitMillis(3, 1000, 250, null, 0.0))->toBe(250);
@@ -419,7 +419,7 @@ test('an SSE reconnect waits the server retry value else a delay that doubles up
     expect(SseStream::reconnectWaitMillis(10, 1000, null, null, 0.0))->toBe(30000);
     expect(SseStream::reconnectWaitMillis(1, 1000, null, null, 1.0))->toBe(750);
     expect(SseStream::reconnectWaitMillis(1, 1000, null, 5000, 0.0))->toBe(5000);
-})->group('sse008');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an SSE GET stream stops after five consecutive failed reconnects by default and raises the last failure', function (): void {
@@ -428,7 +428,7 @@ test('an SSE GET stream stops after five consecutive failed reconnects by defaul
 
     expect(fn (): array => eventData($stream))->toThrow(StreamException::class);
     expect($ids)->toHaveCount(6);
-})->group('sse009');
+});
 
 test('an SSE reconnect counter resets after an event is received', function (): void {
     $ids = [];
@@ -447,7 +447,7 @@ test('an SSE reconnect counter resets after an event is received', function (): 
     }
 
     expect($seen)->toBe(['a', 'b', 'c']);
-})->group('sse010');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an SSE stream does not reconnect after a 204, a 4xx status or a response that is not text/event-stream', function (): void {
@@ -475,7 +475,7 @@ test('an SSE stream does not reconnect after a 204, a 4xx status or a response t
         "Unexpected response Content-Type 'text/html' for /events: expected text/event-stream"
     );
     expect($wrongType)->toHaveCount(2);
-})->group('sse011');
+});
 
 test('a max reconnects below minus one is refused before any request is sent', function (): void {
     foreach ([-2, -5] as $value) {
@@ -486,7 +486,7 @@ test('a max reconnects below minus one is refused before any request is sent', f
         ))->toThrow(\InvalidArgumentException::class, "Invalid maxReconnects: must be -1 or more (got $value)");
         expect($ids)->toBe([]);
     }
-})->group('sse030');
+});
 
 test('a negative reconnect delay is refused before any request is sent', function (): void {
     foreach ([-1] as $value) {
@@ -497,7 +497,7 @@ test('a negative reconnect delay is refused before any request is sent', functio
         ))->toThrow(\InvalidArgumentException::class, "Invalid reconnectDelay: must not be negative (got $value)");
         expect($ids)->toBe([]);
     }
-})->group('sse031');
+});
 
 test('a max event bytes of zero or below is refused before any request is sent', function (): void {
     foreach ([0, -1] as $value) {
@@ -508,7 +508,7 @@ test('a max event bytes of zero or below is refused before any request is sent',
         ))->toThrow(\InvalidArgumentException::class, "Invalid maxEventBytes: must be positive (got $value)");
         expect($ids)->toBe([]);
     }
-})->group('sse032');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an event stream reconnect reads the retry after header by the same grammar', function (string $value, int $millis): void {
@@ -531,7 +531,7 @@ test('an event stream reconnect reads the retry after header by the same grammar
 
     expect(eventData($stream))->toBe(['a']);
     expect($waited)->toBe($millis);
-})->group('sse033')->with([
+})->with([
     ['1.5', 1501],
     ['Sunday, 06-Nov-94 08:49:47 GMT', 1],
     ['1e1', 3],
@@ -545,7 +545,7 @@ test('an SSE retry field that is not digits and an id containing NUL are ignored
     expect($event?->data)->toBe('x');
     expect($event?->id)->toBeNull();
     expect($parser->retry())->toBeNull();
-})->group('sse014');
+});
 
 test('an SSE request with a body is reconnected only when reconnect is on never a single use body', function (): void {
     $off = [];
@@ -574,7 +574,7 @@ test('an SSE request with a body is reconnected only when reconnect is on never 
     );
     expect(eventData($once))->toBe(['a']);
     expect($single)->toHaveCount(1);
-})->group('sse016');
+});
 
 test('an SSE event with an id and no data is not dispatched but updates the last event id', function (): void {
     $ids = [];
@@ -583,7 +583,7 @@ test('an SSE event with an id and no data is not dispatched but updates the last
 
     expect(eventData($stream))->toBe(['a', 'b']);
     expect(array_slice($ids, 0, 2))->toBe(['', '2']);
-})->group('sse017');
+});
 
 test('an SSE event cut off by the end of the connection is discarded', function (): void {
     $events = parseEvents("data: whole\n\ndata: cut off\n");
@@ -591,7 +591,7 @@ test('an SSE event cut off by the end of the connection is discarded', function 
     expect($events)->toHaveCount(1);
     expect($events[0]->data)->toBe('whole');
     expect(parseEvents('data: no newline at all'))->toBe([]);
-})->group('sse019');
+});
 
 test('the configured SSE terminator ends the stream and is not delivered', function (): void {
     $ids = [];
@@ -599,7 +599,7 @@ test('the configured SSE terminator ends the stream and is not delivered', funct
 
     expect(eventData($stream))->toBe(['a']);
     expect((string) $stream)->toContain('eventsDelivered=1,');
-})->group('sse021');
+});
 
 test('an SSE error event raises the API error with the status and data and is not reconnected', function (): void {
     $ids = [];
@@ -617,14 +617,14 @@ test('an SSE error event raises the API error with the status and data and is no
     }
     expect($ids)->toHaveCount(1);
     expect($iterator->valid())->toBeFalse();
-})->group('sse022');
+});
 
 test('an unknown SSE field is ignored', function (): void {
     $events = parseEvents("mystery: 1\ndata: x\nanother\n\n");
 
     expect($events)->toHaveCount(1);
     expect($events[0]->data)->toBe('x');
-})->group('sse023');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary', function (): void {
@@ -633,7 +633,7 @@ test('the first boundary parameter of a multipart mixed response is used and a l
     expect(partItems("--\"A\n\na\n--\"A--\n", 'multipart/mixed; boundary="A'))->toBe(['a']);
     expect(partItems("--\"\n\na\n--\"--\n", 'multipart/mixed; boundary="'))->toBe(['a']);
     expect(partItems("--X\"Y\n\na\n--X\"Y--\n", 'multipart/mixed; boundary=X"Y'))->toBe(['a']);
-})->group('merged275');
+});
 
 test('an event stream exposes the id of the last event it read', function (): void {
     $ids = [];
@@ -653,7 +653,7 @@ test('an event stream exposes the id of the last event it read', function (): vo
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $resumed = openEvents(scriptedOpener(["data: c\n\n"], $ids), new StreamOptions(reconnectDelay: 1, lastEventId: '3'));
     expect($resumed->getLastEventId())->toBe('3');
-})->group('merged127');
+});
 
 test('an event stream read after it was closed ends with no items', function (): void {
     $ids = [];
@@ -662,14 +662,14 @@ test('an event stream read after it was closed ends with no items', function ():
 
     expect(eventData($stream))->toBe([]);
     expect($ids)->toHaveCount(1);
-})->group('merged128');
+});
 
 test('the text form of an event shows its name and id and never its data', function (): void {
     $event = new ServerSentEvent('7', 'tick', 'secret-payload', 250, 'secret-payload');
 
     expect((string) $event)->toBe('ServerSentEvent{event=tick, id=7}');
     expect((string) $event)->not->toContain('secret-payload');
-})->group('merged335');
+});
 
 test('the text form of a stream counts the items it has delivered', function (): void {
     $raw = eventBytes('abc');
@@ -688,7 +688,7 @@ test('the text form of a stream counts the items it has delivered', function ():
     expect((string) $events)->toBe('SseStream{statusCode=200, eventsDelivered=1, lastEventId=7}');
     $iterator->next();
     expect((string) $events)->toBe('SseStream{statusCode=200, eventsDelivered=2, lastEventId=7}');
-})->group('merged337');
+});
 
 test('closing an SSE stream ends a read that is in progress', function (): void {
     $ids = [];
@@ -711,4 +711,4 @@ test('closing an SSE stream ends a read that is in progress', function (): void 
     });
     expect(eventData($holder))->toBe(['c']);
     expect($requests)->toHaveCount(2);
-})->group('streaming047');
+});

@@ -182,14 +182,14 @@ test('a paged operation reads no page until the first item or page is requested'
     expect($server->hits())->toBe(1);
     expect($pages)->toBeInstanceOf(\Generator::class);
     expect($iterator)->toBeInstanceOf(\Generator::class);
-})->group('pagination001');
+});
 
 test('a token cursor operation yields every item of every page in order sending each next cursor', function (): void {
     $server = catalogServer(3, 2);
 
     expect(petNames(pagedApi($server)->listPetCatalogPages()))->toBe(['p0-0', 'p0-1', 'p1-0', 'p1-1', 'p2-0', 'p2-1']);
     expect(cursorsSeen($server))->toBe([null, 'c1', 'c2']);
-})->group('pagination002');
+});
 
 test('the next request is sent only when the consumer asks for more items', function (): void {
     $server = catalogServer(3, 2);
@@ -200,7 +200,7 @@ test('the next request is sent only when the consumer asks for more items', func
     expect($server->hits())->toBe(1);
     $items->next();
     expect($server->hits())->toBe(2);
-})->group('pagination003');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an offset and limit operation advances the offset by the items received and ends on an empty page', function (): void {
@@ -208,14 +208,14 @@ test('an offset and limit operation advances the offset by the items received an
 
     expect(petNames(pagedApi($server)->listPetOffsetsPages()))->toBe(['p0', 'p1', 'p2', 'p3', 'p4']);
     expect(cursorsSeen($server, 'offset'))->toBe([null, '2', '4', '5']);
-})->group('pagination004');
+});
 
 test('a page number operation starts at the supplied page and increments it', function (): void {
     $server = pageNumberServer();
 
     expect(petNames(pagedApi($server)->listPetPageNumbersPages()))->toBe(['p0', 'p1', 'p2', 'p3', 'p4']);
     expect(cursorsSeen($server, 'page'))->toBe([null, '2', '3', '4']);
-})->group('pagination005');
+});
 
 test('an id cursor operation ends when has more is false', function (): void {
     $server = afterServer();
@@ -223,7 +223,7 @@ test('an id cursor operation ends when has more is false', function (): void {
     expect(petNames(pagedApi($server)->listPetsAfterPages()))->toBe(['p0', 'p1', 'p2', 'p3', 'p4']);
     expect(cursorsSeen($server, 'starting_after'))->toBe([null, 'p1', 'p3']);
     expect($server->hits())->toBe(3);
-})->group('pagination006');
+});
 
 test('a Link header operation follows rel next and ends when it is absent', function (): void {
     $server = feedServer(3);
@@ -231,7 +231,7 @@ test('a Link header operation follows rel next and ends when it is absent', func
     expect(petNames(pagedApi($server)->listPetFeedPages()))->toBe(['f0', 'f1', 'f2']);
     expect(cursorsSeen($server, 'page'))->toBe([null, '1', '2']);
     expect($server->path(2))->toBe('/pet/feed');
-})->group('pagination007');
+});
 
 test('a Link next URL on another origin is refused and no credentials are sent to it', function (): void {
     $elsewhere = RawServer::serve(<<<'PHP'
@@ -256,7 +256,7 @@ test('a Link next URL on another origin is refused and no credentials are sent t
 
     expect($elsewhere->hits())->toBe(0);
     expect($origin->hits())->toBe(1);
-})->group('pagination008');
+});
 
 test('an empty page with a next cursor continues and an absent null or empty cursor ends iteration', function (): void {
     foreach (['', ',"next_cursor":null', ',"next_cursor":""'] as $end) {
@@ -271,7 +271,7 @@ test('an empty page with a next cursor continues and an absent null or empty cur
         expect(petNames(pagedApi($server)->listPetCatalogPages()))->toBe(['only']);
         expect($server->hits())->toBe(2);
     }
-})->group('pagination009');
+});
 
 test('pages yield one page per response with its items status headers body and next cursor', function (): void {
     $server = catalogServer(2, 2);
@@ -287,7 +287,7 @@ test('pages yield one page per response with its items status headers body and n
     expect($pages[0]->result->data)->toBeInstanceOf(PetCatalogPage::class);
     expect($pages[0]->nextCursor)->toBe('c1');
     expect($pages[1]->nextCursor)->toBeNull();
-})->group('pagination010');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the cursor passed to the paged method is the starting position and the first request sends it', function (): void {
@@ -296,7 +296,7 @@ test('the cursor passed to the paged method is the starting position and the fir
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(petNames(pagedApi($server)->listPetCatalogPages(new ListPetCatalogOptions(cursor: 'c1'))))->toBe(['p1-0', 'p2-0']);
     expect($server->query(0)['cursor'] ?? null)->toBe('c1');
-})->group('pagination011');
+});
 
 test('resuming with the next cursor of a page continues with the following page', function (): void {
     $server = catalogServer(3, 1);
@@ -309,7 +309,7 @@ test('resuming with the next cursor of a page continues with the following page'
 
     expect($resume)->toBe('c1');
     expect(petNames($api->listPetCatalogPages(new ListPetCatalogOptions(cursor: $resume))))->toBe(['p1-0', 'p2-0']);
-})->group('pagination012');
+});
 
 test('every other parameter including the page size is repeated unchanged on each page request', function (): void {
     $server = catalogServer(3, 1);
@@ -322,7 +322,7 @@ test('every other parameter including the page size is repeated unchanged on eac
         expect($server->header('x-keep', $i))->toBe('yes');
     }
     expect(cursorsSeen($server))->toBe([null, 'c1', 'c2']);
-})->group('pagination013');
+});
 
 test('a repeated cursor or an offset that does not advance raises a pagination error not a loop', function (): void {
     /* phpcs:disable Generic.Files.LineLength.TooLong */
@@ -346,7 +346,7 @@ test('a repeated cursor or an offset that does not advance raises a pagination e
 
     expect($server->hits())->toBe(2);
     expect($items->valid())->toBeFalse();
-})->group('pagination014');
+});
 
 test('an error on a later page is raised after the earlier items are delivered and ends iteration', function (): void {
     /* phpcs:disable Generic.Files.LineLength.TooLong */
@@ -373,7 +373,7 @@ test('an error on a later page is raised after the earlier items are delivered a
     expect($delivered)->toBe(['p0-0', 'p0-1']);
     expect($items->valid())->toBeFalse();
     expect($server->hits())->toBe(2);
-})->group('pagination015');
+});
 
 test('a 503 on the second page is retried under the retry rules and iteration continues', function (): void {
     /* phpcs:disable Generic.Files.LineLength.TooLong */
@@ -389,7 +389,7 @@ test('a 503 on the second page is retried under the retry rules and iteration co
 
     expect(petNames(pagedApi($server, 2)->listPetCatalogPages()))->toBe(['p0-0', 'p1-0']);
     expect(cursorsSeen($server))->toBe([null, 'c1', 'c1']);
-})->group('pagination016');
+});
 
 test('the per call timeout headers and retry count apply to each page request', function (): void {
     /* phpcs:disable Generic.Files.LineLength.TooLong */
@@ -423,7 +423,7 @@ test('the per call timeout headers and retry count apply to each page request', 
     $first = $items->current();
     expect($first->name)->toBe('p0-0');
     expect(fn () => $items->next())->toThrow(NetworkTimeoutException::class);
-})->group('pagination017');
+});
 
 test('stopping early sends no further request and leaves nothing to close', function (): void {
     $server = catalogServer(3, 2);
@@ -443,7 +443,7 @@ test('stopping early sends no further request and leaves nothing to close', func
     }
     expect($server->hits())->toBe(3);
     expect(in_array('close', methodsOf(Paginator::class), true))->toBeFalse();
-})->group('pagination018');
+});
 
 test('cancelling mid iteration aborts the in flight page request and is not a timeout', function (): void {
     $server = RawServer::serve(<<<'PHP'
@@ -474,7 +474,7 @@ test('cancelling mid iteration aborts the in flight page request and is not a ti
     expect(microtime(true) - $started)->toBeLessThan(10.0);
     expect($server->awaitClientGone())->toBeTrue();
     expect($server->hits())->toBe(2);
-})->group('pagination019');
+});
 
 test('iterating a second time starts again from the starting position', function (): void {
     $server = catalogServer(2, 2);
@@ -486,7 +486,7 @@ test('iterating a second time starts again from the starting position', function
     expect($second)->toBe($first);
     expect($server->hits())->toBe(4);
     expect(cursorsSeen($server))->toBe([null, 'c1', null, 'c1']);
-})->group('pagination020');
+});
 
 test('a page that does not decode fails with a serialization error after the earlier items', function (): void {
     $server = RawServer::serve(<<<'PHP'
@@ -502,7 +502,7 @@ test('a page that does not decode fails with a serialization error after the ear
     expect($first->name)->toBe('p0-0');
     expect(fn () => $items->next())->toThrow(SerializationException::class);
     expect($items->valid())->toBeFalse();
-})->group('pagination021');
+});
 
 test('a refreshed credential is used for the next page', function (): void {
     $server = catalogServer(3, 1);
@@ -541,7 +541,7 @@ test('a refreshed credential is used for the next page', function (): void {
     expect($server->header('authorization', 0))->toBe('Bearer token-1');
     expect($server->header('authorization', 1))->toBe('Bearer token-2');
     expect($server->header('authorization', 2))->toBe('Bearer token-3');
-})->group('pagination022');
+});
 
 test('an error from a Link driven page request carries the path without the query', function (): void {
     /* phpcs:disable Generic.Files.LineLength.TooLong */
@@ -565,7 +565,7 @@ test('an error from a Link driven page request carries the path without the quer
         expect($failure->getRequestPath())->toBe('/pet/feed');
         expect($failure->getMessage())->not->toContain('s3');
     }
-})->group('pagination023');
+});
 
 /**
  * The names of the public methods of a class.
@@ -600,7 +600,7 @@ test('an operation with two candidate cursors, two array properties, a non-GET m
         'searchPetsByOwnerPages',
     ]);
     expect(methodsOf(PetApi::class))->toContain('listPetMatches');
-})->group('pagination024');
+});
 
 test('a paged method has the same parameters in the same order as the base method', function (): void {
     foreach (methodsOf(PetApi::class) as $name) {
@@ -619,7 +619,7 @@ test('a paged method has the same parameters in the same order as the base metho
         expect((string) $pages->getReturnType())->toBe(Paginator::class);
         expect((string) $base->getReturnType())->not->toBe(Paginator::class);
     }
-})->group('pagination025');
+});
 
 test('the generator option overrides inference and can switch an operation or the feature off', function (): void {
     $methods = methodsOf(PetApi::class);
@@ -627,7 +627,7 @@ test('the generator option overrides inference and can switch an operation or th
     expect($methods)->toContain('listPetEventsPages');
     expect($methods)->not->toContain('listPetArchivePages');
     expect($methods)->toContain('listPetArchive');
-})->group('pagination026');
+});
 
 test('headers and options given to the paged method are sent on every page request', function (): void {
     $server = feedServer(3);
@@ -639,7 +639,7 @@ test('headers and options given to the paged method are sent on every page reque
         expect($server->header('x-keep', $i))->toBe('yes');
     }
     expect($server->query(0)['limit'] ?? null)->toBe('1');
-})->group('pagination027');
+});
 
 test('the next pages cursor comes from the accepted response never from a retried attempt', function (): void {
     /* phpcs:disable Generic.Files.LineLength.TooLong */
@@ -655,7 +655,7 @@ test('the next pages cursor comes from the accepted response never from a retrie
 
     expect(petNames(pagedApi($server, 2)->listPetCatalogPages()))->toBe(['p0-0', 'p1-0']);
     expect(cursorsSeen($server))->toBe([null, null, 'c1']);
-})->group('pagination028');
+});
 
 test('a next URL in the body is followed and a next URL on another origin is refused', function (): void {
     $server = nextUrlServer();
@@ -682,7 +682,7 @@ test('a next URL in the body is followed and a next URL on another origin is ref
 
     expect($elsewhere->hits())->toBe(0);
     expect($origin->hits())->toBe(1);
-})->group('pagination029');
+});
 
 test('a Link header on several lines is read whole and a rel next on the second line is followed', function (): void {
     $asked = [];
@@ -705,7 +705,7 @@ test('a Link header on several lines is read whole and a rel next on the second 
 
     expect(iterator_to_array($pages, false))->toBe(['i1', 'i2']);
     expect($asked)->toBe([null, 'http://localhost/items?page=2']);
-})->group('pagination033');
+});
 
 test('an empty or blank next URL in the body ends the list after one request', function (): void {
     foreach (['', '  '] as $next) {
@@ -730,7 +730,7 @@ test('an empty or blank next URL in the body ends the list after one request', f
         expect(iterator_to_array($pages, false))->toBe(['i0']);
         expect($requests)->toBe(1);
     }
-})->group('pagination034');
+});
 
 test('white space around a next link is trimmed, line breaks included', function (): void {
     $urls = [];
@@ -753,11 +753,11 @@ test('white space around a next link is trimmed, line breaks included', function
 
     expect(iterator_to_array($pages, false))->toBe(['i0', 'i1']);
     expect($urls)->toBe([null, 'http://localhost/items?page=2']);
-})->group('pagination035');
+});
 
 test('a vendor extension on an operation is read as a hint and the override option wins over it', function (): void {
     expect(methodsOf(PetApi::class))->toContain('listPetNotesPages');
-})->group('pagination030');
+});
 
 test('a repeated cursor failure is a pagination error and is not a network error or an API error', function (): void {
     expect(get_parent_class(PaginationException::class))->toBe(OpenAPIException::class);
@@ -773,18 +773,18 @@ test('a repeated cursor failure is a pagination error and is not a network error
         expect($failure)->not->toBeInstanceOf(ApiException::class);
         expect($failure)->not->toBeInstanceOf(NetworkException::class);
     }
-})->group('pagination031');
+});
 
 test('an operation that is streamed is never also given a paged method', function (): void {
     foreach (methodsOf(StoreApi::class) as $name) {
         expect(str_ends_with($name, 'Pages'))->toBeFalse();
     }
     expect(methodsOf(StoreApi::class))->toContain('exportOrdersStream');
-})->group('pagination032');
+});
 
 test('the first rel parameter of a link counts even when it is empty', function (string $line, array $relations): void {
     expect(\PetstoreClient\LinkHeader::parse($line)[0]['relations'])->toBe($relations);
-})->group('merged277')->with([
+})->with([
     'an empty first rel' => ['<https://api.example.com/items?page=2>; rel=""; rel="next"', []],
     'a second rel' => ['<https://api.example.com/items?page=2>; rel="prev"; rel="next"', ['prev']],
     'one rel with two relations' => ['<https://api.example.com/items?page=2>; rel="next last"', ['next', 'last']],
@@ -810,12 +810,12 @@ test('a request url on a pages method is the first page only, and the next pages
     expect(petNames(pagedApi($links)->listPetNextUrlPages($first)))->toBe(['f1', 'f2']);
     expect([$links->path(0), $links->path(1)])->toBe(['/saved/feed', '/pet/next']);
     expect([$links->query(0), $links->query(1)])->toBe([['p' => '1', 'extra' => '1'], ['p' => '2']]);
-})->group('pagination960');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a link relation list is split on any white space, tabs and runs of spaces included', function (string $line, array $relations): void {
     expect(\PetstoreClient\LinkHeader::parse($line)[0]['relations'])->toBe($relations);
-})->group('merged317')->with([
+})->with([
     'a tab between two relations' => ["<https://api.example.com/items?page=2>; rel=\"next\tlast\"", ['next', 'last']],
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a run of spaces between two relations' => ['<https://api.example.com/items?page=2>; rel="next   last"', ['next', 'last']],

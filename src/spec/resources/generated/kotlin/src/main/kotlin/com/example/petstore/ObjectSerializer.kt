@@ -88,7 +88,17 @@ internal annotation class WritesNull
 @SerialInfo
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
-internal annotation class UnionWrapper
+internal annotation class UnionWrapper(
+    /** True for a union with a discriminator, which is read from a JSON object only. */
+    val objectOnly: Boolean = false,
+)
+
+/** Marks the descriptor of a prefixItems tuple, which is read from a JSON array and never from an object. */
+@OptIn(ExperimentalSerializationApi::class)
+@SerialInfo
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+internal annotation class ArrayForm
 
 /**
  * Serializer for [ByteArray] properties that uses Base64 encoding in JSON.
@@ -815,34 +825,23 @@ internal class ObjectSerializer(
      */
     fun serialize(obj: Any?): String {
         if (obj == null) return "null"
-        val unwrapped =
-            if (retainsSeveralVariants(obj)) {
-                obj
-            } else {
-                try {
-                    obj::class.java.getMethod("getActualInstance").invoke(obj)
-                } catch (_: NoSuchMethodException) {
-                    obj
-                }
-            }
-        if (unwrapped == null) return "null"
+        // A union is written by its own serializer, which refuses a value that is none of its variants.
         // A decimal is written as its exact digits, never through a Double.
-        if (unwrapped is BigDecimal) return unwrapped.toPlainString()
+        if (obj is BigDecimal) return obj.toPlainString()
         // A time, date-time, UUID or URI is written as its canonical string, as a declared property is.
-        if (unwrapped is TemporalAccessor || unwrapped is Uuid || unwrapped is java.net.URI) {
-            return json.encodeToString(JsonElement.serializer(), JsonPrimitive(stringify(unwrapped)))
+        if (obj is TemporalAccessor || obj is Uuid || obj is java.net.URI) {
+            return json.encodeToString(JsonElement.serializer(), JsonPrimitive(stringify(obj)))
         }
-        if (unwrapped is Map<*, *> || unwrapped is Collection<*> || unwrapped is ByteArray) {
+        if (obj is Map<*, *> || obj is Collection<*> || obj is ByteArray) {
             // Maps/lists round-trip through JsonElement. A bare byte array goes out as
             // its base64 string, as a format: byte property does. A free-form value the
             // caller deliberately set to null is preserved here (only object
             // *properties* are null-stripped, mirroring the other SDKs which
             // omit absent optional fields but keep explicit nulls inside
             // free-form payloads).
-            return try {
-                json.encodeToString(JsonElement.serializer(), toWireElement(unwrapped))
-            } catch (e: kotlinx.serialization.SerializationException) {
-                throw SerializationException("Failed to serialize object to JSON: ${e.message}", e)
+            return guardEncode {
+                requireFiniteNumbers(obj)
+                json.encodeToString(JsonElement.serializer(), toWireElement(obj))
             }
         }
         // Two separate wire contracts are intentionally decoupled here, because
@@ -863,14 +862,10 @@ internal class ObjectSerializer(
         // explicitly-nulled fields.
         var modelDescriptor: SerialDescriptor? = null
         val encoded =
-            try {
-                val modelSerializer = serializer(unwrapped::class.java)
+            guardEncode {
+                val modelSerializer = serializer(obj::class.java)
                 modelDescriptor = modelSerializer.descriptor
-                json.parseToJsonElement(json.encodeToString(modelSerializer, unwrapped))
-            } catch (e: OpenAPIException) {
-                throw e
-            } catch (e: Exception) {
-                throw SerializationException("Failed to serialize object to JSON: ${e.message}", e)
+                json.parseToJsonElement(json.encodeToString(modelSerializer, obj))
             }
         // Re-attach any free-form `additionalProperties` the model carries. The
         // map is declared @Transient on the model so kotlinx-serialization
@@ -879,8 +874,32 @@ internal class ObjectSerializer(
         // additionalProperties (Java @JsonAnyGetter, Go map re-merge, Rust
         // #[serde(flatten)], ...), so Kotlin must too. Declared properties take
         // precedence on a key collision.
-        val merged = mergeAdditionalProperties(encoded, unwrapped)
-        return json.encodeToString(JsonElement.serializer(), stripJsonNulls(merged, modelDescriptor))
+        return guardEncode {
+            val merged = mergeAdditionalProperties(encoded, obj)
+            json.encodeToString(JsonElement.serializer(), stripJsonNulls(merged, modelDescriptor))
+        }
+    }
+
+    /** Runs one step of an encode: every failure but a cancellation is the serialization error. */
+    private inline fun <T> guardEncode(encode: () -> T): T =
+        try {
+            encode()
+        } catch (e: OpenAPIException) {
+            throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw SerializationException("Failed to serialize object to JSON: ${e.message}", e)
+        }
+
+    /** JSON has no NaN or infinity: a free-form value that holds one is refused, never written as null. */
+    private fun requireFiniteNumbers(value: Any?) {
+        when (value) {
+            is Double -> if (!value.isFinite()) throw SerializationException("Failed to serialize object to JSON: a non-finite number cannot be written")
+            is Float -> if (!value.isFinite()) throw SerializationException("Failed to serialize object to JSON: a non-finite number cannot be written")
+            is Map<*, *> -> value.values.forEach { requireFiniteNumbers(it) }
+            is Collection<*> -> value.forEach { requireFiniteNumbers(it) }
+        }
     }
 
     /**
@@ -1197,9 +1216,15 @@ internal class ObjectSerializer(
         text: String,
     ): T {
         val path = DecodePath()
+        val tree =
+            try {
+                json.parseToJsonElement(text)
+            } catch (e: Exception) {
+                throw decodeFailure(e, path)
+            }
         try {
-            val tree = json.parseToJsonElement(text)
             rejectMalformedLiterals(tree, path)
+            rejectNonObject(tree, target.descriptor)
             validateScalarLeaves(tree, target.descriptor, path)
             rejectUnevaluatedKeys(tree, target.descriptor, path)
         } catch (e: Exception) {
@@ -1210,6 +1235,23 @@ internal class ObjectSerializer(
         } catch (e: Exception) {
             throw decodeFailure(e, trace { json.decodeFromString(TracedStrategy(target, it), text) })
         }
+    }
+
+    /**
+     * A model or a union with a discriminator takes a JSON object only. The check names the model
+     * and the JSON type of the value, never the payload, which may hold personal data.
+     */
+    private fun rejectNonObject(
+        tree: JsonElement,
+        descriptor: SerialDescriptor,
+    ) {
+        // A tuple or a union without a discriminator may take an array or a scalar.
+        val objectTarget =
+            descriptor.kind == StructureKind.CLASS &&
+                descriptor.annotations.none { it is ArrayForm || (it is UnionWrapper && !it.objectOnly) }
+        if (!objectTarget || tree is JsonObject || tree is JsonNull) return
+        val model = descriptor.serialName.removeSuffix("?").substringAfterLast('.')
+        throw SerializationException("Failed to deserialize JSON: Expected a JSON object for $model, got ${jsonTypeOf(tree)}")
     }
 
     /**
@@ -1464,7 +1506,7 @@ internal class ObjectSerializer(
         } catch (e: OpenAPIException) {
             throw e
         } catch (e: Exception) {
-            throw SerializationException("Failed to serialize additional property: ${e.message}", e)
+            throw SerializationException("Failed to serialize object to JSON: ${e.message}", e)
         }
     }
 
@@ -1683,6 +1725,20 @@ internal class ObjectSerializer(
             }
         }
 
+        /** The name of the JSON type of [element], for an error that must not show the payload. */
+        internal fun jsonTypeOf(element: JsonElement): String =
+            when (element) {
+                is JsonObject -> "object"
+                is JsonArray -> "array"
+                is JsonNull -> "null"
+                is JsonPrimitive ->
+                    when {
+                        element.isString -> "string"
+                        element.booleanOrNull != null -> "boolean"
+                        else -> "number"
+                    }
+            }
+
         @OptIn(ExperimentalSerializationApi::class)
         private fun isUnionWrapper(descriptor: SerialDescriptor?): Boolean = descriptor != null && descriptor.annotations.any { it is UnionWrapper }
 
@@ -1729,8 +1785,8 @@ internal class ObjectSerializer(
          * value, not an absent field) and JsonNull is preserved there. A null under a
          * key the model does not declare is an additional property's value, so it is
          * kept too. The entries of a map property are written in ascending key order,
-         * so equal maps always produce identical bytes. This is applied only to model
-         * serialization, never to free-form Map/List payloads.
+         * so equal maps always produce identical bytes. A free-form map keeps its nulls,
+         * as a declared non-nullable property of a model omits its null.
          */
         private fun stripJsonNulls(
             element: JsonElement,
@@ -1748,8 +1804,11 @@ internal class ObjectSerializer(
                         JsonObject(
                             entries
                                 .filter {
+                                    // Free-form data (a map or an untyped value) keeps its nulls: no
+                                    // declaration says they are absent, and dropping one loses data.
                                     it.value !is JsonNull ||
-                                        (model != null && (writesNull(model, it.key) || model.getElementIndex(it.key) < 0))
+                                        model == null ||
+                                        (writesNull(model, it.key) || model.getElementIndex(it.key) < 0)
                                 }.associate { (key, value) ->
                                     val child =
                                         model?.let { m -> m.getElementIndex(key).takeIf { it >= 0 }?.let { m.getElementDescriptor(it) } }
@@ -2227,11 +2286,7 @@ internal class ObjectSerializer(
         private fun fromJsonElement(element: JsonElement): Any? =
             when (element) {
                 is JsonNull -> null
-                is JsonPrimitive ->
-                    element.booleanOrNull
-                        ?: element.longOrNull
-                        ?: element.doubleOrNull
-                        ?: element.content
+                is JsonPrimitive -> untypedOf(element)
                 is JsonObject -> element.mapValues { fromJsonElement(it.value) }
                 is JsonArray -> element.map { fromJsonElement(it) }
             }

@@ -133,7 +133,7 @@ class Reference(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Reference has no actualInstance to serialize",
+                        "Reference holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -187,7 +187,7 @@ class Reference(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported Reference variant: ${instance::class.simpleName}",
+                "Reference holds a value that is not one of its variants",
             )
         }
 

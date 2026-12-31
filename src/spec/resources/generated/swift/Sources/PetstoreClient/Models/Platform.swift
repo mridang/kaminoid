@@ -55,3 +55,5 @@ public struct Platform: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.name), forKey: .name)
   }
 }
+
+extension Platform: JSONObjectModel {}

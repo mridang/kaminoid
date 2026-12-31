@@ -32,7 +32,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The line splitter, the server-sent events parser and the two stream types over canned bytes. */
@@ -171,14 +170,12 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming002")
   @DisplayName("a JSON Lines stream yields one decoded item per line and skips blank lines")
   void ajsonLinesStreamYieldsOneDecodedItemPerLineAndSkipsBlankLines() {
     assertEquals(List.of("a", "b", "c"), lines("a\n\n  \nb\nc\n"));
   }
 
   @Test
-  @Tag("streaming003")
   @DisplayName("a JSON Lines stream accepts CRLF line ends and a last line without a newline")
   void ajsonLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() {
     assertEquals(List.of("a", "b", "c"), lines("a\r\nb\r\nc"));
@@ -196,7 +193,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming004")
   @DisplayName(
       "a JSON Lines line that does not decode raises a serialization error naming its line")
   void ajsonLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() {
@@ -226,7 +222,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming801")
   @DisplayName(
       "a null item of a json lines or json sequence stream raises the serialization error naming"
           + " its line or record")
@@ -258,28 +253,24 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming034")
   @DisplayName("a JSON sequence stream yields one decoded item per record")
   void ajsonSequenceStreamYieldsOneDecodedItemPerRecord() {
     assertEquals(List.of("{\"a\":1}", "{\"b\":2}"), records("\u001e{\"a\":1}\n\u001e{\"b\":2}\n"));
   }
 
   @Test
-  @Tag("streaming035")
   @DisplayName("a JSON sequence record may span several lines")
   void jsonSequenceRecordMaySpanSeveralLines() {
     assertEquals(List.of("{\"a\":\n1}", "[2,\n3]"), records("\u001e{\"a\":\n1}\n\u001e[2,\n3]\n"));
   }
 
   @Test
-  @Tag("streaming036")
   @DisplayName("an empty JSON sequence record is skipped")
   void anEmptyJsonSequenceRecordIsSkipped() {
     assertEquals(List.of("{\"a\":1}"), records("\u001e\n\u001e{\"a\":1}\n\u001e  \n"));
   }
 
   @Test
-  @Tag("streaming037")
   @DisplayName(
       "a JSON sequence record that does not decode names its record number and ends the stream")
   void jsonSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() {
@@ -307,7 +298,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming038")
   @DisplayName(
       "a JSON sequence body with no record separator is a serialization error naming the first"
           + " record")
@@ -318,7 +308,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming039")
   @DisplayName(
       "a multipart/mixed stream yields one decoded item per part and ignores the preamble and the"
           + " epilogue")
@@ -343,7 +332,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming040")
   @DisplayName("a multipart part may span several lines")
   void multipartPartMaySpanSeveralLines() {
     assertEquals(
@@ -352,7 +340,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("merged275")
   @DisplayName(
       "the first boundary parameter of a multipart mixed response is used and a lone quote stays in"
           + " the boundary")
@@ -366,7 +353,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming041")
   @DisplayName("an empty multipart part is skipped")
   void anEmptyMultipartPartIsSkipped() {
     assertEquals(
@@ -375,7 +361,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming042")
   @DisplayName("a multipart part that does not decode names its part number and ends the stream")
   void multipartPartThatDoesNotDecodeNamesItsPartNumberAndEndsTheStream() {
     JsonLinesStream<Integer> stream =
@@ -401,7 +386,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming043")
   @DisplayName("a multipart body whose last part has no closing delimiter is still decoded")
   void multipartBodyWhoseLastPartHasNoClosingDelimiterIsStillDecoded() {
     assertEquals(
@@ -411,7 +395,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming044")
   @DisplayName("a multipart/mixed response with no boundary is a serialization error")
   void multipartMixedResponseWithNoBoundaryIsASerializationError() {
     JsonLinesStream<String> stream =
@@ -423,7 +406,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming045")
   @DisplayName("a JSON stream is read in the framing of its response content type")
   void ajsonStreamIsReadInTheFramingOfItsResponseContentType() {
     List<String> lines = new ArrayList<>();
@@ -436,7 +418,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("streaming005")
   @DisplayName(
       "a line or event longer than the limit raises a serialization error and ends the stream")
   void lineOrEventLongerThanTheLimitRaisesASerializationErrorAndEndsTheStream() {
@@ -466,7 +447,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse001")
   @DisplayName(
       "an SSE stream yields the id event data and retry of each event with message as default")
   void anSSEStreamYieldsTheIdEventDataAndRetryOfEachEventWithMessageAsDefault() throws IOException {
@@ -490,7 +470,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse002")
   @DisplayName("an SSE stream joins consecutive data lines with a newline and skips comment lines")
   void anSSEStreamJoinsConsecutiveDataLinesWithANewlineAndSkipsCommentLines() throws IOException {
     List<EventStream.RawEvent> events = parse(": a comment\ndata: one\n: another\ndata: two\n\n");
@@ -499,7 +478,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse003")
   @DisplayName("an SSE stream drops a leading byte order mark and accepts CR LF and CRLF line ends")
   void anSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFLineEnds() throws IOException {
     for (String end : List.of("\n", "\r", "\r\n")) {
@@ -512,7 +490,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse004")
   @DisplayName("an SSE event with an empty data buffer is not delivered but its id is kept")
   void anSSEEventWithAnEmptyDataBufferIsNotDeliveredButItsIdIsKept() throws IOException {
     EventStream.SseParser parser =
@@ -523,7 +500,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse005")
   @DisplayName(
       "an SSE data payload that does not decode raises a serialization error and ends the stream")
   void anSSEDataPayloadThatDoesNotDecodeRaisesASerializationErrorAndEndsTheStream() {
@@ -550,7 +526,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse008")
   @DisplayName(
       "an SSE reconnect waits the server retry value else a delay that doubles up to a cap")
   void anSSEReconnectWaitsTheServerRetryValueElseADelayThatDoublesUpToACap() {
@@ -566,7 +541,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse009")
   @DisplayName(
       "an SSE GET stream stops after five consecutive failed reconnects by default and raises the"
           + " last failure")
@@ -578,7 +552,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse010")
   @DisplayName("an SSE reconnect counter resets after an event is received")
   void anSSEReconnectCounterResetsAfterAnEventIsReceived() {
     Script script = new Script("data: a\n\n", "data: b\n\n", "data: c\n\n", "");
@@ -590,7 +563,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse011")
   @DisplayName(
       "an SSE stream does not reconnect after a 204, a 4xx status or a response that is not"
           + " text/event-stream")
@@ -628,7 +600,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse030")
   @DisplayName("a max reconnects below minus one is refused before any request is sent")
   void maxReconnectsBelowMinusOneIsRefusedBeforeAnyRequestIsSent() {
     for (int value : new int[] {-2, -5}) {
@@ -644,7 +615,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse031")
   @DisplayName("a negative reconnect delay is refused before any request is sent")
   void negativeReconnectDelayIsRefusedBeforeAnyRequestIsSent() {
     for (int value : new int[] {-1}) {
@@ -660,7 +630,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse032")
   @DisplayName("a max event bytes of zero or below is refused before any request is sent")
   void maxEventBytesOfZeroOrBelowIsRefusedBeforeAnyRequestIsSent() {
     for (int value : new int[] {0, -1}) {
@@ -676,7 +645,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse033")
   @DisplayName("an event stream reconnect reads the retry after header by the same grammar")
   void anEventStreamReconnectReadsTheRetryAfterHeaderByTheSameGrammar() {
     Map<String, Long> waited =
@@ -725,7 +693,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse014")
   @DisplayName("an SSE retry field that is not digits and an id containing NUL are ignored")
   void anSSERetryFieldThatIsNotDigitsAndAnIdContainingNULAreIgnored() throws IOException {
     EventStream.SseParser parser =
@@ -741,7 +708,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse016")
   @DisplayName(
       "an SSE request with a body is reconnected only when reconnect is on never a single use body")
   void anSSERequestWithABodyIsReconnectedOnlyWhenReconnectIsOnNeverASingleUseBody() {
@@ -788,7 +754,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse017")
   @DisplayName(
       "an SSE event with an id and no data is not dispatched but updates the last event id")
   void anSSEEventWithAnIdAndNoDataIsNotDispatchedButUpdatesTheLastEventId() {
@@ -799,7 +764,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("merged127")
   @DisplayName("an event stream exposes the id of the last event it read")
   void anEventStreamExposesTheIdOfTheLastEventItRead() {
     Script script =
@@ -820,7 +784,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse019")
   @DisplayName("an SSE event cut off by the end of the connection is discarded")
   void anSSEEventCutOffByTheEndOfTheConnectionIsDiscarded() throws IOException {
     List<EventStream.RawEvent> events = parse("data: whole\n\ndata: cut off\n");
@@ -830,7 +793,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse021")
   @DisplayName("the configured SSE terminator ends the stream and is not delivered")
   void theConfiguredSSETerminatorEndsTheStreamAndIsNotDelivered() {
     SseStream<String> stream =
@@ -847,7 +809,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse022")
   @DisplayName(
       "an SSE error event raises the API error with the status and data and is not reconnected")
   void anSSEErrorEventRaisesTheAPIErrorWithTheStatusAndDataAndIsNotReconnected() {
@@ -865,7 +826,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("sse023")
   @DisplayName("an unknown SSE field is ignored")
   void anUnknownSSEFieldIsIgnored() throws IOException {
     List<EventStream.RawEvent> events = parse("mystery: 1\ndata: x\nanother\n\n");
@@ -874,7 +834,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("merged128")
   @DisplayName("an event stream read after it was closed ends with no items")
   void anEventStreamReadAfterItWasClosedEndsWithNoItems() {
     Script script = new Script("data: a\n\ndata: b\n\n");
@@ -891,7 +850,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("merged335")
   @DisplayName("the text form of an event shows its name and id and never its data")
   void theTextFormOfAnEventShowsItsNameAndIdAndNeverItsData() {
     ServerSentEvent<String> event =
@@ -902,7 +860,6 @@ class EventStreamTest {
   }
 
   @Test
-  @Tag("merged337")
   @DisplayName("the text form of a stream counts the items it has delivered")
   void theTextFormOfAStreamCountsTheItemsItHasDelivered() throws IOException {
     ByteStream raw = bytes("abc");
@@ -927,7 +884,6 @@ class EventStreamTest {
     assertEquals("SseStream{statusCode=200, eventsDelivered=2, lastEventId=7}", events.toString());
   }
 
-  @Tag("streaming047")
   @Test
   @DisplayName("closing an SSE stream ends a read that is in progress")
   void closingAnSSEStreamEndsAReadThatIsInProgress() {

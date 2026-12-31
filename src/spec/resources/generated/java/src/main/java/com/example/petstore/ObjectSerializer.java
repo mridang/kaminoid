@@ -243,10 +243,48 @@ public final class ObjectSerializer {
         throw new SerializationException(
             "JSON nesting depth " + depth.group(1) + " exceeds limit " + MAX_JSON_DEPTH, e);
       }
+      String mismatch = objectMismatch(jsonString, type, e);
       throw new SerializationException(
-          "Failed to deserialize JSON: " + e.getOriginalMessage() + decodePathOf(e), e);
+          "Failed to deserialize JSON: "
+              + (mismatch == null ? e.getOriginalMessage() + decodePathOf(e) : mismatch),
+          e);
     }
   }
+
+  /**
+   * The detail for a whole document that is an array, a string, a number or a boolean where an
+   * object model was expected, or null for any other failure. It names the type, never the value.
+   */
+  @Nullable
+  private String objectMismatch(String json, Type type, JsonProcessingException failure) {
+    if (!(failure instanceof com.fasterxml.jackson.databind.exc.MismatchedInputException mismatch)
+        || !mismatch.getPath().isEmpty()) {
+      return null;
+    }
+    Class<?> model = objectMapper.getTypeFactory().constructType(type).getRawClass();
+    com.fasterxml.jackson.databind.annotation.JsonDeserialize custom =
+        model.getAnnotation(com.fasterxml.jackson.databind.annotation.JsonDeserialize.class);
+    boolean ownReader = custom != null && custom.using() != JsonDeserializer.None.class;
+    if (!model.getPackageName().equals("com.example.petstore.models")
+        || model.isEnum()
+        || (ownReader
+            && !String.valueOf(mismatch.getOriginalMessage()).startsWith(OBJECT_EXPECTED))) {
+      return null;
+    }
+    String text = json.stripLeading();
+    String found =
+        switch (text.isEmpty() ? '{' : text.charAt(0)) {
+          case '[' -> "array";
+          case '"' -> "string";
+          case 't', 'f' -> "boolean";
+          case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> "number";
+          default -> null;
+        };
+    return found == null ? null : OBJECT_EXPECTED + model.getSimpleName() + ", got " + found;
+  }
+
+  /** The start of the detail of a value that is not an object where a model is expected. */
+  private static final String OBJECT_EXPECTED = "Expected a JSON object for ";
 
   /** The names written without quotes in the path of a decode error (D452). */
   private static final java.util.regex.Pattern PLAIN_PATH_NAME =

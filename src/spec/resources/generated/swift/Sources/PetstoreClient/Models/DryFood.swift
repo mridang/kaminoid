@@ -75,3 +75,5 @@ public struct DryFood: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.pricePerKg), forKey: .pricePerKg)
   }
 }
+
+extension DryFood: JSONObjectModel {}

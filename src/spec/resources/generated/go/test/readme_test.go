@@ -116,7 +116,6 @@ func TestReadme_TheErrorFactoryForAnUnusableResponseIsNotPartOfThePublicSurface(
 	}
 }
 
-// bhv: options044
 func TestReadme_TheREADMENamesTheBuilderSetterThatRejectsASOCKSProxy(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -128,7 +127,6 @@ func TestReadme_TheREADMENamesTheBuilderSetterThatRejectsASOCKSProxy(t *testing.
 	}
 }
 
-// bhv: langgo084
 func TestReadme_TheREADMELintNoteNamesOnlyTheLintersTheConfigRuns(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -145,7 +143,6 @@ func TestReadme_TheREADMELintNoteNamesOnlyTheLintersTheConfigRuns(t *testing.T) 
 // Every generated file carries the "Code generated" marker, which golangci-lint
 // skips unless the config turns that exclusion off, so the lint command the
 // README documents would otherwise check nothing.
-// bhv: langgo085
 func TestReadme_TheREADMELintCommandChecksTheGeneratedSources(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -158,7 +155,6 @@ func TestReadme_TheREADMELintCommandChecksTheGeneratedSources(t *testing.T) {
 	}
 }
 
-// bhv: merged316
 func TestReadme_TheReadmeSchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -169,7 +165,6 @@ func TestReadme_TheReadmeSchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArr
 	}
 }
 
-// bhv: merged308
 func TestReadme_TheReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -180,7 +175,6 @@ func TestReadme_TheReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRet
 	}
 }
 
-// bhv: readme001
 func TestReadme_TheREADMENamesTheEnvironmentVariableOfEveryCredential(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -229,7 +223,6 @@ func TestReadme_TheREADMENamesTheEnvironmentVariableOfEveryCredential(t *testing
 	}
 }
 
-// bhv: metadata001
 func TestReadme_TheREADMECarriesAnAPIInformationSectionWithTheSpecMetadata(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -243,7 +236,6 @@ func TestReadme_TheREADMECarriesAnAPIInformationSectionWithTheSpecMetadata(t *te
 	}
 }
 
-// bhv: merged328
 func TestReadme_TheSkillsConfigurationHasTheSharedSubsectionsInTheSharedOrder(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -261,7 +253,6 @@ func TestReadme_TheSkillsConfigurationHasTheSharedSubsectionsInTheSharedOrder(t 
 	}
 }
 
-// bhv: mocking009
 func TestReadme_TheREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -299,7 +290,6 @@ func goFences(text string) (infos []string, bodies [][]string) {
 	return infos, bodies
 }
 
-// bhv: examples001
 func TestQuickstart_AGeneratedSDKShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation(t *testing.T) {
 	t.Parallel()
 	quickstart := readSourceFile(t, "../examples/quickstart/main.go")
@@ -313,7 +303,6 @@ func TestQuickstart_AGeneratedSDKShipsAQuickstartExampleThatBuildsAClientAndCall
 	}
 }
 
-// bhv: examples002
 func TestQuickstart_TheQuickstartReadsTheHostAndTokenFromTheEnvironmentAndHoldsNoLiteralCredential(t *testing.T) {
 	t.Parallel()
 	quickstart := readSourceFile(t, "../examples/quickstart/main.go")
@@ -331,7 +320,6 @@ func TestQuickstart_TheQuickstartReadsTheHostAndTokenFromTheEnvironmentAndHoldsN
 	}
 }
 
-// bhv: examples003
 func TestReadme_TheREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForLine(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -365,7 +353,6 @@ func TestReadme_TheREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForL
 	}
 }
 
-// bhv: examples004
 func TestFences_EveryFenceInTheREADMEAndSKILLSTaggedWithTheSDKLanguageDeclaresItsKind(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"../README.md", "../SKILLS.md"} {
@@ -378,7 +365,6 @@ func TestFences_EveryFenceInTheREADMEAndSKILLSTaggedWithTheSDKLanguageDeclaresIt
 	}
 }
 
-// bhv: examples005
 func TestFences_NoFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"../README.md", "../SKILLS.md"} {
@@ -396,7 +382,6 @@ func TestFences_NoFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine(t *testing.
 	}
 }
 
-// bhv: examples006
 func TestMakefile_TheSDKMakefileHasAnExamplesTargetThatBuildsEveryFileUnderExamples(t *testing.T) {
 	t.Parallel()
 	makefile := readSourceFile(t, "../Makefile")
@@ -407,7 +392,6 @@ func TestMakefile_TheSDKMakefileHasAnExamplesTargetThatBuildsEveryFileUnderExamp
 	}
 }
 
-// bhv: examples007
 func TestReference_TheReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprecated(t *testing.T) {
 	t.Parallel()
 	operations := regexp.MustCompile("(?m)^\\| `\\w+` \\| `[A-Z]+ ").FindAllString(readSourceFile(t, "../README.md"), -1)
@@ -422,7 +406,6 @@ func TestReference_TheReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprec
 	}
 }
 
-// bhv: metadata040
 func TestMakefile_TheMakefileHasTheTargetNamesThatEverySdkShares(t *testing.T) {
 	t.Parallel()
 	makefile := readSourceFile(t, "../Makefile")
@@ -480,7 +463,6 @@ func TestMakefile_TheHandWrittenSpecDirectoryIsCompiledRunAndLintedByTheProjects
 	}
 }
 
-// bhv: merged280
 func TestReadme_TheGeneratedDocsShowHowToStubTheTransportInTests(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -489,7 +471,6 @@ func TestReadme_TheGeneratedDocsShowHowToStubTheTransportInTests(t *testing.T) {
 	}
 }
 
-// bhv: merged282
 func TestReadme_TheGeneratedReadmeDocumentsSchemaConstraintsAndCancellation(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -541,7 +522,6 @@ func TestReadme_TheReadmeListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported(t *
 	}
 }
 
-// bhv: merged284
 func TestReadme_TheGeneratedReadmeOpensWithAnInstallationAndAUsageSection(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -552,7 +532,6 @@ func TestReadme_TheGeneratedReadmeOpensWithAnInstallationAndAUsageSection(t *tes
 	}
 }
 
-// bhv: merged285
 func TestReadme_TheGeneratedUsageNotesImportOnlyFromThePublishedPackage(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -564,7 +543,6 @@ func TestReadme_TheGeneratedUsageNotesImportOnlyFromThePublishedPackage(t *testi
 	}
 }
 
-// bhv: merged305
 func TestReadme_TheGeneratedReadmeDocumentsPerCallOptionsErrorsCancellationAndDesignNotes(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -575,7 +553,6 @@ func TestReadme_TheGeneratedReadmeDocumentsPerCallOptionsErrorsCancellationAndDe
 	}
 }
 
-// bhv: merged307
 func TestReadme_TheGeneratedReadmeDocumentsTheCredentialPerSecurityScheme(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -584,7 +561,6 @@ func TestReadme_TheGeneratedReadmeDocumentsTheCredentialPerSecurityScheme(t *tes
 	}
 }
 
-// bhv: merged309
 func TestReadme_TheGeneratedReadmeListsTheLicenseInThePackageSection(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -593,7 +569,6 @@ func TestReadme_TheGeneratedReadmeListsTheLicenseInThePackageSection(t *testing.
 	}
 }
 
-// bhv: merged310
 func TestReadme_TheGeneratedReadmeListsTheUnsupportedFeaturesByHeading(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -602,7 +577,6 @@ func TestReadme_TheGeneratedReadmeListsTheUnsupportedFeaturesByHeading(t *testin
 	}
 }
 
-// bhv: merged311
 func TestReadme_TheGeneratedReadmeMakesNoClaimAboutHowOtherSDKsBehave(t *testing.T) {
 	t.Parallel()
 	readme := strings.ToLower(readSourceFile(t, "../README.md"))
@@ -611,7 +585,6 @@ func TestReadme_TheGeneratedReadmeMakesNoClaimAboutHowOtherSDKsBehave(t *testing
 	}
 }
 
-// bhv: merged314
 func TestReadme_TheGeneratedReadmeNamesTheVersioningPolicyThePackageFollows(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -620,7 +593,6 @@ func TestReadme_TheGeneratedReadmeNamesTheVersioningPolicyThePackageFollows(t *t
 	}
 }
 
-// bhv: merged315
 func TestReadme_TheGeneratedReadmeSaysEveryOperationTakesAnOptionsArgument(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -629,7 +601,6 @@ func TestReadme_TheGeneratedReadmeSaysEveryOperationTakesAnOptionsArgument(t *te
 	}
 }
 
-// bhv: merged326
 func TestReadme_TheGeneratedSkillDocumentsTheCredentialOfEachSecurityScheme(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -638,7 +609,6 @@ func TestReadme_TheGeneratedSkillDocumentsTheCredentialOfEachSecurityScheme(t *t
 	}
 }
 
-// bhv: merged329
 func TestReadme_TheGeneratedSkillDocumentsEveryGeneratedServer(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -647,7 +617,6 @@ func TestReadme_TheGeneratedSkillDocumentsEveryGeneratedServer(t *testing.T) {
 	}
 }
 
-// bhv: merged330
 func TestReadme_TheGeneratedSkillNamesTheAuthenticatorSeamOfTheLanguage(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -656,7 +625,6 @@ func TestReadme_TheGeneratedSkillNamesTheAuthenticatorSeamOfTheLanguage(t *testi
 	}
 }
 
-// bhv: merged331
 func TestReadme_TheGeneratedSkillTypesMultipartFileParametersAsTheBodySource(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -665,7 +633,6 @@ func TestReadme_TheGeneratedSkillTypesMultipartFileParametersAsTheBodySource(t *
 	}
 }
 
-// bhv: merged290
 func TestMakefile_TheMakefileCarriesADependencyAuditTarget(t *testing.T) {
 	t.Parallel()
 	makefile := readSourceFile(t, "../Makefile")
@@ -674,7 +641,6 @@ func TestMakefile_TheMakefileCarriesADependencyAuditTarget(t *testing.T) {
 	}
 }
 
-// bhv: merged291
 func TestManifest_TheManifestDeclaresTheGoVersionFloorItRequires(t *testing.T) {
 	t.Parallel()
 	manifest := readSourceFile(t, "../go.mod")
@@ -754,7 +720,6 @@ func TestManifest_EveryRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageM
 	}
 }
 
-// bhv: merged281
 func TestReadme_TheGeneratedModelSourcesAreFoundOnDiskForTheDocumentationChecks(t *testing.T) {
 	t.Parallel()
 	source := readSourceFile(t, "../pkg/models/pet.go")
@@ -763,7 +728,6 @@ func TestReadme_TheGeneratedModelSourcesAreFoundOnDiskForTheDocumentationChecks(
 	}
 }
 
-// bhv: merged294
 func TestReadme_TheOperationDocCommentDocumentsItsCallOptionsArgument(t *testing.T) {
 	t.Parallel()
 	source := readSourceFile(t, "../pkg/pet_api.go")
@@ -780,7 +744,6 @@ func TestReadme_TheOperationDocCommentDocumentsItsCallOptionsArgument(t *testing
 	}
 }
 
-// bhv: merged295
 func TestManifest_ThePackageManifestDeclaresAValidPackageName(t *testing.T) {
 	t.Parallel()
 	manifest := readSourceFile(t, "../go.mod")
@@ -792,7 +755,6 @@ func TestManifest_ThePackageManifestDeclaresAValidPackageName(t *testing.T) {
 	}
 }
 
-// bhv: merged302
 func TestReadme_TheReadmeAndTheSkillUseTheManifestPackageName(t *testing.T) {
 	t.Parallel()
 	if readme := readSourceFile(t, "../README.md"); !strings.Contains(readme, "go get petstore") {
@@ -803,7 +765,6 @@ func TestReadme_TheReadmeAndTheSkillUseTheManifestPackageName(t *testing.T) {
 	}
 }
 
-// bhv: merged303
 func TestReadme_TheReadmeCarriesItsTopLevelSectionsInTheSharedOrder(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -821,7 +782,6 @@ func TestReadme_TheReadmeCarriesItsTopLevelSectionsInTheSharedOrder(t *testing.T
 	}
 }
 
-// bhv: merged300
 func TestReadme_TheReadmeAndTheSkillsGuideDescribeAGracefulClose(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -834,7 +794,6 @@ func TestReadme_TheReadmeAndTheSkillsGuideDescribeAGracefulClose(t *testing.T) {
 	}
 }
 
-// bhv: merged301
 func TestReadme_TheReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"../README.md", "../SKILLS.md"} {
@@ -885,7 +844,6 @@ func TestReadme_TheReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme(
 	}
 }
 
-// bhv: merged306
 func TestReadme_TheReadmeDocumentsTheBehavioursThatMostSurpriseCallers(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -896,7 +854,6 @@ func TestReadme_TheReadmeDocumentsTheBehavioursThatMostSurpriseCallers(t *testin
 	}
 }
 
-// bhv: merged289
 func TestManifest_TheLicenseNameAndURLInTheManifestComeFromTheSameLicenseChoice(t *testing.T) {
 	t.Parallel()
 	manifest := readSourceFile(t, "../go.mod")
@@ -911,7 +868,6 @@ func TestManifest_TheLicenseNameAndURLInTheManifestComeFromTheSameLicenseChoice(
 	}
 }
 
-// bhv: merged237
 func TestManifest_EveryDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheManifest(t *testing.T) {
 	t.Parallel()
 	manifest := readSourceFile(t, "../go.mod")
@@ -956,7 +912,6 @@ func TestManifest_EveryDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheM
 	}
 }
 
-// bhv: merged332
 func TestSkills_TheSkillsModelsSampleCopiesAValidModelOfTheModelsPackage(t *testing.T) {
 	t.Parallel()
 	skills := readSourceFile(t, "../SKILLS.md")
@@ -973,7 +928,6 @@ func TestSkills_TheSkillsModelsSampleCopiesAValidModelOfTheModelsPackage(t *test
 
 // No two security schemes share a credential environment variable, so each
 // credential is read from its own variable.
-// bhv: merged248
 func TestReadme_NoTwoSecuritySchemesShareACredentialEnvironmentVariable(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
@@ -1024,7 +978,6 @@ func TestReadme_NoTwoSecuritySchemesShareACredentialEnvironmentVariable(t *testi
 }
 
 // The README names the contact of the specification, as a Contact line of the API information.
-// bhv: merged312
 func TestReadme_TheREADMENamesTheContactOfTheSpecification(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -1034,7 +987,6 @@ func TestReadme_TheREADMENamesTheContactOfTheSpecification(t *testing.T) {
 }
 
 // The README names the request method and path that an error carries, as RequestMethod() and RequestPath().
-// bhv: merged313
 func TestReadme_TheREADMENamesTheRequestMethodAndPathThatErrorsCarry(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")
@@ -1044,7 +996,6 @@ func TestReadme_TheREADMENamesTheRequestMethodAndPathThatErrorsCarry(t *testing.
 }
 
 // No line of the comment above isSecretHeaderName ends with a comma or leaves a separator before a full stop.
-// bhv: merged324
 func TestReadme_TheSecretHeaderCommentListsNamesWithoutADanglingSeparator(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "pkg", "configuration.go"))
@@ -1072,7 +1023,6 @@ func TestReadme_TheSecretHeaderCommentListsNamesWithoutADanglingSeparator(t *tes
 	}
 }
 
-// bhv: merged298
 func TestReadme_TheProjectLinkIsDeclaredInThePackageMetadataAndTheREADME(t *testing.T) {
 	t.Parallel()
 	readme := readSourceFile(t, "../README.md")

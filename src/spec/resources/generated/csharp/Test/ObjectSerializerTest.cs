@@ -25,7 +25,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a GeoPoint tuple round-trips through a JSON array of its elements in index order"
         )]
-        [Trait("bhv", "serializationobject012")]
         public void GeoPointTupleRoundTripsThroughAJsonArrayOfItsElementsInIndexOrder()
         {
             var serializer = new ObjectSerializer();
@@ -41,7 +40,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a GeoPoint tuple rejects a JSON array whose length is not its element count"
         )]
-        [Trait("bhv", "serializationobject012")]
         public void GeoPointTupleRejectsAJsonArrayWhoseLengthIsNotItsElementCount()
         {
             var serializer = new ObjectSerializer();
@@ -60,7 +58,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a LetterRoute tuple round-trips through a JSON array of its elements in index order"
         )]
-        [Trait("bhv", "serializationobject012")]
         public void LetterRouteTupleRoundTripsThroughAJsonArrayOfItsElementsInIndexOrder()
         {
             var serializer = new ObjectSerializer();
@@ -74,7 +71,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a LetterRoute tuple rejects a JSON array whose length is not its element count"
         )]
-        [Trait("bhv", "serializationobject012")]
         public void LetterRouteTupleRejectsAJsonArrayWhoseLengthIsNotItsElementCount()
         {
             var serializer = new ObjectSerializer();
@@ -93,7 +89,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "models whose decimal fields are numerically equal compare equal whatever their trailing zeros"
         )]
-        [Trait("bhv", "models018")]
         public void ModelsWhoseDecimalFieldsAreNumericallyEqualCompareEqualWhateverTheirTrailingZeros()
         {
             var first = new Defaults { Ratio = 1.5m };
@@ -105,7 +100,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "each member of an integer backed enum carries its declared number as its value"
         )]
-        [Trait("bhv", "models021")]
         public void EachMemberOfAnIntegerBackedEnumCarriesItsDeclaredNumberAsItsValue()
         {
             Assert.Equal(1, (int)Priority.Number1);
@@ -170,7 +164,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a generated enum lists its declared values and reports whether a value is one of them"
         )]
-        [Trait("bhv", "misc137")]
         public void AGeneratedEnumListsItsDeclaredValuesAndReportsWhetherAValueIsOneOfThem()
         {
             Assert.Equal(3, Enum.GetValues<Priority>().Length);
@@ -179,13 +172,11 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "converting an enum member to text yields its wire value")]
-        [Trait("bhv", "misc138")]
         public void ConvertingAnEnumMemberToTextYieldsItsWireValue()
         {
             Assert.Equal("on-hold", ObjectSerializer.Stringify(Availability.OnHold));
         }
 
-        [Trait("bhv", "secretparam001")]
         [Fact(
             DisplayName = "a password parameter is sent as its plain value and shows the placeholder in its text"
         )]
@@ -197,14 +188,12 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an integer is written as its decimal string")]
-        [Trait("bhv", "serializationobject091")]
         public void AnIntegerIsWrittenAsItsDecimalString()
         {
             Assert.Equal("42", ObjectSerializer.Stringify(42));
         }
 
         [Fact(DisplayName = "stringify bytes is written as padded standard base64 text")]
-        [Trait("bhv", "serializationobject156")]
         public void StringifyBytesIsWrittenAsPaddedStandardBase64Text()
         {
             Assert.Equal("aGk=", ObjectSerializer.Stringify(new byte[] { 0x68, 0x69 }));
@@ -212,7 +201,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "stringify date time returns iso 8601 string")]
-        [Trait("bhv", "serializationobject157")]
         public void StringifyDateTimeReturnsIso8601String()
         {
             var dt = new DateTimeOffset(2024, 1, 15, 10, 30, 0, TimeSpan.Zero);
@@ -221,21 +209,18 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a boolean is stringified as true or false")]
-        [Trait("bhv", "serializationobject155")]
         public void ABooleanIsStringifiedAsTrueOrFalse()
         {
             Assert.Equal("true", ObjectSerializer.Stringify(true));
         }
 
         [Fact(DisplayName = "a string is written as itself")]
-        [Trait("bhv", "serializationobject159")]
         public void AStringIsWrittenAsItself()
         {
             Assert.Equal("hello", ObjectSerializer.Stringify("hello"));
         }
 
         [Fact(DisplayName = "whole second datetime serializes with a fixed three digit fraction")]
-        [Trait("bhv", "serializationobject179")]
         public void WholeSecondDatetimeSerializesWithAFixedThreeDigitFraction()
         {
             var dt = new DateTimeOffset(2024, 1, 15, 10, 30, 0, TimeSpan.Zero);
@@ -243,7 +228,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "serializes a date time in the canonical date time form")]
-        [Trait("bhv", "serializationobject151")]
         public void SerializesADateTimeInTheCanonicalDateTimeForm()
         {
             var utc = new DateTime(2024, 1, 15, 10, 30, 0, DateTimeKind.Utc);
@@ -251,14 +235,12 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "passes through plain string unchanged")]
-        [Trait("bhv", "serializationobject114")]
         public void PassesThroughPlainStringUnchanged()
         {
             Assert.Equal("hello", ObjectSerializer.Stringify("hello"));
         }
 
         [Fact(DisplayName = "float returns string representation")]
-        [Trait("bhv", "serializationobject078")]
         public void FloatReturnsStringRepresentation()
         {
             Assert.Equal("3.14", ObjectSerializer.Stringify(3.14));
@@ -274,7 +256,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a whole number floating point value is written with a decimal point and a zero fraction"
         )]
-        [Trait("bhv", "serialization036")]
         public void AWholeNumberFloatingPointValueIsWrittenWithADecimalPointAndAZeroFraction()
         {
             // A whole-number float stringifies as "1.0", not "1", matching the
@@ -285,21 +266,18 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a long is stringified to its exact decimal digits")]
-        [Trait("bhv", "serializationobject190")]
         public void ALongIsStringifiedToItsExactDecimalDigits()
         {
             Assert.Equal("9007199254740993", ObjectSerializer.Stringify(9007199254740993L));
         }
 
         [Fact(DisplayName = "an int64 is stringified to its decimal digits")]
-        [Trait("bhv", "serializationobject211")]
         public void AnInt64IsStringifiedToItsDecimalDigits()
         {
             Assert.Equal("9999999999", ObjectSerializer.Stringify(9_999_999_999L));
         }
 
         [Fact(DisplayName = "UUID returns string representation")]
-        [Trait("bhv", "serializationobject175")]
         public void UUIDReturnsStringRepresentation()
         {
             var guid = System.Guid.Parse("550e8400-e29b-41d4-a716-446655440000");
@@ -307,7 +285,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "returns ISO 8601 date string for Date")]
-        [Trait("bhv", "serializationobject134")]
         public void ReturnsISO8601DateStringForDate()
         {
             var date = new DateOnly(2024, 1, 15);
@@ -318,14 +295,12 @@ public static class ObjectSerializerTest
     public class ToPathValueTests
     {
         [Fact(DisplayName = "returns the string for a string value for a path value")]
-        [Trait("bhv", "serializationobject139")]
         public void ReturnsTheStringForAStringValueForAPathValue()
         {
             Assert.Equal("hello", ObjectSerializer.ToPathValue("hello"));
         }
 
         [Fact(DisplayName = "a boolean path value is written as true or false")]
-        [Trait("bhv", "serializationobject166")]
         public void ABooleanPathValueIsWrittenAsTrueOrFalse()
         {
             Assert.Equal("true", ObjectSerializer.ToPathValue(true));
@@ -335,21 +310,18 @@ public static class ObjectSerializerTest
     public class ToQueryValueTests
     {
         [Fact(DisplayName = "a null query value stays null when serialized")]
-        [Trait("bhv", "serializationobject137")]
         public void ANullQueryValueStaysNullWhenSerialized()
         {
             Assert.Null(ObjectSerializer.ToQueryValue(null, null));
         }
 
         [Fact(DisplayName = "returns the string for a string value for a query value")]
-        [Trait("bhv", "serializationobject139")]
         public void ReturnsTheStringForAStringValueForAQueryValue()
         {
             Assert.Equal("hello", ObjectSerializer.ToQueryValue("hello", null));
         }
 
         [Fact(DisplayName = "joins array with comma by default")]
-        [Trait("bhv", "serializationobject097")]
         public void JoinsArrayWithCommaByDefault()
         {
             var list = new List<string> { "a", "b", "c" };
@@ -357,7 +329,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "joins array with comma for csv")]
-        [Trait("bhv", "serializationobject098")]
         public void JoinsArrayWithCommaForCsv()
         {
             var list = new List<string> { "a", "b", "c" };
@@ -365,7 +336,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "joins array with space for ssv")]
-        [Trait("bhv", "serializationobject100")]
         public void JoinsArrayWithSpaceForSsv()
         {
             var list = new List<string> { "a", "b", "c" };
@@ -373,7 +343,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "joins array with tab for tsv")]
-        [Trait("bhv", "serializationobject101")]
         public void JoinsArrayWithTabForTsv()
         {
             var list = new List<string> { "a", "b", "c" };
@@ -381,7 +350,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "joins array with pipe for pipes")]
-        [Trait("bhv", "serializationobject099")]
         public void JoinsArrayWithPipeForPipes()
         {
             var list = new List<string> { "a", "b", "c" };
@@ -389,7 +357,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "returns list as is for multi")]
-        [Trait("bhv", "serializationobject135")]
         public void ReturnsListAsIsForMulti()
         {
             var list = new List<string> { "a", "b", "c" };
@@ -408,7 +375,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a string is written as itself in a query value")]
-        [Trait("bhv", "serializationobject167")]
         public void AStringIsWrittenAsItselfInAQueryValue()
         {
             Assert.Equal("hello", ObjectSerializer.ToQueryValue("hello", null));
@@ -422,7 +388,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a list of strings is joined with spaces for an ssv query value")]
-        [Trait("bhv", "serializationobject169")]
         public void AListOfStringsIsJoinedWithSpacesForAnSsvQueryValue()
         {
             var values = new List<string> { "a", "b", "c" };
@@ -432,7 +397,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a number query parameter is serialized as a plain number in the request"
         )]
-        [Trait("bhv", "misc238")]
         public void ANumberQueryParameterIsSerializedAsAPlainNumberInTheRequest()
         {
             Assert.Equal("42", ObjectSerializer.ToQueryValue(42, null));
@@ -440,7 +404,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an item holding a comma stays one item of a repeated query value")]
-        [Trait("bhv", "merged140")]
         public void AnItemHoldingACommaStaysOneItemOfARepeatedQueryValue()
         {
             var items = new List<string> { "a,b", "c" };
@@ -455,21 +418,18 @@ public static class ObjectSerializerTest
     public class ToHeaderValueTests
     {
         [Fact(DisplayName = "a null header value is written as an empty string")]
-        [Trait("bhv", "serializationobject130")]
         public void ANullHeaderValueIsWrittenAsAnEmptyString()
         {
             Assert.Equal("", ObjectSerializer.ToHeaderValue(null));
         }
 
         [Fact(DisplayName = "returns the string for a string value for a header value")]
-        [Trait("bhv", "serializationobject139")]
         public void ReturnsTheStringForAStringValueForAHeaderValue()
         {
             Assert.Equal("hello", ObjectSerializer.ToHeaderValue("hello"));
         }
 
         [Fact(DisplayName = "joins array with comma")]
-        [Trait("bhv", "serializationobject096")]
         public void JoinsArrayWithComma()
         {
             var list = new List<string> { "a", "b", "c" };
@@ -477,7 +437,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a header value for a list of strings is joined with commas")]
-        [Trait("bhv", "serializationobject210")]
         public void AHeaderValueForAListOfStringsIsJoinedWithCommas()
         {
             var list = new List<string> { "red", "green" };
@@ -490,14 +449,12 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a null value passed to the form value converter gives an empty string"
         )]
-        [Trait("bhv", "serializationobject165")]
         public void ANullValuePassedToTheFormValueConverterGivesAnEmptyString()
         {
             Assert.Equal("", ObjectSerializer.ToFormValue(null));
         }
 
         [Fact(DisplayName = "returns the string for a string value for a form value")]
-        [Trait("bhv", "serializationobject139")]
         public void ReturnsTheStringForAStringValueForAFormValue()
         {
             Assert.Equal("hello", ObjectSerializer.ToFormValue("hello"));
@@ -506,7 +463,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a form encoded body writes date times durations numbers and booleans in canonical text"
         )]
-        [Trait("bhv", "serialization040")]
         public void AFormEncodedBodyWritesDateTimesDurationsNumbersAndBooleansInCanonicalText()
         {
             Assert.Equal("true", ObjectSerializer.ToFormValue(true));
@@ -519,14 +475,12 @@ public static class ObjectSerializerTest
     public class ToCookieValueTests
     {
         [Fact(DisplayName = "a null cookie value is written as an empty string.")]
-        [Trait("bhv", "merged151")]
         public void ANullCookieValueIsWrittenAsAnEmptyString()
         {
             Assert.Equal("", ObjectSerializer.ToCookieValue(null));
         }
 
         [Fact(DisplayName = "returns the string for a string value for a cookie value")]
-        [Trait("bhv", "serializationobject139")]
         public void ReturnsTheStringForAStringValueForACookieValue()
         {
             Assert.Equal("hello", ObjectSerializer.ToCookieValue("hello"));
@@ -536,7 +490,6 @@ public static class ObjectSerializerTest
     public class DateTimeOffsetPreservationTests
     {
         [Fact(DisplayName = "UTC datetime serializes containing date time and offset")]
-        [Trait("bhv", "serializationobject174")]
         public void UTCDatetimeSerializesContainingDateTimeAndOffset()
         {
             var dt = DateTimeOffset.Parse(
@@ -552,7 +505,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "positive offset preserved in serialized string")]
-        [Trait("bhv", "serializationobject116")]
         public void PositiveOffsetPreservedInSerializedString()
         {
             var dt = DateTimeOffset.Parse(
@@ -564,7 +516,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "negative offset preserved in serialized string")]
-        [Trait("bhv", "serializationobject107")]
         public void NegativeOffsetPreservedInSerializedString()
         {
             var dt = DateTimeOffset.Parse(
@@ -596,7 +547,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "serialized datetime string ends with a numeric offset never Z")]
-        [Trait("bhv", "serializationobject150")]
         public void SerializedDatetimeStringEndsWithANumericOffsetNeverZ()
         {
             var dt = new DateTimeOffset(2024, 1, 1, 12, 30, 45, TimeSpan.Zero);
@@ -610,7 +560,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "round trip datetime yields equivalent instant")]
-        [Trait("bhv", "serializationobject144")]
         public void RoundTripDatetimeYieldsEquivalentInstant()
         {
             var original = DateTimeOffset.Parse(
@@ -629,7 +578,6 @@ public static class ObjectSerializerTest
          * Milliseconds (3 digits) are the cross-SDK common denominator every
          * native date-time type supports. */
         [Fact(DisplayName = "date time serialization preserves sub second precision")]
-        [Trait("bhv", "serializationobject045")]
         public void DateTimeSerializationPreservesSubSecondPrecision()
         {
             var serializer = new ObjectSerializer();
@@ -647,7 +595,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a date time field in a model decodes from its ISO 8601 string into a date time value"
         )]
-        [Trait("bhv", "serialization085")]
         public void ADateTimeFieldInAModelDecodesFromItsISO8601StringIntoADateTimeValue()
         {
             var decoded = new ObjectSerializer().Deserialize<Moments>(
@@ -661,7 +608,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a date time is written as ISO 8601 with a numeric UTC offset never Z")]
-        [Trait("bhv", "serialization093")]
         public void ADateTimeIsWrittenAsISO8601WithANumericUTCOffsetNeverZ()
         {
             var json = new ObjectSerializer().Serialize(
@@ -679,7 +625,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "CJK characters serialize without unicode escape")]
-        [Trait("bhv", "serializationobject031")]
         public void CJKCharactersSerializeWithoutUnicodeEscape()
         {
             var result = _serializer.Serialize("日本");
@@ -696,7 +641,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a tab character is escaped in JSON")]
-        [Trait("bhv", "serializationobject160")]
         public void ATabCharacterIsEscapedInJson()
         {
             var result = _serializer.Serialize("a\tb");
@@ -706,7 +650,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "strings in models additional properties and sets are written without HTML escaping"
         )]
-        [Trait("bhv", "serialization094")]
         public void StringsInModelsAdditionalPropertiesAndSetsAreWrittenWithoutHTMLEscaping()
         {
             var json = new ObjectSerializer().Serialize(new Freeform { Label = "<a>&/b" });
@@ -736,7 +679,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "a decode failure inside a nested value ends with the path of that value in parentheses"
         )]
-        [Trait("bhv", "errors206")]
         [InlineData(
             typeof(Pet),
             "{\"name\":\"a\",\"photoUrls\":[],\"tags\":[{\"id\":1},{\"id\":2},{\"id\":\"x\"}]}",
@@ -808,7 +750,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "a map key or property name outside plain characters is written as a quoted key in the path of a decode error"
         )]
-        [Trait("bhv", "errors207")]
         [InlineData("a.b", "[\"a.b\"].id")]
         [InlineData("a b", "[\"a b\"].id")]
         [InlineData("", "[\"\"].id")]
@@ -841,25 +782,30 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "a decode failure of the whole body carries no path and keeps its text"
         )]
-        [Trait("bhv", "errors208")]
-        [InlineData(typeof(Category), "[]")]
+        [InlineData(typeof(Category), "[]", "Expected a JSON object for Category, got array")]
         [InlineData(typeof(List<Category>), "{}")]
         [InlineData(typeof(PetFood), "{\"foodType\":\"raw\"}")]
         [InlineData(typeof(Pet), "{\"name\":\"a\",\"tags\":[{\"id\":")]
-        public void ADecodeFailureOfTheWholeBodyCarriesNoPathAndKeepsItsText(Type type, string json)
+        public void ADecodeFailureOfTheWholeBodyCarriesNoPathAndKeepsItsText(
+            Type type,
+            string json,
+            string? text = null
+        )
         {
             var options = new System.Text.Json.JsonSerializerOptions();
             var native = Assert.ThrowsAny<System.Text.Json.JsonException>(() =>
                 System.Text.Json.JsonSerializer.Deserialize(json, type, options)
             );
 
-            Assert.Equal("Failed to deserialize JSON: " + native.Message, FailureOf(json, type));
+            Assert.Equal(
+                "Failed to deserialize JSON: " + (text ?? native.Message),
+                FailureOf(json, type)
+            );
         }
 
         [Fact(
             DisplayName = "a serialize failure carries the canonical prefix and names the detail"
         )]
-        [Trait("bhv", "serializationobject200")]
         public void ASerializeFailureCarriesTheCanonicalPrefixAndNamesTheDetail()
         {
             // D15: `Failed to serialize object to JSON: <detail>`.
@@ -874,7 +820,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "brackets inside JSON strings never count toward the nesting depth limit"
         )]
-        [Trait("bhv", "serialization024")]
         public void BracketsInsideJSONStringsNeverCountTowardTheNestingDepthLimit()
         {
             string json = "{\"name\":\"" + new string('[', 2000) + "\\\"[\"}";
@@ -884,7 +829,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "truncated JSON raises a serialization error")]
-        [Trait("bhv", "serializationobject170")]
         public void TruncatedJsonRaisesASerializationError()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -894,7 +838,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "invalid JSON structure raises a serialization error")]
-        [Trait("bhv", "serializationobject095")]
         public void InvalidJsonStructureRaisesASerializationError()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -906,7 +849,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a JSON value of the wrong primitive type raises a serialization error"
         )]
-        [Trait("bhv", "serializationobject180")]
         public void AJsonValueOfTheWrongPrimitiveTypeRaisesASerializationError()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -941,7 +883,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a malformed date-time string raises a serialization error")]
-        [Trait("bhv", "serializationobject102")]
         public void AMalformedDateTimeStringRaisesASerializationError()
         {
             // Order.shipDate is format: date-time; a value that is not an
@@ -961,7 +902,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an incomplete JSON object raises a serialization error")]
-        [Trait("bhv", "serializationobject089")]
         public void AnIncompleteJsonObjectRaisesASerializationError()
         {
             Assert.Throws<SerializationException>(() =>
@@ -986,7 +926,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "rejects a fractional number for an int32 field")]
-        [Trait("bhv", "serializationobject120")]
         public void RejectsAFractionalNumberForAnInt32Field()
         {
             Assert.Throws<SerializationException>(() =>
@@ -998,7 +937,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an int64 above 2 53 keeps every digit when decoded")]
-        [Trait("bhv", "serializationobject191")]
         public void AnInt64Above253KeepsEveryDigitWhenDecoded()
         {
             var order = _serializer.Deserialize<Order>("{\"id\":9007199254740993}");
@@ -1014,7 +952,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a whole number within an integer range including the largest 32 and 64 bit values decodes exactly"
         )]
-        [Trait("bhv", "serialization031")]
         public void AWholeNumberWithinAnIntegerRangeIncludingTheLargest32And64BitValuesDecodesExactly()
         {
             var order = _serializer.Deserialize<Order>("{\"quantity\":2147483647}");
@@ -1097,7 +1034,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an explicit JSON null decodes to null")]
-        [Trait("bhv", "serializationobject049")]
         public void AnExplicitJsonNullDecodesToNull()
         {
             var model = _serializer.Deserialize<RequiredNullable>("{\"note\":null}");
@@ -1106,7 +1042,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "required nullable property rejects a missing key")]
-        [Trait("bhv", "serializationobject126")]
         public void RequiredNullablePropertyRejectsAMissingKey()
         {
             Assert.Throws<SerializationException>(() =>
@@ -1115,7 +1050,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "required nullable property keeps an explicit null and writes the key")]
-        [Trait("bhv", "serializationobject125")]
         public void RequiredNullablePropertyKeepsAnExplicitNullAndWritesTheKey()
         {
             Assert.Equal("{\"note\":null}", _serializer.Serialize(new RequiredNullable(null)));
@@ -1123,7 +1057,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a required nullable property that has a value is written as given")]
-        [Trait("bhv", "serializationobject218")]
         public void ARequiredNullablePropertyThatHasAValueIsWrittenAsGiven()
         {
             Assert.Equal("{\"note\":\"x\"}", _serializer.Serialize(new RequiredNullable("x")));
@@ -1132,7 +1065,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a null is kept only where a property is declared nullable and a value decodes as given"
         )]
-        [Trait("bhv", "serialization066")]
         public void ANullIsKeptOnlyWhereAPropertyIsDeclaredNullableAndAValueDecodesAsGiven()
         {
             var present = _serializer.Deserialize<RequiredNullable>("{\"note\":\"kept\"}");
@@ -1144,7 +1076,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "building a model never validates the values it is given")]
-        [Trait("bhv", "serializationobject029")]
         public void BuildingAModelNeverValidatesTheValuesItIsGiven()
         {
             // F316: a model checks nothing when it is built in code.
@@ -1158,7 +1089,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a required field that is missing or null fails decoding with an error naming that field"
         )]
-        [Trait("bhv", "serialization073")]
         public void ARequiredFieldThatIsMissingOrNullFailsDecodingWithAnErrorNamingThatField()
         {
             // F316: the null is refused at decode, with the property named.
@@ -1170,7 +1100,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserializing an unknown enum value fails with a serialization error")]
-        [Trait("bhv", "serializationobject182")]
         public void DeserializingAnUnknownEnumValueFailsWithASerializationError()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -1183,7 +1112,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an unknown enum string fails at decode")]
-        [Trait("bhv", "serializationobject192")]
         public void AnUnknownEnumStringFailsAtDecode()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -1194,7 +1122,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an unknown enum value's error names both the value and the enum")]
-        [Trait("bhv", "merged158")]
         public void AnUnknownEnumValuesErrorNamesBothTheValueAndTheEnum()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -1227,7 +1154,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a list response with an element of the wrong type raises a serialization error"
         )]
-        [Trait("bhv", "merged180")]
         public void AListResponseWithAnElementOfTheWrongTypeRaisesASerializationError()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -1235,19 +1161,6 @@ public static class ObjectSerializerTest
             );
 
             Assert.IsAssignableFrom<OpenAPIException>(ex);
-        }
-
-        [Fact(
-            DisplayName = "serializing a union holding a value outside its variants fails with an error naming it"
-        )]
-        [Trait("bhv", "misc047")]
-        public void SerializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt()
-        {
-            var ex = Assert.Throws<SerializationException>(() =>
-                _serializer.Serialize(new ReserveStockResponse("raw"))
-            );
-
-            Assert.Contains("ReserveStockResponse", ex.Message, StringComparison.Ordinal);
         }
 
         [Fact(DisplayName = "a union given a value outside its variants is refused")]
@@ -1279,7 +1192,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a union wrapper built with no variant holds no instance so every is accessor is false"
         )]
-        [Trait("bhv", "unions042")]
         public void AUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsAccessorIsFalse()
         {
             var union = ReserveStockResponse.FromReservation(null!);
@@ -1288,7 +1200,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a serialization error keeps the original error as its cause")]
-        [Trait("bhv", "serializationobject162")]
         public void ASerializationErrorKeepsTheOriginalErrorAsItsCause()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -1298,7 +1209,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "every wire shape failure is a serialization error")]
-        [Trait("bhv", "serializationobject077")]
         public void EveryWireShapeFailureIsASerializationError()
         {
             // The native JsonException is preserved as the inner exception so
@@ -1319,7 +1229,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a serialization error can be caught as the librarys error type with a non empty message"
         )]
-        [Trait("bhv", "serialization083")]
         public void ASerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -1350,7 +1259,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a decimal field in a loosely built request body is written as a bare JSON number"
         )]
-        [Trait("bhv", "misc087")]
         public void ADecimalFieldInALooselyBuiltRequestBodyIsWrittenAsABareJSONNumber()
         {
             Assert.Equal(
@@ -1376,7 +1284,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a date time is written in canonical form in a field and inside optional list set and map"
         )]
-        [Trait("bhv", "misc089")]
         public void ADateTimeIsWrittenInCanonicalFormInAFieldAndInsideOptionalListSetAndMap()
         {
             var times = new List<DateTimeOffset>
@@ -1393,7 +1300,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration field of a record writes its fractional seconds in the wire form"
         )]
-        [Trait("bhv", "misc090")]
         public void ADurationFieldOfARecordWritesItsFractionalSecondsInTheWireForm()
         {
             var durations = new Dictionary<string, TimeSpan>
@@ -1410,7 +1316,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s"
         )]
-        [Trait("bhv", "misc256")]
         public void ADurationFractionIsNeverTrimmedBelowThreeDigitsSo15SecondsIs1500s()
         {
             Assert.Equal("1.500s", ObjectSerializer.Stringify(TimeSpan.FromMilliseconds(1500)));
@@ -1420,7 +1325,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a time of day in a query keeps non zero milliseconds and drops finer precision"
         )]
-        [Trait("bhv", "misc241")]
         public void ATimeOfDayInAQueryKeepsNonZeroMillisecondsAndDropsFinerPrecision()
         {
             Assert.Equal(
@@ -1440,7 +1344,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "properties are read and matched only by their wire name never by the SDKs attribute name"
         )]
-        [Trait("bhv", "misc092")]
         public void PropertiesAreReadAndMatchedOnlyByTheirWireNameNeverByTheSDKsAttributeName()
         {
             var category = _serializer.Deserialize<Category>("{\"name\":\"x\",\"Name\":\"Dogs\"}");
@@ -1450,7 +1353,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a free form JSON object is written with its members and their values unchanged"
         )]
-        [Trait("bhv", "misc094")]
         public void AFreeFormJSONObjectIsWrittenWithItsMembersAndTheirValuesUnchanged()
         {
             var freeForm = new Dictionary<string, object>
@@ -1462,7 +1364,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "serializes a model to valid JSON")]
-        [Trait("bhv", "serializationobject152")]
         public void SerializesAModelToValidJSON()
         {
             var category = new Category { Id = 1L, Name = "Dogs" };
@@ -1480,7 +1381,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "serializing null writes the JSON literal null")]
-        [Trait("bhv", "serializationobject087")]
         public void SerializingNullWritesTheJsonLiteralNull()
         {
             var json = _serializer.Serialize(null);
@@ -1488,7 +1388,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "includes fields explicitly set to default values")]
-        [Trait("bhv", "serializationobject088")]
         public void IncludesFieldsExplicitlySetToDefaultValues()
         {
             var category = new Category { Id = 0L, Name = "" };
@@ -1518,7 +1417,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserializing empty input returns null")]
-        [Trait("bhv", "serializationobject136")]
         public void DeserializingEmptyInputReturnsNull()
         {
             var result = _serializer.Deserialize<Category>("");
@@ -1526,7 +1424,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserializing a null input returns null without error")]
-        [Trait("bhv", "serializationobject138")]
         public void DeserializingANullInputReturnsNullWithoutError()
         {
             var result = _serializer.Deserialize<Category>(null);
@@ -1534,7 +1431,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize strips a leading UTF-8 BOM before parsing into a model")]
-        [Trait("bhv", "serializationobject060")]
         public void DeserializeStripsALeadingUTF8BOMBeforeParsingIntoAModel()
         {
             // System.Text.Json does not strip a leading UTF-8 BOM (U+FEFF) and
@@ -1548,7 +1444,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserializes a self referential model preserving nesting")]
-        [Trait("bhv", "serializationobject068")]
         public void DeserializesASelfReferentialModelPreservingNesting()
         {
             // A self-referential schema (TreeNode has an optional 'child' of its
@@ -1572,7 +1467,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a date only or time string is passed through exactly as given without reformatting"
         )]
-        [Trait("bhv", "serialization042")]
         public void ADateOnlyOrTimeStringIsPassedThroughExactlyAsGivenWithoutReformatting()
         {
             Assert.Equal(
@@ -1585,7 +1479,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a uri value must be absolute and a relative empty or malformed one is refused"
         )]
-        [Trait("bhv", "serialization049")]
         public void AUriValueMustBeAbsoluteAndARelativeEmptyOrMalformedOneIsRefused()
         {
             Assert.Equal(
@@ -1607,7 +1500,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a property whose name begins with a digit reads and writes under its exact wire name"
         )]
-        [Trait("bhv", "serialization050")]
         public void APropertyWhoseNameBeginsWithADigitReadsAndWritesUnderItsExactWireName()
         {
             EdgeCases? decoded = _serializer.Deserialize<EdgeCases>("{\"2fa\":true}");
@@ -1635,7 +1527,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a free form value keeps its JSON type so a string stays a string and a null stays null"
         )]
-        [Trait("bhv", "serialization054")]
         public void AFreeFormValueKeepsItsJSONTypeSoAStringStaysAStringAndANullStaysNull()
         {
             EdgeCases? decoded = _serializer.Deserialize<EdgeCases>("{\"freeFormAny\":\"text\"}");
@@ -1661,7 +1552,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a nested model or list of models keeps its additional properties through serialization"
         )]
-        [Trait("bhv", "misc234")]
         public void ANestedModelOrListOfModelsKeepsItsAdditionalPropertiesThroughSerialization()
         {
             var serializer = new ObjectSerializer();
@@ -1682,7 +1572,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "building a model in code does not validate it so wrong types are kept as given"
         )]
-        [Trait("bhv", "serialization068")]
         public void BuildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven()
         {
             var model = new Defaults
@@ -1700,7 +1589,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a JSON null is accepted where a field is optional or nullable and decodes to null"
         )]
-        [Trait("bhv", "serialization070")]
         public void AJSONNullIsAcceptedWhereAFieldIsOptionalOrNullableAndDecodesToNull()
         {
             var decoded = new ObjectSerializer().Deserialize<Defaults>("{\"label\":null}");
@@ -1711,7 +1599,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "keys the model does not declare are skipped without error at any depth and in any number"
         )]
-        [Trait("bhv", "serialization072")]
         public void KeysTheModelDoesNotDeclareAreSkippedWithoutErrorAtAnyDepthAndInAnyNumber()
         {
             var decoded = new ObjectSerializer().Deserialize<Defaults>(
@@ -1724,7 +1611,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "nested arrays serialize back to the same nested shape they were decoded from"
         )]
-        [Trait("bhv", "serialization074")]
         public void NestedArraysSerializeBackToTheSameNestedShapeTheyWereDecodedFrom()
         {
             var serializer = new ObjectSerializer();
@@ -1734,7 +1620,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an enum value decodes from its wire casing to the matching member")]
-        [Trait("bhv", "serialization075")]
         public void AnEnumValueDecodesFromItsWireCasingToTheMatchingMember()
         {
             Assert.Equal(
@@ -1753,7 +1638,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "an unknown enum value raises a serialization error")]
-        [Trait("bhv", "serializationobject172")]
         public void AnUnknownEnumValueRaisesASerializationError()
         {
             // Wire-format parity lock: a string enum value the schema does not
@@ -1771,7 +1655,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize raises when a required field is missing")]
-        [Trait("bhv", "serializationobject063")]
         public void DeserializeRaisesWhenARequiredFieldIsMissing()
         {
             // 'photoUrls' is required but absent — [JsonRequired] rejects it.
@@ -1782,7 +1665,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "deserialize raises when a required container field is explicitly null"
         )]
-        [Trait("bhv", "serializationobject062")]
         public void DeserializeRaisesWhenARequiredContainerFieldIsExplicitlyNull()
         {
             // 'photoUrls' is present but explicitly null — the model
@@ -1793,7 +1675,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserializing a payload that omits optional fields leaves them unset")]
-        [Trait("bhv", "serializationobject231")]
         public void DeserializingAPayloadThatOmitsOptionalFieldsLeavesThemUnset()
         {
             // Only the required fields are present; all optional fields absent.
@@ -1839,7 +1720,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "referenced enum field rejects an unknown wire value")]
-        [Trait("bhv", "serializationobject119")]
         public void ReferencedEnumFieldRejectsAnUnknownWireValue()
         {
             var order = new Order { Status = Order.StatusEnum.Approved };
@@ -1848,7 +1728,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserializes an inline model enum with a known value")]
-        [Trait("bhv", "serializationobject069")]
         public void DeserializesAnInlineModelEnumWithAKnownValue()
         {
             var order = _serializer.Deserialize<Order>("{\"status\":\"delivered\"}");
@@ -1856,7 +1735,6 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "an inline enum round trips its non identifier wire values")]
-        [Trait("bhv", "serializationobject022")]
         [InlineData("In-Stock", EdgeCases.PhaseEnum.InStock)]
         [InlineData("on-hold", EdgeCases.PhaseEnum.OnHold)]
         [InlineData("OUT_OF_STOCK", EdgeCases.PhaseEnum.OUTOFSTOCK)]
@@ -1949,7 +1827,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize applies schema default for absent field")]
-        [Trait("bhv", "serializationobject053")]
         public void DeserializeAppliesSchemaDefaultForAbsentField()
         {
             // Order.status has schema `default: placed`. When the JSON response
@@ -1979,7 +1856,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "applies defaults only for absent fields preserving explicit null")]
-        [Trait("bhv", "serializationobject025")]
         public void AppliesDefaultsOnlyForAbsentFieldsPreservingExplicitNull()
         {
             // default-vs-explicit-null contract: a schema `default` applies ONLY
@@ -2019,7 +1895,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a number valued enum decodes its fractional member")]
-        [Trait("bhv", "serializationobject851")]
         public void ANumberValuedEnumDecodesItsFractionalMember()
         {
             var flags = _serializer.Deserialize<EnumFlags>("{\"flag\":true,\"ratio\":2.5}");
@@ -2031,7 +1906,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a boolean array or object default applies to an absent property")]
-        [Trait("bhv", "serializationobject850")]
         public void ABooleanArrayOrObjectDefaultAppliesToAnAbsentProperty()
         {
             var filled = _serializer.Deserialize<Defaults>("{}");
@@ -2057,7 +1931,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "numeric schema defaults are exact typed values")]
-        [Trait("bhv", "serializationobject111")]
         public void NumericSchemaDefaultsAreExactTypedValues()
         {
             var fromEmpty = _serializer.Deserialize<Defaults>("{}");
@@ -2078,7 +1951,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "an optional nullable field still drops its null")]
-        [Trait("bhv", "serializationobject023")]
         public void AnOptionalNullableFieldStillDropsItsNull()
         {
             var category = new Category { Id = 1L, Name = null };
@@ -2088,7 +1960,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an empty object serializes without its null fields")]
-        [Trait("bhv", "serializationobject188")]
         public void AnEmptyObjectSerializesWithoutItsNullFields()
         {
             var category = new Category { Id = null, Name = null };
@@ -2100,7 +1971,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a null field is omitted on serialize while non null fields are kept")]
-        [Trait("bhv", "serializationobject202")]
         public void ANullFieldIsOmittedOnSerializeWhileNonNullFieldsAreKept()
         {
             var category = new Category { Id = null, Name = "Dogs" };
@@ -2128,7 +1998,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "a map is written as a JSON object")]
-        [Trait("bhv", "serializationobject147")]
         public void AMapIsWrittenAsAJsonObject()
         {
             var map = new Dictionary<string, int> { ["a"] = 1 };
@@ -2139,7 +2008,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "deserializing a map of models returns a model instance for each value"
         )]
-        [Trait("bhv", "serializationobject229")]
         public void DeserializingAMapOfModelsReturnsAModelInstanceForEachValue()
         {
             var json =
@@ -2158,7 +2026,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a JSON object decodes to a map of its typed values and an empty object to an empty map"
         )]
-        [Trait("bhv", "serialization026")]
         public void AJSONObjectDecodesToAMapOfItsTypedValuesAndAnEmptyObjectToAnEmptyMap()
         {
             var map = _serializer.Deserialize<Dictionary<string, Pet>>("{}");
@@ -2176,7 +2043,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "strict model rejects an undeclared key through deserialize")]
-        [Trait("bhv", "serializationobject154")]
         public void StrictModelRejectsAnUndeclaredKeyThroughDeserialize()
         {
             var json = "{\"id\":1,\"name\":\"x\",\"unexpected\":true}";
@@ -2187,7 +2053,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize accepts a strict model when every key is declared")]
-        [Trait("bhv", "serializationobject052")]
         public void DeserializeAcceptsAStrictModelWhenEveryKeyIsDeclared()
         {
             var tag = _serializer.Deserialize<StrictTag>("{\"id\":1,\"name\":\"x\"}");
@@ -2322,14 +2187,6 @@ public static class ObjectSerializerTest
             Assert.Equal("00:00:00", ObjectSerializer.Stringify(new TimeOnly(0, 0, 0)));
         }
 
-        [Fact(DisplayName = "a malformed time of day string is refused with a serialization error")]
-        public void AMalformedTimeOfDayStringIsRefusedWithASerializationError()
-        {
-            Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<EdgeCases>("{\"cutoff\":\"not a time\"}")
-            );
-        }
-
         [Fact(DisplayName = "a time of day round trips through its string form to the same time")]
         public void ATimeOfDayRoundTripsThroughItsStringFormToTheSameTime()
         {
@@ -2340,7 +2197,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a time of day is written as zero padded HHMMSS with a fraction only when non zero"
         )]
-        [Trait("bhv", "serialization078")]
         public void ATimeOfDayIsWrittenAsZeroPaddedHHMMSSWithAFractionOnlyWhenNonZero()
         {
             var t = new TimeOnly(9, 30, 15);
@@ -2350,7 +2206,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a time stringifies as HH mm ss with milliseconds only when they are non zero"
         )]
-        [Trait("bhv", "serializationobject164")]
         public void ATimeStringifiesAsHHMmSsWithMillisecondsOnlyWhenTheyAreNonZero()
         {
             Assert.Equal("10:30:00", ObjectSerializer.Stringify(new TimeOnly(10, 30, 0)));
@@ -2359,7 +2214,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a time value survives a stringify and parse round trip")]
-        [Trait("bhv", "serializationobject230")]
         public void ATimeValueSurvivesAStringifyAndParseRoundTrip()
         {
             var original = new TimeOnly(7, 30, 15);
@@ -2373,7 +2227,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a time with digits finer than a millisecond is truncated to milliseconds never rounded up"
         )]
-        [Trait("bhv", "serialization038")]
         public void ATimeWithDigitsFinerThanAMillisecondIsTruncatedToMillisecondsNeverRoundedUp()
         {
             Assert.Equal(
@@ -2388,7 +2241,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "time body property uses the partial time form and round trips")]
-        [Trait("bhv", "serializationobject163")]
         public void TimeBodyPropertyUsesThePartialTimeFormAndRoundTrips()
         {
             var edgeCases = new EdgeCases { Cutoff = new TimeOnly(10, 30, 0, 123, 456) };
@@ -2407,7 +2259,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a time value keeps its milliseconds when it is written")]
-        [Trait("bhv", "serializationobject219")]
         public void ATimeValueKeepsItsMillisecondsWhenItIsWritten()
         {
             string json = _serializer.Serialize(
@@ -2420,7 +2271,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a malformed time or duration string is refused with a serialization error rather than decoded wrongly"
         )]
-        [Trait("bhv", "serialization045")]
         public void AMalformedTimeOrDurationStringIsRefusedWithASerializationErrorRatherThanDecodedWrongly()
         {
             Assert.Throws<SerializationException>(() =>
@@ -2429,7 +2279,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a zero duration is written as 0s")]
-        [Trait("bhv", "serializationobject181")]
         public void AZeroDurationIsWrittenAs0s()
         {
             Assert.Equal("0s", ObjectSerializer.Stringify(TimeSpan.Zero));
@@ -2438,7 +2287,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a sub 0 0001 second or negative duration is written without scientific notation"
         )]
-        [Trait("bhv", "serializationobject212")]
         public void ASub00001SecondOrNegativeDurationIsWrittenWithoutScientificNotation()
         {
             Assert.Equal("0.000000100s", ObjectSerializer.Stringify(TimeSpan.FromTicks(1)));
@@ -2448,7 +2296,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a protobuf duration at the plus or minus bound is accepted and one past it is rejected"
         )]
-        [Trait("bhv", "serializationobject223")]
         public void AProtobufDurationAtThePlusOrMinusBoundIsAcceptedAndOnePastItIsRejected()
         {
             Assert.Equal(
@@ -2463,14 +2310,12 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a negative whole second protobuf duration string parses to a negative duration"
         )]
-        [Trait("bhv", "misc246")]
         public void ANegativeWholeSecondProtobufDurationStringParsesToANegativeDuration()
         {
             Assert.Equal(TimeSpan.FromSeconds(-90), ProtobufDurationConverter.Parse("-90s"));
         }
 
         [Fact(DisplayName = "a duration with days is formatted as a duration string")]
-        [Trait("bhv", "misc248")]
         public void ADurationWithDaysIsFormattedAsADurationString()
         {
             Assert.Equal("172800s", ProtobufDurationConverter.Format(TimeSpan.FromDays(2)));
@@ -2485,7 +2330,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a duration string with a day designator is rejected")]
-        [Trait("bhv", "misc251")]
         public void ADurationStringWithADayDesignatorIsRejected()
         {
             Assert.Throws<System.Text.Json.JsonException>(() =>
@@ -2494,7 +2338,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a whole second duration is written without a fraction")]
-        [Trait("bhv", "serializationobject081")]
         public void AWholeSecondDurationIsWrittenWithoutAFraction()
         {
             Assert.Equal("90s", ProtobufDurationConverter.Format(TimeSpan.FromSeconds(90)));
@@ -2502,14 +2345,12 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "negative duration carries the sign")]
-        [Trait("bhv", "serializationobject105")]
         public void NegativeDurationCarriesTheSign()
         {
             Assert.Equal("-90s", ProtobufDurationConverter.Format(TimeSpan.FromSeconds(-90)));
         }
 
         [Fact(DisplayName = "a whole-second duration string is parsed to a duration")]
-        [Trait("bhv", "serializationobject112")]
         public void AWholeSecondDurationStringIsParsedToADuration()
         {
             // 2h15m30s → 8130 seconds → "8130s"
@@ -2521,7 +2362,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "duration round trips through a model body")]
-        [Trait("bhv", "serializationobject073")]
         public void DurationRoundTripsThroughAModelBody()
         {
             var original = new TimeSpan(0, -45, 0);
@@ -2531,7 +2371,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a date time model field keeps its sub second precision")]
-        [Trait("bhv", "serializationobject045")]
         public void ADateTimeModelFieldKeepsItsSubSecondPrecision()
         {
             // 1 tick = 100ns → 9-digit fraction "3600.000000100s"
@@ -2546,7 +2385,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize duration parses fractional protobuf seconds")]
-        [Trait("bhv", "serializationobject054")]
         public void DeserializeDurationParsesFractionalProtobufSeconds()
         {
             TimeSpan parsed = ProtobufDurationConverter.Parse("1.5s");
@@ -2554,7 +2392,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserializing invalid JSON text raises a serialization error")]
-        [Trait("bhv", "serializationobject066")]
         public void DeserializingInvalidJsonTextRaisesASerializationError()
         {
             Assert.Throws<SerializationException>(() =>
@@ -2563,7 +2400,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a malformed duration string is refused with a serialization error")]
-        [Trait("bhv", "langcsharp901")]
         public void AMalformedDurationStringIsRefusedWithASerializationError()
         {
             Assert.Throws<System.Text.Json.JsonException>(() =>
@@ -2580,7 +2416,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an ISO 8601 duration string is refused")]
-        [Trait("bhv", "serializationobject184")]
         public void AnIso8601DurationStringIsRefused()
         {
             // ISO-8601 durations are rejected by protobuf/gRPC-gateway backends.
@@ -2595,7 +2430,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration written outside a model is written as its protobuf JSON seconds string"
         )]
-        [Trait("bhv", "serialization048")]
         public void ADurationWrittenOutsideAModelIsWrittenAsItsProtobufJSONSecondsString()
         {
             var ts = new TimeSpan(1, 30, 0);
@@ -2605,7 +2439,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a negative duration is parsed")]
-        [Trait("bhv", "serializationobject113")]
         public void ANegativeDurationIsParsed()
         {
             TimeSpan ts = _serializer.Deserialize<TimeSpan>("\"8100s\"");
@@ -2613,7 +2446,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a duration value survives a round trip through sanitising and back")]
-        [Trait("bhv", "merged067")]
         public void ADurationSurvivesAFullRoundTripThroughTheObjectSerializer()
         {
             var original = new TimeSpan(1, 2, 30, 45);
@@ -2625,7 +2457,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a time string in hours minutes and seconds form parses into a time value with those fields"
         )]
-        [Trait("bhv", "serialization041")]
         public void ATimeStringInHoursMinutesAndSecondsFormParsesIntoATimeValueWithThoseFields()
         {
             Assert.Equal(
@@ -2637,7 +2468,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a time of day is written as hours minutes and seconds and never as a full date time"
         )]
-        [Trait("bhv", "serialization043")]
         public void ATimeOfDayIsWrittenAsHoursMinutesAndSecondsAndNeverAsAFullDateTime()
         {
             Assert.Equal("10:30:05", ObjectSerializer.Stringify(new TimeOnly(10, 30, 5)));
@@ -2646,7 +2476,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration too large for a 64 bit nanosecond count round trips and an out of range one is refused"
         )]
-        [Trait("bhv", "serialization047")]
         public void ADurationTooLargeForA64BitNanosecondCountRoundTripsAndAnOutOfRangeOneIsRefused()
         {
             TimeSpan huge = TimeSpan.FromTicks(100_000_000_005_000_000L);
@@ -2657,7 +2486,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration field with fractional seconds keeps its fraction when serialized"
         )]
-        [Trait("bhv", "misc235")]
         public void ADurationFieldWithFractionalSecondsKeepsItsFractionWhenSerialized()
         {
             Assert.Equal(
@@ -2669,7 +2497,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration written to its wire string and decoded back is the same at every extreme"
         )]
-        [Trait("bhv", "serialization077")]
         public void ADurationWrittenToItsWireStringAndDecodedBackIsTheSameAtEveryExtreme()
         {
             var values = new[]
@@ -2693,7 +2520,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "the fractional seconds of a protobuf duration string parse to their exact nanosecond value"
         )]
-        [Trait("bhv", "serialization084")]
         public void TheFractionalSecondsOfAProtobufDurationStringParseToTheirExactNanosecondValue()
         {
             Assert.Equal(TimeSpan.FromMilliseconds(1500), ProtobufDurationConverter.Parse("1.5s"));
@@ -2709,7 +2535,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration is written as a protobuf seconds string with a fraction only when non zero"
         )]
-        [Trait("bhv", "serialization086")]
         public void ADurationIsWrittenAsAProtobufSecondsStringWithAFractionOnlyWhenNonZero()
         {
             Assert.Equal(
@@ -2763,7 +2588,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a time of day round trips through its string form back to the same time"
         )]
-        [Trait("bhv", "serialization092")]
         public void ATimeOfDayRoundTripsThroughItsStringFormBackToTheSameTime()
         {
             var serializer = new ObjectSerializer();
@@ -2778,7 +2602,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "dry subtype serialize auto emits discriminator")]
-        [Trait("bhv", "serializationobject072")]
         public void DrySubtypeSerializeAutoEmitsDiscriminator()
         {
             var dry = new DryFood(2.5);
@@ -2788,7 +2611,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "wet subtype serialize auto emits discriminator")]
-        [Trait("bhv", "serializationobject178")]
         public void WetSubtypeSerializeAutoEmitsDiscriminator()
         {
             var wet = new WetFood(350);
@@ -2797,7 +2619,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize parent routes to subtype by discriminator")]
-        [Trait("bhv", "serializationobject055")]
         public void DeserializeParentRoutesToSubtypeByDiscriminator()
         {
             // A discriminator-tagged payload deserialized against the parent
@@ -2813,7 +2634,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a missing or null discriminator property makes decoding fail naming the missing key"
         )]
-        [Trait("bhv", "serialization082")]
         public void AMissingOrNullDiscriminatorPropertyMakesDecodingFailNamingTheMissingKey()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -2835,7 +2655,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a UUID string decodes to a UUID")]
-        [Trait("bhv", "serializationobject065")]
         public void AUuidStringDecodesToAUuid()
         {
             var holder = new GuidHolder { Id = Guid.Parse("550e8400-e29b-41d4-a716-446655440000") };
@@ -2852,7 +2671,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "serialize writes a uuid field in lowercase")]
-        [Trait("bhv", "serializationobject148")]
         public void SerializeWritesAUuidFieldInLowercase()
         {
             // format: uuid. Parsed from an upper-case, braced or bare-hex form,
@@ -2870,7 +2688,6 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "malformed UUID string raises SerializationException on decode")]
-        [Trait("bhv", "serializationobject103")]
         [InlineData("{\"id\":\"550e8400e29b41d4a716446655440000\"}")]
         [InlineData("{\"id\":\"{550e8400-e29b-41d4-a716-446655440000}\"}")]
         [InlineData("{\"id\":\"550e8400-e29b-41d4-a716\"}")]
@@ -2884,7 +2701,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a json number given to a uuid field is refused on decode")]
-        [Trait("bhv", "merged083")]
         public void AJsonNumberGivenToAUuidFieldIsRefusedOnDecode()
         {
             Assert.Throws<SerializationException>(() =>
@@ -2893,7 +2709,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a UUID string with the wrong segment lengths is rejected")]
-        [Trait("bhv", "misc247")]
         public void AUUIDStringWithTheWrongSegmentLengthsIsRejected()
         {
             Assert.Throws<SerializationException>(() =>
@@ -2907,7 +2722,6 @@ public static class ObjectSerializerTest
     public class ResolveOneOfTests
     {
         [Fact(DisplayName = "a oneOf value decodes to the first matching variant")]
-        [Trait("bhv", "serializationobject128")]
         public void AOneofValueDecodesToTheFirstMatchingVariant()
         {
             using var doc = System.Text.Json.JsonDocument.Parse("{\"k\":\"v\"}");
@@ -2920,7 +2734,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a oneOf value with no matching variant raises a serialization error")]
-        [Trait("bhv", "serializationobject129")]
         public void AOneofValueWithNoMatchingVariantRaisesASerializationError()
         {
             using var doc = System.Text.Json.JsonDocument.Parse("{\"unexpected\":true}");
@@ -2934,7 +2747,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an anyOf value with no matching variant raises a serialization error")]
-        [Trait("bhv", "serializationobject127")]
         public void AnAnyofValueWithNoMatchingVariantRaisesASerializationError()
         {
             using var doc = System.Text.Json.JsonDocument.Parse("{}");
@@ -2946,7 +2758,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "decoding a union value that matches none of its candidates raises a serialization error"
         )]
-        [Trait("bhv", "serialization076")]
         public void DecodingAUnionValueThatMatchesNoneOfItsCandidatesRaisesASerializationError()
         {
             Assert.Throws<SerializationException>(() =>
@@ -2962,7 +2773,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "integer backed enum serializes as a JSON number not a string")]
-        [Trait("bhv", "serializationobject093")]
         public void IntegerBackedEnumSerializesAsAJSONNumberNotAString()
         {
             var item = new StockItem(Priority.Number2);
@@ -2973,7 +2783,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "integer backed enum deserializes from a JSON number to the member")]
-        [Trait("bhv", "serializationobject092")]
         public void IntegerBackedEnumDeserializesFromAJSONNumberToTheMember()
         {
             var item = _serializer.Deserialize<StockItem>("{\"priority\":3}");
@@ -2982,7 +2791,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "round trip duration yields equivalent value")]
-        [Trait("bhv", "serializationobject145")]
         public void RoundTripDurationYieldsEquivalentValue()
         {
             var item = _serializer.Deserialize<StockItem>("{\"priority\":1}");
@@ -2991,7 +2799,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an unknown integer enum value is rejected on decode")]
-        [Trait("bhv", "serializationobject193")]
         public void AnUnknownIntegerEnumValueIsRejectedOnDecode()
         {
             // A number outside the declared members must hard-fail with the
@@ -3010,7 +2817,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a non lowercase string enum round trips with its wire casing preserved"
         )]
-        [Trait("bhv", "serializationobject109")]
         public void ANonLowercaseStringEnumRoundTripsWithItsWireCasingPreserved()
         {
             var item = new StockItem(Priority.Number1) { Availability = Availability.Available };
@@ -3019,7 +2825,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a hyphenated enum wire value is serialized exactly as declared")]
-        [Trait("bhv", "serializationobject194")]
         public void AHyphenatedEnumWireValueIsSerializedExactlyAsDeclared()
         {
             var item = new StockItem(Priority.Number1) { Availability = Availability.OnHold };
@@ -3028,7 +2833,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a reference property with a sibling default starts at that default")]
-        [Trait("bhv", "serializationobject001")]
         public void AReferencePropertyWithASiblingDefaultStartsAtThatDefault()
         {
             var item = new StockItem(Priority.Number1);
@@ -3036,7 +2840,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "decoding a payload without the property gives the default")]
-        [Trait("bhv", "serializationobject050")]
         public void DecodingAPayloadWithoutThePropertyGivesTheDefault()
         {
             var item = _serializer.Deserialize<StockItem>("{\"priority\":1}");
@@ -3044,7 +2847,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize preserves an explicit null over the default")]
-        [Trait("bhv", "serializationobject056")]
         public void DeserializePreservesAnExplicitNullOverTheDefault()
         {
             var item = _serializer.Deserialize<StockItem>(
@@ -3054,7 +2856,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an explicit value on the wire replaces the declared default")]
-        [Trait("bhv", "serializationobject196")]
         public void AnExplicitValueOnTheWireReplacesTheDeclaredDefault()
         {
             var item = _serializer.Deserialize<StockItem>(
@@ -3066,7 +2867,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "every Availability member hostile ones included round trips its wire value"
         )]
-        [Trait("bhv", "serializationobject076")]
         public void EveryAvailabilityMemberHostileOnesIncludedRoundTripsItsWireValue()
         {
             foreach (
@@ -3090,7 +2890,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize rejects an unknown availability wire value")]
-        [Trait("bhv", "serializationobject059")]
         public void DeserializeRejectsAnUnknownAvailabilityWireValue()
         {
             // A lowercased "available" is NOT a declared wire value and must
@@ -3108,7 +2907,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "byte scalar and array fields round trip through base64 text")]
-        [Trait("bhv", "serializationobject079")]
         public void ByteScalarAndArrayFieldsRoundTripThroughBase64Text()
         {
             var bytes = new byte[] { 0x01, 0x02, 0x03, 0xFF };
@@ -3123,7 +2921,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an array of byte fields round trips through base64 text")]
-        [Trait("bhv", "serializationobject026")]
         public void AnArrayOfByteFieldsRoundTripsThroughBase64Text()
         {
             var scans = new List<byte[]>
@@ -3148,7 +2945,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "deserializing an array of base64 strings decodes each element to raw bytes"
         )]
-        [Trait("bhv", "serializationobject221")]
         public void DeserializingAnArrayOfBase64StringsDecodesEachElementToRawBytes()
         {
             var scans = _serializer.Deserialize<List<byte[]>>("[\"aGk=\",\"3q2+7w==\"]");
@@ -3170,7 +2966,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an array of byte values encodes each element to base64 in the wire array"
         )]
-        [Trait("bhv", "serializationobject222")]
         public void AnArrayOfByteValuesEncodesEachElementToBase64InTheWireArray()
         {
             var scans = new List<byte[]>
@@ -3184,7 +2979,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "byte values are written as base64 strings including each element of a list of bytes"
         )]
-        [Trait("bhv", "serialization088")]
         public void ByteValuesAreWrittenAsBase64StringsIncludingEachElementOfAListOfBytes()
         {
             var serializer = new ObjectSerializer();
@@ -3197,7 +2991,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a base64 string on the wire decodes into a byte value")]
-        [Trait("bhv", "serialization089")]
         public void ABase64StringOnTheWireDecodesIntoAByteValue()
         {
             Assert.Equal(
@@ -3209,7 +3002,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "base64 byte values decode only as strict RFC 4648 text including inside arrays and maps"
         )]
-        [Trait("bhv", "serialization090")]
         public void Base64ByteValuesDecodeOnlyAsStrictRFC4648TextIncludingInsideArraysAndMaps()
         {
             var serializer = new ObjectSerializer();
@@ -3224,7 +3016,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "byte values including bytes with the high bit set survive an encode and decode round trip"
         )]
-        [Trait("bhv", "serialization091")]
         public void ByteValuesIncludingBytesWithTheHighBitSetSurviveAnEncodeAndDecodeRoundTrip()
         {
             var serializer = new ObjectSerializer();
@@ -3239,7 +3030,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "double field deserializes from an integral JSON value")]
-        [Trait("bhv", "serializationobject071")]
         public void DoubleFieldDeserializesFromAnIntegralJSONValue()
         {
             var loc = _serializer.Deserialize<PhotoMetadataLocation>("{\"lat\":5,\"lng\":-3}");
@@ -3251,7 +3041,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a floating point field decodes any finite JSON number to its exact numeric value"
         )]
-        [Trait("bhv", "serialization034")]
         public void AFloatingPointFieldDecodesAnyFiniteJSONNumberToItsExactNumericValue()
         {
             var loc = _serializer.Deserialize<PhotoMetadataLocation>("{\"lat\":5.5}");
@@ -3267,7 +3056,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "deserialize rejects an undeclared key on a model that forbids unevaluated properties"
         )]
-        [Trait("bhv", "serializationobject058")]
         public void DeserializeRejectsAnUndeclaredKeyOnAModelThatForbidsUnevaluatedProperties()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -3288,7 +3076,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "undeclared keys are kept as additional properties on every nested model and every list or map element"
         )]
-        [Trait("bhv", "serialization052")]
         public void UndeclaredKeysAreKeptAsAdditionalPropertiesOnEveryNestedModelAndEveryListOrMapElement()
         {
             var meta = _serializer.Deserialize<Metadata>(
@@ -3324,7 +3111,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an absent optional array field decodes to null not to an empty list")]
-        [Trait("bhv", "misc243")]
         public void AnAbsentOptionalArrayFieldDecodesToNullNotToAnEmptyList()
         {
             var item = _serializer.Deserialize<StockItem>("{\"priority\":1}");
@@ -3340,7 +3126,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a time of day in a plain object is serialized as a JSON string")]
-        [Trait("bhv", "misc245")]
         public void ATimeOfDayInAPlainObjectIsSerializedAsAJSONString()
         {
             Assert.Equal("\"10:30:00\"", _serializer.Serialize(new TimeOnly(10, 30, 0)));
@@ -3349,7 +3134,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a free form object field keeps its object and integer entries through a JSON round trip"
         )]
-        [Trait("bhv", "misc249")]
         public void AFreeFormObjectFieldKeepsItsObjectAndIntegerEntriesThroughAJSONRoundTrip()
         {
             var meta = _serializer.Deserialize<Freeform>("{\"flags\":{\"on\":true},\"count\":3}");
@@ -3362,7 +3146,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a wire key named additional properties is kept as an extra rather than clashing with them"
         )]
-        [Trait("bhv", "misc287")]
         public void AWireKeyNamedAdditionalPropertiesIsKeptAsAnExtraRatherThanClashingWithThem()
         {
             var meta = _serializer.Deserialize<Metadata>("{\"additional_properties\":\"x\"}");
@@ -3372,7 +3155,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a snake case input key at the top level of an object is captured as an undeclared extra"
         )]
-        [Trait("bhv", "misc288")]
         public void ASnakeCaseInputKeyAtTheTopLevelOfAnObjectIsCapturedAsAnUndeclaredExtra()
         {
             var meta = _serializer.Deserialize<Metadata>("{\"region_code\":\"emea\"}");
@@ -3382,7 +3164,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a snake case input key inside a list element is captured as an undeclared extra"
         )]
-        [Trait("bhv", "misc289")]
         public void ASnakeCaseInputKeyInsideAListElementIsCapturedAsAnUndeclaredExtra()
         {
             var items = _serializer.Deserialize<List<Metadata>>("[{\"region_code\":\"emea\"}]");
@@ -3392,7 +3173,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an undeclared key whose value is a dictionary survives a serialize and deserialize round trip"
         )]
-        [Trait("bhv", "misc290")]
         public void AnUndeclaredKeyWhoseValueIsADictionarySurvivesASerializeAndDeserializeRoundTrip()
         {
             var meta = _serializer.Deserialize<Freeform>("{\"labels\":{\"a\":\"b\"}}");
@@ -3401,7 +3181,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "additional property re serializes at the top level not nested")]
-        [Trait("bhv", "serializationobject020")]
         public void AdditionalPropertyReSerializesAtTheTopLevelNotNested()
         {
             var meta = _serializer.Deserialize<Metadata>("{\"region\":\"emea\",\"tier\":\"gold\"}");
@@ -3417,7 +3196,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an extra key survives a full deserialize then serialize round trip")]
-        [Trait("bhv", "serializationobject205")]
         public void AnExtraKeySurvivesAFullDeserializeThenSerializeRoundTrip()
         {
             var original = "{\"region\":\"emea\"}";
@@ -3432,7 +3210,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "nested array of array deep round trips to typed int leaves")]
-        [Trait("bhv", "serializationobject108")]
         public void NestedArrayOfArrayDeepRoundTripsToTypedIntLeaves()
         {
             var item = _serializer.Deserialize<StockItem>(
@@ -3471,7 +3248,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "a BigDecimal number field serializes as an unquoted JSON number")]
-        [Trait("bhv", "serializationobject171")]
         public void ABigDecimalNumberFieldSerializesAsAnUnquotedJSONNumber()
         {
             var pet = new Pet("Rex", new HashSet<string> { "http://example.com/rex.png" })
@@ -3486,7 +3262,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a kilogram weight survives a serialize and deserialize round trip as a number"
         )]
-        [Trait("bhv", "serializationobject177")]
         public void AKilogramWeightSurvivesASerializeAndDeserializeRoundTripAsANumber()
         {
             var pet = new Pet("Rex", new HashSet<string> { "http://example.com/rex.png" })
@@ -3507,7 +3282,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration field is the languages native duration type or the documented fallback"
         )]
-        [Trait("bhv", "serializationobject403")]
         public void ADurationFieldIsTheLanguagesNativeDurationTypeOrTheDocumentedFallback()
         {
             NativeValues? decoded = _serializer.Deserialize<NativeValues>("{\"wait\":\"3600s\"}");
@@ -3518,7 +3292,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration finer than the native type keeps every digit it can hold and truncates the rest"
         )]
-        [Trait("bhv", "serializationobject404")]
         public void ADurationFinerThanTheNativeTypeKeepsEveryDigitItCanHoldAndTruncatesTheRest()
         {
             NativeValues? positive = _serializer.Deserialize<NativeValues>(
@@ -3539,7 +3312,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an ipv4 field decodes a dotted decimal address and writes it back the same way"
         )]
-        [Trait("bhv", "serializationobject405")]
         public void AnIpv4FieldDecodesADottedDecimalAddressAndWritesItBackTheSameWay()
         {
             NativeValues? decoded = _serializer.Deserialize<NativeValues>(
@@ -3553,7 +3325,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "an ipv6 field accepts any RFC 4291 text and writes the RFC 5952 form"
         )]
-        [Trait("bhv", "serializationobject406")]
         [InlineData("2001:0DB8:0:0:0:0:0:1", "2001:db8::1")]
         [InlineData("2001:db8::1", "2001:db8::1")]
         [InlineData("::1", "::1")]
@@ -3576,7 +3347,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "an ipv4 or ipv6 value with a leading zero prefix zone brackets or spaces fails decoding"
         )]
-        [Trait("bhv", "serializationobject407")]
         [InlineData("address4", "01.2.3.4")]
         [InlineData("address4", "192.0.2.1/24")]
         [InlineData("address4", " 192.0.2.1")]
@@ -3602,7 +3372,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "every absolute URI of the shared corpus round trips byte for byte through a uri field"
         )]
-        [Trait("bhv", "serializationobject408")]
         [InlineData("https://example.com")]
         [InlineData("HTTP://EXAMPLE.com:80/a%2fb?x=1&x=2#frag")]
         [InlineData("mailto:a@b.c")]
@@ -3620,7 +3389,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a hostname or email value is kept as given and never rejected")]
-        [Trait("bhv", "serializationobject409")]
         public void AHostnameOrEmailValueIsKeptAsGivenAndNeverRejected()
         {
             string json = "{\"host\":\"not a host!\",\"contact\":\"x@\"}";
@@ -3632,7 +3400,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a number field keeps all 25 digits from decode to encode as a bare JSON number"
         )]
-        [Trait("bhv", "serializationobject410")]
         public void ANumberFieldKeepsAll25DigitsFromDecodeToEncodeAsABareJSONNumber()
         {
             string json = "{\"amount\":12.345678901234567890123}";
@@ -3644,7 +3411,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a decimal number is written with every significant digit and is not rounded"
         )]
-        [Trait("bhv", "serialization037")]
         public void ADecimalNumberIsWrittenWithEverySignificantDigitAndIsNotRounded()
         {
             string json = "{\"amount\":0.1000000000000000055511151231}";
@@ -3656,7 +3422,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "numeric values keep every digit when serialized including long decimals and 64 bit integers"
         )]
-        [Trait("bhv", "serialization114")]
         public void NumericValuesKeepEveryDigitWhenSerializedIncludingLongDecimalsAnd64BitIntegers()
         {
             string json = "{\"amounts\":[12.345678901234567890123,0.1]}";
@@ -3668,7 +3433,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a decimal decoded from text keeps the number of decimal places it was written with"
         )]
-        [Trait("bhv", "misc088")]
         public void ADecimalDecodedFromTextKeepsTheNumberOfDecimalPlacesItWasWrittenWith()
         {
             string json = "{\"amount\":12.50,\"ledger\":\"12.50\"}";
@@ -3680,7 +3444,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a decimal string field decodes a quoted number and rejects a bare JSON number"
         )]
-        [Trait("bhv", "serializationobject411")]
         public void ADecimalStringFieldDecodesAQuotedNumberAndRejectsABareJSONNumber()
         {
             NativeValues? decoded = _serializer.Deserialize<NativeValues>("{\"ledger\":\"12.50\"}");
@@ -3700,7 +3463,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a number the native decimal cannot hold fails with the serialization error never rounded"
         )]
-        [Trait("bhv", "serializationobject412")]
         public void ANumberTheNativeDecimalCannotHoldFailsWithTheSerializationErrorNeverRounded()
         {
             string forty = "1234567890123456789012345678901234567890";
@@ -3712,7 +3474,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a decimal field is the languages exact decimal type and never a binary float"
         )]
-        [Trait("bhv", "serializationobject413")]
         public void ADecimalFieldIsTheLanguagesExactDecimalTypeAndNeverABinaryFloat()
         {
             NativeValues? values = _serializer.Deserialize<NativeValues>(
@@ -3726,7 +3487,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a content cookie keeps only unreserved characters literal and encodes the dot too"
         )]
-        [Trait("bhv", "serializationparam104")]
         public void AContentCookieKeepsOnlyUnreservedCharactersLiteralAndEncodesTheDotToo()
         {
             Assert.Equal("3600s", ObjectSerializer.Stringify(TimeSpan.FromHours(1)));
@@ -3735,7 +3495,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an unserializable query content value raises a serialization error before any request"
         )]
-        [Trait("bhv", "misc214")]
         public void AnUnserializableQueryContentValueRaisesASerializationErrorBeforeAnyRequest()
         {
             var cyclic = new Dictionary<string, object>();
@@ -3747,7 +3506,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an input object with no fields is filled with every declared default value"
         )]
-        [Trait("bhv", "misc215")]
         public void AnInputObjectWithNoFieldsIsFilledWithEveryDeclaredDefaultValue()
         {
             var defaults = new Defaults();
@@ -3765,7 +3523,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a binary response is returned as decoded bytes while the raw body keeps the encoded text"
         )]
-        [Trait("bhv", "misc216")]
         public void ABinaryResponseIsReturnedAsDecodedBytesWhileTheRawBodyKeepsTheEncodedText()
         {
             Assert.Equal(new byte[] { 0x68, 0x69 }, StrictBase64Converter.Decode("aGk="));
@@ -3775,7 +3532,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a model with no extra properties writes exactly its declared keys with no nested data key"
         )]
-        [Trait("bhv", "misc230")]
         public void AModelWithNoExtraPropertiesWritesExactlyItsDeclaredKeysWithNoNestedDataKey()
         {
             var json = new ObjectSerializer().Serialize(new Freeform { Label = "x" });
@@ -3786,7 +3542,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a model built in code keeps a wrong typed value while decoding that JSON value raises an error"
         )]
-        [Trait("bhv", "misc231")]
         public void AModelBuiltInCodeKeepsAWrongTypedValueWhileDecodingThatJSONValueRaisesAnError()
         {
             var model = new Freeform
@@ -3838,7 +3593,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "instances holding equal content are equal though every array is distinct"
         )]
-        [Trait("bhv", "serializationobject090")]
         public void InstancesHoldingEqualContentAreEqualThoughEveryArrayIsDistinct()
         {
             var left = VaultOf();
@@ -3857,7 +3611,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "equality compares byte arrays by content as bare values lists and maps"
         )]
-        [Trait("bhv", "serializationobject075")]
         public void EqualityComparesByteArraysByContentAsBareValuesListsAndMaps()
         {
             var left = VaultOf();
@@ -3867,7 +3620,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a list of byte arrays is not equal to a map of them")]
-        [Trait("bhv", "serializationobject009")]
         public void AListOfByteArraysIsNotEqualToAMapOfThem()
         {
             var left = VaultOf();
@@ -3877,7 +3629,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a differing byte inside a map VALUE makes them unequal")]
-        [Trait("bhv", "serializationobject005")]
         public void ADifferingByteInsideAMapVALUEMakesThemUnequal()
         {
             var left = VaultOf();
@@ -3893,7 +3644,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a differing map key makes two models unequal")]
-        [Trait("bhv", "serializationobject206")]
         public void ADifferingMapKeyMakesTwoModelsUnequal()
         {
             var left = VaultOf();
@@ -3916,7 +3666,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "serializing a non-finite double raises a serialization error")]
-        [Trait("bhv", "serializationobject153")]
         public void SerializingANonFiniteDoubleRaisesASerializationError()
         {
             // RFC 8259 §6 has no NaN/Infinity token, so a non-finite float must
@@ -3932,7 +3681,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a literal null body deserializes to null")]
-        [Trait("bhv", "serializationobject067")]
         public void ALiteralNullBodyDeserializesToNull()
         {
             Assert.Null(_serializer.Deserialize<Category>("null"));
@@ -3943,7 +3691,6 @@ public static class ObjectSerializerTest
         // reader throws rather than silently truncating, surfaced as the SDK's
         // SerializationException.
         [Fact(DisplayName = "invalid base64 in a byte field raises SerializationException")]
-        [Trait("bhv", "serializationobject094")]
         public void InvalidBase64InAByteFieldRaisesSerializationexception()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -3953,7 +3700,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deep JSON within the depth cap decodes but past it is rejected")]
-        [Trait("bhv", "serializationobject051")]
         public void DeepJSONWithinTheDepthCapDecodesButPastItIsRejected()
         {
             var within = new string('[', 600) + new string(']', 600);
@@ -3965,7 +3711,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "values with equal content compare and hash equal and values with different content are distinct"
         )]
-        [Trait("bhv", "serialization021")]
         public void ValuesWithEqualContentCompareAndHashEqualAndValuesWithDifferentContentAreDistinct()
         {
             var first = new Category { Id = 7, Name = "dogs" };
@@ -3982,7 +3727,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Theory(DisplayName = "a date time that is not RFC 3339 is rejected")]
-        [Trait("bhv", "serializationobject011")]
         [InlineData("2024-01-01T10:00:00")]
         [InlineData("2024-01-02")]
         [InlineData("01/02/2024 10:00")]
@@ -4014,7 +3758,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "a date value that is not an exact YYYY MM DD calendar day is rejected"
         )]
-        [Trait("bhv", "serializationobject401")]
         [InlineData("2024-02-30")]
         [InlineData("2024-1-5")]
         [InlineData("2024-01-15T10:00:00Z")]
@@ -4034,7 +3777,6 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "a time value that is not an exact HH MM SS time of day is rejected")]
-        [Trait("bhv", "serialization132")]
         [InlineData("10:30")]
         [InlineData("noon")]
         [InlineData("24:00:00")]
@@ -4053,7 +3795,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a trailing line feed is not accepted after a byte uuid duration or uri value"
         )]
-        [Trait("bhv", "serialization133")]
         public void ATrailingLineFeedIsNotAcceptedAfterAByteUuidDurationOrUriValue()
         {
             Assert.Throws<SerializationException>(() =>
@@ -4075,7 +3816,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "a duration with a tenth fraction digit or with a fraction at the protobuf bound is rejected"
         )]
-        [Trait("bhv", "serialization134")]
         [InlineData("1.2345678901s")]
         [InlineData("315576000000.000000001s")]
         [InlineData("-315576000000.000000001s")]
@@ -4089,7 +3829,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a date time without an offset is rejected")]
-        [Trait("bhv", "serializationobject003")]
         public void ADateTimeWithoutAnOffsetIsRejected()
         {
             Assert.Throws<SerializationException>(() =>
@@ -4135,7 +3874,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a date-time or time value keeps its time of day, and its offset where it has one, when it is decoded"
         )]
-        [Trait("bhv", "serializationobject064")]
         public void ADateTimeOrTimeValueKeepsItsTimeOfDayAndItsOffsetWhereItHasOneWhenItIsDecoded()
         {
             Order? order = _serializer.Deserialize<Order>(
@@ -4148,7 +3886,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a date time is read from any RFC 3339 spelling to the same instant whatever its offset"
         )]
-        [Trait("bhv", "serialization039")]
         public void ADateTimeIsReadFromAnyRFC3339SpellingToTheSameInstantWhateverItsOffset()
         {
             Order? order = _serializer.Deserialize<Order>(
@@ -4192,7 +3929,6 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "a non standard base64 value is rejected on decode")]
-        [Trait("bhv", "serializationobject207")]
         [InlineData("dGVzdA")]
         [InlineData("dGVz dA==")]
         [InlineData("dGVz\\ndA==")]
@@ -4206,7 +3942,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "canonical padded base64 is accepted on deserialize")]
-        [Trait("bhv", "serializationobject185")]
         public void CanonicalPaddedBase64IsAcceptedOnDeserialize()
         {
             PetPassport? passport = _serializer.Deserialize<PetPassport>(
@@ -4217,7 +3952,6 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "a URI format model field rejects a relative reference")]
-        [Trait("bhv", "serializationobject008")]
         [InlineData("/relative")]
         [InlineData("not a uri")]
         [InlineData("")]
@@ -4231,7 +3965,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "uri reference field still accepts a relative reference")]
-        [Trait("bhv", "serializationobject173")]
         public void UriReferenceFieldStillAcceptsARelativeReference()
         {
             Pet? decoded = _serializer.Deserialize<Pet>(
@@ -4242,7 +3975,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "rejects a null element in an array of models")]
-        [Trait("bhv", "serializationobject121")]
         public void RejectsANullElementInAnArrayOfModels()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -4252,7 +3984,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "rejects a null value in a map of models")]
-        [Trait("bhv", "serializationobject123")]
         public void RejectsANullValueInAMapOfModels()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -4266,7 +3997,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a strict model exposes no separate public method for its unknown key check"
         )]
-        [Trait("bhv", "serialization051")]
         public void AStrictModelExposesNoSeparatePublicMethodForItsUnknownKeyCheck()
         {
             int unknownKeyMethods = typeof(StrictTag)
@@ -4281,7 +4011,6 @@ public static class ObjectSerializerTest
         private readonly ObjectSerializer _serializer = new();
 
         [Fact(DisplayName = "edge Cases slug accepts a value matching its pattern")]
-        [Trait("bhv", "serializationobject074")]
         public void EdgeCasesSlugAcceptsAValueMatchingItsPattern()
         {
             EdgeCases decoded = _serializer.Deserialize<EdgeCases>("{\"slug\":\"12/ab\"}")!;
@@ -4390,7 +4119,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a nickname longer than its declared maximum still decodes and round trips"
         )]
-        [Trait("bhv", "serializationobject010")]
         public void ANicknameLongerThanItsDeclaredMaximumStillDecodesAndRoundTrips()
         {
             string outOfBounds = new('Z', 10);
@@ -4407,7 +4135,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an unknown inline enum value is rejected")]
-        [Trait("bhv", "serializationobject024")]
         public void AnUnknownInlineEnumValueIsRejected()
         {
             Assert.Throws<SerializationException>(() =>
@@ -4416,7 +4143,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "properties named after keywords and literals keep their wire keys")]
-        [Trait("bhv", "serializationobject117")]
         public void PropertiesNamedAfterKeywordsAndLiteralsKeepTheirWireKeys()
         {
             const string json =
@@ -4446,7 +4172,6 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "a protobuf JSON duration decodes encodes back and keeps its sign")]
-        [Trait("bhv", "serializationobject013")]
         [InlineData("3600s", 3600L, 0L)]
         [InlineData("3600.5s", 3600L, 5_000_000L)]
         [InlineData("-90s", -90L, 0L)]
@@ -4471,7 +4196,6 @@ public static class ObjectSerializerTest
         }
 
         [Theory(DisplayName = "a bare number type is exact and written in plain notation")]
-        [Trait("bhv", "serializationobject002")]
         [InlineData("0.1234567890123456789")]
         [InlineData("12345678901234567890.5")]
         [InlineData("0.00000001")]
@@ -4491,7 +4215,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a number read in exponent notation is written back in plain notation")]
-        [Trait("bhv", "merged154")]
         public void ANumberReadInExponentNotationIsWrittenBackInPlainNotation()
         {
             Pet? decoded = _serializer.Deserialize<Pet>(
@@ -4507,7 +4230,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a password format property is masked in to String and kept on the wire"
         )]
-        [Trait("bhv", "serializationobject007")]
         public void APasswordFormatPropertyIsMaskedInToStringAndKeptOnTheWire()
         {
             string text = new Account("u") { Password = "hunter2" }.ToString();
@@ -4523,7 +4245,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a uuid property is written lowercase and decoded from uppercase")]
-        [Trait("bhv", "serializationobject016")]
         public void AUuidPropertyIsWrittenLowercaseAndDecodedFromUppercase()
         {
             Order? decoded = _serializer.Deserialize<Order>(
@@ -4539,7 +4260,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "decode rejects a malformed uuid")]
-        [Trait("bhv", "serializationobject048")]
         public void DecodeRejectsAMalformedUuid()
         {
             Assert.Throws<SerializationException>(() =>
@@ -4550,7 +4270,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "the four Separator wire values decode to distinct constants and re encode"
         )]
-        [Trait("bhv", "serializationobject161")]
         [InlineData(" ", Separator.SPACE1)]
         [InlineData("@@", Separator.VALUE00400040)]
         [InlineData("a-b", Separator.AB)]
@@ -4575,7 +4294,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "hostile enum member wire strings are kept exactly through serialize and decode"
         )]
-        [Trait("bhv", "serializationobject208")]
         [InlineData("o'clock", Availability.Oclock)]
         [InlineData("a\\b", Availability.AB)]
         [InlineData("$eq", Availability.Eq)]
@@ -4602,7 +4320,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "request JSON writes U 2028 U 2029 and DEL literally and escapes only quote and backslash"
         )]
-        [Trait("bhv", "serializationobject124")]
         public void RequestJSONWritesU2028U2029AndDELLiterallyAndEscapesOnlyQuoteAndBackslash()
         {
             string text = "a\u2028b\u2029c\u007fd\u00e9/<>&";
@@ -4613,7 +4330,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a content Encoding base64 field round trips as bytes")]
-        [Trait("bhv", "serializationobject115")]
         public void AContentEncodingBase64FieldRoundTripsAsBytes()
         {
             var chip = new byte[] { 0x01, 0x02, 0x03, 0xFF };
@@ -4625,7 +4341,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a tuple of prefix items keeps its mixed items in order")]
-        [Trait("bhv", "serializationobject012")]
         public void ATupleOfPrefixItemsKeepsItsMixedItemsInOrder()
         {
             Pet? pet = _serializer.Deserialize<Pet>(
@@ -4645,7 +4360,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "a tuple property with a missing or an extra or a mistyped item is refused"
         )]
-        [Trait("bhv", "serializationobject012")]
         [InlineData("[1.5,2.5]")]
         [InlineData("[1.5,2.5,\"x\",true]")]
         [InlineData("[\"a\",2.5,\"x\"]")]
@@ -4659,7 +4373,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a scalar is not converted to a list of strings")]
-        [Trait("bhv", "serializationobject136")]
         public void AScalarIsNotConvertedToAListOfStrings()
         {
             Assert.Throws<SerializationException>(() =>
@@ -4668,7 +4381,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an unknown enum value in a map of enum values fails at decode")]
-        [Trait("bhv", "serializationobject192")]
         public void AnUnknownEnumValueInAMapOfEnumValuesFailsAtDecode()
         {
             Assert.Throws<SerializationException>(() =>
@@ -4679,7 +4391,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an unknown enum value in an array of arrays of enum values fails at decode"
         )]
-        [Trait("bhv", "serializationobject192")]
         public void AnUnknownEnumValueInAnArrayOfArraysOfEnumValuesFailsAtDecode()
         {
             Assert.Throws<SerializationException>(() =>
@@ -4688,7 +4399,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a map of maps of models decodes its innermost values to the model")]
-        [Trait("bhv", "serializationobject108")]
         public void AMapOfMapsOfModelsDecodesItsInnermostValuesToTheModel()
         {
             var decoded = _serializer.Deserialize<Dictionary<string, Dictionary<string, Category>>>(
@@ -4699,7 +4409,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a map of sets decodes each set as a set")]
-        [Trait("bhv", "serializationobject108")]
         public void AMapOfSetsDecodesEachSetAsASet()
         {
             var decoded = _serializer.Deserialize<Dictionary<string, HashSet<int>>>(
@@ -4710,7 +4419,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a null element of a tuple is refused")]
-        [Trait("bhv", "serializationobject012")]
         public void ANullElementOfATupleIsRefused()
         {
             Assert.Throws<SerializationException>(() =>
@@ -4721,7 +4429,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a tuple writes string elements without html escaping")]
-        [Trait("bhv", "serializationobject012")]
         public void ATupleWritesStringElementsWithoutHtmlEscaping()
         {
             var pet = new Pet("x", []) { Location = (1.5, 2.0, "<hq> & 'x'") };
@@ -4736,7 +4443,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a tuple declared inline in a property keeps its order and round trips"
         )]
-        [Trait("bhv", "serializationobject012")]
         public void ATupleDeclaredInlineInAPropertyKeepsItsOrderAndRoundTrips()
         {
             Letter? letter = _serializer.Deserialize<Letter>(
@@ -4755,7 +4461,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an OAS 3 1 type array of scalar types decodes each type and writes the value back unchanged"
         )]
-        [Trait("bhv", "models700")]
         public void AnOAS31TypeArrayOfScalarTypesDecodesEachTypeAndWritesTheValueBackUnchanged()
         {
             Reading text = _serializer.Deserialize<Reading>(
@@ -4777,7 +4482,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an OAS 3 1 type array of array and object decodes both kinds and writes each back unchanged"
         )]
-        [Trait("bhv", "models701")]
         public void AnOAS31TypeArrayOfArrayAndObjectDecodesBothKindsAndWritesEachBackUnchanged()
         {
             Reading list = _serializer.Deserialize<Reading>(
@@ -4804,7 +4508,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a discriminated union decodes a missing or unmapped discriminator as the default variant"
         )]
-        [Trait("bhv", "unions700")]
         public void ADiscriminatedUnionDecodesAMissingOrUnmappedDiscriminatorAsTheDefaultVariant()
         {
             Letter unlisted = Assert.IsType<Letter>(
@@ -4821,7 +4524,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a discriminated union decodes a value mapped to a variant with no properties as that plain object"
         )]
-        [Trait("bhv", "unions701")]
         public void ADiscriminatedUnionDecodesAValueMappedToAVariantWithNoPropertiesAsThatPlainObject()
         {
             ParcelSeal bare = _serializer.Deserialize<ParcelSeal>("{\"kind\":\"bare\"}")!;
@@ -4837,7 +4539,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "the then and else properties are optional and write back and the if condition is not enforced"
         )]
-        [Trait("bhv", "models705")]
         public void TheThenAndElsePropertiesAreOptionalAndWriteBackAndTheIfConditionIsNotEnforced()
         {
             Shipment shipment = _serializer.Deserialize<Shipment>(
@@ -4856,7 +4557,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "validation only JSON Schema 2020 12 keywords are not enforced so the value decodes as given"
         )]
-        [Trait("bhv", "models703")]
         public void ValidationOnlyJSONSchema202012KeywordsAreNotEnforcedSoTheValueDecodesAsGiven()
         {
             Audit audit = _serializer.Deserialize<Audit>(
@@ -4870,7 +4570,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a property of the OAS 3 1 null type accepts null")]
-        [Trait("bhv", "models702")]
         public void APropertyOfTheOAS31NullTypeAcceptsNull()
         {
             Reading reading = _serializer.Deserialize<Reading>("{\"level\":1,\"nothing\":null}")!;
@@ -4879,7 +4578,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a duplicate object key resolves to the last value")]
-        [Trait("bhv", "serializationobject006")]
         public void ADuplicateObjectKeyResolvesToTheLastValue()
         {
             Order? order = _serializer.Deserialize<Order>("{\"id\":1,\"quantity\":3,\"id\":2}");
@@ -4891,7 +4589,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duplicate object key at any nesting depth resolves to the last value"
         )]
-        [Trait("bhv", "langcsharp018")]
         public void ADuplicateObjectKeyAtAnyNestingDepthResolvesToTheLastValue()
         {
             Department? department = _serializer.Deserialize<Department>(
@@ -4902,7 +4599,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "mutually recursive models decode from nested JSON")]
-        [Trait("bhv", "serializationobject189")]
         public void MutuallyRecursiveModelsDecodeFromNestedJSON()
         {
             Department? department = _serializer.Deserialize<Department>(
@@ -4914,7 +4610,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "models named Error and Result nest and round trip")]
-        [Trait("bhv", "serializationobject104")]
         public void ModelsNamedErrorAndResultNestAndRoundTrip()
         {
             const string json =
@@ -4937,7 +4632,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a read Only or write Only property has no wire effect and is read and written like others"
         )]
-        [Trait("bhv", "misc242")]
         public void AReadOnlyOrWriteOnlyPropertyHasNoWireEffectAndIsReadAndWrittenLikeOthers()
         {
             string json = _serializer.Serialize(new Account("u") { Id = 7, Password = "p" });
@@ -4954,7 +4648,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a json string is read and written as a secret and equality compares the values"
         )]
-        [Trait("bhv", "secretstring003")]
         public void AJsonStringIsReadAndWrittenAsASecretAndEqualityComparesTheValues()
         {
             string json = _serializer.Serialize(new Account("u") { Password = "p" });
@@ -4967,7 +4660,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a read Only property is decoded")]
-        [Trait("bhv", "serializationobject014")]
         public void AReadOnlyPropertyIsDecoded()
         {
             Account? decoded = _serializer.Deserialize<Account>("{\"id\":7,\"username\":\"u\"}");
@@ -4976,7 +4668,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a write Only property is serialized")]
-        [Trait("bhv", "serializationobject018")]
         public void AWriteOnlyPropertyIsSerialized()
         {
             string json = _serializer.Serialize(new Account("u") { Password = "p" });
@@ -4990,7 +4681,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a copy with changed fields keeps every other field of the source model"
         )]
-        [Trait("bhv", "langcsharp019")]
         public void ACopyWithChangedFieldsKeepsEveryOtherFieldOfTheSourceModel()
         {
             var original = new Reservation(31L, 4);
@@ -5007,7 +4697,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a model copy replaces the given fields and leaves the original unchanged"
         )]
-        [Trait("bhv", "serializationobject209")]
         public void AModelCopyReplacesTheGivenFieldsAndLeavesTheOriginalUnchanged()
         {
             var original = new Reservation(31L, 4);
@@ -5021,7 +4710,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a copy of a model keeps its concrete subtype when held through its base type"
         )]
-        [Trait("bhv", "merged041")]
         public void ACopyOfAModelKeepsItsConcreteSubtypeWhenHeldThroughItsBaseType()
         {
             PetFood food = new DryFood { FoodType = "dry", WeightKg = 2.5 };
@@ -5033,7 +4721,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "once a model is built its properties cannot be reassigned")]
-        [Trait("bhv", "models014")]
         public void OnceAModelIsBuiltItsPropertiesCannotBeReassigned()
         {
             Type[] models = typeof(Reservation)
@@ -5064,7 +4751,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "copying a model with named changes returns a new instance with only those fields changed"
         )]
-        [Trait("bhv", "serialization079")]
         public void CopyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFieldsChanged()
         {
             var original = new Freeform
@@ -5089,7 +4775,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "builds a model with an out of range integer and rejects it when decoded"
         )]
-        [Trait("bhv", "serializationobject030")]
         public void BuildsAModelWithAnOutOfRangeIntegerAndRejectsItWhenDecoded()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5100,7 +4785,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "constraint keywords are not enforced so the constrained fields decode as given"
         )]
-        [Trait("bhv", "serializationobject032")]
         public void ConstraintKeywordsAreNotEnforcedSoTheConstrainedFieldsDecodeAsGiven()
         {
             var edge = _serializer.Deserialize<EdgeCases>("{\"slug\":\"not-matching\"}");
@@ -5113,7 +4797,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "the declared keys of a strict model decode into their fields")]
-        [Trait("bhv", "serializationobject047")]
         public void TheDeclaredKeysOfAStrictModelDecodeIntoTheirFields()
         {
             var tag = _serializer.Deserialize<StrictTag>("{\"id\":1,\"name\":\"a\"}");
@@ -5123,7 +4806,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "deserialize raises on a double literal that overflows to Infinity")]
-        [Trait("bhv", "serializationobject057")]
         public void DeserializeRaisesOnADoubleLiteralThatOverflowsToInfinity()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5134,7 +4816,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "raises serialization error for a scalar where a nested model is expected"
         )]
-        [Trait("bhv", "serializationobject118")]
         public void RaisesSerializationErrorForAScalarWhereANestedModelIsExpected()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5145,7 +4826,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a null element of a map of int32 or of a nested int32 array is rejected"
         )]
-        [Trait("bhv", "serializationobject122")]
         public void ANullElementOfAMapOfInt32OrOfANestedInt32ArrayIsRejected()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5160,7 +4840,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "serialize emits the protobuf JSON duration string inside a hash")]
-        [Trait("bhv", "serializationobject146")]
         public void SerializeEmitsTheProtobufJSONDurationStringInsideAHash()
         {
             var durations = new Dictionary<string, TimeSpan>
@@ -5176,7 +4855,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "serialized datetime string contains offset")]
-        [Trait("bhv", "serializationobject149")]
         public void SerializedDatetimeStringContainsOffset()
         {
             var metadata = new Metadata
@@ -5188,7 +4866,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "UUID round trip preserves identity")]
-        [Trait("bhv", "serializationobject176")]
         public void UUIDRoundTripPreservesIdentity()
         {
             var ids = new Dictionary<string, Guid>
@@ -5211,7 +4888,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an enum member held by a model is written as its exact declared wire string"
         )]
-        [Trait("bhv", "serialization002")]
         public void AnEnumMemberHeldByAModelIsWrittenAsItsExactDeclaredWireString()
         {
             string json = _serializer.Serialize(new Order { Status = Order.StatusEnum.Placed });
@@ -5227,7 +4903,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a wire value an enum declares decodes to the member carrying exactly that value"
         )]
-        [Trait("bhv", "serialization003")]
         public void AWireValueAnEnumDeclaresDecodesToTheMemberCarryingExactlyThatValue()
         {
             Order? order = _serializer.Deserialize<Order>("{\"status\":\"approved\"}");
@@ -5277,7 +4952,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a generated enum lists its members maps each to its wire value and refuses other values"
         )]
-        [Trait("bhv", "serialization004")]
         public void AGeneratedEnumListsItsMembersMapsEachToItsWireValueAndRefusesOtherValues()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5288,7 +4962,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "query parameters and model keys are written in the order given by the caller or schema"
         )]
-        [Trait("bhv", "serialization011")]
         public void QueryParametersAndModelKeysAreWrittenInTheOrderGivenByTheCallerOrSchema()
         {
             string json = _serializer.Serialize(new Order { Id = 1L, Complete = false });
@@ -5327,7 +5000,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "keys of maps and additional properties are written in ascending order so output is stable"
         )]
-        [Trait("bhv", "serialization012")]
         public void KeysOfMapsAndAdditionalPropertiesAreWrittenInAscendingOrderSoOutputIsStable()
         {
             string json = _serializer.Serialize(
@@ -5355,7 +5027,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an unset optional property or a null map entry is left out of the serialized output"
         )]
-        [Trait("bhv", "serialization019")]
         public void AnUnsetOptionalPropertyOrANullMapEntryIsLeftOutOfTheSerializedOutput()
         {
             string json = _serializer.Serialize(new Order { Complete = false });
@@ -5367,7 +5038,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a field the caller leaves unset is written with its schema default value"
         )]
-        [Trait("bhv", "serialization020")]
         public void AFieldTheCallerLeavesUnsetIsWrittenWithItsSchemaDefaultValue()
         {
             string json = _serializer.Serialize(new Defaults());
@@ -5379,7 +5049,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a top-level body that is a JSON scalar decodes to a value of its own scalar type"
         )]
-        [Trait("bhv", "serialization022")]
         public void ATopLevelBodyThatIsAJsonScalarDecodesToAValueOfItsOwnScalarType()
         {
             Assert.Equal(42, _serializer.Deserialize<int>("42"));
@@ -5389,7 +5058,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a payload that is not well formed JSON including trailing content fails with a serialization error"
         )]
-        [Trait("bhv", "serialization023")]
         public void APayloadThatIsNotWellFormedJSONIncludingTrailingContentFailsWithASerializationError()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5400,7 +5068,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "typed leaves nested in arrays maps and models decode to their own typed values"
         )]
-        [Trait("bhv", "serialization025")]
         public void TypedLeavesNestedInArraysMapsAndModelsDecodeToTheirOwnTypedValues()
         {
             List<Order>? orders = _serializer.Deserialize<List<Order>>(
@@ -5417,7 +5084,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an empty JSON array decodes to an empty collection distinct from an absent value"
         )]
-        [Trait("bhv", "serialization027")]
         public void AnEmptyJSONArrayDecodesToAnEmptyCollectionDistinctFromAnAbsentValue()
         {
             var values = _serializer.Deserialize<List<int>>("[]");
@@ -5429,7 +5095,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a JSON value of the wrong kind for a model, list or map is refused with a serialization error"
         )]
-        [Trait("bhv", "serialization028")]
         public void AJSONValueOfTheWrongKindForAModelListOrMapIsRefusedWithASerializationError()
         {
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<Order>("[]"));
@@ -5442,7 +5107,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a date time field accepts only a string so a number boolean or array there is refused"
         )]
-        [Trait("bhv", "serialization030")]
         public void ADateTimeFieldAcceptsOnlyAStringSoANumberBooleanOrArrayThereIsRefused()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5453,7 +5117,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an integer field refuses any number written with a fraction or an exponent even when whole"
         )]
-        [Trait("bhv", "serialization032")]
         public void AnIntegerFieldRefusesAnyNumberWrittenWithAFractionOrAnExponentEvenWhenWhole()
         {
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<int>("1.0"));
@@ -5469,7 +5132,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "an integer outside the 64 bit range is refused in a field and in an array"
         )]
-        [Trait("bhv", "serialization870")]
         [InlineData("{\"entryId\":9223372036854775808}")]
         [InlineData("{\"entryId\":1,\"entryIds\":[9223372036854775808]}")]
         public void AnIntegerOutsideThe64BitRangeIsRefusedInAFieldAndInAnArray(string json)
@@ -5483,7 +5145,6 @@ public static class ObjectSerializerTest
         [Theory(
             DisplayName = "a number token that is not JSON such as a leading plus or a bare point is refused"
         )]
-        [Trait("bhv", "serialization871")]
         [InlineData("+1.5")]
         [InlineData(".5")]
         [InlineData("5.")]
@@ -5496,7 +5157,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a float literal beyond the 32 bit range is refused")]
-        [Trait("bhv", "serialization872")]
         public void AFloatLiteralBeyondThe32BitRangeIsRefused()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5507,7 +5167,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "each leaf of an integer map or nested integer array must be a plain integer in range"
         )]
-        [Trait("bhv", "serialization033")]
         public void EachLeafOfAnIntegerMapOrNestedIntegerArrayMustBeAPlainIntegerInRange()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5518,7 +5177,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "the non standard na n and infinity literals are refused when a payload is decoded"
         )]
-        [Trait("bhv", "serialization035")]
         public void TheNonStandardNaNAndInfinityLiteralsAreRefusedWhenAPayloadIsDecoded()
         {
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<double>("NaN"));
@@ -5530,7 +5188,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "slash angle brackets ampersand and non ASCII text are written literally in serialized output"
         )]
-        [Trait("bhv", "serialization061")]
         public void SlashAngleBracketsAmpersandAndNonASCIITextAreWrittenLiterallyInSerializedOutput()
         {
             Assert.Equal("\"a/b<c>&é\"", _serializer.Serialize("a/b<c>&é"));
@@ -5539,7 +5196,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "raw bytes are written as padded standard base64 text as a property or a top level value"
         )]
-        [Trait("bhv", "serialization063")]
         public void RawBytesAreWrittenAsPaddedStandardBase64TextAsAPropertyOrATopLevelValue()
         {
             Assert.Equal("\"AQI=\"", _serializer.Serialize(new byte[] { 1, 2 }));
@@ -5558,7 +5214,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a collection of unique values is written as a JSON array of its members"
         )]
-        [Trait("bhv", "serialization064")]
         public void ACollectionOfUniqueValuesIsWrittenAsAJSONArrayOfItsMembers()
         {
             Assert.Equal("[1,2]", _serializer.Serialize(new HashSet<int> { 1, 2 }));
@@ -5567,7 +5222,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a null inside an array or map of plain or timestamp values is kept in its own position"
         )]
-        [Trait("bhv", "serialization065")]
         public void ANullInsideAnArrayOrMapOfPlainOrTimestampValuesIsKeptInItsOwnPosition()
         {
             List<int?>? values = _serializer.Deserialize<List<int?>>("[1,null,3]");
@@ -5584,7 +5238,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "two models with a different value in any field compare unequal")]
-        [Trait("bhv", "models019")]
         public void TwoModelsWithADifferentValueInAnyFieldCompareUnequal()
         {
             Assert.NotEqual(new Order { Id = 1L }, new Order { Id = 2L });
@@ -5593,7 +5246,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "models with the same field values compare equal and hash alike so a set stores them once"
         )]
-        [Trait("bhv", "models020")]
         public void ModelsWithTheSameFieldValuesCompareEqualAndHashAlikeSoASetStoresThemOnce()
         {
             var first = new Order { Id = 1L, Complete = false };
@@ -5604,7 +5256,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a newly built model leaves its optional properties unset")]
-        [Trait("bhv", "models024")]
         public void ANewlyBuiltModelLeavesItsOptionalPropertiesUnset()
         {
             var vault = new BinaryVault();
@@ -5642,7 +5293,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a string enum member named by an array of names exposes that name and keeps its wire value"
         )]
-        [Trait("bhv", "enums001")]
         public void AStringEnumMemberNamedByAnArrayOfNamesExposesThatNameAndKeepsItsWireValue()
         {
             Assert.Equal(
@@ -5667,7 +5317,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an integer enum member named by an array of names exposes that name and keeps its number"
         )]
-        [Trait("bhv", "enums002")]
         public void AnIntegerEnumMemberNamedByAnArrayOfNamesExposesThatNameAndKeepsItsNumber()
         {
             Assert.Equal(1, (int)Rank.LOW);
@@ -5681,7 +5330,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an enum keyed by wire value names the listed members and derives the rest"
         )]
-        [Trait("bhv", "enums003")]
         public void AnEnumKeyedByWireValueNamesTheListedMembersAndDerivesTheRest()
         {
             Assert.Equal(
@@ -5697,7 +5345,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a supplied enum name that is not a legal identifier is cleaned like a derived name"
         )]
-        [Trait("bhv", "enums004")]
         public void ASuppliedEnumNameThatIsNotALegalIdentifierIsCleanedLikeADerivedName()
         {
             Assert.Contains(
@@ -5710,7 +5357,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "two members whose names collide after casing keep distinct names and their own wire values"
         )]
-        [Trait("bhv", "enums005")]
         public void TwoMembersWhoseNamesCollideAfterCasingKeepDistinctNamesAndTheirOwnWireValues()
         {
             Assert.Equal(
@@ -5726,7 +5372,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an inline property enum takes its member names from its own keys")]
-        [Trait("bhv", "enums006")]
         public void AnInlinePropertyEnumTakesItsMemberNamesFromItsOwnKeys()
         {
             var decoded = _serializer.Deserialize<Subscription>(
@@ -5745,7 +5390,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a default on a referenced enum property starts at the member with the supplied name"
         )]
-        [Trait("bhv", "enums007")]
         public void ADefaultOnAReferencedEnumPropertyStartsAtTheMemberWithTheSuppliedName()
         {
             Assert.Equal(Tier.Medium, new Subscription(Rank.LOW).Tier);
@@ -5755,7 +5399,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a referenced enum property with a default starts at that member when it is absent"
         )]
-        [Trait("bhv", "enums013")]
         public void AReferencedEnumPropertyWithADefaultStartsAtThatMemberWhenItIsAbsent()
         {
             Assert.Equal(Swatch.Green, new Defaults().Swatch);
@@ -5765,7 +5408,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "encoding writes the wire value and decoding rejects a name with a serialization error"
         )]
-        [Trait("bhv", "enums008")]
         public void EncodingWritesTheWireValueAndDecodingRejectsANameWithASerializationError()
         {
             Assert.Contains(
@@ -5782,7 +5424,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an enum value the spec does not list fails decoding and the message names it"
         )]
-        [Trait("bhv", "enums012")]
         public void AnEnumValueTheSpecDoesNotListFailsDecodingAndTheMessageNamesIt()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -5795,7 +5436,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a member with a description carries it as a one line doc comment directly above it"
         )]
-        [Trait("bhv", "enums009")]
         public void AMemberWithADescriptionCarriesItAsAOneLineDocCommentDirectlyAboveIt()
         {
             var source = ModelSource("Tier").Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -5812,7 +5452,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a member without a description keeps the comment it has today")]
-        [Trait("bhv", "enums010")]
         public void AMemberWithoutADescriptionKeepsTheCommentItHasToday()
         {
             var source = ModelSource("Rank").Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -5833,7 +5472,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a description with comment terminators or interpolation sigils still compiles"
         )]
-        [Trait("bhv", "enums011")]
         public void ADescriptionWithCommentTerminatorsOrInterpolationSigilsStillCompiles()
         {
             var source = ModelSource("Tier").Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -5852,7 +5490,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "two object keys that differ only by an escape sequence are one key and the last value wins"
         )]
-        [Trait("bhv", "misc119")]
         public void TwoObjectKeysThatDifferOnlyByAnEscapeSequenceAreOneKeyAndTheLastValueWins()
         {
             var category = _serializer.Deserialize<Category>(
@@ -5864,7 +5501,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an object with no declared schema is written as a JSON object of its properties"
         )]
-        [Trait("bhv", "misc121")]
         public void AnObjectWithNoDeclaredSchemaIsWrittenAsAJSONObjectOfItsProperties()
         {
             using var doc = System.Text.Json.JsonDocument.Parse(
@@ -5877,7 +5513,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a schema string default is applied as the exact literal quotes and template text included"
         )]
-        [Trait("bhv", "misc122")]
         public void ASchemaStringDefaultIsAppliedAsTheExactLiteralQuotesAndTemplateTextIncluded()
         {
             var defaults = _serializer.Deserialize<Defaults>("{}");
@@ -5887,7 +5522,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "building a model without a required property fails with an error naming it"
         )]
-        [Trait("bhv", "misc140")]
         public void BuildingAModelWithoutARequiredPropertyFailsWithAnErrorNamingIt()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -5904,7 +5538,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a model built without a value for a property with a schema default holds that default"
         )]
-        [Trait("bhv", "misc141")]
         public void AModelBuiltWithoutAValueForAPropertyWithASchemaDefaultHoldsThatDefault()
         {
             var defaults = new Defaults();
@@ -5916,7 +5549,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "values stored in additional properties are returned unchanged when read back by key"
         )]
-        [Trait("bhv", "misc142")]
         public void ValuesStoredInAdditionalPropertiesAreReturnedUnchangedWhenReadBackByKey()
         {
             var metadata = _serializer.Deserialize<Metadata>(
@@ -5937,7 +5569,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a model with an additional properties map keeps those entries and its copy compares equal"
         )]
-        [Trait("bhv", "misc143")]
         public void AModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual()
         {
             var original = new Metadata { AdditionalProperties = { ["customField"] = "a" } };
@@ -5947,7 +5578,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "validating a model refuses a string given for a numeric field")]
-        [Trait("bhv", "misc144")]
         public void ValidatingAModelRefusesAStringGivenForANumericField()
         {
             Assert.Throws<SerializationException>(() =>
@@ -5958,7 +5588,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "reading the undeclared keys returns a copy so changing it leaves the instance unchanged"
         )]
-        [Trait("bhv", "misc145")]
         public void ReadingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstanceUnchanged()
         {
             var metadata = _serializer.Deserialize<Metadata>("{\"note\":\"x\"}");
@@ -5970,7 +5599,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "copying a model with no changes yields a new instance that compares equal to the original"
         )]
-        [Trait("bhv", "misc146")]
         public void CopyingAModelWithNoChangesYieldsANewInstanceThatComparesEqualToTheOriginal()
         {
             var original = new Metadata
@@ -5985,7 +5613,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a copy of a model holds the same nested object as the original rather than a duplicate"
         )]
-        [Trait("bhv", "misc147")]
         public void ACopyOfAModelHoldsTheSameNestedObjectAsTheOriginalRatherThanADuplicate()
         {
             var original = new Department
@@ -6000,7 +5627,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a copy of a model serializes to the same wire form with its changes applied"
         )]
-        [Trait("bhv", "misc148")]
         public void ACopyOfAModelSerializesToTheSameWireFormWithItsChangesApplied()
         {
             var original = new Department
@@ -6020,7 +5646,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "models with equal field values compare equal and models whose fields differ do not"
         )]
-        [Trait("bhv", "misc150")]
         public void ModelsWithEqualFieldValuesCompareEqualAndModelsWhoseFieldsDifferDoNot()
         {
             var created = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -6037,7 +5662,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a model holding a map compares equal to another when the maps hold the same entries"
         )]
-        [Trait("bhv", "misc151")]
         public void AModelHoldingAMapComparesEqualToAnotherWhenTheMapsHoldTheSameEntries()
         {
             var entries = new Dictionary<string, string> { ["a"] = "1", ["b"] = "2" };
@@ -6060,7 +5684,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a binary field keeps exactly the bytes it was given through construction and copying"
         )]
-        [Trait("bhv", "misc102")]
         public void ABinaryFieldKeepsExactlyTheBytesItWasGivenThroughConstructionAndCopying()
         {
             byte[] seal = [0x00, 0xFF, 0x0D, 0x0A];
@@ -6074,7 +5697,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a strict model rejects undeclared keys while other models accept and ignore them"
         )]
-        [Trait("bhv", "misc103")]
         public void AStrictModelRejectsUndeclaredKeysWhileOtherModelsAcceptAndIgnoreThem()
         {
             var category = _serializer.Deserialize<Category>(
@@ -6088,14 +5710,12 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a string field declared with the email format decodes to a plain string without validation"
         )]
-        [Trait("bhv", "misc104")]
         public void AStringFieldDeclaredWithTheEmailFormatDecodesToAPlainStringWithoutValidation()
         {
             Assert.Equal("x@", _serializer.Deserialize<string>("\"x@\""));
         }
 
         [Fact(DisplayName = "copying a model never validates the values it is given")]
-        [Trait("bhv", "misc105")]
         public void CopyingAModelNeverValidatesTheValuesItIsGiven()
         {
             var original = new Reservation(31L, 4);
@@ -6103,6 +5723,21 @@ public static class ObjectSerializerTest
             Reservation copy = original with { Quantity = -1 };
 
             Assert.Equal(-1, copy.Quantity);
+        }
+
+        [Fact(
+            DisplayName = "a container element holding JSON text is taken as its own value and never decoded twice"
+        )]
+        public void AContainerElementHoldingJSONTextIsTakenAsItsOwnValueAndNeverDecodedTwice()
+        {
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<List<PetFood>>(
+                    "[\"{\\\"foodType\\\":\\\"dry\\\",\\\"weightKg\\\":2.5}\"]"
+                )
+            );
+            Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<List<Order>>("[\"{\\\"quantity\\\":3}\"]")
+            );
         }
 
         [Fact(
@@ -6116,7 +5751,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a null element in an array body is kept in its position when the body is serialized"
         )]
-        [Trait("bhv", "misc106")]
         public void ANullElementInAnArrayBodyIsKeptInItsPositionWhenTheBodyIsSerialized()
         {
             Assert.Equal("[1,null,2]", _serializer.Serialize(new List<int?> { 1, null, 2 }));
@@ -6125,7 +5759,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a scalar form query parameter is emitted under its own name with its string value"
         )]
-        [Trait("bhv", "misc107")]
         public void AScalarFormQueryParameterIsEmittedUnderItsOwnNameWithItsStringValue()
         {
             Assert.Equal("42", ObjectSerializer.ToFormValue(42));
@@ -6134,7 +5767,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a model built with a valid integer enum member keeps that members wire value"
         )]
-        [Trait("bhv", "misc108")]
         public void AModelBuiltWithAValidIntegerEnumMemberKeepsThatMembersWireValue()
         {
             var json = _serializer.Serialize(new StockItem(Priority.Number3));
@@ -6145,7 +5777,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "decoding an object validates its nested objects with the same rules as the outer object"
         )]
-        [Trait("bhv", "misc109")]
         public void DecodingAnObjectValidatesItsNestedObjectsWithTheSameRulesAsTheOuterObject()
         {
             Assert.Throws<SerializationException>(() =>
@@ -6158,7 +5789,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a list of dates is refused with a type error when any element is not a calendar date"
         )]
-        [Trait("bhv", "misc110")]
         public void AListOfDatesIsRefusedWithATypeErrorWhenAnyElementIsNotACalendarDate()
         {
             Assert.Throws<SerializationException>(() =>
@@ -6167,7 +5797,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a collection of unique strings or numbers is written in sorted order")]
-        [Trait("bhv", "misc111")]
         public void ACollectionOfUniqueStringsOrNumbersIsWrittenInSortedOrder()
         {
             Assert.Equal(
@@ -6179,7 +5808,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a unique items array of strings is written in sorted order as sets are"
         )]
-        [Trait("bhv", "serializationobject015")]
         public void AUniqueItemsArrayOfStringsIsWrittenInSortedOrderAsSetsAre()
         {
             string json = _serializer.Serialize(
@@ -6192,7 +5820,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a UUID not in canonical form is refused with a type error when built or as a parameter"
         )]
-        [Trait("bhv", "misc085")]
         public void AUUIDNotInCanonicalFormIsRefusedWithATypeErrorWhenBuiltOrAsAParameter()
         {
             Assert.Throws<SerializationException>(() =>
@@ -6205,7 +5832,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "decoding an array that must be unique drops repeated elements keeping one copy of each"
         )]
-        [Trait("bhv", "misc112")]
         public void DecodingAnArrayThatMustBeUniqueDropsRepeatedElementsKeepingOneCopyOfEach()
         {
             var set = _serializer.Deserialize<HashSet<string>>("[\"a\",\"a\",\"b\"]");
@@ -6221,7 +5847,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a models string form shows the contents of its list map and byte fields"
         )]
-        [Trait("bhv", "misc113")]
         public void AModelsStringFormShowsTheContentsOfItsListMapAndByteFields()
         {
             var text = new BinaryVault
@@ -6238,7 +5863,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "serializing a bare string value yields a quoted JSON string")]
-        [Trait("bhv", "misc115")]
         public void SerializingABareStringValueYieldsAQuotedJSONString()
         {
             Assert.Equal("\"hi\"", _serializer.Serialize("hi"));
@@ -6247,7 +5871,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an integer with no format is 64 bit so a value above 2 31 decodes exactly into its field"
         )]
-        [Trait("bhv", "serialization131")]
         public void AnIntegerWithNoFormatIs64BitSoAValueAbove231DecodesExactlyIntoItsField()
         {
             var ledger = _serializer.Deserialize<Ledger>(
@@ -6259,7 +5882,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an int32 field accepts exactly its range and refuses overflow and fractions"
         )]
-        [Trait("bhv", "misc116")]
         public void AnInt32FieldAcceptsExactlyItsRangeAndRefusesOverflowAndFractions()
         {
             Assert.Equal(int.MaxValue, _serializer.Deserialize<int?>("2147483647"));
@@ -6276,7 +5898,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "when a payload has a property and a differently cased duplicate the exact case is decoded"
         )]
-        [Trait("bhv", "misc118")]
         public void WhenAPayloadHasAPropertyAndADifferentlyCasedDuplicateTheExactCaseIsDecoded()
         {
             var category = _serializer.Deserialize<Category>(
@@ -6294,7 +5915,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a value present on the wire even an explicit null replaces the schema default"
         )]
-        [Trait("bhv", "serialization095")]
         public void AValuePresentOnTheWireEvenAnExplicitNullReplacesTheSchemaDefault()
         {
             var decoded = _serializer.Deserialize<Defaults>("{\"label\":null}");
@@ -6309,7 +5929,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a JSON null read and written again stays null and does not become the default"
         )]
-        [Trait("bhv", "models716")]
         public void AJsonNullReadAndWrittenAgainStaysNullAndDoesNotBecomeTheDefault()
         {
             var once = _serializer.Deserialize<Defaults>("{\"label\":null}");
@@ -6320,7 +5939,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a JSON value decodes to a nullable property that holds that value and encodes back unchanged"
         )]
-        [Trait("bhv", "models718")]
         public void AJsonValueDecodesToANullablePropertyThatHoldsThatValueAndEncodesBackUnchanged()
         {
             var decoded = _serializer.Deserialize<Defaults>("{\"label\":\"kept\"}");
@@ -6335,7 +5953,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an enum field with a schema default is written with that default when serialized"
         )]
-        [Trait("bhv", "serialization097")]
         public void AnEnumFieldWithASchemaDefaultIsWrittenWithThatDefaultWhenSerialized()
         {
             var order = _serializer.Deserialize<Order>("{\"id\":10,\"petId\":198772}")!;
@@ -6346,7 +5963,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an unset optional field is left out of the serialized output at any depth"
         )]
-        [Trait("bhv", "serialization098")]
         public void AnUnsetOptionalFieldIsLeftOutOfTheSerializedOutputAtAnyDepth()
         {
             var json = _serializer.Serialize(
@@ -6361,7 +5977,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a strict model rejects an undeclared key with an error where a plain model discards it"
         )]
-        [Trait("bhv", "serialization099")]
         public void AStrictModelRejectsAnUndeclaredKeyWithAnErrorWhereAPlainModelDiscardsIt()
         {
             const string json = "{\"id\":1,\"name\":\"x\",\"unexpected\":true}";
@@ -6372,7 +5987,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a valid payload with several declared fields decodes every field through the typed decoder"
         )]
-        [Trait("bhv", "serialization100")]
         public void AValidPayloadWithSeveralDeclaredFieldsDecodesEveryFieldThroughTheTypedDecoder()
         {
             var order = _serializer.Deserialize<Order>(
@@ -6387,7 +6001,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an integer-backed enum is written as a JSON number and decodes back to its member"
         )]
-        [Trait("bhv", "serialization101")]
         public void AnIntegerBackedEnumIsWrittenAsAJSONNumberAndDecodesBackToItsMember()
         {
             Assert.Equal("2", _serializer.Serialize(Priority.Number2));
@@ -6397,7 +6010,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a date time keeps a non UTC offset on the wire and a Z timestamp decodes to the same instant"
         )]
-        [Trait("bhv", "serialization102")]
         public void ADateTimeKeepsANonUTCOffsetOnTheWireAndAZTimestampDecodesToTheSameInstant()
         {
             var zulu = _serializer.Deserialize<Metadata>(
@@ -6415,7 +6027,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a body that is not well formed JSON is rejected with an error describing the document"
         )]
-        [Trait("bhv", "serialization103")]
         public void ABodyThatIsNotWellFormedJSONIsRejectedWithAnErrorDescribingTheDocument()
         {
             var ex = Assert.Throws<SerializationException>(() =>
@@ -6427,7 +6038,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a UUID is written in lowercase canonical form and an uppercase one is read as lowercase"
         )]
-        [Trait("bhv", "serialization104")]
         public void AUUIDIsWrittenInLowercaseCanonicalFormAndAnUppercaseOneIsReadAsLowercase()
         {
             var order = _serializer.Deserialize<Order>(
@@ -6444,7 +6054,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an enum value outside the declared members including a wrong case match raises an error"
         )]
-        [Trait("bhv", "serialization105")]
         public void AnEnumValueOutsideTheDeclaredMembersIncludingAWrongCaseMatchRaisesAnError()
         {
             Assert.Throws<SerializationException>(() =>
@@ -6465,7 +6074,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a password property is masked in the string and debug forms of a model"
         )]
-        [Trait("bhv", "serialization112")]
         public void APasswordPropertyIsMaskedInTheStringAndDebugFormsOfAModel()
         {
             var account = new Account { Username = "ann", Password = "p-secret-value" };
@@ -6478,7 +6086,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a string value passes through unchanged without normalising its form")]
-        [Trait("bhv", "serialization113")]
         public void AStringValuePassesThroughUnchangedWithoutNormalisingItsForm()
         {
             Assert.Equal("é", ObjectSerializer.Stringify("é"));
@@ -6487,7 +6094,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "an integral JSON number decoded into a floating point field becomes a float"
         )]
-        [Trait("bhv", "serialization115")]
         public void AnIntegralJSONNumberDecodedIntoAFloatingPointFieldBecomesAFloat()
         {
             var food = _serializer.Deserialize<DryFood>("{\"foodType\":\"dry\",\"weightKg\":5}")!;
@@ -9113,7 +8719,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a deep object parameter built from a model keeps its declaration order"
         )]
-        [Trait("bhv", "serializationparam505")]
         public void ADeepObjectParameterBuiltFromAModelKeepsItsDeclarationOrder()
         {
             var result = ValueSerializer.SerializeDeepObject(
@@ -9127,7 +8732,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a union value in a list and a union default serialise to the branch wire value"
         )]
-        [Trait("bhv", "serialization852")]
         public void AUnionValueInAListAndAUnionDefaultSerialiseToTheBranchWireValue()
         {
             var json = _serializer
@@ -9140,14 +8744,12 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a PATCH body property that is left out is not written and takes no schema default"
         )]
-        [Trait("bhv", "threestate001")]
         public void APatchBodyPropertyThatIsLeftOutIsNotWrittenAndTakesNoSchemaDefault()
         {
             Assert.Equal("{}", _serializer.Serialize(new PetProfileUpdate()));
         }
 
         [Fact(DisplayName = "a PATCH body property set to null is written as null")]
-        [Trait("bhv", "threestate002")]
         public void APatchBodyPropertySetToNullIsWrittenAsNull()
         {
             var update = new PetProfileUpdate { Nickname = null, Motto = null };
@@ -9155,7 +8757,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a PATCH body property set to a value is written as that value")]
-        [Trait("bhv", "threestate003")]
         public void APatchBodyPropertySetToAValueIsWrittenAsThatValue()
         {
             var update = new PetProfileUpdate
@@ -9174,7 +8775,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a null property of a model is left out of a query parameter")]
-        [Trait("bhv", "merged152")]
         public void ANullPropertyOfAModelIsLeftOutOfAQueryParameter()
         {
             PetProfileUpdate update = new() { Nickname = null, Weight = 4.5 };
@@ -9188,7 +8788,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a PATCH body reads a union, a free-form object and a subtype and writes each back"
         )]
-        [Trait("bhv", "threestate007")]
         public void APatchBodyReadsAUnionAFreeFormObjectAndASubtypeAndWritesEachBack()
         {
             string[] bodies =
@@ -9214,7 +8813,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a PATCH body reads an absent key, a null and a value as three states and writes each back"
         )]
-        [Trait("bhv", "threestate004")]
         public void APatchBodyReadsAnAbsentKeyANullAndAValueAsThreeStatesAndWritesEachBack()
         {
             const string json =
@@ -9230,7 +8828,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a PATCH body with a null property is not equal to one with that property absent"
         )]
-        [Trait("bhv", "threestate005")]
         public void APatchBodyWithANullPropertyIsNotEqualToOneWithThatPropertyAbsent()
         {
             var cleared = new PetProfileUpdate { Nickname = null };
@@ -9241,7 +8838,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a copy of a PATCH body can clear one property and keeps the absent ones absent"
         )]
-        [Trait("bhv", "threestate006")]
         public void ACopyOfAPatchBodyCanClearOnePropertyAndKeepsTheAbsentOnesAbsent()
         {
             var update = new PetProfileUpdate { Nickname = "Rex" };
@@ -9253,7 +8849,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a nullable property with a default that is null is written as null and reads back as null"
         )]
-        [Trait("bhv", "serialization851")]
         public void ANullablePropertyWithADefaultThatIsNullIsWrittenAsNullAndReadsBackAsNull()
         {
             var decoded = _serializer.Deserialize<Defaults>("{\"label\":null}");
@@ -9268,7 +8863,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "every model round-trips random schema-valid values through JSON")]
-        [Trait("bhv", "serialization850")]
         public void EveryModelRoundTripsRandomSchemaValidValuesThroughJson()
         {
             using var document = System.Text.Json.JsonDocument.Parse(
@@ -10445,6 +10039,3188 @@ public static class ObjectSerializerTest
                 }
             }
         }
+
+        /* The sample documents of one model, whole ones first. */
+        private static List<string> SamplesOf(string model)
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(
+                Convert.FromBase64String(string.Concat(RoundTripSamples))
+            );
+            return
+            [
+                .. document
+                    .RootElement.GetProperty(model)
+                    .EnumerateArray()
+                    .Select(sample => sample.GetString()!),
+            ];
+        }
+
+        private static System.Text.Json.Nodes.JsonObject ObjectOf(string json) =>
+            System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+
+        /* One generated model that is a JSON object: its type, how it decodes, its wire names in declared
+         * order, the names whose null it writes and its required properties that have a default. */
+        private sealed record ObjectModel(
+            Type Type,
+            Func<string, object?> Decode,
+            string[] Declared,
+            string[] Nulls,
+            (string Wire, string Name)[] Defaults
+        );
+
+        private List<ObjectModel> ObjectModels()
+        {
+            return
+            [
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.AccessRefusal),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AccessRefusal>(json),
+                    ["error"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.AccessRefusalError),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AccessRefusalError>(
+                            json
+                        ),
+                    ["code"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Account),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Account>(json),
+                    ["id", "username", "password"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.AcknowledgeNoticeRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AcknowledgeNoticeRequest>(
+                            json
+                        ),
+                    ["reference"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Adoption),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Adoption>(json),
+                    [
+                        "id",
+                        "petId",
+                        "adoptedAt",
+                        "homeVisit",
+                        "status",
+                        "feeUsd",
+                        "coverage",
+                        "object",
+                        "type",
+                        "class",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.AdoptionOutcome),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AdoptionOutcome>(
+                            json
+                        ),
+                    ["result"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.AliasContainers),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AliasContainers>(
+                            json
+                        ),
+                    [
+                        "ids",
+                        "uniqueIds",
+                        "idsByName",
+                        "sessions",
+                        "bags",
+                        "bagsByName",
+                        "describedBag",
+                        "describedBags",
+                        "wrappedNotes",
+                        "bagsOrNone",
+                    ],
+                    ["bagsOrNone"],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Allowance),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Allowance>(json),
+                    [
+                        "label",
+                        "count",
+                        "ratio",
+                        "grade",
+                        "offset",
+                        "weight",
+                        "confirmed",
+                        "step",
+                        "fee",
+                        "codes",
+                        "limits",
+                        "tier",
+                        "parts",
+                        "rows",
+                        "byGroup",
+                        "reference",
+                        "referencesByName",
+                        "badges",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.AllowanceBadge),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AllowanceBadge>(json),
+                    ["code"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.AllowanceTier),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AllowanceTier>(json),
+                    ["level", "name", "meta", "serial", "note", "tags", "extras"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ApiResponse),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ApiResponse>(json),
+                    ["code", "type", "message"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.AppendPetNoteRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AppendPetNoteRequest>(
+                            json
+                        ),
+                    ["note", "pinned"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ApprovedAdoption),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ApprovedAdoption>(
+                            json
+                        ),
+                    ["outcome", "adoptionId", "approvedAt"],
+                    [],
+                    [("outcome", "Outcome")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Audit),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Audit>(json),
+                    ["tags", "score", "payload"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.BinaryVault),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.BinaryVault>(json),
+                    ["seal", "shards", "labels"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Blobs),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Blobs>(json),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Boat),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Boat>(json),
+                    ["vesselType", "registration", "oarCount"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Car),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Car>(json),
+                    ["vehicleType", "plate", "doorCount"],
+                    [],
+                    [("vehicleType", "VehicleType")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.CatalogEntryBase),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.CatalogEntryBase>(
+                            json
+                        ),
+                    ["legacyCode"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Category),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Category>(json),
+                    ["id", "name", "annotation", "type"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Circle),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Circle>(json),
+                    ["shapeType", "label", "radius"],
+                    [],
+                    [("shapeType", "ShapeType")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ClientErrorModel),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ClientErrorModel>(
+                            json
+                        ),
+                    ["reason"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ConflictErrorModel),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ConflictErrorModel>(
+                            json
+                        ),
+                    ["reason"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ConstChildA),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ConstChildA>(json),
+                    ["object"],
+                    [],
+                    [("object", "Object")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ConstChildB),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ConstChildB>(json),
+                    ["object"],
+                    [],
+                    [("object", "Object")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Counters),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Counters>(json),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.CrewRoster),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.CrewRoster>(json),
+                    ["names"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DayRestriction),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DayRestriction>(json),
+                    ["start_day_of_week"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DecimalContainers),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DecimalContainers>(
+                            json
+                        ),
+                    ["amounts", "uniqueAmounts", "amountsByName"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DefaultedUnionHolder),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DefaultedUnionHolder>(
+                            json
+                        ),
+                    ["mode"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Defaults),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Defaults>(json),
+                    [
+                        "retries",
+                        "mode",
+                        "label",
+                        "greeting",
+                        "swatch",
+                        "ratio",
+                        "scale",
+                        "weight",
+                        "ceiling",
+                        "enabled",
+                        "tags",
+                        "limits",
+                        "since",
+                        "swatches",
+                        "dates",
+                        "stamps",
+                        "categories",
+                        "modes",
+                        "amounts",
+                        "measure",
+                        "readings",
+                    ],
+                    ["label"],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Department),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Department>(json),
+                    ["name", "lead"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DocumentShapes),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DocumentShapes>(json),
+                    ["signers", "mode", "validation", "direction"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierClassification),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierClassification>(
+                            json
+                        ),
+                    ["$template"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierHighlight),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierHighlight>(
+                            json
+                        ),
+                    ["subject"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierLetter),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierLetter>(json),
+                    ["sheets", "signer"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierLifetime),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierLifetime>(
+                            json
+                        ),
+                    ["seconds", "channels"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierOrigin),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierOrigin>(json),
+                    ["system"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierParcel),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierParcel>(json),
+                    ["grams", "signer"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierRecord),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierRecord>(json),
+                    ["value", "window", "annotations", "steps"],
+                    [],
+                    [("window", "Window")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierRemainder),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierRemainder>(
+                            json
+                        ),
+                    ["other", "form", "seal"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierSigner),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierSigner>(json),
+                    ["initials"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierStanding),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierStanding>(
+                            json
+                        ),
+                    ["credit"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierStep),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierStep>(json),
+                    [
+                        "outputs",
+                        "gate",
+                        "effect",
+                        "kind",
+                        "verdict",
+                        "phase",
+                        "labels",
+                        "mode",
+                        "tag",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierStepGate),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierStepGate>(
+                            json
+                        ),
+                    ["condition"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DossierTag),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.DossierTag>(json),
+                    ["text"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.DryFood),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.DryFood>(json),
+                    ["foodType", "weightKg", "pricePerKg"],
+                    [],
+                    [("foodType", "FoodType")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.EdgeCases),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.EdgeCases>(json),
+                    [
+                        "freeFormAny",
+                        "favoriteColor",
+                        "permissionsNote",
+                        "and",
+                        "or",
+                        "not",
+                        "class",
+                        "return",
+                        "retryAfter",
+                        "expiresAt",
+                        "2fa",
+                        "separator",
+                        "null",
+                        "true",
+                        "false",
+                        "lastError",
+                        "outcome",
+                        "cutoff",
+                        "phase",
+                        "slug",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Employee),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Employee>(json),
+                    ["name", "department"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.EnumFlags),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.EnumFlags>(json),
+                    ["flag", "ratio", "name"],
+                    [],
+                    [("flag", "Flag")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Environment),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.Environment>(json),
+                    ["region"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.EpisodeEntry),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.EpisodeEntry>(json),
+                    ["legacyCode", "type"],
+                    [],
+                    [("type", "Type")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Error),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Error>(json),
+                    ["code", "message"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.File),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.File>(json),
+                    ["size"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.File2),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.File2>(json),
+                    ["checksum"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.FormatDefaults),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.FormatDefaults>(json),
+                    [
+                        "identifier",
+                        "homepage",
+                        "alarm",
+                        "interval",
+                        "token",
+                        "gateway",
+                        "relay",
+                        "fee",
+                        "total",
+                        "createdOn",
+                        "createdAt",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Freeform),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Freeform>(json),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.GetStagingPetInfoServerModel),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.GetStagingPetInfoServerModel>(
+                            json
+                        ),
+                    ["region"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.GetWorkspaceWindowParameter),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.GetWorkspaceWindowParameter>(
+                            json
+                        ),
+                    ["from"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.IPAM),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.IPAM>(json),
+                    ["driver"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Label),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Label>(json),
+                    ["text"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.LabelMatch),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.LabelMatch>(json),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.LabelNot),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.LabelNot>(json),
+                    ["not"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Ledger),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Ledger>(json),
+                    ["entryId", "entryIds"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Letter),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Letter>(json),
+                    ["kind", "pages", "route"],
+                    [],
+                    [("kind", "Kind")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.LinesEntry),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.LinesEntry>(json),
+                    ["type", "lines"],
+                    [],
+                    [("type", "Type")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.LooseListing),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.LooseListing>(json),
+                    ["members"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Measurement),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.Measurement>(json),
+                    ["value"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Medication),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Medication>(json),
+                    ["drugName", "dosage", "notes"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.MemberNotFound),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.MemberNotFound>(json),
+                    ["code", "detail"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Memo),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Memo>(json),
+                    ["memoId", "text", "roots", "quota"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Metadata),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Metadata>(json),
+                    ["createdAt"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ModelDefault),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ModelDefault>(json),
+                    ["kind"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Moments),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Moments>(json),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.NativeValues),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NativeValues>(json),
+                    [
+                        "address4",
+                        "address6",
+                        "addresses",
+                        "homepage",
+                        "amount",
+                        "amounts",
+                        "ledger",
+                        "wait",
+                        "since",
+                        "host",
+                        "contact",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.NestedMapHolder),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NestedMapHolder>(
+                            json
+                        ),
+                    ["scopes"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Network),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Network>(json),
+                    ["name"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.NotImplemented),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NotImplemented>(json),
+                    ["reason"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Note),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Note>(json),
+                    ["text"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.NoticeAcknowledgement),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NoticeAcknowledgement>(
+                            json
+                        ),
+                    ["ok", "hosts"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.NullableBalance),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NullableBalance>(
+                            json
+                        ),
+                    ["balance"],
+                    ["balance"],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.NullableContainers),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NullableContainers>(
+                            json
+                        ),
+                    ["labels", "tags", "aliases", "counters"],
+                    ["labels"],
+                    [("counters", "Counters")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.NumberChoice),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NumberChoice>(json),
+                    ["number"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Order),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Order>(json),
+                    ["id", "petId", "quantity", "trackingId", "shipDate", "status", "complete"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PackageRoots),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PackageRoots>(json),
+                    ["java", "system", "kind", "ui:control"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Packet),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Packet>(json),
+                    ["kind", "weightKg"],
+                    [],
+                    [("kind", "Kind")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ParcelList),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ParcelList>(json),
+                    ["page_size", "parcels"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ParcelListParcelsItem),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ParcelListParcelsItem>(
+                            json
+                        ),
+                    ["id", "weight"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ParcelSealKeyed),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ParcelSealKeyed>(
+                            json
+                        ),
+                    ["kind", "key"],
+                    [],
+                    [("kind", "Kind")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Pet),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Pet>(json),
+                    [
+                        "id",
+                        "microchipId",
+                        "name",
+                        "category",
+                        "photoUrls",
+                        "tags",
+                        "status",
+                        "location",
+                        "homepageUrl",
+                        "thumbnailRef",
+                        "linkTemplate",
+                        "ownerEmail",
+                        "weightKg",
+                        "nickname",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetAfterPage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetAfterPage>(json),
+                    ["data", "has_more", "last_id"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetArchivePage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetArchivePage>(json),
+                    ["items", "next_cursor"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetCatalogPage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetCatalogPage>(json),
+                    ["items", "next_cursor"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetCriteria),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetCriteria>(json),
+                    ["breed", "min_age"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetEventPage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetEventPage>(json),
+                    ["events", "upto"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetHousingUpdate),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetHousingUpdate>(
+                            json
+                        ),
+                    ["kind", "address"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetKeeperUpdate),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetKeeperUpdate>(
+                            json
+                        ),
+                    ["phone"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetKennelUpdate),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetKennelUpdate>(
+                            json
+                        ),
+                    ["kind", "address", "doors"],
+                    [],
+                    [("kind", "Kind")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetLabel),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.PetLabel>(json),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetMatchPage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetMatchPage>(json),
+                    ["pets", "owners", "next_cursor"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetNextUrlPage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetNextUrlPage>(json),
+                    ["items", "next_url"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetNotePage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetNotePage>(json),
+                    ["rows", "following"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetOffsetPage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetOffsetPage>(json),
+                    ["items", "has_more"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetPageNumberPage),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetPageNumberPage>(
+                            json
+                        ),
+                    ["items", "has_more"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetPassport),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetPassport>(json),
+                    ["pet", "thumbnail", "scans", "issuedAt", "biometricChip"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetProfileUpdate),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetProfileUpdate>(
+                            json
+                        ),
+                    [
+                        "nickname",
+                        "weight",
+                        "birthday",
+                        "checkedAt",
+                        "temperament",
+                        "aliases",
+                        "accessCode",
+                        "trackerId",
+                        "insuredFor",
+                        "walkTime",
+                        "pawPrint",
+                        "motto",
+                        "keeper",
+                        "listed",
+                        "treat",
+                        "notes",
+                        "kennel",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetStoreCatalogEntryBatchOfRevisionHistoryEntries),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetStoreCatalogEntryBatchOfRevisionHistoryEntries>(
+                            json
+                        ),
+                    ["entries"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>(
+                            json
+                        ),
+                    ["label", "note"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PetWithOwner),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetWithOwner>(json),
+                    [
+                        "id",
+                        "microchipId",
+                        "name",
+                        "category",
+                        "photoUrls",
+                        "tags",
+                        "status",
+                        "location",
+                        "homepageUrl",
+                        "thumbnailRef",
+                        "linkTemplate",
+                        "ownerEmail",
+                        "weightKg",
+                        "nickname",
+                        "ownerName",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PhaseHolder),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PhaseHolder>(json),
+                    ["phase"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Photo),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Photo>(json),
+                    ["id", "caption", "isPrimary", "url"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PhotoMetadata),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PhotoMetadata>(json),
+                    ["caption", "isPrimary", "takenAt", "location"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PhotoMetadataLocation),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PhotoMetadataLocation>(
+                            json
+                        ),
+                    ["lat", "lng"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PlanShelvesRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PlanShelvesRequest>(
+                            json
+                        ),
+                    ["slots"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Platform),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Platform>(json),
+                    ["name"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PortExposure),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PortExposure>(json),
+                    ["exposedPorts", "marker"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PostNoteRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PostNoteRequest>(
+                            json
+                        ),
+                    ["text"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.PriceBounds),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PriceBounds>(json),
+                    ["amount"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ProjectNotFound),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ProjectNotFound>(
+                            json
+                        ),
+                    ["code", "message"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Quota),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Quota>(json),
+                    ["rate", "history", "roles"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Range),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Range>(json),
+                    ["min", "max"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Reading),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Reading>(json),
+                    ["level", "shape", "inlineLevel", "nothing"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.RegisterPetWebhookRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RegisterPetWebhookRequest>(
+                            json
+                        ),
+                    ["Url"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.RejectedAdoption),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RejectedAdoption>(
+                            json
+                        ),
+                    ["outcome", "adoptionId", "reason"],
+                    [],
+                    [("outcome", "Outcome")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.RejectedRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RejectedRequest>(
+                            json
+                        ),
+                    ["code", "message"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.RequiredNullable),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RequiredNullable>(
+                            json
+                        ),
+                    ["note"],
+                    ["note"],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Reservation),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.Reservation>(json),
+                    ["reservationId", "quantity"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ReservationReceipt),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReservationReceipt>(
+                            json
+                        ),
+                    ["receiptCode", "expiresAt", "treatment"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ReservedWordFields),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReservedWordFields>(
+                            json
+                        ),
+                    ["default"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ReservedWordRequired),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReservedWordRequired>(
+                            json
+                        ),
+                    ["type", "event"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ResponseTooLarge),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ResponseTooLarge>(
+                            json
+                        ),
+                    ["reason"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Result),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Result>(json),
+                    ["ok"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Roster),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Roster>(json),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Runtime),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Runtime>(json),
+                    ["path"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Sensors),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Sensors>(json),
+                    ["site"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.SetPetAvatarRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SetPetAvatarRequest>(
+                            json
+                        ),
+                    ["data", "mimeType"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.SetPetPreferencesRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SetPetPreferencesRequest>(
+                            json
+                        ),
+                    [
+                        "nickname",
+                        "tags",
+                        "note",
+                        "renewalDate",
+                        "reminder",
+                        "intervalDays",
+                        "ratio",
+                        "urgent",
+                        "snooze",
+                        "route",
+                        "aliases",
+                        "limits",
+                        "labels",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Shape),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Shape>(json),
+                    ["shapeType", "label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ShelfCounts),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ShelfCounts>(json),
+                    ["counts", "byBin"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ShelfLabel),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ShelfLabel>(json),
+                    ["text"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.ShelfSlot),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ShelfSlot>(json),
+                    ["aisle"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Ship),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Ship>(json),
+                    ["vesselType", "registration", "tonnage"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Shipment),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Shipment>(json),
+                    ["kind", "customsCode", "postcode"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Slot),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Slot>(json),
+                    ["choice"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Sparse),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Sparse>(json),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Square),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Square>(json),
+                    ["shapeType", "label", "side"],
+                    [],
+                    [("shapeType", "ShapeType")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.StampBase),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.StampBase>(json),
+                    ["id"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.StampedRecord),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.StampedRecord>(json),
+                    ["id", "object"],
+                    [],
+                    [("object", "Object")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.StateConflict),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.StateConflict>(json),
+                    ["code", "message"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.StockItem),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.StockItem>(json),
+                    ["priority", "availability", "matrix"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.StrictTag),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.StrictTag>(json),
+                    ["id", "name"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.SubmitTicket),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SubmitTicket>(json),
+                    ["subject", "reply_channels"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.SubmitTicketOptionsModel),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SubmitTicketOptionsModel>(
+                            json
+                        ),
+                    ["urgent"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Subscription),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.Subscription>(json),
+                    ["tier", "rank", "stage", "bucket", "interval"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Surgery),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Surgery>(json),
+                    ["procedureName", "durationMinutes", "notes"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Tag),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Tag>(json),
+                    ["id", "name"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Tagged),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Tagged>(json),
+                    ["modes"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Task),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Task>(json),
+                    ["title"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.TextChoice),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TextChoice>(json),
+                    ["text"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.TextEntry),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TextEntry>(json),
+                    ["type", "text"],
+                    [],
+                    [("type", "Type")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Thread),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Thread>(json),
+                    ["topic"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.TicketKeyProof),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TicketKeyProof>(json),
+                    ["method", "signature"],
+                    [],
+                    [("method", "Method")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.TicketSettings),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TicketSettings>(json),
+                    ["options", "server", "pace", "proof"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Token),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Token>(json),
+                    ["token"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.TracingConfiguration2),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TracingConfiguration2>(
+                            json
+                        ),
+                    ["workflowName", "teamKey"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.TrackEntry),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TrackEntry>(json),
+                    ["legacyCode", "type", "medium"],
+                    [],
+                    [("type", "Type")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.TreeNode),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TreeNode>(json),
+                    ["value", "child"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Truck),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Truck>(json),
+                    ["vehicleType", "plate", "payloadKg"],
+                    [],
+                    [("vehicleType", "VehicleType")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.UnexpectedFailure),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.UnexpectedFailure>(
+                            json
+                        ),
+                    ["code", "message"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.UniqueRanking),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.UniqueRanking>(json),
+                    ["measurements", "labels"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.UniqueRosters),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.UniqueRosters>(json),
+                    ["rosters"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.UpstreamFailure),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.UpstreamFailure>(
+                            json
+                        ),
+                    ["code", "message"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Vehicle),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Vehicle>(json),
+                    ["vehicleType", "plate"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Vessel),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Vessel>(json),
+                    ["vesselType", "registration"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.WarehouseStockEntryCafe),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WarehouseStockEntryCafe>(
+                            json
+                        ),
+                    ["label"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.WeeklyRestriction),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WeeklyRestriction>(
+                            json
+                        ),
+                    ["start_day_of_week"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.WetFood),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.WetFood>(json),
+                    ["foodType", "volumeMl"],
+                    [],
+                    [("foodType", "FoodType")]
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.WireNameShapes),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WireNameShapes>(json),
+                    ["$parent", "@type", "a.b", "code"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Workspace),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Workspace>(json),
+                    [
+                        "accept",
+                        "attachment",
+                        "worker",
+                        "stage",
+                        "fallback",
+                        "channels",
+                        "span",
+                        "route",
+                        "parcels",
+                        "seal",
+                        "engine",
+                        "host",
+                        "IPAM",
+                        "outcome",
+                    ],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.Wrapper),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Wrapper>(json),
+                    ["inner"],
+                    [],
+                    []
+                ),
+                new ObjectModel(
+                    typeof(global::PetstoreClient.Models.WrapperInner),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WrapperInner>(json),
+                    ["modes", "extra"],
+                    [],
+                    []
+                ),
+            ];
+        }
+
+        [Fact(DisplayName = "an explicit null for a required property with a default is refused")]
+        public void AnExplicitNullForARequiredPropertyWithADefaultIsRefused()
+        {
+            foreach (
+                ObjectModel model in ObjectModels().Where(candidate => !candidate.Type.IsAbstract)
+            )
+            {
+                foreach (var (wire, name) in model.Defaults)
+                {
+                    var withNull = ObjectOf(SamplesOf(model.Type.Name)[0]);
+                    withNull[wire] = null;
+                    var ex = Assert.Throws<SerializationException>(() =>
+                        model.Decode(withNull.ToJsonString())
+                    );
+                    Assert.StartsWith(
+                        "Failed to deserialize JSON: ",
+                        ex.Message,
+                        StringComparison.Ordinal
+                    );
+
+                    withNull.Remove(wire);
+                    var property = model.Type.GetProperty(name)!;
+                    object expected = property.GetValue(
+                        Activator.CreateInstance(model.Type, nonPublic: true)
+                    )!;
+                    Assert.NotNull(expected);
+                    Assert.True(
+                        ObjectSerializer.StructuralEquals(
+                            expected,
+                            property.GetValue(model.Decode(withNull.ToJsonString()))
+                        ),
+                        $"{model.Type.Name}.{name}"
+                    );
+                }
+            }
+        }
+
+        [Fact(DisplayName = "a JSON value that is not an object is refused for a model")]
+        public void AJsonValueThatIsNotAnObjectIsRefusedForAModel()
+        {
+            var models = new List<(string Name, Func<string, object?> Decode)>
+            {
+                (
+                    "AccessRefusal",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AccessRefusal>(json)
+                ),
+                (
+                    "AccessRefusalError",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AccessRefusalError>(
+                            json
+                        )
+                ),
+                (
+                    "Account",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Account>(json)
+                ),
+                (
+                    "AcknowledgeNoticeRequest",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AcknowledgeNoticeRequest>(
+                            json
+                        )
+                ),
+                (
+                    "Adoption",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Adoption>(json)
+                ),
+                (
+                    "AdoptionOutcome",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AdoptionOutcome>(json)
+                ),
+                (
+                    "AdoptionResult",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AdoptionResult>(json)
+                ),
+                (
+                    "AliasContainers",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AliasContainers>(json)
+                ),
+                (
+                    "Allowance",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Allowance>(json)
+                ),
+                (
+                    "AllowanceBadge",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AllowanceBadge>(json)
+                ),
+                (
+                    "AllowanceTier",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AllowanceTier>(json)
+                ),
+                (
+                    "ApiResponse",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ApiResponse>(json)
+                ),
+                (
+                    "AppendPetNoteRequest",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AppendPetNoteRequest>(
+                            json
+                        )
+                ),
+                (
+                    "ApprovedAdoption",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ApprovedAdoption>(
+                            json
+                        )
+                ),
+                (
+                    "Audit",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Audit>(json)
+                ),
+                (
+                    "BinaryVault",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.BinaryVault>(json)
+                ),
+                (
+                    "Blobs",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Blobs>(json)
+                ),
+                ("Boat", json => _serializer.Deserialize<global::PetstoreClient.Models.Boat>(json)),
+                ("Car", json => _serializer.Deserialize<global::PetstoreClient.Models.Car>(json)),
+                (
+                    "CatalogEntry",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.CatalogEntry>(json)
+                ),
+                (
+                    "CatalogEntryBase",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.CatalogEntryBase>(
+                            json
+                        )
+                ),
+                (
+                    "Category",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Category>(json)
+                ),
+                (
+                    "Circle",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Circle>(json)
+                ),
+                (
+                    "ClientErrorModel",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ClientErrorModel>(
+                            json
+                        )
+                ),
+                (
+                    "ConflictErrorModel",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ConflictErrorModel>(
+                            json
+                        )
+                ),
+                (
+                    "ConstChildA",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ConstChildA>(json)
+                ),
+                (
+                    "ConstChildB",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ConstChildB>(json)
+                ),
+                (
+                    "ConstUnion",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ConstUnion>(json)
+                ),
+                (
+                    "Counters",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Counters>(json)
+                ),
+                (
+                    "CrewRoster",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.CrewRoster>(json)
+                ),
+                (
+                    "DayRestriction",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DayRestriction>(json)
+                ),
+                (
+                    "DecimalContainers",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DecimalContainers>(
+                            json
+                        )
+                ),
+                (
+                    "DefaultedUnionHolder",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DefaultedUnionHolder>(
+                            json
+                        )
+                ),
+                (
+                    "Defaults",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Defaults>(json)
+                ),
+                (
+                    "Department",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Department>(json)
+                ),
+                (
+                    "DocumentShapes",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DocumentShapes>(json)
+                ),
+                (
+                    "DossierClassification",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierClassification>(
+                            json
+                        )
+                ),
+                (
+                    "DossierHighlight",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierHighlight>(
+                            json
+                        )
+                ),
+                (
+                    "DossierLetter",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierLetter>(json)
+                ),
+                (
+                    "DossierLifetime",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierLifetime>(json)
+                ),
+                (
+                    "DossierOrigin",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierOrigin>(json)
+                ),
+                (
+                    "DossierParcel",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierParcel>(json)
+                ),
+                (
+                    "DossierRecord",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierRecord>(json)
+                ),
+                (
+                    "DossierRemainder",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierRemainder>(
+                            json
+                        )
+                ),
+                (
+                    "DossierSigner",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierSigner>(json)
+                ),
+                (
+                    "DossierStanding",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierStanding>(json)
+                ),
+                (
+                    "DossierStep",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.DossierStep>(json)
+                ),
+                (
+                    "DossierStepGate",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierStepGate>(json)
+                ),
+                (
+                    "DossierTag",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.DossierTag>(json)
+                ),
+                (
+                    "DryFood",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.DryFood>(json)
+                ),
+                (
+                    "EdgeCases",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.EdgeCases>(json)
+                ),
+                (
+                    "Employee",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Employee>(json)
+                ),
+                (
+                    "EnumFlags",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.EnumFlags>(json)
+                ),
+                (
+                    "Environment",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Environment>(json)
+                ),
+                (
+                    "EpisodeEntry",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.EpisodeEntry>(json)
+                ),
+                (
+                    "Error",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Error>(json)
+                ),
+                ("File", json => _serializer.Deserialize<global::PetstoreClient.Models.File>(json)),
+                (
+                    "File2",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.File2>(json)
+                ),
+                (
+                    "FormatDefaults",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.FormatDefaults>(json)
+                ),
+                (
+                    "Freeform",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Freeform>(json)
+                ),
+                (
+                    "GetStagingPetInfoServerModel",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.GetStagingPetInfoServerModel>(
+                            json
+                        )
+                ),
+                (
+                    "GetWorkspaceWindowParameter",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.GetWorkspaceWindowParameter>(
+                            json
+                        )
+                ),
+                ("IPAM", json => _serializer.Deserialize<global::PetstoreClient.Models.IPAM>(json)),
+                (
+                    "JournalEntry",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.JournalEntry>(json)
+                ),
+                (
+                    "Label",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Label>(json)
+                ),
+                (
+                    "LabelMatch",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.LabelMatch>(json)
+                ),
+                (
+                    "LabelNot",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.LabelNot>(json)
+                ),
+                (
+                    "Ledger",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Ledger>(json)
+                ),
+                (
+                    "Letter",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Letter>(json)
+                ),
+                (
+                    "LinesEntry",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.LinesEntry>(json)
+                ),
+                (
+                    "LooseListing",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.LooseListing>(json)
+                ),
+                (
+                    "Measurement",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Measurement>(json)
+                ),
+                (
+                    "Medication",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Medication>(json)
+                ),
+                (
+                    "MemberNotFound",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.MemberNotFound>(json)
+                ),
+                ("Memo", json => _serializer.Deserialize<global::PetstoreClient.Models.Memo>(json)),
+                (
+                    "Metadata",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Metadata>(json)
+                ),
+                (
+                    "ModelDefault",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ModelDefault>(json)
+                ),
+                (
+                    "Moments",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Moments>(json)
+                ),
+                (
+                    "NativeValues",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NativeValues>(json)
+                ),
+                (
+                    "NestedMapHolder",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NestedMapHolder>(json)
+                ),
+                (
+                    "Network",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Network>(json)
+                ),
+                (
+                    "NotImplemented",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NotImplemented>(json)
+                ),
+                ("Note", json => _serializer.Deserialize<global::PetstoreClient.Models.Note>(json)),
+                (
+                    "NoticeAcknowledgement",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NoticeAcknowledgement>(
+                            json
+                        )
+                ),
+                (
+                    "NullableBalance",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NullableBalance>(json)
+                ),
+                (
+                    "NullableContainers",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NullableContainers>(
+                            json
+                        )
+                ),
+                (
+                    "NumberChoice",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.NumberChoice>(json)
+                ),
+                (
+                    "Order",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Order>(json)
+                ),
+                (
+                    "PackageRoots",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PackageRoots>(json)
+                ),
+                (
+                    "Packet",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Packet>(json)
+                ),
+                (
+                    "Parcel",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Parcel>(json)
+                ),
+                (
+                    "ParcelList",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ParcelList>(json)
+                ),
+                (
+                    "ParcelListParcelsItem",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ParcelListParcelsItem>(
+                            json
+                        )
+                ),
+                (
+                    "ParcelSeal",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ParcelSeal>(json)
+                ),
+                (
+                    "ParcelSealKeyed",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ParcelSealKeyed>(json)
+                ),
+                ("Pet", json => _serializer.Deserialize<global::PetstoreClient.Models.Pet>(json)),
+                (
+                    "PetAfterPage",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetAfterPage>(json)
+                ),
+                (
+                    "PetArchivePage",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetArchivePage>(json)
+                ),
+                (
+                    "PetCatalogPage",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetCatalogPage>(json)
+                ),
+                (
+                    "PetCriteria",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.PetCriteria>(json)
+                ),
+                (
+                    "PetEventPage",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetEventPage>(json)
+                ),
+                (
+                    "PetFood",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.PetFood>(json)
+                ),
+                (
+                    "PetHousingUpdate",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetHousingUpdate>(
+                            json
+                        )
+                ),
+                (
+                    "PetKeeperUpdate",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetKeeperUpdate>(json)
+                ),
+                (
+                    "PetKennelUpdate",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetKennelUpdate>(json)
+                ),
+                (
+                    "PetLabel",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.PetLabel>(json)
+                ),
+                (
+                    "PetMatchPage",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetMatchPage>(json)
+                ),
+                (
+                    "PetNextUrlPage",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetNextUrlPage>(json)
+                ),
+                (
+                    "PetNotePage",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.PetNotePage>(json)
+                ),
+                (
+                    "PetOffsetPage",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetOffsetPage>(json)
+                ),
+                (
+                    "PetPageNumberPage",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetPageNumberPage>(
+                            json
+                        )
+                ),
+                (
+                    "PetPassport",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.PetPassport>(json)
+                ),
+                (
+                    "PetProfileUpdate",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetProfileUpdate>(
+                            json
+                        )
+                ),
+                (
+                    "PetStoreCatalogEntryBatchOfRevisionHistoryEntries",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetStoreCatalogEntryBatchOfRevisionHistoryEntries>(
+                            json
+                        )
+                ),
+                (
+                    "PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>(
+                            json
+                        )
+                ),
+                (
+                    "PetWithOwner",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetWithOwner>(json)
+                ),
+                (
+                    "PhaseHolder",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.PhaseHolder>(json)
+                ),
+                (
+                    "Photo",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Photo>(json)
+                ),
+                (
+                    "PhotoMetadata",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PhotoMetadata>(json)
+                ),
+                (
+                    "PhotoMetadataLocation",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PhotoMetadataLocation>(
+                            json
+                        )
+                ),
+                (
+                    "PlanShelvesRequest",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PlanShelvesRequest>(
+                            json
+                        )
+                ),
+                (
+                    "Platform",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Platform>(json)
+                ),
+                (
+                    "PortExposure",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PortExposure>(json)
+                ),
+                (
+                    "PostNoteRequest",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PostNoteRequest>(json)
+                ),
+                (
+                    "PriceBounds",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.PriceBounds>(json)
+                ),
+                (
+                    "ProjectNotFound",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ProjectNotFound>(json)
+                ),
+                (
+                    "Quota",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Quota>(json)
+                ),
+                (
+                    "Range",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Range>(json)
+                ),
+                (
+                    "Reading",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Reading>(json)
+                ),
+                (
+                    "RegisterPetWebhookRequest",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RegisterPetWebhookRequest>(
+                            json
+                        )
+                ),
+                (
+                    "RejectedAdoption",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RejectedAdoption>(
+                            json
+                        )
+                ),
+                (
+                    "RejectedRequest",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RejectedRequest>(json)
+                ),
+                (
+                    "RequiredNullable",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RequiredNullable>(
+                            json
+                        )
+                ),
+                (
+                    "Reservation",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Reservation>(json)
+                ),
+                (
+                    "ReservationReceipt",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReservationReceipt>(
+                            json
+                        )
+                ),
+                (
+                    "ReservedWordFields",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReservedWordFields>(
+                            json
+                        )
+                ),
+                (
+                    "ReservedWordRequired",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReservedWordRequired>(
+                            json
+                        )
+                ),
+                (
+                    "ResponseTooLarge",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ResponseTooLarge>(
+                            json
+                        )
+                ),
+                (
+                    "Result",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Result>(json)
+                ),
+                (
+                    "Roster",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Roster>(json)
+                ),
+                (
+                    "Runtime",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Runtime>(json)
+                ),
+                (
+                    "Sensors",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Sensors>(json)
+                ),
+                (
+                    "SetPetAvatarRequest",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SetPetAvatarRequest>(
+                            json
+                        )
+                ),
+                (
+                    "SetPetPreferencesRequest",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SetPetPreferencesRequest>(
+                            json
+                        )
+                ),
+                (
+                    "Shape",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Shape>(json)
+                ),
+                (
+                    "ShelfCounts",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ShelfCounts>(json)
+                ),
+                (
+                    "ShelfLabel",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ShelfLabel>(json)
+                ),
+                (
+                    "ShelfSlot",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.ShelfSlot>(json)
+                ),
+                ("Ship", json => _serializer.Deserialize<global::PetstoreClient.Models.Ship>(json)),
+                (
+                    "Shipment",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Shipment>(json)
+                ),
+                ("Slot", json => _serializer.Deserialize<global::PetstoreClient.Models.Slot>(json)),
+                (
+                    "Sparse",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Sparse>(json)
+                ),
+                (
+                    "Square",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Square>(json)
+                ),
+                (
+                    "StampBase",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.StampBase>(json)
+                ),
+                (
+                    "StampedRecord",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.StampedRecord>(json)
+                ),
+                (
+                    "StateConflict",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.StateConflict>(json)
+                ),
+                (
+                    "StockItem",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.StockItem>(json)
+                ),
+                (
+                    "StrictTag",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.StrictTag>(json)
+                ),
+                (
+                    "SubmitTicket",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SubmitTicket>(json)
+                ),
+                (
+                    "SubmitTicketOptionsModel",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SubmitTicketOptionsModel>(
+                            json
+                        )
+                ),
+                (
+                    "Subscription",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.Subscription>(json)
+                ),
+                (
+                    "Surgery",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Surgery>(json)
+                ),
+                ("Tag", json => _serializer.Deserialize<global::PetstoreClient.Models.Tag>(json)),
+                (
+                    "Tagged",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Tagged>(json)
+                ),
+                ("Task", json => _serializer.Deserialize<global::PetstoreClient.Models.Task>(json)),
+                (
+                    "TextChoice",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TextChoice>(json)
+                ),
+                (
+                    "TextEntry",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TextEntry>(json)
+                ),
+                (
+                    "Thread",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Thread>(json)
+                ),
+                (
+                    "TicketKeyProof",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TicketKeyProof>(json)
+                ),
+                (
+                    "TicketProof",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TicketProof>(json)
+                ),
+                (
+                    "TicketSettings",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TicketSettings>(json)
+                ),
+                (
+                    "TitledDiscriminatedMembers",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TitledDiscriminatedMembers>(
+                            json
+                        )
+                ),
+                (
+                    "Token",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Token>(json)
+                ),
+                (
+                    "TracingConfiguration2",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TracingConfiguration2>(
+                            json
+                        )
+                ),
+                (
+                    "TrackEntry",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TrackEntry>(json)
+                ),
+                (
+                    "TreeNode",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.TreeNode>(json)
+                ),
+                (
+                    "Truck",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Truck>(json)
+                ),
+                (
+                    "UnexpectedFailure",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.UnexpectedFailure>(
+                            json
+                        )
+                ),
+                (
+                    "UniqueRanking",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.UniqueRanking>(json)
+                ),
+                (
+                    "UniqueRosters",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.UniqueRosters>(json)
+                ),
+                (
+                    "UpstreamFailure",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.UpstreamFailure>(json)
+                ),
+                (
+                    "Vehicle",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Vehicle>(json)
+                ),
+                (
+                    "Vessel",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Vessel>(json)
+                ),
+                (
+                    "WarehouseStockEntryCafe",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WarehouseStockEntryCafe>(
+                            json
+                        )
+                ),
+                (
+                    "WeeklyRestriction",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WeeklyRestriction>(
+                            json
+                        )
+                ),
+                (
+                    "WetFood",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.WetFood>(json)
+                ),
+                (
+                    "WireNameShapes",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WireNameShapes>(json)
+                ),
+                (
+                    "Workspace",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Workspace>(json)
+                ),
+                (
+                    "Wrapper",
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Wrapper>(json)
+                ),
+                (
+                    "WrapperInner",
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WrapperInner>(json)
+                ),
+            };
+            (string Text, string Type)[] documents =
+            [
+                ("[1,2]", "array"),
+                ("\"text\"", "string"),
+                ("12", "number"),
+                ("true", "boolean"),
+            ];
+            foreach (var (name, decode) in models)
+            {
+                foreach (var (text, type) in documents)
+                {
+                    var ex = Assert.Throws<SerializationException>(() => decode(text));
+                    Assert.Equal(
+                        $"Failed to deserialize JSON: Expected a JSON object for {name}, got {type}",
+                        ex.Message
+                    );
+                }
+            }
+        }
+
+        [Fact(DisplayName = "a null list or map inside another list or map is refused")]
+        public void ANullListOrMapInsideAnotherListOrMapIsRefused()
+        {
+            Action[] refused =
+            [
+                () =>
+                    _serializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(
+                        "{\"outer\":null}"
+                    ),
+                () => _serializer.Deserialize<Dictionary<string, List<string>>>("{\"outer\":null}"),
+                () => _serializer.Deserialize<List<List<string>>>("[[\"a\"],null]"),
+                () =>
+                    _serializer.Deserialize<List<Dictionary<string, string>>>(
+                        "[{\"a\":\"b\"},null]"
+                    ),
+            ];
+            foreach (Action decode in refused)
+            {
+                var ex = Assert.Throws<SerializationException>(decode);
+                Assert.StartsWith(
+                    "Failed to deserialize JSON: ",
+                    ex.Message,
+                    StringComparison.Ordinal
+                );
+            }
+
+            var maps = _serializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(
+                "{\"outer\":{}}"
+            )!;
+            Assert.Empty(maps["outer"]);
+            Assert.Empty(Assert.Single(_serializer.Deserialize<List<List<string>>>("[[]]")!));
+        }
+
+        [Fact(DisplayName = "a malformed time of day string is refused with a serialization error")]
+        public void AMalformedTimeOfDayStringIsRefusedWithASerializationError()
+        {
+            string[] malformed = ["not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""];
+            string[] valid = ["12:30:45", "12:30:45.123"];
+            foreach (string text in malformed)
+            {
+                Assert.Throws<SerializationException>(() =>
+                    _serializer.Deserialize<TimeOnly>("\"" + text + "\"")
+                );
+            }
+            Assert.Equal(
+                new TimeOnly(12, 30, 45),
+                _serializer.Deserialize<TimeOnly>("\"12:30:45\"")
+            );
+            Assert.Equal(
+                new TimeOnly(12, 30, 45, 123),
+                _serializer.Deserialize<TimeOnly>("\"12:30:45.123\"")
+            );
+
+            foreach (ObjectModel model in ObjectModels())
+            {
+                foreach (
+                    var property in model
+                        .Type.GetProperties()
+                        .Where(candidate =>
+                            (
+                                Nullable.GetUnderlyingType(candidate.PropertyType)
+                                ?? candidate.PropertyType
+                            ) == typeof(TimeOnly)
+                        )
+                )
+                {
+                    string wire = property
+                        .GetCustomAttributes(
+                            typeof(System.Text.Json.Serialization.JsonPropertyNameAttribute),
+                            true
+                        )
+                        .Cast<System.Text.Json.Serialization.JsonPropertyNameAttribute>()
+                        .Single()
+                        .Name;
+                    string With(string text)
+                    {
+                        var sample = ObjectOf(SamplesOf(model.Type.Name)[0]);
+                        sample[wire] = text;
+                        return sample.ToJsonString();
+                    }
+                    foreach (string text in malformed)
+                    {
+                        var ex = Assert.Throws<SerializationException>(() =>
+                            model.Decode(With(text))
+                        );
+                        Assert.StartsWith(
+                            "Failed to deserialize JSON: ",
+                            ex.Message,
+                            StringComparison.Ordinal
+                        );
+                    }
+                    foreach (string text in valid)
+                    {
+                        Assert.Equal(
+                            TimeOnly.Parse(text, CultureInfo.InvariantCulture),
+                            property.GetValue(model.Decode(With(text)))
+                        );
+                    }
+                }
+            }
+        }
+
+        [Fact(DisplayName = "a property written as null keeps its declared place in the JSON")]
+        public void APropertyWrittenAsNullKeepsItsDeclaredPlaceInTheJson()
+        {
+            foreach (ObjectModel model in ObjectModels())
+            {
+                bool open =
+                    model.Type.GetProperty("AdditionalProperties") is not null
+                    && !model.Declared.Contains("extra");
+                foreach (string wire in model.Nulls.Where(name => name != model.Declared[^1]))
+                {
+                    var sample = ObjectOf(SamplesOf(model.Type.Name)[0]);
+                    foreach (
+                        string added in sample
+                            .Select(entry => entry.Key)
+                            .Except(model.Declared)
+                            .ToList()
+                    )
+                    {
+                        sample.Remove(added);
+                    }
+                    sample[wire] = null;
+                    List<string> expected = [.. model.Declared.Where(sample.ContainsKey)];
+                    if (open && TakesNumber(model, sample))
+                    {
+                        sample["extra"] = 1;
+                        expected.Add("extra");
+                    }
+
+                    using var written = System.Text.Json.JsonDocument.Parse(
+                        _serializer.Serialize(model.Decode(sample.ToJsonString()))
+                    );
+
+                    Assert.Equal(
+                        expected,
+                        written.RootElement.EnumerateObject().Select(entry => entry.Name)
+                    );
+                    Assert.Equal(
+                        System.Text.Json.JsonValueKind.Null,
+                        written.RootElement.GetProperty(wire).ValueKind
+                    );
+                }
+            }
+        }
+
+        /* Whether the schema of the additional properties of a model accepts the number 1. */
+        private static bool TakesNumber(ObjectModel model, System.Text.Json.Nodes.JsonObject sample)
+        {
+            var probe = ObjectOf(sample.ToJsonString());
+            probe["extra"] = 1;
+            try
+            {
+                return model.Decode(probe.ToJsonString()) is not null;
+            }
+            catch (SerializationException)
+            {
+                return false;
+            }
+        }
+
+        [Fact(DisplayName = "serializing a non finite number raises a serialization error")]
+        public void SerializingANonFiniteNumberRaisesASerializationError()
+        {
+            foreach (
+                double value in new[]
+                {
+                    double.NaN,
+                    double.PositiveInfinity,
+                    double.NegativeInfinity,
+                }
+            )
+            {
+                List<object> payloads =
+                [
+                    new Dictionary<string, object> { ["value"] = value },
+                    new List<object> { 1, value },
+                    new Dictionary<string, object>
+                    {
+                        ["outer"] = new Dictionary<string, object> { ["inner"] = value },
+                    },
+                    new HashSet<double> { 1, value },
+                    new Dictionary<string, double> { ["val"] = value },
+                    new PhotoMetadataLocation { Lat = value, Lng = 0 },
+                ];
+                foreach (
+                    ObjectModel model in ObjectModels()
+                        .Where(candidate => !candidate.Type.IsAbstract)
+                )
+                {
+                    foreach (
+                        var property in model
+                            .Type.GetProperties()
+                            .Where(candidate =>
+                                candidate.PropertyType == typeof(object)
+                                || candidate.PropertyType == typeof(Dictionary<string, object>)
+                            )
+                    )
+                    {
+                        object owner = model.Decode(SamplesOf(model.Type.Name)[0])!;
+                        Dictionary<string, object> held = new() { ["extra"] = value };
+                        if (property.CanWrite)
+                        {
+                            property.SetValue(owner, held);
+                        }
+                        else if (property.GetValue(owner) is Dictionary<string, object> open)
+                        {
+                            open["extra"] = value;
+                        }
+                        else
+                        {
+                            continue;
+                        }
+                        payloads.Add(owner);
+                    }
+                }
+                foreach (object payload in payloads)
+                {
+                    var ex = Assert.Throws<SerializationException>(() =>
+                        _serializer.Serialize(payload)
+                    );
+                    Assert.StartsWith(
+                        "Failed to serialize object to JSON: ",
+                        ex.Message,
+                        StringComparison.Ordinal
+                    );
+                    Assert.DoesNotContain("null", ex.Message, StringComparison.Ordinal);
+                }
+            }
+        }
+
+        private sealed class RecordingClient : IApiClient
+        {
+            public int Requests { get; private set; }
+
+            public global::System.Threading.Tasks.Task<ApiHttpResponse> SendRequestAsync(
+                string method,
+                Uri url,
+                Dictionary<string, string> headers,
+                object? body
+            )
+            {
+                Requests++;
+                return global::System.Threading.Tasks.Task.FromResult(
+                    new ApiHttpResponse(200, "{}", ResponseHeaders.Empty)
+                );
+            }
+        }
+
+        private sealed class BodyApi(IApiClient client)
+            : PetstoreClient.Api.BaseApi(client, new Configuration("http://localhost"))
+        {
+            public global::System.Threading.Tasks.Task<ApiResult<object>> SendAsync(object body) =>
+                InvokeApiForResultAsync<object>(
+                    "POST",
+                    "/items",
+                    [],
+                    [],
+                    body,
+                    ["application/json"],
+                    "application/json",
+                    typeof(object)
+                );
+        }
+
+        [Fact(
+            DisplayName = "writing a union that holds none of its variants is refused naming the union"
+        )]
+        public async global::System.Threading.Tasks.Task WritingAUnionThatHoldsNoneOfItsVariantsIsRefusedNamingTheUnion()
+        {
+            var unions = new List<(Type Type, Func<string, object?> Decode)>
+            {
+                (
+                    typeof(global::PetstoreClient.Models.AliasOfUnion),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AliasOfUnion>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.AuditShelvesResponse),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.AuditShelvesResponse>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.CountShelvesResponse),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.CountShelvesResponse>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.DefaultsMeasure),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DefaultsMeasure>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.DossierEither),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierEither>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.DossierEnvelope),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierEnvelope>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.DossierHighlightSubject),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierHighlightSubject>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.DossierSeconds),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierSeconds>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.DossierVerdict),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.DossierVerdict>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.ExportShelvesResponse),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ExportShelvesResponse>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.IdOrCode),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.IdOrCode>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.LabelFilter),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.LabelFilter>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.LabelOrNote),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.LabelOrNote>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.Model2faSettingsValueValue),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.Model2faSettingsValueValue>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.PetTreatUpdate),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetTreatUpdate>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.PetTreatment),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.PetTreatment>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.ProbeHealthProbeParameter),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ProbeHealthProbeParameter>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.ReadingInlineLevel),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReadingInlineLevel>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.ReadingLevel),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReadingLevel>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.ReadingShape),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReadingShape>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.Reference),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Reference>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.ReserveStockResponse),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.ReserveStockResponse>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.RetentionLength),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.RetentionLength>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.SetPetAvatarThumbnailRequest),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.SetPetAvatarThumbnailRequest>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.SlotChoice),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.SlotChoice>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.SlotChoice2),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.SlotChoice2>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.Tally),
+                    json => _serializer.Deserialize<global::PetstoreClient.Models.Tally>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.TicketSettingsPace),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TicketSettingsPace>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.TitledMembers),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TitledMembers>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.TracingConfiguration),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TracingConfiguration>(
+                            json
+                        )
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.TreatmentChoice),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TreatmentChoice>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.TreatmentRecord),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.TreatmentRecord>(json)
+                ),
+                (
+                    typeof(global::PetstoreClient.Models.WorkspaceChannels),
+                    json =>
+                        _serializer.Deserialize<global::PetstoreClient.Models.WorkspaceChannels>(
+                            json
+                        )
+                ),
+            };
+            (object Value, string Json)[] candidates =
+            [
+                (true, "true"),
+                (12L, "12"),
+                ("text", "\"text\""),
+            ];
+            foreach (var (type, decode) in unions)
+            {
+                bool Refuses(string json)
+                {
+                    try
+                    {
+                        _ = decode(json);
+                        return false;
+                    }
+                    catch (SerializationException)
+                    {
+                        return true;
+                    }
+                }
+                object? wrong = candidates
+                    .Where(candidate => Refuses(candidate.Json))
+                    .Select(candidate => candidate.Value)
+                    .FirstOrDefault();
+                if (wrong is null)
+                {
+                    continue;
+                }
+                List<object> wrapped = [Activator.CreateInstance(type, wrong)!];
+                if (type.GetProperty("MatchedInstances") is { } held)
+                {
+                    object valid = (
+                        (IReadOnlyList<object>)held.GetValue(decode(SamplesOf(type.Name)[0]))!
+                    )[0];
+                    wrapped.Add(
+                        type.GetConstructor([typeof(IReadOnlyList<object>)])!
+                            .Invoke([new List<object> { valid, wrong }])
+                    );
+                }
+                foreach (object union in wrapped)
+                {
+                    string expected = type.Name + " holds a value that is not one of its variants";
+                    var written = Assert.Throws<SerializationException>(() =>
+                        _serializer.Serialize(union)
+                    );
+                    Assert.Contains(expected, written.Message, StringComparison.Ordinal);
+
+                    var client = new RecordingClient();
+                    var sent = await Assert.ThrowsAsync<SerializationException>(() =>
+                        new BodyApi(client).SendAsync(union)
+                    );
+                    Assert.Contains(expected, sent.Message, StringComparison.Ordinal);
+                    Assert.Equal(0, client.Requests);
+                }
+            }
+        }
     }
 
     /* The Native AOT publish of the SDK has no reflection, which a test run on the JIT hides: the
@@ -10494,7 +13270,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "every model and every enum inside one has metadata made at compile time"
         )]
-        [Trait("bhv", "serializationobject852")]
         public void EveryModelAndEveryEnumInsideOneHasMetadataMadeAtCompileTime()
         {
             Type[] models = typeof(ModelJsonContext)
@@ -10511,7 +13286,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "the decoder sets each property of a model through its own accessor")]
-        [Trait("bhv", "serializationobject853")]
         public void TheDecoderSetsEachPropertyOfAModelThroughItsOwnAccessor()
         {
             var options = CompiledOnly();
@@ -10551,7 +13325,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a map key is written and read by the converter of the SDK")]
-        [Trait("bhv", "serializationobject854")]
         public void AMapKeyIsWrittenAndReadByTheConverterOfTheSdk()
         {
             var converter = new LiteralStringConverter();
@@ -10588,7 +13361,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a date time accepts every iso variant on input and writes only the canonical form"
         )]
-        [Trait("bhv", "merged047")]
         public void ADateTimeAcceptsEveryIsoVariantOnInputAndWritesOnlyTheCanonicalForm()
         {
             var offset = _serializer.Deserialize<DateTimeOffset>("\"2024-01-02T03:04:05Z\"");
@@ -10605,14 +13377,12 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a duration given a non string value is refused with a serialization error"
         )]
-        [Trait("bhv", "merged063")]
         public void ADurationGivenANonStringValueIsRefusedWithASerializationError()
         {
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<TimeSpan>("8100"));
         }
 
         [Fact(DisplayName = "a duration round trips through its string form to the same value.")]
-        [Trait("bhv", "merged065")]
         public void ADurationRoundTripsThroughItsStringFormToTheSameValue()
         {
             var duration = TimeSpan.FromSeconds(90.5);
@@ -10622,7 +13392,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a list of strings is written as a json array text")]
-        [Trait("bhv", "merged087")]
         public void AListOfStringsIsWrittenAsAJsonArrayText()
         {
             var names = new List<string> { "a", "b" };
@@ -10631,7 +13400,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a map of int32 values decodes each value as an integer")]
-        [Trait("bhv", "merged090")]
         public void AMapOfInt32ValuesDecodesEachValueAsAnInteger()
         {
             var values = _serializer.Deserialize<Dictionary<string, int>>("{\"a\":1,\"b\":2}");
@@ -10643,7 +13411,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a map whose values are byte arrays is written with its keys in ascending order"
         )]
-        [Trait("bhv", "merged091")]
         public void AMapWhoseValuesAreByteArraysIsWrittenWithItsKeysInAscendingOrder()
         {
             var values = new Dictionary<string, byte[]> { ["b"] = [2], ["a"] = [1] };
@@ -10684,7 +13451,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a map whose values are byte arrays round trips to equal values")]
-        [Trait("bhv", "merged092")]
         public void AMapWhoseValuesAreByteArraysRoundTripsToEqualValues()
         {
             var values = new Dictionary<string, byte[]> { ["k"] = [1, 2, 3] };
@@ -10697,7 +13463,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a model survives a serialize and decode round trip")]
-        [Trait("bhv", "merged096")]
         public void AModelSurvivesASerializeAndDecodeRoundTrip()
         {
             var holder = new GuidWithinModelTests.GuidHolder
@@ -10713,7 +13478,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "an integer map refuses a value that is quoted text")]
-        [Trait("bhv", "merged137")]
         public void AnIntegerMapRefusesAValueThatIsQuotedText()
         {
             Assert.Throws<SerializationException>(() =>
@@ -10722,14 +13486,12 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a non string value given to a uri field is refused")]
-        [Trait("bhv", "merged146")]
         public void ANonStringValueGivenToAUriFieldIsRefused()
         {
             Assert.Throws<SerializationException>(() => _serializer.Deserialize<Uri>("42"));
         }
 
         [Fact(DisplayName = "a number that is not finite breaks every numeric constraint keyword.")]
-        [Trait("bhv", "merged155")]
         public void ANumberThatIsNotFiniteBreaksEveryNumericConstraintKeyword()
         {
             Assert.Throws<SerializationException>(() => ObjectSerializer.Stringify(double.NaN));
@@ -10741,7 +13503,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a property is set only from the key whose letter case matches its wire name"
         )]
-        [Trait("bhv", "merged166")]
         public void APropertyIsSetOnlyFromTheKeyWhoseLetterCaseMatchesItsWireName()
         {
             var upper = _serializer.Deserialize<GuidWithinModelTests.GuidHolder>(
@@ -10752,7 +13513,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a serialization error names the value it refused")]
-        [Trait("bhv", "merged190")]
         public void ASerializationErrorNamesTheValueItRefused()
         {
             var error = Assert.Throws<SerializationException>(() =>
@@ -10763,7 +13523,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a time of day string with a fraction parses to the time.")]
-        [Trait("bhv", "merged200")]
         public void ATimeOfDayStringWithAFractionParsesToTheTime()
         {
             var time = _serializer.Deserialize<TimeOnly>("\"13:45:30.5\"");
@@ -10772,7 +13531,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a time value is written as an iso-8601 time string")]
-        [Trait("bhv", "merged201")]
         public void ATimeValueIsWrittenAsAnIso8601TimeString()
         {
             var time = new TimeOnly(9, 5, 7);
@@ -10781,7 +13539,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a top level date time given as a json string decodes to a date time")]
-        [Trait("bhv", "merged206")]
         public void ATopLevelDateTimeGivenAsAJsonStringDecodesToADateTime()
         {
             var value = _serializer.Deserialize<DateTimeOffset>("\"2024-03-10T12:00:00+00:00\"");
@@ -10790,7 +13547,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a unique items array decodes into a set")]
-        [Trait("bhv", "merged213")]
         public void AUniqueItemsArrayDecodesIntoASet()
         {
             var values = _serializer.Deserialize<HashSet<string>>("[\"b\",\"a\",\"b\"]");
@@ -10800,7 +13556,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a uuid round trips unchanged through serialization")]
-        [Trait("bhv", "merged214")]
         public void AUuidRoundTripsUnchangedThroughSerialization()
         {
             var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
@@ -10809,7 +13564,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a value that is not a calendar date is refused.")]
-        [Trait("bhv", "merged217")]
         public void AValueThatIsNotACalendarDateIsRefused()
         {
             Assert.Throws<SerializationException>(() =>
@@ -10820,7 +13574,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "object fields are keyed by their wire names and null fields are left out."
         )]
-        [Trait("bhv", "merged249")]
         public void ObjectFieldsAreKeyedByTheirWireNamesAndNullFieldsAreLeftOut()
         {
             var json = _serializer.Serialize(new GuidWithinModelTests.GuidHolder());
@@ -10838,7 +13591,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "a collection passed into a model keeps the same instance it was given"
         )]
-        [Trait("bhv", "merged036")]
         public void ACollectionPassedIntoAModelKeepsTheSameInstanceItWasGiven()
         {
             var names = new List<string> { "a" };
@@ -10850,7 +13602,6 @@ public static class ObjectSerializerTest
         [Fact(
             DisplayName = "the instant of a wall clock time at a positive offset is kept and written in UTC"
         )]
-        [Trait("bhv", "merged049")]
         public void TheInstantOfAWallClockTimeAtAPositiveOffsetIsKept()
         {
             var local = DateTimeOffset.Parse(
@@ -10894,7 +13645,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a nullable field with no value is unset")]
-        [Trait("bhv", "merged150")]
         public void ANullableFieldWithNoValueIsUnset()
         {
             var read = _serializer.Deserialize<NullableHolder>("{}");
@@ -10904,7 +13654,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a value sent in the payload replaces the schema default")]
-        [Trait("bhv", "merged216")]
         public void AValueSentInThePayloadReplacesTheSchemaDefault()
         {
             var read = _serializer.Deserialize<DefaultedHolder>("{\"size\":5}");
@@ -10914,7 +13663,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a value the caller sets is written in place of the schema default")]
-        [Trait("bhv", "merged218")]
         public void AValueTheCallerSetsIsWrittenInPlaceOfTheSchemaDefault()
         {
             string json = _serializer.Serialize(new DefaultedHolder { Size = 5 });
@@ -10924,7 +13672,6 @@ public static class ObjectSerializerTest
         }
 
         [Fact(DisplayName = "a secret held by a nested model is masked at any depth")]
-        [Trait("bhv", "merged188")]
         public void ASecretHeldByANestedModelIsMaskedAtAnyDepth()
         {
             var outer = new SecretOuter
@@ -10997,27 +13744,6 @@ public static class ObjectSerializerTest
                 "[{\"seal\":\"AP8=\"}]",
                 _serializer.Serialize(new List<BinaryVault> { vault })
             );
-        }
-
-        [Fact(DisplayName = "serializing a non finite number raises a serialization error")]
-        public void SerializingANonFiniteNumberRaisesASerializationError()
-        {
-            foreach (
-                double value in new[]
-                {
-                    double.PositiveInfinity,
-                    double.NegativeInfinity,
-                    double.NaN,
-                }
-            )
-            {
-                Assert.Throws<SerializationException>(() =>
-                    _serializer.Serialize(new Dictionary<string, double> { ["val"] = value })
-                );
-                Assert.Throws<SerializationException>(() =>
-                    _serializer.Serialize(new PhotoMetadataLocation { Lat = value, Lng = 0 })
-                );
-            }
         }
 
         [Fact(

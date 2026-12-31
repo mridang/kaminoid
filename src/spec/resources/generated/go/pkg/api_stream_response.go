@@ -47,14 +47,21 @@ func NewApiStreamResponse(statusCode int, headers ResponseHeaders, body io.ReadC
 // base64 text otherwise, as a buffered response is. A failure while reading
 // keeps what was read.
 func (r *ApiStreamResponse) ReadBounded(maxBytes int64) *ApiHttpResponse {
+	response, _ := r.readBounded(maxBytes)
+	return response
+}
+
+// readBounded is ReadBounded that also returns the failure of the read, so a
+// call that was cancelled while its error body was read can tell.
+func (r *ApiStreamResponse) readBounded(maxBytes int64) (*ApiHttpResponse, error) {
 	defer func() { _ = r.Body.Close() }()
-	raw, _ := io.ReadAll(io.LimitReader(r.Body, maxBytes))
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBytes))
 	contentType := r.Headers.Get("content-type")
 	text := base64.StdEncoding.EncodeToString(raw)
 	if isTextContentType(contentType) {
 		text = decodeBodyByCharset(raw, contentType)
 	}
-	return &ApiHttpResponse{StatusCode: r.StatusCode, Body: text, Headers: r.Headers}
+	return &ApiHttpResponse{StatusCode: r.StatusCode, Body: text, Headers: r.Headers}, err
 }
 
 // String describes the response by its status only; the headers and the body

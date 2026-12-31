@@ -56,3 +56,5 @@ public struct RegisterPetWebhookRequest: Codable, Sendable, Equatable, Hashable 
     try container.encode(ObjectSerializer.ordered(self.url), forKey: .url)
   }
 }
+
+extension RegisterPetWebhookRequest: JSONObjectModel {}

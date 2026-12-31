@@ -130,3 +130,5 @@ public struct AliasContainers: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.bagsOrNone), forKey: .bagsOrNone)
   }
 }
+
+extension AliasContainers: JSONObjectModel {}

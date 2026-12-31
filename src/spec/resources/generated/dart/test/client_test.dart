@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
+import 'package:petstore_client/src/object_serializer.dart' show serialize;
 
 import 'testcontainers_helper.dart';
 
@@ -121,7 +122,6 @@ void main() {
   group('shared transport', () {
     test(
       'an injected transport is shared by every api group of a client',
-      tags: ['merged134'],
       () async {
         final requests = <Uri>[];
         final custom = MockClient((request) async {
@@ -161,7 +161,6 @@ void main() {
   group('Client', () {
     test(
       'a client built with a token provider asks it for the token',
-      tags: ['lifecycle017'],
       () async {
         final tokens = ['one', 'two'];
         final seen = <String?>[];
@@ -187,7 +186,6 @@ void main() {
 
     test(
       'an environment credential that is set but empty counts as unset and an empty value is refused',
-      tags: ['misc068'],
       () {
         const host = '/api/v3';
         expect(
@@ -205,7 +203,6 @@ void main() {
 
     test(
       'a client built without a required host or token fails at once with a missing credential error',
-      tags: ['misc204'],
       () {
         if (io.Platform.environment[BearerAuthenticator
                 .defaultEnvironmentVariable] !=
@@ -220,24 +217,19 @@ void main() {
       },
     );
 
-    test(
-      'a client can be built with an authenticator alone',
-      tags: ['lifecycle012'],
-      () {
-        final authenticator = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'test-token',
-        );
+    test('a client can be built with an authenticator alone', () {
+      final authenticator = BearerAuthenticator(
+        host: '/api/v3',
+        token: 'test-token',
+      );
 
-        final client = Client(authenticator: authenticator);
+      final client = Client(authenticator: authenticator);
 
-        expect(client, isNotNull);
-      },
-    );
+      expect(client, isNotNull);
+    });
 
     test(
       'a client can be built with an authenticator and null transport options',
-      tags: ['lifecycle010'],
       () {
         final authenticator = BearerAuthenticator(
           host: '/api/v3',
@@ -255,7 +247,6 @@ void main() {
 
     test(
       'close on a client with a supplied transport leaves that transport usable',
-      tags: ['lifecycle007'],
       () {
         final authenticator = BearerAuthenticator(
           host: '/api/v3',
@@ -274,33 +265,28 @@ void main() {
       },
     );
 
-    test(
-      'closing a client never closes a transport the caller supplied',
-      tags: ['lifecycle009'],
-      () {
-        final supplied = _CloseTrackingClient(
-          MockClient((_) async => http.Response('', 200)),
-        );
-        final client = Client(
-          authenticator: BearerAuthenticator(
-            host: 'http://api.invalid',
-            token: 'test-token',
-          ),
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(supplied)
-              .build(),
-        );
+    test('closing a client never closes a transport the caller supplied', () {
+      final supplied = _CloseTrackingClient(
+        MockClient((_) async => http.Response('', 200)),
+      );
+      final client = Client(
+        authenticator: BearerAuthenticator(
+          host: 'http://api.invalid',
+          token: 'test-token',
+        ),
+        transportOptions: TransportOptionsBuilder()
+            .httpClient(supplied)
+            .build(),
+      );
 
-        client.close();
-        client.close();
+      client.close();
+      client.close();
 
-        expect(supplied.closed, isFalse);
-      },
-    );
+      expect(supplied.closed, isFalse);
+    });
 
     test(
       'closing a client whose credentials hold nothing that needs releasing succeeds',
-      tags: ['misc183'],
       () {
         final client = Client(
           authenticator: BearerAuthenticator(
@@ -315,7 +301,6 @@ void main() {
 
     test(
       'a client built without a host or token takes each from the environment when not passed',
-      tags: ['misc187'],
       () {
         final fromEnvironment = io
             .Platform
@@ -332,26 +317,21 @@ void main() {
       },
     );
 
-    test(
-      'fails when the client is built with no token and no variable',
-      tags: ['lifecycle013'],
-      () {
-        final client = Client(
-          authenticator: BearerAuthenticator(
-            host: 'http://api.invalid',
-            token: 'test-token',
-          ),
-        );
+    test('fails when the client is built with no token and no variable', () {
+      final client = Client(
+        authenticator: BearerAuthenticator(
+          host: 'http://api.invalid',
+          token: 'test-token',
+        ),
+      );
 
-        client.close();
+      client.close();
 
-        expect(client.close, returnsNormally);
-      },
-    );
+      expect(client.close, returnsNormally);
+    });
 
     test(
       'calling close on a client that is already closed does nothing and raises no error',
-      tags: ['misc203'],
       () {
         final client = Client(
           authenticator: BearerAuthenticator(
@@ -366,52 +346,43 @@ void main() {
       },
     );
 
-    test(
-      'a bearer authenticator refuses an empty token',
-      tags: ['lifecycle005'],
-      () {
-        // bearer-no-empty-token-guard: an empty / whitespace-only token would
-        // emit a bare "Authorization: Bearer " header and send the request
-        // unauthenticated, so the constructor must reject it.
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: ''),
-          throwsArgumentError,
-        );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: '   '),
-          throwsArgumentError,
-        );
-      },
-    );
+    test('a bearer authenticator refuses an empty token', () {
+      // bearer-no-empty-token-guard: an empty / whitespace-only token would
+      // emit a bare "Authorization: Bearer " header and send the request
+      // unauthenticated, so the constructor must reject it.
+      expect(
+        () => BearerAuthenticator(host: '/api/v3', token: ''),
+        throwsArgumentError,
+      );
+      expect(
+        () => BearerAuthenticator(host: '/api/v3', token: '   '),
+        throwsArgumentError,
+      );
+    });
 
-    test(
-      'an API key in header mode rejects CRLF and non-ASCII characters',
-      tags: ['lifecycle002'],
-      () {
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'abc\ndef',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'naïve',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-      },
-    );
+    test('an API key in header mode rejects CRLF and non-ASCII characters', () {
+      expect(
+        () => ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'abc\ndef',
+          location: ApiKeyLocation.header,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'naïve',
+          location: ApiKeyLocation.header,
+        ),
+        throwsArgumentError,
+      );
+    });
 
     test(
       'the API key authenticator in query mode accepts non-ASCII characters',
-      tags: ['lifecycle003'],
       () {
         final queryAuth = ApiKeyAuthenticator(
           host: '/api/v3',
@@ -424,28 +395,23 @@ void main() {
       },
     );
 
-    test(
-      'a client built without a token reads it from the environment',
-      tags: ['authbearer010'],
-      () {
-        final fromEnvironment = io
-            .Platform
-            .environment[BearerAuthenticator.defaultEnvironmentVariable];
-        if (fromEnvironment == null) {
-          expect(
-            () => Client.withToken(host: '/api/v3'),
-            throwsA(isA<ArgumentError>()),
-          );
-          return;
-        }
+    test('a client built without a token reads it from the environment', () {
+      final fromEnvironment = io
+          .Platform
+          .environment[BearerAuthenticator.defaultEnvironmentVariable];
+      if (fromEnvironment == null) {
+        expect(
+          () => Client.withToken(host: '/api/v3'),
+          throwsA(isA<ArgumentError>()),
+        );
+        return;
+      }
 
-        expect(Client.withToken(host: '/api/v3'), isNotNull);
-      },
-    );
+      expect(Client.withToken(host: '/api/v3'), isNotNull);
+    });
 
     test(
       'the base URL comes from the default authenticator then the first scheme credential',
-      tags: ['lifecycle030'],
       () {
         final scheme = BearerAuthenticator(
           host: 'https://scheme.example.com',
@@ -475,7 +441,6 @@ void main() {
 
     test(
       'takes one optional keyword credential per security scheme named after it',
-      tags: ['lifecycle015'],
       () {
         expect(() => Client(), throwsArgumentError);
         expect(() => Client(petStoreBasic: null), throwsArgumentError);
@@ -503,7 +468,6 @@ void main() {
 
     test(
       'the client provides a generated wrapper class for every security scheme the spec declares',
-      tags: ['misc073'],
       () {
         expect(AdminBasicAuthenticator, isNotNull);
         expect(AdoptionAuthAuthorizationCodeAuthenticator, isNotNull);
@@ -528,7 +492,7 @@ void main() {
       },
     );
 
-    test('the client exposes every API group', tags: ['lifecycle001'], () {
+    test('the client exposes every API group', () {
       final authenticator = BearerAuthenticator(
         host: '/api/v3',
         token: 'test-token',
@@ -546,7 +510,7 @@ void main() {
       expect(client.tasks, isNotNull);
     });
 
-    test('client sub accessors use short group names', tags: ['merged231'], () {
+    test('client sub accessors use short group names', () {
       final client = Client(
         authenticator: BearerAuthenticator(
           host: 'http://api.test',
@@ -559,7 +523,6 @@ void main() {
 
     test(
       'supplying your own HTTP client with SDK proxy or TLS settings is a conflict',
-      tags: ['lifecycle041'],
       () {
         final custom = MockClient((_) async => http.Response('', 200));
         for (final builder in [
@@ -590,7 +553,6 @@ void main() {
 
     test(
       'a client built with a caller supplied HTTP transport sends its requests through it',
-      tags: ['lifecycle042'],
       () async {
         final requests = <Uri>[];
         final custom = MockClient((request) async {
@@ -618,7 +580,6 @@ void main() {
 
     test(
       'after close a new request fails with a closed client error and never reaches the network',
-      tags: ['lifecycle043'],
       () async {
         final requests = <Uri>[];
         final client = Client.withToken(
@@ -646,7 +607,6 @@ void main() {
 
     test(
       'closing the client cancels open streams and the next read raises the closed client error',
-      tags: ['streaming021'],
       () async {
         final server = await RawServer.serve(oneChunkThenHold);
         try {
@@ -702,7 +662,6 @@ void main() {
 
     test(
       'a request in flight when the client is closed retries included still completes',
-      tags: ['lifecycle044'],
       () async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         server.listen((request) async {
@@ -771,7 +730,6 @@ void main() {
 
     test(
       'closing the SDK client does not close an HTTP client or session the caller supplied',
-      tags: ['lifecycle045'],
       () async {
         final supplied = _CloseTrackingClient(
           MockClient((_) async => http.Response('ok', 200)),
@@ -796,7 +754,6 @@ void main() {
 
     test(
       'closing a client a second time raises no error and releases nothing further',
-      tags: ['lifecycle036'],
       () {
         final client = Client.withToken(
           host: 'https://api.example.com',
@@ -810,7 +767,6 @@ void main() {
 
     test(
       'leaving the languages scoped disposal construct closes the client and its transport',
-      tags: ['lifecycle040'],
       () async {
         final client = Client.withToken(
           host: 'https://api.example.com',
@@ -828,7 +784,6 @@ void main() {
 
     test(
       'closing during in flight requests releases resources only after the last one finishes',
-      tags: ['lifecycle037'],
       () async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         server.listen((request) async {
@@ -859,7 +814,6 @@ void main() {
 
     test(
       'a caller transport with no close operation is valid and closing repeatedly succeeds',
-      tags: ['lifecycle038'],
       () {
         final custom = MockClient((_) async => http.Response('', 200));
         final client = Client.withToken(
@@ -877,7 +831,6 @@ void main() {
 
     test(
       'a client with no host or an empty token is refused at construction',
-      tags: ['lifecycle039'],
       () {
         expect(
           () => Client.withToken(
@@ -902,7 +855,6 @@ void main() {
 
     test(
       'every API group has an interface listing its operations and the with http info variants',
-      tags: ['mocking001'],
       () {
         final client = Client(authenticator: authenticator);
 
@@ -1542,7 +1494,6 @@ void main() {
 
     test(
       'the group interface lists exactly the public operations of the group class',
-      tags: ['mocking002'],
       () {
         final method = RegExp(
           r'^  Future<.*> ([a-zA-Z0-9]+)\(',
@@ -1671,7 +1622,6 @@ void main() {
 
     test(
       'the top level client interface exposes every group as its group interface plus close',
-      tags: ['mocking007'],
       () {
         final client = Client(authenticator: authenticator);
         final viaInterface = client as ClientInterface;
@@ -1701,7 +1651,6 @@ void main() {
 
     test(
       'a fake client built from fake groups never opens a connection and closing it does not fail',
-      tags: ['mocking008'],
       () {
         final fake = _FakeClient();
         final viaInterface = fake as ClientInterface;
@@ -1723,7 +1672,6 @@ void main() {
 
     test(
       'a hook set on the configuration still fires when the caller supplied the transport',
-      tags: ['hooks010'],
       () async {
         final hook = _CountingHook();
         final client = Client(
@@ -1752,34 +1700,29 @@ void main() {
       },
     );
 
-    test(
-      'the call hook reaches every API group of the client',
-      tags: ['hooks023'],
-      () async {
-        final hook = _CountingHook();
-        final client = Client.withToken(
-          host: 'https://api.example.com',
-          accessToken: 'test-token',
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(MockClient((_) async => http.Response('{}', 404)))
-              .build(),
-          callHook: hook,
-        );
+    test('the call hook reaches every API group of the client', () async {
+      final hook = _CountingHook();
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'test-token',
+        transportOptions: TransportOptionsBuilder()
+            .httpClient(MockClient((_) async => http.Response('{}', 404)))
+            .build(),
+        callHook: hook,
+      );
 
-        expect(client.adoptions.config.callHook, same(hook));
-        expect(client.documents.config.callHook, same(hook));
-        expect(client.health.config.callHook, same(hook));
-        expect(client.notices.config.callHook, same(hook));
-        expect(client.pet.config.callHook, same(hook));
-        expect(client.problems.config.callHook, same(hook));
-        expect(client.store.config.callHook, same(hook));
-        expect(client.tasks.config.callHook, same(hook));
-      },
-    );
+      expect(client.adoptions.config.callHook, same(hook));
+      expect(client.documents.config.callHook, same(hook));
+      expect(client.health.config.callHook, same(hook));
+      expect(client.notices.config.callHook, same(hook));
+      expect(client.pet.config.callHook, same(hook));
+      expect(client.problems.config.callHook, same(hook));
+      expect(client.store.config.callHook, same(hook));
+      expect(client.tasks.config.callHook, same(hook));
+    });
 
     test(
       'every client factory passes the call hook on to the client it builds',
-      tags: ['merged236'],
       () {
         final hook = _CountingHook();
         final client = Client(
@@ -1803,7 +1746,6 @@ void main() {
 
     test(
       'every named client factory passes the default query parameters on',
-      tags: ['merged239'],
       () {
         final defaults = {'tenant': 'one'};
         final viaConstructor = Client(
@@ -1891,7 +1833,6 @@ void main() {
 
     test(
       'the request method sends the method, the path under the base URL and the headers it was given, and returns the status, the headers, the raw body and the decoded JSON of the response',
-      tags: ['options806'],
       () async {
         final seen = <SeenRequest>[];
         final server = await answeringServer(
@@ -1925,7 +1866,6 @@ void main() {
 
     test(
       'the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body',
-      tags: ['options807'],
       () async {
         final seen = <SeenRequest>[];
         final server = await answeringServer(seen);
@@ -1967,8 +1907,38 @@ void main() {
     );
 
     test(
+      'the request method keeps null members and strings of its body as given',
+      () async {
+        const decimals = <String>['pricePerKg', 'fee', 'amount', 'amount'];
+        /* A declared decimal property that sorts last: its text stays a string. */
+        final named = decimals.where((name) => name.compareTo('f') > 0).take(1);
+        final body = <String, Object?>{
+          'a': null,
+          'b': {'c': null, 'd': 1},
+          'e': [null, 1],
+          'f': '12',
+          for (final name in named) name: '12',
+        };
+        final expected =
+            '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"${named.map((name) => ',"$name":"12"').join()}}';
+        final seen = <SeenRequest>[];
+        final server = await answeringServer(seen);
+        try {
+          await clientFor(server).request('POST', '/items', body: body);
+          expect(
+            seen.single.header('content-type'),
+            equals('application/json'),
+          );
+          expect(seen.single.body, equals(expected));
+          expect(serialize(body), equals(expected));
+        } finally {
+          await server.close();
+        }
+      },
+    );
+
+    test(
       'the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header',
-      tags: ['options808'],
       () async {
         final seen = <SeenRequest>[];
         final server = await answeringServer(
@@ -2007,7 +1977,6 @@ void main() {
 
     test(
       'the request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises',
-      tags: ['options809'],
       () async {
         final seen = <SeenRequest>[];
         final server = await answeringServer(
@@ -2047,7 +2016,6 @@ void main() {
 
     test(
       'the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message',
-      tags: ['options810'],
       () async {
         final seen = <SeenRequest>[];
         final server = await answeringServer(seen);
@@ -2083,7 +2051,6 @@ void main() {
 
     test(
       'the request method sends the default query parameters and lets its own query win',
-      tags: ['options972'],
       () async {
         final seen = <SeenRequest>[];
         final server = await answeringServer(seen);
@@ -2115,7 +2082,6 @@ void main() {
 
     test(
       'the request method reports the call to the call hook with the operation id request and the path as the URL template',
-      tags: ['options811'],
       () async {
         final seen = <SeenRequest>[];
         final server = await answeringServer(seen);
@@ -2139,7 +2105,6 @@ void main() {
 
     test(
       'the request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error',
-      tags: ['options812'],
       () async {
         final seen = <SeenRequest>[];
         final answering = await answeringServer(seen);
@@ -2190,7 +2155,6 @@ void main() {
 
     test(
       'the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand',
-      tags: ['options813'],
       () async {
         final seen = <SeenRequest>[];
         final other = <SeenRequest>[];
@@ -2217,7 +2181,6 @@ void main() {
 
     test(
       'the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information',
-      tags: ['options950'],
       () async {
         final seen = <SeenRequest>[];
         final other = <SeenRequest>[];
@@ -2251,7 +2214,6 @@ void main() {
 
     test(
       'the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other',
-      tags: ['options951'],
       () async {
         final seen = <SeenRequest>[];
         final other = <SeenRequest>[];
@@ -2289,7 +2251,6 @@ void main() {
   group('call hooks of the api groups', () {
     test(
       'a client built without a call hook has none on any api group',
-      tags: ['merged032'],
       () async {
         final client = Client.withToken(
           host: 'https://api.example.com',

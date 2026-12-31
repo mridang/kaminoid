@@ -905,6 +905,18 @@ public class BetterKotlinCodegen extends AbstractBetterCodegen {
     @Override
     public Map<String, Object> postProcessSupportingFileData(Map<String, Object> objs) {
         final Map<String, Object> data = super.postProcessSupportingFileData(objs);
+        if (data.get("roundTripModels") instanceof List<?> rows) {
+            for (final Object row : rows) {
+                if (row instanceof Map<?, ?> entry) {
+                    @SuppressWarnings("unchecked")
+                    final Map<String, Object> target = (Map<String, Object>) entry;
+                    final String name = "RoundTrip" + target.get("classname");
+                    target.put("ktObjectOnly", Boolean.TRUE.equals(target.get("hasDiscriminator"))
+                            ? "true"
+                            : target.get("isObject") + " && !isWrapper(" + name + "::class.java)");
+                }
+            }
+        }
         data.put("kotlinClient", KotlinClientViews.of(data, docText()::singleLine));
         return data;
     }

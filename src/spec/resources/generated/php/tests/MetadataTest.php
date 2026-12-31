@@ -19,14 +19,14 @@ test('serialize empty metadata', function (): void {
     $json = ObjectSerializer::serialize($metadata);
 
     expect($json)->not->toBeEmpty();
-})->group('models008');
+});
 
 test('a newly built models additional properties start as an empty collection never null', function (): void {
     $metadata = new Metadata();
 
     expect($metadata->additionalProperties)->toBeInstanceOf(\Ds\Map::class);
     expect($metadata->additionalProperties)->toHaveCount(0);
-})->group('models013');
+});
 
 test('a typed additional property decodes to its model and undeclared keys survive a round trip', function (): void {
     $json = '{"customField":"hello"}';
@@ -46,27 +46,27 @@ test('a typed additional property decodes to its model and undeclared keys survi
     expect($category->name)->toBe('x');
     expect(fn () => ObjectSerializer::deserialize('{"a":{"id":"x"}}', \PetstoreClient\Models\Roster::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('models026');
+});
 
 test('undeclared keys are captured into additional properties', function (): void {
     /** @var Metadata $metadata */
     $metadata = ObjectSerializer::deserialize('{}', Metadata::class);
 
     expect($metadata->additionalProperties)->toHaveCount(0);
-})->group('models001');
+});
 
 test('an empty JSON object decodes to an empty model', function (): void {
     /** @var Metadata $metadata */
     $metadata = ObjectSerializer::deserialize('{}', Metadata::class);
 
     expect($metadata)->toBeInstanceOf(Metadata::class);
-})->group('models003');
+});
 
 test('a schema named with dots, a hyphen and an accent is one model with a plain name', function (): void {
     /** @var WarehouseStockEntryCafe $model */
     $model = ObjectSerializer::deserialize('{"label":"x"}', WarehouseStockEntryCafe::class);
     expect($model->label)->toBe('x');
-})->group('models030');
+});
 
 test('deserializes additional string properties', function (): void {
     $json = '{"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello"}';
@@ -76,7 +76,7 @@ test('deserializes additional string properties', function (): void {
     expect($metadata->additionalProperties)->toBeInstanceOf(\Ds\Map::class);
     expect($metadata->additionalProperties->hasKey('customField'))->toBeTrue();
     expect($metadata->additionalProperties->get('customField'))->toBe('hello');
-})->group('models004');
+});
 
 test('a round trip preserves the additional properties of a model', function (): void {
     /** @var \Ds\Map<string, string> $additionalProperties */
@@ -90,7 +90,7 @@ test('a round trip preserves the additional properties of a model', function ():
     expect($deserialized)->toBeInstanceOf(Metadata::class);
     expect($deserialized->additionalProperties->get('customField'))->toBe('hello');
     expect($deserialized->additionalProperties->get('anotherField'))->toBe('world');
-})->group('models011');
+});
 
 test('additional properties with a declared value type are exposed as a string keyed map of it', function (): void {
     /** @var Metadata $metadata */
@@ -101,7 +101,7 @@ test('additional properties with a declared value type are exposed as a string k
     expect(array_keys($metadata->additionalProperties->toArray()))->each->toBeString();
     $source = file_get_contents((new \ReflectionClass(Metadata::class))->getFileName() ?: '');
     expect($source)->toContain('\Ds\Map<string, string>');
-})->group('models009');
+});
 
 test('a pattern properties value schema types the extra properties and a wrong type fails decoding', function (): void {
     /** @var \PetstoreClient\Models\Sensors $sensors */
@@ -110,7 +110,7 @@ test('a pattern properties value schema types the extra properties and a wrong t
     expect($sensors->additionalProperties->toArray())->toBe(['s1' => 3, 's2' => 4]);
     expect(fn () => ObjectSerializer::deserialize('{"s1":"three"}', \PetstoreClient\Models\Sensors::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('models704');
+});
 
 test('an additional property with the wrong json type fails the decode and extras affect equality', function (): void {
     foreach (['{"a":2.5}', '{"a":"2"}', '{"a":3000000000}'] as $body) {
@@ -119,7 +119,7 @@ test('an additional property with the wrong json type fails the decode and extra
     }
     expect(fn () => ObjectSerializer::deserialize('{"a":3}', Metadata::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('models025');
+});
 
 test('a null additional property value is rejected unless the value schema is nullable', function (): void {
     expect(fn () => ObjectSerializer::deserialize('{"a":null}', \PetstoreClient\Models\Counters::class))
@@ -129,7 +129,7 @@ test('a null additional property value is rejected unless the value schema is nu
 
     expect($sparse->additionalProperties->hasKey('a'))->toBeTrue();
     expect($sparse->additionalProperties->get('a'))->toBeNull();
-})->group('models027');
+});
 
 test('a typed additional property is written back at the top level after the declared properties', function (): void {
     /** @var \PetstoreClient\Models\Moments $moments */
@@ -147,7 +147,7 @@ test('a typed additional property is written back at the top level after the dec
     $blobs = ObjectSerializer::deserialize('{"b":"aGk="}', \PetstoreClient\Models\Blobs::class);
     expect($blobs->additionalProperties->get('b'))->toBe('hi');
     expect(ObjectSerializer::serialize($blobs))->toBe('{"b":"aGk="}');
-})->group('models028');
+});
 
 test('additional property re serializes at the top level not nested', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -171,7 +171,7 @@ test('a free-form additionalProperties keeps accepting and returning any JSON va
     $freeform = ObjectSerializer::deserialize('{"a":1,"b":"x","c":[true],"d":null}', \PetstoreClient\Models\Freeform::class);
 
     expect($freeform->additionalProperties->toArray())->toBe(['a' => 1, 'b' => 'x', 'c' => [true], 'd' => null]);
-})->group('models029');
+});
 
 test('the package manifest declares a valid package name', function (): void {
     /* D3-docs: composer.json must declare a "name" so `composer validate`
@@ -186,7 +186,7 @@ test('the package manifest declares a valid package name', function (): void {
     expect($composer['name'])->toMatch(
         '#^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$#'
     );
-})->group('merged295');
+});
 
 test('file header prints the info description without backslash escaped quotes', function (): void {
     /* The generated file header is the docblock above the declare statement.
@@ -205,7 +205,7 @@ test('file header prints the info description without backslash escaped quotes',
         expect(substr($source, 0, $end))->not->toContain('\\"');
     }
     expect($checked)->toBeGreaterThan(0);
-})->group('models006');
+});
 
 test('declares a non empty description', function (): void {
     /* D2-docs: the app description must be wired into composer.json so the
@@ -215,7 +215,7 @@ test('declares a non empty description', function (): void {
     $composer = json_decode((string) $raw, true);
     expect($composer)->toHaveKey('description');
     expect($composer['description'])->toBeString();
-})->group('models002');
+});
 
 test('no generated model carries a literal example null doc line', function (): void {
     /* L1 regression: when a property declares no example the base codegen
@@ -235,13 +235,13 @@ test('no generated model carries a literal example null doc line', function (): 
         expect($source)->not->toContain('@example null');
         expect($source)->not->toContain('Example: null');
     }
-})->group('models007');
+});
 
 test('genuine examples declared in the spec are still documented', function (): void {
     $source = (string) file_get_contents((string) (new \ReflectionClass(Category::class))->getFileName());
     expect($source)->toContain('@example Dogs');
     expect($source)->toContain('@example Chihuahua Small breed');
-})->group('merged243');
+});
 
 test('a declared property wins over a colliding additional property', function (): void {
     /** @var \Ds\Map<string, string> $additionalProperties */
@@ -257,7 +257,7 @@ test('a declared property wins over a colliding additional property', function (
     /* An unset declared property still owns its name, so the extra entry is dropped. */
     $unset = (new Metadata())->withAdditionalProperties($additionalProperties);
     expect(ObjectSerializer::serialize($unset))->toBe('{"other":"y"}');
-})->group('models010');
+});
 
 test('once a model is built its properties cannot be reassigned', function (): void {
     $category = new \PetstoreClient\Models\Category(id: 1, name: 'Dogs');
@@ -266,7 +266,7 @@ test('once a model is built its properties cannot be reassigned', function (): v
 
     expect(fn () => $property->setValue($category, 'Cats'))->toThrow(\Error::class);
     expect($category->name)->toBe('Dogs');
-})->group('models014');
+});
 
 test('a copy can set or clear an optional field and the original model keeps its value', function (): void {
     $category = new \PetstoreClient\Models\Category(id: 1, name: 'Dogs');
@@ -277,7 +277,7 @@ test('a copy can set or clear an optional field and the original model keeps its
     expect($renamed->name)->toBe('Cats');
     expect($renamed->id)->toBe(1);
     expect($category->name)->toBe('Dogs');
-})->group('models017');
+});
 
 test('the string form shows the fields and the additional properties map', function (): void {
     /** @var \Ds\Map<string, string> $extra */
@@ -286,7 +286,7 @@ test('the string form shows the fields and the additional properties map', funct
 
     expect($dump)->toContain('additionalProperties');
     expect($dump)->toContain('customField');
-})->group('models012');
+});
 
 test('a changed copy of a model keeps the additional properties of the original', function (): void {
     /** @var \Ds\Map<string, string> $extra */
@@ -297,7 +297,7 @@ test('a changed copy of a model keeps the additional properties of the original'
 
     expect($copy->additionalProperties->get('customField'))->toBe('hello');
     expect($metadata->createdAt)->toBeNull();
-})->group('models015');
+});
 
 test('a copy clears an optional field only when null is passed explicitly else keeps it', function (): void {
     $original = new Metadata(new \DateTime('2024-01-01T00:00:00+00:00'));
@@ -307,7 +307,7 @@ test('a copy clears an optional field only when null is passed explicitly else k
     $extraValues = ['k' => 'v'];
     expect($original->withAdditionalProperties(new \Ds\Map($extraValues))->createdAt)->toEqual($original->createdAt);
     expect($original->createdAt)->not->toBeNull();
-})->group('models016');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('models whose decimal fields are numerically equal compare equal whatever their trailing zeros', function (): void {
@@ -320,7 +320,7 @@ test('models whose decimal fields are numerically equal compare equal whatever t
     $short = ObjectSerializer::deserialize('{"weightKg":1,"pricePerKg":1.5}', DryFood::class);
     \assert($long instanceof DryFood && $short instanceof DryFood);
     expect($long->equals($short))->toBeTrue();
-})->group('models018');
+});
 
 test('equality includes additional properties', function (): void {
     /** @var Metadata $one */
@@ -332,12 +332,12 @@ test('equality includes additional properties', function (): void {
 
     expect($one->equals($same))->toBeTrue();
     expect($one->equals($other))->toBeFalse();
-})->group('models005');
+});
 
 test('two models with a different value in any field compare unequal', function (): void {
     expect(new Category(id: 1, name: 'Dogs'))->not->toEqual(new Category(id: 1, name: 'Cats'));
     expect(new Category(id: 1, name: 'Dogs'))->not->toEqual(new Category(id: 2, name: 'Dogs'));
-})->group('models019');
+});
 
 test('models with the same field values compare equal and hash alike so a set stores them once', function (): void {
     $one = new Category(id: 1, name: 'Dogs');
@@ -354,12 +354,12 @@ test('models with the same field values compare equal and hash alike so a set st
     $map->put($same, 'second');
     expect($map)->toHaveCount(1);
     expect($map->get($one))->toBe('second');
-})->group('models020');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('each member of an integer backed enum carries its declared number as its value', function (Priority $member, int $declared): void {
     expect($member->value)->toBe($declared);
-})->group('models021')->with([
+})->with([
     'NUMBER_1 is 1' => [Priority::NUMBER_1, 1],
     'NUMBER_2 is 2' => [Priority::NUMBER_2, 2],
     'NUMBER_3 is 3' => [Priority::NUMBER_3, 3],
@@ -369,7 +369,7 @@ test('a generated model whose schema allows undeclared properties reports that i
     expect((new \ReflectionClass(Metadata::class))->hasProperty('additionalProperties'))->toBeTrue();
     expect((new Metadata())->additionalProperties)->toBeInstanceOf(\Ds\Map::class);
     expect((new \ReflectionClass(Category::class))->hasProperty('additionalProperties'))->toBeFalse();
-})->group('models022');
+});
 
 test('undeclared keys named like the SDKs own methods are kept as additional properties', function (): void {
     /** @var Metadata $metadata */
@@ -378,7 +378,7 @@ test('undeclared keys named like the SDKs own methods are kept as additional pro
     expect($metadata->createdAt)->toBeNull();
     expect($metadata->additionalProperties->get('withCreatedAt'))->toBe('x');
     expect($metadata->additionalProperties->get('withAdditionalProperties'))->toBe('y');
-})->group('models023');
+});
 
 test('a newly built model leaves its optional properties unset', function (): void {
     $metadata = new Metadata();
@@ -387,23 +387,23 @@ test('a newly built model leaves its optional properties unset', function (): vo
     expect($metadata->createdAt)->toBeNull();
     expect($category->id)->toBeNull();
     expect($category->name)->toBeNull();
-})->group('models024');
+});
 
 test('a generated enum lists its declared values and reports whether a value is one of them', function (): void {
     expect(array_map(fn (Priority $priority): int => $priority->value, Priority::cases()))->toBe([1, 2, 3]);
     expect(Priority::tryFrom(2))->toBe(Priority::NUMBER_2);
     expect(Priority::tryFrom(4))->toBeNull();
-})->group('misc137');
+});
 
 test('converting an enum member to text yields its wire value', function (): void {
     expect(DefaultsModeEnum::HIGH->value)->toBe('high');
     expect(DefaultsModeEnum::LOW->value)->toBe('low');
-})->group('misc138');
+});
 
 test('building a model without a required property fails with an error naming it', function (): void {
     expect(fn (): mixed => (new \ReflectionClass(Account::class))->newInstanceArgs(['id' => 1]))
         ->toThrow(\ArgumentCountError::class, 'Argument #1 ($username) not passed');
-})->group('misc140');
+});
 
 test('a model built without a value for a property with a schema default holds that default', function (): void {
     $defaults = new Defaults();
@@ -411,7 +411,7 @@ test('a model built without a value for a property with a schema default holds t
     expect($defaults->retries)->toBe(3);
     expect($defaults->label)->toBe('untitled');
     expect($defaults->mode)->toBe(DefaultsModeEnum::MEDIUM);
-})->group('misc141');
+});
 
 test('values stored in additional properties are returned unchanged when read back by key', function (): void {
     $metadata = (new Metadata())->withAdditionalProperties(new \Ds\Map(['a' => 'one', 'b' => 'two']));
@@ -426,7 +426,7 @@ test('values stored in additional properties are returned unchanged when read ba
     expect($filled->additionalProperties->get('customField'))->toBe('hello');
     expect($filled->additionalProperties->get('anotherField'))->toBe('world');
     expect($filled->additionalProperties)->toHaveCount(2);
-})->group('misc142');
+});
 
 test('additional properties given when a model is built are read back unchanged by key', function (): void {
     $metadata = (new Metadata())->withAdditionalProperties(new \Ds\Map(['k' => 'v']));
@@ -442,7 +442,7 @@ test('a model with an additional properties map keeps those entries and its copy
 
     expect($copy->additionalProperties->toArray())->toBe(['k' => 'v']);
     expect($copy->equals($metadata))->toBeTrue();
-})->group('misc143');
+});
 
 test('validating a model refuses a string given for a numeric field', function (): void {
     expect(fn (): mixed => ObjectSerializer::deserialize('{"id":"1","name":"Dogs"}', Category::class))
@@ -450,7 +450,7 @@ test('validating a model refuses a string given for a numeric field', function (
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): mixed => ObjectSerializer::deserialize('{"name":"Fido","photoUrls":[],"weightKg":"12.345"}', \PetstoreClient\Models\Pet::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('misc144');
+});
 
 test('copying a model with no changes yields a new instance that compares equal to the original', function (): void {
     $category = new Category(id: 1, name: 'Dogs');
@@ -459,7 +459,7 @@ test('copying a model with no changes yields a new instance that compares equal 
 
     expect($copy)->not->toBe($category);
     expect($copy->equals($category))->toBeTrue();
-})->group('misc146');
+});
 
 test('a copy of a model holds the same nested object as the original rather than a duplicate', function (): void {
     $defaults = new Defaults(swatch: Swatch::RED);
@@ -468,7 +468,7 @@ test('a copy of a model holds the same nested object as the original rather than
 
     expect($copy->swatch)->toBe($defaults->swatch);
     expect($copy->retries)->toBe(4);
-})->group('misc147');
+});
 
 test('a copy of a model serializes to the same wire form with its changes applied', function (): void {
     $copy = (new Category(id: 1, name: 'Dogs'))->withName('Cats');
@@ -477,7 +477,7 @@ test('a copy of a model serializes to the same wire form with its changes applie
     \assert(is_array($data));
     expect($data['id'])->toBe(1);
     expect($data['name'])->toBe('Cats');
-})->group('misc148');
+});
 
 test('copying a model with an undeclared attribute is refused with an error naming the attribute', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -485,32 +485,32 @@ test('copying a model with an undeclared attribute is refused with an error nami
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): mixed => callWithArray(new Category(id: 1, name: 'Dogs'), 'withName', ['name' => 'Cats', 'unknownAttribute' => 1]))
         ->toThrow(\Error::class, 'unknownAttribute');
-})->group('misc149');
+});
 
 test('models with equal field values compare equal and models whose fields differ do not', function (): void {
     expect((new Category(id: 1, name: 'Dogs'))->equals(new Category(id: 1, name: 'Dogs')))->toBeTrue();
     expect((new Category(id: 1, name: 'Dogs'))->equals(new Category(id: 1, name: 'Cats')))->toBeFalse();
-})->group('misc150');
+});
 
 test('a model holding a map compares equal to another when the maps hold the same entries', function (): void {
     $metadata = (new Metadata())->withAdditionalProperties(new \Ds\Map(['k' => 'v']));
 
     expect($metadata->equals((new Metadata())->withAdditionalProperties(new \Ds\Map(['k' => 'v']))))->toBeTrue();
     expect($metadata->equals((new Metadata())->withAdditionalProperties(new \Ds\Map(['k' => 'w']))))->toBeFalse();
-})->group('misc151');
+});
 
 test('a model deserializes from its json form', function (): void {
     $metadata = ObjectSerializer::deserialize('{"createdAt":"2024-01-15T10:30:00+00:00"}', Metadata::class);
 
     expect($metadata)->toBeInstanceOf(Metadata::class);
-})->group('merged095');
+});
 
 test('a model survives a serialize and decode round trip', function (): void {
     $metadata = ObjectSerializer::deserialize('{"createdAt":"2024-01-15T10:30:00+00:00"}', Metadata::class);
     $json = ObjectSerializer::serialize($metadata);
 
     expect(ObjectSerializer::deserialize($json, Metadata::class))->toEqual($metadata);
-})->group('merged096');
+});
 
 test('an additional property named like an unset declared property is not written', function (): void {
     /** @var \Ds\Map<string, string> $additionalProperties */
@@ -518,7 +518,7 @@ test('an additional property named like an unset declared property is not writte
     $unset = (new Metadata())->withAdditionalProperties($additionalProperties);
 
     expect(ObjectSerializer::serialize($unset))->toBe('{"other":"y"}');
-})->group('merged099');
+});
 
 test('generated documentation text carries no escaped characters', function (): void {
     $modelsDir = __DIR__ . '/../lib/Models';
@@ -528,7 +528,7 @@ test('generated documentation text carries no escaped characters', function (): 
     foreach ($files as $file) {
         expect((string) file_get_contents($file))->not->toMatch('/&(#\d+|#x[0-9a-f]+|quot|amp|lt|gt|apos);/i');
     }
-})->group('merged242');
+});
 
 test('the manifest declares the language version floor it requires', function (): void {
     /** @var array<string, mixed> $composer */
@@ -537,7 +537,7 @@ test('the manifest declares the language version floor it requires', function ()
     expect($composer['require'])->toHaveKey('php');
     \assert(\is_array($composer['require']));
     expect($composer['require']['php'])->toBeString();
-})->group('merged291');
+});
 
 test('the package manifest declares the metadata that the registry shows', function (): void {
     /** @var array<string, mixed> $composer */
@@ -545,7 +545,7 @@ test('the package manifest declares the metadata that the registry shows', funct
     expect($composer)->toHaveKey('name');
     expect($composer)->toHaveKey('description');
     expect($composer)->toHaveKey('license');
-})->group('merged296');
+});
 
 test('the skills models sample builds or copies a valid model', function (): void {
     $category = new Category(id: 1, name: 'dogs');
@@ -555,4 +555,4 @@ test('the skills models sample builds or copies a valid model', function (): voi
     expect($copy->name)->toBe('cats');
     expect($copy->id)->toBe(1);
     expect($category->name)->toBe('dogs');
-})->group('merged332');
+});

@@ -25,7 +25,6 @@ import Testing
 
   // MARK: - oneOf with discriminator: PetFood
 
-  // bhv: unions012
   @Test("a oneOf value with a dry food payload decodes to its dry food variant")
   func testAOneofValueWithADryFoodPayloadDecodesToItsDryFoodVariant() throws {
     let jsonData = Data("{\"foodType\":\"dry\",\"weightKg\":2.5}".utf8)
@@ -35,7 +34,6 @@ import Testing
     #expect(val is DryFood)
   }
 
-  // bhv: unions013
   @Test("a oneOf value with a wet food payload decodes to its wet food variant")
   func testAOneofValueWithAWetFoodPayloadDecodesToItsWetFoodVariant() throws {
     let jsonData = Data("{\"foodType\":\"wet\",\"volumeMl\":400}".utf8)
@@ -45,7 +43,6 @@ import Testing
     #expect(val is WetFood)
   }
 
-  // bhv: unions048
   @Test("a union whose discriminator maps no value matches its variants by shape")
   func testAUnionWhoseDiscriminatorMapsNoValueMatchesItsVariantsByShape() throws {
     let jsonData = Data("{\"foodType\":\"dry\",\"weightKg\":2.5}".utf8)
@@ -55,7 +52,6 @@ import Testing
     #expect(members.actualInstance() is DryFood)
   }
 
-  // bhv: unions971
   @Test("match calls the function of the variant the union holds and returns its result")
   func testMatchCallsTheFunctionOfTheVariantTheUnionHoldsAndReturnsItsResult() throws {
     let dry = try JSONDecoder().decode(
@@ -68,7 +64,6 @@ import Testing
         == "text a")
   }
 
-  // bhv: merged121
   @Test("an error thrown by a match handler reaches the caller of match")
   func testAnErrorThrownByAMatchHandlerReachesTheCallerOfMatch() throws {
     let slot = try JSONDecoder().decode(SlotChoice.self, from: Data("{\"text\":\"a\"}".utf8))
@@ -78,7 +73,6 @@ import Testing
     }
   }
 
-  // bhv: unions049
   @Test("an empty object sent to a union decodes as the variant built from it")
   func testAnEmptyObjectSentToAUnionDecodesAsTheVariantBuiltFromIt() throws {
     let tracing = try JSONDecoder().decode(TracingConfiguration.self, from: Data("{}".utf8))
@@ -110,7 +104,6 @@ import Testing
     #expect(back.asWetFood?.volumeMl == 400)
   }
 
-  // bhv: unions050
   @Test(
     "a oneof with no discriminator decodes as the first declared variant that can read the payload",
     arguments: [
@@ -124,7 +117,6 @@ import Testing
     #expect(variant.text == text)
   }
 
-  // bhv: unions051
   @Test(
     "a base64 string or an empty array is refused by a union with no byte variant",
     arguments: ["\"YWJj\"", "[]"])
@@ -137,7 +129,6 @@ import Testing
     }
   }
 
-  // bhv: unions702
   @Test("a discriminator mapping entry that names a schema outside the union is ignored")
   func testADiscriminatorMappingEntryThatNamesASchemaOutsideTheUnionIsIgnored() throws {
     let jsonData = Data("{\"foodType\":\"medication\",\"drugName\":\"Amoxicillin\"}".utf8)
@@ -151,7 +142,6 @@ import Testing
   /// must throw `DecodingError.dataCorrupted` — not fall through to a
   /// catch-all anyOf-style match nor silently return nil. The message
   /// must surface the offending discriminator value for diagnostics.
-  // bhv: unions016
   @Test("an unknown discriminator value raises a serialization error")
   func testAnUnknownDiscriminatorValueRaisesASerializationError() {
     let jsonData = Data("{\"foodType\":\"unknown\",\"weightKg\":1.0}".utf8)
@@ -167,7 +157,6 @@ import Testing
     }
   }
 
-  // bhv: unions030
   @Test("a subtype whose discriminator key is absent is filled with the mapping default")
   func testASubtypeWhoseDiscriminatorKeyIsAbsentIsFilledWithTheMappingDefault() throws {
     let jsonData = Data("{\"weightKg\":2.5}".utf8)
@@ -175,7 +164,6 @@ import Testing
     #expect(food.foodType == "dry")
   }
 
-  // bhv: unions015
   @Test("a missing discriminator raises a serialization error")
   func testAMissingDiscriminatorRaisesASerializationError() {
     // Payload missing the foodType key entirely must also fail loudly,
@@ -190,7 +178,6 @@ import Testing
   /// to whichever subtype happens to structurally fit. Even when the
   /// payload otherwise matches `DryFood` field-for-field, an
   /// unrecognised `foodType` must abort decoding.
-  // bhv: unions047
   @Test(
     "a discriminator value that is not a listed mapping name raises a clear error not a fall through"
   )
@@ -220,7 +207,6 @@ import Testing
     "[1,2,3]",
     "\"dry\"",
   ])
-  // bhv: unions038
   func testAUnionBodyThatCannotBeDecodedRaisesTheSerializationErrorSuchAsABadDiscriminator(
     json: String
   ) {
@@ -231,7 +217,6 @@ import Testing
     #expect(error?.cause != nil)
   }
 
-  // bhv: unions026
   @Test("unknown discriminator error names the offending value")
   func testUnknownDiscriminatorErrorNamesTheOffendingValue() {
     let error = #expect(throws: SerializationException.self) {
@@ -243,7 +228,6 @@ import Testing
         "Unknown discriminator value 'raw' for PetFood"))
   }
 
-  // bhv: unions020
   @Test("a DryFood serializes back to JSON")
   func testADryFoodSerializesBackToJSON() throws {
     let jsonData = Data("{\"foodType\":\"dry\",\"weightKg\":2.5}".utf8)
@@ -256,7 +240,6 @@ import Testing
 
   /* A oneOf union can be built in code from one of its variants, and the
      wrapped value is what goes on the wire. */
-  // bhv: unions032
   @Test("a one Of wrapper built from a variant holds it and serializes it with its discriminator")
   func testAOneOfWrapperBuiltFromAVariantHoldsItAndSerializesItWithItsDiscriminator() throws {
     let food = PetFood(DryFood(weightKg: 2.5))
@@ -285,7 +268,6 @@ import Testing
   }
 
   /* A oneOf wrapper's typed accessor returns the variant it holds and nothing for the other one. */
-  // bhv: unions034
   @Test("a one Of wrappers typed accessor returns the held variant and nothing for the other")
   func testAOneOfWrappersTypedAccessorReturnsTheHeldVariantAndNothingForTheOther() {
     let dry = PetFood.fromDryFood(DryFood(weightKg: 2.5))
@@ -303,7 +285,6 @@ import Testing
     "{\"weightKg\":2.5}",
     "{\"foodType\":\"\",\"weightKg\":2.5}",
   ])
-  // bhv: unions033
   func testAnUnknownMissingOrEmptyDiscriminatorFailsWithTheSDKsSerializationError(json: String) {
     let error = #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: PetFood.self)
@@ -312,7 +293,6 @@ import Testing
   }
 
   /* Every variant of a oneOf union has a typed factory and typed accessors. */
-  // bhv: unions001
   @Test("a factory wraps its variant and only its is accessor answers true")
   func testAFactoryWrapsItsVariantAndOnlyItsIsAccessorAnswersTrue() throws {
     let food = PetFood.fromDryFood(DryFood(weightKg: 2.5))
@@ -328,7 +308,6 @@ import Testing
     #expect(try ObjectSerializer.serialize(wet) == "{\"foodType\":\"wet\",\"volumeMl\":400}")
   }
 
-  // bhv: unions041
   @Test("a one Of without a discriminator decodes each JSON shape to the variant that describes it")
   func testAOneOfWithoutADiscriminatorDecodesEachJSONShapeToTheVariantThatDescribesIt() throws {
     let single = try ObjectSerializer.deserialize(#""aGk=""#, as: SetPetAvatarThumbnailRequest.self)
@@ -351,7 +330,6 @@ import Testing
 
   // MARK: - allOf with a discriminator: Vehicle and Shape
 
-  // bhv: unions301
   @Test("an all Of base decodes to the subtype its explicit discriminator mapping names")
   func testAnAllOfBaseDecodesToTheSubtypeItsExplicitDiscriminatorMappingNames() throws {
     let json = Data("{\"vehicleType\":\"car\",\"plate\":\"AB-12\",\"doorCount\":4}".utf8)
@@ -361,7 +339,6 @@ import Testing
     #expect(car.doorCount == 4)
   }
 
-  // bhv: unions302
   @Test("an all Of base decodes to the subtype its implicit schema name mapping names")
   func testAnAllOfBaseDecodesToTheSubtypeItsImplicitSchemaNameMappingNames() throws {
     let json = Data("{\"shapeType\":\"Circle\",\"radius\":1.5}".utf8)
@@ -370,7 +347,6 @@ import Testing
     #expect(circle.radius == 1.5)
   }
 
-  // bhv: unions303
   @Test("an unknown all Of discriminator value fails and the error names the value")
   func testAnUnknownAllOfDiscriminatorValueFailsAndTheErrorNamesTheValue() {
     let error = #expect(throws: SerializationException.self) {
@@ -381,7 +357,6 @@ import Testing
     #expect(cause.contains("boat"))
   }
 
-  // bhv: unions304
   @Test("an all Of base payload without its discriminator fails")
   func testAnAllOfBasePayloadWithoutItsDiscriminatorFails() {
     #expect(throws: SerializationException.self) {
@@ -391,7 +366,6 @@ import Testing
 
   /// A subtype payload that omits its discriminator is decoded as the variant the
   /// mapping names: the discriminator takes the subtype's own value.
-  // bhv: misc294
   @Test("a subtype payload without its discriminator decodes as the variant its mapping names")
   func testASubtypePayloadWithoutItsDiscriminatorDecodesAsTheVariantItsMappingNames() throws {
     let jsonData = Data("{\"plate\":\"AB-12\",\"doorCount\":4}".utf8)
@@ -400,14 +374,12 @@ import Testing
     #expect(car.plate == "AB-12")
   }
 
-  // bhv: serializationobject301
   @Test("an all Of subtype writes its discriminator value when serialized")
   func testAnAllOfSubtypeWritesItsDiscriminatorValueWhenSerialized() throws {
     let json = try ObjectSerializer.serialize(Car(plate: "AB-12", doorCount: 4))
     #expect(json.contains("\"vehicleType\":\"car\""))
   }
 
-  // bhv: serializationobject302
   @Test("an all Of subtype of a base with an optional discriminator writes its mapping value")
   func testAnAllOfSubtypeOfABaseWithAnOptionalDiscriminatorWritesItsMappingValue() throws {
     let json = try ObjectSerializer.serialize(Boat(registration: "R-1"))
@@ -422,7 +394,6 @@ import Testing
     #expect(try ObjectSerializer.serialize(treatment) == "{\"drugName\":\"a<b>&c\"}")
   }
 
-  // bhv: unions014
   @Test("an anyOf value with a medication payload decodes to its medication variant")
   func testAnAnyofValueWithAMedicationPayloadDecodesToItsMedicationVariant() throws {
     // Medication schema has fields: drugName (required), dosage (optional).
@@ -438,7 +409,6 @@ import Testing
     #expect(treatment.matchedInstances().count == 1)
   }
 
-  // bhv: unions006
   @Test("an anyOf value with a surgery payload decodes to its surgery variant")
   func testAnAnyofValueWithASurgeryPayloadDecodesToItsSurgeryVariant() throws {
     // A surgery-only payload must still decode to exactly the Surgery
@@ -452,7 +422,6 @@ import Testing
     #expect(treatment.matchedInstances().count == 1)
   }
 
-  // bhv: unions007
   @Test("an anyOf payload that matches no variant is refused")
   func testAnAnyOfPayloadThatMatchesNoVariantIsRefused() {
     // oneof-nondiscriminator-no-match-silent: a payload matching neither
@@ -476,7 +445,6 @@ import Testing
 
   /* An anyOf wrapper has typed is and as members, like a oneOf one: a variant
      the payload satisfies is reported and read back, whatever its position. */
-  // bhv: unions044
   @Test(
     "each variant of a union has a typed constructor or factory and a typed accessor that identify the variant"
   )
@@ -499,7 +467,6 @@ import Testing
     #expect(both.asSurgery?.procedureName == "Spay")
   }
 
-  // bhv: unions008
   @Test("an anyOf value survives a serialize and deserialize round trip")
   func testAnAnyofValueSurvivesASerializeAndDeserializeRoundTrip() throws {
     // Medication schema has fields: drugName (required), dosage (optional)
@@ -518,7 +485,6 @@ import Testing
   /// retain BOTH — the Medication data and the Surgery data are all accessible
   /// — and re-serialise losslessly so all four fields survive the round trip,
   /// rather than silently dropping the variant that lost the first-match race.
-  // bhv: unions009
   @Test("an any Of keeps all matching variants medication and surgery losslessly")
   func testAnAnyOfKeepsAllMatchingVariantsMedicationAndSurgeryLosslessly() throws {
     let jsonData = Data(
@@ -550,7 +516,6 @@ import Testing
   }
 
   /// Union wrappers compare by value and hash alike, as plain models do.
-  // bhv: unions011
   @Test("any Of wrappers have value equality and a matching hash")
   func testAnyOfWrappersHaveValueEqualityAndAMatchingHash() throws {
     let json = Data("{\"drugName\":\"Amoxicillin\",\"procedureName\":\"Spay\"}".utf8)
@@ -570,7 +535,6 @@ import Testing
     #expect(dry != PetFood(DryFood(weightKg: 3.5)))
   }
 
-  // bhv: merged105
   @Test("an any Of value that matched two variants equals the value a factory builds from it")
   func testAnAnyOfValueThatMatchedTwoVariantsEqualsTheValueAFactoryBuildsFromIt() throws {
     let json = Data(
@@ -601,7 +565,6 @@ import Testing
     #expect(twice != other)
   }
 
-  // bhv: merged093
   @Test(
     "a missing discriminator and an unknown discriminator value are each refused with one message naming the model"
   )
@@ -626,7 +589,6 @@ import Testing
   }
 
   /// Two oneOf wrappers holding equal variants compare and hash alike; a different variant does not.
-  // bhv: unions029
   @Test("one Of wrappers have value equality")
   func testOneOfWrappersHaveValueEquality() {
     let dry = PetFood(DryFood(weightKg: 2.5))
@@ -636,17 +598,6 @@ import Testing
     #expect(dry != PetFood(WetFood(volumeMl: 400)))
   }
 
-  /// An anyOf wrapper built from no variants is refused, because reading it would trap.
-  /// A union holds only a declared variant: one built from none is nil, and a value that fits no variant fails to decode.
-  // bhv: misc047
-  @Test("serializing a union holding a value outside its variants fails with an error naming it")
-  func testSerializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt() {
-    #expect(PetTreatment([]) == nil)
-    #expect(throws: (any Error).self) {
-      _ = try ObjectSerializer.deserialize("\"just a string\"", as: PetTreatment.self)
-    }
-  }
-
   @Test("a union wrapper built from its second variant holds that exact value")
   func testAUnionWrapperBuiltFromItsSecondVariantHoldsThatExactValue() {
     let parts = [Data("a".utf8), Data("b".utf8)]
@@ -654,14 +605,12 @@ import Testing
     #expect(request.actualInstance(as: [Data].self) == parts)
   }
 
-  // bhv: unions042
   @Test("a union wrapper built with no variant holds no instance so every is accessor is false")
   func testAUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsAccessorIsFalse() {
     #expect(PetTreatment([]) == nil)
   }
 
   /* The merged object of an anyOf is written in the order of the variants and of their properties, not sorted. */
-  // bhv: merged106
   @Test("an anyOf value is written with its variants and their properties in declaration order")
   func testAnAnyofValueIsWrittenWithItsVariantsAndTheirPropertiesInDeclarationOrder() throws {
     let json = "{\"drugName\":\"a\",\"dosage\":\"d\",\"procedureName\":\"p\",\"durationMinutes\":5}"
@@ -678,7 +627,6 @@ import Testing
   }
 
   /* A wrapper built from a value that is not one of its variants is refused, as one built from none is. */
-  // bhv: langswift107
   @Test("a union given a value outside its variants is refused")
   func testAUnionGivenAValueOutsideItsVariantsIsRefused() {
     #expect(PetTreatment(["kibble"]) == nil)
@@ -689,7 +637,6 @@ import Testing
   /// Retaining both members with DIFFERENT `notes` values must encode the
   /// LAST-declared member's value (Surgery) and emit `notes` exactly once —
   /// never a duplicate JSON key.
-  // bhv: unions010
   @Test("any Of shared property collision keeps the last variant emitted once")
   func testAnyOfSharedPropertyCollisionKeepsTheLastVariantEmittedOnce() throws {
     let medication = Medication(drugName: "Amoxicillin", notes: "from-medication")
@@ -720,7 +667,6 @@ import Testing
   /// TreatmentRecord declares the same members as PetTreatment in the other
   /// order: variants are retained in declaration order (Surgery, Medication),
   /// and the later-declared member (Medication) wins a shared property.
-  // bhv: unions025
   @Test("treatment Record tries variants in declaration order")
   func testTreatmentRecordTriesVariantsInDeclarationOrder() throws {
     let json = Data("{\"drugName\":\"Amoxicillin\",\"procedureName\":\"Spay\"}".utf8)
@@ -744,7 +690,6 @@ import Testing
 
   /* A property two variants share is written once, and its value is the one
      the later declared variant holds. */
-  // bhv: unions002
   @Test("a shared property keeps the value of the later declared variant emitted once")
   func testASharedPropertyKeepsTheValueOfTheLaterDeclaredVariantEmittedOnce() throws {
     let collision = try #require(
@@ -760,7 +705,6 @@ import Testing
 
   /* A single matching variant of an anyOf is both the actual instance and the
      only matched instance. */
-  // bhv: unions003
   @Test("a single variant any Of is its own actual and matched instance")
   func testASingleVariantAnyOfIsItsOwnActualAndMatchedInstance() throws {
     let jsonData = Data("{\"procedureName\":\"Spay\",\"durationMinutes\":45}".utf8)
@@ -774,7 +718,6 @@ import Testing
      whatever order the JSON keys arrive in. */
 
   /* An array of base64 strings round-trips through the array variant. */
-  // bhv: unions022
   @Test("an array of byte variant of a oneOf round trips through base64 text")
   func testAnArrayOfByteVariantOfAOneofRoundTripsThroughBase64Text() throws {
     let json = "[\"//4=\",\"AQ==\"]"
@@ -784,7 +727,6 @@ import Testing
   }
 
   /* A single base64 string round-trips through the scalar byte variant. */
-  // bhv: unions023
   @Test("a byte variant of a oneOf round trips through base64 text")
   func testAByteVariantOfAOneofRoundTripsThroughBase64Text() throws {
     let json = "\"//4=\""
@@ -795,7 +737,6 @@ import Testing
 
   // MARK: - allOf: PetWithOwner extends Pet fields
 
-  // bhv: unions004
   @Test("an all Of composite deserializes all of its properties")
   func testAnAllOfCompositeDeserializesAllOfItsProperties() throws {
     let jsonData = Data(
@@ -812,7 +753,6 @@ import Testing
     _ = petWithOwner
   }
 
-  // bhv: unions021
   @Test("a PetWithOwner serializes to JSON")
   func testAPetWithOwnerSerializesToJSON() throws {
     let pet = PetWithOwner(
@@ -826,7 +766,6 @@ import Testing
     #expect(parsed?["ownerName"] as? String == "John Doe")
   }
 
-  // bhv: unions017
   @Test("an allOf PetWithOwner round trip preserves all fields")
   func testAnAllofPetwithownerRoundTripPreservesAllFields() throws {
     let jsonData = Data(
@@ -856,7 +795,6 @@ import Testing
   /// untrusted server data is a DoS; a thrown error lets callers recover and
   /// lets oneOf/anyOf `try?` fallthrough work. This guards against a
   /// regression back to the process-aborting behaviour.
-  // bhv: serialization099
   @Test("a strict model rejects an undeclared key with an error where a plain model discards it")
   func testAStrictModelRejectsAnUndeclaredKeyWithAnErrorWhereAPlainModelDiscardsIt() {
     let jsonData = Data("{\"id\":1,\"name\":\"x\",\"surprise\":true}".utf8)
@@ -874,7 +812,6 @@ import Testing
 
   /// A strict-model decode with only declared keys must still succeed —
   /// the catchable rejection path must not over-reject valid payloads.
-  // bhv: serialization100
   @Test(
     "a valid payload with several declared fields decodes every field through the typed decoder")
   func testAValidPayloadWithSeveralDeclaredFieldsDecodesEveryFieldThroughTheTypedDecoder() throws {
@@ -890,7 +827,6 @@ import Testing
   /// dictionaries STRUCTURALLY rather than falling to `default: false`, and
   /// Hashable must fold their contents in (not collapse every container to
   /// `combine(0)`). This guards the recursion added to `==`/`hash(into:)`.
-  // bhv: serialization021
   @Test(
     "values with equal content compare and hash equal and values with different content are distinct"
   )
@@ -903,7 +839,6 @@ import Testing
     #expect(a.hashValue == b.hashValue)
   }
 
-  // bhv: langswift019
   @Test("dictionaries with the same entries in another key order compare and hash equal")
   func testDictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashEqual() {
     let a = AnyCodable(["k": 1, "s": "v"])
@@ -916,7 +851,6 @@ import Testing
   // MARK: - Behaviour catalogue: union wrappers
 
   /* A union wrapper built from one of its variants holds that exact value and returns it unchanged. */
-  // bhv: unions037
   @Test("a union wrapper built from a variant holds that exact value and cannot replace it")
   func testAUnionWrapperBuiltFromAVariantHoldsThatExactValueAndCannotReplaceIt() {
     let dry = DryFood(weightKg: 2.5)
@@ -926,7 +860,6 @@ import Testing
   }
 
   /* Building a union wrapper from a value never validates it or throws. */
-  // bhv: unions039
   @Test("building a union wrapper from a value never validates it or throws even for null")
   func testBuildingAUnionWrapperFromAValueNeverValidatesItOrThrowsEvenForNull() {
     let food = PetFood(DryFood(weightKg: -1))
@@ -934,7 +867,6 @@ import Testing
     #expect(food.asDryFood?.weightKg == -1)
   }
 
-  // bhv: merged211
   @Test("a union prints the value it holds rather than its type name")
   func testAUnionPrintsTheValueItHoldsRatherThanItsTypeName() {
     let text = String(describing: PetFood(DryFood(weightKg: 2.5)))
@@ -942,7 +874,6 @@ import Testing
   }
 
   /* A union wrapper's typed accessor returns the variant it holds and nothing for the others. */
-  // bhv: unions040
   @Test("a union wrappers typed accessor returns the variant it holds and nothing for the others")
   func testAUnionWrappersTypedAccessorReturnsTheVariantItHoldsAndNothingForTheOthers() {
     let wet = WetFood(volumeMl: 400)
@@ -964,7 +895,6 @@ import Testing
   }
 
   /* A discriminator value already set on a subtype is written as given, not replaced by the default. */
-  // bhv: unions043
   @Test("a discriminator value set on a subtype is written as given not replaced by the default")
   func testADiscriminatorValueSetOnASubtypeIsWrittenAsGivenNotReplacedByTheDefault() throws {
     let json = try ObjectSerializer.serialize(DryFood(foodType: "custom", weightKg: 1))
@@ -976,7 +906,6 @@ import Testing
     "{\"foodType\":\"dry\"}",
     "{\"foodType\":\"dry\",\"weightKg\":\"heavy\"}",
   ])
-  // bhv: misc045
   func testAPayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails(json: String) {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: PetFood.self)
@@ -984,7 +913,6 @@ import Testing
   }
 
   /* Union values holding equal content compare and hash equal; different content compares unequal. */
-  // bhv: misc046
   @Test("unions with equal content compare and hash equally and unequal content compares unequal")
   func testUnionsWithEqualContentCompareAndHashEquallyAndUnequalContentComparesUnequal() throws {
     let first = try JSONDecoder().decode(
@@ -999,7 +927,6 @@ import Testing
   }
 
   /* Email format is a plain string on decode and is not validated. */
-  // bhv: misc104
   @Test(
     "a string field declared with the email format decodes to a plain string without validation")
   func testAStringFieldDeclaredWithTheEmailFormatDecodesToAPlainStringWithoutValidation() throws {
@@ -1010,7 +937,6 @@ import Testing
   }
 
   /* Serializing a union wrapper emits the bare variant payload on the wire with no wrapper envelope, and reading it back restores the same value. */
-  // bhv: misc292
   @Test(
     "a union wrapper serializes to the bare variant payload and reading it back restores the value")
   func testAUnionWrapperSerializesToTheBareVariantPayloadAndReadingItBackRestoresTheValue() throws {
@@ -1028,7 +954,6 @@ import Testing
   }
 
   /* Two union values built from the same data compare equal, whether decoded from identical JSON or built by a factory versus a constructor. */
-  // bhv: unions045
   @Test("two union values built from the same data compare equal decoded or built by a factory")
   func testTwoUnionValuesBuiltFromTheSameDataCompareEqualDecodedOrBuiltByAFactory() throws {
     let json = Data("{\"drugName\":\"Amoxicillin\"}".utf8)
@@ -1061,7 +986,6 @@ import Testing
   }
 
   /* When a payload matches several variants of an anyOf composite, each matching variant reports itself as matched and keeps its value, while non-matching variants report nil. */
-  // bhv: unions046
   @Test("when a payload matches several any Of variants each matching variant reports itself")
   func testWhenAPayloadMatchesSeveralAnyOfVariantsEachMatchingVariantReportsItself() throws {
     let both = try JSONDecoder().decode(

@@ -71,3 +71,5 @@ public struct Surgery: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.notes), forKey: .notes)
   }
 }
+
+extension Surgery: JSONObjectModel {}

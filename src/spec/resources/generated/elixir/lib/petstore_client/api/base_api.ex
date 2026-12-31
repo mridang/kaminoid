@@ -300,6 +300,14 @@ defmodule PetstoreClient.Api.BaseApi do
     |> Map.put(name, value)
   end
 
+  # Sets the headers of one layer over those of the earlier ones. Of two spellings of one name in the layer the
+  # one that sorts last wins, because a map has no order of its own above 32 keys.
+  defp put_headers(headers, layer) do
+    layer
+    |> Enum.sort_by(fn {name, _value} -> to_string(name) end)
+    |> Enum.reduce(headers, fn {name, value}, acc -> put_header(acc, to_string(name), value) end)
+  end
+
   @doc false
   # The settings of one page of a cursor, offset or page number list: a `request_url` is the first
   # page only, so every later page goes to the documented URL.
@@ -1183,16 +1191,8 @@ defmodule PetstoreClient.Api.BaseApi do
         else: headers
 
     # A header of a later layer replaces the one of an earlier layer whatever the case of its name.
-    headers =
-      Enum.reduce(without_omitted(state.config.default_headers, call), headers, fn {name, value},
-                                                                                   acc ->
-        put_header(acc, to_string(name), value)
-      end)
-
-    headers =
-      Enum.reduce(header_params, headers, fn {name, value}, acc ->
-        put_header(acc, to_string(name), value)
-      end)
+    headers = put_headers(headers, without_omitted(state.config.default_headers, call))
+    headers = put_headers(headers, header_params)
 
     headers =
       case auth_credentials(step.credentials, :auth_headers, auth_context(state, call)) do
@@ -1204,18 +1204,11 @@ defmodule PetstoreClient.Api.BaseApi do
           # The credential as the authenticator produced it: a hook may replace a
           # header, which says nothing about the token a 401 refused.
           Process.put({__MODULE__, :credential}, auth_headers)
-
-          Enum.reduce(auth_headers, headers, fn {name, value}, acc ->
-            put_header(acc, to_string(name), value)
-          end)
+          put_headers(headers, auth_headers)
       end
 
     # A header of the caller replaces the one of the authenticator (D21).
-    headers =
-      Enum.reduce(call_headers(call), headers, fn {name, value}, acc ->
-        put_header(acc, name, value)
-      end)
-
+    headers = put_headers(headers, call_headers(call))
     headers = with_attempt_number(headers, state, call, step.attempt)
 
     headers =
@@ -1395,10 +1388,7 @@ defmodule PetstoreClient.Api.BaseApi do
 
         if mode == :replay do
           fresh = auth_credentials(effective_auth, :auth_headers, context) || %{}
-
-          Enum.reduce(fresh, rebuilt, fn {name, value}, acc ->
-            put_header(acc, to_string(name), value)
-          end)
+          put_headers(rebuilt, fresh)
         else
           rebuilt
         end
@@ -1427,9 +1417,7 @@ defmodule PetstoreClient.Api.BaseApi do
     headers
     |> Enum.reject(fn {name, _value} -> String.downcase(to_string(name)) in removed_lower end)
     |> Map.new()
-    |> then(fn kept ->
-      Enum.reduce(set, kept, fn {name, value}, acc -> put_header(acc, to_string(name), value) end)
-    end)
+    |> put_headers(set)
   end
 
   # Tells the observer of the hook, when it takes `retry`, that an attempt failed
@@ -2424,7 +2412,9 @@ defmodule PetstoreClient.Api.BaseApi do
             v -> v |> String.split(";") |> List.first() |> String.trim()
           end
 
-        # When Content-Type is absent (nil) treat it as JSON.
+        # An empty Content-Type names no type, so it is read like an absent one, as JSON.
+        resp_content_type = if resp_content_type == "", do: nil, else: resp_content_type
+
         is_json =
           is_nil(resp_content_type) or
             PetstoreClient.HeaderSelector.json_mime?(resp_content_type)
@@ -2458,6 +2448,11 @@ defmodule PetstoreClient.Api.BaseApi do
             # the quoted literal is never base64-decoded directly.
             PetstoreClient.ObjectSerializer.deserialize(response.body, return_type)
 
+          return_type == "binary()" and text_content_type?(resp_content_type) ->
+            # A text body that is not JSON is the bytes of its text, also when the text
+            # is valid base64.
+            response.body
+
           return_type == "binary()" and not by_status ->
             # Binary operations declare `return_type = "binary()"`. The
             # transport base64-encodes non-text response bodies into the
@@ -2485,7 +2480,7 @@ defmodule PetstoreClient.Api.BaseApi do
             # A non-JSON success body on an operation that returns a model, a
             # list or any other non-text type cannot be decoded; returning the
             # raw string as that type would be type confusion.
-            # The error names the operation, never the HTTP verb (errors054).
+            # The error names the operation, never the HTTP verb.
             operation = if operation_id == "", do: "", else: " for #{operation_id}"
 
             bare = resp_content_type |> String.split(";", parts: 2) |> hd() |> String.trim()
@@ -2534,10 +2529,9 @@ defmodule PetstoreClient.Api.BaseApi do
 
   # Text content types reach the caller as the body text; every other one is a binary
   # type whose body the transport carries as base64.
-  defp text_content_type?(content_type) do
-    String.starts_with?(content_type, "text/") or String.ends_with?(content_type, "xml") or
-      String.contains?(content_type, "javascript")
-  end
+  # The rule is the transport's, so the two always agree on which bodies are base64.
+  defp text_content_type?(content_type),
+    do: PetstoreClient.DefaultApiClient.text_content_type?(content_type)
 
   # An operation with several 2xx responses carries one type per status: the one
   # the response arrived with, else the union itself (a 2xx no row names).

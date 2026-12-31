@@ -49,21 +49,18 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "returns true for application json with a charset")]
-        [Trait("bhv", "headers020")]
         public void ReturnsTrueForApplicationJsonWithACharset()
         {
             Assert.True(HeaderSelector.IsJsonMime("application/json; charset=UTF-8"));
         }
 
         [Fact(DisplayName = "returns true for APPLICATION JSON in any case")]
-        [Trait("bhv", "headers021")]
         public void ReturnsTrueForAPPLICATIONJSONInAnyCase()
         {
             Assert.True(HeaderSelector.IsJsonMime("APPLICATION/JSON"));
         }
 
         [Fact(DisplayName = "returns true for vendor JSON types")]
-        [Trait("bhv", "headers022")]
         public void ReturnsTrueForVendorJSONTypes()
         {
             Assert.True(HeaderSelector.IsJsonMime("application/vnd.api+json"));
@@ -72,35 +69,30 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "returns false for text html")]
-        [Trait("bhv", "headers016")]
         public void ReturnsFalseForTextHtml()
         {
             Assert.False(HeaderSelector.IsJsonMime("text/html"));
         }
 
         [Fact(DisplayName = "returns false for application xml")]
-        [Trait("bhv", "headers013")]
         public void ReturnsFalseForApplicationXml()
         {
             Assert.False(HeaderSelector.IsJsonMime("application/xml"));
         }
 
         [Fact(DisplayName = "returns false for application octet stream")]
-        [Trait("bhv", "headers012")]
         public void ReturnsFalseForApplicationOctetStream()
         {
             Assert.False(HeaderSelector.IsJsonMime("application/octet-stream"));
         }
 
         [Fact(DisplayName = "a null media type is not a JSON media type")]
-        [Trait("bhv", "headers015")]
         public void ANullMediaTypeIsNotAJsonMediaType()
         {
             Assert.False(HeaderSelector.IsJsonMime(null));
         }
 
         [Fact(DisplayName = "returns false for empty string")]
-        [Trait("bhv", "headers014")]
         public void ReturnsFalseForEmptyString()
         {
             Assert.False(HeaderSelector.IsJsonMime(""));
@@ -110,7 +102,6 @@ public static class HeaderSelectorTest
     public class SelectHeadersTests
     {
         [Fact(DisplayName = "sets Accept header when accepts provided")]
-        [Trait("bhv", "headers024")]
         public void SetsAcceptHeaderWhenAcceptsProvided()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -122,7 +113,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "does not set Accept header for empty accepts")]
-        [Trait("bhv", "headers004")]
         public void DoesNotSetAcceptHeaderForEmptyAccepts()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -134,7 +124,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "sets Content-Type header when not multipart")]
-        [Trait("bhv", "headers025")]
         public void SetsContentTypeHeaderWhenNotMultipart()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -146,7 +135,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "does not set Content-Type header when multipart")]
-        [Trait("bhv", "headers007")]
         public void DoesNotSetContentTypeHeaderWhenMultipart()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -158,7 +146,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "defaults Content-Type to application json when empty")]
-        [Trait("bhv", "headers001")]
         public void DefaultsContentTypeToApplicationJsonWhenEmpty()
         {
             var headers = HeaderSelector.SelectHeaders(["application/json"], "", false);
@@ -166,7 +153,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "the Content-Type defaults to application/json when none is given")]
-        [Trait("bhv", "headers002")]
         public void TheContentTypeDefaultsToApplicationJsonWhenNoneIsGiven()
         {
             var headers = HeaderSelector.SelectHeaders(["application/json"], null!, false);
@@ -174,7 +160,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "should join non JSON types in declaration order")]
-        [Trait("bhv", "headers026")]
         public void ShouldJoinNonJSONTypesInDeclarationOrder()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -186,7 +171,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "returns single accept as is")]
-        [Trait("bhv", "headers017")]
         public void ReturnsSingleAcceptAsIs()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -198,7 +182,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "returns single non JSON accept as is")]
-        [Trait("bhv", "headers018")]
         public void ReturnsSingleNonJSONAcceptAsIs()
         {
             var headers = HeaderSelector.SelectHeaders(["text/html"], "application/json", false);
@@ -206,7 +189,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "joins media types in declaration order with a comma")]
-        [Trait("bhv", "headers011")]
         public void JoinsMediaTypesInDeclarationOrderWithAComma()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -218,7 +200,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "the Accept header lists media types without quality weights")]
-        [Trait("bhv", "headers032")]
         public void TheAcceptHeaderListsMediaTypesWithoutQualityWeights()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -232,7 +213,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "does not reorder or prioritize JSON types")]
-        [Trait("bhv", "headers003")]
         public void DoesNotReorderOrPrioritizeJSONTypes()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -247,7 +227,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "filters out empty entries")]
-        [Trait("bhv", "headers010")]
         public void FiltersOutEmptyEntries()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -259,7 +238,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "filters out empty and blank entries")]
-        [Trait("bhv", "headers009")]
         public void FiltersOutEmptyAndBlankEntries()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -271,7 +249,6 @@ public static class HeaderSelectorTest
         }
 
         [Fact(DisplayName = "drops whitespace only entries")]
-        [Trait("bhv", "headers008")]
         public void DropsWhitespaceOnlyEntries()
         {
             var headers = HeaderSelector.SelectHeaders(
@@ -286,21 +263,18 @@ public static class HeaderSelectorTest
     public class SelectAcceptHeaderTests
     {
         [Fact(DisplayName = "returns empty string for empty accept array")]
-        [Trait("bhv", "headers027")]
         public void ReturnsEmptyStringForEmptyAcceptArray()
         {
             Assert.Equal(string.Empty, HeaderSelector.SelectAcceptHeader(Array.Empty<string>()));
         }
 
         [Fact(DisplayName = "does not set Accept header for null accepts")]
-        [Trait("bhv", "headers005")]
         public void DoesNotSetAcceptHeaderForNullAccepts()
         {
             Assert.Equal(string.Empty, HeaderSelector.SelectAcceptHeader(null));
         }
 
         [Fact(DisplayName = "the Accept header is empty when every entry is blank")]
-        [Trait("bhv", "headers029")]
         public void TheAcceptHeaderIsEmptyWhenEveryEntryIsBlank()
         {
             Assert.Equal(string.Empty, HeaderSelector.SelectAcceptHeader(["", "   "]));

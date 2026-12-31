@@ -4,68 +4,57 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::TransportOptions do
-  # bhv: misc051
   it 'an operation refuses an option it cannot apply rather than ignoring it' do
     _ { Petstore::Client::TransportOptions.builder.no_such_option(1) }.must_raise NoMethodError
   end
 
-  # bhv: options043
   it 'the verifySsl option defaults to true' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.verify_ssl).must_equal true
   end
 
-  # bhv: options038
   it 'the timeout defaults to 60 seconds' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.timeout).must_equal 60_000
   end
 
-  # bhv: options020
   it 'the followRedirects option defaults to true' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.follow_redirects).must_equal true
   end
 
-  # bhv: options041
   it 'user Agent defaults to non empty string' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.user_agent).wont_be_nil
     _(opts.user_agent).wont_be_empty
   end
 
-  # bhv: options042
   it 'user Agent defaults to the published artifact name version and language' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.user_agent).must_equal 'petstore_client/2.4.1 (ruby)'
     _(opts.user_agent).must_match(%r{\A[A-Za-z0-9_.-]+/\d+\.\d+\.\d+\S* \(ruby\)\z})
   end
 
-  # bhv: options940
   it 'the version constant is the version the default user agent names' do
     version = Petstore::Client::VERSION
     _(version).must_equal '2.4.1'
     _(Petstore::Client::TransportOptions.builder.build.user_agent).must_equal "petstore_client/#{version} (ruby)"
   end
 
-  # bhv: options019
   it 'default Headers defaults to empty map' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.default_headers).must_be_empty
   end
 
-  # bhv: options022
   it 'inject request ID defaults to false' do
     opts = Petstore::Client::TransportOptions.builder.build
     _(opts.inject_request_id).must_equal false
   end
 
-  # bhv: options026
   it 'the retry limit defaults to two retries' do
     _(Petstore::Client::TransportOptions.builder.build.max_retries).must_equal 2
   end
 
-  # bhv: options071
   it 'a negative idle timeout is refused on the options and for one stream call' do
     text = 'Invalid idleTimeout: must be a non-negative number of milliseconds (got -1)'
     err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.idle_timeout(-1) }
@@ -74,7 +63,6 @@ describe Petstore::Client::TransportOptions do
     _(err.message).must_equal text
   end
 
-  # bhv: options007
   it 'a negative max Retries is rejected' do
     [-1, 1.5, Float::NAN].each_case do |value|
       err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.max_retries(value) }
@@ -83,7 +71,6 @@ describe Petstore::Client::TransportOptions do
     _(Petstore::Client::TransportOptions.builder.max_retries(0).build.max_retries).must_equal 0
   end
 
-  # bhv: options027
   it 'max Retries is set by the builder and by the constructor 0 disabling retries' do
     [-1, 1.5, '2', nil].each_case do |bad|
       err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.max_retries(bad) }
@@ -91,12 +78,10 @@ describe Petstore::Client::TransportOptions do
     end
   end
 
-  # bhv: options064
   it 'the printable form of transport options shows the configured maximum number of retries' do
     _(Petstore::Client::TransportOptions.builder.max_retries(4).build.inspect).must_include 'max_retries=4'
   end
 
-  # bhv: config010
   it 'the builder carries every field that is set onto the built object' do
     opts = Petstore::Client::TransportOptions.builder
       .verify_ssl(false)
@@ -126,7 +111,6 @@ describe Petstore::Client::TransportOptions do
     _(injected.connection).must_be_same_as connection
   end
 
-  # bhv: options021
   it 'the followRedirects option defaults to true with a null maxRedirects' do
     opts = Petstore::Client::TransportOptions.builder
       .follow_redirects(true)
@@ -136,7 +120,6 @@ describe Petstore::Client::TransportOptions do
     _(opts.max_redirects).must_be_nil
   end
 
-  # bhv: transport057
   it 'the sensitive header names include Authorization, Cookie and Proxy-Authorization' do
     _(Petstore::Client::TransportOptions.sensitive_header?('Authorization')).must_equal true
     _(Petstore::Client::TransportOptions.sensitive_header?('Proxy-Authorization')).must_equal true
@@ -144,7 +127,6 @@ describe Petstore::Client::TransportOptions do
     _(Petstore::Client::TransportOptions.sensitive_header?('Accept')).must_equal false
   end
 
-  # bhv: options033
   it 'rejects a non positive timeout with the canonical message' do
     assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.timeout(-1) }
     err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.timeout(-5) }
@@ -168,7 +150,6 @@ describe Petstore::Client::TransportOptions do
     end
   end
 
-  # bhv: options045
   it 'a negative max Redirects is rejected at configuration' do
     err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.max_redirects(-1) }
     _(err.message).must_equal 'Invalid maxRedirects: must be a non-negative integer (got -1)'
@@ -181,14 +162,12 @@ describe Petstore::Client::TransportOptions do
     _(Petstore::Client::TransportOptions.builder.max_redirects(0).build.max_redirects).must_equal 0
   end
 
-  # bhv: options051
   it 'a proxy URL with a scheme other than http or https is rejected' do
     err = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.proxy('ftp://proxy.example.com').build }
     _(err.message).must_equal 'Invalid proxy URL (must use http or https scheme): ftp://proxy.example.com'
   end
 
   # An invalid proxy URL is the caller's mistake, so it raises ArgumentError, never an SDK error.
-  # bhv: options024
   it 'an invalid proxy URL is refused' do
     error = assert_raises(ArgumentError) do
       Petstore::Client::TransportOptions.builder.proxy('not-a-url').build
@@ -197,7 +176,6 @@ describe Petstore::Client::TransportOptions do
     _(error).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
   end
 
-  # bhv: options013
   it 'an invalid proxy URL is rejected at build not in the setter' do
     _(Petstore::Client::TransportOptions.builder.proxy('http://[bad')).wont_be_nil
     error = assert_raises(ArgumentError) do
@@ -206,13 +184,11 @@ describe Petstore::Client::TransportOptions do
     _(error).must_be_instance_of ArgumentError
   end
 
-  # bhv: options009
   it 'a proxy URL with an IPv6 literal host is accepted and kept verbatim' do
     opts = Petstore::Client::TransportOptions.builder.proxy('http://[::1]:3128').build
     _(opts.proxy).must_equal 'http://[::1]:3128'
   end
 
-  # bhv: options010
   it 'a proxy URL with an unterminated IPv6 literal is rejected' do
     error = assert_raises(ArgumentError) do
       Petstore::Client::TransportOptions.builder.proxy('http://[::1:3128').build
@@ -220,7 +196,6 @@ describe Petstore::Client::TransportOptions do
     _(error.message).must_match(%r{\AInvalid proxy URL: http://\[::1:3128\z}m)
   end
 
-  # bhv: options046
   it 'constructing transport options directly with a non http proxy scheme is rejected' do
     error = assert_raises(ArgumentError) do
       Petstore::Client::TransportOptions.new(
@@ -231,7 +206,6 @@ describe Petstore::Client::TransportOptions do
     _(error.message).must_equal 'Invalid proxy URL (must use http or https scheme): ftp://x'
   end
 
-  # bhv: options011
   it 'a proxy URL with no host is rejected' do
     error = assert_raises(ArgumentError) do
       Petstore::Client::TransportOptions.new(
@@ -242,7 +216,6 @@ describe Petstore::Client::TransportOptions do
     _(error.message).must_equal 'Invalid proxy URL (missing host): http:///path'
   end
 
-  # bhv: misc056
   it 'clearing the proxy with no value removes a proxy set earlier and an empty string is refused' do
     set = Petstore::Client::TransportOptions.builder.proxy('http://proxy.example.com:8080')
     _(set.proxy(nil).build.proxy).must_be_nil
@@ -251,13 +224,11 @@ describe Petstore::Client::TransportOptions do
     _(opts.proxy).must_be_nil
   end
 
-  # bhv: options030
   it 'null proxy url is accepted' do
     opts = Petstore::Client::TransportOptions.builder.proxy(nil).build
     _(opts.proxy).must_be_nil
   end
 
-  # bhv: options015
   it 'builder methods return same instance' do
     builder = Petstore::Client::TransportOptions.builder
 
@@ -273,7 +244,6 @@ describe Petstore::Client::TransportOptions do
     _(builder.inject_request_id(false)).must_be_same_as builder
   end
 
-  # bhv: options012
   it 'accumulates headers from default Header calls' do
     opts = Petstore::Client::TransportOptions.builder
       .default_header('X-First', 'one')
@@ -285,7 +255,6 @@ describe Petstore::Client::TransportOptions do
     _(opts.default_headers['X-Second']).must_equal 'two'
   end
 
-  # bhv: options028
   it 'merges headers from default Headers call' do
     opts = Petstore::Client::TransportOptions.builder
       .default_header('X-First', 'one')
@@ -298,7 +267,6 @@ describe Petstore::Client::TransportOptions do
     _(opts.default_headers['X-Third']).must_equal 'three'
   end
 
-  # bhv: options029
   it 'modifying source map does not affect built options' do
     headers = { 'X-Original' => 'original' }
 
@@ -314,7 +282,6 @@ describe Petstore::Client::TransportOptions do
     _(opts.default_headers).must_be :frozen?
   end
 
-  # bhv: config006
   it 'two objects built from one builder are separate instances' do
     builder = Petstore::Client::TransportOptions.builder.verify_ssl(false)
     first = builder.build
@@ -324,7 +291,6 @@ describe Petstore::Client::TransportOptions do
     _(first).wont_be_same_as second
   end
 
-  # bhv: merged229
   it 'changing a builder after build leaves the object it built unchanged' do
     builder = Petstore::Client::TransportOptions.builder.verify_ssl(false)
     built = builder.build
@@ -336,13 +302,11 @@ describe Petstore::Client::TransportOptions do
 
   # TimeoutConfigTests
 
-  # bhv: options037
   it 'timeout can be explicitly disabled' do
     opts = Petstore::Client::TransportOptions.builder.timeout(nil).build
     _(opts.timeout).must_be_nil
   end
 
-  # bhv: options040
   it 'timeout field is named exactly timeout' do
     # Verify via the reader that the field is named :timeout (not :open_timeout or :connection_timeout).
     opts = Petstore::Client::TransportOptions.builder.timeout(1000).build
@@ -352,7 +316,6 @@ describe Petstore::Client::TransportOptions do
 
   # ProxyConfigTests
 
-  # bhv: options035
   it 'setting proxy URL is preserved on read back' do
     opts = Petstore::Client::TransportOptions.builder
       .proxy('http://proxy.example.com:8080')
@@ -360,7 +323,6 @@ describe Petstore::Client::TransportOptions do
     _(opts.proxy).must_equal 'http://proxy.example.com:8080'
   end
 
-  # bhv: options034
   it 'setting proxy is supported on all platforms' do
     # Proxy configuration must not raise on any platform.
     opts = Petstore::Client::TransportOptions.builder
@@ -369,7 +331,6 @@ describe Petstore::Client::TransportOptions do
     _(opts.proxy).must_equal 'http://proxy.example.com:8080'
   end
 
-  # bhv: options031
   it 'a proxy URL is rejected with the canonical message' do
     {
       'socks5://proxy.example.com:1080' => 'Invalid proxy URL (must use http or https scheme): socks5://proxy.example.com:1080',
@@ -387,7 +348,6 @@ describe Petstore::Client::TransportOptions do
     'socks5://user:secret@proxy.example.com:1080' =>
       'Invalid proxy URL (must use http or https scheme): socks5://***@proxy.example.com:1080'
   }.each do |proxy, message|
-    # bhv: options008
     it 'a proxy URL error never carries the user info' do
       error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.proxy(proxy).build }
       _(error.message).must_equal message
@@ -395,19 +355,16 @@ describe Petstore::Client::TransportOptions do
     end
   end
 
-  # bhv: options014
   it 'an upper case proxy scheme is accepted' do
     opts = Petstore::Client::TransportOptions.builder.proxy('HTTPS://proxy.example.com:8443').build
     _(opts.proxy).must_equal 'HTTPS://proxy.example.com:8443'
   end
 
-  # bhv: options052
   it 'a proxy URL carrying credentials is accepted' do
     opts = Petstore::Client::TransportOptions.builder.proxy('http://user:pass@proxy.example.com:8080').build
     _(opts.proxy).must_equal 'http://user:pass@proxy.example.com:8080'
   end
 
-  # bhv: options023
   it 'inspect masks the proxy password and sensitive default headers' do
     opts = Petstore::Client::TransportOptions.builder
                                            .proxy('http://user:hunter2@proxy.example.com:8080')
@@ -427,7 +384,6 @@ describe Petstore::Client::TransportOptions do
   end
 
   describe 'client-level cancellation' do
-    # bhv: misc135
     it 'a cancellation handle given to the builder is stored on the built configuration' do
       token = Petstore::Client::CancellationToken.new
       _(Petstore::Client::TransportOptions.builder.cancellation_token(token).build.cancellation_token).must_be_same_as token
@@ -435,7 +391,6 @@ describe Petstore::Client::TransportOptions do
   end
 
   describe 'custom connection' do
-    # bhv: misc034
     it 'supplying both a caller HTTP client and a caller transport is refused at construction' do
       error = assert_raises(ArgumentError) do
         Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).proxy('http://proxy:3128').build
@@ -443,7 +398,6 @@ describe Petstore::Client::TransportOptions do
       _(error.message).must_include 'proxy'
     end
 
-    # bhv: transport080
     it 'a proxy setting the client cannot apply fails construction rather than being dropped' do
       error = assert_raises(ArgumentError) do
         Petstore::Client::TransportOptions.builder.proxy('socks5://proxy.example.com:1080').build
@@ -457,7 +411,6 @@ describe Petstore::Client::TransportOptions do
       _(opts.connection).must_be_same_as connection
     end
 
-    # bhv: misc042
     it 'a custom HTTP connection with TLS verification disabled is refused when options are built' do
       error = assert_raises(ArgumentError) do
         Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).verify_ssl(false).build
@@ -465,7 +418,6 @@ describe Petstore::Client::TransportOptions do
       _(error.message).must_include 'verify_ssl'
     end
 
-    # bhv: transport079
     it 'turning off certificate verification fails at construction on a client that cannot honour it' do
       error = assert_raises(ArgumentError) do
         Petstore::Client::TransportOptions.builder.connection(Faraday.new('http://localhost')).verify_ssl(false).build
@@ -473,7 +425,6 @@ describe Petstore::Client::TransportOptions do
       _(error.message).must_include 'verify_ssl'
     end
 
-    # bhv: lifecycle041
     it 'supplying your own HTTP client with SDK proxy or TLS settings is a conflict' do
       conn = Faraday.new('http://localhost')
       [
@@ -491,7 +442,6 @@ describe Petstore::Client::TransportOptions do
       _(options.max_redirects).must_equal 3
     end
 
-    # bhv: lifecycle024
     it 'a supplied HTTP client conflicts with sdk proxy and tls settings' do
       conn = Faraday.new('http://localhost')
       _(-> { Petstore::Client::TransportOptions.builder.connection(conn).proxy('http://proxy:3128').build }).must_raise ArgumentError
@@ -499,7 +449,6 @@ describe Petstore::Client::TransportOptions do
       _(-> { Petstore::Client::TransportOptions.builder.connection(conn).ca_cert_path('/tmp/ca.pem').build }).must_raise ArgumentError
     end
 
-    # bhv: redirects045
     it 'a transport that follows redirects on its own is refused since the SDK manages redirects' do
       # A named stand-in for the redirect-following middleware: its class
       # name is what the SDK checks, as the real gem's class name is.
@@ -510,7 +459,6 @@ describe Petstore::Client::TransportOptions do
       _(error.message).must_include 'follow redirects'
     end
 
-    # bhv: misc186
     it 'a non connection value or a ready made connection with a CA bundle is refused when options are built' do
       error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.connection(Object.new).build }
       _(error.message).must_include 'Faraday::Connection'
@@ -522,7 +470,6 @@ describe Petstore::Client::TransportOptions do
 end
 
 describe Petstore::Client::TransportOptions, 'builder entry point and printable form' do
-  # bhv: options058
   it 'an injected HTTP client is none unless supplied and a supplied one is kept as the same instance' do
     conn = Faraday.new('http://localhost')
 
@@ -530,7 +477,6 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
     _(Petstore::Client::TransportOptions.builder.connection(conn).build.connection).must_be_same_as conn
   end
 
-  # bhv: options060
   it 'the transport options builder entry point carries the values set on it and the same defaults' do
     opts = Petstore::Client::TransportOptions.builder.timeout(5_000).max_retries(4).build
 
@@ -541,15 +487,18 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
   it 'the printable form of transport options omits the cancellation handle' do
     token = Petstore::Client::CancellationToken.new
     opts = Petstore::Client::TransportOptions.builder.cancellation_token(token).build
-    _(opts.inspect).wont_include 'cancellation_token'
+    [opts, Petstore::Client::TransportOptions.builder.build].each do |options|
+      [options.inspect, options.to_s].each do |printed|
+        _(printed).wont_match(/cancellation/i)
+        _(printed).must_include 'timeout'
+      end
+    end
   end
 
-  # bhv: options061
   it 'a user agent set on transport options is kept as given and none sends no User-Agent header' do
     _(Petstore::Client::TransportOptions.builder.user_agent('acme-client/1.0').build.user_agent).must_equal 'acme-client/1.0'
   end
 
-  # bhv: options062
   it 'an options object reports the values it was built with and unset fields read back as absent' do
     opts = Petstore::Client::TransportOptions.builder.proxy('http://proxy.example.com:8080').build
 
@@ -558,20 +507,17 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
     _(opts.connection).must_be_nil
   end
 
-  # bhv: options066
   it 'the printable transport options show a proxy URL with no credentials exactly as configured' do
     opts = Petstore::Client::TransportOptions.builder.proxy('http://proxy.example.com:8080').build
 
     _(opts.inspect).must_include 'proxy="http://proxy.example.com:8080"'
   end
 
-  # bhv: options067
   it 'transport options built with a valid proxy URL keep it and with no proxy it is unset' do
     _(Petstore::Client::TransportOptions.builder.proxy('http://proxy.example.com:8080').build.proxy).must_equal 'http://proxy.example.com:8080'
     _(Petstore::Client::TransportOptions.builder.build.proxy).must_be_nil
   end
 
-  # bhv: options069
   it 'the maximum response size is off by default and refuses zero or a negative value' do
     _(Petstore::Client::TransportOptions.builder.build.max_response_bytes).must_be_nil
     opts = Petstore::Client::TransportOptions.builder.max_response_bytes(1024).build
@@ -591,7 +537,6 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
     _(err.message).must_equal 'Invalid maxResponseBytes: must be a positive number of bytes (got 0)'
   end
 
-  # bhv: transport802
   it 'a decoder registered under a non token name or under identity is refused naming the name' do
     ['', 'x reverse', 'x,reverse', 'identity', 'Identity'].each do |name|
       err = assert_raises(ArgumentError) do
@@ -601,7 +546,6 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
     end
   end
 
-  # bhv: retries069
   it 'an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built' do
     _(Petstore::Client::TransportOptions.builder.build.idempotency_header).must_be_nil
     opts = Petstore::Client::TransportOptions.builder.idempotency_header('Idempotency-Key').build
@@ -622,7 +566,6 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
     end
   end
 
-  # bhv: retries962
   it 'an attempt header is off by default and a name that is not a valid header name is refused' do
     off = Petstore::Client::TransportOptions.builder.build
     _(off.attempt_header).must_be_nil
@@ -645,21 +588,18 @@ describe Petstore::Client::TransportOptions, 'builder entry point and printable 
     end
   end
 
-  # bhv: misc134
   it 'a zero timeout is refused when the configuration is built with an argument error' do
     _(proc {
       Petstore::Client::TransportOptions.builder.timeout(0).build
     }).must_raise ArgumentError
   end
 
-  # bhv: merged168
   it 'a proxy user name that stands alone is masked in the printable transport options' do
     options = Petstore::Client::TransportOptions.builder.proxy('http://alice@proxy.example.com:8080').build
     _(options.inspect).wont_include 'alice'
     _(options.inspect).must_include 'proxy.example.com'
   end
 
-  # bhv: merged266
   it 'the cancellation handle is unset when none is supplied' do
     _(Petstore::Client::TransportOptions.builder.build.cancellation_token).must_be_nil
   end

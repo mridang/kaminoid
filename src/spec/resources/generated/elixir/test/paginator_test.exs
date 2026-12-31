@@ -196,7 +196,6 @@ defmodule PetstoreClient.PaginatorTest do
     end
   end
 
-  @tag bhv: "pagination001"
   test "a paged operation reads no page until the first item or page is requested" do
     server = catalog_server(2, 2)
     paginator = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
@@ -212,7 +211,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(server) == 1, "the first read sends the first request"
   end
 
-  @tag bhv: "pagination002"
   test "a token cursor operation yields every item of every page in order sending each next cursor" do
     server = catalog_server(3, 2)
 
@@ -222,7 +220,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert seen_param(server, "cursor") == [nil, "c1", "c2"]
   end
 
-  @tag bhv: "pagination003"
   test "the next request is sent only when the consumer asks for more items" do
     server = catalog_server(3, 2)
     paginator = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
@@ -242,7 +239,6 @@ defmodule PetstoreClient.PaginatorTest do
            ]
   end
 
-  @tag bhv: "pagination004"
   test "an offset and limit operation advances the offset by the items received and ends on an empty page" do
     server = offset_server()
 
@@ -252,7 +248,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert seen_param(server, "offset") == [nil, "2", "4", "5"]
   end
 
-  @tag bhv: "pagination005"
   test "a page number operation starts at the supplied page and increments it" do
     server = page_number_server()
 
@@ -265,7 +260,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert seen_param(server, "page") == [nil, "2", "3", "4"]
   end
 
-  @tag bhv: "pagination006"
   test "an id cursor operation ends when has more is false" do
     server = after_server()
 
@@ -281,7 +275,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(server) == 3
   end
 
-  @tag bhv: "pagination007"
   test "a Link header operation follows rel next and ends when it is absent" do
     server = feed_server(3)
 
@@ -295,7 +288,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert server |> seen() |> Enum.at(2) |> Map.get(:path) == "/pet/feed"
   end
 
-  @tag bhv: "pagination008"
   test "a Link next URL on another origin is refused and no credentials are sent to it" do
     elsewhere = paged_server(fn _request, _hit -> ok("[" <> pet_json("stolen") <> "]") end)
 
@@ -317,7 +309,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(elsewhere) == 0, "nothing was sent to the other origin"
   end
 
-  @tag bhv: "pagination009"
   test "an empty page with a next cursor continues and an absent null or empty cursor ends iteration" do
     for ending <- ["", ~s(,"next_cursor":null), ~s(,"next_cursor":"")] do
       server =
@@ -335,7 +326,6 @@ defmodule PetstoreClient.PaginatorTest do
     end
   end
 
-  @tag bhv: "pagination010"
   test "pages yield one page per response with its items status headers body and next cursor" do
     server =
       paged_server(fn request, _hit ->
@@ -359,7 +349,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert second.next_cursor == nil
   end
 
-  @tag bhv: "pagination011"
   test "the cursor passed to the paged method is the starting position and the first request sends it" do
     server = catalog_server(3, 1)
 
@@ -374,7 +363,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert hd(seen_param(server, "cursor")) == "c1"
   end
 
-  @tag bhv: "pagination960"
   test "a request url on a pages method is the first page only, and the next pages are requested as the document says" do
     server = catalog_server(3, 1)
     first = [request_url: RawServer.url(server, "/saved/list?cursor=c1")]
@@ -431,7 +419,6 @@ defmodule PetstoreClient.PaginatorTest do
     end
   end
 
-  @tag bhv: "pagination012"
   test "resuming with the next cursor of a page continues with the following page" do
     server = catalog_server(3, 1)
     api = pet_api(server)
@@ -452,7 +439,6 @@ defmodule PetstoreClient.PaginatorTest do
            ) == ["p1-0", "p2-0"]
   end
 
-  @tag bhv: "pagination013"
   test "every other parameter including the page size is repeated unchanged on each page request" do
     server = catalog_server(3, 1)
 
@@ -474,7 +460,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert seen_param(server, "cursor") == [nil, "c1", "c2"]
   end
 
-  @tag bhv: "pagination014"
   test "a repeated cursor or an offset that does not advance raises a pagination error not a loop" do
     server =
       paged_server(fn _request, hit ->
@@ -489,7 +474,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(server) == 2, "nothing was asked for after the repeat"
   end
 
-  @tag bhv: "pagination015"
   test "an error on a later page is raised after the earlier items are delivered and ends iteration" do
     server =
       paged_server(fn request, _hit ->
@@ -504,7 +488,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(server) == 2
   end
 
-  @tag bhv: "pagination016"
   test "a 503 on the second page is retried under the retry rules and iteration continues" do
     server =
       paged_server(fn request, hit ->
@@ -522,7 +505,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert seen_param(server, "cursor") == [nil, "c1", "c1"]
   end
 
-  @tag bhv: "pagination017"
   test "the per call timeout headers and retry count apply to each page request" do
     server =
       paged_server(fn request, hit ->
@@ -561,7 +543,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert %PetstoreClient.Errors.NetworkTimeoutException{} = error
   end
 
-  @tag bhv: "pagination018"
   test "stopping early sends no further request and leaves nothing to close" do
     server = catalog_server(3, 2)
     api = pet_api(server)
@@ -579,7 +560,6 @@ defmodule PetstoreClient.PaginatorTest do
     refute function_exported?(PetstoreClient.Paginator, :close, 1)
   end
 
-  @tag bhv: "pagination019"
   test "cancelling mid iteration aborts the in flight page request and is not a timeout" do
     server =
       paged_server(fn request, _hit ->
@@ -603,7 +583,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert_receive :client_gone, 5_000
   end
 
-  @tag bhv: "pagination020"
   test "iterating a second time starts again from the starting position" do
     server = catalog_server(2, 2)
     paginator = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
@@ -616,7 +595,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert seen_param(server, "cursor") == [nil, "c1", nil, "c1"]
   end
 
-  @tag bhv: "pagination021"
   test "a page that does not decode fails with a serialization error after the earlier items" do
     server =
       paged_server(fn _request, hit ->
@@ -632,7 +610,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert %PetstoreClient.Errors.SerializationException{} = error
   end
 
-  @tag bhv: "pagination022"
   test "a refreshed credential is used for the next page" do
     server = catalog_server(3, 1)
     {:ok, counter} = Agent.start_link(fn -> 0 end)
@@ -650,7 +627,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert hd(attempts) == "n1"
   end
 
-  @tag bhv: "pagination023"
   test "an error from a Link driven page request carries the path without the query" do
     server =
       paged_server(fn request, _hit ->
@@ -681,7 +657,6 @@ defmodule PetstoreClient.PaginatorTest do
      |> Enum.sort()}
   end
 
-  @tag bhv: "pagination024"
   test "an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method" do
     {functions, paged} = pages_functions(PetstoreClient.Api.PetApi)
 
@@ -701,7 +676,6 @@ defmodule PetstoreClient.PaginatorTest do
            "the ambiguous operation keeps its plain function"
   end
 
-  @tag bhv: "pagination025"
   test "a paged method has the same parameters in the same order as the base method" do
     {functions, paged} = pages_functions(PetstoreClient.Api.PetApi)
 
@@ -716,7 +690,6 @@ defmodule PetstoreClient.PaginatorTest do
              server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog()
   end
 
-  @tag bhv: "pagination026"
   test "the generator option overrides inference and can switch an operation or the feature off" do
     {functions, paged} = pages_functions(PetstoreClient.Api.PetApi)
 
@@ -725,7 +698,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert Keyword.has_key?(functions, :list_pet_archive), "its plain function remains"
   end
 
-  @tag bhv: "pagination027"
   test "headers and options given to the paged method are sent on every page request" do
     server = feed_server(3)
 
@@ -742,7 +714,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert hd(requests).query["limit"] == "1", "the first page carries the page size"
   end
 
-  @tag bhv: "pagination028"
   test "the next pages cursor comes from the accepted response never from a retried attempt" do
     server =
       paged_server(fn request, hit ->
@@ -760,7 +731,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert seen_param(server, "cursor") == [nil, nil, "c1"]
   end
 
-  @tag bhv: "pagination029"
   test "a next URL in the body is followed and a next URL on another origin is refused" do
     server = next_url_server(3)
 
@@ -788,7 +758,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert RawServer.hits(elsewhere) == 0, "nothing was sent to the other origin"
   end
 
-  @tag bhv: "pagination030"
   test "a vendor extension on an operation is read as a hint and the override option wins over it" do
     {_functions, paged} = pages_functions(PetstoreClient.Api.PetApi)
 
@@ -796,7 +765,6 @@ defmodule PetstoreClient.PaginatorTest do
            "the operation whose names are no known cursor is paged by its hint"
   end
 
-  @tag bhv: "pagination031"
   test "a repeated cursor failure is a pagination error and is not a network error or an API error" do
     server = paged_server(fn _request, _hit -> ok(~s({"items":[],"next_cursor":"c1"})) end)
 
@@ -815,7 +783,6 @@ defmodule PetstoreClient.PaginatorTest do
     assert PetstoreClient.Errors.PaginationException in PetstoreClient.errors()
   end
 
-  @tag bhv: "pagination032"
   test "an operation that is streamed is never also given a paged method" do
     {functions, paged} = pages_functions(PetstoreClient.Api.StoreApi)
 

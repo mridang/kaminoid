@@ -4,7 +4,6 @@ require 'test_helper'
 require 'json'
 
 describe 'Metadata' do
-  # bhv: misc092
   it 'properties are read and matched only by their wire name never by the SDKs attribute name' do
     metadata = Petstore::Client::ObjectSerializer.deserialize('{"createdAt":"2024-01-15T10:00:00Z"}', 'Metadata')
     _(metadata.created_at).must_equal(Time.utc(2024, 1, 15, 10, 0, 0))
@@ -15,13 +14,11 @@ describe 'Metadata' do
     _(metadata.additional_properties).must_equal({ 'k' => 'v' })
   end
 
-  # bhv: misc093
   it 'additional properties with numeric names are written as members beside the named fields' do
     metadata = Petstore::Client::Models::Metadata.new(additional_properties: { '0' => 'x', '1' => 'y' })
     _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(metadata))).must_equal({ '0' => 'x', '1' => 'y' })
   end
 
-  # bhv: merged166
   it 'a property is set only from the key whose letter case matches its wire name' do
     metadata = Petstore::Client::ObjectSerializer.deserialize('{"CreatedAt":"2024-01-15T10:00:00Z"}', 'Metadata')
 
@@ -36,7 +33,6 @@ describe 'Metadata' do
     _(Petstore::Client::ObjectSerializer.deserialize('{"region":"eu"}', 'Metadata').additional_properties).must_equal({ 'region' => 'eu' })
   end
 
-  # bhv: models008
   it 'serialize empty metadata' do
     metadata = Petstore::Client::Models::Metadata.new
     json = Petstore::Client::ObjectSerializer.serialize(metadata)
@@ -44,21 +40,18 @@ describe 'Metadata' do
     _(json).wont_be_nil
   end
 
-  # bhv: models003
   it 'an empty JSON object decodes to an empty model' do
     metadata = Petstore::Client::ObjectSerializer.deserialize('{}', 'Metadata')
 
     _(metadata).wont_be_nil
   end
 
-  # bhv: models030
   it 'a schema named with dots, a hyphen and an accent is one model with a plain name' do
     model = Petstore::Client::ObjectSerializer.deserialize('{"label":"x"}', 'WarehouseStockEntryCafe')
 
     _(model.label).must_equal 'x'
   end
 
-  # bhv: models004
   it 'deserializes additional string properties' do
     json = '{"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello"}'
     metadata = Petstore::Client::ObjectSerializer.deserialize(json, 'Metadata')
@@ -67,7 +60,6 @@ describe 'Metadata' do
     _(metadata.additional_properties['customField']).must_equal 'hello'
   end
 
-  # bhv: models026
   it 'a typed additional property decodes to its model and undeclared keys survive a round trip' do
     json = '{"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello","count":"3"}'
     metadata = Petstore::Client::ObjectSerializer.deserialize(json, 'Metadata')
@@ -89,7 +81,6 @@ describe 'Metadata' do
     _ { Petstore::Client::ObjectSerializer.deserialize('{"a":{"id":"x"}}', 'Roster') }.must_raise Petstore::Client::Errors::SerializationException
   end
 
-  # bhv: models001
   it 'undeclared keys are captured into additional properties' do
     json = '{"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello","count":"3"}'
     metadata = Petstore::Client::ObjectSerializer.deserialize(json, 'Metadata')
@@ -104,7 +95,6 @@ describe 'Metadata' do
     _(data['createdAt']).wont_be_nil
   end
 
-  # bhv: models010
   it 'a declared property wins over a colliding additional property' do
     metadata = Petstore::Client::Models::Metadata.new(
       created_at: Time.utc(2024, 1, 1, 0, 0, 0),
@@ -124,7 +114,6 @@ describe 'Metadata', 'typed additional properties' do
   serializer = Petstore::Client::ObjectSerializer
   failure = Petstore::Client::Errors::SerializationException
 
-  # bhv: models009
   it 'additional properties with a declared value type are exposed as a string keyed map of it' do
     metadata = serializer.deserialize('{"customField":"hello"}', 'Metadata')
 
@@ -146,7 +135,6 @@ describe 'Metadata', 'typed additional properties' do
     _(empty).wont_include 'additionalProperties'
   end
 
-  # bhv: models704
   it 'a pattern properties value schema types the extra properties and a wrong type fails decoding' do
     sensors = serializer.deserialize('{"site":"north","s1":3,"s2":4}', 'Sensors')
 
@@ -155,7 +143,6 @@ describe 'Metadata', 'typed additional properties' do
     _ { serializer.deserialize('{"s1":"three"}', 'Sensors') }.must_raise(failure)
   end
 
-  # bhv: models025
   it 'an additional property with the wrong json type fails the decode and extras affect equality' do
     ['{"a":2.5}', '{"a":"2"}'].each do |body|
       _ { serializer.deserialize(body, 'Counters') }.must_raise(failure)
@@ -172,7 +159,6 @@ describe 'Metadata', 'typed additional properties' do
     _(first.eql?(other)).must_equal(false)
   end
 
-  # bhv: models027
   it 'a null additional property value is rejected unless the value schema is nullable' do
     _ { serializer.deserialize('{"a":null}', 'Counters') }.must_raise(failure)
     sparse = serializer.deserialize('{"a":null}', 'Sparse')
@@ -180,7 +166,6 @@ describe 'Metadata', 'typed additional properties' do
     _(sparse.additional_properties).must_equal({ 'a' => nil })
   end
 
-  # bhv: models028
   it 'a typed additional property is written back at the top level after the declared properties' do
     moments = Petstore::Client::Models::Moments.new(
       label: 'l',
@@ -196,7 +181,6 @@ describe 'Metadata', 'typed additional properties' do
     _(serializer.deserialize('{"b":"aGk="}', 'Blobs').additional_properties['b']).must_equal('hi')
   end
 
-  # bhv: models029
   it 'a free-form additionalProperties keeps accepting and returning any JSON value' do
     freeform = serializer.deserialize('{"a":1,"b":"x","c":[true],"d":null}', 'Freeform')
 
@@ -205,7 +189,6 @@ describe 'Metadata', 'typed additional properties' do
 end
 
 describe 'Metadata', 'with' do
-  # bhv: models012
   it 'the string form shows the fields and the additional properties map' do
     metadata = Petstore::Client::Models::Metadata.new(
       created_at: Time.utc(2024, 1, 1, 0, 0, 0),
@@ -216,7 +199,6 @@ describe 'Metadata', 'with' do
     _(metadata.inspect).must_include 'customField'
   end
 
-  # bhv: serialization079
   it 'copying a model with named changes returns a new instance with only those fields changed' do
     original = Petstore::Client::Models::Metadata.new(
       created_at: Time.utc(2024, 1, 1, 0, 0, 0),
@@ -232,7 +214,6 @@ describe 'Metadata', 'with' do
 end
 
 describe 'Metadata', 'round-trip and constants' do
-  # bhv: models011
   it 'a round trip preserves the additional properties of a model' do
     metadata = Petstore::Client::Models::Metadata.new(
       additional_properties: { 'customField' => 'hello', 'anotherField' => 'world' }
@@ -244,7 +225,6 @@ describe 'Metadata', 'round-trip and constants' do
     _(restored.additional_properties['anotherField']).must_equal 'world'
   end
 
-  # bhv: models005
   it 'equality includes additional properties' do
     first = Petstore::Client::ObjectSerializer.deserialize('{"customField":"a"}', 'Metadata')
     same = Petstore::Client::ObjectSerializer.deserialize('{"customField":"a"}', 'Metadata')
@@ -256,7 +236,6 @@ describe 'Metadata', 'round-trip and constants' do
     _(first.eql?(other)).must_equal(false)
   end
 
-  # bhv: models022
   it 'a generated model whose schema allows undeclared properties reports that it does' do
     _(Petstore::Client::Models::Metadata.const_defined?(:ADDITIONAL_PROPERTIES)).must_equal(true)
     _(Petstore::Client::Models::Metadata::ADDITIONAL_PROPERTIES).must_equal(true)
@@ -271,7 +250,6 @@ describe 'Department', 'value equality' do
     )
   end
 
-  # bhv: equality001
   it 'models built from the same values are equal and a nested change makes them unequal' do
     first = build.call('Ann')
     same = build.call('Ann')
@@ -286,7 +264,6 @@ describe 'Department', 'value equality' do
     _(first == nothing).must_equal(false)
   end
 
-  # bhv: equality002
   it 'models decoded from the same JSON are equal and a nested change makes them unequal' do
     pet = '{"name":"Rex","photoUrls":["a"],"category":{"id":1,"name":"Dogs"},"tags":[{"id":2,"name":"calm"}]}'
     roster = '{"label":"l","a":{"id":1,"name":"x"}}'
@@ -303,7 +280,6 @@ describe 'Department', 'value equality' do
     _(first == nothing).must_equal(false)
   end
 
-  # bhv: equality010
   it 'models that differ only in a secret field are not equal' do
     account = '{"username":"u","password":"a"}'
     decode = ->(json) { Petstore::Client::ObjectSerializer.deserialize(json, 'Account') }
@@ -313,7 +289,6 @@ describe 'Department', 'value equality' do
 end
 
 describe 'generated file header' do
-  # bhv: models006
   it 'file header prints the info description without backslash escaped quotes' do
     path = String(Object.const_source_location(Petstore::Client::Models::Metadata.name)&.first)
     header = File.readlines(path).take_while { |line| line.start_with?('#') }.join
@@ -326,7 +301,6 @@ describe 'gem manifest' do
   # non-empty description (wired from the spec's appDescription, with a
   # generated fallback) so the gem does not publish with an empty
   # description on RubyGems.
-  # bhv: models002
   it 'declares a non empty description' do
     gemspec_path = File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec')
     _(File.exist?(gemspec_path)).must_equal(true)
@@ -340,7 +314,6 @@ describe 'gem manifest' do
   # default-gem-undeclared: json is required by the generated runtime but is a
   # default gem that Ruby may unbundle from the standard library. It must be
   # declared explicitly so the gem keeps working once it is removed.
-  # bhv: langruby043
   it 'every runtime library the generated code uses is declared in the package manifest' do
     gemspec_path = File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec')
     _(File.exist?(gemspec_path)).must_equal(true)
@@ -360,7 +333,6 @@ describe 'gem manifest' do
 
   # set-gem-shadows-core: Set is core since Ruby 3.2, so the gemspec must not
   # pull in the set gem, which would shadow the core class on Ruby 4.0.
-  # bhv: langruby101
   it 'the manifest declares no dependency on a package the standard library already provides' do
     gemspec_path = File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec')
 
@@ -370,7 +342,6 @@ describe 'gem manifest' do
 
   # minimum-ruby-4: the gem declares Ruby 4.0 as its floor, so Ruby 3.4 is
   # refused at install time.
-  # bhv: merged291
   it 'the manifest declares the language version floor it requires' do
     gemspec_path = File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec')
 
@@ -381,25 +352,21 @@ describe 'gem manifest' do
 end
 
 describe 'Metadata', 'copy, equality and enum contract' do
-  # bhv: models013
   it 'a newly built models additional properties start as an empty collection never null' do
     _(Petstore::Client::Models::Metadata.new.additional_properties).must_equal({})
   end
 
-  # bhv: merged036
   it 'a collection passed into a model keeps the same instance it was given' do
     urls = Set['u']
     pet = Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: urls)
     _(pet.photo_urls).must_be_same_as urls
   end
 
-  # bhv: models014
   it 'once a model is built its properties cannot be reassigned' do
     _(Petstore::Client::Models::Metadata.new).wont_respond_to(:created_at=)
     _(Petstore::Client::Models::Metadata.new).wont_respond_to(:additional_properties=)
   end
 
-  # bhv: models015
   it 'a changed copy of a model keeps the additional properties of the original' do
     original = Petstore::Client::Models::Metadata.new(additional_properties: { 'customField' => 'a' })
     changed = original.with(created_at: Time.utc(2024, 1, 1, 0, 0, 0))
@@ -407,7 +374,6 @@ describe 'Metadata', 'copy, equality and enum contract' do
     _(changed.additional_properties).must_equal({ 'customField' => 'a' })
   end
 
-  # bhv: models016
   it 'a copy clears an optional field only when null is passed explicitly else keeps it' do
     original = Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1, 0, 0, 0))
 
@@ -423,7 +389,6 @@ describe 'Metadata', 'copy, equality and enum contract' do
     _(original.with(child: nil).child).must_be_nil
   end
 
-  # bhv: models017
   it 'a copy can set or clear an optional field and the original model keeps its value' do
     first = Time.utc(2024, 1, 1, 0, 0, 0)
     original = Petstore::Client::Models::Metadata.new(created_at: first)
@@ -433,13 +398,11 @@ describe 'Metadata', 'copy, equality and enum contract' do
     _(original.created_at).must_equal(first)
   end
 
-  # bhv: models019
   it 'two models with a different value in any field compare unequal' do
     _(Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1)))
       .wont_equal(Petstore::Client::Models::Metadata.new(created_at: Time.utc(2025, 1, 1)))
   end
 
-  # bhv: models020
   it 'models with the same field values compare equal and hash alike so a set stores them once' do
     first = Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1))
     same = Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1))
@@ -457,31 +420,26 @@ describe 'Metadata', 'copy, equality and enum contract' do
     _(a.hash).must_equal b.hash
   end
 
-  # bhv: serialization101
   it 'an integer-backed enum is written as a JSON number and decodes back to its member' do
     _(Petstore::Client::Models::Priority::NUMBER_1).must_equal(1)
     _(Petstore::Client::Models::Priority::NUMBER_3).must_equal(3)
   end
 
-  # bhv: models021
   it 'each member of an integer backed enum carries its declared number as its value' do
     _(Petstore::Client::Models::Priority::NUMBER_1).must_equal(1)
     _(Petstore::Client::Models::Priority::NUMBER_3).must_equal(3)
   end
 
-  # bhv: models023
   it 'undeclared keys named like the SDKs own methods are kept as additional properties' do
     metadata = Petstore::Client::ObjectSerializer.deserialize('{"with":"x","validate!":"y"}', 'Metadata')
 
     _(metadata.additional_properties).must_equal({ 'with' => 'x', 'validate!' => 'y' })
   end
 
-  # bhv: models024
   it 'a newly built model leaves its optional properties unset' do
     _(Petstore::Client::Models::Metadata.new.created_at).must_be_nil
   end
 
-  # bhv: models018
   it 'models whose decimal fields are numerically equal compare equal whatever their trailing zeros' do
     short = Petstore::Client::ObjectSerializer.deserialize('{"name":"Rex","photoUrls":[],"weightKg":1.5}', 'Pet')
     padded = Petstore::Client::ObjectSerializer.deserialize('{"name":"Rex","photoUrls":[],"weightKg":1.50}', 'Pet')
@@ -495,7 +453,6 @@ describe 'Metadata', 'copy, equality and enum contract' do
 end
 
 describe 'Metadata', 'copies and equality' do
-  # bhv: misc139
   it 'a collection passed into a model is copied so later source changes do not reach it' do
     source = { 'owner' => 'team-a' }
     item = Petstore::Client::Models::Metadata.new(additional_properties: source)
@@ -512,7 +469,6 @@ describe 'Metadata', 'copies and equality' do
     _(variables).wont_be_same_as(config.variables)
   end
 
-  # bhv: misc143
   it 'a model with an additional properties map keeps those entries and its copy compares equal' do
     original = Petstore::Client::Models::Metadata.new(additional_properties: { 'customField' => 'a' })
     copy = original.with
@@ -528,7 +484,6 @@ describe 'Metadata', 'copies and equality' do
     _(copied).must_equal metadata
   end
 
-  # bhv: misc146
   it 'copying a model with no changes yields a new instance that compares equal to the original' do
     original = Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1, 0, 0, 0))
     copy = original.with
@@ -537,7 +492,6 @@ describe 'Metadata', 'copies and equality' do
     _(copy).must_equal(original)
   end
 
-  # bhv: misc147
   it 'a copy of a model holds the same nested object as the original rather than a duplicate' do
     original = Petstore::Client::Models::Department.new(
       name: 'Ops',
@@ -548,7 +502,6 @@ describe 'Metadata', 'copies and equality' do
     _(copy.lead).must_be_same_as(original.lead)
   end
 
-  # bhv: misc148
   it 'a copy of a model serializes to the same wire form with its changes applied' do
     original = Petstore::Client::Models::Department.new(
       name: 'Ops',
@@ -561,7 +514,6 @@ describe 'Metadata', 'copies and equality' do
     )
   end
 
-  # bhv: misc149
   it 'copying a model with an undeclared attribute is refused with an error naming the attribute' do
     original = Petstore::Client::Models::Metadata.new
 
@@ -569,7 +521,6 @@ describe 'Metadata', 'copies and equality' do
     _(error.message).must_include 'undeclaredField'
   end
 
-  # bhv: misc150
   it 'models with equal field values compare equal and models whose fields differ do not' do
     created = Time.utc(2024, 1, 1, 0, 0, 0)
 
@@ -581,7 +532,6 @@ describe 'Metadata', 'copies and equality' do
     )
   end
 
-  # bhv: misc151
   it 'a model holding a map compares equal to another when the maps hold the same entries' do
     _(Petstore::Client::Models::Metadata.new(additional_properties: { 'a' => '1', 'b' => '2' })).must_equal(
       Petstore::Client::Models::Metadata.new(additional_properties: { 'a' => '1', 'b' => '2' })
@@ -591,7 +541,6 @@ describe 'Metadata', 'copies and equality' do
     )
   end
 
-  # bhv: merged296
   it 'the package manifest declares the metadata that the registry shows' do
     root = File.expand_path('..', File.dirname(__FILE__))
     spec = Gem::Specification.load(File.join(root, 'petstore_client.gemspec'))
@@ -602,14 +551,12 @@ describe 'Metadata', 'copies and equality' do
     _(spec.metadata['rubygems_mfa_required']).must_equal 'true'
   end
 
-  # bhv: merged289
   it 'the license name and URL in the package manifest come from one license choice' do
     root = File.expand_path('..', File.dirname(__FILE__))
     spec = Gem::Specification.load(File.join(root, 'petstore_client.gemspec'))
     _(spec.license).must_equal 'Apache-2.0'
   end
 
-  # bhv: merged292
   it 'the manifest names the contact of the specification as its author' do
     root = File.expand_path('..', File.dirname(__FILE__))
     spec = Gem::Specification.load(File.join(root, 'petstore_client.gemspec'))
@@ -625,14 +572,12 @@ describe 'Metadata', 'copies and equality' do
     _(File.read(File.join(root, '.rubocop.yml'))).wont_include 'Exclude'
   end
 
-  # bhv: merged295
   it 'the package manifest declares a valid package name' do
     gemspec = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec'))
     _(gemspec).must_match(/^\s*s\.name\s*=\s*'petstore_client'/)
     _('petstore_client').must_match(/\A[a-z][a-z0-9_-]*\z/)
   end
 
-  # bhv: merged095
   it 'a model deserializes from its json form' do
     json = '{"createdAt":"2024-01-15T10:00:00Z","customField":"hello"}'
     metadata = Petstore::Client::ObjectSerializer.deserialize(json, 'Metadata')

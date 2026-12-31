@@ -6,7 +6,6 @@ from petstore_client.servers import ALL, by_name
 
 
 class TestServerConfiguration:
-    @pytest.mark.bhv("servers009")
     def test_a_variable_default_value_drives_the_substituted_server_url(self) -> None:
         config = ServerConfiguration(
             url_template="https://{env}.api.example.com/v{version}",
@@ -21,7 +20,6 @@ class TestServerConfiguration:
 
         assert config.get_url() == "https://prod.api.example.com/v1"
 
-    @pytest.mark.bhv("servers001")
     def test_a_partial_override_keeps_the_other_variables_defaults(self) -> None:
         # "env" is overridden, "version" is left to its default — the resolved
         # URL must mix both.
@@ -45,7 +43,6 @@ class TestServerConfiguration:
         assert config.description is None
         assert config.get_url() == "https://api.example.com"
 
-    @pytest.mark.bhv("servers015")
     def test_a_null_description_is_allowed(self) -> None:
         config = ServerConfiguration(
             url_template="https://api.example.com", description=None
@@ -54,7 +51,6 @@ class TestServerConfiguration:
         assert config.description is None
         assert config.get_url() == "https://api.example.com"
 
-    @pytest.mark.bhv("servers008")
     def test_rejects_override_value_outside_the_variable_enum(self) -> None:
         # server-variable-enum-validation: an override that is not in the
         # variable's enum is rejected at resolution time.
@@ -72,13 +68,11 @@ class TestServerConfiguration:
         assert type(exc_info.value) is ValueError
         assert not isinstance(exc_info.value, OpenAPIException)
 
-    @pytest.mark.bhv("servers011")
     def test_template_without_variables_is_returned_unchanged(self) -> None:
         config = ServerConfiguration(url_template="https://api.example.com")
 
         assert config.get_url() == "https://api.example.com"
 
-    @pytest.mark.bhv("servers025")
     def test_changing_the_variables_map_a_server_configuration_was_built_from_does_not_change_it(
         self,
     ) -> None:
@@ -93,11 +87,9 @@ class TestServerConfiguration:
 
 
 class TestGeneratedServers:
-    @pytest.mark.bhv("langpython195")
     def test_the_generated_server_list_cannot_be_changed_after_creation(self) -> None:
         assert isinstance(ALL, tuple)
 
-    @pytest.mark.bhv("servers010")
     def test_substitutes_variables_with_their_default_values(self) -> None:
         for server in ALL:
             defaults = {
@@ -107,7 +99,6 @@ class TestGeneratedServers:
 
             assert server.get_url() == server.url_template.format(**defaults)
 
-    @pytest.mark.bhv("servers028")
     def test_the_generated_server_list_and_its_variables_cannot_be_changed_after_creation(
         self,
     ) -> None:
@@ -119,7 +110,6 @@ class TestGeneratedServers:
 
 
 class TestServerVariableResolution:
-    @pytest.mark.bhv("servers003")
     def test_accepts_an_override_value_that_is_in_the_variable_enum(self) -> None:
         config = ServerConfiguration(
             url_template="https://{env}.api.example.com",
@@ -132,7 +122,6 @@ class TestServerVariableResolution:
 
         assert config.get_url({"env": "staging"}) == "https://staging.api.example.com"
 
-    @pytest.mark.bhv("servers007")
     def test_leaves_an_unknown_placeholder_in_the_template_untouched(self) -> None:
         config = ServerConfiguration(
             url_template="https://{env}.api.example.com/{unknown}",
@@ -141,7 +130,6 @@ class TestServerVariableResolution:
 
         assert config.get_url() == "https://prod.api.example.com/{unknown}"
 
-    @pytest.mark.bhv("servers014")
     def test_variable_without_an_enum_accepts_any_override(self) -> None:
         config = ServerConfiguration(
             url_template="https://{env}.api.example.com",
@@ -152,7 +140,6 @@ class TestServerVariableResolution:
             "https://anything-goes.api.example.com"
         )
 
-    @pytest.mark.bhv("servers004")
     def test_default_value_outside_the_enum_is_rejected(self) -> None:
         config = ServerConfiguration(
             url_template="https://{env}.api.example.com",
@@ -171,7 +158,6 @@ class TestServerVariableResolution:
             "Allowed values: [prod, staging]"
         )
 
-    @pytest.mark.bhv("servers501")
     def test_a_server_keeps_the_name_it_was_built_with_and_a_server_built_without_a_name_has_none(
         self,
     ) -> None:
@@ -183,7 +169,6 @@ class TestServerVariableResolution:
         assert named.name == "primary"
         assert unnamed.name is None
 
-    @pytest.mark.bhv("servers502")
     def test_looking_up_a_server_by_a_name_that_no_server_has_fails_listing_the_known_names(
         self,
     ) -> None:
@@ -192,7 +177,6 @@ class TestServerVariableResolution:
 
         assert str(exc_info.value) == "Unknown server name 'missing'. Known names: []"
 
-    @pytest.mark.bhv("servers005")
     def test_does_not_expand_a_placeholder_that_a_substituted_value_introduces(
         self,
     ) -> None:
@@ -206,7 +190,6 @@ class TestServerVariableResolution:
 
         assert config.get_url() == "https://{version}.api.example.com/v2"
 
-    @pytest.mark.bhv("servers023")
     def test_a_server_variable_value_containing_replacement_patterns_is_substituted_literally(
         self,
     ) -> None:
@@ -217,7 +200,6 @@ class TestServerVariableResolution:
 
         assert config.get_url() == "https://a\\1b$&.api.example.com"
 
-    @pytest.mark.bhv("servers002")
     def test_a_variable_repeated_in_the_template_is_replaced_everywhere(self) -> None:
         config = ServerConfiguration(
             url_template="https://{region}.a.example.com/{region}/v1",
@@ -228,7 +210,6 @@ class TestServerVariableResolution:
 
 
 class TestServerVariableOrderAndResolution:
-    @pytest.mark.bhv("misc154")
     def test_editing_the_variables_map_from_a_server_configuration_does_not_change_the_configuration(
         self,
     ) -> None:
@@ -243,7 +224,6 @@ class TestServerVariableOrderAndResolution:
         assert list(config.variables) == ["region"]
         assert config.get_url() == "https://eu.example.com"
 
-    @pytest.mark.bhv("misc156")
     def test_the_list_of_all_generated_servers_keeps_the_order_in_which_they_are_declared(
         self,
     ) -> None:
@@ -252,7 +232,6 @@ class TestServerVariableOrderAndResolution:
         for index, server in enumerate(ALL):
             assert server is getattr(servers, f"SERVER_{index}")
 
-    @pytest.mark.bhv("misc157")
     def test_a_server_built_with_explicit_variable_values_resolves_those_values_into_its_url(
         self,
     ) -> None:
@@ -265,7 +244,6 @@ class TestServerVariableOrderAndResolution:
         )
         assert config.get_url() == "https://prod.api.example.com/v2"
 
-    @pytest.mark.bhv("misc258")
     def test_when_no_override_is_supplied_for_a_variable_its_default_value_is_used_in_the_url(
         self,
     ) -> None:
@@ -276,7 +254,6 @@ class TestServerVariableOrderAndResolution:
 
         assert config.get_url() == "https://prod.example.com"
 
-    @pytest.mark.bhv("misc260")
     def test_passing_null_for_an_enum_variable_is_rejected_with_an_error_instead_of_being_substituted(
         self,
     ) -> None:
@@ -292,7 +269,6 @@ class TestServerVariableOrderAndResolution:
         with pytest.raises(ValueError):
             config.get_url({"env": None})  # type: ignore[dict-item]
 
-    @pytest.mark.bhv("misc261")
     def test_a_value_containing_backslash_sequences_is_inserted_into_the_url_exactly_as_given(
         self,
     ) -> None:
@@ -318,7 +294,6 @@ class TestServerVariableOrderAndResolution:
 
         assert config.get_url() == "https://api.example.com/api/v3"
 
-    @pytest.mark.bhv("misc278")
     def test_a_templated_server_url_resolves_from_each_variables_default_when_no_overrides_are_given(
         self,
     ) -> None:
@@ -332,7 +307,6 @@ class TestServerVariableOrderAndResolution:
 
         assert config.get_url() == "https://prod.example.com/v2"
 
-    @pytest.mark.bhv("misc297")
     def test_server_url_template_variables_are_replaced_with_the_supplied_values_when_the_url_is_built(
         self,
     ) -> None:
@@ -349,7 +323,6 @@ class TestServerVariableOrderAndResolution:
 
 
 class TestFixedServerUrl:
-    @pytest.mark.bhv("misc158")
     def test_a_server_built_with_a_fixed_url_reports_exactly_that_url_unchanged(
         self,
     ) -> None:

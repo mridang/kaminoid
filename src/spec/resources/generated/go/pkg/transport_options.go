@@ -12,8 +12,10 @@
 package petstore
 
 import (
+	"bytes"
 	"context"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
@@ -77,6 +79,43 @@ const DefaultMaxRetries = 2
 // CA certificate file cannot be read or contains no PEM certificate. Match it
 // with errors.Is.
 var ErrInvalidCACertificate = errors.New("invalid CA certificate")
+
+// parseCABundle reads every certificate block of a CA file. It returns the pool,
+// or the reason the whole file is refused: a damaged certificate block is never
+// skipped, because the caller would then believe it is trusted (D79). A file with
+// no PEM marker at all reads "no PEM blocks found"; one with blocks but no
+// certificate reads "no X.509 certificate found in a PEM block".
+func parseCABundle(data []byte) (*x509.CertPool, string) {
+	if !bytes.Contains(data, []byte("-----BEGIN ")) {
+		return nil, "no PEM blocks found"
+	}
+	pool := x509.NewCertPool()
+	certificates := 0
+	rest := data
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			if bytes.Contains(rest, []byte("-----BEGIN ")) {
+				return nil, "a PEM block has no END line or a malformed body"
+			}
+			break
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil, fmt.Sprintf("invalid certificate block: %v", err)
+		}
+		pool.AddCert(cert)
+		certificates++
+	}
+	if certificates == 0 {
+		return nil, "no X.509 certificate found in a PEM block"
+	}
+	return pool, ""
+}
 
 // caCertificateError carries the canonical CA message the other SDKs use while
 // still matching ErrInvalidCACertificate (and the underlying cause, when there
@@ -715,12 +754,13 @@ func (b *TransportOptionsBuilder) Build() (*TransportOptions, error) {
 				cause:   err,
 			}
 		}
-		caCertPool = x509.NewCertPool()
-		if !caCertPool.AppendCertsFromPEM(caCert) {
+		pool, reason := parseCABundle(caCert)
+		if reason != "" {
 			return nil, &caCertificateError{
-				message: fmt.Sprintf("failed to parse CA certificate from %q: no PEM blocks found", b.caCertPath),
+				message: fmt.Sprintf("failed to parse CA certificate from %q: %s", b.caCertPath, reason),
 			}
 		}
+		caCertPool = pool
 	}
 	headers := make(map[string]string, len(b.defaultHeaders))
 	for k, v := range b.defaultHeaders {
@@ -778,9 +818,18 @@ func defaultTransportOptions() *TransportOptions {
 // secrets held in the default headers, so credentials never leak into logs.
 func (t TransportOptions) String() string {
 	return fmt.Sprintf(
-		"TransportOptions{verifySsl: %t, http1Only: %t, caCertPath: %q, proxy: %s, followRedirects: %t, defaultHeaders: %s, injectRequestID: %t, idempotencyHeader: %q, attemptHeader: %q, compressRequests: %t, maxRetries: %d, maxResponseBytes: %s, contentDecoders: %v}",
-		t.verifySsl, t.http1Only, t.caCertPath, redactedProxy(t.proxy), t.followRedirects, redactedHeaders(t.defaultHeaders), t.injectRequestID, t.idempotencyHeader, t.attemptHeader, t.compressRequests, t.maxRetries, shownMaxResponseBytes(t.maxResponseBytes), t.decoderNames,
+		"TransportOptions{verifySsl: %t, http1Only: %t, caCertPath: %q, proxy: %s, timeout: %s, followRedirects: %t, defaultHeaders: %s, injectRequestID: %t, idempotencyHeader: %q, attemptHeader: %q, compressRequests: %t, maxRetries: %d, maxResponseBytes: %s, contentDecoders: %v}",
+		t.verifySsl, t.http1Only, t.caCertPath, redactedProxy(t.proxy), shownTimeout(t.timeout), t.followRedirects, redactedHeaders(t.defaultHeaders), t.injectRequestID, t.idempotencyHeader, t.attemptHeader, t.compressRequests, t.maxRetries, shownMaxResponseBytes(t.maxResponseBytes), t.decoderNames,
 	)
+}
+
+// shownTimeout is the timeout as String shows it: the number of milliseconds, or
+// nil when there is none.
+func shownTimeout(timeout *int) string {
+	if timeout == nil {
+		return "nil"
+	}
+	return fmt.Sprintf("%d", *timeout)
 }
 
 // shownMaxResponseBytes is the response size limit as String shows it: the

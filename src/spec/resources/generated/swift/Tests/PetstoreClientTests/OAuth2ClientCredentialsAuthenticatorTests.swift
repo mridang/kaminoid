@@ -75,7 +75,6 @@ import Testing
 
   // MARK: - Tests
 
-  // bhv: authoauthtwoclientcred016
   @Test("the client credentials token request body uses a fixed parameter order")
   func testTheClientCredentialsTokenRequestBodyUsesAFixedParameterOrder() async throws {
     let client = MockApiClient()
@@ -94,7 +93,6 @@ import Testing
   }
 
   /* The client-credentials grant posts grant_type client_credentials and the scopes joined by a plus to the token URL. */
-  // bhv: auth050
   @Test("the client credentials grant posts the declared scopes joined by a plus to the token URL")
   func testTheClientCredentialsGrantPostsTheDeclaredScopesJoinedByAPlusToTheTokenURL() async throws
   {
@@ -114,7 +112,6 @@ import Testing
   }
 
   /* A non-success token response surfaces as an OAuth2 server error that carries the status and the body. */
-  // bhv: auth054
   @Test("a non success token response surfaces as an OAuth2 server error with status and body")
   func testANonSuccessTokenResponseSurfacesAsAnOAuth2ServerErrorWithStatusAndBody() async throws {
     let client = MockApiClient()
@@ -135,7 +132,6 @@ import Testing
   }
 
   /* A network failure during the token request reaches the caller unchanged. */
-  // bhv: auth055
   @Test("a network failure during a token request reaches the caller unchanged")
   func testANetworkFailureDuringATokenRequestReachesTheCallerUnchanged() async {
     let client = MockApiClient()
@@ -152,7 +148,6 @@ import Testing
   private struct NetworkDown: Error, Equatable {}
 
   /* An expires_in is honoured only as a decimal number: a numeric one caches the token, any other value marks it stale. */
-  // bhv: auth056
   @Test("an expires in value is honoured only as a decimal number otherwise the token is stale")
   func testAnExpiresInValueIsHonouredOnlyAsADecimalNumberOtherwiseTheTokenIsStale() async throws {
     do {
@@ -189,7 +184,6 @@ import Testing
     #expect(OAuth2TokenManager.parseExpiresIn(" 12 ") == 12)
   }
 
-  // bhv: authoauthtwoclientcred008
   @Test("the access token is returned as a bearer authorization header")
   func testTheAccessTokenIsReturnedAsABearerAuthorizationHeader() async throws {
     let client = MockApiClient()
@@ -204,7 +198,6 @@ import Testing
     #expect(headers["Authorization"] == "Bearer tok-abc")
   }
 
-  // bhv: authoauthtwoclientcred012
   @Test("sends request to token url")
   func testSendsRequestToTokenUrl() async throws {
     let client = MockApiClient()
@@ -220,7 +213,6 @@ import Testing
 
   /* Invalidating the token drops the cached one, so the next call asks the
    * token endpoint again and sends the fresh token. */
-  // bhv: authoauthtwoclientcred005
   @Test("invalidate access token drops the cached token so the next call fetches a new one")
   func testInvalidateAccessTokenDropsTheCachedTokenSoTheNextCallFetchesANewOne() async throws {
     let client = MockApiClient()
@@ -240,7 +232,6 @@ import Testing
 
   /* RFC 3986 unreserved set: the tilde stays literal in the token request
    * body, while * ! ' ( ) are percent-encoded and a space is sent as +. */
-  // bhv: authoauthtwoclientcred006
   @Test("the token request body keeps tilde literal and percent encodes reserved punctuation")
   func testTheTokenRequestBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() async throws {
     let client = MockApiClient()
@@ -261,7 +252,6 @@ import Testing
     #expect(bodyString.split(separator: "&").contains("client_secret=sec+ret~%2A%21%27%28%29"))
   }
 
-  // bhv: authoauthtwoauthcode014
   @Test("the authenticator reports the host it was configured with")
   func testTheAuthenticatorReportsTheHostItWasConfiguredWith() {
     let auth = createAuthenticator()
@@ -269,7 +259,6 @@ import Testing
     #expect(auth.host() == "https://api.example.com")
   }
 
-  // bhv: authscopes001
   @Test("one token is requested and cached per scope set")
   func testOneTokenIsRequestedAndCachedPerScopeSet() async throws {
     // Three responses are enqueued: a fourth token request would trap on an empty array.
@@ -296,7 +285,6 @@ import Testing
       ])
   }
 
-  // bhv: authoauthtwoclientcred003
   @Test("a fetched token is reused across calls")
   func testAFetchedTokenIsReusedAcrossCalls() async throws {
     // The token manager caches the access token until expiry, so two
@@ -322,7 +310,6 @@ import Testing
   // exchange must surface to the caller as a thrown error — NOT be swallowed
   // into an empty header map that would send the API request
   // unauthenticated and produce a confusing downstream 401.
-  // bhv: authoauthtwoclientcred015
   @Test("token fetch error is surfaced not swallowed")
   func testTokenFetchErrorIsSurfacedNotSwallowed() async {
     let client = MockApiClient()
@@ -358,7 +345,6 @@ import Testing
 
   /* RFC 6749 section 2.3.1: only letters, digits and - . _ ~ stay literal
    * in the Basic credentials, and * ! ' ( ) are percent-encoded. */
-  // bhv: authoauthtwoclientcred001
   @Test("basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
   func testBasicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation()
     async throws
@@ -383,7 +369,6 @@ import Testing
     #expect(decoded == "id~%2A%21%27%28%29:sec+ret~%2A%21%27%28%29")
   }
 
-  // bhv: authoauthtwoclientcred002
   @Test("basic auth url encodes client id and secret")
   func testBasicAuthUrlEncodesClientIdAndSecret() async throws {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -413,7 +398,6 @@ import Testing
     #expect(decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff")
   }
 
-  // bhv: authbasic006
   @Test("the string form of a client credentials authenticator masks the client secret")
   func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async {
     let auth = createAuthenticator()
@@ -438,7 +422,6 @@ import Testing
 
   /* The client-credentials securityScheme's wrapper carries the spec's
    * token URL and scopes and masks the client secret. */
-  // bhv: authoauthtwoclientcred009
   @Test("scheme wrapper sends the spec scopes to the spec token url")
   func testSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl() throws {
     let auth = try MachineAuthClientCredentialsAuthenticator(
@@ -459,7 +442,6 @@ import Testing
     )
   }
 
-  // bhv: authoauthtwoauthcode025
   @Test("the redacted repr shows the non secret fields")
   func testTheRedactedReprShowsTheNonSecretFields() throws {
     let auth = OAuth2ClientCredentialsAuthenticator(
@@ -471,7 +453,6 @@ import Testing
   }
 
   /* A new grant without expires_in clears the expiry of the previous token, so the new token is kept until invalidated. */
-  // bhv: misc198
   @Test("a new client credentials grant without expires in clears the expiry of the previous token")
   func testANewClientCredentialsGrantWithoutExpiresInClearsTheExpiryOfThePreviousToken()
     async throws
@@ -490,7 +471,6 @@ import Testing
   }
 
   /* The client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication. */
-  // bhv: authoauthtwoclientcred950
   @Test(
     "the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication"
   )
@@ -526,7 +506,6 @@ import Testing
   }
 
   /* An error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401. */
-  // bhv: authintegration950
   @Test("an error from the token listener on renewal after a 401 reaches the caller unchanged")
   func testAnErrorFromTheTokenListenerOnRenewalAfterA401ReachesTheCallerUnchanged() async throws {
     let issued = SavedTokens()

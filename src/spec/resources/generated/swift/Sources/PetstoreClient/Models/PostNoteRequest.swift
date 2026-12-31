@@ -55,3 +55,5 @@ public struct PostNoteRequest: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.text), forKey: .text)
   }
 }
+
+extension PostNoteRequest: JSONObjectModel {}

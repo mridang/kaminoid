@@ -1411,16 +1411,17 @@ public abstract class BaseApi
             );
 
             foreach (
-                KeyValuePair<string, string> header in DefaultApiClient.WithoutHeaders(
-                    Config.DefaultHeaders,
-                    omitHeaders
+                KeyValuePair<string, string> header in DefaultApiClient.InNameOrder(
+                    DefaultApiClient.WithoutHeaders(Config.DefaultHeaders, omitHeaders)
                 )
             )
             {
                 SetHeaderIgnoringCase(built, header.Key, header.Value);
             }
 
-            foreach (KeyValuePair<string, string> header in headerParams)
+            foreach (
+                KeyValuePair<string, string> header in DefaultApiClient.InNameOrder(headerParams)
+            )
             {
                 SetHeaderIgnoringCase(built, header.Key, header.Value);
             }
@@ -1430,7 +1431,9 @@ public abstract class BaseApi
                 Dictionary<string, string> authHeaders = await effectiveAuth
                     .GetAuthHeadersAsync(cancellationToken)
                     .ConfigureAwait(false);
-                foreach (KeyValuePair<string, string> header in authHeaders)
+                foreach (
+                    KeyValuePair<string, string> header in DefaultApiClient.InNameOrder(authHeaders)
+                )
                 {
                     SetHeaderIgnoringCase(built, header.Key, header.Value);
                     _ = authKeys.Add(header.Key);
@@ -1488,7 +1491,11 @@ public abstract class BaseApi
                request, so they replace any header of the same name. */
             if (extraHeaders is not null)
             {
-                foreach (KeyValuePair<string, string> header in extraHeaders)
+                foreach (
+                    KeyValuePair<string, string> header in DefaultApiClient.InNameOrder(
+                        extraHeaders
+                    )
+                )
                 {
                     foreach (string existing in built.Keys.ToList())
                     {
@@ -2028,12 +2035,15 @@ public abstract class BaseApi
 
                     if (
                         typeof(T) == typeof(byte[])
-                        && responseContentType != null
-                        && HeaderSelector.IsJsonMime(responseContentType)
+                        && (
+                            string.IsNullOrWhiteSpace(responseContentType)
+                            || HeaderSelector.IsJsonMime(responseContentType)
+                        )
                         && response.Body.TrimStart().StartsWith('"')
                     )
                     {
-                        /* A top-level `format: byte` response carried as application/json
+                        /* A top-level `format: byte` response carried as application/json, or
+                           without a content type, which counts as JSON,
                            arrives as a JSON string literal (e.g. "dGVzdC1pbWFnZQ==").
                            JSON-parse it to the inner string, then base64-decode to the
                            raw bytes — never the UTF-8 bytes of the quoted literal, and

@@ -133,7 +133,7 @@ class ReserveStockResponse(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "ReserveStockResponse has no actualInstance to serialize",
+                        "ReserveStockResponse holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -187,7 +187,7 @@ class ReserveStockResponse(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported ReserveStockResponse variant: ${instance::class.simpleName}",
+                "ReserveStockResponse holds a value that is not one of its variants",
             )
         }
 

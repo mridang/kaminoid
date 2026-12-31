@@ -32,6 +32,7 @@ import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as tls from "node:tls";
+import * as net from "node:net";
 
 async function ipHttpsUrl(): Promise<string> {
   const chasmUrl = new URL(process.env["CHASM_HTTPS_URL"]!);
@@ -40,7 +41,6 @@ async function ipHttpsUrl(): Promise<string> {
 }
 
 describe("DefaultApiClient", () => {
-  // bhv: transport018
   test("an HTTPS request with certificate verification off is made", async () => {
     const chasmUrl = process.env["CHASM_HTTPS_URL"]!;
 
@@ -69,7 +69,6 @@ describe("DefaultApiClient", () => {
      * verification skips the hostname check too.
      */
 
-    // bhv: transport025
     test("with certificate verification on an address the certificate does not name is rejected", async () => {
       const caCertPath = process.env["CA_CERT_PATH"]!;
 
@@ -80,12 +79,20 @@ describe("DefaultApiClient", () => {
         .build();
 
       const client = new DefaultApiClient(transport);
-      await expect(
-        client.sendRequest("GET", `${await ipHttpsUrl()}/test/echo`, {}, null),
-      ).rejects.toBeInstanceOf(NetworkException);
+      const named = await client.sendRequest(
+        "GET",
+        `${process.env["CHASM_HTTPS_URL"]!}/test/echo`,
+        {},
+        null,
+      );
+      expect(named.statusCode).toBe(200);
+      const error = await client
+        .sendRequest("GET", `${await ipHttpsUrl()}/test/echo`, {}, null)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NetworkException);
+      expect((error as NetworkException).statusCode).toBe(0);
     });
 
-    // bhv: transport062
     test("with TLS verification disabled a certificate that fails validation is accepted", async () => {
       const transport = TransportOptions.builder().verifySsl(false).build();
 
@@ -102,7 +109,6 @@ describe("DefaultApiClient", () => {
     });
   });
 
-  // bhv: transport065
   test("a configured CA bundle replaces the system trust store instead of adding to it", async () => {
     const chasmUrl = process.env["CHASM_HTTPS_URL"]!;
     /* A bundle holding only an unrelated system root: the chasm certificate is signed by a CA outside it, so it must be refused even though the system roots are not consulted. */
@@ -127,7 +133,6 @@ describe("DefaultApiClient", () => {
     }
   });
 
-  // bhv: transport066
   test("a CA bundle file trusts every certificate it contains", async () => {
     const chasmUrl = process.env["CHASM_HTTPS_URL"]!;
     const caCertPath = process.env["CA_CERT_PATH"]!;
@@ -159,7 +164,6 @@ describe("DefaultApiClient", () => {
     }
   });
 
-  // bhv: transport017
   test("makes HTTPS request with custom CA cert", async () => {
     const chasmUrl = process.env["CHASM_HTTPS_URL"]!;
     const caCertPath = process.env["CA_CERT_PATH"]!;
@@ -181,7 +185,6 @@ describe("DefaultApiClient", () => {
     expect(response.body).toContain('"method"');
   });
 
-  // bhv: misc033
   test("a pinned CA file holding only a root accepts a server that also sends the intermediate", async () => {
     const caCertPath = process.env["CA_CERT_PATH"]!;
     const pem = fs.readFileSync(caCertPath, "utf8");
@@ -213,7 +216,6 @@ describe("DefaultApiClient", () => {
    * Proxy-Authorization, so these two prove the credentials in the proxy
    * URL reach the proxy on the wire.
    */
-  // bhv: options052
   test("a proxy URL carrying credentials is accepted", async () => {
     const chasmUrl = process.env["CHASM_INTERNAL_HTTP_URL"]!;
     const transport = TransportOptions.builder()
@@ -232,7 +234,6 @@ describe("DefaultApiClient", () => {
     expect(response.body).toContain('"method"');
   });
 
-  // bhv: transport059
   test("authenticating proxy refuses a request without credentials", async () => {
     const chasmUrl = process.env["CHASM_INTERNAL_HTTP_URL"]!;
     const transport = TransportOptions.builder()
@@ -249,7 +250,6 @@ describe("DefaultApiClient", () => {
     expect((refused as ClientException).statusCode).toBe(407);
   });
 
-  // bhv: transport015
   test("makes HTTP request through proxy", async () => {
     const chasmUrl = process.env["CHASM_INTERNAL_HTTP_URL"]!;
     const proxyUrl = process.env["PROXY_URL"]!;
@@ -268,7 +268,6 @@ describe("DefaultApiClient", () => {
     expect(response.body).toContain('"method"');
   });
 
-  // bhv: transport016
   test("an HTTPS request through a proxy with certificate verification off is made", async () => {
     const chasmUrl = process.env["CHASM_INTERNAL_HTTPS_URL"]!;
     const proxyUrl = process.env["PROXY_URL"]!;
@@ -290,7 +289,48 @@ describe("DefaultApiClient", () => {
     expect(response.body).toContain('"method"');
   });
 
-  // bhv: transport024
+  test("a stalled TLS handshake fails at the call timeout and not earlier", async () => {
+    let dropped!: () => void;
+    const gone = new Promise<void>((resolve) => {
+      dropped = resolve;
+    });
+    const server = net.createServer((socket) => {
+      socket.on("error", () => undefined);
+      socket.on("close", dropped);
+      socket.resume();
+    });
+    let connections = 0;
+    server.on("connection", () => {
+      connections += 1;
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", () => resolve()),
+    );
+    const { port } = server.address() as net.AddressInfo;
+    const client = new DefaultApiClient(
+      TransportOptions.builder().timeout(12000).maxRetries(0).build(),
+    );
+    try {
+      const started = performance.now();
+      const error = await client
+        .sendRequest("GET", `https://127.0.0.1:${port}/items`, {}, null)
+        .catch((e: unknown) => e);
+      const elapsed = performance.now() - started;
+      expect(error).toBeInstanceOf(NetworkTimeoutException);
+      expect((error as NetworkTimeoutException).statusCode).toBe(0);
+      expect((error as Error).message).toBe("Request timed out after 12000 ms");
+      /* A Node timer may fire up to one millisecond early. */
+      expect(elapsed).toBeGreaterThanOrEqual(11999);
+      expect(elapsed).toBeLessThan(20000);
+      expect(connections).toBe(1);
+      /* The connection nobody waits for any more is dropped, so it cannot keep the process alive. */
+      await gone;
+    } finally {
+      await client.close();
+      server.close();
+    }
+  }, 30000);
+
   test("times out on slow endpoint", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
@@ -309,7 +349,6 @@ describe("DefaultApiClient", () => {
   describe("redirect chain timeout is one budget", () => {
     // Three hops of 500 ms each: one end-to-end budget of 1200 ms fails where
     // a per-hop timer would pass; 5000 ms is the positive control.
-    // bhv: redirects009
     test("the timeout is one budget for every redirect hop", async () => {
       const chasmUrl = process.env["CHASM_HTTP_URL"]!;
       const client = new DefaultApiClient(
@@ -324,7 +363,6 @@ describe("DefaultApiClient", () => {
       expect((error as NetworkTimeoutException).statusCode).toBe(0);
     });
 
-    // bhv: merged173
     test("a redirect chain that completes inside the timeout budget returns its final response.", async () => {
       const chasmUrl = process.env["CHASM_HTTP_URL"]!;
       const client = new DefaultApiClient(
@@ -343,7 +381,6 @@ describe("DefaultApiClient", () => {
   });
 
   describe("multi-value response headers", () => {
-    // bhv: transport097
     test("each Set-Cookie response line stays its own value, in order, and get returns the first", async () => {
       const chasmUrl = process.env["CHASM_HTTP_URL"]!;
       const first = "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/";
@@ -370,7 +407,6 @@ describe("DefaultApiClient", () => {
    * path exactly when verifySsl=false is set, and rejected otherwise.
    */
   describe("auth path honours transport TLS options (#4)", () => {
-    // bhv: misc269
     test("a self signed endpoint is reached when certificate verification is off and rejected when on", async () => {
       const chasmUrl = process.env["CHASM_HTTPS_URL"]!;
 
@@ -409,7 +445,6 @@ describe("DefaultApiClient", () => {
     }, 30000);
   });
 
-  // bhv: transport012
   test("the configured User-Agent header is sent", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
@@ -429,7 +464,6 @@ describe("DefaultApiClient", () => {
   });
 
   describe("X-Request-ID injection", () => {
-    // bhv: transport014
     test("injects X Request ID header with UUID format", async () => {
       const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
@@ -456,7 +490,6 @@ describe("DefaultApiClient", () => {
   });
 
   describe("default headers", () => {
-    // bhv: options004
     test("caller headers override transport defaults", async () => {
       const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
@@ -478,7 +511,6 @@ describe("DefaultApiClient", () => {
     });
   });
 
-  // bhv: redirects005
   test("a 303 redirect switches the method to GET and drops the body", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
@@ -504,7 +536,6 @@ describe("DefaultApiClient", () => {
   // T-new-3: multipart bodies must be replayed across 307 redirects per
   // RFC 7231 §6.4.7 / RFC 7538. Regression test: ensure the follow-up
   // request after a 307 still carries the multipart form parts.
-  // bhv: retries012
   test("a multipart body is replayed on a 307 redirect", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
@@ -549,7 +580,6 @@ describe("DefaultApiClient", () => {
    * sends its own X-Call-Id, and the mock server echoes the request it
    * received, so every response must carry the id of the call that got it.
    */
-  // bhv: transport800
   test("one client shared by 50 concurrent calls returns each call the response to its own request", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
     const client = new DefaultApiClient(TransportOptions.builder().build());
@@ -595,7 +625,6 @@ describe("DefaultApiClient", () => {
    * fixed-length chasm endpoint.
    */
   describe("concurrent redirects are per-request (WAVE E)", () => {
-    // bhv: redirects003
     test("concurrent requests do not share their redirect budget", async () => {
       const server = http.createServer((req, res) => {
         const n = Number.parseInt((req.url ?? "").replace("/chain/", ""), 10);
@@ -675,7 +704,6 @@ describe("DefaultApiClient", () => {
     }, 30000);
   });
 
-  // bhv: redirects006
   test("respects max Redirects limit", () => {
     const transport = TransportOptions.builder()
       .followRedirects(true)
@@ -687,7 +715,6 @@ describe("DefaultApiClient", () => {
     expect(transport.maxRedirects).toBe(5);
   });
 
-  // bhv: serializationwire027
   test("sends multipart form data", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
 
@@ -723,7 +750,6 @@ describe("DefaultApiClient", () => {
   // W-new-2: multipart field-name validation must run on every branch (not
   // just binary). Confirm that even for a plain string value, a CR/LF in
   // the field name is rejected, preventing Content-Disposition smuggling.
-  // bhv: serializationwire026
   test("multipart field name with crlf rejected on string value", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
     const client = new DefaultApiClient();
@@ -744,7 +770,6 @@ describe("DefaultApiClient", () => {
     `${process.env["CHASM_HTTP_URL"]!}/test/compressed/${encoding}`;
   const fixtureBody = { userId: 1, id: 1, title: "compressed fixture body" };
 
-  // bhv: transport005
   test("decompresses gzip response", async () => {
     const client = new DefaultApiClient();
     const response = await client.sendRequest(
@@ -758,7 +783,6 @@ describe("DefaultApiClient", () => {
     expect(JSON.parse(response.body)).toEqual(fixtureBody);
   });
 
-  // bhv: transport004
   test("a br response is decoded with the SDK codec where available or a registered br decoder", async () => {
     const client = new DefaultApiClient();
     const response = await client.sendRequest(
@@ -773,7 +797,6 @@ describe("DefaultApiClient", () => {
   });
 
   const zstdAvailable = typeof zlib.zstdDecompress === "function";
-  // bhv: transport006
   (zstdAvailable ? test : test.skip)(
     "a zstd response from the fixture server is decompressed",
     async () => {
@@ -797,7 +820,6 @@ describe("DefaultApiClient", () => {
    * client sets the header explicitly on body-bearing verbs when
    * the body is null.
    */
-  // bhv: transport019
   test("post with null body sends content length zero", async () => {
     const chasmUrl = process.env["CHASM_HTTP_URL"]!;
     const client = new DefaultApiClient();
@@ -850,7 +872,6 @@ describe("DefaultApiClient", () => {
       global.fetch = originalFetch;
     });
 
-    // bhv: redirects001
     test("a 302 from https to http with a body is refused because the body is never replayed in plain text", async () => {
       let call = 0;
       global.fetch = (async (): Promise<Response> => {
@@ -878,7 +899,6 @@ describe("DefaultApiClient", () => {
       expect(call).toBe(1);
     });
 
-    // bhv: retries011
     test("a 308 from https to http with a body raises an error since the body is never replayed", async () => {
       let call = 0;
       global.fetch = (async (): Promise<Response> => {
@@ -936,7 +956,6 @@ describe("DefaultApiClient redirect misc behaviours", () => {
     return calls;
   }
 
-  // bhv: merged007
   it("a body is not replayed across a redirect from https to http", async () => {
     const calls = scriptFetch([
       { status: 301, location: "http://api.example/plain" },
@@ -956,7 +975,6 @@ describe("DefaultApiClient redirect misc behaviours", () => {
     expect(calls).toHaveLength(1);
   });
 
-  // bhv: misc126
   it("a HEAD request redirected with a 303 is followed as HEAD rather than converted to GET", async () => {
     const calls = scriptFetch([
       { status: 303, location: "https://example.com/elsewhere" },
@@ -970,7 +988,6 @@ describe("DefaultApiClient redirect misc behaviours", () => {
     expect(String(calls[1].init.method).toUpperCase()).toBe("HEAD");
   });
 
-  // bhv: misc127
   it("a Location holding only a query keeps the redirected path and replaces its query", async () => {
     const calls = scriptFetch([
       { status: 302, location: "?page=2" },
@@ -988,35 +1005,42 @@ describe("DefaultApiClient redirect misc behaviours", () => {
     expect(calls[1].url).toBe("https://h.example.com/v1/items/1?page=2");
   });
 
-  it("a redirect whose location is absent, empty or unparseable comes back as the redirect response", async () => {
-    for (const location of [undefined, "", "http://[bad"]) {
-      let hops = 0;
-      global.fetch = (async () => {
-        hops++;
-        const headers: Record<string, string> = {
-          "Content-Type": "application/json",
-        };
-        if (location !== undefined) {
-          headers.Location = location;
+  it("a redirect without a usable Location comes back as the redirect response", async () => {
+    let status = 0;
+    let location: string | undefined;
+    let requests = 0;
+    const answering = http.createServer((_req, res) => {
+      requests += 1;
+      res.writeHead(status, {
+        "Content-Type": "application/json",
+        ...(location === undefined ? {} : { Location: location }),
+      });
+      res.end('{"redirect":"empty"}');
+    });
+    await new Promise<void>((resolve) =>
+      answering.listen(0, "127.0.0.1", resolve),
+    );
+    const client = new DefaultApiClient(
+      TransportOptions.builder().followRedirects(true).maxRetries(0).build(),
+    );
+    try {
+      for (status of [301, 302, 303, 307, 308]) {
+        for (location of [undefined, "", "http://["]) {
+          requests = 0;
+          const url = `http://127.0.0.1:${(answering.address() as net.AddressInfo).port}/items`;
+          const response = await client.sendRequest("GET", url, {}, null);
+          expect(response.statusCode).toBe(status);
+          expect(response.body).toBe('{"redirect":"empty"}');
+          expect(requests).toBe(1);
         }
-        return new Response('{"redirect":"empty"}', { status: 302, headers });
-      }) as unknown as typeof fetch;
-      const client = new DefaultApiClient(
-        TransportOptions.builder().followRedirects(true).build(),
-      );
-      const response = await client.sendRequest(
-        "GET",
-        "https://h.example.com/v1/pets/1?x=1",
-        {},
-        null,
-      );
-      expect(response.statusCode).toBe(302);
-      expect(response.body).toBe('{"redirect":"empty"}');
-      expect(hops).toBe(1);
+      }
+    } finally {
+      await client.close();
+      answering.closeAllConnections();
+      answering.close();
     }
   });
 
-  // bhv: misc128
   it("a cross origin redirect never removes the proxy credential applied to every request", async () => {
     /* undici tunnels every http:// origin through CONNECT, so the proxy answers each
      * tunnel and serves the origin request inside it. */
@@ -1068,7 +1092,6 @@ describe("DefaultApiClient redirect misc behaviours", () => {
     }
   });
 
-  // bhv: misc129
   it("a proxy credential the SDK adds is not sent again when a redirect changes origin", async () => {
     const calls = scriptFetch([
       { status: 302, location: "https://other.example/landing" },
@@ -1091,7 +1114,6 @@ describe("DefaultApiClient redirect misc behaviours", () => {
     );
   });
 
-  // bhv: misc130
   it("credentials removed by a cross origin redirect are not restored on a later return", async () => {
     const calls = scriptFetch([
       { status: 302, location: "https://other.example/hop" },
@@ -1114,7 +1136,6 @@ describe("DefaultApiClient redirect misc behaviours", () => {
     expect(auth(2)).toBeNull();
   });
 
-  // bhv: misc133
   it("a 300 or 305 response is returned as it is even when it carries a Location header", async () => {
     for (const status of [300, 305]) {
       const calls = scriptFetch([
@@ -1169,7 +1190,6 @@ describe("DefaultApiClient retry misc behaviours", () => {
     );
   }
 
-  // bhv: misc160
   test("an error that is not a network failure is never retried", async () => {
     const transport = scripted([new Error("boom"), 200]);
     const error = await clientFor(transport.fetch)
@@ -1179,7 +1199,6 @@ describe("DefaultApiClient retry misc behaviours", () => {
     expect(transport.methods).toHaveLength(1);
   });
 
-  // bhv: misc161
   test("after a dropped connection a POST or PATCH is sent once while QUERY is replayed", async () => {
     for (const [method, attempts] of [
       ["POST", 1],
@@ -1199,7 +1218,6 @@ describe("DefaultApiClient retry misc behaviours", () => {
     }
   });
 
-  // bhv: misc163
   test("a one shot stream body is not replayed on retry while text bytes and absent bodies are", async () => {
     const streamTransport = scripted([503, 200]);
     const stream = Readable.from(["payload"]);
@@ -1219,7 +1237,6 @@ describe("DefaultApiClient retry misc behaviours", () => {
     expect(textTransport.methods).toHaveLength(2);
   });
 
-  // bhv: misc170
   test("a tls or certificate failure is a network error on the first attempt and is never retried", async () => {
     const tlsFailure = new TypeError("fetch failed", {
       cause: Object.assign(
@@ -1234,7 +1251,6 @@ describe("DefaultApiClient retry misc behaviours", () => {
     expect(transport.methods).toHaveLength(1);
   });
 
-  // bhv: misc170
   test("every tls or certificate failure is recognised even when it is wrapped", async () => {
     const codes = [
       "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
@@ -1257,7 +1273,6 @@ describe("DefaultApiClient retry misc behaviours", () => {
     }
   });
 
-  // bhv: misc170
   test("other failures are not tls or certificate failures", async () => {
     const transport = scripted([connectionDropped(), 200]);
     const response = await clientFor(transport.fetch).sendRequest(
@@ -1294,28 +1309,24 @@ describe("HTTP/2", () => {
     return protocol;
   }
 
-  // bhv: alpn001
   test("a call to a server that offers HTTP/2 over TLS uses HTTP/2 for the request", async () => {
     const client = new DefaultApiClient(transport().build());
     expect(await protocolOf(client, env("HTTP2_URL"))).toBe("HTTP/2.0");
     await client.close();
   }, 30000);
 
-  // bhv: alpn002
   test("a call to a server that offers only HTTP/1.1 over TLS uses HTTP/1.1 and succeeds", async () => {
     const client = new DefaultApiClient(transport().build());
     expect(await protocolOf(client, env("HTTP1_TLS_URL"))).toBe("HTTP/1.1");
     await client.close();
   }, 30000);
 
-  // bhv: alpn003
   test("a plain http call uses HTTP/1.1 for the request", async () => {
     const client = new DefaultApiClient();
     expect(await protocolOf(client, env("HTTP2_PLAIN_URL"))).toBe("HTTP/1.1");
     await client.close();
   }, 30000);
 
-  // bhv: alpn004
   test("with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1 for the request", async () => {
     const client = new DefaultApiClient(transport().http1Only(true).build());
     expect(await protocolOf(client, env("HTTP2_URL"))).toBe("HTTP/1.1");
@@ -1329,7 +1340,6 @@ describe("HTTP/2", () => {
     await throughProxy.close();
   }, 30000);
 
-  // bhv: alpn005
   test("a header of an HTTP/2 response is found by its name in any case", async () => {
     const client = new DefaultApiClient(transport().build());
     const response = await client.sendRequest(
@@ -1344,7 +1354,6 @@ describe("HTTP/2", () => {
     await client.close();
   }, 30000);
 
-  // bhv: alpn007
   test("a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it succeeds", async () => {
     const client = new DefaultApiClient(transport().build());
     await protocolOf(client, env("HTTP2_URL"));
@@ -1359,7 +1368,6 @@ describe("HTTP/2", () => {
     await client.close();
   }, 30000);
 
-  // bhv: alpn008
   test("cancelling one call over HTTP/2 leaves a call that runs beside it to succeed", async () => {
     const client = new DefaultApiClient(transport().build());
     await protocolOf(client, env("HTTP2_URL"));
@@ -1377,7 +1385,6 @@ describe("HTTP/2", () => {
     await client.close();
   }, 30000);
 
-  // bhv: alpn014
   test("calls over the concurrent-stream limit of an HTTP/2 connection all succeed", async () => {
     const client = new DefaultApiClient(transport().build());
     await protocolOf(client, env("HTTP2_URL"));
@@ -1393,7 +1400,6 @@ describe("HTTP/2", () => {
     await client.close();
   }, 30000);
 
-  // bhv: alpn011
   test("a streamed request body sent over HTTP/2 arrives whole", async () => {
     const client = new DefaultApiClient(transport().build());
     const payload = "0123456789abcdef".repeat(4096);
@@ -1408,7 +1414,6 @@ describe("HTTP/2", () => {
     await client.close();
   }, 30000);
 
-  // bhv: alpn012
   test("a call through an HTTP proxy to a server that offers HTTP/2 succeeds", async () => {
     const client = new DefaultApiClient(
       transport().proxy(env("PROXY_URL")).build(),
@@ -1419,7 +1424,6 @@ describe("HTTP/2", () => {
     await client.close();
   }, 30000);
 
-  // bhv: alpn013
   test("http1Only combined with a caller supplied HTTP client is refused at construction", () => {
     const builder = TransportOptions.builder().fetch(fetch).http1Only(true);
     expect(() => builder.build()).toThrow(TypeError);

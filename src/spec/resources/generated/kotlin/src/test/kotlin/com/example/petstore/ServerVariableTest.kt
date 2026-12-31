@@ -11,12 +11,10 @@ package com.example.petstore
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ServerVariableTest {
     @Test
-    @Tag("servers017")
     @DisplayName("exposes the default value description and enum values")
     fun exposesTheDefaultValueDescriptionAndEnumValues() {
         val variable = ServerVariable("v3", "API version", listOf("v2", "v3"))
@@ -26,7 +24,6 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("servers016")
     @DisplayName("empty enum values means any value allowed")
     fun emptyEnumValuesMeansAnyValueAllowed() {
         val variable = ServerVariable("prod")
@@ -41,7 +38,6 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("servers015")
     @DisplayName("a null description is allowed")
     fun aNullDescriptionIsAllowed() {
         val variable = ServerVariable("api", null, emptyList())
@@ -50,7 +46,6 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("servers027")
     @DisplayName("two server variables built with the same default description and allowed values are equal")
     fun twoServerVariablesBuiltWithTheSameDefaultDescriptionAndAllowedValuesAreEqual() {
         val a = ServerVariable("v3", null, listOf("v2", "v3"))
@@ -60,7 +55,6 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("merged219")
     @DisplayName("a variable default value drives the substituted server url")
     fun aVariableDefaultValueDrivesTheSubstitutedServerURL() {
         val server =
@@ -73,7 +67,6 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("servers019")
     @DisplayName("enum does not contain a value outside the allowed set")
     fun enumDoesNotContainAValueOutsideTheAllowedSet() {
         val variable = ServerVariable("prod", null, listOf("prod", "staging"))

@@ -102,8 +102,7 @@ public class DossierSeconds {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "DossierSeconds holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "DossierSeconds holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

@@ -93,6 +93,9 @@ export class TicketKeyProof {
         );
       }
     }
+    if (this.method === null) {
+      throw missingField(this.method, "method", "method is required");
+    }
     if (this.method != null && typeof this.method !== "string") {
       throw invalidField(
         ["method"],

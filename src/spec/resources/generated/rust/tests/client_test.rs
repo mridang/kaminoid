@@ -41,7 +41,6 @@ use petstore::ConfigurationException;
 use petstore::TransportOptionsBuilder;
 
 #[test]
-/* bhv: lifecycle012 */
 fn a_client_can_be_built_with_an_authenticator_alone() {
     let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
 
@@ -52,7 +51,6 @@ fn a_client_can_be_built_with_an_authenticator_alone() {
 }
 
 #[test]
-/* bhv: lifecycle010 */
 fn a_client_can_be_built_with_an_authenticator_and_null_transport_options() {
     // A None transport must fall back to the default builder output, so the
     // constructor stays usable when callers do not customise transport.
@@ -67,7 +65,6 @@ fn a_client_can_be_built_with_an_authenticator_and_null_transport_options() {
 /// constructor's `ConfigurationException::InvalidArgument` for a CR/LF, non-ASCII,
 /// empty or whitespace-only token instead of panicking.
 #[tokio::test]
-/* bhv: lifecycle017 */
 async fn a_client_built_with_a_token_provider_asks_it_for_the_token() {
     let server = RawServer::serve(|conn| {
         let _ = conn.head(204, &[]);
@@ -156,7 +153,6 @@ async fn a_token_provider_is_called_for_every_request_and_wins_over_the_environm
 /// outside printable ASCII + TAB (header injection via CR/LF, silent UTF-8
 /// mangling) with `ConfigurationException::InvalidArgument`.
 #[test]
-/* bhv: lifecycle002 */
 fn an_api_key_in_header_mode_rejects_crlf_and_non_ascii_characters() {
     for key in ["abc\r\nInjected: yes", "kéy"] {
         let result = ApiKeyAuthenticator::new("/api/v3", "X-Api-Key", key, ApiKeyLocation::Header);
@@ -170,7 +166,6 @@ fn an_api_key_in_header_mode_rejects_crlf_and_non_ascii_characters() {
 }
 
 #[test]
-/* bhv: lifecycle003 */
 fn the_api_key_authenticator_in_query_mode_accepts_non_ascii_characters() {
     // Non-header locations accept arbitrary chars.
     let auth =
@@ -179,7 +174,6 @@ fn the_api_key_authenticator_in_query_mode_accepts_non_ascii_characters() {
 }
 
 #[test]
-/* bhv: lifecycle001 */
 fn the_client_exposes_every_api_group() {
     let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
 
@@ -197,7 +191,6 @@ fn the_client_exposes_every_api_group() {
 
 /* Each group accessor is named by the short group name, without an API suffix. */
 #[test]
-/* bhv: merged231 */
 fn client_sub_accessors_use_short_group_names() {
     assert!(
         !"adoptions".ends_with("_api"),
@@ -236,7 +229,6 @@ fn client_sub_accessors_use_short_group_names() {
 /* F824: closing the facade closes the transport it built, and a request made
  * afterwards is rejected with the closed-client error. */
 #[test]
-/* bhv: misc188 */
 fn a_client_reports_itself_as_closed_only_after_close_has_been_called_on_it() {
     let client =
         Client::with_token(Some("/api/v3"), Some("test-token"), None).expect("valid token");
@@ -247,7 +239,6 @@ fn a_client_reports_itself_as_closed_only_after_close_has_been_called_on_it() {
 
 /* F824 / S9: closing the facade never shuts down a caller-supplied transport. */
 #[test]
-/* bhv: lifecycle007 */
 fn close_on_a_client_with_a_supplied_transport_leaves_that_transport_usable() {
     let supplied = reqwest::Client::new();
     let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
@@ -303,7 +294,6 @@ fn invalid_argument_text<T>(result: Result<T, ConfigurationException>) -> String
 }
 
 #[test]
-/* bhv: lifecycle026 */
 fn a_client_built_with_no_credential_at_all_is_refused() {
     with_environment(None, None, || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
@@ -317,7 +307,6 @@ fn a_client_built_with_no_credential_at_all_is_refused() {
 }
 
 #[test]
-/* bhv: lifecycle028 */
 fn an_explicit_host_and_token_win_over_the_environment() {
     with_environment(
         Some("https://env.example.com"),
@@ -329,7 +318,6 @@ fn an_explicit_host_and_token_win_over_the_environment() {
 }
 
 #[test]
-/* bhv: authbearer010 */
 fn a_client_built_without_a_token_reads_it_from_the_environment() {
     with_environment(Some("/api/v3"), Some("env-token"), || {
         assert!(Client::with_token(None, None, None).is_ok());
@@ -337,7 +325,6 @@ fn a_client_built_without_a_token_reads_it_from_the_environment() {
 }
 
 #[test]
-/* bhv: lifecycle013 */
 fn fails_when_the_client_is_built_with_no_token_and_no_variable() {
     with_environment(None, Some("env-token"), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
@@ -360,7 +347,6 @@ fn fails_when_the_client_is_built_with_no_token_and_no_variable() {
 }
 
 #[test]
-/* bhv: misc068 */
 fn an_environment_credential_that_is_set_but_empty_counts_as_unset_and_an_empty_value_is_refused() {
     with_environment(Some("/api/v3"), Some(""), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
@@ -378,7 +364,6 @@ fn an_environment_credential_that_is_set_but_empty_counts_as_unset_and_an_empty_
 
 /* The default authenticator supplies the base URL: the request lands on its host. */
 #[tokio::test]
-/* bhv: lifecycle030 */
 async fn the_base_url_comes_from_the_default_authenticator_then_the_first_scheme_credential() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let base_url = format!("http://{}", listener.local_addr().expect("local address"));
@@ -419,7 +404,6 @@ async fn the_base_url_comes_from_the_default_authenticator_then_the_first_scheme
 /* F824 / S9: a caller-supplied transport stays usable after the client that
  * wraps it is closed, so a request sent through it still reaches the server. */
 #[tokio::test]
-/* bhv: lifecycle009 */
 async fn closing_a_client_never_closes_a_transport_the_caller_supplied() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let base_url = format!("http://{}", listener.local_addr().expect("local address"));
@@ -456,7 +440,6 @@ async fn closing_a_client_never_closes_a_transport_the_caller_supplied() {
 /* One optional credential per security scheme, each setter named after the scheme:
  * a client built with the credential of the first scheme is constructed. */
 #[test]
-/* bhv: lifecycle015 */
 fn takes_one_optional_keyword_credential_per_security_scheme_named_after_it() {
     let host = "/api/v3";
     let credentials = petstore::Credentials::new()
@@ -466,7 +449,6 @@ fn takes_one_optional_keyword_credential_per_security_scheme_named_after_it() {
 }
 
 #[test]
-/* bhv: misc073 */
 fn the_client_provides_a_generated_wrapper_class_for_every_security_scheme_the_spec_declares() {
     let host = "/api/v3";
     let _ = petstore::Credentials::new()
@@ -511,7 +493,6 @@ fn the_client_provides_a_generated_wrapper_class_for_every_security_scheme_the_s
         .with_partner_auth(BearerAuthenticator::new(host, "test-token").unwrap());
 }
 #[test]
-/* bhv: lifecycle039 */
 fn a_client_with_no_host_or_an_empty_token_is_refused_at_construction() {
     with_environment(None, None, || {
         let no_host = Client::with_token(None, Some("token"), None);
@@ -532,7 +513,6 @@ fn a_client_with_no_host_or_an_empty_token_is_refused_at_construction() {
 }
 
 #[test]
-/* bhv: misc204 */
 fn a_client_built_without_a_required_host_or_token_fails_at_once_with_a_missing_credential_error() {
     with_environment(None, None, || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
@@ -6754,7 +6734,6 @@ fn read_group(file: &str, trait_name: &str) -> (Vec<String>, Vec<String>) {
 }
 
 #[test]
-/* bhv: mocking001 */
 fn every_api_group_has_an_interface_listing_its_operations_and_the_with_http_info_variants() {
     let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
     let client = Client::new(Box::new(authenticator), None);
@@ -7016,7 +6995,6 @@ fn every_api_group_has_an_interface_listing_its_operations_and_the_with_http_inf
 }
 
 #[test]
-/* bhv: mocking009 */
 fn the_readme_has_a_testing_your_code_section_that_names_the_interfaces_and_shows_a_fake() {
     let readme = std::fs::read_to_string("README.md").expect("the README");
     let start = readme
@@ -7038,7 +7016,6 @@ fn the_readme_has_a_testing_your_code_section_that_names_the_interfaces_and_show
 }
 
 #[test]
-/* bhv: mocking002 */
 fn the_group_interface_lists_exactly_the_public_operations_of_the_group_class() {
     let (listed, declared) = read_group("src/api/adoptions_api.rs", "AdoptionsApiTrait");
     let mut listed = listed;
@@ -7104,7 +7081,6 @@ fn exposes_every_group_and_closes<C: ClientTrait>(client: &C) -> bool {
 }
 
 #[test]
-/* bhv: mocking007 */
 fn the_top_level_client_interface_exposes_every_group_as_its_group_interface_plus_close() {
     let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
     let client = Client::new(Box::new(authenticator), None);
@@ -7177,7 +7153,6 @@ impl ClientTrait for FakeClient {
 }
 
 #[test]
-/* bhv: mocking008 */
 fn a_fake_client_built_from_fake_groups_never_opens_a_connection_and_closing_it_does_not_fail() {
     let fake = FakeClient {
         closed: std::sync::atomic::AtomicUsize::new(0),
@@ -7199,7 +7174,6 @@ fn a_fake_client_built_from_fake_groups_never_opens_a_connection_and_closing_it_
 
 /* The hook set on the client reaches every API group. */
 #[tokio::test]
-/* bhv: hooks023 */
 async fn the_call_hook_reaches_every_api_group_of_the_client() {
     use petstore::{CallHook, CallInfo, CallObserver};
     use std::collections::HashMap;
@@ -7239,7 +7213,6 @@ async fn the_call_hook_reaches_every_api_group_of_the_client() {
 
 /* F826: a client built without a host or token takes both from the environment. */
 #[test]
-/* bhv: misc187 */
 fn a_client_built_without_a_host_or_token_takes_each_from_the_environment_when_not_passed() {
     let built = with_environment(Some("https://env.example.com"), Some("env-token"), || {
         Client::with_token(None, None, None)
@@ -7249,7 +7222,6 @@ fn a_client_built_without_a_host_or_token_takes_each_from_the_environment_when_n
 
 /// The contact of the specification is the author of the package manifest.
 #[test]
-/* bhv: merged296 */
 fn the_package_manifest_declares_the_metadata_that_the_registry_shows() {
     let manifest = include_str!("../Cargo.toml");
     assert!(
@@ -7316,7 +7288,6 @@ fn a_pet() -> Pet {
 }
 
 #[tokio::test]
-/* bhv: options802 */
 async fn a_raw_body_on_a_call_with_a_json_object_body_is_merged_after_the_documented_properties_in_the_order_of_the_map_and_a_key_named_like_a_documented_property_replaces_its_value_in_place(
 ) {
     let (server, bodies) =
@@ -7341,7 +7312,6 @@ async fn a_raw_body_on_a_call_with_a_json_object_body_is_merged_after_the_docume
 }
 
 #[tokio::test]
-/* bhv: options803 */
 async fn a_raw_body_on_a_call_with_no_request_body_is_the_whole_json_body_with_the_content_type_application_json_and_an_empty_raw_body_adds_nothing_and_creates_no_body(
 ) {
     let (server, bodies) = answering_server(204, "application/json", "");
@@ -7373,7 +7343,6 @@ async fn a_raw_body_on_a_call_with_no_request_body_is_the_whole_json_body_with_t
 }
 
 #[tokio::test]
-/* bhv: options804 */
 async fn a_raw_body_on_a_call_whose_request_body_is_not_a_json_object_is_refused_before_any_request_with_the_canonical_message(
 ) {
     let (server, _) = answering_server(200, "application/json", "{}");
@@ -7411,7 +7380,6 @@ async fn a_raw_body_on_a_call_whose_request_body_is_not_a_json_object_is_refused
 }
 
 #[tokio::test]
-/* bhv: options805 */
 async fn a_raw_body_value_of_null_is_sent_as_json_null_nested_maps_and_lists_keep_their_shape_and_a_raw_body_given_to_one_call_does_not_change_the_next_call_of_the_client(
 ) {
     let (server, bodies) =
@@ -7444,7 +7412,6 @@ async fn a_raw_body_value_of_null_is_sent_as_json_null_nested_maps_and_lists_kee
 }
 
 #[tokio::test]
-/* bhv: options806 */
 async fn the_request_method_sends_the_method_the_path_under_the_base_url_and_the_headers_it_was_given_and_returns_the_status_the_headers_the_raw_body_and_the_decoded_json_of_the_response(
 ) {
     let (server, _) = answering_server(200, "application/json", r#"{"id":7}"#);
@@ -7477,7 +7444,6 @@ async fn the_request_method_sends_the_method_the_path_under_the_base_url_and_the
 }
 
 #[tokio::test]
-/* bhv: options807 */
 async fn the_request_method_sends_a_body_as_json_with_the_content_type_application_json_repeats_the_key_of_a_list_query_value_leaves_out_a_null_query_value_and_sends_no_body_for_a_null_body(
 ) {
     let (server, bodies) = answering_server(200, "application/json", "{}");
@@ -7523,7 +7489,6 @@ async fn the_request_method_sends_a_body_as_json_with_the_content_type_applicati
 }
 
 #[tokio::test]
-/* bhv: options808 */
 async fn the_request_method_applies_the_authenticator_the_default_headers_and_the_retries_of_the_client_as_a_documented_call_does_and_a_header_it_is_given_wins_over_a_default_header(
 ) {
     let server = RawServer::serve(|conn| {
@@ -7582,7 +7547,6 @@ async fn the_request_method_applies_the_authenticator_the_default_headers_and_th
 }
 
 #[tokio::test]
-/* bhv: merged319 */
 async fn the_request_method_takes_the_retry_limit_of_the_call() {
     let server = RawServer::serve(|conn| {
         let _ = conn.read_body();
@@ -7614,7 +7578,6 @@ async fn the_request_method_takes_the_retry_limit_of_the_call() {
 }
 
 #[tokio::test]
-/* bhv: options809 */
 async fn the_request_method_raises_the_typed_error_of_the_status_for_a_non_2xx_answer_the_same_type_a_documented_call_raises(
 ) {
     let (server, _) = answering_server(404, "application/json", r#"{"message":"missing"}"#);
@@ -7637,7 +7600,6 @@ async fn the_request_method_raises_the_typed_error_of_the_status_for_a_non_2xx_a
 }
 
 #[tokio::test]
-/* bhv: options810 */
 async fn the_request_method_refuses_an_unknown_http_method_and_a_path_that_neither_starts_with_a_slash_nor_is_an_absolute_url_before_any_request_with_the_canonical_message(
 ) {
     let (server, _) = answering_server(200, "application/json", "{}");
@@ -7677,7 +7639,6 @@ async fn the_request_method_refuses_an_unknown_http_method_and_a_path_that_neith
 }
 
 #[tokio::test]
-/* bhv: options972 */
 async fn the_request_method_sends_the_default_query_parameters_and_lets_its_own_query_win() {
     let (server, _) = answering_server(200, "application/json", "{}");
     let client = client_of(&server).with_default_query_params(vec![
@@ -7708,7 +7669,6 @@ async fn the_request_method_sends_the_default_query_parameters_and_lets_its_own_
 }
 
 #[tokio::test]
-/* bhv: merged236 */
 async fn a_client_built_by_with_authenticator_reports_its_requests_to_the_call_hook_it_was_given() {
     use petstore::{CallHook, CallInfo, CallObserver};
     use std::collections::HashMap;
@@ -7741,7 +7701,6 @@ async fn a_client_built_by_with_authenticator_reports_its_requests_to_the_call_h
 }
 
 #[tokio::test]
-/* bhv: merged239 */
 async fn a_client_built_by_with_http_client_sends_the_default_query_parameters_on_every_request() {
     let (server, _) = answering_server(200, "application/json", "{}");
     let authenticator =
@@ -7767,7 +7726,6 @@ async fn a_client_built_by_with_http_client_sends_the_default_query_parameters_o
 }
 
 #[tokio::test]
-/* bhv: options811 */
 async fn the_request_method_reports_the_call_to_the_call_hook_with_the_operation_id_request_and_the_path_as_the_url_template(
 ) {
     use petstore::{CallHook, CallInfo, CallObserver};
@@ -7809,7 +7767,6 @@ async fn the_request_method_reports_the_call_to_the_call_hook_with_the_operation
 }
 
 #[tokio::test]
-/* bhv: merged339 */
 async fn the_url_template_of_a_request_keeps_the_query_written_in_its_path() {
     use petstore::{CallHook, CallInfo, CallObserver};
     use std::collections::HashMap;
@@ -7850,7 +7807,6 @@ async fn the_url_template_of_a_request_keeps_the_query_written_in_its_path() {
 }
 
 #[tokio::test]
-/* bhv: options812 */
 async fn the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_request_with_the_cancellation_error_of_the_language_and_a_per_call_timeout_shorter_than_the_answer_raises_the_network_timeout_error(
 ) {
     use petstore::errors::{CancelledException, NetworkTimeoutException};
@@ -7915,7 +7871,6 @@ async fn the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_
 }
 
 #[tokio::test]
-/* bhv: options813 */
 async fn the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_query_keeps_it_and_appends_the_query_it_was_given_with_an_ampersand(
 ) {
     let (base, _) = answering_server(200, "application/json", "{}");
@@ -7960,7 +7915,6 @@ async fn the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_que
 }
 
 #[tokio::test]
-/* bhv: options950 */
 async fn the_request_method_sends_an_absolute_url_on_another_origin_without_the_client_credential_and_never_sends_the_credential_to_a_url_that_hides_its_host_behind_user_information(
 ) {
     let (base, _) = answering_server(200, "application/json", "{}");
@@ -7999,7 +7953,6 @@ async fn the_request_method_sends_an_absolute_url_on_another_origin_without_the_
 }
 
 #[tokio::test]
-/* bhv: options951 */
 async fn the_request_method_sends_the_credential_of_the_client_to_an_absolute_url_on_the_origin_of_the_base_url_and_to_the_origins_the_call_allows_and_to_no_other(
 ) {
     let (base, _) = answering_server(200, "application/json", "{}");

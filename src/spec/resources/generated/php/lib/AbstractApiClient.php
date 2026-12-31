@@ -130,6 +130,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     /** The end of the time budget of the call that was sent last, or null without a timeout. */
     private ?float $lastBudgetEnd = null;
 
+    /** The timeout in milliseconds of the call that was sent last, or null when it is disabled. */
+    private ?int $lastTimeoutMs = null;
+
     /** The retries the call that was sent last has not used. */
     private int $lastRetriesLeft = 0;
 
@@ -267,6 +270,23 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             return null;
         }
         return max(0.0, $this->deadline - $this->monotonic());
+    }
+
+    /**
+     * The error of a call that used up its timeout: the text names the timeout and carries no detail of
+     * the platform, which is the previous exception. A time limit of the platform itself, met by a call
+     * without a timeout, keeps the text of the platform.
+     *
+     * @internal Not part of the public API.
+     */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    protected function timedOut(string $detail, ?\Throwable $cause, string $method, string $url): NetworkTimeoutException
+    {
+        $message = $this->lastTimeoutMs === null
+            ? 'API Request timed out: ' . $detail
+            : "Request timed out after $this->lastTimeoutMs ms";
+
+        return new NetworkTimeoutException($message, $cause, $method, $url);
     }
 
     /**
@@ -463,7 +483,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         $mergedHeaders = $noDefaultHeaders
             ? $headers
             /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            : $this->mergeHeaders(self::withoutHeaders($this->transportOptions->defaultHeaders, $omitDefaultHeaders), $headers);
+            : $this->mergeHeaders($this->mergeHeaders([], self::withoutHeaders($this->transportOptions->defaultHeaders, $omitDefaultHeaders)), $headers);
         /* Field names are case-insensitive (RFC 9110 section 5.1): a caller's
          * user-agent or x-request-id in any casing wins and is left as written. */
         $presentHeaders = array_change_key_case($mergedHeaders, CASE_LOWER);
@@ -545,6 +565,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     private function armDeadline(): ?int
     {
         $timeoutMs = $this->callTimeoutMs ?? $this->transportOptions->timeout;
+        $this->lastTimeoutMs = $timeoutMs;
         $this->deadline = $timeoutMs === null
             ? null
             : $this->monotonic() + $timeoutMs / 1000.0;
@@ -606,7 +627,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $currentHeaders = $mergedHeaders;
                 while ($hops < $maxRedirects && self::isRedirectStatus($response->statusCode)) {
                     $location = $response->headers['location'][0] ?? null;
-                    if ($location === null) {
+                    if ($location === null || trim($location) === '') {
                         break;
                     }
                     $nextUrl = self::resolveUrl($url, $location);
@@ -669,7 +690,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     }
                     $isDowngrade = $prevScheme === 'https' && $nextScheme === 'http';
                     $hasBody = !$this->isEmptyBody($currentBody);
-                    /* misc124: a 301 or 302 downgrade is refused with a body too,
+                    /* A 301 or 302 downgrade is refused with a body too,
                      * even though the follow-up would drop it. 303 is still followed. */
                     if ($isDowngrade && $hasBody && (!$dropBody || $statusCode === 301 || $statusCode === 302)) {
                         /* Gap 3.3 / T-D2: raise instead of silently returning
@@ -717,10 +738,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     $currentBody = $redirectBody;
                     $currentHeaders = $redirectHeaders;
                     if ($this->remainingTimeout() === 0.0) {
-                        throw new NetworkTimeoutException(
-                            "API Request timed out: the $timeoutMs ms timeout "
-                            . "was spent before following the redirect to $nextUrl"
-                        );
+                        throw $this->timedOut('', null, $method, $url);
                     }
                     $response = $execute($nextMethod, $nextUrl, $redirectHeaders, $redirectBody);
                     $hops++;
@@ -734,6 +752,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     $hops >= $maxRedirects
                     && self::isRedirectStatus($response->statusCode)
                     && isset($response->headers['location'][0])
+                    && trim($response->headers['location'][0]) !== ''
                     && self::resolveUrl($url, $response->headers['location'][0]) !== null
                 ) {
                     throw new ApiException(
@@ -1071,8 +1090,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         }
         $path = self::withoutQuery($url);
         $wire = 0;
+        $pending = '';
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        $pull = function () use ($raw, &$wire, $declared, $inflater, $encoding, $status, $headers, $method, $path): ?string {
+        $pull = function () use ($raw, &$wire, $declared, &$inflater, &$pending, $encoding, $status, $headers, $method, $path): ?string {
             $chunk = ($raw->pull)();
             if ($chunk === null) {
                 if ($declared !== null && $wire < $declared) {
@@ -1094,23 +1114,62 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             if (!$inflater instanceof \InflateContext) {
                 return $chunk;
             }
-            $decoded = @inflate_add($inflater, $chunk, ZLIB_SYNC_FLUSH);
-            if ($decoded === false) {
-                /* A response did arrive, so a corrupt body is an ApiException carrying the real
-                 * status, never a network error, as for a buffered call. */
-                throw new ApiException(
-                    $status,
-                    "Failed to decompress $encoding response body: the $encoding stream is corrupt",
-                    $headers,
-                    null,
-                    null,
-                    new \RuntimeException("the $encoding stream is corrupt"),
-                    $method,
-                    $path
-                );
+            /* A gzip body may hold several members (RFC 1952 section 2.2): the bytes after the end of one
+             * start the next on a fresh inflater. A chunk may end between two members or inside the two
+             * bytes that open one, so those bytes are looked at when the next chunk is here. */
+            $multiMember = in_array($encoding, ['gzip', 'x-gzip'], true);
+            $output = '';
+            $input = $chunk;
+            while (true) {
+                if ($multiMember && inflate_get_status($inflater) === ZLIB_STREAM_END) {
+                    $input = $pending . $input;
+                    $pending = '';
+                    if ($input === '' || $input === "\x1f") {
+                        $pending = $input;
+                        break;
+                    }
+                    if (!str_starts_with($input, "\x1f\x8b")) {
+                        break;
+                    }
+                    $next = inflate_init(ZLIB_ENCODING_GZIP);
+                    if ($next === false) {
+                        throw new ApiException(
+                            $status,
+                            "Failed to decompress $encoding response body: the $encoding decoder could not be started",
+                            $headers,
+                            null,
+                            null,
+                            null,
+                            $method,
+                            $path
+                        );
+                    }
+                    $inflater = $next;
+                }
+                $readBefore = inflate_get_read_len($inflater);
+                $decoded = @inflate_add($inflater, $input, ZLIB_SYNC_FLUSH);
+                if ($decoded === false) {
+                    /* A response did arrive, so a corrupt body is an ApiException carrying the real
+                     * status, never a network error, as for a buffered call. */
+                    throw new ApiException(
+                        $status,
+                        "Failed to decompress $encoding response body: the $encoding stream is corrupt",
+                        $headers,
+                        null,
+                        null,
+                        new \RuntimeException("the $encoding stream is corrupt"),
+                        $method,
+                        $path
+                    );
+                }
+                $output .= $decoded;
+                if (!$multiMember || inflate_get_status($inflater) !== ZLIB_STREAM_END) {
+                    break;
+                }
+                $input = substr($input, inflate_get_read_len($inflater) - $readBefore);
             }
 
-            return $decoded;
+            return $output;
         };
         $stream = new ByteStream($status, $headers, $pull, static function () use ($raw): void {
             $raw->close();
@@ -1264,9 +1323,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                  * so the timeout is raised on the first attempt. */
                 throw $e;
             } catch (NetworkException $e) {
-                /* misc161: a dropped connection is retried only for idempotent
+                /* A dropped connection is retried only for idempotent
                  * methods, since the request may already have reached the server.
-                 * misc170: a TLS or certificate failure is never retried.
+                 * A TLS or certificate failure is never retried.
                  * D1101: the caller's decision may retry any other dropped connection. */
                 $byDefault = $this->isIdempotentMethod($method);
                 if ((!$byDefault && !$shouldRetry instanceof \Closure) || $this->isTlsFailure($e)) {
@@ -1389,15 +1448,17 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     {
         $budgetEnd = $this->lastBudgetEnd;
         $retriesLeft = $this->lastRetriesLeft;
+        $timeoutMs = $this->lastTimeoutMs;
 
-        return function (string $method, string $url, float $leftOut) use ($budgetEnd, $retriesLeft): array {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        return function (string $method, string $url, float $leftOut) use ($budgetEnd, $retriesLeft, $timeoutMs): array {
             if ($budgetEnd === null) {
                 return [null, $retriesLeft];
             }
             $left = (int) floor(($budgetEnd + $leftOut - $this->monotonic()) * 1000);
             if ($left <= 0) {
                 throw new NetworkTimeoutException(
-                    'API Request timed out: the timeout of the call was spent before the replay after a 401',
+                    "Request timed out after $timeoutMs ms",
                     null,
                     $method,
                     $url
@@ -1722,7 +1783,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             }
         }
         if (!$known) {
-            return $body;
+            return $this->replaceInvalidBytes($body);
         }
 
         $previous = mb_substitute_character();
@@ -1990,6 +2051,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      */
     private function mergeHeaders(array $base, array $overrides): array
     {
+        /* A set may hold one name in two spellings. The set is read in ascending ordinal order of its names,
+         * so the spelling that sorts last wins, whatever order the caller used. */
+        ksort($overrides, SORT_STRING);
         foreach ($overrides as $name => $value) {
             foreach (array_keys($base) as $existing) {
                 if (strcasecmp((string) $existing, (string) $name) === 0) {
@@ -2104,7 +2168,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             /* The @ keeps zlib's E_WARNING for a corrupt body from escaping
              * (an error handler could turn it into an \ErrorException); the
              * false return is what signals the failure. */
-            'gzip', 'x-gzip' => $this->decoded(@gzdecode($body), 'gzip'),
+            /* decompressWithin reads every gzip member (RFC 1952 section 2.2); gzdecode stops at the first. */
+            'gzip', 'x-gzip' => $this->decompressWithin($body, $encoding, PHP_INT_MAX) ?? '',
             'deflate' => $this->decoded(@gzuncompress($body), 'deflate'),
             'br' => function_exists('brotli_uncompress')
                 ? $this->decoded(@brotli_uncompress($body), 'br')
@@ -2241,28 +2306,39 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             return strlen($decoded) > $limit ? null : $decoded;
         }
         $codec = $coding === 'deflate' ? 'deflate' : 'gzip';
-        $context = @inflate_init($window);
-        if ($context === false) {
-            throw new \RuntimeException("the $codec decoder could not be started");
-        }
         $decoded = '';
         $length = strlen($body);
-        for ($offset = 0; $offset < $length; $offset += 256) {
-            $last = $offset + 256 >= $length;
-            $piece = @inflate_add($context, substr($body, $offset, 256), $last ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
-            if ($piece === false) {
+        $offset = 0;
+        while (true) {
+            $context = @inflate_init($window);
+            if ($context === false) {
+                throw new \RuntimeException("the $codec decoder could not be started");
+            }
+            $memberStart = $offset;
+            for (; $offset < $length; $offset += 256) {
+                $last = $offset + 256 >= $length;
+                $piece = @inflate_add($context, substr($body, $offset, 256), $last ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
+                if ($piece === false) {
+                    throw new \RuntimeException("the $codec stream is corrupt or truncated");
+                }
+                if (strlen($decoded) + strlen($piece) > $limit) {
+                    return null;
+                }
+                $decoded .= $piece;
+                if (inflate_get_status($context) === ZLIB_STREAM_END) {
+                    break;
+                }
+            }
+            if (inflate_get_status($context) !== ZLIB_STREAM_END) {
                 throw new \RuntimeException("the $codec stream is corrupt or truncated");
             }
-            if (strlen($decoded) + strlen($piece) > $limit) {
-                return null;
+            /* RFC 1952 section 2.2: a gzip body may hold several members, each read to its own end,
+             * and PHP's inflater stops at the first one; the next member starts where it ended. */
+            $offset = $memberStart + inflate_get_read_len($context);
+            if ($codec !== 'gzip' || substr($body, $offset, 2) !== "\x1f\x8b") {
+                return $decoded;
             }
-            $decoded .= $piece;
         }
-        if (inflate_get_status($context) !== ZLIB_STREAM_END) {
-            throw new \RuntimeException("the $codec stream is corrupt or truncated");
-        }
-
-        return $decoded;
     }
 
     /**

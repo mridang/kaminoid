@@ -56,3 +56,5 @@ public struct NullableBalance: Codable, Sendable, Equatable, Hashable {
     try container.encode(self.balance.map { $0.description }, forKey: .balance)
   }
 }
+
+extension NullableBalance: JSONObjectModel {}

@@ -158,7 +158,7 @@ class PetTreatment(
                     )
             if (value.matchedInstances.isEmpty()) {
                 throw kotlinx.serialization.SerializationException(
-                    "PetTreatment has no instance to serialize",
+                    "PetTreatment holds a value that is not one of its variants",
                 )
             }
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
@@ -231,6 +231,10 @@ class PetTreatment(
                         // wrapped value is not this variant; try the next
                     }
                 }
+                // A value that no variant accepts is refused, never dropped from the payload.
+                if (element == null) {
+                    throw kotlinx.serialization.SerializationException("PetTreatment holds a value that is not one of its variants")
+                }
                 val obj = element as? kotlinx.serialization.json.JsonObject
                 if (obj != null) {
                     merged.putAll(obj)
@@ -248,8 +252,7 @@ class PetTreatment(
             // An object variant with no fields (an empty map) is still written, as {}.
             if (!sawObject) {
                 throw kotlinx.serialization.SerializationException(
-                    "Unsupported PetTreatment variant: " +
-                        "${value.matchedInstances.first()!!::class.simpleName}",
+                    "PetTreatment holds a value that is not one of its variants",
                 )
             }
             jsonEncoder.encodeJsonElement(kotlinx.serialization.json.JsonObject(merged))

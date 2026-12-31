@@ -72,13 +72,11 @@ class TestStoreApi:
 
         assert isinstance(api, StoreApi)
 
-    @pytest.mark.bhv("operations102")
     async def test_getting_the_inventory_returns_the_counts_by_status(self) -> None:
         result = await self.api.get_inventory()
 
         assert isinstance(result, dict)
 
-    @pytest.mark.bhv("misc013")
     async def test_an_operation_with_no_parameters_can_be_called_with_no_argument_and_returns_its_result(
         self, mount: Any
     ) -> None:
@@ -97,7 +95,6 @@ class TestStoreApi:
         assert options.max_retries == 0
         assert not hasattr(options, "auth")
 
-    @pytest.mark.bhv("operations117")
     async def test_placing_an_order_returns_the_placed_order(self) -> None:
         order = Order(
             id=1,
@@ -113,7 +110,6 @@ class TestStoreApi:
         assert result is not None
         assert result.id is not None
 
-    @pytest.mark.bhv("operations126")
     async def test_place_order_without_an_argument_sends_no_body(self) -> None:
         client = _RecordingApiClient()
         api = StoreApi(
@@ -124,7 +120,6 @@ class TestStoreApi:
         assert client.body is None
         assert "Content-Type" not in client.headers
 
-    @pytest.mark.bhv("merged025")
     async def test_place_order_with_an_order_still_sends_the_order_as_a_json_body(
         self,
     ) -> None:
@@ -138,7 +133,6 @@ class TestStoreApi:
         assert "12345" in str(client.body)
         assert client.headers.get("Content-Type") == "application/json"
 
-    @pytest.mark.bhv("operations103")
     async def test_get_inventory_with_http_info_returns_the_full_result_with_its_status_code(
         self,
     ) -> None:
@@ -148,7 +142,6 @@ class TestStoreApi:
         assert 200 <= result.status_code < 300
         assert result.data is not None
 
-    @pytest.mark.bhv("operations119")
     async def test_place_order_with_http_info_returns_the_full_result_with_its_status_code(
         self,
     ) -> None:
@@ -167,14 +160,12 @@ class TestStoreApi:
         assert 200 <= result.status_code < 300
         assert result.data is not None
 
-    @pytest.mark.bhv("operations104")
     async def test_getting_an_order_by_id_returns_that_order(self) -> None:
         result = await self.api.get_order_by_id(1)
 
         assert result is not None
         assert result.id is not None
 
-    @pytest.mark.bhv("operations105")
     async def test_get_order_by_id_with_http_info_returns_the_full_result_with_its_status_code(
         self,
     ) -> None:
@@ -184,13 +175,11 @@ class TestStoreApi:
         assert 200 <= result.status_code < 300
         assert result.data is not None
 
-    @pytest.mark.bhv("operations099")
     async def test_deleting_an_order_sends_the_delete_request(self) -> None:
         await self.api.delete_order(1)
 
         assert True
 
-    @pytest.mark.bhv("operations132")
     async def test_a_missing_required_options_object_or_body_names_the_first_required_field(
         self,
     ) -> None:
@@ -285,7 +274,6 @@ def _create_mock_server(
 class TestStoreApiSuccessBodies:
     """The success bodies of an operation that answers with a file or with JSON."""
 
-    @pytest.mark.bhv("serialization861")
     async def test_a_binary_success_body_beside_a_json_one_is_the_bytes_member_of_the_union(
         self, mount: Any
     ) -> None:
@@ -331,7 +319,6 @@ class _Unavailable:
 
 
 class TestStoreApiRetries:
-    @pytest.mark.bhv("retries976")
     async def test_an_operation_whose_document_turns_retries_off_is_sent_once_whatever_max_retries_and_should_retry_say(
         self, mount: Any
     ) -> None:
@@ -350,7 +337,6 @@ class TestStoreApiRetries:
 
         assert server.hits == 1
 
-    @pytest.mark.bhv("merged176")
     async def test_a_request_sent_without_options_is_sent_once_whatever_the_retry_setting(
         self, mount: Any
     ) -> None:
@@ -366,7 +352,6 @@ class TestStoreApiRetries:
 
         assert server.hits == 1
 
-    @pytest.mark.bhv("retries977")
     async def test_the_should_retry_of_the_per_call_options_decides_for_that_call_only(
         self, mount: Any
     ) -> None:
@@ -389,7 +374,6 @@ class TestStoreApiRetries:
 class TestStoreApiErrorHandling:
     """Test suite for StoreApi error handling."""
 
-    @pytest.mark.bhv("operations106")
     async def test_getting_an_order_that_is_not_found_raises_the_not_found_error(
         self, mount: Any
     ) -> None:
@@ -399,7 +383,6 @@ class TestStoreApiErrorHandling:
         with pytest.raises(NotFoundException):
             await api.get_order_by_id(99999)
 
-    @pytest.mark.bhv("operations118")
     async def test_placing_an_order_that_fails_with_a_server_error_raises_the_server_error(
         self, mount: Any
     ) -> None:
@@ -412,7 +395,6 @@ class TestStoreApiErrorHandling:
         with pytest.raises(InternalServerErrorException):
             await api.place_order(order)
 
-    @pytest.mark.bhv("operations100")
     async def test_deleting_an_order_that_is_not_found_raises_the_not_found_error(
         self, mount: Any
     ) -> None:
@@ -434,7 +416,6 @@ class TestStoreApiErrorHandling:
             (502, BadGatewayException),
         ],
     )
-    @pytest.mark.bhv("operations110")
     async def test_get_order_by_id_picks_the_status_specific_error_class_for_each_typed_status_route(
         self, status: int, error_class: type, mount: Any
     ) -> None:
@@ -457,7 +438,6 @@ class TestStoreApiErrorHandling:
             (507, ServerException),
         ],
     )
-    @pytest.mark.bhv("operations138")
     async def test_an_error_response_is_thrown_as_the_exception_class_for_its_status_through_the_typed_routes(
         self, status: int, error_class: type, mount: Any
     ) -> None:
@@ -468,7 +448,6 @@ class TestStoreApiErrorHandling:
             await api.delete_order(1)
         assert type(exc_info.value) is error_class
 
-    @pytest.mark.bhv("operations127")
     async def test_a_malformed_2xx_body_fails_with_a_serialization_error_instead_of_returning_the_raw_string(
         self, mount: Any
     ) -> None:
@@ -476,7 +455,6 @@ class TestStoreApiErrorHandling:
         with pytest.raises(SerializationException):
             await api.get_order_by_id(1)
 
-    @pytest.mark.bhv("operations130")
     async def test_a_malformed_2xx_json_body_propagates_the_deserialization_error(
         self, mount: Any
     ) -> None:
@@ -484,7 +462,6 @@ class TestStoreApiErrorHandling:
         with pytest.raises(SerializationException):
             await api.get_inventory()
 
-    @pytest.mark.bhv("operations136")
     async def test_a_bare_json_null_body_from_a_model_operation_raises_an_api_error_naming_the_operation(
         self, mount: Any
     ) -> None:
@@ -497,7 +474,6 @@ class TestStoreApiErrorHandling:
             exc_info.value.message or ""
         )
 
-    @pytest.mark.bhv("misc006")
     async def test_a_bare_json_null_response_gives_no_data_through_the_variant_that_also_returns_headers(
         self, mount: Any
     ) -> None:
@@ -511,7 +487,6 @@ class TestStoreApiNestedContainer:
     """nested-container-deserialize: an operation returning array-of-map-of-model
     must decode the leaves into typed Category instances, not raw dicts."""
 
-    @pytest.mark.bhv("operations101")
     async def test_get_grouped_categories_deserializes_nested_leaves_to_typed_models(
         self, mount: Any
     ) -> None:
@@ -562,7 +537,6 @@ class TestStoreApiFixtureOperations:
     """Operations whose only purpose is to pin the generated return type and
     request body: the reply is served by a local listener."""
 
-    @pytest.mark.bhv("operations124")
     async def test_test_get_order_by_tracking_id_puts_the_lowercase_uuid_in_the_path(
         self, mount: Any
     ) -> None:
@@ -583,7 +557,6 @@ class TestStoreApiFixtureOperations:
             == "/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f"
         )
 
-    @pytest.mark.bhv("operations098")
     async def test_create_account_sends_the_write_only_password_and_decodes_the_read_only_id(
         self, mount: Any
     ) -> None:
@@ -601,7 +574,6 @@ class TestStoreApiFixtureOperations:
         assert json.loads(seen["body"]) == {"username": "u", "password": "p"}
         assert account.id == 7
 
-    @pytest.mark.bhv("operations129")
     async def test_a_200_response_from_reserve_stock_decodes_as_the_existing_reservation(
         self, mount: Any
     ) -> None:
@@ -612,7 +584,6 @@ class TestStoreApiFixtureOperations:
         assert isinstance(result.actual_instance, Reservation)
         assert result.actual_instance.reservation_id == 31
 
-    @pytest.mark.bhv("operations154")
     async def test_a_response_body_is_checked_only_against_the_schema_of_its_own_status_code(
         self, mount: Any
     ) -> None:
@@ -623,7 +594,6 @@ class TestStoreApiFixtureOperations:
         with pytest.raises(SerializationException):
             await api.reserve_stock()
 
-    @pytest.mark.bhv("operations148")
     async def test_an_operation_uses_the_first_scheme_of_its_security_requirement_that_the_client_holds(
         self,
     ) -> None:
@@ -651,7 +621,6 @@ class TestStoreApiFixtureOperations:
         await both.delete_order(1)
         assert client.headers["Authorization"].startswith("Basic ")
 
-    @pytest.mark.bhv("operations153")
     async def test_an_operation_with_no_chosen_server_is_sent_to_the_client_base_url(
         self, mount: Any
     ) -> None:
@@ -661,13 +630,11 @@ class TestStoreApiFixtureOperations:
 
         assert seen["path"] == "/store/order/1"
 
-    @pytest.mark.bhv("operations113")
     async def test_get_swatch_decodes_a_bare_enum(self, mount: Any) -> None:
         api, _ = _recording_server(mount, '"green"')
 
         assert await api.get_swatch() == Swatch.GREEN
 
-    @pytest.mark.bhv("operations114")
     async def test_get_swatch_groups_decodes_enum_leaves_into_swatch(
         self, mount: Any
     ) -> None:
@@ -675,7 +642,6 @@ class TestStoreApiFixtureOperations:
 
         assert await api.get_swatch_groups() == [{"a": Swatch.RED}, {"b": Swatch.BLUE}]
 
-    @pytest.mark.bhv("operations115")
     async def test_get_timestamp_groups_decodes_date_time_leaves_into_date(
         self, mount: Any
     ) -> None:
@@ -685,7 +651,6 @@ class TestStoreApiFixtureOperations:
 
         assert result[0]["at"] == datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
 
-    @pytest.mark.bhv("operations108")
     async def test_get_department_decodes_the_mutually_recursive_models(
         self, mount: Any
     ) -> None:
@@ -699,7 +664,6 @@ class TestStoreApiFixtureOperations:
         assert department.lead.department is not None
         assert department.lead.department.name == "d2"
 
-    @pytest.mark.bhv("operations116")
     async def test_get_tree_decodes_the_self_recursive_model(self, mount: Any) -> None:
         api, _ = _recording_server(
             mount, '{"value":"a","child":{"value":"b","child":{"value":"c"}}}'
@@ -711,7 +675,6 @@ class TestStoreApiFixtureOperations:
         assert tree.child.child is not None
         assert tree.child.child.value == "c"
 
-    @pytest.mark.bhv("operations123")
     async def test_test_get_defaults_applies_the_schema_defaults_to_missing_fields(
         self, mount: Any
     ) -> None:
@@ -728,7 +691,6 @@ class TestStoreApiFixtureOperations:
         assert defaults.weight == 2.0
         assert defaults.ceiling == 9000000000
 
-    @pytest.mark.bhv("operations112")
     async def test_get_stock_item_decodes_the_int_enum_and_the_nested_arrays(
         self, mount: Any
     ) -> None:
@@ -740,7 +702,6 @@ class TestStoreApiFixtureOperations:
         assert item.availability == Availability.ON_HOLD
         assert item.matrix == [[1, 2], [3]]
 
-    @pytest.mark.bhv("operations109")
     async def test_get_matrix_decodes_an_array_of_integer_arrays(
         self, mount: Any
     ) -> None:
@@ -760,7 +721,6 @@ class TestStoreApiFixtureOperations:
         with pytest.raises(SerializationException):
             await api.get_matrix()
 
-    @pytest.mark.bhv("operations120")
     async def test_reserve_stock_decodes_a_201_body_as_the_new_receipt(
         self, mount: Any
     ) -> None:
@@ -776,7 +736,6 @@ class TestStoreApiFixtureOperations:
         assert isinstance(result.actual_instance, ReservationReceipt)
         assert result.actual_instance.receipt_code == "R-1"
 
-    @pytest.mark.bhv("misc114")
     async def test_a_success_response_is_decoded_by_the_decoder_for_the_status_code_actually_received(
         self, mount: Any
     ) -> None:
@@ -792,7 +751,6 @@ class TestStoreApiFixtureOperations:
         assert isinstance(result.actual_instance, ReservationReceipt)
         assert result.actual_instance.receipt_code == "R-1"
 
-    @pytest.mark.bhv("misc048")
     async def test_a_success_status_no_declared_response_names_decodes_as_the_operations_union_return_type(
         self, mount: Any
     ) -> None:
@@ -805,7 +763,6 @@ class TestStoreApiFixtureOperations:
         assert isinstance(result.actual_instance, Reservation)
         assert result.actual_instance.reservation_id == 7
 
-    @pytest.mark.bhv("operations122")
     async def test_get_by_swatch_sends_the_enum_wire_value_in_the_path_query_and_header(
         self, mount: Any
     ) -> None:
@@ -846,7 +803,6 @@ class TestStoreApiContentParameters:
     """A `content: application/json` parameter goes through the SDK's own
     object serializer in every location."""
 
-    @pytest.mark.bhv("operations155")
     async def test_an_operation_sends_its_query_parameters_in_the_order_the_specification_declares_them(
         self, mount: Any
     ) -> None:
@@ -868,7 +824,6 @@ class TestStoreApiContentParameters:
             "labels=red",
         ]
 
-    @pytest.mark.bhv("operations097")
     async def test_content_json_query_param_is_the_object_serializer_output(
         self, mount: Any
     ) -> None:
@@ -886,7 +841,6 @@ class TestStoreApiContentParameters:
             '{"caption":"a<b>&c","takenAt":"2024-01-02T03:04:05.000+00:00","location":{"lat":1.5}}'
         ]
 
-    @pytest.mark.bhv("operations121")
     async def test_search_store_sends_the_content_header_x_filter_as_the_object_serializer_json(
         self, mount: Any
     ) -> None:
@@ -896,7 +850,6 @@ class TestStoreApiContentParameters:
 
         assert seen["x_filter"] == '{"k":"v"}'
 
-    @pytest.mark.bhv("serialization009")
     async def test_a_value_that_cannot_be_serialized_raises_the_serialization_error_before_any_output_is_produced(
         self, mount: Any
     ) -> None:
@@ -907,7 +860,6 @@ class TestStoreApiContentParameters:
 
         assert seen == {}
 
-    @pytest.mark.bhv("operations139")
     async def test_a_time_query_parameter_keeps_its_fractional_seconds_when_non_zero(
         self, mount: Any
     ) -> None:
@@ -917,7 +869,6 @@ class TestStoreApiContentParameters:
 
         assert parse_qs(urlsplit(seen["path"]).query)["at"] == ["10:30:00.123"]
 
-    @pytest.mark.bhv("operations107")
     async def test_get_by_swatch_omits_the_optional_query_parameter_and_header_when_they_are_not_set(
         self, mount: Any
     ) -> None:
@@ -927,7 +878,6 @@ class TestStoreApiContentParameters:
 
         assert parse_qs(urlsplit(seen["path"]).query)["at"] == ["10:30:00"]
 
-    @pytest.mark.bhv("operations128")
     async def test_a_content_query_parameter_that_cannot_be_serialized_raises_a_serialization_error_sending_nothing(
         self, mount: Any
     ) -> None:
@@ -975,7 +925,6 @@ class _MethodRecordingApiClient:
 class TestStoreApiMemoOperations:
     """The memo operations pick their own server and HTTP method."""
 
-    @pytest.mark.bhv("servers031")
     async def test_an_operation_under_a_path_item_with_its_own_servers_is_sent_to_a_server_chosen_from_them(
         self,
     ) -> None:
@@ -993,7 +942,6 @@ class TestStoreApiMemoOperations:
         assert len(client.urls) == 1
         assert client.urls[0].startswith("https://memos.example.com/v1/store/memos/m1")
 
-    @pytest.mark.bhv("operations166")
     async def test_a_patch_head_options_or_trace_operation_is_sent_with_its_own_http_method(
         self,
     ) -> None:
@@ -1016,7 +964,6 @@ class TestStoreApiMemoOperations:
 class TestGetMemoResponseHeaders:
     """The typed response headers of get_memo read the raw response header map."""
 
-    @pytest.mark.bhv("headers501")
     def test_typed_response_headers_read_each_declared_header_in_its_type_leaving_absent_ones_empty(
         self,
     ) -> None:
@@ -1028,7 +975,6 @@ class TestGetMemoResponseHeaders:
         assert headers.x_labels == ["a", "b"]
         assert headers.x_archived is None
 
-    @pytest.mark.bhv("merged054")
     def test_a_repeated_declared_list_header_reads_every_line_into_the_list(
         self,
     ) -> None:
@@ -1038,7 +984,6 @@ class TestGetMemoResponseHeaders:
 
         assert headers.x_labels == ["a", "b"]
 
-    @pytest.mark.bhv("headers502")
     def test_a_response_header_that_does_not_parse_as_its_declared_type_raises_a_serialization_error(
         self,
     ) -> None:
@@ -1062,7 +1007,6 @@ class TestGetMemoResponseHeaders:
             == "Response header 'X-Revision' is not a valid integer: '3000000000'"
         )
 
-    @pytest.mark.bhv("headers800")
     def test_a_date_time_response_header_is_read_into_the_date_time_type(self) -> None:
         headers = GetMemoResponseHeaders.from_headers(
             ResponseHeaders({"x-expires-at": "2024-05-06T07:08:09.123+02:00"})
@@ -1071,7 +1015,6 @@ class TestGetMemoResponseHeaders:
         assert headers.x_expires_at is not None
         assert round(headers.x_expires_at.timestamp() * 1000) == 1714972089123
 
-    @pytest.mark.bhv("headers801")
     def test_a_date_time_response_header_that_is_not_rfc3339_raises_a_serialization_error(
         self,
     ) -> None:
@@ -1085,7 +1028,6 @@ class TestGetMemoResponseHeaders:
             == "Response header 'X-Expires-At' is not a valid date-time: 'soon'"
         )
 
-    @pytest.mark.bhv("headers802")
     def test_a_header_declared_on_a_404_response_is_read_in_its_declared_type_whatever_the_case_of_its_name_and_an_absent_one_stays_empty(
         self,
     ) -> None:
@@ -1101,7 +1043,6 @@ class TestGetMemoResponseHeaders:
         assert absent.x_request_id is None
         assert absent.retry_after is None
 
-    @pytest.mark.bhv("headers803")
     def test_a_header_declared_on_a_5_xx_response_is_read_in_its_declared_type_and_an_absent_one_stays_empty(
         self,
     ) -> None:
@@ -1117,7 +1058,6 @@ class TestGetMemoResponseHeaders:
 
 
 class TestStoreApiBuiltRequests:
-    @pytest.mark.bhv("operations962")
     async def test_the_built_request_of_an_event_stream_has_the_headers_that_every_event_stream_sends(
         self,
     ) -> None:
@@ -1133,7 +1073,6 @@ class TestStoreApiBuiltRequests:
 
 
 class TestBodylessOperationDocs:
-    @pytest.mark.bhv("merged251")
     def test_operations_without_a_request_body_do_not_mention_a_request_content_type_selector(
         self,
     ) -> None:

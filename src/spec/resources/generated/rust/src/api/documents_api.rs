@@ -182,7 +182,7 @@ impl DocumentsApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.content_types {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = object_serializer::stringify_items("contentTypes", val)?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "contentTypes",

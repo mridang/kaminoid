@@ -11,6 +11,7 @@ import asyncio
 import gzip
 import inspect
 import io
+import re
 import pytest
 import datetime
 import socket
@@ -64,6 +65,8 @@ from petstore_client.default_api_client import DefaultApiClient
 from petstore_client.transport_options import TransportOptions
 from petstore_client.value_serializer import ValueSerializer
 from petstore_client.api_client import ApiClient
+from petstore_client.cancellation_token import CancellationToken
+from petstore_client.object_serializer import ObjectSerializer
 from petstore_client.auth import (
     ApiKeyAuthenticator,
     ApiKeyLocation,
@@ -82,7 +85,6 @@ from petstore_client.auth.oauth.oauth2_token import OAuth2Token
 from petstore_client.auth.oauth.openid_connect_authenticator import (
     OpenIdConnectAuthenticator,
 )
-import re
 from petstore_client.auth.digest_authenticator import DigestAuthenticator
 from petstore_client.auth.http_aware_authenticator import HttpAwareAuthenticator
 from petstore_client.api_http_response import ResponseHeaders
@@ -90,6 +92,9 @@ from petstore_client.errors import ApiException, NetworkException, OpenAPIExcept
 from petstore_client.errors.network_timeout_exception import NetworkTimeoutException
 from petstore_client.errors.service_unavailable_exception import (
     ServiceUnavailableException,
+)
+from petstore_client.errors.response_too_large_exception import (
+    ResponseTooLargeException,
 )
 from petstore_client.errors.bad_gateway_exception import BadGatewayException
 from petstore_client.errors.client_exception import ClientException
@@ -250,7 +255,6 @@ def api(chasm_http_url: Any) -> StubApi:
 
 
 class TestExceptionDispatch:
-    @pytest.mark.bhv("misc025")
     async def test_a_typed_operation_call_fails_when_the_server_answers_with_a_client_error_status(
         self,
     ) -> None:
@@ -285,7 +289,6 @@ class TestExceptionDispatch:
             (502, BadGatewayException),
         ],
     )
-    @pytest.mark.bhv("errors037")
     async def test_a_response_status_raises_the_exception_class_declared_for_that_status(
         self, api: Any, status: Any, expected_class: Any
     ) -> None:
@@ -305,7 +308,6 @@ class TestExceptionDispatch:
         assert exc_info.value.response_body is not None
         assert len(exc_info.value.response_body) > 0
 
-    @pytest.mark.bhv("misc254")
     async def test_an_unmarked_query_value_percent_encodes_reserved_characters_such_as_slash_and_colon(
         self,
     ) -> None:
@@ -327,7 +329,6 @@ class TestExceptionDispatch:
 
         assert "q=a%2Fb%3Ac" in client.captured_url
 
-    @pytest.mark.bhv("serialization014")
     async def test_a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry_at_all(
         self,
     ) -> None:
@@ -350,7 +351,6 @@ class TestExceptionDispatch:
 
         assert client.captured_url == "http://localhost/test/echo?q="
 
-    @pytest.mark.bhv("misc255")
     async def test_separate_query_parameters_encode_a_space_as_a_percent_twenty_sequence(
         self,
     ) -> None:
@@ -374,7 +374,6 @@ class TestExceptionDispatch:
 
 
 class TestScopeHook:
-    @pytest.mark.bhv("merged046")
     def test_a_custom_authenticator_receives_the_scopes_of_an_operation(self) -> None:
         received: list[tuple[str, ...]] = []
 
@@ -396,7 +395,6 @@ class TestScopeHook:
 
 
 class TestErrorBodyParsing:
-    @pytest.mark.bhv("misc237")
     async def test_an_iso_8859_1_error_response_body_decodes_to_utf_8_text_in_the_error(
         self,
     ) -> None:
@@ -431,7 +429,6 @@ class TestErrorHeaders:
     headers to None, conflating 'empty headers' with 'no response'.
     """
 
-    @pytest.mark.bhv("langpython009")
     def test_an_error_from_a_response_with_no_headers_has_an_empty_header_collection_rather_than_null(
         self,
     ) -> None:
@@ -443,7 +440,6 @@ class TestErrorHeaders:
         assert exc_info.value.response_headers is not None
         assert len(exc_info.value.response_headers) == 0
 
-    @pytest.mark.bhv("langpython010")
     def test_headers_from_a_received_response_are_copied_onto_the_error_raised_for_it(
         self,
     ) -> None:
@@ -492,7 +488,6 @@ class _FailingApiClient(ApiClient):
 class TestErrorRequestContext:
     """F830: the error BaseApi builds names the method and the path, never the query."""
 
-    @pytest.mark.bhv("errors036")
     async def test_the_error_carries_the_method_and_the_path_without_the_query_string(
         self,
     ) -> None:
@@ -517,7 +512,6 @@ class TestErrorRequestContext:
         assert "secret" not in str(exc_info.value)
         assert "Request: DELETE /v1/items/7" in str(exc_info.value)
 
-    @pytest.mark.bhv("errors057")
     async def test_a_network_failure_error_carries_the_request_method_and_path(
         self,
     ) -> None:
@@ -540,7 +534,6 @@ class TestErrorRequestContext:
         assert exc_info.value.request_method == "GET"
         assert exc_info.value.request_path == "/items"
 
-    @pytest.mark.bhv("errors092")
     async def test_every_request_error_including_network_and_timeout_failures_carries_method_and_path(
         self,
     ) -> None:
@@ -565,7 +558,6 @@ class TestErrorRequestContext:
         assert exc_info.value.request_method == "GET"
         assert exc_info.value.request_path == "/items"
 
-    @pytest.mark.bhv("misc021")
     async def test_the_request_path_an_error_reports_keeps_the_base_url_path_prefix_and_drops_the_query(
         self,
     ) -> None:
@@ -613,7 +605,6 @@ class _BlockingApiClient(ApiClient):
 
 
 class TestCallerCancellation:
-    @pytest.mark.bhv("misc262")
     async def test_cancelling_requests_on_the_underlying_http_client_surfaces_the_cancellation_unwrapped(
         self,
     ) -> None:
@@ -641,7 +632,6 @@ class TestCallerCancellation:
         finally:
             client.release.set()
 
-    @pytest.mark.bhv("misc263")
     async def test_a_per_call_timeout_longer_than_the_client_timeout_lets_a_slow_response_complete(
         self,
     ) -> None:
@@ -734,7 +724,6 @@ def _json(status: int, body: str, **headers: str) -> ApiHttpResponse:
 class TestPerCallOptions:
     """F827: the Options object of one call overrides the timeout, the headers and the retry budget."""
 
-    @pytest.mark.bhv("operations001")
     async def test_a_per_call_header_replaces_a_default_header_of_the_same_name(
         self,
     ) -> None:
@@ -761,7 +750,6 @@ class TestPerCallOptions:
         assert "X-Tenant" not in client.sent[0]
         assert client.sent[0]["X-Keep"] == "yes"
 
-    @pytest.mark.bhv("retries004")
     async def test_a_per_call_max_retries_replaces_the_transport_setting_for_that_call_only(
         self,
     ) -> None:
@@ -787,7 +775,6 @@ class TestPerCallOptions:
         assert result.status_code == 200
         assert len(client.sent) == 2
 
-    @pytest.mark.bhv("retries009")
     async def test_a_per_call_timeout_and_max_retries_reach_the_transport(self) -> None:
         client = _DeadlineCapturingClient()
         api = StubApi(
@@ -809,7 +796,6 @@ class TestPerCallOptions:
         assert client.deadline is not None
         assert client.deadline - time.monotonic() <= 1.5
 
-    @pytest.mark.bhv("transport002")
     async def test_the_timeout_reaches_the_transport_for_this_call_only(self) -> None:
         client = _DeadlineCapturingClient()
         api = StubApi(
@@ -843,7 +829,6 @@ class TestPerCallOptions:
         assert short - time.monotonic() <= 1.5
         assert client.deadline - time.monotonic() > 5
 
-    @pytest.mark.bhv("options053")
     async def test_per_call_options_such_as_timeout_retry_limit_and_headers_take_effect_on_that_one_call_only(
         self,
     ) -> None:
@@ -877,7 +862,6 @@ class TestPerCallOptions:
         assert client.sent[0]["X-Trace"] == "call"
         assert "X-Trace" not in client.sent[1]
 
-    @pytest.mark.bhv("transport070")
     async def test_a_per_call_timeout_is_passed_to_the_transport_and_never_exceeded_by_the_request_deadline(
         self,
     ) -> None:
@@ -924,7 +908,6 @@ class TestPerCallOptions:
         assert len(pool.timeouts) == 1
         assert 0 < pool.timeouts[0].total <= 0.3
 
-    @pytest.mark.bhv("operations096")
     async def test_an_operation_without_parameters_or_security_takes_per_call_headers(
         self,
     ) -> None:
@@ -943,7 +926,6 @@ class TestMultipleSuccessResponses:
 
     BOTH = '{"reservationId":1,"quantity":2,"receiptCode":"rcpt","expiresAt":"2030-01-01T00:00:00Z"}'
 
-    @pytest.mark.bhv("unions036")
     async def test_the_response_status_selects_which_declared_variant_decodes_a_response_and_a_misfit_is_refused(
         self,
     ) -> None:
@@ -958,7 +940,6 @@ class TestMultipleSuccessResponses:
 
 
 class TestExceptionHierarchy:
-    @pytest.mark.bhv("errors033")
     async def test_a_not_found_error_is_a_client_error_and_an_api_error(
         self, api: Any
     ) -> None:
@@ -978,7 +959,6 @@ class TestExceptionHierarchy:
         assert isinstance(exc_info.value, OpenAPIException)
         assert exc_info.value.status_code == 404
 
-    @pytest.mark.bhv("errors031")
     async def test_an_internal_server_error_is_a_server_error(self, api: Any) -> None:
         with pytest.raises(InternalServerErrorException) as exc_info:
             await api.call(
@@ -997,7 +977,6 @@ class TestExceptionHierarchy:
 
 
 class TestSuccessDeserialization:
-    @pytest.mark.bhv("serializationwire004")
     async def test_a_json_response_body_is_deserialized_into_the_declared_return_type(
         self, api: Any
     ) -> None:
@@ -1015,7 +994,6 @@ class TestSuccessDeserialization:
         # chasm echo envelope always includes a method field
         assert result["method"] == "GET"
 
-    @pytest.mark.bhv("serializationwire019")
     async def test_returns_raw_string_for_non_json_response(self, api: Any) -> None:
         result = await api.call(
             "GET",
@@ -1030,7 +1008,6 @@ class TestSuccessDeserialization:
         assert result is not None
         assert "hello world" in result
 
-    @pytest.mark.bhv("merged196")
     async def test_a_string_result_is_decoded_from_a_json_body(self) -> None:
         client = _ScriptedJsonClient('"hello"')
         stub = StubApi(
@@ -1048,7 +1025,6 @@ class TestSuccessDeserialization:
         )
         assert result == "hello"
 
-    @pytest.mark.bhv("serializationwire060")
     async def test_a_binary_return_type_gets_the_raw_bytes_of_a_json_body(
         self, api: Any
     ) -> None:
@@ -1089,14 +1065,13 @@ class TestSuccessDeserialization:
                 "bytes",
             )
 
-        for body in ['{"id":7}', "  \n[1,2]", "5", "true", "null"]:
+        for body in ['{"id":7}', "  \n[1,2]", "5", "true", "null", "plain text"]:
             assert await result_of(body) == body.encode()
         assert await result_of('"aGVsbG8="') == b"hello"
         assert await result_of("") is None
         with pytest.raises(SerializationException):
-            await result_of("plain text")
+            await result_of('"not base64!"')
 
-    @pytest.mark.bhv("operations015")
     async def test_an_operation_with_no_return_type_returns_nothing(
         self, api: Any
     ) -> None:
@@ -1125,7 +1100,6 @@ class TestSuccessDeserialization:
         assert result.status_code == 201
         assert result.data is None
 
-    @pytest.mark.bhv("operations006")
     async def test_the_raw_body_is_a_string_and_never_null_even_for_an_empty_body(
         self, api: Any
     ) -> None:
@@ -1143,7 +1117,6 @@ class TestSuccessDeserialization:
         )
         assert isinstance(result.raw_body, str)
 
-    @pytest.mark.bhv("operations018")
     async def test_the_with_http_info_variant_returns_a_result_with_status_data_headers_and_raw_body(
         self,
     ) -> None:
@@ -1168,7 +1141,6 @@ class TestSuccessDeserialization:
     @pytest.mark.parametrize(
         "content_type,body", [("text/plain", "ok"), ("application/json", "42")]
     )
-    @pytest.mark.bhv("misc209")
     async def test_a_void_operation_ignores_a_success_body_of_any_kind_and_returns_no_data(
         self, content_type: str, body: str
     ) -> None:
@@ -1195,7 +1167,6 @@ class TestSuccessDeserialization:
 
 
 class TestQueryParameters:
-    @pytest.mark.bhv("serializationwire002")
     async def test_query_parameters_are_appended_to_the_request_url_after_the_path(
         self,
     ) -> None:
@@ -1215,7 +1186,6 @@ class TestQueryParameters:
         )
         assert client.captured_url == "http://localhost/test/echo?foo=bar"
 
-    @pytest.mark.bhv("merged339")
     async def test_the_url_template_keeps_the_query_written_in_its_path_and_adds_the_parameters_after_it(
         self,
     ) -> None:
@@ -1235,7 +1205,6 @@ class TestQueryParameters:
         )
         assert client.captured_url == "http://localhost/test/echo?fixed=1&foo=bar"
 
-    @pytest.mark.bhv("serializationwire016")
     async def test_includes_empty_value_param_in_query_string_when_value_is_empty_string(
         self,
     ) -> None:
@@ -1255,7 +1224,6 @@ class TestQueryParameters:
         )
         assert client.captured_url == "http://localhost/test/echo?filter="
 
-    @pytest.mark.bhv("merged255")
     async def test_query_parameters_keep_their_declared_order_before_those_of_the_authenticator(
         self,
     ) -> None:
@@ -1278,7 +1246,6 @@ class TestQueryParameters:
 
 
 class TestQuerySerialization:
-    @pytest.mark.bhv("merged119")
     async def test_an_encoded_plus_and_an_encoded_space_in_a_query_stay_distinct(
         self,
     ) -> None:
@@ -1310,7 +1277,6 @@ class TestQuerySerialization:
         )
         assert client.captured_url == "http://localhost/test/echo?q=a%20b"
 
-    @pytest.mark.bhv("serializationparam107")
     async def test_a_query_value_keeps_only_unreserved_characters_literal_and_percent_encodes_sub_delimiters(
         self,
     ) -> None:
@@ -1330,7 +1296,6 @@ class TestQuerySerialization:
         )
         assert client.captured_url == "http://localhost/test/echo?q=a%21%2A%27%28%29~"
 
-    @pytest.mark.bhv("serialization006")
     async def test_query_names_and_values_percent_encode_reserved_and_space_characters_so_a_value_cannot_add_a_parameter(
         self,
     ) -> None:
@@ -1353,7 +1318,6 @@ class TestQuerySerialization:
             == "http://localhost/test/echo?a%20b%3Dc=x%26admin%3D1%20y"
         )
 
-    @pytest.mark.bhv("serialization007")
     async def test_a_literal_plus_sign_is_sent_as_2b_and_non_ascii_text_as_percent_encoded_utf_8_bytes(
         self,
     ) -> None:
@@ -1397,7 +1361,6 @@ class TestQuerySerialization:
         )
         assert str(client.captured_body) == "name=%C3%A9"
 
-    @pytest.mark.bhv("serializationwire009")
     async def test_an_array_query_parameter_is_expanded_into_one_pair_per_element_by_default(
         self,
     ) -> None:
@@ -1416,7 +1379,6 @@ class TestQuerySerialization:
         )
         assert "tags=a&tags=b" in client.captured_url
 
-    @pytest.mark.bhv("serializationwire020")
     async def test_serializes_boolean_query_params(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -1433,7 +1395,6 @@ class TestQuerySerialization:
         )
         assert "active=true" in client.captured_url
 
-    @pytest.mark.bhv("serializationwire023")
     async def test_serializes_number_query_params(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -1451,7 +1412,6 @@ class TestQuerySerialization:
         assert "limit=10" in client.captured_url
         assert "limit=10.0" not in client.captured_url
 
-    @pytest.mark.bhv("serializationwire514")
     async def test_an_exploded_object_field_named_like_another_query_parameter_is_sent_with_both_pairs_in_declaration_order(
         self,
     ) -> None:
@@ -1487,7 +1447,6 @@ class TestQuerySerialization:
             == "http://localhost/test/echo?breed=pug&limit=1&limit=2"
         )
 
-    @pytest.mark.bhv("serializationwire015")
     async def test_a_call_with_no_query_parameters_sends_no_query_string(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -1504,7 +1463,6 @@ class TestQuerySerialization:
         )
         assert "?" not in client.captured_url
 
-    @pytest.mark.bhv("operations007")
     async def test_a_base_url_with_a_trailing_slash_does_not_produce_a_double_slash_in_the_request_url(
         self,
     ) -> None:
@@ -1527,7 +1485,6 @@ class TestQuerySerialization:
         )
         assert client.captured_url == "http://localhost/test/echo"
 
-    @pytest.mark.bhv("misc239")
     async def test_an_operations_query_parameter_is_serialized_when_no_authenticator_is_configured(
         self,
     ) -> None:
@@ -1548,7 +1505,6 @@ class TestQuerySerialization:
         )
         assert client.captured_url == "http://localhost/test/echo?q=a%20b"
 
-    @pytest.mark.bhv("merged263")
     async def test_the_api_key_query_wrapper_joins_its_key_with_an_ampersand_when_the_path_already_has_a_query(
         self,
     ) -> None:
@@ -1572,7 +1528,6 @@ class TestQuerySerialization:
             client.captured_url == "http://localhost/test/echo?x=1&api_key=secret-key"
         )
 
-    @pytest.mark.bhv("merged110")
     async def test_an_authenticator_query_parameter_replaces_the_operation_parameter_of_its_name(
         self,
     ) -> None:
@@ -1597,7 +1552,6 @@ class TestQuerySerialization:
 
 
 class TestAllowEmptyValueQueryParams:
-    @pytest.mark.bhv("options002")
     async def test_options_with_no_value_leave_out_the_allow_empty_value_parameter(
         self,
     ) -> None:
@@ -1612,7 +1566,6 @@ class TestAllowEmptyValueQueryParams:
             f"Expected no status param when options is None, got: {client.captured_url}"
         )
 
-    @pytest.mark.bhv("serializationwire001")
     async def test_an_allow_empty_value_query_parameter_is_omitted_when_its_value_is_null(
         self,
     ) -> None:
@@ -1629,7 +1582,6 @@ class TestAllowEmptyValueQueryParams:
             f"Expected no status= for allowEmptyValue param with null value, got: {client.captured_url}"
         )
 
-    @pytest.mark.bhv("operations003")
     async def test_an_allow_empty_value_query_parameter_is_sent_when_its_value_is_an_empty_string(
         self,
     ) -> None:
@@ -1646,7 +1598,6 @@ class TestAllowEmptyValueQueryParams:
 
 
 class TestAuthInjection:
-    @pytest.mark.bhv("merged022")
     async def test_a_call_waiting_on_a_request_in_flight_leaves_when_its_own_cancellation_fires(
         self,
     ) -> None:
@@ -1779,7 +1730,6 @@ class TestAuthInjection:
         assert (await first).startswith("https://auth.example.test/authorize?")
         assert len(discoveries) == 1
 
-    @pytest.mark.bhv("authintegration010")
     async def test_the_headers_an_authenticator_supplies_are_sent_with_the_call(
         self, api: Any
     ) -> None:
@@ -1799,7 +1749,6 @@ class TestAuthInjection:
         # chasm envelope lowercases all header keys
         assert result["headers"]["x-custom"] == "auth-value"
 
-    @pytest.mark.bhv("authintegration017")
     async def test_authentication_cookies_are_sent_in_the_cookie_header(
         self, api: Any
     ) -> None:
@@ -1818,7 +1767,6 @@ class TestAuthInjection:
         assert result is not None
         assert result["headers"]["cookie"] == "session=abc123"
 
-    @pytest.mark.bhv("authintegration004")
     async def test_appends_auth_cookies_to_a_cookie_header_the_operation_already_set(
         self, api: Any
     ) -> None:
@@ -1837,7 +1785,6 @@ class TestAuthInjection:
         assert result is not None
         assert result["headers"]["cookie"] == "session=abc123; theme=dark"
 
-    @pytest.mark.bhv("authintegration009")
     async def test_falls_back_to_client_level_authenticator_when_no_per_call_auth_is_supplied(
         self,
     ) -> None:
@@ -1857,7 +1804,6 @@ class TestAuthInjection:
         )
         assert client.captured_headers.get("X-Client-Auth") == "client-level-token"
 
-    @pytest.mark.bhv("misc061")
     async def test_an_authenticator_that_makes_a_request_receives_the_callers_cancellation_and_context_values(
         self,
     ) -> None:
@@ -1893,7 +1839,6 @@ class TestAuthInjection:
         assert seen == ["caller-marker"]
         assert client.captured_headers.get("X-Context") == "from-context"
 
-    @pytest.mark.bhv("misc064")
     async def test_an_operation_that_declares_no_security_never_sends_the_clients_default_credential(
         self,
     ) -> None:
@@ -1919,7 +1864,6 @@ class TestAuthInjection:
 
         assert "X-Client-Auth" not in client.captured_headers
 
-    @pytest.mark.bhv("authintegration018")
     async def test_a_configured_client_authenticator_is_applied_to_a_secured_operation(
         self, chasm_http_url: Any
     ) -> None:
@@ -1943,7 +1887,6 @@ class TestAuthInjection:
         )
         assert result["headers"]["x-api-key"] == "key-value-456"
 
-    @pytest.mark.bhv("authintegration019")
     async def test_an_invalid_auth_cookie_fails_the_call_before_any_request_is_sent(
         self,
     ) -> None:
@@ -1967,7 +1910,6 @@ class TestAuthInjection:
             )
         assert client.captured_url == ""
 
-    @pytest.mark.bhv("authintegration013")
     async def test_a_per_call_auth_option_overrides_the_client_level_authenticator(
         self,
     ) -> None:
@@ -1989,7 +1931,6 @@ class TestAuthInjection:
         )
         assert client.captured_headers.get("X-Client-Auth") == "per-call-token"
 
-    @pytest.mark.bhv("auth013")
     async def test_cancelling_a_call_stops_the_token_request_it_started(self) -> None:
         started = threading.Event()
         release = threading.Event()
@@ -2047,7 +1988,6 @@ class TestAuthInjection:
         finally:
             release.set()
 
-    @pytest.mark.bhv("langpython016")
     async def test_get_auth_headers_runs_off_the_event_loop_thread(self) -> None:
         # Regression (H5): on the async path, auth-header acquisition must be
         # offloaded via asyncio.to_thread, not run inline on the event-loop
@@ -2120,7 +2060,6 @@ class TestAuthInjection:
 
         assert not isinstance(exc_info.value, ApiException)
 
-    @pytest.mark.bhv("misc191")
     async def test_an_auth_cookie_with_a_character_rfc_6265_forbids_raises_an_argument_error_not_an_api_error(
         self, api: Any
     ) -> None:
@@ -2216,7 +2155,6 @@ class TestNoAuthSentinel:
     * a real :class:`Authenticator` -> per-call override — UNCHANGED.
     """
 
-    @pytest.mark.bhv("authintegration015")
     async def test_an_operation_with_empty_security_suppresses_a_configured_api_key_authenticator(
         self,
     ) -> None:
@@ -2245,7 +2183,6 @@ class TestNoAuthSentinel:
         assert "Cookie" not in client.captured_headers
         assert "api_key=" not in client.captured_url
 
-    @pytest.mark.bhv("authintegration008")
     async def test_a_call_with_no_scheme_credential_falls_back_to_the_client_level_authenticator(
         self,
     ) -> None:
@@ -2267,7 +2204,6 @@ class TestNoAuthSentinel:
         )
         assert client.captured_headers.get("X-Client-Auth") == "client-level-token"
 
-    @pytest.mark.bhv("langpython017")
     async def test_an_operation_with_empty_security_sends_no_credential_even_when_the_client_has_one(
         self,
     ) -> None:
@@ -2282,7 +2218,6 @@ class TestSecurityNoneAuthSuppression:
     NOT carry the configured client credential, while a secured operation with
     the same configured authenticator still must (guards over-suppression)."""
 
-    @pytest.mark.bhv("authintegration005")
     async def test_the_client_authenticator_is_suppressed_on_an_operation_with_empty_security(
         self,
     ) -> None:
@@ -2316,7 +2251,6 @@ class TestSecurityNoneAuthSuppression:
             f"security:[] op must not send an api-key query param, got: {client.captured_url}"
         )
 
-    @pytest.mark.bhv("auth044")
     async def test_an_operation_that_declares_no_security_requirement_sends_no_credential_on_the_wire(
         self,
     ) -> None:
@@ -2335,7 +2269,6 @@ class TestSecurityNoneAuthSuppression:
             pass  # Response deserialization may fail; we only inspect the request
         assert "Authorization" not in client.captured_headers
 
-    @pytest.mark.bhv("authintegration012")
     async def test_inherited_security_operation_applies_the_configured_client_authenticator(
         self,
     ) -> None:
@@ -2359,7 +2292,6 @@ class TestSecurityNoneAuthSuppression:
             f"inherited-security op must apply the client credential, got: {client.captured_headers}"
         )
 
-    @pytest.mark.bhv("authintegration006")
     async def test_configured_bearer_authenticator_is_applied_to_a_secured_operation(
         self,
     ) -> None:
@@ -2380,7 +2312,6 @@ class TestSecurityNoneAuthSuppression:
             f"secured op must still send the client credential, got: {client.captured_headers}"
         )
 
-    @pytest.mark.bhv("misc221")
     async def test_a_credential_is_sent_with_the_security_scheme_the_operation_declares_such_as_an_api_key_header(
         self,
     ) -> None:
@@ -2433,7 +2364,6 @@ class TestSchemeCredentials:
     def _pet() -> Pet:
         return Pet(name="rex", photoUrls={"http://example.com/p.png"})
 
-    @pytest.mark.bhv("authintegration007")
     async def test_each_operation_sends_the_credential_of_its_own_scheme(self) -> None:
         schemes = {
             "petStoreBearer": self._token("Bearer b"),
@@ -2448,7 +2378,6 @@ class TestSchemeCredentials:
         await api.delete_pet(1)
         assert client.captured_headers["Authorization"] == "Basic a"
 
-    @pytest.mark.bhv("auth047")
     async def test_with_several_schemes_the_client_uses_the_first_it_holds_and_sends_none_when_it_holds_none(
         self,
     ) -> None:
@@ -2462,7 +2391,6 @@ class TestSchemeCredentials:
         await self._api(bare, scheme_authenticators={}).add_pet(self._pet())
         assert "Authorization" not in bare.captured_headers
 
-    @pytest.mark.bhv("authintegration014")
     async def test_resolves_the_credential_of_the_first_listed_scheme_the_client_holds(
         self,
     ) -> None:
@@ -2479,7 +2407,6 @@ class TestSchemeCredentials:
         assert client.captured_headers["X-API-Key"] == "k"
         assert "Authorization" not in client.captured_headers
 
-    @pytest.mark.bhv("misc074")
     async def test_an_alternative_whose_requirement_names_two_schemes_sends_the_credentials_of_both(
         self,
     ) -> None:
@@ -2499,7 +2426,6 @@ class TestSchemeCredentials:
         assert client.captured_headers["X-Bearer"] == "bearer-cred"
         assert client.captured_headers["X-Key"] == "api-key-cred"
 
-    @pytest.mark.bhv("merged259")
     async def test_several_credential_cookies_are_written_in_the_order_of_the_security_requirement_and_an_empty_cookie_header_counts_as_absent(
         self,
     ) -> None:
@@ -2518,7 +2444,6 @@ class TestSchemeCredentials:
 
         assert client.captured_headers["Cookie"] == "zCookie=1; aCookie=2"
 
-    @pytest.mark.bhv("misc197")
     async def test_an_operation_whose_schemes_the_client_does_not_hold_is_served_by_the_default_authenticator(
         self,
     ) -> None:
@@ -2533,7 +2458,6 @@ class TestSchemeCredentials:
 
         assert client.captured_headers["Authorization"] == "Bearer default"
 
-    @pytest.mark.bhv("authintegration003")
     async def test_a_scheme_credential_wins_over_the_client_authenticator_which_is_the_fallback(
         self,
     ) -> None:
@@ -2548,7 +2472,6 @@ class TestSchemeCredentials:
 
         assert client.captured_headers["Authorization"] == "Bearer b"
 
-    @pytest.mark.bhv("auth021")
     async def test_a_request_with_no_credential_is_sent_with_no_authorization_header_and_is_not_refused(
         self,
     ) -> None:
@@ -2561,7 +2484,6 @@ class TestSchemeCredentials:
 
         assert "Authorization" not in client.captured_headers
 
-    @pytest.mark.bhv("langpython018")
     async def test_an_operation_naming_only_undeclared_schemes_is_served_by_the_default_authenticator(
         self,
     ) -> None:
@@ -2602,7 +2524,6 @@ class TestSchemeCredentials:
         ]:
             assert api._scheme_authenticator(name) is None
 
-    @pytest.mark.bhv("authintegration016")
     async def test_an_operation_with_empty_security_sends_no_scheme_credential(
         self,
     ) -> None:
@@ -2664,7 +2585,6 @@ class _GatedPool:
 class TestCloseFinishesCallsInFlight:
     """F1078: a call that started before close() runs to its end, retries included."""
 
-    @pytest.mark.bhv("lifecycle044")
     async def test_a_request_in_flight_when_the_client_is_closed_retries_included_still_completes(
         self,
     ) -> None:
@@ -2694,7 +2614,6 @@ class TestCloseFinishesCallsInFlight:
 
 
 class TestBodySerialization:
-    @pytest.mark.bhv("merged013")
     async def test_a_byte_field_of_a_form_urlencoded_body_is_written_as_base64_text(
         self,
     ) -> None:
@@ -2713,7 +2632,6 @@ class TestBodySerialization:
         )
         assert "thumb=aGk%3D" in str(client.captured_body)
 
-    @pytest.mark.bhv("serialization125")
     async def test_form_keys_and_values_percent_encode_reserved_characters_and_a_literal_plus_sign_is_encoded(
         self,
     ) -> None:
@@ -2733,7 +2651,6 @@ class TestBodySerialization:
         )
         assert client.captured_body == "q=a%2Bb+c"
 
-    @pytest.mark.bhv("serializationwire022")
     async def test_serializes_json_body_for_post(self, api: Any) -> None:
         result = await api.call(
             "POST",
@@ -2752,7 +2669,6 @@ class TestBodySerialization:
         echoed_body = _json.loads(result["body"])
         assert echoed_body["key"] == "value"
 
-    @pytest.mark.bhv("operations016")
     async def test_a_null_body_sends_no_request_body(self) -> None:
         client = CapturingApiClient()
         stub = StubApi(
@@ -2770,7 +2686,6 @@ class TestBodySerialization:
         )
         assert client.captured_body is None
 
-    @pytest.mark.bhv("serializationobject183")
     async def test_a_request_with_no_body_is_answered_with_a_200_status_response(
         self, api: Any
     ) -> None:
@@ -2786,7 +2701,6 @@ class TestBodySerialization:
         )
         assert result.status_code == 200
 
-    @pytest.mark.bhv("serializationwire024")
     async def test_a_text_plain_body_is_serialized_as_text(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -2809,7 +2723,6 @@ class TestBodySerialization:
         )
         assert client.captured_body == "true"
 
-    @pytest.mark.bhv("merged165")
     @pytest.mark.parametrize(
         ("value", "text"), [(True, "true"), (False, "false"), (1.5, "1.5"), (7, "7")]
     )
@@ -2831,7 +2744,6 @@ class TestBodySerialization:
         )
         assert client.captured_body == text
 
-    @pytest.mark.bhv("serializationwire021")
     async def test_serializes_form_urlencoded_body(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -2850,7 +2762,6 @@ class TestBodySerialization:
         assert "name=alice" in str(client.captured_body)
 
     @pytest.mark.parametrize("declared", ["multipart/mixed", "multipart/related"])
-    @pytest.mark.bhv("langpython022")
     async def test_a_multipart_body_other_than_form_data_reaches_the_transport_with_its_parts_and_content_type_unchanged(
         self, declared: str
     ) -> None:
@@ -2864,7 +2775,6 @@ class TestBodySerialization:
         assert client.captured_body is parts
         assert client.captured_headers["Content-Type"] == declared
 
-    @pytest.mark.bhv("misc179")
     async def test_an_operation_with_a_form_urlencoded_body_sends_the_form_urlencoded_content_type(
         self,
     ) -> None:
@@ -2889,7 +2799,6 @@ class TestBodySerialization:
             == "application/x-www-form-urlencoded"
         )
 
-    @pytest.mark.bhv("misc178")
     async def test_a_declared_multipart_content_type_other_than_form_data_reaches_the_transport_unchanged(
         self,
     ) -> None:
@@ -2912,7 +2821,6 @@ class TestBodySerialization:
 
         assert client.captured_headers["Content-Type"] == declared
 
-    @pytest.mark.bhv("serializationwire012")
     async def test_a_form_urlencoded_body_encodes_a_space_as_a_plus_sign_and_never_as_percent_twenty(
         self,
     ) -> None:
@@ -2936,7 +2844,6 @@ class TestBodySerialization:
         assert wire == "full+name=Ada+Lovelace"
         assert "%20" not in wire
 
-    @pytest.mark.bhv("serializationwire057")
     async def test_a_form_urlencoded_body_keeps_only_the_unreserved_set_literal_and_escapes_the_rest(
         self,
     ) -> None:
@@ -2955,7 +2862,6 @@ class TestBodySerialization:
         )
         assert str(client.captured_body) == "nickname=a~b%2Ac%21d%27e%28f%29g"
 
-    @pytest.mark.bhv("serializationparam122")
     async def test_an_allow_reserved_query_value_keeps_its_reserved_characters_literal_on_the_wire(
         self,
     ) -> None:
@@ -2999,7 +2905,6 @@ class TestBodySerialization:
         )
         assert client.captured_body == body
 
-    @pytest.mark.bhv("serializationwire053")
     async def test_an_array_form_field_emits_repeated_keys(self) -> None:
         # form-array-repeated-keys: an array form field must serialize as
         # repeated keys (`tags=a&tags=b`), NOT a single key whose value is the
@@ -3020,7 +2925,6 @@ class TestBodySerialization:
         wire = str(client.captured_body)
         assert wire == "nickname=rex&tags=a&tags=b"
 
-    @pytest.mark.bhv("serializationwire011")
     async def test_an_optional_form_field_that_is_null_is_left_out_of_the_form_body(
         self,
     ) -> None:
@@ -3044,7 +2948,6 @@ class TestBodySerialization:
         assert "note" not in wire
         assert wire == "nickname=rex&tags=a&tags=b"
 
-    @pytest.mark.bhv("serializationwire013")
     async def test_form_urlencoded_body_keeps_a_well_formed_surrogate_pair(
         self,
     ) -> None:
@@ -3065,7 +2968,6 @@ class TestBodySerialization:
         )
         assert str(client.captured_body) == "emoji=%F0%9F%98%80"
 
-    @pytest.mark.bhv("merged071")
     async def test_a_form_urlencoded_body_rejects_a_lone_surrogate_character(
         self,
     ) -> None:
@@ -3087,7 +2989,6 @@ class TestBodySerialization:
             )
         assert client.captured_body is None
 
-    @pytest.mark.bhv("langpython023")
     async def test_a_form_encoded_boolean_is_written_as_lowercase_true_or_false(
         self,
     ) -> None:
@@ -3109,7 +3010,6 @@ class TestBodySerialization:
         wire = str(client.captured_body)
         assert wire == "nickname=rex&subscribed=true"
 
-    @pytest.mark.bhv("serialization040")
     async def test_a_form_encoded_body_writes_date_times_durations_numbers_and_booleans_in_canonical_text(
         self,
     ) -> None:
@@ -3139,7 +3039,6 @@ class TestBodySerialization:
             "at=2024-01-02T03%3A04%3A05.000%2B00%3A00&span=90s&ratio=1.5&count=7&subscribed=true"
         )
 
-    @pytest.mark.bhv("serialization010")
     async def test_a_body_is_sent_with_exactly_the_content_type_the_caller_declared_with_no_charset_added(
         self,
     ) -> None:
@@ -3159,7 +3058,6 @@ class TestBodySerialization:
         )
         assert client.captured_headers["Content-Type"] == "application/vnd.api+json"
 
-    @pytest.mark.bhv("serializationwire014")
     async def test_form_urlencoded_body_writes_a_nested_object_field_as_json(
         self,
     ) -> None:
@@ -3193,7 +3091,6 @@ class TestBodySerialization:
             )
             assert str(client.captured_body) == expected
 
-    @pytest.mark.bhv("misc202")
     async def test_a_text_body_sent_with_no_declared_content_type_goes_out_as_json_with_no_parameters(
         self,
     ) -> None:
@@ -3206,7 +3103,6 @@ class TestBodySerialization:
 
         assert client.captured_headers["Content-Type"] == "application/json"
 
-    @pytest.mark.bhv("misc210")
     async def test_a_date_time_form_field_is_encoded_in_canonical_form_with_colons_and_plus_sign_escaped(
         self,
     ) -> None:
@@ -3228,7 +3124,6 @@ class TestBodySerialization:
 
         assert "renewalDate=2024-01-01T13%3A45%3A30%2B02%3A00" in client.captured_body
 
-    @pytest.mark.bhv("misc217")
     async def test_a_binary_upload_accepts_in_memory_bytes_and_a_stream_without_writing_a_temporary_file(
         self, scripted: Any
     ) -> None:
@@ -3336,7 +3231,6 @@ class VendorJsonApiClient(CapturingApiClient):
 
 
 class TestContentTypeDeserialization:
-    @pytest.mark.bhv("operations161")
     async def test_a_text_plain_response_is_returned_as_raw_text_and_never_decoded_even_if_it_looks_like_base64_text(
         self,
     ) -> None:
@@ -3368,7 +3262,6 @@ class TestContentTypeDeserialization:
         )
         assert result == "aGVsbG8="
 
-    @pytest.mark.bhv("serializationwire025")
     async def test_skips_deserialization_for_non_json_content_type(self) -> None:
         client = PlainTextApiClient()
         config = Configuration(base_url="http://localhost")
@@ -3378,7 +3271,6 @@ class TestContentTypeDeserialization:
         )
         assert result == "hello"
 
-    @pytest.mark.bhv("errors035")
     async def test_a_text_plain_body_for_a_model_return_is_rejected_naming_the_content_type(
         self,
     ) -> None:
@@ -3400,7 +3292,6 @@ class TestContentTypeDeserialization:
                 "Pet",
             )
 
-    @pytest.mark.bhv("errors054")
     async def test_an_unexpected_content_type_error_names_the_operation_rather_than_the_http_verb(
         self,
     ) -> None:
@@ -3423,7 +3314,6 @@ class TestContentTypeDeserialization:
             "Unexpected response Content-Type 'text/plain' for StubApi.get_pet_by_id: expected a JSON body"
         )
 
-    @pytest.mark.bhv("errors205")
     async def test_a_decode_failure_of_a_response_carries_the_status_the_headers_and_the_raw_body(
         self,
     ) -> None:
@@ -3449,7 +3339,6 @@ class TestContentTypeDeserialization:
         assert excinfo.value.request_method == "GET"
         assert excinfo.value.request_path == "/test/echo"
 
-    @pytest.mark.bhv("serializationwire515")
     async def test_a_success_body_of_only_white_space_is_decoded_and_fails_and_only_an_empty_body_is_no_data(
         self,
     ) -> None:
@@ -3502,7 +3391,6 @@ class TestContentTypeDeserialization:
             is None
         )
 
-    @pytest.mark.bhv("serializationwire005")
     async def test_vendor_json_media_types_such_as_application_problem_json_are_parsed_as_json(
         self,
     ) -> None:
@@ -3549,7 +3437,6 @@ class TestByteOverJsonResponse:
     """A `format: byte` schema served as application/json is a JSON string
     holding base64. The SDK must JSON-parse it, then base64-decode it."""
 
-    @pytest.mark.bhv("serializationwire017")
     async def test_octet_stream_binary_response_roundtrips_exactly_via_base64_decode(
         self,
     ) -> None:
@@ -3570,7 +3457,6 @@ class TestByteOverJsonResponse:
 
 
 class TestStringResultUnderBinaryContentType:
-    @pytest.mark.bhv("misc081")
     async def test_a_string_result_under_a_binary_content_type_is_the_decoded_body_never_base64_text(
         self,
     ) -> None:
@@ -3603,7 +3489,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
     """`format: date` params are typed datetime.date and must go on the wire
     as YYYY-MM-DD with no time component, in query, header and form."""
 
-    @pytest.mark.bhv("operations162")
     async def test_a_date_only_parameter_is_sent_as_a_bare_date_in_form_query_header_and_path_positions(
         self,
     ) -> None:
@@ -3624,7 +3509,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
         assert "renewalDate=2024-01-01" in body, body
         assert "renewalDate=2024-01-01T" not in body, body
 
-    @pytest.mark.bhv("serializationwire501")
     async def test_a_form_field_whose_encoding_sets_allow_reserved_keeps_reserved_characters_literal(
         self,
     ) -> None:
@@ -3640,7 +3524,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             pass  # Response handling may fail; we only care about the captured request
         assert str(client.captured_body) == "nickname=rex&route=v1.0/beta:rc1%20a%23b"
 
-    @pytest.mark.bhv("serializationwire502")
     async def test_a_form_field_whose_encoding_declares_a_style_is_written_with_that_styles_separator(
         self,
     ) -> None:
@@ -3656,7 +3539,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             pass  # Response handling may fail; we only care about the captured request
         assert str(client.captured_body) == "nickname=rex&aliases=a+b%7Cc"
 
-    @pytest.mark.bhv("serializationwire503")
     async def test_a_multipart_part_whose_encoding_declares_a_content_type_sends_it_after_its_disposition(
         self,
     ) -> None:
@@ -3682,7 +3564,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             b"Content-Type: application/octet-stream\r\n\r\n\x89PNG\r\n"
         ) in wire
 
-    @pytest.mark.bhv("merged124")
     async def test_a_nested_multipart_part_keeps_the_property_order_and_ends_with_its_closing_delimiter_and_a_blank_line(
         self,
     ) -> None:
@@ -3718,7 +3599,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             f'--{inner}\r\nContent-Disposition: form-data; name="dosage"\r\n\r\n2\r\n--{inner}--\r\n\r\n--'
         ) in wire
 
-    @pytest.mark.bhv("serializationwire504")
     async def test_a_multipart_part_whose_encoding_lists_several_content_types_is_sent_with_the_one_the_caller_picks(
         self,
     ) -> None:
@@ -3742,7 +3622,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             b"Content-Type: image/jpeg\r\n\r\n\x89PNG\r\n"
         ) in pool.seen_bodies[0]
 
-    @pytest.mark.bhv("serializationwire505")
     async def test_a_multipart_part_whose_encoding_lists_several_content_types_sends_the_sdk_default_when_none_is_picked(
         self,
     ) -> None:
@@ -3763,7 +3642,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             b"Content-Type: application/octet-stream\r\n\r\n\x89PNG\r\n"
         ) in pool.seen_bodies[0]
 
-    @pytest.mark.bhv("serializationwire506")
     async def test_a_chosen_content_type_outside_the_declared_list_is_refused_and_nothing_is_sent(
         self,
     ) -> None:
@@ -3788,7 +3666,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             )
         assert pool.calls == 0
 
-    @pytest.mark.bhv("serializationwire507")
     async def test_a_supplied_part_header_with_no_fixed_value_is_sent_on_its_part_after_the_fixed_headers(
         self,
     ) -> None:
@@ -3812,7 +3689,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             b"Content-Type: text/plain\r\nX-Note-Format: plain\r\nX-Note-Id: n-1\r\n\r\nhello"
         ) in pool.seen_bodies[0]
 
-    @pytest.mark.bhv("serializationwire508")
     async def test_a_part_header_value_holding_a_line_break_is_refused_and_nothing_is_sent(
         self,
     ) -> None:
@@ -3839,7 +3715,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
             )
         assert pool.calls == 0
 
-    @pytest.mark.bhv("serializationwire509")
     async def test_a_part_header_the_caller_does_not_supply_is_not_sent_and_the_fixed_one_still_is(
         self,
     ) -> None:
@@ -3862,7 +3737,6 @@ class TestDateOnlyParamsSerializeWithoutTime:
 
 
 class TestHeaderFlowThrough:
-    @pytest.mark.bhv("serializationwire007")
     async def test_an_empty_content_type_defaults_to_application_json(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -3879,7 +3753,6 @@ class TestHeaderFlowThrough:
         )
         assert client.captured_headers.get("Content-Type") == "application/json"
 
-    @pytest.mark.bhv("operations002")
     async def test_all_headers_from_selector_flow_through(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -3897,7 +3770,6 @@ class TestHeaderFlowThrough:
         assert "Accept" in client.captured_headers
         assert "Content-Type" in client.captured_headers
 
-    @pytest.mark.bhv("operations008")
     async def test_a_default_accept_header_from_the_configuration_wins_over_the_operation_negotiated_accept(
         self,
     ) -> None:
@@ -3923,7 +3795,6 @@ class TestHeaderFlowThrough:
         )
         assert client.captured_headers["Accept"] == "application/xml"
 
-    @pytest.mark.bhv("options001")
     async def test_config_default_header_overrides_operation_negotiated_accept(
         self,
     ) -> None:
@@ -3947,7 +3818,6 @@ class TestHeaderFlowThrough:
         )
         assert client.captured_headers["Accept"] == "application/xml"
 
-    @pytest.mark.bhv("headers030")
     async def test_a_default_header_in_another_case_replaces_the_negotiated_one_instead_of_joining_it(
         self,
     ) -> None:
@@ -3972,7 +3842,6 @@ class TestHeaderFlowThrough:
         ]
         assert client.captured_headers["accept"] == "application/vnd.x+json"
 
-    @pytest.mark.bhv("operations004")
     async def test_an_explicit_accept_header_parameter_beats_the_config_default_and_the_negotiated_accept(
         self,
     ) -> None:
@@ -3996,7 +3865,6 @@ class TestHeaderFlowThrough:
         ]
         assert client.captured_headers["accept"] == "text/plain"
 
-    @pytest.mark.bhv("misc177")
     async def test_a_default_content_type_header_in_any_letter_case_is_not_sent_when_the_request_has_no_body(
         self,
     ) -> None:
@@ -4018,7 +3886,6 @@ class TestHeaderFlowThrough:
         )
         assert not any(k.lower() == "content-type" for k in client.captured_headers)
 
-    @pytest.mark.bhv("misc218")
     async def test_a_per_call_header_is_sent_and_takes_precedence_over_a_configured_header_of_the_same_name(
         self,
     ) -> None:
@@ -4049,7 +3916,6 @@ class TestHeaderFlowThrough:
 
 
 class TestServerVariableOverrides:
-    @pytest.mark.bhv("options003")
     def test_server_variable_overrides_resolve_in_base_url(self) -> None:
         config = (
             Configuration.builder()
@@ -4058,19 +3924,16 @@ class TestServerVariableOverrides:
         )
         assert config.base_url == "https://staging.example.com/api/v3"
 
-    @pytest.mark.bhv("operations009")
     def test_default_server_variables_produce_correct_base_url(self) -> None:
         config = Configuration.builder().server(Servers.SERVER_1).build()
         assert config.base_url == "https://api.example.com/api/v3"
 
-    @pytest.mark.bhv("errors032")
     def test_an_invalid_enum_value_raises_an_error(self) -> None:
         with pytest.raises(ValueError):
             Configuration.builder().server(
                 Servers.SERVER_1, {"environment": "invalid"}
             ).build()
 
-    @pytest.mark.bhv("operations005")
     def test_api_request_uses_resolved_server_url(
         self, api: Any, chasm_http_url: Any
     ) -> None:
@@ -4183,7 +4046,6 @@ class EmptyBinaryApiClient(CapturingApiClient):
 
 
 class TestBinaryResponse:
-    @pytest.mark.bhv("serializationwire018")
     async def test_octet_stream_response_decoded_as_base64_bytes(self) -> None:
         import base64
 
@@ -4204,7 +4066,6 @@ class TestBinaryResponse:
         )
         assert result == binary_data
 
-    @pytest.mark.bhv("operations012")
     async def test_image_png_response_decoded_as_bytes(self) -> None:
         import base64
 
@@ -4218,7 +4079,6 @@ class TestBinaryResponse:
         )
         assert result == binary_data
 
-    @pytest.mark.bhv("serializationwire003")
     async def test_an_application_json_response_is_parsed_to_an_object(self) -> None:
         client = _ScriptedJsonClient('{"id":1,"name":"Rex","photoUrls":[]}')
         config = Configuration(base_url="http://localhost")
@@ -4236,7 +4096,6 @@ class TestBinaryResponse:
         assert result.id == 1
         assert result.name == "Rex"
 
-    @pytest.mark.bhv("operations017")
     async def test_a_text_plain_response_returns_a_string(self) -> None:
         client = PlainTextApiClient()
         config = Configuration(base_url="http://localhost")
@@ -4247,7 +4106,6 @@ class TestBinaryResponse:
         assert isinstance(result, str)
         assert result == "hello"
 
-    @pytest.mark.bhv("operations010")
     async def test_an_empty_response_body_yields_a_null_result(self) -> None:
         client = EmptyBinaryApiClient()
         config = Configuration(base_url="http://localhost")
@@ -4264,7 +4122,6 @@ class TestBinaryResponse:
         )
         assert result is None
 
-    @pytest.mark.bhv("misc216")
     async def test_a_binary_response_is_returned_as_decoded_bytes_while_the_raw_body_keeps_the_encoded_text(
         self,
     ) -> None:
@@ -4293,8 +4150,9 @@ class TestNoPerCallBaseUrlParam:
     on operation methods -- the other 11 SDKs have no such parameter. Operations
     use the client configuration's base URL only."""
 
-    @pytest.mark.bhv("langpython025")
     def test_an_operation_takes_no_base_url_argument_of_its_own(self) -> None:
+        import inspect
+
         sig = inspect.signature(PetApi.find_pets_by_status)
         assert "base_url" not in sig.parameters, (
             "Operations must not expose a per-call base_url override"
@@ -4306,7 +4164,6 @@ class TestNoPerCallBaseUrlParam:
 
 
 class TestNullBodyContentType:
-    @pytest.mark.bhv("operations013")
     async def test_a_post_with_a_null_body_sends_no_content_type_header(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -4325,7 +4182,6 @@ class TestNullBodyContentType:
             "Content-Type must NOT be sent when body is None"
         )
 
-    @pytest.mark.bhv("operations011")
     async def test_empty_string_body_includes_content_type(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -4344,7 +4200,6 @@ class TestNullBodyContentType:
             "Content-Type must be sent when body is an empty string"
         )
 
-    @pytest.mark.bhv("serializationwire008")
     async def test_empty_json_object_body_includes_content_type(self) -> None:
         client = CapturingApiClient()
         config = Configuration(base_url="http://localhost")
@@ -4393,36 +4248,24 @@ class TestPortedRefusedCallsCharsetAndClock:
         assert payload.message == "missing"
 
     async def test_a_buffered_call_whose_headers_never_arrive_times_out_on_the_injected_clock(
-        self, fake_clock: Any
+        self, raw_server: Any, fake_clock: Any
     ) -> None:
-        import urllib3.exceptions
-        from petstore_client.errors import NetworkTimeoutException
-
-        class _HeadersNeverArrivePool:
-            headers = HTTPHeaderDict()
-
-            def __init__(self) -> None:
-                self.calls = 0
-
-            def request(self, method: str, url: str, **kwargs: Any) -> Any:
-                self.calls += 1
-                fake_clock.advance(60.0)
-                raise urllib3.exceptions.ReadTimeoutError(
-                    urllib3.HTTPConnectionPool("api.example.test"),
-                    url,
-                    "read timed out",
-                )
-
-        pool = _HeadersNeverArrivePool()
         options = TransportOptions.builder().timeout(60000).max_retries(0).build()
-        api = StubApi(
-            api_client=DefaultApiClient(options, pool_manager=pool, clock=fake_clock),
-            config=Configuration(base_url="http://127.0.0.1"),
-        )
-        started = fake_clock.monotonic()
 
-        with pytest.raises(NetworkTimeoutException) as exc_info:
-            await api.call(
+        def expect(error: NetworkTimeoutException) -> None:
+            assert error.status_code == 0
+            assert str(error).startswith("Request timed out after 60000 ms")
+            assert error.message == "Request timed out after 60000 ms"
+
+        # httpx2 is watched on the clock of the client, so moving the clock ends the wait.
+        watched = raw_server(lambda connection: connection.hold())
+        client = _transport(True, options, fake_clock)
+        api = StubApi(
+            api_client=client, config=Configuration(base_url=watched.base_url)
+        )
+        started = time.monotonic()
+        pending = asyncio.ensure_future(
+            api.call(
                 "GET",
                 "/items/blob",
                 {},
@@ -4432,10 +4275,28 @@ class TestPortedRefusedCallsCharsetAndClock:
                 "application/json",
                 None,
             )
+        )
+        await _until(lambda: watched.hits == 1)
+        fake_clock.advance(60.0)
+        with pytest.raises(NetworkTimeoutException) as timed_out:
+            await pending
+        expect(timed_out.value)
+        assert watched.hits == 1
+        client.close()
 
-        assert exc_info.value.status_code == 0
-        assert pool.calls == 1
-        assert fake_clock.monotonic() - started == 60.0
+        # urllib3 times the wait on the socket itself (D232), so the clock spends most of the budget first.
+        silent = raw_server(lambda connection: connection.hold())
+        client = _transport(False, options, fake_clock)
+        deadline = fake_clock.monotonic() + 60.0
+        fake_clock.advance(59.75)
+        with pytest.raises(NetworkTimeoutException) as timed_out:
+            await client._send_async(
+                "GET", silent.url("/items/blob"), {}, None, deadline
+            )
+        expect(timed_out.value)
+        assert silent.hits == 1
+        assert time.monotonic() - started < 5
+        client.close()
 
     async def test_the_charset_parameter_name_is_read_regardless_of_its_letter_case(
         self,
@@ -4455,7 +4316,6 @@ class TestPortedRefusedCallsCharsetAndClock:
 
 
 class TestTypedErrorBody:
-    @pytest.mark.bhv("errors029")
     def test_the_typed_error_body_is_the_raw_body_deserialized_into_the_requested_type(
         self,
     ) -> None:
@@ -4469,21 +4329,18 @@ class TestTypedErrorBody:
         assert typed.id == 42
         assert typed.name == "Dogs"
 
-    @pytest.mark.bhv("errors028")
     def test_the_typed_error_body_is_null_for_an_empty_body(self) -> None:
         err = BadRequestException(
             message="boom", response_headers=ResponseHeaders(), response_body=""
         )
         assert err.get_typed_error_body(Category) is None
 
-    @pytest.mark.bhv("errors015")
     def test_the_typed_error_body_is_null_when_there_is_no_response_body(self) -> None:
         err = BadRequestException(
             message="boom", response_headers=ResponseHeaders(), response_body=None
         )
         assert err.get_typed_error_body(Category) is None
 
-    @pytest.mark.bhv("misc015")
     def test_a_typed_error_body_that_is_valid_json_but_not_an_object_is_refused_with_a_serialization_error(
         self,
     ) -> None:
@@ -4493,7 +4350,6 @@ class TestTypedErrorBody:
         with pytest.raises(SerializationException):
             err.get_typed_error_body(Category)
 
-    @pytest.mark.bhv("merged209")
     def test_a_typed_error_body_with_a_field_of_the_wrong_type_raises_a_serialization_error(
         self,
     ) -> None:
@@ -4536,7 +4392,6 @@ _PET_REPLY = '{"id":1,"name":"sample","photoUrls":[]}'
 
 
 class TestOperationCookieParam:
-    @pytest.mark.bhv("misc176")
     async def test_a_required_cookie_parameter_is_sent_in_the_cookie_header_with_its_value(
         self,
     ) -> None:
@@ -4554,7 +4409,6 @@ class TestOperationCookieParam:
     @pytest.mark.parametrize(
         "value", ["a=b==", "100%25", "a/b+c", "!#$%&'()*+-./:<=>?@[]^_`{|}~"]
     )
-    @pytest.mark.bhv("misc192")
     async def test_an_auth_cookie_made_only_of_legal_cookie_octets_is_sent_exactly_as_given(
         self, value: str
     ) -> None:
@@ -4569,7 +4423,6 @@ class TestOperationCookieParam:
 
         assert client.captured_headers["Cookie"] == "api_key=" + value
 
-    @pytest.mark.bhv("misc123")
     async def test_a_cookie_value_already_percent_encoded_by_the_caller_reaches_the_wire_unchanged(
         self,
     ) -> None:
@@ -4586,7 +4439,6 @@ class TestOperationCookieParam:
 
 
 class TestOperationServerVariants:
-    @pytest.mark.bhv("servers020")
     def test_a_per_operation_server_variable_value_outside_its_enum_is_rejected(
         self,
     ) -> None:
@@ -4595,7 +4447,6 @@ class TestOperationServerVariants:
         with pytest.raises(ValueError, match="'production' is not a valid"):
             GetStagingPetInfoServerEnvironment("production")
 
-    @pytest.mark.bhv("errors027")
     async def test_an_absolute_url_in_a_path_bypasses_the_client_base_url(self) -> None:
         from petstore_client.api.pet_api import (
             GetStagingPetInfoServerEnvironment,
@@ -4618,7 +4469,6 @@ class TestOperationServerVariants:
 
         assert client.captured_url == "https://sandbox.example.com/api/v3/pet/7/staging"
 
-    @pytest.mark.bhv("langpython031")
     async def test_a_request_to_the_multi_server_operation_goes_to_the_chosen_regional_server(
         self,
     ) -> None:
@@ -4641,7 +4491,6 @@ class TestOperationServerVariants:
 
         assert client.captured_url == "https://ap.example.com/v1/pet/7/multi"
 
-    @pytest.mark.bhv("misc219")
     async def test_an_operation_with_several_servers_sends_its_request_to_the_server_chosen_for_it(
         self,
     ) -> None:
@@ -4669,7 +4518,6 @@ class TestOperationServerVariants:
 
 
 class TestQueryParameterOrder:
-    @pytest.mark.bhv("serialization011")
     async def test_query_parameters_and_model_keys_are_written_in_the_order_given_by_the_caller_or_schema(
         self,
     ) -> None:
@@ -4836,7 +4684,6 @@ class _NumberedTokenAuthenticator(StubAuthenticator):
 
 
 class TestAutomaticRetries:
-    @pytest.mark.bhv("retries061")
     async def test_a_retryable_answer_after_a_redirect_starts_the_call_again_from_its_first_url_with_one_retry_count(
         self, scripted_origin: Any
     ) -> None:
@@ -4864,7 +4711,6 @@ class TestAutomaticRetries:
         assert failure.value.status_code == 503
         assert server.paths == ["/a", "/b", "/a", "/b", "/a", "/b"]
 
-    @pytest.mark.bhv("retries062")
     async def test_a_retry_after_a_wait_sends_the_authentication_headers_the_authenticator_gives_then(
         self, scripted: Any
     ) -> None:
@@ -4887,7 +4733,6 @@ class TestAutomaticRetries:
             "Bearer t2",
         ]
 
-    @pytest.mark.bhv("retries062")
     async def test_a_retry_whose_authenticator_fails_reports_the_failure_that_asked_for_it(
         self, scripted: Any
     ) -> None:
@@ -4909,7 +4754,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("retries048")
     async def test_the_default_client_retries_a_503_over_a_real_connection_and_returns_the_later_success(
         self, scripted: Any
     ) -> None:
@@ -4919,7 +4763,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries047")
     async def test_all_attempts_and_their_waits_stay_within_the_callers_timeout_and_an_overrunning_wait_is_skipped(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -4944,7 +4787,6 @@ class TestAutomaticRetries:
         assert fake_clock.sleeps == [1.0, 1.0]
 
     @pytest.mark.parametrize("status", [400, 401, 403, 404, 422, 501])
-    @pytest.mark.bhv("retries007")
     async def test_a_status_outside_the_retryable_set_such_as_400_403_404_or_501_is_sent_once_and_not_replayed(
         self, scripted: Any, status: int
     ) -> None:
@@ -4956,7 +4798,6 @@ class TestAutomaticRetries:
         assert excinfo.value.status_code == status
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("retries038")
     async def test_a_503_is_sent_again_until_it_succeeds(self, scripted: Any) -> None:
         server = scripted((503, _SOON, "{}"), (503, _SOON, "{}"), _OK)
 
@@ -4964,7 +4805,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 3
 
-    @pytest.mark.bhv("retries024")
     async def test_stops_after_max_retries_and_returns_the_last_response(
         self, scripted: Any
     ) -> None:
@@ -4976,7 +4816,6 @@ class TestAutomaticRetries:
         assert excinfo.value.status_code == 503
         assert len(server.requests) == 3
 
-    @pytest.mark.bhv("retries049")
     async def test_the_max_retries_setting_allows_that_many_retries_after_the_first_attempt_then_the_last_failure(
         self, scripted: Any
     ) -> None:
@@ -4987,7 +4826,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 5
 
-    @pytest.mark.bhv("retries018")
     async def test_a_retry_limit_of_0_sends_the_request_once(
         self, scripted: Any
     ) -> None:
@@ -4998,7 +4836,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("langpython033")
     async def test_the_first_retry_waits_half_a_second_before_it_is_sent(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -5009,7 +4846,6 @@ class TestAutomaticRetries:
         assert fake_clock.sleeps == [0.5]
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries026")
     async def test_a_retry_after_header_in_seconds_is_read_as_that_many_seconds(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -5020,7 +4856,6 @@ class TestAutomaticRetries:
         assert fake_clock.sleeps == [1.0]
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries050")
     async def test_a_retry_after_header_given_as_an_http_date_is_honoured_as_the_time_left_until_that_date(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -5044,7 +4879,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 6
 
-    @pytest.mark.bhv("clock007")
     async def test_a_retry_after_given_as_an_http_date_is_counted_on_the_injected_clock(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -5056,7 +4890,6 @@ class TestAutomaticRetries:
         assert fake_clock.sleeps == [5.0]
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries025")
     async def test_the_retries_never_extend_the_end_to_end_timeout(
         self, scripted: Any
     ) -> None:
@@ -5069,7 +4902,6 @@ class TestAutomaticRetries:
         assert time.monotonic() - started < 1.4
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("clock002")
     async def test_a_call_whose_credential_fetch_moves_the_injected_clock_past_its_timeout_fails_before_it_is_sent(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -5130,7 +4962,6 @@ class TestAutomaticRetries:
 
         assert pool.calls == 2
 
-    @pytest.mark.bhv("clock003")
     async def test_a_call_that_finishes_before_the_clock_passes_its_timeout_is_not_cancelled(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -5169,7 +5000,6 @@ class TestAutomaticRetries:
         assert pool.calls == 1
         assert fake_clock.sleeps == []
 
-    @pytest.mark.bhv("clock005")
     async def test_the_retry_budget_ends_a_call_with_its_last_response_once_the_injected_clock_passes_the_timeout(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -5184,7 +5014,6 @@ class TestAutomaticRetries:
         assert fake_clock.sleeps == [1.0]
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries013")
     async def test_a_network_error_before_a_response_is_retried(
         self, scripted: Any
     ) -> None:
@@ -5194,7 +5023,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries042")
     async def test_a_timeout_is_not_retried(self) -> None:
         import urllib3.exceptions
         from petstore_client.errors import NetworkTimeoutException
@@ -5228,7 +5056,6 @@ class TestAutomaticRetries:
 
         assert pool.calls == 1
 
-    @pytest.mark.bhv("retries033")
     async def test_the_last_network_error_is_reported_once_the_retries_are_spent(
         self, scripted: Any
     ) -> None:
@@ -5239,7 +5066,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries014")
     async def test_a_per_call_max_retries_of_0_disables_the_retries_the_transport_allows(
         self, scripted: Any
     ) -> None:
@@ -5261,7 +5087,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("retries971")
     async def test_a_should_retry_that_answers_false_stops_a_retry_the_sdk_would_make(
         self, scripted: Any
     ) -> None:
@@ -5275,7 +5100,6 @@ class TestAutomaticRetries:
 
         assert (len(refused.requests), len(kept.requests)) == (1, 3)
 
-    @pytest.mark.bhv("retries972")
     async def test_a_should_retry_that_answers_true_retries_a_status_the_sdk_would_not_up_to_max_retries(
         self, scripted: Any
     ) -> None:
@@ -5289,7 +5113,6 @@ class TestAutomaticRetries:
 
         assert (len(forced.requests), len(kept.requests)) == (3, 1)
 
-    @pytest.mark.bhv("retries973")
     async def test_a_should_retry_is_given_each_failed_attempt_and_the_decision_of_the_sdk_and_is_not_asked_for_a_success_or_without_a_retry_left(
         self, scripted: Any
     ) -> None:
@@ -5314,7 +5137,6 @@ class TestAutomaticRetries:
             (2, 404, False),
         ]
 
-    @pytest.mark.bhv("retries974")
     async def test_a_should_retry_can_retry_a_dropped_connection_of_a_post_which_the_sdk_does_not_retry(
         self, scripted: Any
     ) -> None:
@@ -5333,7 +5155,6 @@ class TestAutomaticRetries:
         assert asked == [(0, True, False)]
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries975")
     async def test_an_error_that_shouldretry_throws_ends_the_call_and_reaches_the_caller(
         self, scripted: Any
     ) -> None:
@@ -5349,7 +5170,6 @@ class TestAutomaticRetries:
         assert raised.value is failure
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("retries005")
     async def test_a_retry_asks_the_authenticator_for_the_headers_again(
         self, scripted: Any
     ) -> None:
@@ -5382,7 +5202,6 @@ class TestAutomaticRetries:
             "Bearer t2",
         ]
 
-    @pytest.mark.bhv("retries039")
     async def test_every_retry_is_a_fresh_request_that_carries_the_same_authentication_headers_again(
         self, scripted: Any
     ) -> None:
@@ -5403,7 +5222,6 @@ class TestAutomaticRetries:
 
         assert [r["authorization"] for r in server.requests] == ["Bearer fixed"] * 3
 
-    @pytest.mark.bhv("retries044")
     async def test_when_request_ids_are_supplied_each_retry_is_sent_with_an_identifier_that_differs_from_earlier_ones(
         self, scripted: Any
     ) -> None:
@@ -5415,7 +5233,6 @@ class TestAutomaticRetries:
         assert len(ids) == 3
         assert len(set(ids)) == 3
 
-    @pytest.mark.bhv("retries060")
     async def test_a_request_id_the_caller_sends_stays_the_same_on_every_retry(
         self, scripted: Any
     ) -> None:
@@ -5435,7 +5252,6 @@ class TestAutomaticRetries:
 
         assert [r["x-request-id"] for r in server.requests] == ["mine"] * 3
 
-    @pytest.mark.bhv("retries034")
     async def test_a_string_body_is_sent_again_unchanged_on_every_retry(
         self, scripted: Any
     ) -> None:
@@ -5455,7 +5271,6 @@ class TestAutomaticRetries:
 
         assert server.bodies == ["plain payload", "plain payload"]
 
-    @pytest.mark.bhv("retries032")
     async def test_a_stream_body_is_never_retried(self, scripted: Any) -> None:
         server = scripted((503, _SOON, "{}"))
         api = _retry_api(server, max_retries=2)
@@ -5476,7 +5291,6 @@ class TestAutomaticRetries:
         assert refused.value.status_code == 503
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("streaming026")
     async def test_a_replayable_upload_is_rewound_and_retried_after_a_503_and_a_single_use_upload_is_not(
         self, scripted: Any
     ) -> None:
@@ -5528,7 +5342,6 @@ class TestAutomaticRetries:
         assert len(failing.requests) == 1, "a single use body is sent once"
         assert not once.closed, "the stream of the caller is left open"
 
-    @pytest.mark.bhv("retries003")
     async def test_a_multipart_body_with_a_single_use_file_part_is_not_retried(
         self, scripted: Any
     ) -> None:
@@ -5550,7 +5363,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("retries003")
     async def test_a_multipart_body_whose_file_parts_are_replayable_is_retried(
         self, scripted: Any
     ) -> None:
@@ -5571,7 +5383,6 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("retries028")
     async def test_cancelling_the_caller_during_the_wait_stops_the_retrying(
         self, scripted: Any
     ) -> None:
@@ -5648,7 +5459,6 @@ class HttpAwareStubAuthenticator(StubAuthenticator, HttpAwareAuthenticator):
 
 
 class TestPerCallAuthenticatorGetsTheClient:
-    @pytest.mark.bhv("authintegration002")
     async def test_a_per_call_http_aware_authenticator_is_given_the_apis_client(
         self, scripted: Any
     ) -> None:
@@ -5673,7 +5483,6 @@ class TestPerCallAuthenticatorGetsTheClient:
 
 
 class TestUnauthorizedReplay:
-    @pytest.mark.bhv("merged015")
     async def test_a_call_cancelled_during_the_token_renewal_after_a_401_ends_with_the_cancellation(
         self, scripted: Any
     ) -> None:
@@ -5690,7 +5499,6 @@ class TestUnauthorizedReplay:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("merged001")
     async def test_a_401_is_replayed_once_even_when_the_authenticator_returns_the_same_headers(
         self, scripted: Any
     ) -> None:
@@ -5718,7 +5526,6 @@ class TestUnauthorizedReplay:
             "POST", "/x", {}, {}, body, ["application/json"], content_type, None, auth
         )
 
-    @pytest.mark.bhv("retries001")
     async def test_a_401_drops_the_token_and_replays_the_request_once_with_fresh_headers(
         self, scripted: Any
     ) -> None:
@@ -5733,7 +5540,6 @@ class TestUnauthorizedReplay:
             "Bearer t2",
         ]
 
-    @pytest.mark.bhv("merged177")
     async def test_a_401_to_a_request_signed_by_two_schemes_renews_the_token_and_replays_it(
         self, scripted: Any
     ) -> None:
@@ -5757,7 +5563,6 @@ class TestUnauthorizedReplay:
         ]
         assert [r["x-key"] for r in server.requests] == ["k", "k"]
 
-    @pytest.mark.bhv("authintegration021")
     async def test_a_401_replays_with_the_token_another_call_has_renewed_and_drops_only_the_refused_one(
         self, scripted: Any
     ) -> None:
@@ -5772,7 +5577,6 @@ class TestUnauthorizedReplay:
             "Bearer t2",
         ]
 
-    @pytest.mark.bhv("langpython218")
     async def test_dropping_a_refused_access_token_never_holds_up_other_calls_while_a_token_request_is_running(
         self, scripted: Any
     ) -> None:
@@ -5783,7 +5587,6 @@ class TestUnauthorizedReplay:
         assert auth.dropped_on is not None
         assert auth.dropped_on is not threading.current_thread()
 
-    @pytest.mark.bhv("retries008")
     async def test_reports_a_second_401_as_unauthorized_after_exactly_one_replay(
         self, scripted: Any
     ) -> None:
@@ -5796,7 +5599,6 @@ class TestUnauthorizedReplay:
         assert auth.invalidations == 1
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("authintegration020")
     async def test_a_per_call_authorization_header_replaces_the_authenticators_and_a_401_to_it_renews_nothing(
         self, scripted: Any
     ) -> None:
@@ -5824,7 +5626,6 @@ class TestUnauthorizedReplay:
         ]
         assert auth.invalidations == 0
 
-    @pytest.mark.bhv("retries002")
     async def test_a_401_is_replayed_only_for_an_authenticator_that_can_drop_its_token(
         self, scripted: Any
     ) -> None:
@@ -5842,7 +5643,6 @@ class TestUnauthorizedReplay:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("retries006")
     async def test_a_multipart_body_with_a_single_use_file_part_is_not_replayed(
         self, scripted: Any
     ) -> None:
@@ -5856,7 +5656,6 @@ class TestUnauthorizedReplay:
         assert auth.invalidations == 0
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("retries045")
     async def test_a_streamed_request_body_is_sent_once_so_after_a_401_that_invalidates_the_token_it_is_not_replayed(
         self, scripted: Any
     ) -> None:
@@ -5870,7 +5669,6 @@ class TestUnauthorizedReplay:
         assert refused.value.status_code == 401
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("authintegration001")
     async def test_a_failed_re_authentication_leaves_the_401_as_it_is(
         self, scripted: Any
     ) -> None:
@@ -5889,7 +5687,6 @@ class TestUnauthorizedReplay:
             )
         assert len(busy.requests) == 1
 
-    @pytest.mark.bhv("merged318")
     async def test_the_replay_after_a_401_is_part_of_the_same_call_and_keeps_its_retries(
         self, scripted: Any
     ) -> None:
@@ -5907,7 +5704,6 @@ class TestUnauthorizedReplay:
 
         assert len(server.requests) == 4, "the replay had one retry left"
 
-    @pytest.mark.bhv("retries043")
     async def test_an_unauthorized_response_is_returned_after_one_request_when_no_authenticator_can_refresh(
         self, scripted: Any
     ) -> None:
@@ -5958,7 +5754,6 @@ class TestDigestChallenge:
             auth,
         )
 
-    @pytest.mark.bhv("authdigest702")
     async def test_a_digest_401_is_answered_once_and_a_second_401_is_returned_as_is(
         self, scripted_origin: Any
     ) -> None:
@@ -5977,7 +5772,6 @@ class TestDigestChallenge:
             await self._call(_retry_api(refusing), _digest())
         assert len(refusing.requests) == 2
 
-    @pytest.mark.bhv("authdigest703")
     async def test_a_later_request_answers_the_remembered_challenge_up_front_with_the_nonce_count_incremented(
         self, scripted_origin: Any
     ) -> None:
@@ -6227,7 +6021,6 @@ _both_transports = pytest.mark.parametrize(
 
 
 class TestChallengeCallback:
-    @pytest.mark.bhv("merged016")
     async def test_a_call_cancelled_while_it_waits_for_the_challenge_callback_stops_alone(
         self, challenging: Any
     ) -> None:
@@ -6272,7 +6065,6 @@ class TestChallengeCallback:
         authenticator.set_challenge_callback(on_challenge)
         return authenticator, runs
 
-    @pytest.mark.bhv("challenge001")
     def test_a_challenge_header_is_read_the_same_way_by_every_sdk_and_a_malformed_one_never_fails(
         self,
     ) -> None:
@@ -6357,7 +6149,6 @@ class TestChallengeCallback:
             assert ";".join(read) == expected, header
 
     @_both_transports
-    @pytest.mark.bhv("challenge002")
     async def test_new_credentials_from_the_callback_are_sent_once_more_and_kept_for_later_calls(
         self, challenging: Any, on_loop: bool
     ) -> None:
@@ -6406,7 +6197,6 @@ class TestChallengeCallback:
             )
         ]
 
-    @pytest.mark.bhv("challenge003")
     async def test_a_callback_that_gives_nothing_leaves_the_error_and_sends_nothing_more(
         self, challenging: Any
     ) -> None:
@@ -6421,7 +6211,6 @@ class TestChallengeCallback:
         assert len(runs) == 1
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("challenge004")
     async def test_without_a_callback_a_challenge_is_the_error_it_was_before(
         self, challenging: Any
     ) -> None:
@@ -6438,7 +6227,6 @@ class TestChallengeCallback:
         )
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("challenge005")
     async def test_a_second_refusal_is_reported_and_the_callback_is_not_asked_again(
         self, challenging: Any
     ) -> None:
@@ -6451,7 +6239,6 @@ class TestChallengeCallback:
         assert len(runs) == 1
         assert server.sent("/items/7") == ["Bearer old", "Bearer new"]
 
-    @pytest.mark.bhv("challenge006")
     async def test_a_body_that_can_be_sent_only_once_is_not_sent_again_and_the_callback_is_not_asked(
         self, challenging: Any
     ) -> None:
@@ -6474,7 +6261,6 @@ class TestChallengeCallback:
         assert len(server.requests) == 1
 
     @_both_transports
-    @pytest.mark.bhv("challenge007")
     async def test_concurrent_calls_that_meet_one_challenge_run_the_callback_once_and_share_its_answer(
         self, challenging: Any, on_loop: bool
     ) -> None:
@@ -6510,7 +6296,6 @@ class TestChallengeCallback:
         assert len(server.requests) == 2 * calls
 
     @_both_transports
-    @pytest.mark.bhv("merged068")
     async def test_a_failed_run_of_the_challenge_callback_is_the_error_of_every_call_that_waits_for_it(
         self, challenging: Any, on_loop: bool
     ) -> None:
@@ -6545,7 +6330,6 @@ class TestChallengeCallback:
         assert len(runs) == 1
         assert len(server.requests) == calls
 
-    @pytest.mark.bhv("merged027")
     async def test_a_cancelled_run_of_the_challenge_callback_is_no_outcome_for_the_calls_that_wait_for_it(
         self, challenging: Any
     ) -> None:
@@ -6581,7 +6365,6 @@ class TestChallengeCallback:
             "the calls that waited for the cancelled run share the next one"
         )
 
-    @pytest.mark.bhv("challenge008")
     async def test_a_403_challenge_is_answered_and_a_refusal_without_a_challenge_is_not(
         self, challenging: Any
     ) -> None:
@@ -6602,7 +6385,6 @@ class TestChallengeCallback:
             assert runs == []
             assert len(silent.requests) == 1
 
-    @pytest.mark.bhv("challenge009")
     async def test_the_callback_is_asked_before_a_token_is_renewed_and_the_token_is_renewed_when_it_gives_nothing(
         self, challenging: Any
     ) -> None:
@@ -6634,7 +6416,6 @@ class TestChallengeCallback:
         assert server.sent("/items/7") == ["Bearer t1", "Bearer t2"]
 
     @_both_transports
-    @pytest.mark.bhv("challenge010")
     async def test_a_streamed_call_is_answered_like_a_buffered_one(
         self, challenging: Any, on_loop: bool
     ) -> None:
@@ -6650,7 +6431,6 @@ class TestChallengeCallback:
         assert len(runs) == 1
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("challenge011")
     async def test_an_error_of_the_callback_ends_the_call_and_reaches_the_caller(
         self, challenging: Any
     ) -> None:
@@ -6670,7 +6450,6 @@ class TestChallengeCallback:
         assert len(server.requests) == 1
 
     @_both_transports
-    @pytest.mark.bhv("challenge012")
     async def test_the_time_of_the_callback_does_not_count_against_the_timeout_of_the_call(
         self, challenging: Any, fake_clock: Any, on_loop: bool
     ) -> None:
@@ -6690,7 +6469,6 @@ class TestChallengeCallback:
         assert await _get_item(api, timeout=30_000) == 200
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("challenge013")
     async def test_credentials_of_the_callback_that_a_401_refuses_later_are_dropped_for_the_authenticators_own(
         self, challenging: Any
     ) -> None:
@@ -6720,7 +6498,6 @@ class TestChallengeCallback:
             "Bearer old",
         ]
 
-    @pytest.mark.bhv("challenge014")
     async def test_the_callback_works_on_a_credential_of_a_security_scheme_that_is_sent_together_with_another(
         self, challenging: Any
     ) -> None:
@@ -6741,7 +6518,6 @@ class TestChallengeCallback:
         assert server.sent("/items/7") == ["Bearer old", "Bearer new"]
         assert server.requests[1].headers["x-api-key"] == "k"
 
-    @pytest.mark.bhv("challenge015")
     def test_the_client_for_the_authorization_server_posts_one_form_over_the_transport_without_its_default_headers(
         self, challenging: Any
     ) -> None:
@@ -6791,7 +6567,6 @@ class TestChallengeCallback:
             ('Bearer error="invalid_token"', 401, None),
         ],
     )
-    @pytest.mark.bhv("challenge016")
     async def test_the_step_up_recipe_of_the_readme_signs_the_user_in_again_for_more_authentication_and_more_scopes(
         self,
         challenging: Any,
@@ -6854,7 +6629,6 @@ class TestChallengeCallback:
         )
         return Client(authenticator, clock=clock)
 
-    @pytest.mark.bhv("challenge017")
     async def test_the_ciba_recipe_of_the_readme_polls_at_the_pace_of_the_server_and_sends_the_call_with_the_new_token(
         self, challenging: Any, fake_clock: Any
     ) -> None:
@@ -6881,7 +6655,6 @@ class TestChallengeCallback:
         assert server.sent("/items/7") == ["Bearer old", "Bearer approved"]
         assert fake_clock.sleeps == [2, 2, 7]
 
-    @pytest.mark.bhv("challenge018")
     async def test_the_ciba_recipe_of_the_readme_leaves_the_error_of_the_api_when_the_user_does_not_answer_in_time(
         self, challenging: Any, fake_clock: Any
     ) -> None:
@@ -6900,7 +6673,6 @@ class TestChallengeCallback:
         assert denied.value.code == "access_denied"
         assert server.sent("/items/7") == ["Bearer old", "Bearer old"]
 
-    @pytest.mark.bhv("challenge020")
     async def test_a_header_that_the_call_hook_changed_stays_when_the_call_is_sent_with_new_credentials(
         self, challenging: Any
     ) -> None:
@@ -6925,7 +6697,6 @@ class TestChallengeCallback:
         assert len(runs) == 1
         assert server.sent("/items/7") == ["Bearer hooked", "Bearer hooked"]
 
-    @pytest.mark.bhv("challenge021")
     async def test_new_credentials_that_cannot_be_read_leave_the_error_of_the_api(
         self, challenging: Any
     ) -> None:
@@ -6948,7 +6719,6 @@ class TestChallengeCallback:
         assert server.sent("/items/7") == ["Bearer old"]
         assert len(server.forms("/token")) == 1
 
-    @pytest.mark.bhv("challenge022")
     async def test_new_credentials_replace_the_answer_that_a_digest_authenticator_sent_up_front(
         self, challenging: Any
     ) -> None:
@@ -6978,7 +6748,6 @@ class TestChallengeCallback:
         assert sent == ["", "Digest", "Digest", "Bearer new"]
 
     @_both_transports
-    @pytest.mark.bhv("challenge023")
     async def test_a_callback_that_returns_the_authenticator_itself_sends_its_own_credentials_with_the_scopes_of_the_call(
         self, challenging: Any, on_loop: bool
     ) -> None:
@@ -7024,7 +6793,6 @@ class TestChallengeCallback:
             assert len(server.forms("/token")) == 1
 
     @_both_transports
-    @pytest.mark.bhv("challenge024")
     async def test_new_credentials_replace_a_default_header_of_the_same_name_and_remove_the_header_of_the_old_ones(
         self, challenging: Any, on_loop: bool
     ) -> None:
@@ -7056,7 +6824,6 @@ class TestChallengeCallback:
 
     @_both_transports
     @pytest.mark.parametrize("location", [ApiKeyLocation.QUERY, ApiKeyLocation.COOKIE])
-    @pytest.mark.bhv("challenge025")
     async def test_the_replay_takes_the_headers_of_new_credentials_only_and_a_later_call_their_query_as_well(
         self, challenging: Any, on_loop: bool, location: ApiKeyLocation
     ) -> None:
@@ -7077,7 +6844,6 @@ class TestChallengeCallback:
         assert sent == ["key=old", "key=old", "key=new"]
 
     @_both_transports
-    @pytest.mark.bhv("challenge026")
     async def test_a_callback_that_is_replaced_while_it_runs_gives_nothing(
         self, challenging: Any, on_loop: bool
     ) -> None:
@@ -7108,7 +6874,6 @@ class TestChallengeCallback:
 
     @_both_transports
     @pytest.mark.parametrize("on_loop_of_the_call", [False, True])
-    @pytest.mark.bhv("merged031")
     async def test_a_challenge_callback_that_uses_the_client_it_answers_for_gets_the_error_of_the_api(
         self, challenging: Any, on_loop: bool, on_loop_of_the_call: bool
     ) -> None:
@@ -7134,7 +6899,6 @@ class TestChallengeCallback:
         assert len(runs) == 1
         assert server.sent("/items/7") == ["Bearer old", "Bearer old", "Bearer new"]
 
-    @pytest.mark.bhv("challenge019")
     def test_the_string_form_of_a_challenge_names_its_scheme_and_error_and_nothing_else(
         self,
     ) -> None:
@@ -7186,7 +6950,6 @@ class TestTraceContextFromTheCaller:
 
         return TracerProvider().get_tracer("base-api-test")
 
-    @pytest.mark.bhv("tracing013")
     async def test_an_operation_sends_the_traceparent_of_the_span_active_in_the_callers_context(
         self,
     ) -> None:
@@ -7194,7 +6957,6 @@ class TestTraceContextFromTheCaller:
             headers = await _call_capturing_headers()
         assert headers["traceparent"] == _traceparent_of(span)
 
-    @pytest.mark.bhv("tracing014")
     async def test_the_span_still_reaches_the_traceparent_when_headers_are_built_before_credentials_are_waited_on(
         self,
     ) -> None:
@@ -7202,7 +6964,6 @@ class TestTraceContextFromTheCaller:
             headers = await _call_capturing_headers(_SlowAuthenticator())
         assert headers["traceparent"] == _traceparent_of(span)
 
-    @pytest.mark.bhv("tracing015")
     async def test_concurrent_operations_each_send_the_traceparent_of_their_own_callers_span(
         self,
     ) -> None:
@@ -7221,7 +6982,6 @@ class TestTraceContextFromTheCaller:
         assert first_sent == first_expected
         assert second_sent == second_expected
 
-    @pytest.mark.bhv("tracing016")
     async def test_an_operation_called_with_no_active_span_sends_no_traceparent_even_with_a_propagator_set(
         self,
     ) -> None:
@@ -7333,7 +7093,6 @@ async def _hooked_get(api: StubApi, auth: Any = None, **extra: Any) -> Any:
 
 
 class TestCallHook:
-    @pytest.mark.bhv("merged226")
     async def test_call_info_cuts_the_query_string_and_the_fragment_and_reads_the_host(
         self,
     ) -> None:
@@ -7357,7 +7116,6 @@ class TestCallHook:
         assert hook.infos[0].url == "https://Example.TEST:8443/items/7"
         assert hook.infos[0].server_address == "example.test"
 
-    @pytest.mark.bhv("merged227")
     async def test_call_info_reads_the_lower_case_host_without_port_userinfo_or_brackets(
         self,
     ) -> None:
@@ -7385,7 +7143,6 @@ class TestCallHook:
             assert hook.infos[0].server_address == host
             assert "secret" not in hook.infos[0].url
 
-    @pytest.mark.bhv("merged020")
     async def test_a_call_that_names_no_spec_operation_falls_back_to_the_operation_name_and_path(
         self,
     ) -> None:
@@ -7410,7 +7167,6 @@ class TestCallHook:
         assert hook.infos[0].operation_id == "ItemApi.get_item"
         assert hook.infos[0].url.endswith("/items/7")
 
-    @pytest.mark.bhv("merged017")
     async def test_a_call_hook_can_delete_a_header_and_the_deletion_survives_a_transport_retry(
         self, scripted: Any
     ) -> None:
@@ -7427,7 +7183,6 @@ class TestCallHook:
 
         assert [r.get("x-drop") for r in server.requests] == [None, None]
 
-    @pytest.mark.bhv("hooks001")
     async def test_without_a_hook_set_a_call_sends_the_same_headers_and_returns_the_same_result_as_before(
         self, scripted: Any
     ) -> None:
@@ -7444,7 +7199,6 @@ class TestCallHook:
             k: v for k, v in noop.requests[0].items() if k != "host"
         }
 
-    @pytest.mark.bhv("hooks002")
     async def test_start_is_called_once_per_call_with_the_operation_id_method_and_url_without_its_query(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -7491,7 +7245,6 @@ class TestCallHook:
             ("https://user:secret@example.test/v1", "example.test"),
         ],
     )
-    @pytest.mark.bhv("hooks003")
     async def test_the_server_address_is_the_host_without_the_port_and_without_the_brackets_of_an_i_pv6_literal(
         self, base_url: str, expected: str
     ) -> None:
@@ -7503,7 +7256,6 @@ class TestCallHook:
         assert hook.infos[0].server_address == expected
         assert "secret" not in hook.infos[0].url
 
-    @pytest.mark.bhv("hooks005")
     async def test_start_sees_the_final_header_set_and_can_replace_one_of_its_headers(
         self, scripted: Any
     ) -> None:
@@ -7527,7 +7279,6 @@ class TestCallHook:
         assert server.requests[0]["authorization"] == "Bearer hook"
 
     @pytest.mark.parametrize("first", [(503, _SOON, "{}"), (401, {}, "{}")])
-    @pytest.mark.bhv("hooks006")
     async def test_a_header_set_by_a_hook_is_sent_on_every_attempt_of_the_call_including_retries_and_replays(
         self, scripted: Any, first: Any
     ) -> None:
@@ -7539,7 +7290,6 @@ class TestCallHook:
         assert len(server.requests) == 2
         assert [r["x-hook"] for r in server.requests] == ["on", "on"]
 
-    @pytest.mark.bhv("hooks007")
     async def test_fresh_authentication_headers_of_a_replay_replace_a_hook_header_of_the_same_name(
         self, scripted: Any
     ) -> None:
@@ -7555,7 +7305,6 @@ class TestCallHook:
             "Bearer t2",
         ]
 
-    @pytest.mark.bhv("hooks008")
     async def test_a_call_that_is_retried_by_the_transport_calls_start_once_and_finish_once(
         self, scripted: Any
     ) -> None:
@@ -7568,7 +7317,6 @@ class TestCallHook:
         assert len(hook.infos) == 1
         assert [o.status_code for o in hook.outcomes] == [200]
 
-    @pytest.mark.bhv("hooks009")
     async def test_the_plain_and_the_with_http_info_variant_of_an_operation_call_the_hook_once_each(
         self, scripted: Any
     ) -> None:
@@ -7587,7 +7335,6 @@ class TestCallHook:
         assert len(hook.infos) == 2
         assert len(hook.outcomes) == 2
 
-    @pytest.mark.bhv("hooks010")
     async def test_a_hook_set_on_the_configuration_still_fires_when_the_caller_supplied_the_transport(
         self,
     ) -> None:
@@ -7600,7 +7347,6 @@ class TestCallHook:
         assert len(hook.outcomes) == 1
         assert client.sent[0]["X-Hook"] == "on"
 
-    @pytest.mark.bhv("hooks011")
     async def test_finish_gets_the_status_and_lower_cased_response_headers_with_no_error_on_a_2xx(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -7618,7 +7364,6 @@ class TestCallHook:
         assert outcome.error is None
         assert outcome.duration == datetime.timedelta(seconds=0.25)
 
-    @pytest.mark.bhv("hooks012")
     async def test_finish_gets_the_status_headers_and_the_same_typed_api_error_the_caller_receives(
         self, scripted: Any
     ) -> None:
@@ -7633,7 +7378,6 @@ class TestCallHook:
         assert outcome.headers is not None and outcome.headers.get("x-why") == "gone"
         assert outcome.error is exc_info.value
 
-    @pytest.mark.bhv("hooks013")
     async def test_the_finish_hook_gets_status_0_no_headers_and_the_network_error_when_no_response_arrived(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -7653,7 +7397,6 @@ class TestCallHook:
         assert outcome.error is exc_info.value
         assert outcome.duration == datetime.timedelta(seconds=0.25)
 
-    @pytest.mark.bhv("hooks014")
     async def test_finish_gets_the_timeout_error_when_the_end_to_end_budget_runs_out(
         self,
     ) -> None:
@@ -7670,7 +7413,6 @@ class TestCallHook:
         assert hook.outcomes[0].error is exc_info.value
         assert not isinstance(hook.outcomes[0].error, asyncio.CancelledError)
 
-    @pytest.mark.bhv("hooks015")
     async def test_the_finish_hook_gets_the_cancellation_and_the_call_raises_it_again_never_as_the_timeout_error(
         self, scripted: Any
     ) -> None:
@@ -7690,7 +7432,6 @@ class TestCallHook:
         assert isinstance(hook.outcomes[0].error, asyncio.CancelledError)
         assert not isinstance(hook.outcomes[0].error, NetworkException)
 
-    @pytest.mark.bhv("hooks016")
     async def test_finish_gets_the_serialization_error_with_the_status_that_arrived_when_decoding_fails(
         self,
     ) -> None:
@@ -7712,7 +7453,6 @@ class TestCallHook:
         assert hook.outcomes[0].status_code == 200
         assert hook.outcomes[0].error is exc_info.value
 
-    @pytest.mark.bhv("hooks017")
     async def test_finish_is_called_when_the_request_body_cannot_be_encoded_and_nothing_is_sent(
         self, scripted: Any
     ) -> None:
@@ -7737,7 +7477,6 @@ class TestCallHook:
         assert hook.outcomes[0].status_code == 0
         assert hook.outcomes[0].error is exc_info.value
 
-    @pytest.mark.bhv("hooks029")
     async def test_finish_gets_the_size_of_the_encoded_request_body_in_bytes(
         self, scripted: Any
     ) -> None:
@@ -7756,7 +7495,6 @@ class TestCallHook:
 
         assert hook.outcomes[0].request_body_size == 10
 
-    @pytest.mark.bhv("hooks018")
     async def test_an_error_thrown_by_start_reaches_the_caller_unchanged_with_nothing_sent(
         self, scripted: Any
     ) -> None:
@@ -7771,7 +7509,6 @@ class TestCallHook:
         assert server.requests == []
         assert hook.outcomes == []
 
-    @pytest.mark.bhv("hooks019")
     async def test_an_error_thrown_by_finish_is_swallowed_and_the_caller_still_gets_its_own_result_or_error(
         self, scripted: Any
     ) -> None:
@@ -7786,7 +7523,6 @@ class TestCallHook:
         assert result.status_code == 200
         assert len(hook.outcomes) == 2
 
-    @pytest.mark.bhv("hooks021")
     async def test_the_url_given_to_the_hook_never_carries_the_query_string_or_the_fragment(
         self, scripted: Any
     ) -> None:
@@ -7810,7 +7546,6 @@ class TestCallHook:
 
 
 class TestRetryNotification:
-    @pytest.mark.bhv("hooks026")
     async def test_the_observer_is_told_of_each_retry_before_its_wait_with_the_attempt_the_wait_the_status_and_the_error(
         self, fake_clock: Any
     ) -> None:
@@ -7881,7 +7616,6 @@ class TestRetryNotification:
             (1, 503)
         ]
 
-    @pytest.mark.bhv("hooks027")
     async def test_a_call_that_is_not_retried_a_replay_after_a_401_a_redirect_or_a_retry_the_time_budget_refuses_gives_no_retry_notification(
         self, scripted_origin: Any
     ) -> None:
@@ -7926,7 +7660,6 @@ class TestRetryNotification:
         await _hooked_get(_hook_api(server, replayed), OAuthStubAuthenticator())
         assert [info.attempt for info in replayed.retries] == [1, 1]
 
-    @pytest.mark.bhv("hooks028")
     async def test_an_error_thrown_by_a_retry_notification_is_swallowed_and_the_call_succeeds_and_a_chain_tells_each_observer_in_hook_order(
         self, scripted: Any
     ) -> None:
@@ -8024,7 +7757,6 @@ def _sent_keys(pool: "_ScriptedPool") -> list[Optional[str]]:
 
 
 class TestIdempotencyKey:
-    @pytest.mark.bhv("retries066")
     async def test_a_call_whose_method_is_not_get_head_options_or_trace_gets_one_generated_idempotency_key_that_every_retry_redirect_and_401_replay_repeats(
         self,
     ) -> None:
@@ -8079,7 +7811,6 @@ class TestIdempotencyKey:
             for headers in pool.seen_headers
         ] == [False, True]
 
-    @pytest.mark.bhv("retries067")
     async def test_an_idempotency_key_the_caller_sends_in_the_default_or_per_call_headers_is_kept_in_any_case_of_its_name_and_repeated_on_every_retry(
         self,
     ) -> None:
@@ -8115,7 +7846,6 @@ class TestIdempotencyKey:
                 assert [key.lower() for key in headers].count(name.lower()) == 1, source
             assert "Idempotency-Key" not in hook.seen[0], source
 
-    @pytest.mark.bhv("retries068")
     async def test_without_the_idempotency_header_option_no_key_is_added_a_safe_method_gets_none_and_each_call_gets_its_own_key(
         self,
     ) -> None:
@@ -8221,7 +7951,6 @@ class TestAttemptHeader:
     NAME = "X-Attempt-Number"
 
     @pytest.mark.parametrize("stream", [False, True])
-    @pytest.mark.bhv("retries960")
     async def test_every_send_carries_the_number_of_its_attempt_which_the_retry_notification_reports(
         self, scripted_origin: Any, stream: bool
     ) -> None:
@@ -8242,7 +7971,6 @@ class TestAttemptHeader:
         ).send(server)
         assert _values(server, self.NAME) == ["1", "2", "1", "1"]
 
-    @pytest.mark.bhv("retries961")
     async def test_without_the_attempt_header_no_attempt_number_is_sent_and_a_caller_header_of_that_name_is_kept_on_every_attempt(
         self, scripted: Any
     ) -> None:
@@ -8268,7 +7996,6 @@ class TestAttemptHeader:
 
 class TestCompressedRequests:
     @pytest.mark.parametrize("stream", [False, True])
-    @pytest.mark.bhv("transport960")
     async def test_a_serialised_body_is_sent_gzipped_only_with_the_option_and_only_when_there_is_one(
         self, scripted_origin: Any, stream: bool
     ) -> None:
@@ -8309,7 +8036,6 @@ class TestCompressedRequests:
         assert _values(server, "Content-Encoding") == ["gzip"]
 
     @pytest.mark.parametrize("stream", [False, True])
-    @pytest.mark.bhv("transport961")
     async def test_a_415_on_a_compressed_body_is_answered_by_one_send_of_the_plain_body(
         self, scripted: Any, stream: bool
     ) -> None:
@@ -8337,7 +8063,6 @@ class TestCompressedRequests:
             await call.send(server)
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("transport962")
     async def test_a_body_source_a_multipart_body_and_a_call_with_its_own_content_encoding_are_not_compressed(
         self, scripted: Any
     ) -> None:
@@ -8437,7 +8162,6 @@ class _NoObserverHook:
 
 
 class TestRetryOutcomesAndBodyReplay:
-    @pytest.mark.bhv("misc159")
     async def test_a_401_is_replayed_once_even_with_retries_off_when_an_authenticator_can_refresh(
         self, scripted: Any
     ) -> None:
@@ -8460,7 +8184,6 @@ class TestRetryOutcomesAndBodyReplay:
         assert auth.invalidations == 1
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("misc160")
     async def test_an_error_that_is_not_a_network_failure_is_never_retried(
         self, scripted_origin: Any
     ) -> None:
@@ -8471,7 +8194,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("misc162")
     async def test_after_a_dropped_connection_an_idempotent_request_is_sent_again_exactly_once(
         self, scripted: Any
     ) -> None:
@@ -8481,7 +8203,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("misc163")
     async def test_a_one_shot_stream_body_is_not_replayed_on_retry_while_text_bytes_and_absent_bodies_are(
         self, scripted: Any
     ) -> None:
@@ -8504,7 +8225,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("misc164")
     async def test_a_retry_whose_wait_fits_within_the_remaining_timeout_budget_is_sent(
         self, scripted: Any
     ) -> None:
@@ -8514,7 +8234,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("misc165")
     async def test_a_request_body_is_replayed_across_a_redirect_that_keeps_the_same_plain_text_scheme(
         self, scripted_origin: Any
     ) -> None:
@@ -8527,7 +8246,6 @@ class TestRetryOutcomesAndBodyReplay:
         assert len(server.requests) == 2
         assert server.bodies[1] == '{"a":1}'
 
-    @pytest.mark.bhv("misc167")
     async def test_a_request_still_receiving_a_retryable_status_is_attempted_up_to_the_limit_then_fails(
         self, scripted: Any
     ) -> None:
@@ -8538,7 +8256,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert len(server.requests) == 3
 
-    @pytest.mark.bhv("misc168")
     async def test_with_no_retry_setting_a_failing_request_is_sent_three_times_with_pauses_between(
         self, scripted: Any
     ) -> None:
@@ -8551,7 +8268,6 @@ class TestRetryOutcomesAndBodyReplay:
         assert len(server.requests) == 3
         assert asyncio.get_running_loop().time() - started >= 1.1
 
-    @pytest.mark.bhv("misc170")
     async def test_a_tls_or_certificate_failure_is_a_network_error_on_the_first_attempt_and_is_never_retried(
         self,
     ) -> None:
@@ -8580,7 +8296,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert pool.calls == 1
 
-    @pytest.mark.bhv("misc171")
     async def test_a_per_call_retry_count_above_the_transport_limit_applies_to_that_call_and_allows_more(
         self, scripted: Any
     ) -> None:
@@ -8607,7 +8322,6 @@ class TestRetryOutcomesAndBodyReplay:
         assert result.status_code == 200
         assert len(server.requests) == 4
 
-    @pytest.mark.bhv("misc161")
     async def test_after_a_dropped_connection_a_post_or_patch_is_sent_once_while_query_is_replayed(
         self,
     ) -> None:
@@ -8639,7 +8353,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert pool.calls == 2
 
-    @pytest.mark.bhv("misc166")
     async def test_a_call_that_disables_its_deadline_is_not_cut_short_while_it_waits_to_retry(
         self, scripted: Any
     ) -> None:
@@ -8649,7 +8362,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("misc173")
     async def test_a_body_is_replayed_across_a_307_or_308_from_https_to_http_only_when_it_is_empty(
         self,
     ) -> None:
@@ -8682,7 +8394,6 @@ class TestRetryOutcomesAndBodyReplay:
         )
         assert refused.calls == 1
 
-    @pytest.mark.bhv("misc181")
     async def test_content_placed_in_a_header_is_sent_exactly_as_serialised_with_no_percent_encoding_applied(
         self, scripted: Any
     ) -> None:
@@ -8702,7 +8413,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert server.requests[0]["x-raw"] == "a b%20c/d"
 
-    @pytest.mark.bhv("misc182")
     async def test_removing_a_header_matches_its_name_in_any_letter_case_so_every_spelling_of_it_is_removed(
         self,
     ) -> None:
@@ -8727,7 +8437,6 @@ class TestRetryOutcomesAndBodyReplay:
             sent = {str(name).lower() for name in pool.seen_headers[1]}
             assert "authorization" not in sent, spelling
 
-    @pytest.mark.bhv("misc220")
     async def test_a_call_returning_the_full_response_keeps_the_status_code_and_decodes_the_bodys_union_type(
         self, scripted: Any
     ) -> None:
@@ -8761,7 +8470,6 @@ class TestRetryOutcomesAndBodyReplay:
         assert reserved.data is not None
         assert isinstance(reserved.data.actual_instance, ReservationReceipt)
 
-    @pytest.mark.bhv("misc222")
     async def test_a_success_response_with_a_201_status_and_an_empty_body_returns_no_data_without_an_error(
         self, scripted: Any
     ) -> None:
@@ -8782,7 +8490,6 @@ class TestRetryOutcomesAndBodyReplay:
             is None
         )
 
-    @pytest.mark.bhv("misc223")
     async def test_a_redirect_that_turns_the_follow_up_into_a_get_drops_the_body_and_its_length(
         self, scripted_origin: Any
     ) -> None:
@@ -8793,7 +8500,6 @@ class TestRetryOutcomesAndBodyReplay:
         assert len(server.requests) == 2
         assert server.bodies[1] == ""
 
-    @pytest.mark.bhv("misc224")
     async def test_credential_default_headers_are_not_sent_to_another_origin_after_a_redirect(
         self,
     ) -> None:
@@ -8820,7 +8526,6 @@ class TestRetryOutcomesAndBodyReplay:
         sent = {str(name).lower() for name in pool.seen_headers[1]}
         assert "x-api-key" not in sent
 
-    @pytest.mark.bhv("misc225")
     async def test_a_3xx_response_with_no_location_header_is_returned_to_the_caller_as_the_final_response(
         self, scripted: Any
     ) -> None:
@@ -8832,7 +8537,6 @@ class TestRetryOutcomesAndBodyReplay:
 
         assert response.status_code == 302
 
-    @pytest.mark.bhv("misc226")
     async def test_with_redirects_followed_a_302_is_followed_to_its_target_and_the_final_200_is_returned(
         self, scripted_origin: Any
     ) -> None:
@@ -8845,7 +8549,6 @@ class TestRetryOutcomesAndBodyReplay:
         assert result.status_code == 200
         assert len(server.requests) == 2
 
-    @pytest.mark.bhv("misc227")
     async def test_a_network_error_before_any_response_is_retried_so_a_dropped_connection_sends_again(
         self, scripted: Any
     ) -> None:
@@ -9032,7 +8735,6 @@ def _request_headers(head: str) -> dict[str, str]:
 
 
 class TestBinaryStreams:
-    @pytest.mark.bhv("streaming008")
     async def test_a_non_2xx_streaming_call_raises_the_typed_error_with_the_status_and_body_never_a_stream(
         self,
     ) -> None:
@@ -9054,7 +8756,6 @@ class TestBinaryStreams:
             "the error body is bounded"
         )
 
-    @pytest.mark.bhv("streaming012")
     async def test_a_connection_reset_in_the_middle_of_the_body_raises_a_network_error_and_is_not_retried(
         self, raw_server: Any
     ) -> None:
@@ -9075,7 +8776,6 @@ class TestBinaryStreams:
             await result.data.read_all()
         assert server.hits == 1, "the default of two retries does not apply to a body"
 
-    @pytest.mark.bhv("merged181")
     async def test_a_retried_streamed_call_reads_its_time_budget_on_the_injected_clock(
         self, raw_server: Any, fake_clock: Any
     ) -> None:
@@ -9102,7 +8802,6 @@ class TestBinaryStreams:
         assert fake_clock.sleeps == [1.0]
         assert server.hits == 2
 
-    @pytest.mark.bhv("merged043")
     async def test_a_corrupt_compressed_error_response_keeps_its_status(
         self, raw_server: Any
     ) -> None:
@@ -9119,7 +8818,6 @@ class TestBinaryStreams:
 
         assert failure.value.status_code == 502
 
-    @pytest.mark.bhv("streaming014")
     async def test_a_streaming_call_retries_a_503_before_the_headers_and_then_streams_the_retried_response(
         self, raw_server: Any
     ) -> None:
@@ -9142,7 +8840,6 @@ class TestBinaryStreams:
         assert await result.data.read_all() == b"hello"
         assert server.hits == 2
 
-    @pytest.mark.bhv("streaming015")
     async def test_a_streaming_call_never_retries_after_the_first_body_byte_was_delivered(
         self, raw_server: Any
     ) -> None:
@@ -9166,7 +8863,6 @@ class TestBinaryStreams:
         await asyncio.sleep(0.3)
         assert server.hits == 1, "no second request after the first body byte"
 
-    @pytest.mark.bhv("streaming017")
     async def test_a_stream_call_sends_the_same_user_agent_request_id_trace_context_and_authentication_as_a_buffered_call(
         self, raw_server: Any
     ) -> None:
@@ -9214,7 +8910,6 @@ class TestBinaryStreams:
             "each call has its own request id"
         )
 
-    @pytest.mark.bhv("streaming018")
     async def test_a_401_on_a_streaming_call_refreshes_the_oauth2_token_and_replays_once_before_the_stream_returns(
         self,
     ) -> None:
@@ -9236,7 +8931,6 @@ class TestBinaryStreams:
             )
         assert len(refused.stream_headers) == 2, "a second 401 is not replayed again"
 
-    @pytest.mark.bhv("clock006")
     async def test_the_response_header_deadline_of_a_streamed_call_is_read_on_the_injected_clock(
         self, raw_server: Any, fake_clock: Any
     ) -> None:
@@ -9265,7 +8959,6 @@ class TestBinaryStreams:
 
         assert server.hits == 1
 
-    @pytest.mark.bhv("merged194")
     async def test_a_streamed_retry_is_refused_once_the_injected_clock_passes_the_deadline(
         self, scripted: Any, fake_clock: Any
     ) -> None:
@@ -9282,7 +8975,6 @@ class TestBinaryStreams:
 
         assert len(server.requests) == 1
 
-    @pytest.mark.bhv("streaming020")
     async def test_cancelling_the_call_aborts_the_stream_and_is_never_raised_as_a_timeout(
         self, raw_server: Any
     ) -> None:
@@ -9322,7 +9014,6 @@ class TestBinaryStreams:
         with pytest.raises(ValueError):
             await stream.read()
 
-    @pytest.mark.bhv("streaming030")
     async def test_a_transport_without_a_streaming_method_fails_a_stream_call_as_unsupported_buffered_calls_work(
         self,
     ) -> None:
@@ -9398,10 +9089,10 @@ async def _drain(stream: SseStream[Any]) -> None:
 
 
 class TestEventStreams:
-    @pytest.mark.bhv("streaming028")
     async def test_a_streaming_media_type_gets_a_stream_method_and_a_json_lines_only_operation_gets_no_buffered_one(
         self,
     ) -> None:
+        import inspect
 
         names = {name for name, _ in inspect.getmembers(StoreApi, inspect.isfunction)}
         for operation in ("export_orders", "watch_orders", "watch_notices"):
@@ -9415,7 +9106,6 @@ class TestEventStreams:
             inspect.signature(StoreApi.watch_notices_stream).return_annotation
         )
 
-    @pytest.mark.bhv("sse006")
     async def test_an_sse_request_sends_the_event_stream_accept_header_no_cache_and_identity_encoding(
         self,
     ) -> None:
@@ -9448,7 +9138,6 @@ class TestEventStreams:
             "the caller's own encoding is kept"
         )
 
-    @pytest.mark.bhv("sse012")
     async def test_an_sse_stream_sends_the_initial_last_event_id_of_the_call_on_its_first_request(
         self,
     ) -> None:
@@ -9459,7 +9148,6 @@ class TestEventStreams:
         await _drain(await api.events({}, StreamOptions(last_event_id="42")))
         assert _header_of(client.sent_headers[0], "Last-Event-ID") == "42"
 
-    @pytest.mark.bhv("sse013")
     async def test_an_sse_reconnect_rebuilds_the_headers_so_a_refreshed_token_is_the_one_sent(
         self,
     ) -> None:
@@ -9479,7 +9167,6 @@ class TestEventStreams:
         assert _header_of(client.sent_headers[0], "Authorization") == "Bearer t1"
         assert _header_of(client.sent_headers[1], "Authorization") == "Bearer t2"
 
-    @pytest.mark.bhv("sse020")
     async def test_an_sse_reconnect_sends_last_event_id_only_when_the_last_event_id_is_not_empty(
         self,
     ) -> None:
@@ -9546,7 +9233,6 @@ async def _submit_validating(body: Allowance) -> tuple[Optional[BaseException], 
 
 
 class TestConstraintValidation:
-    @pytest.mark.bhv("models706")
     async def test_constraint_validation_is_off_by_default_so_a_body_breaking_a_keyword_is_sent_unchanged(
         self,
     ) -> None:
@@ -9619,7 +9305,6 @@ class TestConstraintValidation:
             ),
         ],
     )
-    @pytest.mark.bhv("models707")
     async def test_a_body_that_breaks_one_validation_keyword_is_refused_before_it_is_sent(
         self, keyword: str, change: dict[str, Any], rule: str
     ) -> None:
@@ -9631,7 +9316,6 @@ class TestConstraintValidation:
         assert str(error) == f"Invalid request body: {rule}"
         assert sends == 0
 
-    @pytest.mark.bhv("merged104")
     async def test_a_nan_is_refused_by_a_numeric_bound_before_the_request_is_sent(
         self,
     ) -> None:
@@ -9651,7 +9335,6 @@ class TestConstraintValidation:
             assert str(error) == f"Invalid request body: {rule}"
             assert sends == 0
 
-    @pytest.mark.bhv("models707")
     async def test_a_length_counts_code_points_so_three_astral_characters_are_within_a_maximum_of_5_characters(
         self,
     ) -> None:
@@ -9663,7 +9346,6 @@ class TestConstraintValidation:
             str(error) == "Invalid request body: label must match the pattern ^[a-z]+$"
         )
 
-    @pytest.mark.bhv("models708")
     async def test_a_violation_inside_a_held_model_names_its_path(self) -> None:
         error, sends = await _submit_validating(
             _valid_allowance().model_copy(update={"tier": AllowanceTier(level=-1)})
@@ -9676,7 +9358,6 @@ class TestConstraintValidation:
         )
         assert sends == 0
 
-    @pytest.mark.bhv("models708")
     async def test_the_first_item_of_a_list_is_counted_as_index_zero(self) -> None:
         error, _ = await _submit_validating(
             _valid_allowance().model_copy(
@@ -9689,14 +9370,12 @@ class TestConstraintValidation:
             == "Invalid request body: parts[0].name must be at most 3 characters long"
         )
 
-    @pytest.mark.bhv("models709")
     async def test_a_body_within_every_constraint_is_sent(self) -> None:
         error, sends = await _submit_validating(_valid_allowance())
 
         assert error is None
         assert sends == 1
 
-    @pytest.mark.bhv("models709")
     async def test_null_and_absent_values_are_not_checked(self) -> None:
         error, sends = await _submit_validating(
             Allowance(
@@ -9709,7 +9388,6 @@ class TestConstraintValidation:
 
 
 class TestSharedConstraintLineBreaks:
-    @pytest.mark.bhv("merged103")
     async def test_a_trailing_line_feed_breaks_an_anchored_pattern(self) -> None:
         error, sends = await _submit_validating(
             _valid_allowance().model_copy(update={"label": "abc\n"})
@@ -9718,7 +9396,6 @@ class TestSharedConstraintLineBreaks:
         assert "label must match the pattern ^[a-z]+$" in str(error)
         assert sends == 0
 
-    @pytest.mark.bhv("merged155")
     async def test_a_number_that_is_not_finite_breaks_every_numeric_constraint_keyword(
         self,
     ) -> None:
@@ -9756,7 +9433,6 @@ class _RetryCounter(CallHook):
 
 
 class TestHttp2:
-    @pytest.mark.bhv("alpn006")
     async def test_an_error_status_over_http2_raises_the_same_api_error_with_its_status_code_as_over_http11_does(
         self, http2_url: str, ca_cert_path: str
     ) -> None:
@@ -9772,7 +9448,6 @@ class TestHttp2:
         assert raised.value.response_headers.get("x-protocol") == "HTTP/2.0"
         client.close()
 
-    @pytest.mark.bhv("alpn009")
     async def test_a_retryable_status_received_over_http2_is_retried(
         self, http2_url: str, ca_cert_path: str
     ) -> None:
@@ -9792,7 +9467,6 @@ class TestHttp2:
         assert hook.retries == 1
         client.close()
 
-    @pytest.mark.bhv("alpn010")
     async def test_an_http2_connection_delivers_the_events_of_a_server_sent_event_stream(
         self, http2_url: str, ca_cert_path: str
     ) -> None:
@@ -9830,3 +9504,504 @@ class TestTextMediaType:
         self, media_type: str, expected: bool
     ) -> None:
         assert BaseApi._is_text_media_type(media_type) is expected
+
+
+def _transport(
+    async_transport: bool, options: TransportOptions, clock: Any = None
+) -> DefaultApiClient:
+    """One of the two built-in transports, urllib3 or httpx2, with the same options."""
+    from petstore_client._httpx_api_client import HttpxApiClient
+
+    return (
+        HttpxApiClient(options, clock)
+        if async_transport
+        else DefaultApiClient(options, clock=clock)
+    )
+
+
+async def _until(reached: Callable[[], bool]) -> None:
+    """Wait until another thread has got somewhere."""
+    for _ in range(500):
+        if reached():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("the server was never reached")
+
+
+def _answer(content_type: Optional[str], body: bytes) -> Callable[[Any], None]:
+    """A script that answers 200 with these bytes, with or without a Content-Type."""
+
+    def script(connection: Any) -> None:
+        named = [] if content_type is None else [f"Content-Type: {content_type}"]
+        connection.head(200, *named, f"Content-Length: {len(body)}")
+        connection.send(body)
+
+    return script
+
+
+@pytest.mark.parametrize("async_transport", [False, True])
+class TestBothTransportsOverLoopback:
+    @staticmethod
+    async def _result(async_transport: bool, server: Any, return_type: str) -> Any:
+        client = _transport(
+            async_transport, TransportOptions.builder().max_retries(0).build()
+        )
+        api = StubApi(api_client=client, config=Configuration(base_url=server.base_url))
+        try:
+            return await api.call(
+                "GET", "/items", {}, {}, None, ["*/*"], "application/json", return_type
+            )
+        finally:
+            client.close()
+
+    async def test_a_string_result_is_the_body_text_under_every_non_json_media_type(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        for content_type in (
+            "text/plain",
+            "TEXT/PLAIN",
+            "Text/Plain; charset=UTF-8",
+            "application/xml",
+            "application/vnd.sample+XML",
+            "application/javascript",
+            "application/x-javascript",
+            "application/octet-stream",
+        ):
+            server = raw_server(_answer(content_type, b"pong"))
+            assert await self._result(async_transport, server, "StrictStr") == "pong", (
+                content_type
+            )
+
+    async def test_a_byte_result_decodes_only_a_json_string_and_keeps_any_other_body(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        for content_type, body, expected in (
+            (None, b'"aGk="', b"hi"),
+            ("application/json", b'"aGk="', b"hi"),
+            ("application/json", b"[1,2,3]", b"[1,2,3]"),
+            ("application/json", b"plain text", b"plain text"),
+            (None, b"plain text", b"plain text"),
+            ("text/plain", b"aGk=", b"aGk="),
+            ("application/octet-stream", b"\x00\xff\x10", b"\x00\xff\x10"),
+        ):
+            server = raw_server(_answer(content_type, body))
+            assert await self._result(async_transport, server, "bytes") == expected, (
+                content_type,
+                body,
+            )
+        with pytest.raises(SerializationException):
+            await self._result(
+                async_transport,
+                raw_server(_answer("application/json", b'"not base64!"')),
+                "bytes",
+            )
+
+    async def test_a_text_body_with_an_unknown_charset_is_decoded_as_utf_8_with_replacement_characters(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        for body, expected in (
+            (b"\xe9\x74\xe9", "\ufffdt\ufffd"),
+            (b"\xc3\xa9", "\u00e9"),
+        ):
+            server = raw_server(_answer("text/plain; charset=x-unknown-8", body))
+            assert await self._result(async_transport, server, "StrictStr") == expected
+
+    async def test_a_gzip_body_of_several_members_is_decoded_to_the_content_of_all(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        first, second = gzip.compress(b"first "), gzip.compress(b"second")
+
+        def gzipped(*pieces: bytes) -> Any:
+            def script(connection: Any) -> None:
+                length = sum(len(piece) for piece in pieces)
+                connection.head(
+                    200,
+                    "Content-Type: text/plain",
+                    "Content-Encoding: gzip",
+                    f"Content-Length: {length}",
+                )
+                for piece in pieces:
+                    connection.send(piece)
+                    time.sleep(0.05)
+
+            return raw_server(script)
+
+        plain = TransportOptions.builder().max_retries(0)
+        limited = (
+            TransportOptions.builder().max_retries(0).max_response_bytes(1000).build()
+        )
+        for pieces in (
+            (first + second,),
+            (first, second),
+            (first + second[:1], second[1:]),
+            # What follows the last member and is not another one is ignored.
+            (first + second, b"trailing"),
+        ):
+            for options in (plain.build(), limited):
+                client = _transport(async_transport, options)
+                response = await client._send_async(
+                    "GET", gzipped(*pieces).url("/items"), {}, None, None
+                )
+                assert response.body == "first second", pieces
+                client.close()
+            client = _transport(async_transport, plain.build())
+            result = await _stream_api(
+                client, base_url=gzipped(*pieces).base_url
+            ).stream("GET", "/items")
+            assert result.data is not None
+            assert await result.data.read() == b"first second", pieces
+            client.close()
+
+        client = _transport(
+            async_transport,
+            TransportOptions.builder().max_retries(0).max_response_bytes(8).build(),
+        )
+        with pytest.raises(ResponseTooLargeException) as too_large:
+            await client._send_async(
+                "GET", gzipped(first + second).url("/items"), {}, None, None
+            )
+        assert too_large.value.status_code == 200
+        client.close()
+
+    async def test_an_error_stream_that_breaks_keeps_its_status_and_bytes_and_raises_a_cancellation(
+        self, async_transport: bool, raw_server: Any
+    ) -> None:
+        sent, dropped = threading.Event(), threading.Event()
+
+        def start(connection: Any) -> None:
+            connection.head(503, "Content-Type: text/plain", "Content-Length: 100")
+            connection.send(b"partial")
+
+        def stall(connection: Any) -> None:
+            start(connection)
+            sent.set()
+            connection.sock.settimeout(10)
+            try:
+                if connection.sock.recv(1) == b"":
+                    dropped.set()
+            except ConnectionError:
+                dropped.set()
+
+        client = _transport(
+            async_transport, TransportOptions.builder().max_retries(0).build()
+        )
+        with pytest.raises(ServiceUnavailableException) as broken:
+            await _stream_api(client, base_url=raw_server(start).base_url).stream(
+                "GET", "/items"
+            )
+        assert broken.value.status_code == 503
+        assert broken.value.response_body == "partial"
+        assert broken.value.response_headers is not None
+        assert broken.value.response_headers.get("content-type") == "text/plain"
+
+        # The caller cancels the one call.
+        pending = asyncio.ensure_future(
+            _stream_api(client, base_url=raw_server(stall).base_url).stream(
+                "GET", "/items"
+            )
+        )
+        await _until(sent.is_set)
+        await asyncio.sleep(0.2)
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        await _until(dropped.is_set)
+        client.close()
+
+        # The caller cancels the token of the client.
+        sent.clear()
+        dropped.clear()
+        token = CancellationToken()
+        options = (
+            TransportOptions.builder().max_retries(0).cancellation_token(token).build()
+        )
+        client = _transport(async_transport, options)
+        pending = asyncio.ensure_future(
+            _stream_api(client, base_url=raw_server(stall).base_url).stream(
+                "GET", "/items"
+            )
+        )
+        await _until(sent.is_set)
+        await asyncio.sleep(0.2)
+        token.cancel()
+        with pytest.raises(RuntimeError) as cancelled:
+            await asyncio.wait_for(pending, 5)
+        assert str(cancelled.value) == "The call was cancelled"
+        await _until(dropped.is_set)
+        client.close()
+
+
+class TestRulesOfOneCall:
+    async def test_a_stalled_tls_handshake_fails_at_the_call_timeout_and_not_earlier(
+        self, raw_server: Any
+    ) -> None:
+        async def stalled(async_transport: bool) -> None:
+            # The server accepts the connection, reads the start of the handshake and never writes.
+            server = raw_server(lambda connection: connection.hold())
+            options = TransportOptions.builder().timeout(12000).max_retries(0).build()
+            client = _transport(async_transport, options)
+            api = StubApi(
+                api_client=client,
+                config=Configuration(base_url=f"https://127.0.0.1:{server.port}"),
+            )
+            started = time.monotonic()
+            with pytest.raises(NetworkTimeoutException) as timed_out:
+                await api.call(
+                    "GET",
+                    "/items",
+                    {},
+                    {},
+                    None,
+                    ["application/json"],
+                    "application/json",
+                    None,
+                )
+            elapsed = time.monotonic() - started
+            assert timed_out.value.status_code == 0
+            assert timed_out.value.message == "Request timed out after 12000 ms"
+            assert 12.0 <= elapsed < 20.0
+            assert len(server._sockets) == 1
+            client.close()
+
+        await asyncio.gather(stalled(False), stalled(True))
+
+    async def test_a_uri_in_a_parameter_or_form_field_keeps_its_exact_text(
+        self,
+    ) -> None:
+        client = CapturingApiClient()
+        api = StubApi(
+            api_client=client, config=Configuration(base_url="http://localhost")
+        )
+        for uri, encoded in (
+            ("https://example.com", "https%3A%2F%2Fexample.com"),
+            ("http://Example.COM:80/Path", "http%3A%2F%2FExample.COM%3A80%2FPath"),
+            ("https://example.com/%7euser", "https%3A%2F%2Fexample.com%2F%257euser"),
+        ):
+            query = ValueSerializer.serialize_styled(
+                "link", uri, "query", "string", None, "form", True
+            )
+            header = ValueSerializer.serialize_styled(
+                "X-Link", uri, "header", "string", None, "simple", False
+            )
+            assert isinstance(header, str)
+            await api.call(
+                "POST",
+                "/items",
+                {"link": query},
+                {"X-Link": header},
+                {"link": uri},
+                ["application/json"],
+                "application/x-www-form-urlencoded",
+                None,
+            )
+            assert client.captured_url == f"http://localhost/items?link={encoded}"
+            assert client.captured_headers["X-Link"] == uri
+            assert client.captured_body == f"link={encoded}"
+
+    async def test_the_request_method_keeps_null_members_and_strings_of_its_body_as_given(
+        self,
+    ) -> None:
+        import petstore_client.models
+        from pydantic import BaseModel
+
+        body: Dict[str, Any] = {
+            "a": None,
+            "b": {"c": None, "d": 1},
+            "e": [None, 1],
+            "f": "12",
+        }
+        text = '{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12"'
+        # A key that is a decimal property of a model does not turn its text into a number.
+        decimals = [
+            field.alias
+            for model in vars(petstore_client.models).values()
+            if isinstance(model, type) and issubclass(model, BaseModel)
+            for field in model.model_fields.values()
+            if field.alias is not None
+            and field.alias > "f"
+            and "Decimal" in str(field.annotation)
+        ]
+        if decimals:
+            body[max(decimals)] = "12"
+            text += f',"{max(decimals)}":"12"'
+        pool = _ScriptedPool(_FakeResponse(200, {}))
+        client = Client(
+            BearerAuthenticator("https://example.test", "token"),
+            pool_manager=cast(Any, pool),
+        )
+
+        await client.request("POST", "/items", body=body)
+
+        assert pool.calls == 1
+        assert pool.seen_headers[0]["Content-Type"] == "application/json"
+        assert pool.seen_bodies[0] == (text + "}").encode()
+        assert ObjectSerializer().serialize(body) == text + "}"
+
+    async def test_a_null_required_request_body_is_refused_before_anything_is_sent(
+        self,
+    ) -> None:
+        import petstore_client.api
+        import petstore_client.models
+        from pydantic import BaseModel
+
+        models = {
+            name
+            for name, model in vars(petstore_client.models).items()
+            if isinstance(model, type) and issubclass(model, BaseModel)
+        }
+        samples = {"str": "a", "int": 1}
+        for api_class in vars(petstore_client.api).values():
+            if not isinstance(api_class, type) or not issubclass(api_class, BaseApi):
+                continue
+            for operation, method in inspect.getmembers(
+                api_class, inspect.iscoroutinefunction
+            ):
+                if operation.startswith("_") or operation.endswith(
+                    ("_with_http_info", "_as_request", "_response")
+                ):
+                    continue
+                required = {
+                    parameter.name: str(parameter.annotation)
+                    for parameter in inspect.signature(method).parameters.values()
+                    if parameter.name != "self" and parameter.default is parameter.empty
+                }
+                bodies = [
+                    name
+                    for name, declared in required.items()
+                    if models
+                    & set(
+                        re.findall(
+                            r"\w+", declared.replace("petstore_client.models.", "")
+                        )
+                    )
+                ]
+                others = {
+                    name: samples.get(required[name])
+                    for name in required
+                    if name not in bodies
+                }
+                if len(bodies) != 1 or None in others.values():
+                    continue
+                client = CapturingApiClient()
+                api = api_class(
+                    api_client=client,
+                    config=Configuration(base_url="https://example.test"),
+                )
+                with pytest.raises(ValueError) as refused:
+                    await getattr(api, operation)(**{**others, bodies[0]: None})
+                assert str(refused.value).startswith(
+                    f"Missing the required parameter '{bodies[0]}' when calling {api_class.__name__}.{operation}"
+                )
+                assert client.captured_url == ""
+                return
+
+    async def test_two_spellings_of_one_header_name_send_one_header_with_the_last_sorted_value(
+        self,
+    ) -> None:
+        both = [("authorization", "lower"), ("Authorization", "upper")]
+        others = [(f"x-item-{number:02d}", str(number)) for number in range(1, 41)]
+        for entries in (both, both[::-1], [*both, *others], [*others, *both[::-1]]):
+            for layer in ("call", "configuration", "transport"):
+                options, config = (
+                    TransportOptions.builder().max_retries(0),
+                    Configuration.builder(),
+                )
+                config.base_url("https://example.test")
+                if layer == "transport":
+                    for name, value in entries:
+                        options.default_header(name, value)
+                elif layer == "configuration":
+                    for name, value in entries:
+                        config.default_header(name, value)
+                pool = _ScriptedPool(*(_FakeResponse(200, {}) for _ in range(20)))
+                api = StubApi(
+                    api_client=DefaultApiClient(options.build(), pool_manager=pool),
+                    config=config.build(),
+                )
+                per_call = (
+                    _RequestCall(headers=dict(entries)) if layer == "call" else None
+                )
+                for _ in range(20):
+                    await api.call_result(
+                        "GET",
+                        "/items",
+                        {},
+                        {},
+                        None,
+                        ["application/json"],
+                        "application/json",
+                        None,
+                        request_options=per_call,
+                    )
+                assert len(pool.seen_headers) == 20
+                for headers in pool.seen_headers:
+                    sent = [
+                        value
+                        for name, value in headers.items()
+                        if name.lower() == "authorization"
+                    ]
+                    assert sent == ["lower"], (layer, entries[:2])
+
+    async def test_a_call_cancelled_while_it_waits_for_a_token_raises_the_cancellation_error(
+        self, raw_server: Any
+    ) -> None:
+        answer = threading.Event()
+        token_requests: list[str] = []
+
+        def script(connection: Any) -> None:
+            connection.upload()
+            body = b"{}"
+            if "/token " in connection.request_head.split("\r\n")[0]:
+                token_requests.append(connection.request_head)
+                answer.wait(10)
+                body = b'{"access_token":"tok","token_type":"Bearer","expires_in":3600}'
+            connection.head(
+                200, "Content-Type: application/json", f"Content-Length: {len(body)}"
+            )
+            connection.send(body)
+
+        server = raw_server(script)
+        client = DefaultApiClient(TransportOptions.builder().max_retries(0).build())
+        authenticator = OAuth2ClientCredentialsAuthenticator(
+            host=server.base_url,
+            client_id="client",
+            client_secret="secret",
+            token_url=server.url("/token"),
+        )
+        authenticator.set_api_client(client)
+        api = StubApi(
+            api_client=client,
+            config=Configuration(base_url=server.base_url),
+            authenticator=authenticator,
+        )
+
+        def call() -> "asyncio.Future[Any]":
+            return asyncio.ensure_future(
+                api.call_result(
+                    "GET",
+                    "/items",
+                    {},
+                    {},
+                    None,
+                    ["application/json"],
+                    "application/json",
+                    None,
+                )
+            )
+
+        first = call()
+        try:
+            await _until(lambda: len(token_requests) == 1)
+            second = call()
+            await asyncio.sleep(0.1)
+            started = time.monotonic()
+            second.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await second
+            assert time.monotonic() - started < 5
+            assert not first.done()
+        finally:
+            answer.set()
+        assert (await asyncio.wait_for(first, 5)).status_code == 200
+        assert len(token_requests) == 1
+        client.close()

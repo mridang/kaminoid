@@ -146,3 +146,5 @@ extension Vehicle: Hashable {
     hasher.combine(canonicalJson)
   }
 }
+
+extension Vehicle: JSONObjectModel {}

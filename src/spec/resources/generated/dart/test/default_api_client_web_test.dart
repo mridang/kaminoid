@@ -26,7 +26,6 @@ void main() {
   group('DefaultApiClient on the web', () {
     test(
       'the web client sends a configured default header to the mock server',
-      tags: ['transport010'],
       () async {
         final transport = TransportOptionsBuilder()
             .defaultHeader('X-Custom', 'custom-value')
@@ -51,7 +50,6 @@ void main() {
 
     test(
       'the web client sends a serialised body gzipped with the codec of the browser',
-      tags: ['transport960'],
       () async {
         final client = DefaultApiClient(
           transportOptions: TransportOptionsBuilder()

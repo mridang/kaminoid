@@ -13,12 +13,10 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ConfigurationTest {
     @Test
-    @Tag("config026")
     @DisplayName("a configuration built through the builder returns the base URL set on the builder")
     fun aConfigurationBuiltThroughTheBuilderReturnsTheBaseURLSetOnTheBuilder() {
         val config =
@@ -34,7 +32,6 @@ class ConfigurationTest {
     @DisplayName("defaults")
     inner class Defaults {
         @Test
-        @Tag("config018")
         @DisplayName("a default constructed or built configuration uses the base URL from the spec")
         fun aDefaultConstructedOrBuiltConfigurationUsesTheBaseUrlFromTheSpec() {
             val config = Configuration.builder().build()
@@ -42,7 +39,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config022")
         @DisplayName("mutating the returned default headers does not change the configuration")
         fun mutatingTheReturnedDefaultHeadersDoesNotChangeTheConfiguration() {
             val config =
@@ -57,7 +53,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config005")
         @DisplayName("a configuration built with no settings has the documented defaults")
         fun aConfigurationBuiltWithNoSettingsHasTheDocumentedDefaults() {
             val config = Configuration.builder().build()
@@ -66,7 +61,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config010")
         @DisplayName("the builder carries every field that is set onto the built object")
         fun theBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject() {
             val config =
@@ -85,7 +79,6 @@ class ConfigurationTest {
     @DisplayName("builder factory")
     inner class BuilderFactory {
         @Test
-        @Tag("config007")
         @DisplayName("builder returns configuration builder instance")
         fun builderReturnsConfigurationBuilderInstance() {
             val builder = Configuration.builder()
@@ -98,7 +91,6 @@ class ConfigurationTest {
     @DisplayName("baseUrl")
     inner class BaseUrl {
         @Test
-        @Tag("config011")
         @DisplayName("the base URL that is set is read back")
         fun theBaseUrlThatIsSetIsReadBack() {
             val config =
@@ -114,7 +106,6 @@ class ConfigurationTest {
     @DisplayName("defaultHeader")
     inner class DefaultHeader {
         @Test
-        @Tag("config013")
         @DisplayName("builder sets single default header")
         fun builderSetsSingleDefaultHeader() {
             val config =
@@ -129,7 +120,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config002")
         @DisplayName("builder accumulates headers")
         fun builderAccumulatesHeaders() {
             val config =
@@ -148,7 +138,6 @@ class ConfigurationTest {
     @DisplayName("defaultHeaders")
     inner class DefaultHeaders {
         @Test
-        @Tag("config012")
         @DisplayName("builder sets multiple default headers")
         fun builderSetsMultipleDefaultHeaders() {
             val config =
@@ -169,7 +158,6 @@ class ConfigurationTest {
     @DisplayName("server URL resolution")
     inner class ServerUrlResolution {
         @Test
-        @Tag("config008")
         @DisplayName("builder server resolves url")
         fun builderServerResolvesUrl() {
             val server =
@@ -190,7 +178,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config009")
         @DisplayName("builder server with variable overrides")
         fun builderServerWithVariableOverrides() {
             val server =
@@ -211,7 +198,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config001")
         @DisplayName("a base URL set on the builder takes precedence over a chosen server")
         fun aBaseUrlSetOnTheBuilderTakesPrecedenceOverAChosenServer() {
             val server =
@@ -234,7 +220,6 @@ class ConfigurationTest {
     @DisplayName("defaultConfiguration")
     inner class DefaultFactory {
         @Test
-        @Tag("config019")
         @DisplayName("the default configuration factory returns the spec base URL")
         fun theDefaultConfigurationFactoryReturnsTheSpecBaseUrl() {
             val config = Configuration.defaultConfiguration()
@@ -244,7 +229,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config024")
         @DisplayName("no process wide default configuration exists so each lookup returns a fresh configuration")
         fun noProcessWideDefaultConfigurationExistsSoEachLookupReturnsAFreshConfiguration() {
             Configuration.builder().baseUrl("https://elsewhere.example.com").build()
@@ -252,7 +236,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config014")
         @DisplayName("default configuration is stateless")
         fun defaultConfigurationIsStateless() {
             // There is no settable process-wide default: every call hands back
@@ -268,7 +251,6 @@ class ConfigurationTest {
     @DisplayName("copy isolation")
     inner class CopyIsolation {
         @Test
-        @Tag("config006")
         @DisplayName("two objects built from one builder are separate instances")
         fun twoObjectsBuiltFromOneBuilderAreSeparateInstances() {
             val builder = Configuration.builder().baseUrl("https://example.com")
@@ -283,7 +265,6 @@ class ConfigurationTest {
     @DisplayName("string forms")
     inner class StringForms {
         @Test
-        @Tag("config015")
         @DisplayName("inspect masks sensitive default headers")
         fun inspectMasksSensitiveDefaultHeaders() {
             val config =
@@ -306,7 +287,6 @@ class ConfigurationTest {
     @DisplayName("builder chaining")
     inner class BuilderChaining {
         @Test
-        @Tag("config020")
         @DisplayName("a configuration builder chain sets the base URL and default headers in one configuration")
         fun aConfigurationBuilderChainSetsTheBaseUrlAndDefaultHeadersInOneConfiguration() {
             val config =
@@ -321,7 +301,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("config003")
         @DisplayName("every builder setter returns the same builder so calls chain")
         fun everyBuilderSetterReturnsTheSameBuilderSoCallsChain() {
             val builder = Configuration.builder()
@@ -338,7 +317,6 @@ class ConfigurationTest {
     @DisplayName("call hook")
     inner class CallHookWiring {
         @Test
-        @Tag("merged038")
         @DisplayName("a configuration has no call hook until one is set")
         fun aConfigurationHasNoCallHookUntilOneIsSet() {
             assertNull(Configuration.defaultConfiguration().callHook)
@@ -346,7 +324,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("merged253")
         @DisplayName("passing null to the builder clears the call hook")
         fun passingNullToTheBuilderClearsTheCallHook() {
             val hook = CallHook { _, _ -> null }
@@ -361,7 +338,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("merged264")
         @DisplayName("the builder stores the call hook on the configuration it builds")
         fun theBuilderStoresTheCallHookOnTheConfigurationItBuilds() {
             val hook = CallHook { _, _ -> null }
@@ -379,7 +355,6 @@ class ConfigurationTest {
         }
 
         @Test
-        @Tag("hooks022")
         @DisplayName("the string form of a configuration does not print the call hook")
         fun theStringFormOfAConfigurationDoesNotPrintTheCallHook() {
             val hook =
@@ -402,7 +377,6 @@ class ConfigurationTest {
     }
 
     @Test
-    @Tag("misc136")
     @DisplayName("the configurations debug text shows the base URL and the non sensitive default headers")
     fun theConfigurationsDebugTextShowsTheBaseURLAndTheNonSensitiveDefaultHeaders() {
         val text =
@@ -418,7 +392,6 @@ class ConfigurationTest {
     }
 
     @Test
-    @Tag("misc276")
     @DisplayName("the default configuration and builder both use the base URL declared in the specification")
     fun theDefaultConfigurationAndBuilderBothUseTheBaseURLDeclaredInTheSpecification() =
         runBlocking<Unit> {
@@ -427,7 +400,6 @@ class ConfigurationTest {
         }
 
     @Test
-    @Tag("misc279")
     @DisplayName("changing the headers returned from a configuration does not change the headers it holds")
     fun changingTheHeadersReturnedFromAConfigurationDoesNotChangeTheHeadersItHolds() =
         runBlocking<Unit> {
@@ -439,7 +411,6 @@ class ConfigurationTest {
         }
 
     @Test
-    @Tag("options973")
     @DisplayName("the text form of a configuration masks a default query parameter whose name is sensitive")
     fun theTextFormOfAConfigurationMasksADefaultQueryParameterWhoseNameIsSensitive() {
         val text =
@@ -453,7 +424,6 @@ class ConfigurationTest {
     }
 
     @Test
-    @Tag("merged288")
     @DisplayName("the last base url set on the builder wins")
     fun theLastBaseUrlSetOnTheBuilderWins() {
         val config =
@@ -466,7 +436,6 @@ class ConfigurationTest {
     }
 
     @Test
-    @Tag("merged248")
     @DisplayName("no two security schemes share a credential environment variable")
     fun noTwoSecuritySchemesShareACredentialEnvironmentVariable() {
         // The main sources only: a scheme's test names its variables too, and that is no second scheme.

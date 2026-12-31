@@ -42,14 +42,15 @@ public record ApiStreamResponse(
   /**
    * Reads at most {@code maxBytes} of the body, closes it and returns the result as a buffered
    * response, so the same typed error as a buffered call can be raised from it. The body text is
-   * decoded for a text content type and is Base64 text otherwise, as a buffered response is.
+   * decoded for a text content type and is Base64 text otherwise, as a buffered response is. When
+   * the body breaks while it is read, the bytes that arrived are kept.
    *
    * @param maxBytes the most bytes to read
    * @return the buffered response
    */
   public ApiHttpResponse readBounded(int maxBytes) {
-    try (InputStream in = body) {
-      byte[] bytes = in.readNBytes(maxBytes);
+    try {
+      byte[] bytes = readUntilBroken(maxBytes);
       String declaredType = headers.firstValue("content-type").orElse(null);
       String contentType = declaredType == null ? "" : declaredType;
       String text =
@@ -57,9 +58,28 @@ public record ApiStreamResponse(
               ? new String(bytes, DefaultApiClient.parseCharset(contentType))
               : Base64.getEncoder().encodeToString(bytes);
       return new ApiHttpResponse(statusCode, text, headers);
-    } catch (IOException failure) {
-      return new ApiHttpResponse(statusCode, "", headers);
+    } finally {
+      close();
     }
+  }
+
+  /* The status is known already, so a body that breaks keeps the bytes that arrived. A cancellation
+   * is not a broken body: it goes to the caller. */
+  private byte[] readUntilBroken(int maxBytes) {
+    java.io.ByteArrayOutputStream arrived = new java.io.ByteArrayOutputStream();
+    byte[] chunk = new byte[8192];
+    try {
+      while (arrived.size() < maxBytes) {
+        int read = body.read(chunk, 0, Math.min(chunk.length, maxBytes - arrived.size()));
+        if (read < 0) {
+          break;
+        }
+        arrived.write(chunk, 0, read);
+      }
+    } catch (IOException | com.example.petstore.errors.OpenAPIException broken) {
+      return arrived.toByteArray();
+    }
+    return arrived.toByteArray();
   }
 
   /** Closes the body, which aborts the connection. */

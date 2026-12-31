@@ -1413,14 +1413,7 @@ class BaseApi
                     }
                 }
             }
-            foreach ($callHeaders ?? [] as $name => $value) {
-                foreach (array_keys($headers) as $existing) {
-                    if (strcasecmp((string) $existing, (string) $name) === 0) {
-                        unset($headers[$existing]);
-                    }
-                }
-                $headers[$name] = $value;
-            }
+            $headers = $this->mergeHeaders($headers, $callHeaders ?? []);
             TraceContextUtil::injectTraceContext($headers);
 
             return $headers;
@@ -2053,6 +2046,7 @@ class BaseApi
             $fresh,
             array_map(strval(...), array_keys(array_diff_key($before, $after)))
         );
+        ksort($after, SORT_STRING);
         foreach ($after as $name => $value) {
             if (array_key_exists($name, $before) && $before[$name] === $value) {
                 continue;
@@ -2272,6 +2266,9 @@ class BaseApi
      */
     private function mergeHeaders(array $base, array $overrides): array
     {
+        /* A set may hold one name in two spellings. The set is read in ascending ordinal order of its names,
+         * so the spelling that sorts last wins, whatever order the caller used. */
+        ksort($overrides, SORT_STRING);
         foreach ($overrides as $name => $value) {
             foreach (array_keys($base) as $existing) {
                 if (strcasecmp((string) $existing, (string) $name) === 0) {
@@ -2616,7 +2613,7 @@ class BaseApi
                 | JSON_PRESERVE_ZERO_FRACTION
         );
         if ($text === false) {
-            throw new SerializationException('Failed to serialize the value to JSON: ' . json_last_error_msg());
+            throw new SerializationException('Failed to serialize object to JSON: ' . json_last_error_msg());
         }
 
         return $text;

@@ -171,7 +171,12 @@ class EdgeCases {
               ? Result.fromJson(json['outcome'] as Map<String, dynamic>)
               : null,
         ),
-        cutoff: decodeAt('cutoff', () => json['cutoff'] as String?),
+        cutoff: decodeAt(
+          'cutoff',
+          () => json['cutoff'] != null
+              ? parseTime(json['cutoff'] as String)
+              : null,
+        ),
         phase: decodeAt(
           'phase',
           () => json['phase'] != null

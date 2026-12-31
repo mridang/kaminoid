@@ -60,3 +60,5 @@ public struct Range: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.max), forKey: .max)
   }
 }
+
+extension Range: JSONObjectModel {}

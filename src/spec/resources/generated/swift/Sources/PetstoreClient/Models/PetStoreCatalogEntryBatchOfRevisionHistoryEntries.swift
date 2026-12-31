@@ -69,3 +69,5 @@ public struct PetStoreCatalogEntryBatchOfRevisionHistoryEntries: Codable, Sendab
     try container.encodeIfPresent(ObjectSerializer.ordered(self.entries), forKey: .entries)
   }
 }
+
+extension PetStoreCatalogEntryBatchOfRevisionHistoryEntries: JSONObjectModel {}

@@ -50,6 +50,7 @@ from ..sse_stream import SseStream
 from ..stream_options import StreamOptions
 from ..default_api_client import (
     DefaultApiClient,
+    _Deadline,
     _IDEMPOTENT_METHODS,
     _has_header,
     _is_tls_failure,
@@ -1379,12 +1380,13 @@ class BaseApi:
                             data = call.decode_success(
                                 response.status_code, f'"{response.body}"'
                             )
+                        elif call.return_type == "bytes" and self._is_text_media_type(
+                            resp_content_type
+                        ):
+                            # The transport decoded a text body, so the result is the bytes of that text.
+                            data = response.body.encode("utf-8")
                         elif call.return_type == "bytes":
-                            data = (
-                                base64.b64decode(response.body)
-                                if response.body
-                                else b""
-                            )
+                            data = base64.b64decode(response.body)
                         elif call.return_type in (
                             "str",
                             "StrictStr",
@@ -1409,18 +1411,12 @@ class BaseApi:
                                 f"Unexpected response Content-Type '{resp_content_type}' "
                                 f"for {self._operation_label(call.operation_name)}: expected a JSON body"
                             )
-                    elif call.return_type == "bytes" and not isinstance(
-                        ObjectSerializer.parse_json(response.body), str
-                    ):
-                        # A binary operation that may also answer application/json (content
-                        # negotiation) gets a JSON document that is not a base64 string:
-                        # hand back the raw body bytes, the same as every SDK that returns
-                        # the bytes of whatever body arrived.
-                        data = (
-                            response.body.encode("utf-8")
-                            if isinstance(response.body, str)
-                            else response.body
-                        )
+                    elif call.return_type == "bytes" and not response.body.lstrip(
+                        "\ufeff \t\r\n"
+                    ).startswith('"'):
+                        # Only a JSON string holds base64. Any other body, JSON or not, is
+                        # handed over as the bytes that arrived, so nothing is lost.
+                        data = response.body.encode("utf-8")
                     elif call.decode_success is not None:
                         data = call.decode_success(response.status_code, response.body)
                     else:
@@ -1650,7 +1646,7 @@ class BaseApi:
         replayable = _is_replayable(prepared.payload.plain)
         max_retries = 0
         timeout = prepared.timeout
-        deadline: Optional[float] = None
+        deadline: Optional[_Deadline] = None
         if isinstance(client, DefaultApiClient):
             options = client.transport_options
             if replayable:
@@ -1661,7 +1657,7 @@ class BaseApi:
             max_retries = prepared.max_retries
         clock = clock_of(client)
         if timeout is not None:
-            deadline = clock.monotonic() + timeout / 1000.0
+            deadline = _Deadline(clock.monotonic() + timeout / 1000.0, timeout)
         sent = headers
         attempts = _Attempts()
 
@@ -1686,7 +1682,7 @@ class BaseApi:
                 raise
             # A person may have had to answer, so the wait is no part of the time of the call.
             if deadline is not None:
-                deadline += clock.monotonic() - asked_at
+                deadline = deadline.later(clock.monotonic() - asked_at)
             if answered:
                 try:
                     fresh_headers = await prepared.build_headers()

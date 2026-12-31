@@ -90,6 +90,9 @@ export class StampedRecord {
         throw missingField(this.object, "object", "object is required");
       }
     }
+    if (this.object === null) {
+      throw missingField(this.object, "object", "object is required");
+    }
     if (this.id != null && typeof this.id !== "string") {
       throw invalidField(["id"], `id must be a string, got ${typeof this.id}`);
     }

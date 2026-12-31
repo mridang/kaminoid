@@ -25,14 +25,12 @@ import com.example.petstore.errors.OpenAPIException;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
 class TransportOptionsTest {
 
   @Test
-  @Tag("misc135")
   @DisplayName("a cancellation handle given to the builder is stored on the built configuration")
   void cancellationHandleGivenToTheBuilderIsStoredOnTheBuiltConfiguration() {
     CancellationToken token = new CancellationToken();
@@ -41,7 +39,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("lifecycle024")
   @DisplayName("a supplied HTTP client conflicts with sdk proxy and tls settings")
   void suppliedHttpClientConflictsWithSdkProxyAndTlsSettings() {
     java.net.http.HttpClient supplied = java.net.http.HttpClient.newHttpClient();
@@ -62,7 +59,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("alpn013")
   @DisplayName("http1Only combined with a caller-supplied HTTP client is refused at construction")
   void http1OnlyCombinedWithACallerSuppliedHTTPClientIsRefusedAtConstruction() {
     try (java.net.http.HttpClient supplied =
@@ -94,7 +90,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("redirects045")
   @DisplayName(
       "a transport that follows redirects on its own is refused since the SDK manages redirects")
   void transportThatFollowsRedirectsOnItsOwnIsRefusedSinceTheSdkManagesRedirects() {
@@ -112,7 +107,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("transport079")
   @DisplayName(
       "turning off certificate verification fails at construction on a client that cannot honour"
           + " it")
@@ -129,7 +123,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("transport080")
   @DisplayName(
       "a proxy setting the client cannot apply fails construction rather than being dropped")
   void proxySettingTheClientCannotApplyFailsConstructionRatherThanBeingDropped() {
@@ -157,7 +150,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options058")
   @DisplayName(
       "an injected HTTP client is none unless supplied and a supplied one is kept as the same"
           + " instance")
@@ -172,7 +164,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options060")
   @DisplayName(
       "the transport options builder entry point carries the values set on it and the same"
           + " defaults")
@@ -183,7 +174,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options061")
   @DisplayName(
       "a user agent set on transport options is kept as given and none sends no User-Agent header")
   void userAgentSetOnTransportOptionsIsKeptAsGivenAndNoneSendsNoUserAgentHeader() {
@@ -193,7 +183,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options062")
   @DisplayName(
       "an options object reports the values it was built with and unset fields read back as absent")
   void anOptionsObjectReportsTheValuesItWasBuiltWithAndUnsetFieldsReadBackAsAbsent() {
@@ -204,7 +193,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options063")
   @DisplayName("a built per call options object cannot have its fields changed")
   void builtPerCallOptionsObjectCannotHaveItsFieldsChanged() {
     for (java.lang.reflect.Field field : TransportOptions.class.getDeclaredFields()) {
@@ -217,7 +205,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options064")
   @DisplayName(
       "the printable form of transport options shows the configured maximum number of retries")
   void thePrintableFormOfTransportOptionsShowsTheConfiguredMaximumNumberOfRetries() {
@@ -230,11 +217,15 @@ class TransportOptionsTest {
   void thePrintableFormOfTransportOptionsOmitsTheCancellationHandle() {
     TransportOptions options =
         TransportOptions.builder().cancellationToken(new CancellationToken()).build();
-    assertFalse(options.toString().contains("cancellation"), options.toString());
+    for (TransportOptions printed :
+        new TransportOptions[] {options, TransportOptions.builder().build()}) {
+      String text = printed.toString();
+      assertFalse(text.toLowerCase(java.util.Locale.ROOT).contains("cancellation"), text);
+      assertTrue(text.contains("timeout"), text);
+    }
   }
 
   @Test
-  @Tag("options066")
   @DisplayName(
       "the printable transport options show a proxy URL with no credentials exactly as configured")
   void thePrintableTransportOptionsShowAProxyURLWithNoCredentialsExactlyAsConfigured() {
@@ -247,7 +238,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options067")
   @DisplayName(
       "transport options built with a valid proxy URL keep it and with no proxy it is unset")
   void transportOptionsBuiltWithAValidProxyURLKeepItAndWithNoProxyItIsUnset() {
@@ -258,7 +248,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options043")
   @DisplayName("the verifySsl option defaults to true")
   void theVerifysslOptionDefaultsToTrue() {
     TransportOptions opts = TransportOptions.builder().build();
@@ -266,7 +255,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options038")
   @DisplayName("the timeout defaults to 60 seconds")
   void theTimeoutDefaultsTo60Seconds() {
     TransportOptions opts = TransportOptions.builder().build();
@@ -275,7 +263,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options020")
   @DisplayName("the followRedirects option defaults to true")
   void theFollowredirectsOptionDefaultsToTrue() {
     TransportOptions opts = TransportOptions.builder().build();
@@ -283,7 +270,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options026")
   @DisplayName("the retry limit defaults to two retries")
   void theRetryLimitDefaultsToTwoRetries() {
     assertEquals(2, TransportOptions.builder().build().getMaxRetries());
@@ -292,7 +278,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options071")
   @DisplayName("a negative idle timeout is refused on the options and for one stream call")
   void negativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamCall() {
     String text = "Invalid idleTimeout: must be a non-negative number of milliseconds (got -1)";
@@ -309,7 +294,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options007")
   @DisplayName("a negative max Retries is rejected")
   void negativeMaxRetriesIsRejected() {
     IllegalArgumentException ex =
@@ -319,7 +303,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options041")
   @DisplayName("user Agent defaults to non empty string")
   void userAgentDefaultsToNonEmptyString() {
     TransportOptions opts = TransportOptions.builder().build();
@@ -328,7 +311,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options042")
   @DisplayName("user Agent defaults to the published artifact name version and language")
   void userAgentDefaultsToThePublishedArtifactNameVersionAndLanguage() {
     TransportOptions opts = TransportOptions.builder().build();
@@ -336,7 +318,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options940")
   @DisplayName("the version constant is the version the default user agent names")
   void theVersionConstantIsTheVersionTheDefaultUserAgentNames() {
     assertEquals("2.4.1", Client.VERSION);
@@ -346,7 +327,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options019")
   @DisplayName("default Headers defaults to empty map")
   void defaultHeadersDefaultsToEmptyMap() {
     TransportOptions opts = TransportOptions.builder().build();
@@ -354,7 +334,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options022")
   @DisplayName("inject request ID defaults to false")
   void injectRequestIdDefaultsToFalse() {
     TransportOptions opts = TransportOptions.builder().build();
@@ -362,7 +341,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("config010")
   @DisplayName("the builder carries every field that is set onto the built object")
   void theBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject() {
     TransportOptions opts =
@@ -390,7 +368,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options021")
   @DisplayName("the followRedirects option defaults to true with a null maxRedirects")
   void theFollowredirectsOptionDefaultsToTrueWithANullMaxredirects() {
     TransportOptions opts = TransportOptions.builder().followRedirects(true).build();
@@ -401,7 +378,6 @@ class TransportOptionsTest {
 
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(ints = {-1, 0})
-  @Tag("options033")
   @DisplayName("rejects a non positive timeout with the canonical message")
   void rejectsANonPositiveTimeoutWithTheCanonicalMessage(int timeout) {
     IllegalArgumentException ex =
@@ -415,7 +391,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options045")
   @DisplayName("a negative max Redirects is rejected at configuration")
   void negativeMaxRedirectsIsRejectedAtConfiguration() {
     IllegalArgumentException ex =
@@ -426,7 +401,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("transport802")
   @DisplayName(
       "a decoder registered under a non token name or under identity is refused naming the name")
   void decoderRegisteredUnderANonTokenNameOrUnderIdentityIsRefusedNamingTheName() {
@@ -444,7 +418,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options046")
   @DisplayName("constructing transport options directly with a non http proxy scheme is rejected")
   void constructingTransportOptionsDirectlyWithANonHttpProxySchemeIsRejected() {
     IllegalArgumentException ex =
@@ -472,7 +445,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options051")
   @DisplayName("a proxy URL with a scheme other than http or https is rejected")
   void proxyUrlWithASchemeOtherThanHttpOrHttpsIsRejected() {
     for (String proxy :
@@ -486,7 +458,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options024")
   @DisplayName("an invalid proxy URL is refused")
   void anInvalidProxyUrlIsRefused() {
     IllegalArgumentException ex =
@@ -516,7 +487,6 @@ class TransportOptionsTest {
         "http://svc:s3cret@:8080|Invalid proxy URL (missing host): http://***@:8080",
         "http://[::1:3128|Invalid proxy URL: http://[::1:3128"
       })
-  @Tag("options010")
   @DisplayName("a proxy URL with an unterminated IPv6 literal is rejected")
   void proxyUrlWithAnUnterminatedIpv6LiteralIsRejected(String proxy, String message) {
     {
@@ -536,7 +506,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options008")
   @DisplayName("a proxy URL error never carries the user info")
   void proxyUrlErrorNeverCarriesTheUserInfo() {
     IllegalArgumentException ex =
@@ -551,7 +520,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options011")
   @DisplayName("a proxy URL with no host is rejected")
   void proxyUrlWithNoHostIsRejected() {
     IllegalArgumentException ex =
@@ -562,7 +530,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options013")
   @DisplayName("an invalid proxy URL is rejected at build not in the setter")
   void anInvalidProxyURLIsRejectedAtBuildNotInTheSetter() {
     TransportOptions.Builder builder = TransportOptions.builder().proxy("not a valid url ^%$");
@@ -570,7 +537,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options023")
   @DisplayName("inspect masks the proxy password and sensitive default headers")
   void inspectMasksTheProxyPasswordAndSensitiveDefaultHeaders() {
     String text =
@@ -586,7 +552,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options027")
   @DisplayName("max Retries is set by the builder and by the constructor 0 disabling retries")
   void maxRetriesIsSetByTheBuilderAndByTheConstructor0DisablingRetries() {
     assertEquals(0, TransportOptions.builder().maxRetries(0).build().getMaxRetries());
@@ -605,7 +570,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options031")
   @DisplayName("a proxy URL is rejected with the canonical message")
   void proxyUrlIsRejectedWithTheCanonicalMessage() {
     IllegalArgumentException ex =
@@ -615,7 +579,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options014")
   @DisplayName("an upper case proxy scheme is accepted")
   void anUpperCaseProxySchemeIsAccepted() {
     assertEquals(
@@ -627,7 +590,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options009")
   @DisplayName("a proxy URL with an IPv6 literal host is accepted and kept verbatim")
   void proxyUrlWithAnIpv6LiteralHostIsAcceptedAndKeptVerbatim() {
     assertEquals(
@@ -639,7 +601,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options030")
   @DisplayName("null proxy url is accepted")
   void nullProxyUrlIsAccepted() {
     TransportOptions opts = TransportOptions.builder().proxy(null).build();
@@ -647,7 +608,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options015")
   @DisplayName("builder methods return same instance")
   void builderMethodsReturnSameInstance() {
     TransportOptions.Builder builder = TransportOptions.builder();
@@ -666,7 +626,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options012")
   @DisplayName("accumulates headers from default Header calls")
   void accumulatesHeadersFromDefaultHeaderCalls() {
     TransportOptions opts =
@@ -681,7 +640,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options028")
   @DisplayName("merges headers from default Headers call")
   void mergesHeadersFromDefaultHeadersCall() {
     TransportOptions opts =
@@ -697,7 +655,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options029")
   @DisplayName("modifying source map does not affect built options")
   void modifyingSourceMapDoesNotAffectBuiltOptions() {
     Map<String, String> headers = new HashMap<>();
@@ -713,7 +670,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("config006")
   @DisplayName("two objects built from one builder are separate instances")
   void twoObjectsBuiltFromOneBuilderAreSeparateInstances() {
     TransportOptions.Builder builder = TransportOptions.builder().verifySsl(false);
@@ -727,7 +683,6 @@ class TransportOptionsTest {
   // TimeoutConfigTests
 
   @Test
-  @Tag("options040")
   @DisplayName("timeout field is named exactly timeout")
   void timeoutFieldIsNamedExactlyTimeout() {
     // Verify via the getter that the field is named 'timeout' (not e.g. 'connectionTimeout').
@@ -737,7 +692,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options037")
   @DisplayName("timeout can be explicitly disabled")
   void timeoutCanBeExplicitlyDisabled() {
     TransportOptions opts = TransportOptions.builder().timeout(null).build();
@@ -747,7 +701,6 @@ class TransportOptionsTest {
   // ProxyConfigTests
 
   @Test
-  @Tag("options035")
   @DisplayName("setting proxy URL is preserved on read back")
   void settingProxyURLIsPreservedOnReadBack() {
     TransportOptions opts =
@@ -756,7 +709,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options052")
   @DisplayName("a proxy URL carrying credentials is accepted")
   void proxyUrlCarryingCredentialsIsAccepted() {
     TransportOptions opts =
@@ -765,7 +717,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options034")
   @DisplayName("setting proxy is supported on all platforms")
   void settingProxyIsSupportedOnAllPlatforms() {
     // Proxy configuration must not throw on any JVM platform.
@@ -777,7 +728,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("lifecycle041")
   @DisplayName("supplying your own HTTP client with SDK proxy or TLS settings is a conflict")
   void supplyingYourOwnHTTPClientWithSDKProxyOrTLSSettingsIsAConflict() {
     java.net.http.HttpClient supplied = java.net.http.HttpClient.newHttpClient();
@@ -809,7 +759,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("misc026")
   @DisplayName("configuration mistakes and wrong call order produce errors that are not API errors")
   void configurationMistakesAndWrongCallOrderProduceErrorsThatAreNotAPIErrors() {
     IllegalArgumentException ex =
@@ -820,7 +769,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("misc056")
   @DisplayName(
       "clearing the proxy with no value removes a proxy set earlier and an empty string is refused")
   void clearingTheProxyWithNoValueRemovesAProxySetEarlierAndAnEmptyStringIsRefused() {
@@ -829,7 +777,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("misc134")
   @DisplayName("a zero timeout is refused when the configuration is built with an argument error")
   void zeroTimeoutIsRefusedWhenTheConfigurationIsBuiltWithAnArgumentError() {
     IllegalArgumentException thrown =
@@ -839,7 +786,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("options069")
   @DisplayName("the maximum response size is off by default and refuses zero or a negative value")
   void theMaximumResponseSizeIsOffByDefaultAndRefusesZeroOrANegativeValue() {
     assertNull(TransportOptions.builder().build().getMaxResponseBytes());
@@ -860,7 +806,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("retries069")
   @DisplayName(
       "an idempotency header is off by default, and a name that is not a valid header name is"
           + " refused when the transport options are built")
@@ -885,7 +830,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("retries962")
   @DisplayName(
       "an attempt header is off by default and a name that is not a valid header name is refused")
   void anAttemptHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefused() {
@@ -913,7 +857,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("merged168")
   @DisplayName("a proxy user name that stands alone is masked in the printable transport options")
   void proxyUserNameThatStandsAloneIsMaskedInThePrintableTransportOptions() {
     TransportOptions options =
@@ -925,14 +868,12 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("merged266")
   @DisplayName("the cancellation handle is unset when none is supplied")
   void theCancellationHandleIsUnsetWhenNoneIsSupplied() {
     assertNull(TransportOptions.builder().build().getCancellationToken());
   }
 
   @Test
-  @Tag("merged299")
   @DisplayName("the public cancellation token exposes only cancel and a cancelled flag")
   void thePublicCancellationTokenExposesOnlyCancelAndACancelledFlag() {
     java.util.Set<String> publicMethods = new java.util.TreeSet<>();
@@ -946,7 +887,6 @@ class TransportOptionsTest {
   }
 
   @Test
-  @Tag("merged273")
   @DisplayName("the expiry clock never goes backwards between two reads")
   void theExpiryClockNeverGoesBackwardsBetweenTwoReads() {
     SystemClock clock = new SystemClock();

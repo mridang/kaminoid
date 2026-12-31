@@ -1,7 +1,6 @@
 defmodule PetstoreClient.PageTest do
   use ExUnit.Case, async: true
 
-  @tag bhv: "merged336"
   test "the text form of a page shows its item count and status and never its items or body" do
     result = %PetstoreClient.ApiResult{
       status_code: 200,

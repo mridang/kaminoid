@@ -84,26 +84,24 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
       (response: ApiHttpResponse) -> AuditShelvesResponse? in
       switch response.statusCode {
       case 200:
-        return try ObjectSerializer.deserialize(response.body, as: [ShelfSlot].self)
+        return try BaseApi.decodeBody(response, as: [ShelfSlot].self)
           .map { AuditShelvesResponse($0) }
       case 202:
-        return try ObjectSerializer.deserialize(response.body, as: [String: AnyCodable].self)
+        return try BaseApi.decodeBody(response, as: [String: AnyCodable].self)
           .map { AuditShelvesResponse($0) }
       default:
         /* An undeclared success status takes the first success schema that
          * decodes the body, in declaration order. */
         var lastError: Error?
         do {
-          if let value = try ObjectSerializer.deserialize(response.body, as: [ShelfSlot].self) {
+          if let value = try BaseApi.decodeCandidate(response, as: [ShelfSlot].self) {
             return AuditShelvesResponse(value)
           }
         } catch {
           lastError = error
         }
         do {
-          if let value = try ObjectSerializer.deserialize(
-            response.body, as: [String: AnyCodable].self)
-          {
+          if let value = try BaseApi.decodeCandidate(response, as: [String: AnyCodable].self) {
             return AuditShelvesResponse(value)
           }
         } catch {
@@ -296,26 +294,24 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
       (response: ApiHttpResponse) -> CountShelvesResponse? in
       switch response.statusCode {
       case 200:
-        return try ObjectSerializer.deserialize(response.body, as: ShelfCounts.self)
+        return try BaseApi.decodeBody(response, as: ShelfCounts.self)
           .map { CountShelvesResponse($0) }
       case 203:
-        return try ObjectSerializer.deserialize(response.body, as: [String: ShelfSlot].self)
+        return try BaseApi.decodeBody(response, as: [String: ShelfSlot].self)
           .map { CountShelvesResponse($0) }
       default:
         /* An undeclared success status takes the first success schema that
          * decodes the body, in declaration order. */
         var lastError: Error?
         do {
-          if let value = try ObjectSerializer.deserialize(response.body, as: ShelfCounts.self) {
+          if let value = try BaseApi.decodeCandidate(response, as: ShelfCounts.self) {
             return CountShelvesResponse(value)
           }
         } catch {
           lastError = error
         }
         do {
-          if let value = try ObjectSerializer.deserialize(
-            response.body, as: [String: ShelfSlot].self)
-          {
+          if let value = try BaseApi.decodeCandidate(response, as: [String: ShelfSlot].self) {
             return CountShelvesResponse(value)
           }
         } catch {
@@ -955,26 +951,24 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
       (response: ApiHttpResponse) -> ExportShelvesResponse? in
       switch response.statusCode {
       case 200:
-        return try ObjectSerializer.deserialize(response.body, as: Data.self)
+        return try BaseApi.decodeBody(response, as: Data.self)
           .map { ExportShelvesResponse($0) }
       case 202:
-        return try ObjectSerializer.deserialize(response.body, as: ReservationReceipt.self)
+        return try BaseApi.decodeBody(response, as: ReservationReceipt.self)
           .map { ExportShelvesResponse($0) }
       default:
         /* An undeclared success status takes the first success schema that
          * decodes the body, in declaration order. */
         var lastError: Error?
         do {
-          if let value = try ObjectSerializer.deserialize(response.body, as: Data.self) {
+          if let value = try BaseApi.decodeCandidate(response, as: Data.self) {
             return ExportShelvesResponse(value)
           }
         } catch {
           lastError = error
         }
         do {
-          if let value = try ObjectSerializer.deserialize(
-            response.body, as: ReservationReceipt.self)
-          {
+          if let value = try BaseApi.decodeCandidate(response, as: ReservationReceipt.self) {
             return ExportShelvesResponse(value)
           }
         } catch {
@@ -4182,26 +4176,24 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
       (response: ApiHttpResponse) -> ReserveStockResponse? in
       switch response.statusCode {
       case 200:
-        return try ObjectSerializer.deserialize(response.body, as: Reservation.self)
+        return try BaseApi.decodeBody(response, as: Reservation.self)
           .map { ReserveStockResponse($0) }
       case 201:
-        return try ObjectSerializer.deserialize(response.body, as: ReservationReceipt.self)
+        return try BaseApi.decodeBody(response, as: ReservationReceipt.self)
           .map { ReserveStockResponse($0) }
       default:
         /* An undeclared success status takes the first success schema that
          * decodes the body, in declaration order. */
         var lastError: Error?
         do {
-          if let value = try ObjectSerializer.deserialize(response.body, as: Reservation.self) {
+          if let value = try BaseApi.decodeCandidate(response, as: Reservation.self) {
             return ReserveStockResponse(value)
           }
         } catch {
           lastError = error
         }
         do {
-          if let value = try ObjectSerializer.deserialize(
-            response.body, as: ReservationReceipt.self)
-          {
+          if let value = try BaseApi.decodeCandidate(response, as: ReservationReceipt.self) {
             return ReserveStockResponse(value)
           }
         } catch {

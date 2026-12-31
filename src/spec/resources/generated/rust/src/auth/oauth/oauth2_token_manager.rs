@@ -825,7 +825,6 @@ mod pkce_tests {
     use super::*;
 
     #[test]
-    /* bhv: auth008 */
     fn the_pkces_256_challenge_matches_the_rfc_7636_appendix_b_value() {
         assert_eq!(
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
@@ -839,7 +838,6 @@ mod expires_in_tests {
     use super::*;
 
     #[test]
-    /* bhv: langrust097 */
     fn an_expires_in_value_is_honoured_only_as_a_decimal_number_otherwise_the_token_is_stale() {
         for text in ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""] {
             assert_eq!(
