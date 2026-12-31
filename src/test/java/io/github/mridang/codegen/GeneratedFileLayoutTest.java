@@ -199,6 +199,12 @@ class GeneratedFileLayoutTest {
             + " writes its plain value on encode (D288)");
     allow(
         ALLOWED_EXTRA,
+        "php",
+        "clock",
+        "PSR-20 has no monotonic reading, so PHP declares the Clock interface that adds one, where C#"
+            + " reads it from the TimeProvider of the platform (D232)");
+    allow(
+        ALLOWED_EXTRA,
         "rust",
         "error:apierrorinfo",
         "the error facts of the standard errors, kept next to their trait because Rust lets only the"
