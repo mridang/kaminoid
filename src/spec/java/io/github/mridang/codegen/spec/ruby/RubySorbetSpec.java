@@ -3,12 +3,10 @@ package io.github.mridang.codegen.spec.ruby;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.mridang.codegen.spec.AbstractIntegrationSpec;
-import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Verifies the RBI definitions the gem ships (D480) with Sorbet itself: they pass on their own, the
@@ -61,19 +59,10 @@ public class RubySorbetSpec extends AbstractIntegrationSpec implements RubySpec 
       RUBY
       """;
 
-  @Override
-  public DockerImageName getRuntimeImage() {
-    return DockerImageName.parse("ruby:4.0-slim");
-  }
 
   @Override
   public String getImageVariant() {
     return "-sorbet";
-  }
-
-  @Override
-  public List<String> getSetupCommands() {
-    return List.of("gem install --no-document sorbet-static -v 0.6.13812");
   }
 
   @Override

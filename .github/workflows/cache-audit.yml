@@ -24,17 +24,28 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      GROUPS_TO_RUN: ${{ inputs.groups || 'php,python' }}
+      GROUPS_TO_RUN: ${{ inputs.groups || 'csharp,dart,elixir,go,java,kotlin,node,php,python,ruby,rust,swift' }}
 
     steps:
       # Checkout comes first so that cache-key-files can hash the manifest templates.
       - name: Checkout code
         uses: actions/checkout@v7
 
+      # The language images and their saved copies take about 20 GB, so the runner's unused
+      # toolchains are removed first.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost \
+            /usr/local/share/powershell /usr/local/share/chromium /opt/hostedtoolcache/CodeQL \
+            /opt/hostedtoolcache/PyPy
+
       - name: Runner Common Setup
-        uses: mridang/action-runner-common@claude/generic-exclude-claimed-proof
+        uses: mridang/action-runner-common@v1
         with:
-          docker-cache-free-disk: 'true'
+          # Exactly two caches per language: the image built from its Dockerfile, and the
+          # dependencies its tools download. The helper images (mock server, proxy, nginx) have one.
+          generic-cache: 'false'
+          docker-cache: 'false'
           caches: |
             - name: csharp
               paths:
@@ -42,72 +53,137 @@ jobs:
               key-files:
                 - src/main/resources/templates/csharp/**
                 - src/spec/java/**/spec/csharp/*Spec.java
+            - name: csharp-image
+              paths:
+                - ~/.cache/openapi-gen-images/csharp*
+              key-files:
+                - src/spec/resources/docker/csharp*/Dockerfile
             - name: dart
               paths:
                 - ~/.cache/openapi-gen/dart*
               key-files:
                 - src/main/resources/templates/dart/**
                 - src/spec/java/**/spec/dart/*Spec.java
+            - name: dart-image
+              paths:
+                - ~/.cache/openapi-gen-images/dart*
+              key-files:
+                - src/spec/resources/docker/dart*/Dockerfile
             - name: elixir
               paths:
                 - ~/.cache/openapi-gen/elixir*
               key-files:
                 - src/main/resources/templates/elixir/**
                 - src/spec/java/**/spec/elixir/*Spec.java
+            - name: elixir-image
+              paths:
+                - ~/.cache/openapi-gen-images/elixir*
+              key-files:
+                - src/spec/resources/docker/elixir*/Dockerfile
             - name: go
               paths:
                 - ~/.cache/openapi-gen/go*
               key-files:
                 - src/main/resources/templates/go/**
                 - src/spec/java/**/spec/go/*Spec.java
+            - name: go-image
+              paths:
+                - ~/.cache/openapi-gen-images/go*
+              key-files:
+                - src/spec/resources/docker/go*/Dockerfile
             - name: java
               paths:
                 - ~/.cache/openapi-gen/java*
               key-files:
                 - src/main/resources/templates/java/**
                 - src/spec/java/**/spec/java/*Spec.java
+            - name: java-image
+              paths:
+                - ~/.cache/openapi-gen-images/java*
+              key-files:
+                - src/spec/resources/docker/java*/Dockerfile
             - name: kotlin
               paths:
                 - ~/.cache/openapi-gen/kotlin*
               key-files:
                 - src/main/resources/templates/kotlin/**
                 - src/spec/java/**/spec/kotlin/*Spec.java
+            - name: kotlin-image
+              paths:
+                - ~/.cache/openapi-gen-images/kotlin*
+              key-files:
+                - src/spec/resources/docker/kotlin*/Dockerfile
             - name: node
               paths:
                 - ~/.cache/openapi-gen/node*
               key-files:
                 - src/main/resources/templates/node/**
                 - src/spec/java/**/spec/node/*Spec.java
+            - name: node-image
+              paths:
+                - ~/.cache/openapi-gen-images/node*
+              key-files:
+                - src/spec/resources/docker/node*/Dockerfile
             - name: php
               paths:
                 - ~/.cache/openapi-gen/php*
               key-files:
                 - src/main/resources/templates/php/**
                 - src/spec/java/**/spec/php/*Spec.java
+            - name: php-image
+              paths:
+                - ~/.cache/openapi-gen-images/php*
+              key-files:
+                - src/spec/resources/docker/php*/Dockerfile
             - name: python
               paths:
                 - ~/.cache/openapi-gen/python*
               key-files:
                 - src/main/resources/templates/python/**
                 - src/spec/java/**/spec/python/*Spec.java
+            - name: python-image
+              paths:
+                - ~/.cache/openapi-gen-images/python*
+              key-files:
+                - src/spec/resources/docker/python*/Dockerfile
             - name: ruby
               paths:
                 - ~/.cache/openapi-gen/ruby*
               key-files:
                 - src/main/resources/templates/ruby/**
                 - src/spec/java/**/spec/ruby/*Spec.java
+            - name: ruby-image
+              paths:
+                - ~/.cache/openapi-gen-images/ruby*
+              key-files:
+                - src/spec/resources/docker/ruby*/Dockerfile
             - name: rust
               paths:
                 - ~/.cache/openapi-gen/rust*
               key-files:
                 - src/main/resources/templates/rust/**
                 - src/spec/java/**/spec/rust/*Spec.java
+            - name: rust-image
+              paths:
+                - ~/.cache/openapi-gen-images/rust*
+              key-files:
+                - src/spec/resources/docker/rust*/Dockerfile
             - name: swift
               paths:
                 - ~/.cache/openapi-gen/swift*
               key-files:
                 - src/main/resources/templates/swift/**
                 - src/spec/java/**/spec/swift/*Spec.java
+            - name: swift-image
+              paths:
+                - ~/.cache/openapi-gen-images/swift*
+              key-files:
+                - src/spec/resources/docker/swift*/Dockerfile
+            - name: helpers-image
+              paths:
+                - ~/.cache/openapi-gen-images/helpers
+              key-files:
+                - src/spec/resources/docker/helpers/*/Dockerfile
 
       - name: Mark the start of the run
         run: |

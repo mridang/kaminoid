@@ -1,29 +1,19 @@
 package io.github.mridang.codegen.spec.ruby;
 
-import io.github.mridang.codegen.spec.DockerImageSpec;
 import io.github.mridang.codegen.spec.LanguageSpec;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
-import org.testcontainers.utility.DockerImageName;
 
 @Tag("ruby")
-interface RubySpec extends LanguageSpec, DockerImageSpec {
+interface RubySpec extends LanguageSpec {
 
   @Override
   default String getGeneratorName() {
     return "ruby-plus";
   }
 
-  @Override
-  default DockerImageName getRuntimeImage() {
-    return DockerImageName.parse("ruby:4.0-alpine");
-  }
 
-  @Override
-  default String getDockerImage() {
-    return "ruby:4.0-alpine";
-  }
 
   @Override
   default Map<String, Object> getCodegenProperties() {
@@ -35,14 +25,7 @@ interface RubySpec extends LanguageSpec, DockerImageSpec {
 
   @Override
   default List<String> getSetupCommands() {
-    /* The compiler toolchain without build-base: build-base also pulls in
-     * fortify-headers, whose realpath wrapper aborts the zstd-ruby build on
-     * musl ("PATH_MAX unset"). gcc, g++, make, musl-dev and linux-headers
-     * build every native gem, the dev toolchain's (rbs/prism/strscan via
-     * steep) and the :optional codec group's (brotli, zstd-ruby), so the
-     * br/zstd decode tests run instead of skipping. */
     return List.of(
-        "apk add --update-cache gcc g++ make musl-dev linux-headers > /dev/null 2>&1",
         "bundle install --quiet");
   }
 

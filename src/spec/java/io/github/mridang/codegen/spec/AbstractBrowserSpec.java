@@ -14,44 +14,17 @@ import org.testcontainers.utility.MountableFile;
  * spec. A browser spec is not a {@link AbstractClientSpec}, because that base would overwrite the
  * language's parity record with this run, and it stays outside the parity catalogue.
  *
- * <p>Chromium is installed by {@link #CHROMIUM_SETUP} before the first browser command, and not
- * by the setup commands: the runtime container is shared by every spec of a language, so a setup
- * command of this spec never runs when another spec created the container first. The install is
- * skipped when the browser is already there and retried, because the package mirrors are flaky on
- * CI runners. The container runs as root and Chrome refuses to start as root with its sandbox on,
- * so {@link #CHROME} names a small script that starts the browser binary itself (not the
- * distribution's wrapper script) with {@code --no-sandbox}.
+ * <p>Chromium is part of the image: the Dockerfiles of the languages that have a browser target
+ * install it and write {@link #CHROME}. The container runs as root and Chrome refuses to start as
+ * root with its sandbox on, so {@link #CHROME} names a small script that starts the browser binary
+ * itself (not the distribution's wrapper script) with {@code --no-sandbox}, and without the
+ * browser's background update and sync traffic.
  */
 @Tag("browser")
 public abstract class AbstractBrowserSpec extends AbstractIntegrationSpec {
 
   /** The Chromium executable a browser run starts: the browser binary with its sandbox off. */
-  protected static final String CHROME = "/tmp/chrome-no-sandbox";
-
-  /**
-   * Installs Chromium with apt or apk and writes {@link #CHROME}, once per runtime container: the
-   * command returns at once when {@link #CHROME} exists. The runtime images are the published
-   * language images, not built from a Dockerfile here, so the browser cannot be baked into them.
-   */
-  static final String CHROMIUM_SETUP =
-      "[ -x "
-          + CHROME
-          + " ] && exit 0;"
-          + " if ! command -v chromium > /dev/null && ! command -v chromium-browser > /dev/null; then"
-          + " for i in 1 2 3 4 5; do"
-          + " if command -v apk > /dev/null; then"
-          + " apk add --no-cache -q chromium > /dev/null 2>&1 && break;"
-          + " else (apt-get update -qq && apt-get install -y -qq chromium) > /dev/null 2>&1"
-          + " && break; fi;"
-          + " echo \"chromium install attempt $i failed; retrying\" >&2; sleep 3; done; fi;"
-          + " browser=$(command -v chromium || command -v chromium-browser)"
-          + " || { echo \"chromium missing after retries\" >&2; exit 1; };"
-          + " chrome=/usr/lib/chromium/chromium;"
-          + " [ -x \"$chrome\" ] || chrome=$(readlink -f \"$browser\");"
-          + " printf '#!/bin/sh\\nexec %s --no-sandbox \"$@\"\\n' \"$chrome\" > "
-          + CHROME
-          + "; chmod +x "
-          + CHROME;
+  protected static final String CHROME = "/usr/local/bin/chrome-no-sandbox";
 
   /**
    * Files the browser run needs that the generated SDK does not ship, as their absolute path in
@@ -62,10 +35,10 @@ public abstract class AbstractBrowserSpec extends AbstractIntegrationSpec {
     return Map.of();
   }
 
-  /** {@link AbstractIntegrationSpec} requires a build command; the shared one installs Chromium. */
+  /** {@link AbstractIntegrationSpec} requires build commands; a browser run needs none. */
   @Override
   protected String[] getBuildCommands() {
-    return new String[] {CHROMIUM_SETUP};
+    return new String[] {};
   }
 
   /**
@@ -83,7 +56,7 @@ public abstract class AbstractBrowserSpec extends AbstractIntegrationSpec {
               container.copyFileToContainer(MountableFile.forClasspathResource(resource), path));
     }
 
-    ExecResult result = executeInRuntimeContainer(new String[] {CHROMIUM_SETUP, runCommand});
+    ExecResult result = executeInRuntimeContainer(new String[] {runCommand});
 
     assertThat(result.isSuccess())
         .withFailMessage("Browser suite failed:%n%s", result.output())
