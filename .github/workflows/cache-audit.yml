@@ -143,3 +143,4 @@ jobs:
             echo
             echo 'Outbound hosts per step are in the harden-runner insights link in the job log (egress-policy: audit).'
           } >> "$GITHUB_STEP_SUMMARY"
+# restore check
