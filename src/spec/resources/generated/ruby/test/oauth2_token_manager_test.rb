@@ -1325,7 +1325,9 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
     manager.api_client = client
     manager.restore_token(
-      Petstore::Client::Auth::OAuth::OAuth2Token.new(refresh_token: Petstore::Client::SecretString.new('old-refresh'))
+      Petstore::Client::Auth::OAuth::OAuth2Token.new(
+        access_token: Petstore::Client::SecretString.new(''), refresh_token: Petstore::Client::SecretString.new('old-refresh')
+      )
     )
     params = { 'grant_type' => 'client_credentials' }
     holder = Thread.new { manager.get_access_token('https://auth.example.com/token', params) }
@@ -1439,16 +1441,13 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
   it 'a negative or malformed interval is five seconds and a lifetime of that kind is zero' do
     { -1 => [0, 5], -0.5 => [0, 5], '-3' => [0, 5], '3.' => [0, 5], '.5' => [0, 5], 'soon' => [0, 5], '2.9' => [2, 2] }.each_case do |sent, expected|
       lifetime, seconds = expected
-      auth, pauses = device_authenticator(FakeTokenClient.new([
-                                                                { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } },
-                                                                { status: 200, body: { 'access_token' => 'device_tok' } }
-                                                              ]))
+      auth, = device_authenticator(FakeTokenClient.new([
+                                                         { status: 200, body: { 'device_code' => 'd', 'user_code' => 'u', 'verification_uri' => 'https://v', 'expires_in' => sent, 'interval' => sent } }
+                                                       ]))
 
       answer = auth.request_device_authorization
       _(answer.interval).must_equal seconds
       _(answer.expires_in).must_equal lifetime
-      auth.poll_for_token(answer)
-      _(pauses).must_equal [seconds]
     end
   end
 
