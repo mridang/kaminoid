@@ -31,6 +31,27 @@ public class OAuth2ImplicitAuthenticatorTest
     }
 
     [Fact(
+        DisplayName = "a client id with a control character is refused when the authenticator is built"
+    )]
+    [Trait("bhv", "authoauthtwoimplicit017")]
+    public void AClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt()
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OAuth2ImplicitAuthenticator(
+                "https://api.example.com",
+                "a\r\nb",
+                new Uri("https://auth.example.com/authorize"),
+                Scopes
+            )
+        );
+
+        Assert.Equal(
+            "OAuth2 client id must not contain CR, LF, or NUL characters",
+            refused.Message
+        );
+    }
+
+    [Fact(
         DisplayName = "the authorization URL and token request bodies keep one fixed parameter order and encoding"
     )]
     [Trait("bhv", "auth019")]

@@ -1912,6 +1912,23 @@ void main() {
       expect(auth.toString(), contains('clientId: device_client'));
     });
 
+    test('a client id with a control character is refused when the authenticator is built', tags: ['authoauthtwodevice951'], () {
+      for (final (id, credential) in [
+        ('a\r\nb', 'client id'),
+      ]) {
+        expect(
+          () => OAuth2DeviceAuthorizationAuthenticator(
+            'https://api.example.com',
+            id,
+            'https://auth.example.com/device',
+            'https://auth.example.com/token',
+            const ['read', 'write'],
+          ),
+          throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'OAuth2 $credential must not contain CR, LF, or NUL characters')),
+        );
+      }
+    });
+
     test('a restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval', tags: ['authoauthtwodevice950'], () async {
       final client = _FakeApiClient()..enqueue('');
       final auth = _InstantDeviceAuthenticator()

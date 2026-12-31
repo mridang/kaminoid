@@ -16,6 +16,18 @@ import Testing
 
     // MARK: - Tests
 
+    // bhv: authoauthtwoimplicit017
+    @Test("a client id with a control character is refused when the authenticator is built")
+    func testAClientIDWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for (id, credential) in [("a\r\nb", "client id")] {
+            #expect(throws: ConfigurationException.invalidArgument("OAuth2 \(credential) must not contain CR, LF, or NUL characters")) {
+                try OAuth2ImplicitAuthenticator(
+                    host: "https://api.example.com", clientID: id,
+                    authorizationURL: "https://auth.example.com/authorize", scopes: ["read"])
+            }
+        }
+    }
+
     /* The token is set from the redirect callback while requests read it from
        other threads; every read sees a complete token, never a torn one. */
     // bhv: auth030

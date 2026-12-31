@@ -101,6 +101,27 @@ import Testing
 
   // MARK: - Tests
 
+  // bhv: authoidc951
+  @Test(
+    "a client id or client secret with a control character is refused when the authenticator is built"
+  )
+  func testAClientIDOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+    for (id, secret, credential) in [
+      ("a\r\nb", "secret", "client id"), ("id", "a\nb", "client secret"),
+    ] {
+      #expect(
+        throws: ConfigurationException.invalidArgument(
+          "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+      ) {
+        try OpenIdConnectAuthenticator(
+          host: "https://api.example.com",
+          openIDConnectURL: "https://auth.example.com/.well-known/openid-configuration",
+          clientID: id, clientSecret: secret,
+          redirectURI: "https://app.example.com/callback", scopes: ["openid"])
+      }
+    }
+  }
+
   // bhv: authoidc002
   @Test("builds authorization url from discovery")
   func testBuildsAuthorizationUrlFromDiscovery() async throws {

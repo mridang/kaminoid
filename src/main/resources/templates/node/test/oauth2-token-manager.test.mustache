@@ -1930,6 +1930,13 @@ describe('OAuth2DeviceAuthorizationAuthenticator', () => {
     expect(sent.map((call) => call.body)).toEqual(['client_id=device-client&token=saved&token_type_hint=access_token']);
     await expect(auth.getAuthHeadersAsync()).rejects.toThrow('Must call pollForToken() before making API requests');
   });
+
+  // bhv: authoauthtwodevice951
+  test('a client id with a control character is refused when the authenticator is built', () => {
+    expect(
+      () => new OAuth2DeviceAuthorizationAuthenticator('https://api.example.com', 'a\r\nb', 'https://auth.example.com/device', 'https://auth.example.com/token', ['read'])
+    ).toThrow(new TypeError('OAuth2 client id must not contain CR, LF, or NUL characters'));
+  });
 {{#deviceAuthorizationSchemes}}
 
   // bhv: authoauthtwodevice706

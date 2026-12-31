@@ -1592,6 +1592,24 @@ func TestOpenIdConnectAuthenticator_DoesNotSendTheTransportDefaultHeadersToTheDi
 	}
 }
 
+// bhv: authoidc951
+func TestOpenIdConnectAuthenticator_AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id, secret string
+		want       error
+	}{
+		{"a\r\nb", "my-client-secret", oauth.ErrOAuth2ClientIDControlChar},
+		{"my-client-id", "a\nb", oauth.ErrOAuth2ClientSecretControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOpenIdConnectAuthenticator("https://api.example.com", "https://auth.example.com/.well-known/openid-configuration", c.id, c.secret, "https://app.example.com/callback", []string{"openid", "profile"})
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, %q, expected %v, got %v", c.id, c.secret, c.want, err)
+		}
+	}
+}
+
 // A token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange.
 // bhv: authoidc950
 func TestOpenIdConnectAuthenticator_ATokenRestoredBeforeTheFirstDiscoveryNeedsNoCodeExchangeAndARevokedOneNeedsANewOne(t *testing.T) {

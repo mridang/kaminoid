@@ -2577,6 +2577,24 @@ describe("OAuth2DeviceAuthorizationAuthenticator", () => {
     );
   });
 
+  // bhv: authoauthtwodevice951
+  test("a client id with a control character is refused when the authenticator is built", () => {
+    expect(
+      () =>
+        new OAuth2DeviceAuthorizationAuthenticator(
+          "https://api.example.com",
+          "a\r\nb",
+          "https://auth.example.com/device",
+          "https://auth.example.com/token",
+          ["read"],
+        ),
+    ).toThrow(
+      new TypeError(
+        "OAuth2 client id must not contain CR, LF, or NUL characters",
+      ),
+    );
+  });
+
   // bhv: authoauthtwodevice706
   test("the generated device scheme wrapper passes the spec URLs and scopes in declared order", async () => {
     const sent: Sent[] = [];

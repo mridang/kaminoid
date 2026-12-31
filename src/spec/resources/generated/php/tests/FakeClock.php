@@ -5,24 +5,38 @@ declare(strict_types=1);
 namespace PetstoreClient\Test;
 
 use DateTimeImmutable;
-use Psr\Clock\ClockInterface;
+use PetstoreClient\Clock;
 
 /**
  * A hand-written clock for tests. It stands still until the test moves it, so no test waits for
  * real time and no test replaces a global function.
  */
-final class FakeClock implements ClockInterface
+final class FakeClock implements Clock
 {
+    private float $wallStep = 0.0;
+
     public function __construct(private float $seconds = 1_000_000.0)
     {
     }
 
     public function now(): DateTimeImmutable
     {
-        $whole = (int) floor($this->seconds);
-        $microseconds = (int) round(($this->seconds - $whole) * 1_000_000);
+        $seconds = $this->seconds + $this->wallStep;
+        $whole = (int) floor($seconds);
+        $microseconds = (int) round(($seconds - $whole) * 1_000_000);
 
         return (new DateTimeImmutable('@' . $whole))->modify('+' . $microseconds . ' microseconds');
+    }
+
+    public function monotonic(): float
+    {
+        return $this->seconds;
+    }
+
+    /** Step the wall clock alone, as an operator or a time service does; the monotonic reading stays. */
+    public function stepWall(float $seconds): void
+    {
+        $this->wallStep += $seconds;
     }
 
     /** Move the clock to the given epoch second. */

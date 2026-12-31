@@ -49,6 +49,30 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
   end
 
   describe "OAuth2PasswordAuthenticator" do
+    @tag bhv: "authoauthtwopassword951"
+    test "a client id, client secret, username or password with a control character is refused when the authenticator is built" do
+      for {id, secret, user, pass, credential} <- [
+            {"a\r\nb", "secret", "user", "pass", "client id"},
+            {"id", "a\nb", "user", "pass", "client secret"},
+            {"id", "secret", "a\0b", "pass", "username"},
+            {"id", "secret", "user", "a\r\nb", "password"}
+          ] do
+        assert_raise ArgumentError,
+                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+                         "https://api.example.com",
+                         id,
+                         secret,
+                         "https://auth.example.com/token",
+                         user,
+                         pass,
+                         ["read"]
+                       )
+                     end
+      end
+    end
+
     @tag bhv: "authoauthtwoauthcode020"
     test "the password scheme wrapper sends the spec scopes and urls" do
       auth =

@@ -220,6 +220,38 @@ test('an injected clock decides when a cached token expires', function (): void 
     expect($calls)->toBe(2);
 })->group('authoauthtwotokenmgr800');
 
+test(
+    'a cached token expires by elapsed time, so a step of the wall clock changes nothing',
+    function (): void {
+        $clock = new FakeClock(1000.0);
+        $calls = 0;
+        $http = new MockHttpClient(function () use (&$calls): MockResponse {
+            $calls++;
+            $token = $calls === 1 ? 'first' : 'second';
+            return new MockResponse(
+                (string) json_encode(['access_token' => $token, 'expires_in' => 60]),
+                ['http_code' => 200, 'response_headers' => ['Content-Type: application/json']]
+            );
+        });
+        $api = new StubbedDefaultApiClient($http, TransportOptions::builder()->clock($clock)->build());
+        $manager = new OAuth2TokenManager();
+        $manager->setApiClient($api);
+
+        $params = ['grant_type' => 'client_credentials'];
+        expect($manager->getAccessToken('https://auth.example.com/token', $params))->toBe('first');
+
+        $clock->stepWall(3600);
+        $clock->advance(1);
+        expect($manager->getAccessToken('https://auth.example.com/token', $params))->toBe('first');
+        expect($calls)->toBe(1);
+
+        $clock->stepWall(-3600);
+        $clock->advance(30);
+        expect($manager->getAccessToken('https://auth.example.com/token', $params))->toBe('second');
+        expect($calls)->toBe(2);
+    }
+)->group('authoauthtwotokenmgr960');
+
 test('expires in applies one margin capped at half the lifetime', function (): void {
     // One margin of min(60 s, expires_in / 2): a 30 s token is cached.
     $client = new MockTokenApiClient();
@@ -266,8 +298,8 @@ test('an expires in beyond one year is clamped to one year', function (mixed $ex
 
     $expiry = (new \ReflectionProperty(OAuth2TokenManager::class, 'tokenExpiry'))->getValue($manager);
     expect($expiry)->toBeFloat();
-    expect($expiry)->toBeLessThanOrEqual(microtime(true) + 31536000.0);
-    expect($expiry)->toBeGreaterThan(microtime(true) + 31536000.0 - 120.0);
+    expect($expiry)->toBeLessThanOrEqual(hrtime(true) / 1e9 + 31536000.0);
+    expect($expiry)->toBeGreaterThan(hrtime(true) / 1e9 + 31536000.0 - 120.0);
 })->group('authoauthtwotokenmgr005')->with([9999999999, 1.0e20, '9999999999', '99999999999999999999999999']);
 
 test('the token request body is serialised with its parameters in one fixed key order', function (): void {
@@ -1716,6 +1748,19 @@ test('the device authorization request posts the client id and space separated s
 })->group('authoauthtwodevice700');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
+test(
+    'a client id with a control character is refused when the authenticator is built',
+    function (): void {
+        expect(fn () => new OAuth2DeviceAuthorizationAuthenticator(
+            'https://api.example.com',
+            "a\r\nb",
+            'https://auth.example.com/device',
+            'https://auth.example.com/token',
+            ['read']
+        ))->toThrow(new \InvalidArgumentException('OAuth2 client id must not contain CR, LF, or NUL characters'));
+    }
+)->group('authoauthtwodevice951');
+
 test('an unusable device authorization response fails with the exact OAuth2 token error', function (string $body, string $message): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(deviceAnswer(200, $body));
@@ -1912,12 +1957,3 @@ test('the generated device scheme wrapper passes the spec URLs and scopes in dec
     parse_str((string) $client->capturedRequests[0]['body'], $form);
     expect($form['scope'] ?? null)->toBe('pets:read pets:write');
 })->group('authoauthtwodevice706');
-
-test('the default clock stays near the wall clock and never steps back', function (): void {
-    $clock = new \PetstoreClient\SystemClock();
-    $first = $clock->now();
-    $second = $clock->now();
-
-    expect($second >= $first)->toBeTrue();
-    expect(abs((float) $second->format('U.u') - microtime(true)))->toBeLessThan(1.0);
-})->group('langphp975');

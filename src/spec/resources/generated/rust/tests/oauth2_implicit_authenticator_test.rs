@@ -162,6 +162,25 @@ async fn an_empty_access_token_is_refused() {
     assert!(auth.try_auth_headers().await.is_err());
 }
 
+#[test]
+/* bhv: authoauthtwoimplicit017 */
+fn a_client_id_with_a_control_character_is_refused_when_the_authenticator_is_built() {
+    for (id, credential) in [("a\r\nb", "client id")] {
+        let refused = OAuth2ImplicitAuthenticator::new(
+            "https://api.example.com",
+            id,
+            "https://auth.example.com/authorize",
+            vec!["read".to_string(), "write".to_string()],
+        );
+        let expected = format!("OAuth2 {credential} must not contain CR, LF, or NUL characters");
+        assert!(
+            matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if *text == expected),
+            "{:?}",
+            refused.err()
+        );
+    }
+}
+
 /// RFC 7230 §3.2.6: a token outside printable ASCII is refused with the canonical
 /// message, and the token already set is kept.
 #[tokio::test]

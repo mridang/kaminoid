@@ -1,0 +1,23 @@
+{{>api_info}}
+namespace {{invokerPackage}};
+
+use Psr\Clock\ClockInterface;
+
+/**
+ * The clock the SDK reads time from: the wall-clock time of PSR-20 and a monotonic reading.
+ *
+ * The wall clock tells the SDK what time it is, for an HTTP date, a token's expiry date or an
+ * id_token's lifetime. The monotonic reading tells it how much time has passed, for the expiry
+ * of a cached token and the budget of a call, so that a step of the system clock changes
+ * neither. A caller or a test passes its own clock through
+ * {@see TransportOptionsBuilder::clock()}; a plain PSR-20 clock works too, and the SDK then
+ * measures elapsed time on its wall clock.
+ */
+interface Clock extends ClockInterface
+{
+    /**
+     * Seconds on a clock that never goes backwards, from an origin that means nothing by itself.
+     * Only the difference of two readings is meaningful.
+     */
+    public function monotonic(): float;
+}

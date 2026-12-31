@@ -1042,6 +1042,24 @@ func TestOAuth2AuthorizationCodeAuthenticator_AGeneratedPKCEVerifierIs43Unreserv
 	}
 }
 
+// bhv: authoauthtwoauthcode951
+func TestOAuth2AuthorizationCodeAuthenticator_AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id, secret string
+		want       error
+	}{
+		{"a\r\nb", "my-client-secret", oauth.ErrOAuth2ClientIDControlChar},
+		{"my-client-id", "a\nb", oauth.ErrOAuth2ClientSecretControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOAuth2AuthorizationCodeAuthenticator("https://api.example.com", c.id, c.secret, "https://auth.example.com/authorize", "https://auth.example.com/token", "https://app.example.com/callback", []string{"read", "write"}, "")
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, %q, expected %v, got %v", c.id, c.secret, c.want, err)
+		}
+	}
+}
+
 // A restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange.
 // bhv: authoauthtwoauthcode950
 func TestOAuth2AuthorizationCodeAuthenticator_ARestoredTokenNeedsNoCodeExchangeAndARevokedOneNeedsANewOne(t *testing.T) {

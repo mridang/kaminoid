@@ -2784,6 +2784,23 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       }
     end
 
+    @tag bhv: "authoauthtwodevice951"
+    test "a client id with a control character is refused when the authenticator is built" do
+      for {id, credential} <- [{"a\r\nb", "client id"}] do
+        assert_raise ArgumentError,
+                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
+                     fn ->
+                       OAuth2DeviceAuthorizationAuthenticator.new(
+                         "https://api.example.com",
+                         id,
+                         "https://auth.example.com/device",
+                         "https://auth.example.com/token",
+                         ["read"]
+                       )
+                     end
+      end
+    end
+
     @tag bhv: "authoauthtwodevice700"
     test "the device authorization request posts the client id and space separated scopes" do
       fake_client =

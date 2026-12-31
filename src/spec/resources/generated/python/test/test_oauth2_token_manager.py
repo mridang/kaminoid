@@ -2124,6 +2124,22 @@ def _authorization(interval: int, expires_in: int = 600) -> DeviceAuthorization:
 
 
 class TestOAuth2DeviceAuthorizationAuthenticator:
+    @pytest.mark.bhv("authoauthtwodevice951")
+    def test_a_client_id_with_a_control_character_is_refused_when_the_authenticator_is_built(
+        self,
+    ) -> None:
+        with pytest.raises(
+            ValueError,
+            match="OAuth2 client id must not contain CR, LF, or NUL characters",
+        ):
+            OAuth2DeviceAuthorizationAuthenticator(
+                host="https://api.example.com",
+                client_id="a\r\nb",
+                device_authorization_url=_DEVICE_URL,
+                token_url="https://auth.example.com/token",
+                scopes=["read"],
+            )
+
     @pytest.mark.bhv("authoauthtwodevice700")
     def test_the_device_authorization_request_posts_the_client_id_and_space_separated_scopes(
         self,

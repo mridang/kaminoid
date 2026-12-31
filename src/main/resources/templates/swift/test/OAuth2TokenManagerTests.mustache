@@ -2111,6 +2111,19 @@ import Testing
         return auth
     }
 
+    // bhv: authoauthtwodevice951
+    @Test("a client id with a control character is refused when the authenticator is built")
+    func testAClientIDWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for (id, credential) in [("a\r\nb", "client id")] {
+            #expect(throws: ConfigurationException.invalidArgument("OAuth2 \(credential) must not contain CR, LF, or NUL characters")) {
+                try OAuth2DeviceAuthorizationAuthenticator(
+                    host: "https://api.example.com", clientID: id,
+                    deviceAuthorizationURL: "https://auth.example.com/device",
+                    tokenURL: "https://auth.example.com/token", scopes: ["read"])
+            }
+        }
+    }
+
     /* A negative or malformed interval is five seconds, and a lifetime of that kind is zero. */
     // bhv: authoauthtwodevice708
     @Test("a negative or malformed interval is five seconds and a lifetime of that kind is zero")

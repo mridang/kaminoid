@@ -11,6 +11,22 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticatorTest do
   end
 
   describe "OAuth2ImplicitAuthenticator" do
+    @tag bhv: "authoauthtwoimplicit017"
+    test "a client id with a control character is refused when the authenticator is built" do
+      for {id, credential} <- [{"a\r\nb", "client id"}] do
+        assert_raise ArgumentError,
+                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.new(
+                         "https://api.example.com",
+                         id,
+                         "https://auth.example.com/authorize",
+                         ["read"]
+                       )
+                     end
+      end
+    end
+
     @tag bhv: "authoauthtwoimplicit006"
     test "generated scheme wrapper uses its spec url and scopes" do
       auth =

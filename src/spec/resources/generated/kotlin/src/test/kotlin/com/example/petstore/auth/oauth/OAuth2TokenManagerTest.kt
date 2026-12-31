@@ -2361,6 +2361,23 @@ class OAuth2TokenManagerTest {
         }
 
     @Test
+    @Tag("authoauthtwodevice951")
+    @DisplayName("a client id with a control character is refused when the authenticator is built")
+    fun aClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        val refused =
+            org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
+                OAuth2DeviceAuthorizationAuthenticator(
+                    "https://api.example.com",
+                    "a\r\nb",
+                    "https://auth.example.com/device",
+                    "https://auth.example.com/token",
+                    listOf("read"),
+                )
+            }
+        assertEquals("OAuth2 client id must not contain CR, LF, or NUL characters", refused.message)
+    }
+
+    @Test
     @Tag("authoauthtwodevice706")
     @DisplayName("the generated device scheme wrapper passes the spec UR ls and scopes in declared order")
     fun theGeneratedDeviceSchemeWrapperPassesTheSpecURLsAndScopesInDeclaredOrder() =

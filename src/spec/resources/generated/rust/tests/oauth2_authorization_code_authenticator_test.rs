@@ -21,7 +21,7 @@ use petstore::auth::oauth::{
 };
 use petstore::auth::Authenticator;
 use petstore::auth::HttpAwareAuthenticator;
-use petstore::{OAuth2AuthorizationCodeException, SecretString};
+use petstore::{ConfigurationException, OAuth2AuthorizationCodeException, SecretString};
 
 struct FakeApiClient {
     responses: Mutex<Vec<ApiHttpResponse>>,
@@ -1126,6 +1126,33 @@ async fn a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_ev
         );
     }
     assert_ne!(verifiers[0], verifiers[1]);
+}
+
+#[test]
+/* bhv: authoauthtwoauthcode951 */
+fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
+) {
+    for (id, secret, credential) in [
+        ("a\r\nb", "my-client-secret", "client id"),
+        ("my-client-id", "a\nb", "client secret"),
+    ] {
+        let refused = OAuth2AuthorizationCodeAuthenticator::new(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/authorize",
+            "https://auth.example.com/token",
+            "https://app.example.com/callback",
+            vec!["read".to_string(), "write".to_string()],
+            "",
+        );
+        let expected = format!("OAuth2 {credential} must not contain CR, LF, or NUL characters");
+        assert!(
+            matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if *text == expected),
+            "{:?}",
+            refused.err()
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

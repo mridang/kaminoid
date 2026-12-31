@@ -398,6 +398,7 @@ public class BetterPHPCodegen extends AbstractBetterCodegen {
             filePlan.add("object_serializer.mustache", invokerFolder, "ObjectSerializer.php");
             filePlan.add("value_serializer.mustache", invokerFolder, "ValueSerializer.php");
             filePlan.add("precise_duration.mustache", invokerFolder, "PreciseDuration.php");
+            filePlan.add("clock.mustache", invokerFolder, "Clock.php");
             filePlan.add("system_clock.mustache", invokerFolder, "SystemClock.php");
             filePlan.add("sleeper.mustache", invokerFolder, "Sleeper.php");
             filePlan.add("system_sleeper.mustache", invokerFolder, "SystemSleeper.php");

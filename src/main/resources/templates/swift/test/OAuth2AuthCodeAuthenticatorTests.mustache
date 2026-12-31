@@ -70,6 +70,20 @@ import Testing
 
     // MARK: - Tests
 
+    // bhv: authoauthtwoauthcode951
+    @Test("a client id or client secret with a control character is refused when the authenticator is built")
+    func testAClientIDOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for (id, secret, credential) in [("a\r\nb", "secret", "client id"), ("id", "a\nb", "client secret")] {
+            #expect(throws: ConfigurationException.invalidArgument("OAuth2 \(credential) must not contain CR, LF, or NUL characters")) {
+                try OAuth2AuthorizationCodeAuthenticator(
+                    host: "https://api.example.com", clientID: id, clientSecret: secret,
+                    authorizationURL: "https://auth.example.com/authorize",
+                    tokenURL: "https://auth.example.com/token",
+                    redirectURI: "https://app.example.com/callback", scopes: ["read"])
+            }
+        }
+    }
+
     /* The exchanged flag is written by exchangeCode on the callback thread and
        read on request threads; concurrent readers all see a settled value. */
     // bhv: langswift047

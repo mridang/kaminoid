@@ -129,6 +129,22 @@ void main() {
   });
 
   group('OAuth2ImplicitAuthenticator wire format', () {
+    test('a client id with a control character is refused when the authenticator is built', tags: ['authoauthtwoimplicit017'], () {
+      for (final (id, credential) in [
+        ('a\r\nb', 'client id'),
+      ]) {
+        expect(
+          () => OAuth2ImplicitAuthenticator(
+            'https://api.example.com',
+            id,
+            'https://auth.example.com/authorize',
+            ['read', 'write'],
+          ),
+          throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'OAuth2 $credential must not contain CR, LF, or NUL characters')),
+        );
+      }
+    });
+
     test('rejects a non ASCII access token with the RFC 7230 message', tags: ['authoauthtwoimplicit014'], () {
       final auth = _createAuthenticator();
 

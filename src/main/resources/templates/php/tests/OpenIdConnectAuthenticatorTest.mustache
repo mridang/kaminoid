@@ -56,6 +56,23 @@ function openIdConnectAuthenticatorServing(
     return [$authenticator, $client];
 }
 
+test(
+    'a client id or client secret with a control character is refused when the authenticator is built',
+    function (string $id, string $secret, string $name): void {
+        expect(fn () => new OpenIdConnectAuthenticator(
+            'https://api.example.com',
+            'https://auth.example.com/.well-known/openid-configuration',
+            $id,
+            $secret,
+            'https://app.example.com/callback',
+            []
+        ))->toThrow(new \InvalidArgumentException("OAuth2 {$name} must not contain CR, LF, or NUL characters"));
+    }
+)->group('authoidc951')->with([
+    'a client id with CR and LF' => ["a\r\nb", 'secret', 'client id'],
+    'a client secret with LF' => ['id', "a\nb", 'client secret'],
+]);
+
 test('builds authorization url from discovery', function (): void {
     $client = makeOpenIdConnectMockClientWithDiscovery();
 

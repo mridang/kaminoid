@@ -2811,6 +2811,23 @@ func TestOAuth2TokenManager_BeforePollingCompletesTheAuthenticatorRefusesAndAfte
 	})
 }
 
+// bhv: authoauthtwodevice951
+func TestOAuth2TokenManager_AClientIdWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id   string
+		want error
+	}{
+		{"a\r\nb", oauth.ErrOAuth2ClientIDControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOAuth2DeviceAuthorizationAuthenticator("https://api.example.com", c.id, "https://auth.example.com/device", "https://auth.example.com/token", []string{"read", "write"}, "")
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, expected %v, got %v", c.id, c.want, err)
+		}
+	}
+}
+
 // A restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval.
 // bhv: authoauthtwodevice950
 func TestOAuth2TokenManager_ARestoredTokenNeedsNoPollAndARevokedOneNeedsANewApproval(t *testing.T) {

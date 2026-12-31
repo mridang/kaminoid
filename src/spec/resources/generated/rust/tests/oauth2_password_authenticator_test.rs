@@ -22,6 +22,7 @@ use petstore::auth::oauth::client_auth_method::ClientAuthMethod;
 use petstore::auth::oauth::{LegacyAuthPasswordAuthenticator, OAuth2PasswordAuthenticator};
 use petstore::auth::Authenticator;
 use petstore::auth::HttpAwareAuthenticator;
+use petstore::ConfigurationException;
 
 struct FakeApiClient {
     responses: Mutex<Vec<ApiHttpResponse>>,
@@ -754,6 +755,59 @@ async fn the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_
         "{}",
         refresh_body
     );
+}
+
+#[test]
+/* bhv: authoauthtwopassword951 */
+fn a_client_id_client_secret_username_or_password_with_a_control_character_is_refused_when_the_authenticator_is_built(
+) {
+    for (id, secret, user, pass, credential) in [
+        (
+            "a\r\nb",
+            "my-client-secret",
+            "testuser",
+            "testpass",
+            "client id",
+        ),
+        (
+            "my-client-id",
+            "a\nb",
+            "testuser",
+            "testpass",
+            "client secret",
+        ),
+        (
+            "my-client-id",
+            "my-client-secret",
+            "a\0b",
+            "testpass",
+            "username",
+        ),
+        (
+            "my-client-id",
+            "my-client-secret",
+            "testuser",
+            "a\r\nb",
+            "password",
+        ),
+    ] {
+        let refused = OAuth2PasswordAuthenticator::new(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/token",
+            user,
+            pass,
+            vec!["read".to_string(), "write".to_string()],
+            "",
+        );
+        let expected = format!("OAuth2 {credential} must not contain CR, LF, or NUL characters");
+        assert!(
+            matches!(&refused, Err(ConfigurationException::InvalidArgument(text)) if *text == expected),
+            "{:?}",
+            refused.err()
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

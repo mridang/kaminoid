@@ -182,6 +182,7 @@ authoauthtwoauthcode027 | Asking for headers before the code is exchanged raises
 authoauthtwoauthcode030 | Auth headers before the code exchange fail naming the exchange call to make first
 authoauthtwoauthcode032 | The authorization code exchange body uses a fixed parameter order
 authoauthtwoauthcode950 | A restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange
+authoauthtwoauthcode951 | A client id or client secret that holds CR, LF or NUL is refused when the authorization code authenticator is built, and nothing is sent
 authoauthtwoclientcred001 | Basic auth keeps the unreserved tilde literal and percent-encodes * ! ' ( ) | multi
 authoauthtwoclientcred002 | Basic auth url encodes client id and secret | multi
 authoauthtwoclientcred003 | A fetched token is reused across calls
@@ -208,6 +209,7 @@ authoauthtwodevice706 | The generated per-scheme wrapper of a deviceAuthorizatio
 authoauthtwodevice707 | An expired access token of the device flow with no refresh token fails locally with the OAuth 2 token error The access token has expired and no refresh token is held, and no request is sent
 authoauthtwodevice708 | A negative or malformed interval of a device authorization response is five seconds, and a lifetime of that kind is zero
 authoauthtwodevice950 | A restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval
+authoauthtwodevice951 | A client id that holds CR, LF or NUL is refused when the device authorization authenticator is built, and nothing is sent
 authoauthtwoimplicit002 | Builds authorization url with client id
 authoauthtwoimplicit003 | Builds authorization url with response type token
 authoauthtwoimplicit004 | Builds authorization url with scopes
@@ -217,6 +219,7 @@ authoauthtwoimplicit012 | A request fails when the access token is not set
 authoauthtwoimplicit013 | An empty access token is refused
 authoauthtwoimplicit014 | Rejects a non-ASCII access token with the RFC 7230 message
 authoauthtwoimplicit016 | An implicit access token may contain a tab
+authoauthtwoimplicit017 | A client id that holds CR, LF or NUL is refused when the implicit authenticator is built
 authoauthtwopassword004 | InvalidateAccessToken keeps the refresh token and refreshes with it
 authoauthtwopassword006 | Password sends the refresh grant to the refresh url and falls back to the token url
 authoauthtwopassword008 | Refresh in basic mode carries the basic header and no client id
@@ -231,6 +234,7 @@ authoauthtwopassword020 | Without a refreshUrl the refresh grant also goes to to
 authoauthtwopassword021 | The password grant token request body uses a fixed parameter order
 authoauthtwopassword022 | The generated password scheme wrapper sends the first grant to the declared token URL and the refresh grant to the declared refresh URL
 authoauthtwopassword950 | The password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication
+authoauthtwopassword951 | A client id, client secret, username or password that holds CR, LF or NUL is refused when the password authenticator is built, and nothing is sent
 authoauthtwotokenmgr001 | A 2xx token response that is not JSON raises the OAuth2 token error
 authoauthtwotokenmgr002 | A bearer or absent token_type is accepted
 authoauthtwotokenmgr003 | A refresh response without expires_in clears the stale expiry
@@ -337,6 +341,7 @@ authoidc053 | A max-age with more digits than an integer holds is read as the on
 authoidc054 | Discovery follows a redirect and carries none of the transport default headers
 authoidc055 | A discovery request answered with 503 is sent again under the retry settings of the transport
 authoidc950 | A token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange
+authoidc951 | A client id or client secret that holds CR, LF or NUL is refused when the OpenID Connect authenticator is built, and nothing is sent
 authscheme001 | ${name} reads its own credential variables from the environment
 authscheme002 | Explicit arguments need no environment
 authscheme003 | A scheme authenticator fails at construction naming the variable when its environment variable is empty
@@ -1559,7 +1564,6 @@ langphp971 | A form field that is not valid UTF-8 is refused with the serializat
 langphp972 | The text form of a page shows its item count and status and never its items, cursor or body.
 langphp973 | A number and a boolean sent as text/plain are written in their canonical text.
 langphp974 | Reading an event stream that the caller closed ends it with no more items and raises nothing.
-langphp975 | The default clock is read once from the wall clock and then advanced by the monotonic clock, so it stays near the wall clock and never steps back.
 langpython001 | Operation prose reaches the docstring verbatim.
 langpython002 | Path parameter doc carries the required label.
 langpython003 | Every constructor chains the given cause.

@@ -1400,6 +1400,16 @@ describe Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator d
     )
   end
 
+  # bhv: authoauthtwodevice951
+  it 'a client id with a control character is refused when the authenticator is built' do
+    refused = assert_raises(ArgumentError) do
+      Petstore::Client::Auth::OAuth::OAuth2DeviceAuthorizationAuthenticator.new(
+        'https://api.example.com', "a\r\nb", 'https://auth.example.com/device', 'https://auth.example.com/token', %w[read]
+      )
+    end
+    _(refused.message).must_equal 'OAuth2 client id must not contain CR, LF, or NUL characters'
+  end
+
   # bhv: authoauthtwodevice700
   it 'the device authorization request posts the client id and space separated scopes' do
     client = FakeTokenClient.new([

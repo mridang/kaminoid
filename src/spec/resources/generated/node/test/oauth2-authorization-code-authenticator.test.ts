@@ -81,6 +81,31 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     authenticator.setApiClient(mockClient);
   });
 
+  // bhv: authoauthtwoauthcode951
+  test("a client id or client secret with a control character is refused when the authenticator is built", () => {
+    for (const [id, secret, credential] of [
+      ["a\r\nb", "secret", "client id"],
+      ["id", "a\nb", "client secret"],
+    ]) {
+      expect(
+        () =>
+          new OAuth2AuthorizationCodeAuthenticator(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/authorize",
+            "https://auth.example.com/token",
+            "https://myapp.example.com/callback",
+            ["read"],
+          ),
+      ).toThrow(
+        new TypeError(
+          `OAuth2 ${credential} must not contain CR, LF, or NUL characters`,
+        ),
+      );
+    }
+  });
+
   // bhv: auth052
   test("an OAuth authenticator with no token refuses to produce headers", async () => {
     expect(() => authenticator.getAuthHeaders()).toThrow(

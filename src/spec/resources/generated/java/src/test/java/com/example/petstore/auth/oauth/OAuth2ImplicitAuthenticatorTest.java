@@ -34,6 +34,23 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
+  @Tag("authoauthtwoimplicit017")
+  @DisplayName("a client id with a control character is refused when the authenticator is built")
+  void aClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+    IllegalArgumentException refused =
+        org.junit.jupiter.api.Assertions.assertThrowsExactly(
+            IllegalArgumentException.class,
+            () ->
+                new OAuth2ImplicitAuthenticator(
+                    "https://api.example.com",
+                    "a\r\nb",
+                    "https://auth.example.com/authorize",
+                    java.util.List.of("read")));
+    assertEquals(
+        "OAuth2 client id must not contain CR, LF, or NUL characters", refused.getMessage());
+  }
+
+  @Test
   @Tag("authoauthtwoimplicit003")
   @DisplayName("builds authorization url with response type token")
   void buildsAuthorizationUrlWithResponseTypeToken() {

@@ -169,6 +169,23 @@ func TestOAuth2ImplicitAuthenticator_AnImplicitAccessTokenMayContainATab(t *test
 	}
 }
 
+// bhv: authoauthtwoimplicit017
+func TestOAuth2ImplicitAuthenticator_AClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		id   string
+		want error
+	}{
+		{"a\r\nb", oauth.ErrOAuth2ClientIDControlChar},
+	}
+	for _, c := range cases {
+		authObj, err := oauth.NewOAuth2ImplicitAuthenticator("https://api.example.com", c.id, "https://auth.example.com/authorize", []string{"read", "write"})
+		if !errors.Is(err, c.want) || authObj != nil {
+			t.Errorf("%q, expected %v, got %v", c.id, c.want, err)
+		}
+	}
+}
+
 // bhv: authoauthtwoimplicit014
 func TestOAuth2ImplicitAuthenticator_RejectsANonASCIIAccessTokenWithTheRFC7230Message(t *testing.T) {
 	t.Parallel()

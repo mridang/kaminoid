@@ -3235,6 +3235,28 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
+        DisplayName = "a client id with a control character is refused when the authenticator is built"
+    )]
+    [Trait("bhv", "authoauthtwodevice951")]
+    public void AClientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt()
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OAuth2DeviceAuthorizationAuthenticator(
+                "https://api.example.com",
+                "a\r\nb",
+                DeviceUrl,
+                TokenUrl,
+                DeviceScopes
+            )
+        );
+
+        Assert.Equal(
+            "OAuth2 client id must not contain CR, LF, or NUL characters",
+            refused.Message
+        );
+    }
+
+    [Fact(
         DisplayName = "the generated device scheme wrapper passes the spec UR ls and scopes in declared order"
     )]
     [Trait("bhv", "authoauthtwodevice706")]
