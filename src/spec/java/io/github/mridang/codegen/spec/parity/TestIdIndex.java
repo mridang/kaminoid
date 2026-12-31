@@ -335,7 +335,7 @@ public final class TestIdIndex {
                   List.of(".php"),
                   Pattern.compile("->group\\('" + ID + "'\\)"),
                   true,
-                  Pattern.compile("\\b(?:test|it)\\(\\s*'((?:[^'\\\\]|\\\\.)*)'"),
+                  Pattern.compile("\\b(?:test|it)\\(\\s*(?:/\\*[^*]*\\*/\\s*)?'((?:[^'\\\\]|\\\\.)*)'"),
                   List.of(),
                   Pattern.compile("\\bdescribe\\(\\s*'((?:[^'\\\\]|\\\\.)*)'"))),
           Map.entry(

@@ -25,6 +25,7 @@ use PetstoreClient\Auth\OAuth\OAuth2Token;
 use PetstoreClient\SecretString;
 
 test(
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a client id, client secret, username or password with a control character is refused when the authenticator is built',
     function (string $id, string $secret, string $username, string $password, string $name): void {
         expect(fn () => new OAuth2PasswordAuthenticator(

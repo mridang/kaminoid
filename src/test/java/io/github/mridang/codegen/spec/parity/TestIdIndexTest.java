@@ -174,6 +174,27 @@ class TestIdIndexTest {
   }
 
   @Test
+  void shouldReadAPhpNameThatFollowsTheLineLengthDirectiveOfTheFormatter() {
+    TestIdIndex index =
+        new TestIdIndex(
+            TestIdIndex.read(
+                "php",
+                "RetryTest",
+                """
+                test(
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                    'retries on 503',
+                    function (int $status): void {
+                    }
+                )->group('transport014')->with([503]);
+                """));
+
+    assertThat(index.size()).isEqualTo(1);
+    assertThat(index.lookup("Tests.RetryTest", "retries on 503 with data set \"(503)\"").id())
+        .contains("transport014");
+  }
+
+  @Test
   void shouldFindNoIdForATestWithoutMetadata() {
     TestIdIndex index =
         new TestIdIndex(
