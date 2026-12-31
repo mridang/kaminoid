@@ -243,7 +243,7 @@ public final class TestNameIndex {
         // data of a table test is never read as one.
         Matcher next = style.marker().matcher(text);
         int until = next.find(Math.min(marker.end() + 1, text.length())) ? next.start() : text.length();
-        String code = TestIdIndex.maskLiterals(text.substring(marker.end(), until));
+        String code = maskLiterals(text.substring(marker.end(), until));
         Matcher declared = style.identifier().matcher(code);
         if (!declared.find()) {
           throw new IllegalStateException("No test name after the marker at " + location);
@@ -412,5 +412,50 @@ public final class TestNameIndex {
       joined.append(m.group(), 1, m.group().length() - 1);
     }
     return joined.toString().replaceAll("\\\\[nrt]", " ").replaceAll("\\\\(.)", "$1");
+  }
+
+  /**
+   * The source with every comment and string literal blanked out, keeping every offset and every
+   * line break, so that a keyword in a display name ("a class range") is never read as code.
+   */
+  private static String maskLiterals(String text) {
+    StringBuilder out = new StringBuilder(text);
+    int n = text.length();
+    int i = 0;
+    while (i < n) {
+      int end;
+      if (text.startsWith("//", i)) {
+        end = text.indexOf('\n', i);
+        end = end < 0 ? n : end;
+      } else if (text.startsWith("/*", i)) {
+        end = text.indexOf("*/", i + 2);
+        end = end < 0 ? n : end + 2;
+      } else if (text.startsWith("\"\"\"", i)) {
+        end = text.indexOf("\"\"\"", i + 3);
+        end = end < 0 ? n : end + 3;
+      } else if (text.charAt(i) == '"' || text.charAt(i) == '\'') {
+        end = literalEnd(text, i);
+      } else {
+        i++;
+        continue;
+      }
+      for (int k = i; k < end; k++) {
+        if (out.charAt(k) != '\n') {
+          out.setCharAt(k, ' ');
+        }
+      }
+      i = end;
+    }
+    return out.toString();
+  }
+
+  /** Where the quoted literal that opens at {@code start} ends, after its closing quote. */
+  private static int literalEnd(String text, int start) {
+    char quote = text.charAt(start);
+    int j = start + 1;
+    while (j < text.length() && text.charAt(j) != quote && text.charAt(j) != '\n') {
+      j += text.charAt(j) == '\\' ? 2 : 1;
+    }
+    return j < text.length() && text.charAt(j) == quote ? j + 1 : Math.min(j, text.length());
   }
 }

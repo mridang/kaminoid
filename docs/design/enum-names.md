@@ -24,27 +24,27 @@ This changes the picture the issues paint, so it comes first.
 - Native types where the language has one: members stay the language's native enum, const object, constants, atoms or constant class (`docs/types.md`, enum row). Nothing is added to model them differently.
 - Templates never read vendor extensions and are Mustache files. Computed values reach a template through a native field; `enumVars` entries are plain maps and already carry computed keys (`nameLowercase`, set at `AbstractBetterCodegen.java:2212`), which is the precedent used here.
 - Never edit `.github/workflows`.
-- The shared test catalogue `src/spec/resources/test-catalogue.txt`: one behaviour id per behaviour, each language names a test from the id or has a documented line in `test-catalogue-exceptions.txt`.
+- The test names: every generated test has the same name in all twelve SDKs, which `TestNamesParityTest` checks from the goldens, and a test that only one language can have goes in its "language specifics" group.
 - Do not add test files: extend the test templates that exist; a fix must make the petstore tests of all twelve catch the bug class. Fixtures live only in `src/spec/resources/specs/petstore/openapi.yaml`; nothing is removed or renamed.
 - Goldens are committed all twelve current, regenerated, never hand-edited. Docs are updated in the same pull request (root `AGENTS.md`, "README and docs are part of every change").
 - Decisions are written into `AGENTS.md` (shared file: ids continue after D94) and never into an issue alone; `docs/comparisons` and per-language sections get the owner-approved text.
 
 ## The shared behaviour
 
-Catalogue lines (new area `enums`; the id pattern `bhv<area><nnn>` accepts a new area). All twelve languages carry a test for each unless an exception line says otherwise. The fixture is described under "The tests".
+New behaviours. All twelve languages carry a test for each. The fixture is described under "The tests".
 
 ```text
-enums001 | A string enum member named by an array of names (x-enumNames) exposes the given name and keeps its wire value
-enums002 | An integer enum member named by an array of names (x-enum-varnames) exposes the given name and keeps its number
-enums003 | An enum named by an object keyed by wire value (x-enumnames) names the members it lists and derives the rest
-enums004 | A supplied name that is not a legal identifier is cleaned and cased like a derived name
-enums005 | Two members given names that collide after casing keep distinct names and their own wire values
-enums006 | An inline property enum takes its member names from its own keys
-enums007 | A default on a $ref enum property starts at the member that has the supplied name
-enums008 | Encoding writes the wire value and decoding rejects a supplied name with a SerializationException naming it
-enums009 | A member with a description carries it as the one-line doc comment directly above that member
-enums010 | A member without a description keeps the comment it has today
-enums011 | A description holding comment terminators or interpolation sigils still yields a compiling doc comment
+A string enum member named by an array of names (x-enumNames) exposes the given name and keeps its wire value
+An integer enum member named by an array of names (x-enum-varnames) exposes the given name and keeps its number
+An enum named by an object keyed by wire value (x-enumnames) names the members it lists and derives the rest
+A supplied name that is not a legal identifier is cleaned and cased like a derived name
+Two members given names that collide after casing keep distinct names and their own wire values
+An inline property enum takes its member names from its own keys
+A default on a $ref enum property starts at the member that has the supplied name
+Encoding writes the wire value and decoding rejects a supplied name with a SerializationException naming it
+A member with a description carries it as the one-line doc comment directly above that member
+A member without a description keeps the comment it has today
+A description holding comment terminators or interpolation sigils still yields a compiling doc comment
 ```
 
 Rules behind the lines (written once into the shared `AGENTS.md` as D95 and D96 when accepted):
@@ -110,27 +110,27 @@ Four new schemas in `src/spec/resources/specs/petstore/openapi.yaml`, no new ope
 
 Also: add the same three spelling families to one enum in the `probe` spec so `FixtureVocabularyLeakTest` generates a path that reads the keys (the forbidden vocabulary is derived from the petstore spec, so the new words are forbidden automatically).
 
-### Generated suites (catalogue ids, one test per language each, in the serializer test template of that language)
+### Generated suites (one test per language each, in the serializer test template of that language)
 
 Test templates: `java/test/ObjectSerializerTest.mustache`, `kotlin/test/ObjectSerializerTest.mustache`, `csharp/test/ObjectSerializerTest.mustache`, `php/tests/ObjectSerializerTest.mustache`, `python/test/test_object_serializer.mustache`, `ruby/test/object_serializer_test.mustache`, `node/test/object-serializer.test.mustache`, `dart/test/object_serializer_test.mustache`, `go/test/object_serializer_test.mustache` (and `model_test.mustache` for the constants), `rust/test/object_serializer_test.mustache`, `swift/test/ObjectSerializerTests.mustache`, `elixir/test/object_serializer_test.mustache`.
 
-| Id | What the test asserts |
-|---|---|
-| enums001 | `Tier` has members named `Small`, `Medium`, `Large` in the language's casing (java `Tier.SMALL`), each with wire `s`, `m`, `l`, and `deserialize` of `{"tier":"m"}` gives the `Medium` member. |
-| enums002 | `Rank.LOW`, `MEDIUM`, `HIGH` carry 1, 2, 3; `{"rank":3}` decodes to `HIGH` and encodes back to a bare `3` (the number, not a string). |
-| enums003 | `Stage` members come from the object keyed by wire value: wire `paused` is the member named from `on hold`, wire `active` is `Active`, and decoding each wire gives that member. The unlisted-value fallback to the derived name is a unit row, not a generated test. |
-| enums004 | The member for `on hold` exists under the cleaned, cased name (java `ON_HOLD`, go `StageOnHold`, dart `onHold`, elixir `:on_hold`) and has wire `paused`. |
-| enums005 | `Stage` has both `Active` and the suffixed `Active_2`-style member (java `ACTIVE`, `ACTIVE_2`; go `StageActive`, `StageActive2`) with wires `active` and `live`; `live` decodes to the second. |
-| enums006 | `Subscription.interval` inline enum has `MONTHLY` and `YEARLY` (casing per language) with wires `month`, `year`. |
-| enums007 | `new Subscription` without a tier starts at `Medium` (wire `m`), and decoding `{"rank":1}` gives `Medium`, written the way the existing `bhvSerializationObject001` test does for `StockItem.availability`. |
-| enums008 | Decoding `{"tier":"Medium"}` (the name) fails with `SerializationException` naming `Medium`; encoding a `Tier` writes `"m"`, never the name. |
-| enums009 | The model source file has, on the line directly above each described member, a comment equal to the description text on one line (`Tier.Small`: `The smallest tier.`). Read from the generated source tree. Elixir asserts through `Code.fetch_docs` instead, which sees `@doc`. |
-| enums010 | `Rank` member 2 (no description) keeps the comment it has today in the languages that write one (java `The {@code 2} value.`, dart, go, rust), and has no comment in the others. |
-| enums011 | The comment of `Tier` member `l` (text holding `*/`, `#{x}`, `$x`) is present, contains the text with the comment terminator neutralised in the languages that need it, and the SDK compiled and loaded (the test itself running is the proof). |
+| What the test asserts |
+|---|
+| `Tier` has members named `Small`, `Medium`, `Large` in the language's casing (java `Tier.SMALL`), each with wire `s`, `m`, `l`, and `deserialize` of `{"tier":"m"}` gives the `Medium` member. |
+| `Rank.LOW`, `MEDIUM`, `HIGH` carry 1, 2, 3; `{"rank":3}` decodes to `HIGH` and encodes back to a bare `3` (the number, not a string). |
+| `Stage` members come from the object keyed by wire value: wire `paused` is the member named from `on hold`, wire `active` is `Active`, and decoding each wire gives that member. The unlisted-value fallback to the derived name is a unit row, not a generated test. |
+| The member for `on hold` exists under the cleaned, cased name (java `ON_HOLD`, go `StageOnHold`, dart `onHold`, elixir `:on_hold`) and has wire `paused`. |
+| `Stage` has both `Active` and the suffixed `Active_2`-style member (java `ACTIVE`, `ACTIVE_2`; go `StageActive`, `StageActive2`) with wires `active` and `live`; `live` decodes to the second. |
+| `Subscription.interval` inline enum has `MONTHLY` and `YEARLY` (casing per language) with wires `month`, `year`. |
+| `new Subscription` without a tier starts at `Medium` (wire `m`), and decoding `{"rank":1}` gives `Medium`, written the way the existing test does for `StockItem.availability`. |
+| Decoding `{"tier":"Medium"}` (the name) fails with `SerializationException` naming `Medium`; encoding a `Tier` writes `"m"`, never the name. |
+| The model source file has, on the line directly above each described member, a comment equal to the description text on one line (`Tier.Small`: `The smallest tier.`). Read from the generated source tree. Elixir asserts through `Code.fetch_docs` instead, which sees `@doc`. |
+| `Rank` member 2 (no description) keeps the comment it has today in the languages that write one (java `The {@code 2} value.`, dart, go, rust), and has no comment in the others. |
+| The comment of `Tier` member `l` (text holding `*/`, `#{x}`, `$x`) is present, contains the text with the comment terminator neutralised in the languages that need it, and the SDK compiled and loaded (the test itself running is the proof). |
 
-Possible exceptions to pre-decide (to avoid hiding a gap later): none planned. If a runner cannot read its own source tree (swift's sandbox is the only candidate; not verified), that language gets one line per id in `test-catalogue-exceptions.txt` naming the platform limit, never a dropped id.
+If a runner cannot read its own source tree (swift's sandbox is the only candidate; not verified), how that language reads its generated comments has to be decided before the tests are written.
 
-### Unit tests (no catalogue id)
+### Unit tests of the generator
 
 - `AbstractBetterCodegenTest` (shared, one file, `CODEGENS` has all twelve): rows for each of the six spellings; array against object; first spelling wins and two spellings warn; array shorter and longer than the enum; a `null` entry; a nullable enum (`enum: [a, null, b]`) with names aligned by the spec's index; an integer object key `"1"`; a supplied name that cleans to empty; casing of `NUMBER_1`, `on hold`, `1st`, a reserved word per language; collision suffixes; `enumDescription` absent for empty, blank and `null`; description escaping per language for `*/`, `/*`, `#{x}`, `$x`, `\`, `"`, and a newline; `toEnumVarName` unchanged for a schema with no keys; `enumMemberName` agreeing with the final `enumVars` for the same schema.
 - `BetterNodeCodegenTest`: `EnumPropertyDefaults` names the supplied member; `enumNameMapping` still wins. `BetterRustCodegenTest`: both default sites. `BetterDartCodegenTest`: `resolveEnumRefDefault`. `BetterGoCodegenTest`: an inline enum parameter constant. `BetterRubyCodegenTest`, `BetterDartCodegenTest`, `BetterSwiftCodegenTest`, `BetterElixirCodegenTest`: the reserved member name (`VALUES`, `value`, `description`, `all_values`) gets a suffix.
@@ -144,7 +144,7 @@ Only real ones; each with a recommended answer.
 
 1. Casing of supplied names, and a rename for specs that already use `x-enum-varnames`. Upstream writes that key verbatim today in all twelve, so a spec with `x-enum-varnames: [LOW]` gets `LOW` in Node today and `Low` after this change. Verbatim use would keep that output but breaks languages that cannot take the author's spelling (Ruby needs an uppercase first letter, Dart's `constant_identifier_names` rejects `LOW`, verified in `BetterDartCodegen.java:296`, and `on-hold` is no identifier anywhere), and would make the twelve disagree. Recommendation: clean and case (rule 3), accept that Node and similar languages rename members for specs that already carried the key, state it in `docs/decisions.md`, and ship it as a minor change with a release note. Not verified: whether the six real clients' specs (Zitadel and others) carry any of the keys; check their specs before merging.
 2. Replace or keep the generic comment. Recommendation: a described member gets the description only; the wire value is already in the code on the same line.
-3. How to prove a doc comment. A comment is not observable at run time in most languages, so enums009 to 011 read the generated source file (and `Code.fetch_docs` in Elixir). Recommendation: accept, and keep the read to one helper per language; the alternative (golden only) leaves the behaviour unpinned.
+3. How to prove a doc comment. A comment is not observable at run time in most languages, so the tests read the generated source file (and `Code.fetch_docs` in Elixir). Recommendation: accept, and keep the read to one helper per language; the alternative (golden only) leaves the behaviour unpinned.
 4. `enumNameMapping` is read by Node only. Recommendation: leave it, keep it first in Node (an integrator's mapping beats an author's key), and open a separate issue to either remove it or honour it in all twelve; widening it here is a different feature.
 5. Python member comment form (`#:` Sphinx comment against a bare string after the assignment). Recommendation: `#:` (a bare string statement may trip lint rules; not verified), confirmed by one `make docs` run on the golden.
 6. A nullable enum and index alignment. If upstream drops the `null` entry before `enumVars`, an array by index shifts by one. Recommendation: align against the spec's own `enum` array (rule 2) and keep the unit row; not verified how 7.22.0 orders a `null` entry in `values`.
@@ -159,7 +159,7 @@ Sizes: S is one or two template sites and no Java; M is three to six template si
 1. Shared first, one batch, one commit: fixture and probe additions; `AbstractBetterCodegen` changes; `AbstractBetterCodegenTest` and `SpecWarningsTest` rows; regenerate all twelve goldens and check that only new files appear (this proves rule 5 and "no keys, same output"). Size L for the shared part.
 2. Names that depend on Java in a codegen, one batch (a change found in one language is applied to all, so these four go together): node, rust, dart, go call sites, with their unit tests.
 3. Description templates, grouped by comment syntax so one reading serves a group: block comments (java, kotlin, csharp, php, node, go), line comments (dart, rust, swift, python, ruby), then elixir. Regenerate and read each group's goldens.
-4. Test templates and the catalogue lines for all twelve in one batch; `etc/ci-local.sh check` on each touched language, then one push (CI is about thirty minutes, so do not wait between batches).
+4. Test templates for all twelve in one batch; `etc/ci-local.sh check` on each touched language, then one push (CI is about thirty minutes, so do not wait between batches).
 5. Docs in the same pull request: `docs/decisions.md` (a new section "Enum member names and descriptions come from the spec"), `docs/types.md` (the enum row and a short note), `docs/how-it-works.md` (the models paragraph), the twelve `docs/languages/<lang>.md` pages (member naming, the doc-comment form, the reserved member name), the shared `AGENTS.md` (D95, D96, an idiom-matrix row for the member comment form) and the `AGENTS.md` of node, dart, go, rust, python, ruby, swift and elixir where a site or limit above is recorded. Root `README.md` and generated `README`/`SKILLS` prose stay unchanged (no new section may appear in one language only).
 
 | Language | Size | Why |
@@ -176,6 +176,6 @@ Sizes: S is one or two template sites and no Java; M is three to six template si
 | rust | L | three template sites, two Java default sites |
 | swift | S | two sites, `description` reserved |
 | elixir | M | two sites, `@doc` escaping, `all_values` reserved, default atom check |
-| shared | L | `AbstractBetterCodegen`, fixtures, catalogue, unit tests, docs |
+| shared | L | `AbstractBetterCodegen`, fixtures, unit tests, docs |
 
 Count: all twelve languages need template code (descriptions); four of them (node, rust, dart, go) also need Java in their codegen for default and parameter names; none is only tests or docs.

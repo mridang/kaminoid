@@ -25,8 +25,8 @@ From `AGENTS.md` and the shared generator rules (`src/main/java/io/github/mridan
 - S10: a small pure library or a version bump is acceptable, a dependency with a native binary is not. G1: `.openapi-generator/DEV-DEPENDENCIES` lists only dependencies of tests that are emitted to a client.
 - F1087: runtime floors are fixed by the manifests; the adapter may not raise one.
 - Generated prose is character-aligned across the twelve and every example compiles as written (root `AGENTS.md`).
-- The shared test catalogue (`src/spec/resources/test-catalogue.txt`): one behaviour id per behaviour, every language has a test named from the id or a line in `test-catalogue-exceptions.txt`. Test layout: unit tests mirror the source file, no catch-all files, every fix backed by a test.
-- Existing state this work must respect: all twelve already have a `TraceContextUtil` that injects `traceparent` and `tracestate` when OpenTelemetry is present (FD-19, catalogue area `tracing`, ids tracing001 to tracing012). It is propagation only and it is optional or registered by hook in every language. It stays as it is (see risk 1).
+- The test names: every generated test has the same name in all twelve SDKs, which `TestNamesParityTest` checks from the goldens, and a test that only one language can have goes in its "language specifics" group. Test layout: unit tests mirror the source file, no catch-all files, every fix backed by a test.
+- Existing state this work must respect: all twelve already have a `TraceContextUtil` that injects `traceparent` and `tracestate` when OpenTelemetry is present (FD-19). It is propagation only and it is optional or registered by hook in every language. It stays as it is (see risk 1).
 
 ## 3. The shared behaviour
 
@@ -62,44 +62,44 @@ When it runs:
 Two new areas, `hooks` (all twelve) and `telemetry` (all twelve: eight against the shipped adapter, four against the recipe class that the README shows). They are written in the file's own form. `multi` marks a line that several tests cover.
 
 ```
-hooks001 | Without a hook set a call sends the same headers and returns the same result as before
-hooks002 | start is called once per operation call with the spec operation id, the upper-case method, the url template and the url without its query string
-hooks003 | serverAddress is the host without port, and without the brackets of an IPv6 literal | multi
-hooks004 | A header the hook sets reaches the server
-hooks005 | start sees the final header set, authentication and default headers included, and can replace one
-hooks006 | A header the hook sets is on every send of the call, retries and the replay after a 401 included
-hooks007 | The fresh authentication headers of a replay still replace a hook header of the same name
-hooks008 | A call that is retried by the transport calls start once and finish once
-hooks009 | The plain and the WithHttpInfo variant of an operation call the hook once each
-hooks010 | A hook set on the configuration still fires when the caller supplied the transport
-hooks011 | finish gets the status, the lower-cased response headers and no error on a 2xx
-hooks012 | finish gets the status, the headers and the same typed ApiException the caller receives on a non-2xx
-hooks013 | finish gets status 0, null headers and the network error when no response arrived
-hooks014 | finish gets the timeout error when the end-to-end budget is exhausted, never the cancellation error
-hooks015 | finish gets the cancellation and the call rethrows it, never as the timeout error
-hooks016 | finish gets the SerializationException, with the status that arrived, when the response cannot be decoded
-hooks017 | finish is called when the request body cannot be encoded and nothing is sent
-hooks018 | An error thrown by start reaches the caller unchanged, nothing is sent and finish is not called
-hooks019 | An error thrown by finish is swallowed and the caller still gets its result or its own error
-hooks020 | chain starts the hooks in order and finishes their observers in reverse order, and a hook that returns nothing is skipped
-hooks021 | The url given to the hook never carries the query string or the fragment
-telemetry001 | The span is named with the spec operation id and has kind client
-telemetry002 | A 2xx sets http.request.method, url.template, server.address and http.response.status_code and leaves the span status unset
-telemetry003 | A 4xx or 5xx sets error.type to the status code as text and marks the span as an error
-telemetry004 | error.type is timeout for the timeout error, network_error for the network error, serialization_error for the decode error, cancelled for a cancelled call and _OTHER for anything else
-telemetry005 | A call with no response sets no http.response.status_code
-telemetry006 | The span is a child of the caller's active span and the traceparent sent names the client span as its parent | multi
-telemetry007 | A call retried by the transport records one span and one count
-telemetry008 | The request count is incremented once per call with the same attributes as the span
-telemetry009 | The duration histogram records one value in seconds per call with the same attributes as the span
-telemetry010 | The instrumentation scope is named after the published package and carries the SDK version
-telemetry011 | A provider handed to the adapter is used instead of the global one | multi
-telemetry012 | With no provider configured the adapter does nothing and the call is unchanged
-telemetry013 | The span ends exactly once, also when the call throws
-telemetry014 | No attribute carries a query string, a header value or a credential
+Without a hook set a call sends the same headers and returns the same result as before
+start is called once per operation call with the spec operation id, the upper-case method, the url template and the url without its query string
+serverAddress is the host without port, and without the brackets of an IPv6 literal
+A header the hook sets reaches the server
+start sees the final header set, authentication and default headers included, and can replace one
+A header the hook sets is on every send of the call, retries and the replay after a 401 included
+The fresh authentication headers of a replay still replace a hook header of the same name
+A call that is retried by the transport calls start once and finish once
+The plain and the WithHttpInfo variant of an operation call the hook once each
+A hook set on the configuration still fires when the caller supplied the transport
+finish gets the status, the lower-cased response headers and no error on a 2xx
+finish gets the status, the headers and the same typed ApiException the caller receives on a non-2xx
+finish gets status 0, null headers and the network error when no response arrived
+finish gets the timeout error when the end-to-end budget is exhausted, never the cancellation error
+finish gets the cancellation and the call rethrows it, never as the timeout error
+finish gets the SerializationException, with the status that arrived, when the response cannot be decoded
+finish is called when the request body cannot be encoded and nothing is sent
+An error thrown by start reaches the caller unchanged, nothing is sent and finish is not called
+An error thrown by finish is swallowed and the caller still gets its result or its own error
+chain starts the hooks in order and finishes their observers in reverse order, and a hook that returns nothing is skipped
+The url given to the hook never carries the query string or the fragment
+The span is named with the spec operation id and has kind client
+A 2xx sets http.request.method, url.template, server.address and http.response.status_code and leaves the span status unset
+A 4xx or 5xx sets error.type to the status code as text and marks the span as an error
+error.type is timeout for the timeout error, network_error for the network error, serialization_error for the decode error, cancelled for a cancelled call and _OTHER for anything else
+A call with no response sets no http.response.status_code
+The span is a child of the caller's active span and the traceparent sent names the client span as its parent
+A call retried by the transport records one span and one count
+The request count is incremented once per call with the same attributes as the span
+The duration histogram records one value in seconds per call with the same attributes as the span
+The instrumentation scope is named after the published package and carries the SDK version
+A provider handed to the adapter is used instead of the global one
+With no provider configured the adapter does nothing and the call is unchanged
+The span ends exactly once, also when the call throws
+No attribute carries a query string, a header value or a credential
 ```
 
-A language that cannot satisfy a line says why in `test-catalogue-exceptions.txt`. Candidates, none verified: telemetry006 and telemetry011 in the recipe languages if the recipe shows only the default provider; hooks015 in PHP, which runs one request at a time (precedent: `php | lifecycle019`); hooks003 IPv6 in a language whose URL parser rejects it (not verified).
+Places where a language may not be able to satisfy a line, none verified: the caller span and the supplied provider in the recipe languages if the recipe shows only the default provider; the cancellation line in PHP, which runs one request at a time; and the IPv6 address in a language whose URL parser rejects it.
 
 ### 3.3 Telemetry mapping (identical in every adapter and recipe)
 
@@ -133,7 +133,6 @@ Everything shared is small, because both inputs the hook needs are native fields
 | `src/main/resources/templates/<lang>/` | New hook files, edited API templates, `base_api`, `configuration`, `client`, `readme`, `skills`, `dev_dependencies`, manifests (section 5). |
 | `src/main/resources/templates/<lang>/readme.mustache` | One section "Hooks and telemetry", the same heading and first paragraph in all twelve; its OpenTelemetry sub-block shows the adapter where `hasOpenTelemetryAdapter` and the recipe elsewhere. The recipe text lives in one partial that the README and the recipe test both include, so a recipe cannot drift from its test (risk 9). |
 | `src/test/java/.../generators/` | A guard in the manner of `NoCommittedPrivateKeysTest`: no template other than the adapter files and the existing `trace_context_util*` files names OpenTelemetry (risk 1). A case in `AbstractBetterCodegenTest` that pins `operationIdOriginal` for an operation with and without a spec id. |
-| `src/spec/resources/test-catalogue.txt`, `test-catalogue-exceptions.txt` | The lines of 3.2 and the exceptions. |
 | Goldens `src/spec/resources/generated/<lang>/` | All twelve regenerated and committed in the same commit as the templates (shared file, "Before you push"). |
 | Docs | `docs/decisions.md` (new section "A hook around every call"; the line for #108 in "Under review" says "tracer and meter providers to the Go client" and is wrong for the decided scope), `docs/languages/<lang>.md` (twelve: hook names, the adapter or recipe, the dependency row), shared `AGENTS.md` (two decision rows, an idiom-matrix row, the new areas), the twelve `generators/<lang>/AGENTS.md`. `docs/faq.md` does not exist. |
 
@@ -183,21 +182,21 @@ Common to all twelve and not repeated in each row: `api` templates pass `{{{oper
 
 ## 6. The tests
 
-Placement follows the repository: the behaviour ids live in the test templates that exist (`BaseApiTest`, `ConfigurationTest`, `ClientTest` and their per-language names), the way every catalogue id does, and a mirror test template is added only for a new source file (`CallHookTest` for `chain`, `OpenTelemetryCallHookTest` for the adapter), as `TraceContextUtilTest` mirrors `TraceContextUtil`. The shared file says "do not add test files"; a new source file with no test template is the one case, flagged as risk 10. The four recipe languages carry the same `telemetry` ids in a test that includes the README recipe partial.
+Placement follows the repository: the tests live in the test templates that exist (`BaseApiTest`, `ConfigurationTest`, `ClientTest` and their per-language names), and a mirror test template is added only for a new source file (`CallHookTest` for `chain`, `OpenTelemetryCallHookTest` for the adapter), as `TraceContextUtilTest` mirrors `TraceContextUtil`. The shared file says "do not add test files"; a new source file with no test template is the one case, flagged as risk 10. The four recipe languages carry the same `telemetry` ids in a test that includes the README recipe partial.
 
-| Ids | What a test asserts | Where |
-|---|---|---|
-| hooks001 | Default configuration: headers sent and result equal to the unhooked call; no `CallInfo` is built | `BaseApiTest` |
-| hooks002, hooks003, hooks021 | A fake hook records the `CallInfo` of a golden operation: spec id (not the cased name), `GET`, `/items/{id}`, URL without `?a=1#x`, server address for a normal host and a `[::1]` base URL | `BaseApiTest` |
-| hooks004, hooks005 | The server (Chasm, as in the existing tests) sees the added header; the hook reads the auth header and replaces it | `BaseApiTest` |
-| hooks006, hooks007, hooks008, hooks009, hooks010 | Operations that fail with 503 then succeed, and with 401 then 200 under an OAuth authenticator (the fixtures the `retries` ids already use; which operations: not verified): one `start`, one `finish`, the header on every request the server logged, the replay's fresh auth header winning; plain and `WithHttpInfo` variants; a supplied transport (S9) | `BaseApiTest`, `ClientTest` |
-| hooks011 to hooks017 | One test per outcome: 200, 404 with a typed error, refused connection, exhausted budget, cancellation, undecodable body, unencodable body; the outcome's status, headers (null versus empty, FD-5) and error identity | `BaseApiTest` |
-| hooks018, hooks019 | A throwing `start` and a throwing `finish` | `BaseApiTest` |
-| hooks020 | Order of `start` and `finish` through `chain`, and a hook returning nothing | `CallHookTest` |
-| telemetry001 to telemetry005, telemetry013, telemetry014 | In-memory span exporter: name, kind, attribute set, status, `error.type` tokens, one end, no query or header value in any attribute | `OpenTelemetryCallHookTest` (adapters), recipe test (recipes) |
-| telemetry006 | A parent span active: the span's parent is it and the `traceparent` the server logged carries the client span id, once | same |
-| telemetry007, telemetry008, telemetry009, telemetry010 | In-memory metric reader: one count and one duration value (unit seconds) per call with the span's attributes, scope name and version, also when the transport retried | same |
-| telemetry011, telemetry012 | A provider passed in versus the global one; no provider: nothing recorded and the call unchanged | same |
+| What a test asserts | Where |
+|---|---|
+| Default configuration: headers sent and result equal to the unhooked call; no `CallInfo` is built | `BaseApiTest` |
+| A fake hook records the `CallInfo` of a golden operation: spec id (not the cased name), `GET`, `/items/{id}`, URL without `?a=1#x`, server address for a normal host and a `[::1]` base URL | `BaseApiTest` |
+| The server (Chasm, as in the existing tests) sees the added header; the hook reads the auth header and replaces it | `BaseApiTest` |
+| Operations that fail with 503 then succeed, and with 401 then 200 under an OAuth authenticator (the fixtures the retry tests already use; which operations: not verified): one `start`, one `finish`, the header on every request the server logged, the replay's fresh auth header winning; plain and `WithHttpInfo` variants; a supplied transport (S9) | `BaseApiTest`, `ClientTest` |
+| One test per outcome: 200, 404 with a typed error, refused connection, exhausted budget, cancellation, undecodable body, unencodable body; the outcome's status, headers (null versus empty, FD-5) and error identity | `BaseApiTest` |
+| A throwing `start` and a throwing `finish` | `BaseApiTest` |
+| Order of `start` and `finish` through `chain`, and a hook returning nothing | `CallHookTest` |
+| In-memory span exporter: name, kind, attribute set, status, `error.type` tokens, one end, no query or header value in any attribute | `OpenTelemetryCallHookTest` (adapters), recipe test (recipes) |
+| A parent span active: the span's parent is it and the `traceparent` the server logged carries the client span id, once | same |
+| In-memory metric reader: one count and one duration value (unit seconds) per call with the span's attributes, scope name and version, also when the transport retried | same |
+| A provider passed in versus the global one; no provider: nothing recorded and the call unchanged | same |
 
 Also: a generator guard (section 4) that the core templates name no OpenTelemetry; wiring tests in `ConfigurationTest` (the setter, the accessor, `toString` does not print the hook, as S15 redaction does for secrets) and `ClientTest` (the client builder hands the hook to every API object). Every test must fail without its fix: revert once to prove it. Tests that wait use an observable condition, never a sleep (shared file, "Gate and push"). New test dependencies (the metrics SDK or in-memory reader) go into each language's `DEV-DEPENDENCIES` and manifest (G1) and into the keep-listed manifest of each real client (root `AGENTS.md`). Existing OpenTelemetry SDK test dependencies are already present in ten languages (java, kotlin, python, node, go, rust, ruby, elixir, dart, swift by the files listed in section 5); csharp needs none.
 
@@ -206,8 +205,8 @@ Also: a generator guard (section 4) that the core templates name no OpenTelemetr
 Each item is real, with the recommended answer.
 
 1. The existing `TraceContextUtil` contradicts "no OpenTelemetry dependency" if read literally. Java has an optional Maven dependency and references the classes (`java/pom.xml:353-356`, `TraceContextUtil.java`), kotlin `compileOnly`, rust an optional feature, node an optional peer, go requires otel in `go.mod`, the others detect it at run time. Answer: it is propagation only, accepted as FD-19, and stays; the new hook types and everything in the core are free of OpenTelemetry, and the generator guard lists the grandfathered files. Do not remove the utility: it is what a user without the adapter relies on for `traceparent`.
-2. Header order. `injectTraceContext` runs before `start`, so with the adapter the header would hold the caller's span as parent unless the adapter writes it afterwards. Answer: keep the order, the adapter overwrites the same lower-case keys, and telemetry006 asserts one `traceparent` naming the client span. Header names differing only in case are the hook author's job; the hook gets a plain map and the docs say to reuse the existing spelling (a case-insensitive map in all twelve was rejected as larger than the problem).
-3. Header rebuild differs. Java and Node build the headers once and reuse them on the replay; Go rebuilds per attempt (`buildAttempt`), Python per send (`build_headers`), Rust and Elixir rebuild through `refresh_request_headers` and `build_for_replay`; C#, Kotlin, PHP, Ruby, Dart and Swift: not verified. The promise "a hook header is on every send" needs a stored delta in the rebuilding languages. Answer: implement the delta, and test hooks006 in all twelve so a language that forgot it fails.
+2. Header order. `injectTraceContext` runs before `start`, so with the adapter the header would hold the caller's span as parent unless the adapter writes it afterwards. Answer: keep the order, the adapter overwrites the same lower-case keys, and a test asserts one `traceparent` naming the client span. Header names differing only in case are the hook author's job; the hook gets a plain map and the docs say to reuse the existing spelling (a case-insensitive map in all twelve was rejected as larger than the problem).
+3. Header rebuild differs. Java and Node build the headers once and reuse them on the replay; Go rebuilds per attempt (`buildAttempt`), Python per send (`build_headers`), Rust and Elixir rebuild through `refresh_request_headers` and `build_for_replay`; C#, Kotlin, PHP, Ruby, Dart and Swift: not verified. The promise "a hook header is on every send" needs a stored delta in the rebuilding languages. Answer: implement the delta, and test in all twelve so a language that forgot it fails.
 4. Per-attempt access is not offered. Retries are in the transport in Java and in `BaseApi` in Go and Python, and a caller-supplied transport retries on its own terms (S9). Answer: once per call, written down the same way in all twelve as the issue asks; per-attempt needs the #140 recipe. Resend counts are not recorded for the same reason.
 5. Go adapter location. A nested module would need a parent version tag and a `replace` for the golden; a package in the same module needs nothing and the module graph already lists otel (`go.mod:11-13`). Answer: subpackage `pkg/otelhook`; the core package imports nothing.
 6. Operation id and template reach `BaseApi` differently today (section 4). Using a language-cased name would give `add_pet` in Python and `addPet` in Java and break "identical span names". Answer: always `operationIdOriginal`, pinned by a generator unit test; fall back to `operationId` only if null.
@@ -216,7 +215,7 @@ Each item is real, with the recommended answer.
 9. Recipe drift. #111 (compiled README examples) is open, so nothing yet compiles a README. Answer: the recipe is one Mustache partial included by both the README and the recipe test, so the text a user copies is the text under test.
 10. Test file placement. The repository says extend existing test templates; the user's rule says a new source file gets its mirror test. Answer: mirror files only for `call_hook` and the adapter, everything else in existing templates; confirm with the owner.
 11. `chain` is surface beyond the issue ("one small hook"). Without it a user cannot have a signing hook and the adapter. Answer: keep it, one function.
-12. Hook error policy: `start` errors propagate, `finish` errors are swallowed (hooks018, hooks019). Alternative: swallow both. Answer: as written, because an editing hook must be able to refuse a call and an observer must never replace the real outcome.
+12. Hook error policy: `start` errors propagate, `finish` errors are swallowed. Alternative: swallow both. Answer: as written, because an editing hook must be able to refuse a call and an observer must never replace the real outcome.
 13. Metrics need a dependency in the adapter tests only where the SDK test packages lack a reader; G1 and the keep-listed client manifests break if a dev dependency is missed. Answer: add to `DEV-DEPENDENCIES` and run the six real clients' own CI after the change (shared file, "Client guardrails").
 14. `url.template` without the base path (`/items/{id}`), no `server.port`. Answer: as written; both can be added later without a break because attributes are additive.
 15. Swift 6 `Sendable` and Rust `Send + Sync` make the hook types stricter than the others, and a closure-based hook is not enough (it needs state between `start` and `finish`). Answer: accept; the observer value is the state.
@@ -227,7 +226,7 @@ Size is per language and covers hook, adapter or recipe, tests, docs page and th
 
 | Order | Step | Languages and size |
 |---|---|---|
-| 0 | Owner answers risks 1, 7, 10, 11, 12 and the open points in 3.3; write decisions D95 (hook) and D96 (telemetry) into the shared `AGENTS.md`, add the catalogue lines and exceptions, extend `AbstractBetterCodegen` with `hasOpenTelemetryAdapter` and the generator guard tests | generator S |
+| 0 | Owner answers risks 1, 7, 10, 11, 12 and the open points in 3.3; write decisions D95 (hook) and D96 (telemetry) into the shared `AGENTS.md`, extend `AbstractBetterCodegen` with `hasOpenTelemetryAdapter` and the generator guard tests | generator S |
 | 1 | Reference implementation in one language, reviewed before copying: java (hook, adapter, all ids) | java M |
 | 2 | Languages whose retry and header model is closest to java, one worktree each | kotlin M, csharp M, php M |
 | 3 | Languages that rebuild headers per attempt or are async-first: delta logic and the adapter with its own options | python M, node M, go L, rust L |

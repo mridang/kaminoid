@@ -14,7 +14,7 @@ Every code example a generated SDK shows its users, in `README.md`, in `SKILLS.m
 - No client-side validation, typed errors are thrown and never returned as values, no servers, native types where the language has one. The quickstart builds a client, makes one call and closes the client; it adds no validation and no result wrapper, and any error escapes as the SDK's own typed error.
 - Templates never read spec-sourced vendor extensions and are Mustache files. A value the generator must compute (the example operation) is computed in Java and handed over under a generator-owned name with no `x-` prefix, the way `vendorExtensions.op.signatureArgs` is today (verified in `AbstractBetterCodegen.java` around line 3852). No example or harness content is built with `StringBuilder`.
 - Never edit `.github/workflows`. The gates are `*Spec.java` classes that `./gradlew verify` already includes; a new language-level target is a Makefile target, never a workflow step.
-- The shared test catalogue `src/spec/resources/test-catalogue.txt`: one behaviour id per behaviour, each language has a test carrying `bhv<area><nnn>` or a documented line in `test-catalogue-exceptions.txt` (verified in `TestCatalogue.java` and the shared `AGENTS.md`, section "Test parity check").
+- The test names: every generated test has the same name in all twelve SDKs, which `TestNamesParityTest` checks from the goldens, and a test that only one language can have goes in its "language specifics" group.
 - Do not add test files: extend the test templates that exist (shared `AGENTS.md`, "Test layout"). A fix needs a test that fails without it. Goldens are regenerated, never hand-edited, and all twelve are committed current.
 - Generated prose is character-level aligned across the twelve and every example in it "compiles and runs as written" (root `AGENTS.md`, "Template and generated-prose rules"). This design is how that rule becomes a gate.
 - No petstore vocabulary in templates; `FixtureVocabularyLeakTest` fails on it. Operation, model and package names in examples come from the spec, never from a literal.
@@ -25,18 +25,18 @@ Every code example a generated SDK shows its users, in `README.md`, in `SKILLS.m
 
 What exists today (verified): only three languages have a README test (`go/test/readme_test.mustache`, `java/test/ReadmeTest.mustache`, `ruby/test/readme_test.mustache`), and they check by substring and section order. The python test parses one SKILLS fence with `ast.parse` and pins one argument (verified in `python/test/test_metadata.mustache`). No test in any language compiles a fence. A fence is a fragment today: `return err` outside a function and undeclared `pet`/`authenticator` in go (verified in `go/README.md`, `go/SKILLS.md`), `?` and `use` at top level and undeclared `pet` in rust (verified in `rust/SKILLS.md`), `client` never declared in python SKILLS (verified in `python/SKILLS.md`), `$body` never declared in the php README (verified in `php/README.md`), `...` placeholders in java SKILLS (verified in `java/SKILLS.md`). Two defects found while reading, both of which the gate would have caught: the java README line 41 and SKILLS lines 291 and 350 call `new Pet()`, but the generated `Pet` has one public constructor `Pet(String name, Set<String> photoUrls)` and a private builder constructor (verified in `java/src/main/java/com/example/petstore/models/Pet.java` lines 188 and 195); and the node README quick start uses `Pet` without importing it (verified in `node/README.md`, section "Quick start", which is also the one README whose heading is not "Usage").
 
-New catalogue lines, a new area `examples` (the area is lower-case letters followed by three digits, as in `TestCatalogue`):
+New behaviours, each with one test in every language:
 
 ```
-examples001 | A generated SDK ships examples/quickstart, one complete program that builds a client, calls one operation and closes the client
-examples002 | The quickstart takes the host and the token from the environment variables its README names and holds no literal credential
-examples003 | The README Usage fence and the quickstart hold the same statements, line for line, whatever the imports
-examples004 | Every fence in README.md and SKILLS.md tagged with the SDK language declares its kind, file or statements, and declares everything it uses
-examples005 | No fence tagged with the SDK language holds a placeholder line such as an ellipsis, a bare angle-bracket name or a mention of an undeclared variable named in the shared ambient list
-examples006 | The SDK Makefile has an examples target that builds every file under examples
+A generated SDK ships examples/quickstart, one complete program that builds a client, calls one operation and closes the client
+The quickstart takes the host and the token from the environment variables its README names and holds no literal credential
+The README Usage fence and the quickstart hold the same statements, line for line, whatever the imports
+Every fence in README.md and SKILLS.md tagged with the SDK language declares its kind, file or statements, and declares everything it uses
+No fence tagged with the SDK language holds a placeholder line such as an ellipsis, a bare angle-bracket name or a mention of an undeclared variable named in the shared ambient list
+The SDK Makefile has an examples target that builds every file under examples
 ```
 
-Promises that are not catalogue lines because they are build gates run by Docker specs, not by the SDK's own test suite (exit code asserted, as the shared `AGENTS.md` demands for spec gates):
+Promises that are not in-suite tests because they are build gates run by Docker specs, not by the SDK's own test suite (exit code asserted, as the shared `AGENTS.md` demands for spec gates):
 
 - `make examples` builds the quickstart with the language's own compiler or type checker and fails on any error.
 - `make examples-run` runs the quickstart with the variables the Makefile maps from `API_BASE_URL` (verified in `SharedHelperContainers.java` line 97 that `API_BASE_URL` is the Chasm HTTP URL) and exits 0. Run only in the golden spec; real clients have no mock server.
@@ -58,16 +58,16 @@ Files, and what changes. Every change lands for all twelve with all twelve golde
    - A generator-owned example operation, chosen once in `processOpenAPI` after the normalisation rules (`DropInternalOperationsRule` and `MultipleSuccessResponsesRule` run there, verified), so a dropped `x-internal` operation or a synthesised union is never picked wrongly: the first operation in spec order with no required path, query, header, cookie or body parameter and no required security. Surfaced on the operation decorator next to `signatureArgs` as `vendorExtensions.op.isExampleOperation`, and as `additionalProperties.hasExampleOperation` for the template to branch on. When no operation qualifies (the probe spec's only operations are POSTs with a body, verified in `specs/probe/openapi.yaml`), the quickstart builds the client and closes it, and says in its prose that the spec has no zero-input operation. In the petstore golden `getInventory` qualifies (no parameters, `security: []`, verified in `specs/petstore/openapi.yaml` line 1106); it is not the first operation, so README fences that use the first operation (`addPet`) keep calling it through the typed-function form.
    - The environment variable names for the quickstart come from the values each language's README already renders (`envVarPrefix` or `envPrefix`, verified: go uses `{{envVarPrefix}}`, rust and python use `{{envPrefix}}` in their readme templates). No new naming rule.
    - New supporting file registration for `examples/` through the existing `planFiles()` hook (verified at line 563), gated on `generateExamples`, in each `Better<Lang>Codegen.java`.
-2. Per language, new template `templates/<lang>/examples/quickstart.mustache` (path and name per idiom; see the table), plus a shared partial per language `usage_statements.mustache` that holds the statements of the README Usage fence. The README and the quickstart both include that partial, so they cannot drift (this is what `examples003` checks). Only the imports and the file shell differ between the two.
+2. Per language, new template `templates/<lang>/examples/quickstart.mustache` (path and name per idiom; see the table), plus a shared partial per language `usage_statements.mustache` that holds the statements of the README Usage fence. The README and the quickstart both include that partial, so they cannot drift (this is what a test checks). Only the imports and the file shell differ between the two.
 3. Per language `makefile.mustache`: two new phony targets `examples` and `examples-run`. `examples-run` maps `API_BASE_URL` to the language's own base-URL variable and sets a placeholder token, and runs only the quickstart. Existing targets (`lint`, `typecheck`, `docs`) are widened or told to skip `examples/` only where the table says so.
 4. Per language `readme.mustache` and `skills.mustache`: add the kind token to every language-tagged fence, split mixed fences, declare what each fence uses, remove placeholders, fix the defects named above, make the Usage fence the shared partial. Section order and headings stay the shared ones (the node "Quick start" heading becomes "Usage", which the other eleven already carry; the go test pins that order, verified in `go/test/readme_test.go`).
 5. Per language manifest or type-checker config where the table says the examples are not picked up by the existing build (pom, gradle, csproj, `Package.swift`, tsconfig, Steepfile, `mix.exs`, phpstan config).
-6. Spec side (no generator output): `src/spec/java/io/github/mridang/codegen/spec/AbstractExamplesSpec.java` (like `AbstractDocsSpec`, verified, but with three tests: build, run, fences), twelve thin `<Lang>ExamplesSpec` classes (like the existing `<Lang>DocsSpec`, verified for go, rust, node, python), `src/spec/java/.../spec/fences/FenceExtractor.java` (reads a markdown file, returns language-tagged fences with their kind and the heading above them) and `FenceHarness.java` (per-language data: file name, shell, import-hoisting rule, build command). Unit test `src/test/java/.../spec/fences/FenceExtractorTest.java`, mirroring how `TestNameNormaliserTest` and `TestCatalogueTest` sit under `src/test` (verified). The harness writes its files into the container with the commands array (base64 into `/work/.out/fences`), because `/work` is restored from a snapshot before every spec method and `.out` is dropped from the copy (verified in `SharedRuntimeContainer.java` lines 238 and 279).
+6. Spec side (no generator output): `src/spec/java/io/github/mridang/codegen/spec/AbstractExamplesSpec.java` (like `AbstractDocsSpec`, verified, but with three tests: build, run, fences), twelve thin `<Lang>ExamplesSpec` classes (like the existing `<Lang>DocsSpec`, verified for go, rust, node, python), `src/spec/java/.../spec/fences/FenceExtractor.java` (reads a markdown file, returns language-tagged fences with their kind and the heading above them) and `FenceHarness.java` (per-language data: file name, shell, import-hoisting rule, build command). Unit test `src/test/java/.../spec/fences/FenceExtractorTest.java`. The harness writes its files into the container with the commands array (base64 into `/work/.out/fences`), because `/work` is restored from a snapshot before every spec method and `.out` is dropped from the copy (verified in `SharedRuntimeContainer.java` lines 238 and 279).
 7. Docs in the same change (root `AGENTS.md` rule): `docs/how-it-works.md` (gates section), the twelve `docs/languages/<lang>.md` (one line each about `examples/`), `docs/decisions.md` (a new short section "Examples are compiled"), the shared `AGENTS.md` (the fence contract, the decision, the gate lesson), and each language's own `AGENTS.md` for its harness quirks.
 
 ## Per-language table
 
-"Names" are the public names the example uses, read from the generated README or SKILLS of the golden. "Paths" are proposed, not built. Golden files touched always include `README.md`, `SKILLS.md`, `Makefile`, the new example file, and the files named; each language's catalogue test file is listed in the tests section.
+"Names" are the public names the example uses, read from the generated README or SKILLS of the golden. "Paths" are proposed, not built. Golden files touched always include `README.md`, `SKILLS.md`, `Makefile`, the new example file, and the files named; the test file of each language is listed in the tests section.
 
 | Language | Public names or signatures it exposes | Template files and golden files touched | Idiom and any real language limit |
 |---|---|---|---|
@@ -88,18 +88,18 @@ Count of what each language needs: all twelve need new template code (an example
 
 ## The tests
 
-In-suite tests, named `bhvexamples<nnn>` in each language's casing and counted by `TestParitySpec` (verified in the shared `AGENTS.md`). They read `README.md`, `SKILLS.md`, `Makefile` and `examples/` as text, like the readme tests that exist. Each goes in the template that already reads the README, never in a new file: `go/test/readme_test.mustache`, `java/test/ReadmeTest.mustache`, `ruby/test/readme_test.mustache`, `csharp/test/MetadataTest.mustache` (verified to read README), `dart/test/metadata_test.mustache` (verified), `python/test/test_metadata.mustache` (verified). For rust, node, php, swift, elixir and kotlin the target is the template that reads the manifest or README; which one it is was not verified, and the implementer picks it with the same rule.
+In-suite tests, with the same names in all twelve languages. They read `README.md`, `SKILLS.md`, `Makefile` and `examples/` as text, like the readme tests that exist. Each goes in the template that already reads the README, never in a new file: `go/test/readme_test.mustache`, `java/test/ReadmeTest.mustache`, `ruby/test/readme_test.mustache`, `csharp/test/MetadataTest.mustache` (verified to read README), `dart/test/metadata_test.mustache` (verified), `python/test/test_metadata.mustache` (verified). For rust, node, php, swift, elixir and kotlin the target is the template that reads the manifest or README; which one it is was not verified, and the implementer picks it with the same rule.
 
-| Id | What it asserts, in every language |
-|---|---|
-| examples001 | The example file exists at the language's path, contains a client construction, one operation call when the golden has an example operation (it does: `getInventory`), and a `close` or dispose of the client. |
-| examples002 | The example reads the host and the token from the environment variables its README names (the names are rendered into both from the same value) and contains no `your-token` literal. |
-| examples003 | Every non-import line of the README Usage fence appears, in order, in the example file. |
-| examples004 | Every fence tagged with the SDK language in `README.md` and `SKILLS.md` carries `file` or `statements` on its info string; a fence of another kind that is tagged with the language fails; the heading of every one is reported on failure. |
-| examples005 | No language-tagged fence has a line that is only `...`, a `<Name>` placeholder outside a string, or a call that passes a model created from nothing (the per-language construct list is data in the test, for example `new Pet()` or `model_construct()` pinned as absent; the model name comes from the spec at generation). |
-| examples006 | The Makefile has an `examples` target and an `examples-run` target, and the `examples` target names the `examples` directory. |
+| What it asserts, in every language |
+|---|
+| The example file exists at the language's path, contains a client construction, one operation call when the golden has an example operation (it does: `getInventory`), and a `close` or dispose of the client. |
+| The example reads the host and the token from the environment variables its README names (the names are rendered into both from the same value) and contains no `your-token` literal. |
+| Every non-import line of the README Usage fence appears, in order, in the example file. |
+| Every fence tagged with the SDK language in `README.md` and `SKILLS.md` carries `file` or `statements` on its info string; a fence of another kind that is tagged with the language fails; the heading of every one is reported on failure. |
+| No language-tagged fence has a line that is only `...`, a `<Name>` placeholder outside a string, or a call that passes a model created from nothing (the per-language construct list is data in the test, for example `new Pet()` or `model_construct()` pinned as absent; the model name comes from the spec at generation). |
+| The Makefile has an `examples` target and an `examples-run` target, and the `examples` target names the `examples` directory. |
 
-Docker specs (not catalogue lines; one class per language, three methods, exit code asserted):
+Docker specs (one class per language, three methods, exit code asserted):
 
 - `<Lang>ExamplesSpec.generatedExamplesShouldBuild`: runs `make examples` in the shared runtime container and fails when it exits non-zero; the failure message prints the build output. This is the check that fails when an example stops compiling.
 - `<Lang>ExamplesSpec.quickstartShouldRunAgainstTheMockServer`: runs `make examples-run`; the Chasm container answers `getInventory` from the spec alone, which the fixture rule in the shared `AGENTS.md` guarantees ("every new operation answers from the spec alone").
@@ -123,7 +123,7 @@ Each fix is backed by a test that fails without it: for the java `new Pet()` def
 
 ## The order of work and a size per language
 
-Stage 0 (shared, size L): `generateExamples`, the example-operation selection, the fence contract written into the shared `AGENTS.md`, the six catalogue lines, `AbstractExamplesSpec`, `FenceExtractor`, `FenceHarness`, `FenceExtractorTest`, the docs pages. Nothing here changes a golden by itself.
+Stage 0 (shared, size L): `generateExamples`, the example-operation selection, the fence contract written into the shared `AGENTS.md`, the six behaviours, `AbstractExamplesSpec`, `FenceExtractor`, `FenceHarness`, `FenceExtractorTest`, the docs pages. Nothing here changes a golden by itself.
 
 Stage 1, the pilot, to prove both gates before the rest: go and python. They are the cheapest (no manifest edit) and between them cover a compiled language with import hoisting and a language where the Usage fence is already a program. Commit the failing gate first (it must fail on the current README fences), then the fixes, then regenerate all twelve goldens.
 
