@@ -344,6 +344,9 @@ class GeneratedFileLayoutTest {
     allow(ALLOWED_EXTRA, "dart", "abstractapiclient", "dart base class the io and web clients extend");
     allow(ALLOWED_EXTRA, "node", "abstractapiclient", "TypeScript base class the node and web clients extend");
     allow(ALLOWED_EXTRA, "php", "abstractapiclient", "PHP base class the PSR-18 client extends");
+    allow(ALLOWED_EXTRA, "java", "abstractapiclient", "Java base class the JDK and Android transports extend (D1152)");
+    allow(ALLOWED_EXTRA, "java", "androidapiclient", "the transport on HttpURLConnection for a platform without java.net.http (D1152)");
+    allow(ALLOWED_EXTRA, "java", "delegatingapiclient", "the client that picks the JDK or the Android transport once and forwards every call (D1152)");
     allow(ALLOWED_EXTRA, "swift", "anycodable", "Swift has no dynamic JSON value type, so one is shipped");
     allow(ALLOWED_EXTRA, "elixir", "retryinfo", "the description of a retry (D451) in its own file, one module per Elixir file");
     allow(ALLOWED_EXTRA, "elixir", "apimodule", "the macro every generated API module uses");
@@ -448,6 +451,11 @@ class GeneratedFileLayoutTest {
 
     allow(ALLOWED_FILE, "elixir", "lib/petstore_client/models/models_module.ex", "namespace module of the models");
     allow(ALLOWED_FILE, "go", "pkg/models/date_time.go", "go date-time model helper");
+    allow(
+        ALLOWED_FILE,
+        "java",
+        "src/main/resources/META-INF/proguard/com.example.petstore.pro",
+        "the R8 and ProGuard rules the jar ships (D1152)");
     allow(ALLOWED_FILE, "go", "internal/digestseam/digestseam.go", "go digest test seam, internal to the module");
     allow(ALLOWED_EXTRA, "go", "decodepath", "go decoder that names the value that failed (D452), internal to the module");
     allow(ALLOWED_EXTRA, "go", "protoduration", "go protobuf-JSON duration codec, internal to the module");

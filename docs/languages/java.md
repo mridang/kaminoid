@@ -7,6 +7,7 @@ The Java generator (`java-plus`, class `BetterJavaCodegen`) produces a Maven pro
 | What | Version | Where it comes from |
 |---|---|---|
 | Minimum Java | 21 | `<release>21</release>` in the generated `pom.xml` |
+| Android | 8.0 (API level 26) or newer | the SDK sends through `AndroidApiClient` there, see [Android](#android) (D1152) |
 | JDK to build the client with | 25 | `mvn compile` fails on JDK 21, which does not know the compiler option `--sun-misc-unsafe-memory-access` in the generated `pom.xml`. The compiled client runs on Java 21. |
 | Build tool | Maven 3.9 or newer | the generated README |
 | JDK the generator's own checks run on | Temurin 25 | the spec container image |
@@ -60,7 +61,7 @@ A positional `prefixItems` tuple is a Java `record` named after its schema, such
 | `org.brotli:dec` 0.1.2 and `zstd-jni` 1.5.6-4 (optional) | decoding `br` and `zstd` responses; without them only `gzip` and `deflate` are advertised |
 | `spotbugs-annotations` (provided scope) | compile-time annotations only |
 
-HTTP is the JDK's own `java.net.http.HttpClient`, so there is no HTTP library to depend on. The generated project also wires Spotless (google-java-format), Checkstyle, SpotBugs, JaCoCo, Error Prone and NullAway, and tests run on JUnit with AssertJ and Testcontainers; none of those are runtime dependencies. The generator only accepts dependencies that are pure JVM libraries: `zstd-jni` is the one native-code exception and is optional.
+HTTP is the JDK's own `java.net.http.HttpClient`, and `java.net.HttpURLConnection` on a platform that has no `java.net.http`, such as Android, so there is no HTTP library to depend on. The generated project also wires Spotless (google-java-format), Checkstyle, SpotBugs, JaCoCo, Error Prone and NullAway, and tests run on JUnit with AssertJ and Testcontainers; none of those are runtime dependencies. The generator only accepts dependencies that are pure JVM libraries: `zstd-jni` is the one native-code exception and is optional.
 
 ## Generator options
 
@@ -153,6 +154,23 @@ The twelve generators register these options once and read them the same way (D1
 - **Three states in a PATCH body (D460).** With `threeStateOptional` on, an optional nullable property of a JSON `PATCH` body is a `PatchValue<T>` on the model; its builder method takes the value or `null`, and one that is not called leaves the property absent. An absent one is not written, a null one is written as `null`, and no optional property of such a body takes its schema default. A three-state secret is set with `new SecretString("...")`, since a plain-text overload would make `null` ambiguous.
 
 Ordered multipart bodies (OpenAPI 3.2, D287). A multipart request body whose schema is an array, or that declares `itemSchema`, takes one ordered `List` argument typed by the item schema, with no wrapper type. Part `i` is sent with the Content-Type and headers of `prefixEncoding[i]`, and every later part with `itemEncoding`. A part has no `name` in its Content-Disposition. An encoding one level inside a part is supported: the part is sent as a multipart body of its own, a named body as its JSON form with each property under its declared encoding and a positional body as an ordered list, and a binary property of a named nested body is sent as base64 text in that JSON form.
+
+## Android
+
+The SDK runs on Android 8.0 (API level 26) and newer ([D1152](../decisions.md#d1152-java-chooses-its-transport-at-run-time-and-supports-android-80)). It is the same jar as on a server; there is no separate Android artifact. An app needs the `INTERNET` permission, and nothing else for the SDK.
+
+`Client` sends through a `DelegatingApiClient`, which asks once whether `java.net.http` exists. Where it does, the calls go to `DefaultApiClient`, which sends with `java.net.http.HttpClient`; where it does not, they go to `AndroidApiClient`, which sends with `java.net.HttpURLConnection`. Both extend `AbstractApiClient`, which holds the retry and backoff rules, the redirect rules, the single end-to-end timeout, the header merge, the response decoding, the size limit, multipart bodies and the lifecycle, so a call is retried, redirected and decoded the same way on either. No class the SDK loads on Android names a `java.net.http` type.
+
+The jar holds the rules for R8 and ProGuard in `META-INF/proguard/<invokerPackage>.pro`, and the Android Gradle plugin applies them to a minified build by itself. They silence the warnings about `java.net.http`, which Android does not have and the SDK never loads there, and about the optional OpenTelemetry classes; they keep the generic signature of the `TypeReference` the SDK reads a call's result type from, without which every call of a shrunk build fails at once; and they keep the model classes, which Jackson builds through their builder and annotations. Another build tool that shrinks a jar has to be pointed at the file.
+
+What differs on Android, because `HttpURLConnection` is a smaller interface than `java.net.http`:
+
+- The platform chooses the protocol. `http1Only` has no effect, and the SDK can neither pin HTTP/2 nor require it.
+- `TransportOptions.httpClient(...)` names a `java.net.http.HttpClient`, so it cannot be used there.
+- A POST, PUT or PATCH without a body is sent with `Content-Length: 0`, and the platform may add its own default `Content-Type` to it; `HttpURLConnection` offers no way to leave it out.
+- `SseStream.asPublisher()` returns a `java.util.concurrent.Flow.Publisher`, which Android has from API level 30. Do not call it below that; the rest of the SDK does not use `Flow`.
+
+No test in this repository runs on Android, by decision. The SDK was run by hand in a small app on an Android 14 emulator, unshrunk and shrunk with only the rules the jar ships, against a local server (a GET and a JSON POST); and the calls of the SDK's own classes on the JDK were compared with the platform's API list for level 26 and fixed where they asked for more (`InputStream.readAllBytes`, `transferTo` and `readNBytes`, the `Charset` overloads of `URLEncoder` and `URLDecoder`, `HexFormat`, `Stream.toList`, `StringBuilder.isEmpty`, `List.reversed`, `Thread.ofVirtual`, `Duration.toSeconds`, `Class.getPackageName`). Nothing ran below API level 34 or on a physical device. In a shrunk app the name of an SDK class that is not a model, in a `toString` or an error message, can be a short one.
 
 ## Recipes
 
@@ -253,7 +271,7 @@ The generated test suite round-trips every model in the specification (D220). Ea
 
 ## Known limits
 
-- The SDK does not run on Android: it sends with `java.net.http.HttpClient`, which Android does not have, and it needs Java 21. Generate the [Kotlin SDK](kotlin.md#android) for an Android app; Java code can use its models, and its operations are `suspend` functions (D981).
+- On Android, `http1Only` and `TransportOptions.httpClient(...)` have no use and a body-less POST may carry a default `Content-Type`; see [Android](#android).
 - Model names: a schema key is named by the shared rule in all twelve SDKs: the whole key in PascalCase, accents removed, `Model` and a hash when no letter or digit is left, and at most 128 characters (D296, [comparison](../comparisons/model-names.md)).
 - `typeMappings` and `importMappings` are not supported (D221): a type you put in place of a schema cannot be tested by the generated suite or kept the same in all twelve SDKs. The generator logs one warning when either option is set, and the generated SDK may not build or round-trip with it.
 - A header value must be visible ASCII, spaces or tabs. Any other value is refused before the request is sent, and the error names the header but never shows the value.

@@ -36,7 +36,9 @@ public class ReadingShape {
                   com.fasterxml.jackson.databind.type.TypeFactory.defaultInstance()
                       .constructType(schema)
                       .getRawClass())
-          .toList();
+          .collect(
+              java.util.stream.Collectors.collectingAndThen(
+                  java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList));
 
   /* anyOf is inclusive: a payload may satisfy several variants at once
    * (e.g. an object whose fields cover both Medication and Surgery). Unlike

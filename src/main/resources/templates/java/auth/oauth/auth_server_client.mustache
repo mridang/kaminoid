@@ -129,6 +129,15 @@ public final class AuthServerClient {
         return known;
     }
 
+    /** URL-encodes as UTF-8; the {@code Charset} overload of URLEncoder exists only from Android API 33. */
+    static String utf8UrlEncode(String value) {
+        try {
+            return URLEncoder.encode(value, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /**
      * Percent-encode an application/x-www-form-urlencoded token-request field.
      *
@@ -138,7 +147,7 @@ public final class AuthServerClient {
      * emit byte-identical output across every SDK.
      */
     static String formEncode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8)
+        return utf8UrlEncode(value)
                 .replace("*", "%2A")
                 .replace("%7E", "~");
     }

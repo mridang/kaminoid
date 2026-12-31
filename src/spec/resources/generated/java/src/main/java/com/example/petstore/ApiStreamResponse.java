@@ -49,12 +49,12 @@ public record ApiStreamResponse(
    */
   public ApiHttpResponse readBounded(int maxBytes) {
     try (InputStream in = body) {
-      byte[] bytes = in.readNBytes(maxBytes);
+      byte[] bytes = AbstractApiClient.readUpTo(in, maxBytes);
       String declaredType = headers.firstValue("content-type").orElse(null);
       String contentType = declaredType == null ? "" : declaredType;
       String text =
-          DefaultApiClient.isTextContentType(contentType)
-              ? new String(bytes, DefaultApiClient.parseCharset(contentType))
+          AbstractApiClient.isTextContentType(contentType)
+              ? new String(bytes, AbstractApiClient.parseCharset(contentType))
               : Base64.getEncoder().encodeToString(bytes);
       return new ApiHttpResponse(statusCode, text, headers);
     } catch (IOException failure) {

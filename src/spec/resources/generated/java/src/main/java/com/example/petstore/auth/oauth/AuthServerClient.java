@@ -19,7 +19,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -146,6 +145,18 @@ public final class AuthServerClient {
   }
 
   /**
+   * URL-encodes as UTF-8; the {@code Charset} overload of URLEncoder exists only from Android API
+   * 33.
+   */
+  static String utf8UrlEncode(String value) {
+    try {
+      return URLEncoder.encode(value, "UTF-8");
+    } catch (java.io.UnsupportedEncodingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /**
    * Percent-encode an application/x-www-form-urlencoded token-request field.
    *
    * <p>A space stays '+' (the form convention). URLEncoder keeps '*' literal and escapes '~' to %7E
@@ -153,7 +164,7 @@ public final class AuthServerClient {
    * -> %2A, %7E -> '~') to emit byte-identical output across every SDK.
    */
   static String formEncode(String value) {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("*", "%2A").replace("%7E", "~");
+    return utf8UrlEncode(value).replace("*", "%2A").replace("%7E", "~");
   }
 
   /**

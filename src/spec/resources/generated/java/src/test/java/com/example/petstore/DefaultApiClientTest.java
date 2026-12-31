@@ -288,7 +288,7 @@ class DefaultApiClientTest {
           TransportOptions.builder().proxy("http://alice:s3cret@127.0.0.1:3128").build();
       DefaultApiClient client = new DefaultApiClient(transport);
 
-      java.lang.reflect.Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+      java.lang.reflect.Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
       field.setAccessible(true);
       String actual = (String) field.get(client);
 
@@ -312,7 +312,7 @@ class DefaultApiClientTest {
           TransportOptions.builder().proxy("http://user:pass@127.0.0.1:3128").build();
       DefaultApiClient client = new DefaultApiClient(transport);
 
-      java.lang.reflect.Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+      java.lang.reflect.Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
       field.setAccessible(true);
       String actual = (String) field.get(client);
 
@@ -1158,7 +1158,7 @@ class DefaultApiClientTest {
     void redirectToTheExplicitDefaultPortOfTheSameOriginKeepsTheAuthorizationHeader()
         throws Exception {
       java.lang.reflect.Method method =
-          DefaultApiClient.class.getDeclaredMethod("effectivePort", java.net.URI.class);
+          AbstractApiClient.class.getDeclaredMethod("effectivePort", java.net.URI.class);
       method.setAccessible(true);
 
       int httpsImplicit = (int) method.invoke(null, java.net.URI.create("https://host/x"));
@@ -1190,7 +1190,7 @@ class DefaultApiClientTest {
         "Authorization is kept on same-origin redirects and removed when the scheme changes")
     void authorizationIsKeptOnSameOriginRedirectsAndRemovedWhenTheSchemeChanges() throws Exception {
       java.lang.reflect.Method method =
-          DefaultApiClient.class.getDeclaredMethod(
+          AbstractApiClient.class.getDeclaredMethod(
               "sameOrigin", java.net.URI.class, java.net.URI.class);
       method.setAccessible(true);
 

@@ -14,8 +14,6 @@ import com.example.petstore.ApiClient;
 import com.example.petstore.SecretString;
 import com.example.petstore.auth.BaseAuthenticator;
 import com.example.petstore.auth.HttpAwareAuthenticator;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -146,7 +144,7 @@ public class OAuth2ImplicitAuthenticator extends BaseAuthenticator
      * URLEncoder also keeps '*' literal and escapes '~' to %7E — the reverse
      * of the RFC 3986 unreserved set (A-Za-z0-9-._~) — so normalise both
      * ('*' -> %2A, %7E -> '~') to emit identical bytes across every SDK. */
-    return URLEncoder.encode(value, StandardCharsets.UTF_8)
+    return AuthServerClient.utf8UrlEncode(value)
         .replace("+", "%20")
         .replace("*", "%2A")
         .replace("%7E", "~");
