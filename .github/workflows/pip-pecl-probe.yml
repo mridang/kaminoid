@@ -1,0 +1,69 @@
+name: Pip and Pecl Probe
+
+# Throwaway experiment: why pip's cache stays small and what pecl does on a second run.
+# Runs only for pushes whose commit message contains [probe]. Delete when done.
+
+on:
+  push:
+    branches: ['claude/**']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: ${{ contains(github.event.head_commit.message, '[probe]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pip, first and second install with a shared cache
+        run: |
+          set -u
+          C="$RUNNER_TEMP/pipc"; A="$RUNNER_TEMP/pipapp"
+          rm -rf "$C" "$A"; mkdir -p "$C" "$A"
+          cp -r src/spec/resources/generated/python/. "$A/"
+          run() {
+            docker run --rm -e PIP_CACHE_DIR=/c -v "$C:/c" -v "$A:/app" -w /app python:3.14-alpine sh -c "$1"
+          }
+          echo "=== environment and config inside the image"
+          run 'env | grep -iE "^(PIP|PYTHON)"; pip --version; pip config debug 2>&1 | head -30'
+          echo "=== install 1 (cold)"
+          start=$(date +%s)
+          run 'pip install -e . --group dev 2>&1 | grep -aE "Downloading|Using cached|Building wheel|Stored in|cache|WARNING|ERROR" | cut -c1-150 | head -60'
+          echo "install 1 seconds: $(( $(date +%s) - start ))"
+          echo "=== cache after install 1"; du -sh "$C"; du -h --max-depth=2 "$C" | sort -rh | head
+          run 'pip cache info 2>&1 | head -15; pip cache list 2>&1 | head -10'
+          echo "=== install 2 (fresh container, same cache)"
+          rm -rf "$A" && mkdir -p "$A" && cp -r src/spec/resources/generated/python/. "$A/"
+          start=$(date +%s)
+          run 'pip install -e . --group dev 2>&1 | grep -aE "Downloading|Using cached|Building wheel|cache" | cut -c1-150 | head -40'
+          echo "install 2 seconds: $(( $(date +%s) - start ))"
+          echo "=== cache after install 2"; du -sh "$C"
+
+      - name: Pecl, first and second setup with a shared folder
+        run: |
+          set -u
+          C="$RUNNER_TEMP/pecl"; rm -rf "$C"; mkdir -p "$C/ext"
+          img=composer:2
+          echo "=== run 1: pecl as the spec does it, with cache and download dirs in the shared folder"
+          start=$(date +%s)
+          docker run --rm -v "$C:/c" $img sh -c '
+            apk add --no-cache $PHPIZE_DEPS > /dev/null 2>&1
+            pecl config-get cache_dir; pecl config-get download_dir; pecl config-get temp_dir
+            pecl config-set cache_dir /c/cache > /dev/null; pecl config-set download_dir /c/download > /dev/null
+            (yes "" | pecl install pcov brotli zstd) 2>&1 | grep -aE "^(downloading|Installing|install ok|ERROR)" | head -20
+            d=$(php-config --extension-dir); echo "extension dir: $d"
+            ls -la $d | head; cp $d/pcov.so $d/brotli.so $d/zstd.so /c/ext/
+          '
+          echo "run 1 seconds: $(( $(date +%s) - start ))"
+          echo "=== shared folder after run 1"; du -h --max-depth=2 "$C" | sort -rh | head
+          echo "=== run 2: fresh container, reuse the compiled .so files, no compiler packages"
+          start=$(date +%s)
+          docker run --rm -v "$C:/c" $img sh -c '
+            d=$(php-config --extension-dir); cp /c/ext/*.so $d/
+            docker-php-ext-enable pcov brotli zstd
+            for e in pcov brotli zstd; do php -m | grep -qi "^$e$" && echo "$e: loaded" || echo "$e: MISSING"; done
+          '
+          echo "run 2 seconds: $(( $(date +%s) - start ))"
