@@ -501,23 +501,23 @@ fn scheme_authenticators_accept_the_same_arguments_as_their_base_authenticators(
     use petstore::auth::{
         AdminBasicAuthenticator, BasicAuthenticator, PetStoreBasicAuthenticator, TokenProvider,
     };
-    type Built<T> = Result<T, ConfigurationException>;
+    type Checked<T> = Result<T, ConfigurationException>;
 
-    let _: fn(&str, &str, &str) -> Built<BasicAuthenticator> =
+    let _: fn(&str, &str, &str) -> Checked<BasicAuthenticator> =
         |host, username, password| BasicAuthenticator::new(host, username, password);
-    let _: fn(&str, Option<&str>, Option<&str>) -> Built<AdminBasicAuthenticator> =
+    let _: fn(&str, Option<&str>, Option<&str>) -> Checked<AdminBasicAuthenticator> =
         AdminBasicAuthenticator::new;
-    let _: fn(&str, Option<&str>, Option<&str>) -> Built<PetStoreBasicAuthenticator> =
+    let _: fn(&str, Option<&str>, Option<&str>) -> Checked<PetStoreBasicAuthenticator> =
         PetStoreBasicAuthenticator::new;
-    let _: fn(&str, &str) -> Built<BearerAuthenticator> =
+    let _: fn(&str, &str) -> Checked<BearerAuthenticator> =
         |host, token| BearerAuthenticator::new(host, token);
     let _: fn(&str, TokenProvider) -> BearerAuthenticator =
         BearerAuthenticator::with_token_provider;
-    let _: fn(&str, Option<&str>) -> Built<petstore::auth::PetStoreBearerAuthenticator> =
+    let _: fn(&str, Option<&str>) -> Checked<petstore::auth::PetStoreBearerAuthenticator> =
         petstore::auth::PetStoreBearerAuthenticator::new;
     let _: fn(&str, TokenProvider) -> petstore::auth::PetStoreBearerAuthenticator =
         petstore::auth::PetStoreBearerAuthenticator::with_token_provider;
-    let _: fn(&str, Option<&str>) -> Built<petstore::auth::ServiceTokenAuthenticator> =
+    let _: fn(&str, Option<&str>) -> Checked<petstore::auth::ServiceTokenAuthenticator> =
         petstore::auth::ServiceTokenAuthenticator::new;
     let _: fn(&str, TokenProvider) -> petstore::auth::ServiceTokenAuthenticator =
         petstore::auth::ServiceTokenAuthenticator::with_token_provider;

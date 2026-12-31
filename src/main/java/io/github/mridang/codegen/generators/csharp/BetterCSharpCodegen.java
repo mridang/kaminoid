@@ -842,7 +842,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
     /** Decides what the Options template prints for one property from the row of its parameter. */
     static void completeOptionRow(Map<String, Object> param) {
         final boolean required = Boolean.TRUE.equals(param.get("required"));
-        param.put("csDescriptions", CSharpXmlText.ifPresent(param.get("description")));
+        param.put("csDescriptions", docTexts((String) param.get("description")));
         final List<CSharpXmlText> examples = new ArrayList<>();
         final Object declared = param.get("pluralExamples");
         if (declared instanceof List) {
@@ -1341,7 +1341,8 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         }
     }
 
-    private static List<CSharpXmlText> docTexts(@Nullable String text) {
+    /** Prose of the spec as documentation text: the escaping it carries for string literals is undone. */
+    static List<CSharpXmlText> docTexts(@Nullable String text) {
         return text == null ? List.of()
                 : List.of(CSharpXmlText.of(DocText.Unescape.DOUBLE_QUOTED.apply(text)));
     }
@@ -1861,8 +1862,8 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
         /** The summary of the method that returns the HTTP result, or the summary of the operation for a stream. */
         public List<CSharpXmlText> plainSummaryTexts() {
-            return List.of(CSharpXmlText.of(call().callStreamOnly() ? op.summary
-                    : OperationProse.withHttpInfo(op.summary, op.operationId)));
+            return docTexts(call().callStreamOnly() ? Objects.toString(op.summary, "")
+                    : OperationProse.withHttpInfo(op.summary, op.operationId));
         }
 
         /**
@@ -2347,7 +2348,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
         /** The remarks of the operation, when it has notes. */
         public List<CSharpXmlText> noteTexts() {
-            return CSharpXmlText.ifPresent(op.notes);
+            return docTexts(op.notes);
         }
 
         /** The flags of the shared views this view reads, by name, printed when they are set. */
@@ -2631,7 +2632,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
         /** The summary as documentation text. */
         public List<CSharpXmlText> summaryTexts() {
-            return List.of(CSharpXmlText.of(op.summary));
+            return docTexts(Objects.toString(op.summary, ""));
         }
     }
 
@@ -2648,7 +2649,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
         /** The description as documentation text. */
         public List<CSharpXmlText> descriptionTexts() {
-            return List.of(CSharpXmlText.of(p.description));
+            return docTexts(Objects.toString(p.description, ""));
         }
 
         /** The marker of a deprecated parameter. */

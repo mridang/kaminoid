@@ -1128,7 +1128,7 @@ describe("OpenIdConnectAuthenticator", () => {
 });
 
 describe("OpenIdConnectAuthenticator discovery document", () => {
-  it("a non-object JSON discovery document raises a serialization error without the body", async () => {
+  it("a non-object json discovery document raises a serialization error without the body", async () => {
     const client = new MockApiClient();
     client.responses = [
       {

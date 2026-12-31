@@ -440,7 +440,7 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     assert_raises(Petstore::Client::Errors::SerializationException) { auth.build_authorization_url }
   end
 
-  it 'a non-object JSON discovery document raises a serialization error without the body' do
+  it 'a non-object json discovery document raises a serialization error without the body' do
     client = FakeOidcClient.new([{ status: 200, body: '["secret-text"]' }])
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',

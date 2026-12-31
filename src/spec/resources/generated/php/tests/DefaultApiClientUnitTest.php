@@ -1984,18 +1984,18 @@ test('a request opting out of default headers sends none and the next request se
     expect($next[1])->toContain('x-default: d');
 
     $server = RawServer::serve(<<<'PHP'
-        replyJson($socket, 200, '{"name":"Rex","photoUrls":[]}');
+        replyJson($socket, 200, '{"name":"Rex","links":[]}');
         PHP);
-    $api = new \PetstoreClient\Api\PetApi(
+    $api = new \PetstoreClient\Api\RequestApi(
         new DefaultApiClient(TransportOptions::builder()->defaultHeader('X-Transport', 't')->build()),
         new Configuration($server->url('/v1')),
         new BearerAuthenticator($server->url('/v1'), 't0')
     );
 
-    $api->getPetById(7, options: new \PetstoreClient\Api\Options\GetPetByIdOptions(omitHeaders: ['x-TRANSPORT']));
+    $api->send('GET', '/items/7', options: new \PetstoreClient\RequestOptions(omitHeaders: ['x-TRANSPORT']));
     expect($server->header('X-Transport', 0))->toBeNull();
 
-    $api->getPetById(7);
+    $api->send('GET', '/items/7');
     expect($server->header('X-Transport', 1))->toBe('t');
 });
 

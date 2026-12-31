@@ -378,7 +378,7 @@ internal partial class ObjectSerializer
     /// <see cref="TimeOnly"/> uses HH:mm:ss, plus .fff only when the millisecond
     /// part is non-zero (OAS <c>format:time</c>),
     /// <see cref="TimeSpan"/> uses protobuf-JSON duration form (OAS <c>format:duration</c>),
-    /// and null values return an empty string.
+    /// a list is written as its JSON text, and null values return an empty string.
     /// </summary>
     public static string Stringify(object? value)
     {
@@ -401,6 +401,7 @@ internal partial class ObjectSerializer
             double d => FormatRealNumber(d, ((IFormattable)d).ToString(null, System.Globalization.CultureInfo.InvariantCulture)),
             float fl => FormatRealNumber(fl, ((IFormattable)fl).ToString(null, System.Globalization.CultureInfo.InvariantCulture)),
             IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+            IList list => new ObjectSerializer().Serialize(list),
             _ => value.ToString() ?? "",
         };
     }

@@ -7037,7 +7037,7 @@ public class DefaultApiClientUnitTest
         {
             ApiHttpResponse[] responses = await global::System.Threading.Tasks.Task.WhenAll(
                 Enumerable
-                    .Range(0, 10)
+                    .Repeat(0, 10)
                     .Select(_ =>
                         client.SendRequestAsync("GET", url, new Dictionary<string, string>(), null)
                     )

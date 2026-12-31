@@ -365,7 +365,7 @@ Rule: a `format: duration` value above +-315 576 000 000 seconds is a `Serializa
 
 ### Proxy URL errors mask the userinfo (D79)
 
-Rule: the two `Invalid proxy URL` messages print the value with `user:pass@` replaced by `***@`. Where: `transport_options.mustache` (`mask_userinfo/1`). Test: `test/transport_options_test.mustache`.
+Rule: every `Invalid proxy URL` message prints the value with `user:pass@` replaced by `***@` and without its query string and fragment. Where: `transport_options.mustache` (`mask_userinfo/1`). Test: `test/transport_options_test.mustache`.
 
 ### Redirect handling
 

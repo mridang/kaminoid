@@ -607,7 +607,7 @@ An argument always wins over the environment, an empty variable counts as unset,
 {{#phpDocs.hasSchemeCredentials}}
 ### Credentials per security scheme
 
-The client takes one optional credential per security scheme, named after the scheme (`new {{clientClassName}}({{#phpSupport.firstSchemeCredentials}}{{param}}: $credential{{/phpSupport.firstSchemeCredentials}})`): {{#phpDocs.schemeParams}}`{{param}}`{{separator}}{{/phpDocs.schemeParams}}. Each operation uses the scheme its security requirement names (the first alternative whose schemes are all configured; the schemes of one alternative are sent together) and sends no credential of another scheme. An operation has no per-call authenticator. The authenticator given first (`{{clientClassName}}::withToken()`) is used for a secured operation only when no scheme credential is configured.
+The client takes one optional credential per security scheme, named after the scheme (`new {{clientClassName}}({{#phpSupport.firstSchemeCredentials}}{{param}}: $credential{{/phpSupport.firstSchemeCredentials}})`): {{#phpDocs.schemeParams}}`{{param}}`{{separator}}{{/phpDocs.schemeParams}}. Each operation uses the scheme its security requirement names (the first alternative whose schemes are all configured, else the first one with a credential for some of its schemes; the schemes of one alternative are sent together) and sends no credential of another scheme. An operation has no per-call authenticator. The authenticator given first (`{{clientClassName}}::withToken()`) is used for a secured operation that no scheme credential matches.
 
 {{/phpDocs.hasSchemeCredentials}}
 ### Cookie parameters

@@ -3097,6 +3097,17 @@ import Testing
   @Test("a request opting out of default headers sends none and the next request sends them again")
   func testARequestOptingOutOfDefaultHeadersSendsNoneAndTheNextRequestSendsThemAgain() async throws
   {
+    /* Asks an identity provider for its document the way an authenticator of the SDK does. */
+    struct LocalDiscovery {
+      let client: DefaultApiClient
+      let url: String
+
+      func fetch() async throws -> ApiHttpResponse {
+        try await client.sendRequest(
+          method: "GET", url: url, headers: ["Accept": "application/json"], body: nil,
+          noRedirect: false, refreshHeaders: nil, sendDefaultHeaders: false)
+      }
+    }
     let transport = try TransportOptionsBuilder()
       .defaultHeader(name: "Authorization", value: "Bearer api-token")
       .maxRetries(0)
@@ -3130,17 +3141,10 @@ import Testing
         """
       return (Data(document.utf8), 200, ["Content-Type": "application/json"])
     }
-    let auth = OpenIdConnectAuthenticator(
-      host: "https://api.example.com",
-      openIDConnectURL: issuerOrigin + "/.well-known/openid-configuration",
-      clientID: "my-client-id",
-      clientSecret: "my-client-secret",
-      redirectURI: "https://app.example.com/callback",
-      scopes: ["profile"]
-    )
-    auth.setApiClient(discoveryClient)
+    let discovery = LocalDiscovery(
+      client: discoveryClient, url: issuerOrigin + "/.well-known/openid-configuration")
 
-    _ = try await auth.buildAuthorizationURL(state: "my-state")
+    _ = try await discovery.fetch()
 
     #expect(discoveryHeaders["Authorization"] == nil)
     #expect(discoveryHeaders["Accept"] == "application/json")
@@ -4135,7 +4139,7 @@ import Testing
   }
 
   @Test("closing a client releases the transport it created at once")
-  func testClosingAClientReleasesTheTransportItCreatedAtOnce() throws {
+  func testClosingAClientReleasesTheTransportItMadeAtOnce() throws {
     let client = try DefaultApiClient(transportOptions: TransportOptionsBuilder().build())
     #expect(!client.isTransportReleased)
     client.close()

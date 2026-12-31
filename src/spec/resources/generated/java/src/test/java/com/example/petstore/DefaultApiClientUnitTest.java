@@ -1349,22 +1349,13 @@ class DefaultApiClientUnitTest {
       assertEquals(List.of("a\tb", "a\tb"), server.received);
     }
 
-    BaseApiTest.TestableApi api = new BaseApiTest.TestableApi("http://127.0.0.1:9");
+    LocalApi api =
+        new LocalApi(
+            new DefaultApiClient(TransportOptions.builder().maxRetries(0).build()),
+            "http://127.0.0.1:9");
     Map<String, String> headers = new HashMap<>();
     headers.put("X-Trace", "a\0b");
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            api.call(
-                "GET",
-                "/items",
-                new HashMap<>(),
-                headers,
-                null,
-                new String[] {"application/json"},
-                "application/json",
-                null,
-                null));
+    assertThrows(IllegalArgumentException.class, () -> api.sendWithHeaders(headers));
   }
 
   @Test
@@ -8435,15 +8426,13 @@ class DefaultApiClientUnitTest {
 
     RecordingHttpClient unavailable = new RecordingHttpClient();
     unavailable.responder = request -> RecordingHttpClient.redirect(503, null, request);
-    var store =
-        new com.example.petstore.api.StoreApi(
+    LocalApi api =
+        new LocalApi(
             new DefaultApiClient(TransportOptions.builder().httpClient(unavailable).build()),
-            new Configuration("http://localhost", Map.of()));
-    var account =
-        com.example.petstore.models.Account.builder().username("ada").password("p").build();
+            "http://localhost");
     assertThrowsExactly(
         com.example.petstore.errors.ServiceUnavailableException.class,
-        () -> store.createAccount(account));
+        () -> api.sendWithRetriesOff(Map.of("name", "ada")));
     assertEquals(1, unavailable.requests.size());
   }
 
@@ -8520,6 +8509,48 @@ class DefaultApiClientUnitTest {
       ApiHttpResponse response = client.sendRequest("GET", server.url("/text"), Map.of(), null);
 
       assertEquals(Character.toString(0xFEFF) + "hi", response.body());
+    }
+  }
+
+  /** An API of this test alone, whose operations go through the transport it is given. */
+  private static final class LocalApi extends com.example.petstore.api.BaseApi {
+    LocalApi(ApiClient apiClient, String host) {
+      super(apiClient, new Configuration(host, Map.of()));
+    }
+
+    void sendWithHeaders(Map<String, String> headers) {
+      invokeApi(
+          "echoOperation",
+          "GET",
+          "/items",
+          new HashMap<>(),
+          headers,
+          null,
+          new String[] {"application/json"},
+          "application/json",
+          null,
+          null);
+    }
+
+    /**
+     * Sends as a generated operation does when its document turns retries off: with a retry count
+     * of zero.
+     */
+    void sendWithRetriesOff(Object body) {
+      invokeApiForResult(
+          "echoOperation",
+          "POST",
+          "/items",
+          new HashMap<>(),
+          new HashMap<>(),
+          body,
+          new String[] {"application/json"},
+          "application/json",
+          null,
+          NO_AUTH,
+          null,
+          0,
+          null);
     }
   }
 

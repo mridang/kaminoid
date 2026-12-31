@@ -247,6 +247,7 @@ internal actual fun buildPlatformHttpClient(options: TransportOptions): HttpClie
             }
         }
         install(REFUSE_BODY_ON_GET)
+        install(KEEP_QUERY_ORDER)
 
         // Redirects are ALWAYS handled manually in DefaultApiClient.sendRequest
         // so that sensitive headers (Authorization, Cookie, Proxy-Authorization)

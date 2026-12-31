@@ -1,16 +1,16 @@
 
     /**
      * {{{vendorExtensions.decided.opSummaryDoc}}}
+{{#vendorExtensions.javaOp.notes}}
+     * <p>{{{.}}}
+{{/vendorExtensions.javaOp.notes}}
+{{#vendorExtensions.javaOp.responseSummaryDocs}}
+     * <p>{{{.}}}
+{{/vendorExtensions.javaOp.responseSummaryDocs}}
+{{>api/operation_doc_examples}}
 {{#vendorExtensions.javaOp.metadataDocLines}}
      * {{{.}}}
 {{/vendorExtensions.javaOp.metadataDocLines}}
-{{#vendorExtensions.javaOp.notes}}
-     * {{{.}}}
-{{/vendorExtensions.javaOp.notes}}
-{{#vendorExtensions.javaOp.responseSummaryDocs}}
-     * {{{.}}}
-{{/vendorExtensions.javaOp.responseSummaryDocs}}
-{{>api/operation_doc_examples}}
      *
 {{>api/operation_doc_args}}
 {{>api/operation_doc_options}}

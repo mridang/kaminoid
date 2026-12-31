@@ -397,7 +397,7 @@ test('configuration mistakes and wrong call order produce errors that are not AP
 test('an operation refuses an option it cannot apply rather than ignoring it', function (): void {
     expect(fn () => callWithArray(TransportOptions::builder(), 'noSuchOption', [1]))->toThrow(\Error::class);
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(fn (): object => newUnchecked(\PetstoreClient\Api\Options\UpdatePetOptions::class, ['server' => 'http://other.example.com']))
+    expect(fn (): object => newUnchecked(\PetstoreClient\RequestOptions::class, ['server' => 'http://other.example.com']))
         ->toThrow(\Error::class, 'Unknown named parameter $server');
 });
 

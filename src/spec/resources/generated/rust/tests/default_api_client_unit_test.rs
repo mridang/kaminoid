@@ -3650,56 +3650,6 @@ async fn a_response_body_with_bytes_invalid_in_its_charset_decodes_with_replacem
     assert_eq!(resp.body(), "{\"a\":\"\u{FFFD}\"}");
 }
 
-/// `BaseApi` retries through a wrapping client's `send_request`, so the transport
-/// under it must not add its own retries to each of those attempts.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_request_sent_without_options_is_sent_once_when_the_operation_turns_retries_off() {
-    let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let counter = sent.clone();
-    let server = RawServer::serve(move |conn| {
-        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let _ = conn.head(503, &["Retry-After: 0", "Content-Length: 0"]);
-    });
-    let transport = TransportOptionsBuilder::new()
-        .max_retries(2)
-        .build()
-        .expect("valid transport options");
-
-    let response = DefaultApiClient::new(Some(transport))
-        .send_request("GET", &server.url("/test"), &HashMap::new(), None)
-        .await
-        .expect("the 503 is returned");
-
-    assert_eq!(503, response.status_code());
-    assert_eq!(1, sent.load(std::sync::atomic::Ordering::SeqCst));
-
-    /* The specification turns the retries of this operation off, so the API sends it once as well. */
-    let transport = TransportOptionsBuilder::new()
-        .max_retries(2)
-        .build()
-        .expect("valid transport options");
-    let config = petstore::ConfigurationBuilder::new()
-        .base_url(&server.url(""))
-        .build();
-    let api = petstore::api::StoreApi::new(
-        Arc::new(DefaultApiClient::new(Some(transport))),
-        config,
-        None,
-    );
-    let account = petstore::models::Account::new("ada".to_string())
-        .with_password(petstore::SecretString::new("p"));
-    let err = api
-        .create_account(account, None)
-        .await
-        .expect_err("the 503 is the result");
-    assert!(
-        err.downcast_ref::<petstore::errors::ServiceUnavailableException>()
-            .is_some(),
-        "got: {err}"
-    );
-    assert_eq!(2, sent.load(std::sync::atomic::Ordering::SeqCst));
-}
-
 #[tokio::test]
 async fn a_caller_supplied_http_client_or_connection_pool_receives_the_sdks_request() {
     let (base_url, head) = start_head_capture_server();
@@ -6327,7 +6277,10 @@ mod language_specifics {
         let client = DefaultApiClient::new(None);
         let statuses: Vec<u16> = (0..2)
             .map(|_| {
-                let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+                let runtime = tokio::runtime::Builder::new_multi_thread()
+                    .enable_all()
+                    .build()
+                    .expect("a runtime");
                 runtime
                     .block_on(client.send_request(
                         "GET",

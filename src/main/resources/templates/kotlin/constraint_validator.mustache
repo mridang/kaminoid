@@ -115,9 +115,30 @@ internal object ConstraintValidator {
         }
     }
 
+    /*
+     * A dollar sign outside a character class means the end of the whole value, as in the other
+     * SDKs: the JVM engine would also let it match before a final line feed, so it is written `\z`.
+     */
+    private fun wholeValueAnchors(regex: String): String =
+        buildString(regex.length + 4) {
+            var inClass = false
+            var escaped = false
+            for (char in regex) {
+                if (char == '$' && !inClass && !escaped) {
+                    append("\\z")
+                    continue
+                }
+                if (!escaped && (char == '[' || char == ']')) {
+                    inClass = char == '['
+                }
+                escaped = char == '\\' && !escaped
+                append(char)
+            }
+        }
+
     private fun compile(regex: String): Regex? =
         try {
-            Regex(regex)
+            Regex(wholeValueAnchors(regex))
         } catch (_: java.util.regex.PatternSyntaxException) {
             null
         }

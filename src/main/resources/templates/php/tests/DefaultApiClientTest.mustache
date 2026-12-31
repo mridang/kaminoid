@@ -1045,7 +1045,9 @@ test('cancelling one call over HTTP/2 leaves a call that runs beside it to succe
 test('cancelling the client token aborts a request in flight with the cancellation error', function (): void {
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
     $token = new CancellationToken();
-    $client = new DefaultApiClient(TransportOptions::builder()->cancellationToken($token)->build());
+    $client = new DefaultApiClient(
+        TransportOptions::builder()->caCertPath(getenv('CA_CERT_PATH') ?: null)->cancellationToken($token)->build()
+    );
     CancellationScope::cancelAfter($token, 300);
 
     expect(fn () => $client->sendRequest('GET', $chasmUrl . '/test/slow', [], null))

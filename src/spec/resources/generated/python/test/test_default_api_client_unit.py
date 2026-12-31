@@ -1217,9 +1217,16 @@ class TestMultipartContentType:
         self,
     ) -> None:
         import datetime
+        from enum import Enum
 
-        from petstore_client.models.pet import PetStatusEnum
-        from petstore_client.models.tag import Tag
+        from pydantic import BaseModel, StrictInt, StrictStr
+
+        class PartStatusEnum(str, Enum):
+            AVAILABLE = "available"
+
+        class PartLabel(BaseModel):
+            id: Optional[StrictInt] = None
+            name: Optional[StrictStr] = None
 
         client = DefaultApiClient()
         body = _multipart_bytes(client._build_multipart_body({"count": 3}, "boundary"))
@@ -1244,8 +1251,8 @@ class TestMultipartContentType:
                     "at": datetime.datetime(
                         2024, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc
                     ),
-                    "status": PetStatusEnum.AVAILABLE,
-                    "tag": Tag(id=1, name="a"),
+                    "status": PartStatusEnum.AVAILABLE,
+                    "tag": PartLabel(id=1, name="a"),
                 },
                 "b",
             )

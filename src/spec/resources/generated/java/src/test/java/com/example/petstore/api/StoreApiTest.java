@@ -462,6 +462,10 @@ class StoreApiTest {
                           .shouldRetry((retry, byDefault) -> true)))
           .isInstanceOf(com.example.petstore.errors.ApiException.class);
       assertThat(hits.get()).isEqualTo(1);
+
+      assertThatThrownBy(() -> store.createAccount(account))
+          .isInstanceOf(com.example.petstore.errors.ServiceUnavailableException.class);
+      assertThat(hits.get()).isEqualTo(2);
     } finally {
       server.close();
     }

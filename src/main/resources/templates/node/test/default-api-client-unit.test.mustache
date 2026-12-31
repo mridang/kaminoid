@@ -726,6 +726,8 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
     const serverUrl = mount(() => {
       /* never respond */
     });
+    /* The timeout and the close of the connection race, so the call is repeated to meet both orders.
+     * 600 timeouts in a row pass Jest's 5 s limit on a loaded machine. */
     const client = new DefaultApiClient(TransportOptions.builder().timeout(3).maxRetries(0).build());
     try {
       for (let attempt = 0; attempt < 600; attempt++) {
@@ -738,7 +740,7 @@ describe('DefaultApiClient transport-failure responseHeaders', () => {
     } finally {
       await client.close();
     }
-  });
+  }, 30000);
 
   it('a call to a slow endpoint times out', async () => {
     const serverUrl = mount(() => {
