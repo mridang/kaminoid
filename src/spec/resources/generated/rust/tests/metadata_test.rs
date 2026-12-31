@@ -2443,6 +2443,20 @@ fn the_project_link_is_declared_in_the_package_metadata_and_the_readme() {
         declared, listed,
         "the manifest and the README name different repositories"
     );
+    assert!(
+        readme.contains("- Issue tracker: <https://git.example.com/acme/petstore-client/issues>"),
+        "the README names no issue tracker"
+    );
+}
+
+#[test]
+fn the_issue_tracker_link_is_declared_in_the_package_metadata_and_the_readme() {
+    let readme = read_root_file("README.md");
+    // Cargo has no issue tracker key, so the issue tracker link lives in the README only.
+    assert!(
+        readme.contains("- Issue tracker: <https://git.example.com/acme/petstore-client/issues>"),
+        "the README names no issue tracker"
+    );
 }
 
 #[test]
@@ -2501,4 +2515,18 @@ fn every_runtime_library_the_generated_code_uses_is_declared_in_the_package_mani
             "the generated code uses {name}, which the manifest does not declare"
         );
     }
+}
+
+#[test]
+fn the_documentation_link_is_declared_in_the_package_metadata_and_the_readme() {
+    let manifest = read_root_file("Cargo.toml");
+    let readme = read_root_file("README.md");
+    assert!(
+        manifest.contains("documentation = \"https://docs.example.com/petstore\""),
+        "the manifest names no documentation"
+    );
+    assert!(
+        readme.contains("- Documentation: <https://docs.example.com/petstore>"),
+        "the README names no documentation"
+    );
 }

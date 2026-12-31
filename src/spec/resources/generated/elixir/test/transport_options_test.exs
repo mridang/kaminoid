@@ -539,12 +539,6 @@ defmodule PetstoreClient.TransportOptionsTest do
     assert opts.req_options == [redirect: false]
   end
 
-  test "extra options for the underlying http library that are not a set of named options are refused" do
-    assert_raise ArgumentError, ~r/req_options/, fn ->
-      PetstoreClient.TransportOptions.new(req_options: %{adapter: :none})
-    end
-  end
-
   test "credential bearing header names are recognised in any letter case others are not" do
     redacted =
       PetstoreClient.TransportOptions.redact_headers(%{
@@ -723,6 +717,13 @@ defmodule PetstoreClient.TransportOptionsTest do
       assert_raise ArgumentError,
                    "Invalid compressRequests: must be a boolean (got nil)",
                    fn -> PetstoreClient.TransportOptions.new(compress_requests: nil) end
+    end
+
+    # Req options are a keyword list, a type only elixir has, so a plain map is refused at run time.
+    test "extra options for the underlying http library that are not a set of named options are refused" do
+      assert_raise ArgumentError, ~r/req_options/, fn ->
+        PetstoreClient.TransportOptions.new(req_options: %{adapter: :none})
+      end
     end
   end
 

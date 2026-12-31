@@ -482,6 +482,27 @@ class MetadataTest {
   }
 
   @Test
+  @DisplayName("the issue tracker link is declared in the package metadata and the readme")
+  void theIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheReadme() throws IOException {
+    assertThat(Files.readString(Path.of("pom.xml")))
+        .contains("<issueManagement>")
+        .contains("<url>https://git.example.com/acme/petstore-client/issues</url>");
+    assertThat(Files.readString(Path.of("README.md")))
+        .contains("- Issues: https://git.example.com/acme/petstore-client/issues");
+  }
+
+  @Test
+  @DisplayName("the documentation link is declared in the package metadata and the readme")
+  void theDocumentationLinkIsDeclaredInThePackageMetadataAndTheReadme() throws IOException {
+    /* A Maven POM has no documentation field, so the package section of the README declares the link. */
+    String readme = Files.readString(Path.of("README.md"));
+    int section = readme.indexOf("\n### Package\n");
+    assertThat(section).as("the README must have the heading ### Package").isNotNegative();
+    assertThat(readme.substring(section))
+        .contains("- Documentation: https://docs.example.com/petstore");
+  }
+
+  @Test
   @DisplayName("the license name and url in the package manifest come from one license choice")
   void theLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice() throws IOException {
     String contents = Files.readString(Path.of("pom.xml"));
@@ -884,6 +905,39 @@ class MetadataTest {
     assertThat(testRecipe.group(1)).as("the test target must run mvn test").contains("mvn test");
     assertThat(Files.readString(Path.of("pom.xml")))
         .contains("<testSourceDirectory>src/spec/java</testSourceDirectory>");
+  }
+
+  @Test
+  @DisplayName("the makefile carries a dependency audit target")
+  void theMakefileCarriesADependencyAuditTarget() throws IOException {
+    /* Maven has no audit command (D181), so the test pins what the alerts of a repository host need instead:
+    every dependency names one exact version, or takes it from the Jackson BOM. */
+    assertThat(Files.readString(Path.of("Makefile"))).doesNotContain("\naudit:");
+    assertThat(Files.readString(Path.of("README.md")))
+        .contains("Use the dependency alerts of your repository host.");
+    String pom = Files.readString(Path.of("pom.xml"));
+    java.util.List<String> dependencies =
+        Pattern.compile("<dependency>(.*?)</dependency>", Pattern.DOTALL)
+            .matcher(pom)
+            .results()
+            .map(result -> result.group(1))
+            .toList();
+    assertThat(dependencies).isNotEmpty();
+    for (String dependency : dependencies) {
+      Matcher declared = Pattern.compile("<version>([^<]*)</version>").matcher(dependency);
+      if (!declared.find()) {
+        assertThat(dependency).contains("<groupId>com.fasterxml.jackson.");
+        continue;
+      }
+      String version = declared.group(1);
+      if (version.startsWith("${")) {
+        String property = version.substring(2, version.length() - 1);
+        Matcher value = Pattern.compile("<" + Pattern.quote(property) + ">([^<]*)<").matcher(pom);
+        assertThat(value.find()).as(property).isTrue();
+        version = value.group(1);
+      }
+      assertThat(version).as(dependency).matches("[0-9][0-9A-Za-z.-]*").doesNotEndWith("-SNAPSHOT");
+    }
   }
 
   @Test

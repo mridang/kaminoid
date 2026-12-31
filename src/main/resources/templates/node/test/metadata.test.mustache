@@ -168,17 +168,6 @@ describe('Metadata', () => {
     });
   });
 
-  describe('schema constraints in model doc comments (documentation only)', () => {
-    test('a constrained property lists its constraints in its documentation', () => {
-      const source = fs.readFileSync(path.resolve(__dirname, '..', 'src', 'models', 'pet.ts'), 'utf-8');
-
-      expect(source).toContain('@minLength 2');
-      expect(source).toContain('@maxLength 8');
-      expect(source).toMatch(/@pattern .*\(\?!admin\)/);
-    });
-
-  });
-
   describe('Metadata model (typed additionalProperties)', () => {
     test('serialize empty metadata', () => {
       const metadata = new Metadata();
@@ -654,12 +643,17 @@ describe('Metadata shared manifest and decoding checks', () => {
   it('the project link is declared in the package metadata and the readme', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf-8')) as {
       homepage?: string;
+      repository?: { url?: string };
     };
     const link = pkg.homepage;
     expect(typeof link).toBe('string');
     expect(link!.length).toBeGreaterThan(0);
     const readme = fs.readFileSync(path.resolve(__dirname, '..', 'README.md'), 'utf-8');
     expect(readme).toContain(`- Homepage: ${link}`);
+{{#repositoryUrlLines}}
+    expect(pkg.repository!.url).toBe('{{{.}}}');
+    expect(readme).toContain('- Repository: {{{.}}}');
+{{/repositoryUrlLines}}
   });
 
 {{#documentationUrlLines}}
@@ -677,22 +671,6 @@ describe('Metadata shared manifest and decoding checks', () => {
     const readme = fs.readFileSync(path.resolve(__dirname, '..', 'README.md'), 'utf-8');
     expect(pkg.bugs!.url).toBe('{{{.}}}');
     expect(readme).toContain('- Issues: {{{.}}}');
-  });
-{{/issueTrackerUrlLines}}
-
-{{#issueTrackerUrlLines}}
-  it('the project and issue tracker links are declared in the package metadata and the readme', () => {
-    const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf-8')) as {
-      repository?: { url?: string };
-      bugs?: { url?: string };
-    };
-    const readme = fs.readFileSync(path.resolve(__dirname, '..', 'README.md'), 'utf-8');
-    expect(pkg.bugs!.url).toBe('{{{.}}}');
-    expect(readme).toContain('- Issues: {{{.}}}');
-{{#repositoryUrlLines}}
-    expect(pkg.repository!.url).toBe('{{{.}}}');
-    expect(readme).toContain('- Repository: {{{.}}}');
-{{/repositoryUrlLines}}
   });
 {{/issueTrackerUrlLines}}
 
@@ -732,5 +710,14 @@ describe('language specifics', () => {
     const pkgPath = path.resolve(__dirname, '..', 'package.json');
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as { sideEffects?: string[] };
     expect(pkg.sideEffects).toEqual(['./dist/src/object-serializer.js']);
+  });
+
+  // Limit: only the node generator prints the schema constraints in the documentation of a property.
+  test('a constrained property lists its constraints in its documentation', () => {
+    const source = fs.readFileSync(path.resolve(__dirname, '..', 'src', 'models', 'pet.ts'), 'utf-8');
+
+    expect(source).toContain('@minLength 2');
+    expect(source).toContain('@maxLength 8');
+    expect(source).toMatch(/@pattern .*\(\?!admin\)/);
   });
 });

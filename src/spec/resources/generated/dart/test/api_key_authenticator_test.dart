@@ -127,19 +127,6 @@ void main() {
       expect(auth.toString(), isNot(contains('abc123')));
     });
 
-    test('supplying both an API key and an API key provider is refused', () {
-      expect(
-        () => ApiKeyAuthenticator(
-          host: '/api/v3',
-          keyParamName: 'X-Api-Key',
-          apiKey: 'explicit',
-          apiKeyProvider: () => 'b',
-          location: ApiKeyLocation.header,
-        ),
-        throwsArgumentError,
-      );
-    });
-
     test(
       'a key from a provider function is obtained again for each request',
       () {
@@ -738,5 +725,21 @@ void main() {
         }
       },
     );
+  });
+
+  // Dart feature: the key and its provider are separate optional named parameters of one constructor, so a caller can pass both.
+  group('language specifics', () {
+    test('supplying both an API key and an API key provider is refused', () {
+      expect(
+        () => ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'explicit',
+          apiKeyProvider: () => 'b',
+          location: ApiKeyLocation.header,
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 }

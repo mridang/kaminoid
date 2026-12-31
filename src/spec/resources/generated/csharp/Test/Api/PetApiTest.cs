@@ -4788,8 +4788,8 @@ public class PetApiTest
         public void Finish(CallOutcome outcome) { }
     }
 
-    [Fact(DisplayName = "an HTTP/2 error status raises the same API error as HTTP/1.1")]
-    public async global::System.Threading.Tasks.Task AnErrorStatusOverHTTP2RaisesTheSameAPIErrorWithItsStatusCodeAsOverHTTP11Does()
+    [Fact(DisplayName = "an http2 error status raises the same api error as a plain http one")]
+    public async global::System.Threading.Tasks.Task AnHttp2ErrorStatusRaisesTheSameApiErrorAsAPlainHttpOne()
     {
         using DefaultApiClient client = AlpnClient(0);
 

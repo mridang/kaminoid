@@ -179,19 +179,6 @@ public class ComposedSchemaTest
         );
     }
 
-    [Fact(
-        DisplayName = "match on a union that holds no declared variant fails and names the union"
-    )]
-    public void MatchOnAUnionThatHoldsNoDeclaredVariantFailsAndNamesTheUnion()
-    {
-        var foreign = new SlotChoice(TimeSpan.Zero);
-
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            foreign.Match(onTextChoice: _ => "text", onNumberChoice: _ => "number")
-        );
-        Assert.Equal("The SlotChoice union holds no declared variant", error.Message);
-    }
-
     [Fact(DisplayName = "an empty object sent to a union decodes as the variant built from it")]
     public void AnEmptyObjectSentToAUnionDecodesAsTheVariantBuiltFromIt()
     {
@@ -1147,5 +1134,22 @@ public class ComposedSchemaTest
         Assert.Contains("PetFood", missing.InnerException!.Message, StringComparison.Ordinal);
         Assert.Contains("PetFood", unknown.InnerException!.Message, StringComparison.Ordinal);
         Assert.NotEqual(missing.InnerException!.Message, unknown.InnerException!.Message);
+    }
+
+    /* The exhaustive Match over a union whose public constructor takes any object exists only in SDKs with generated match methods. */
+    public class LanguageSpecificsTest
+    {
+        [Fact(
+            DisplayName = "match on a union that holds no declared variant fails and names the union"
+        )]
+        public void MatchOnAUnionThatHoldsNoDeclaredVariantFailsAndNamesTheUnion()
+        {
+            var foreign = new SlotChoice(TimeSpan.Zero);
+
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                foreign.Match(onTextChoice: _ => "text", onNumberChoice: _ => "number")
+            );
+            Assert.Equal("The SlotChoice union holds no declared variant", error.Message);
+        }
     }
 }

@@ -880,6 +880,8 @@ Fails when a direct or transitive NuGet package has a known vulnerability (`dotn
 - Version: `2.4.1`
 - License: Apache-2.0
 - Homepage: <https://example.com/support>
+- Documentation: <https://docs.example.com/petstore>
+- Issues: <https://git.example.com/acme/petstore-client/issues>
 
 The package follows semantic versioning: a patch release only fixes bugs, a minor
 release only adds members, and a major release may change the public API. The

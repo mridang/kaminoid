@@ -311,6 +311,18 @@ describe 'README' do
     end
   end
 
+  it 'the issue tracker link is declared in the package metadata and the readme' do
+    gemspec = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec'))
+    _(gemspec).must_include "s.metadata['bug_tracker_uri'] = 'https://git.example.com/acme/petstore-client/issues'"
+    _(readme).must_include '- Issues: https://git.example.com/acme/petstore-client/issues'
+  end
+
+  it 'the documentation link is declared in the package metadata and the readme' do
+    gemspec = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec'))
+    _(gemspec).must_include "s.metadata['documentation_uri'] = 'https://docs.example.com/petstore'"
+    _(readme).must_include '- Documentation: https://docs.example.com/petstore'
+  end
+
   it 'the project link is declared in the package metadata and the readme' do
     gemspec = File.read(File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec'))
     homepage = gemspec[/s\.homepage\s*=\s*'([^']+)'/, 1]

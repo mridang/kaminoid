@@ -581,22 +581,6 @@ class TestPetApi:
         assert "2ndPage=3" in captured["path"]
         assert "n2nd" not in captured["path"]
 
-    async def test_a_model_given_as_a_plain_map_sends_the_same_body_as_the_model_and_returns_a_model(
-        self,
-    ) -> None:
-        sent = _RecordingApiClient()
-        sent.reply = '{"id":1,"name":"rex","photoUrls":[]}'
-        api = PetApi(api_client=sent, config=Configuration(base_url="http://localhost"))
-        await api.add_pet(Pet(name="rex", photoUrls={"a"}, category=Category(id=1)))
-        from_model = sent.body
-
-        added = await api.add_pet(
-            {"name": "rex", "photoUrls": ["a"], "category": {"id": 1}}
-        )
-
-        assert sent.body == from_model
-        assert isinstance(added, Pet)
-
     async def test_a_body_that_cannot_be_serialized_is_refused_before_sending_and_the_error_never_quotes_its_values(
         self,
     ) -> None:
@@ -2947,3 +2931,20 @@ class TestLanguageSpecifics:
         options = GetPetTagOptions(criteria={"breed": "lab", "min_age": 3})
 
         assert options.criteria == PetCriteria(breed="lab", min_age=3)
+
+    # Python TypedDict: a typed dict form of a model is accepted as a request body beside the model class (D1125).
+    async def test_a_model_given_as_a_plain_map_sends_the_same_body_as_the_model_and_returns_a_model(
+        self,
+    ) -> None:
+        sent = _RecordingApiClient()
+        sent.reply = '{"id":1,"name":"rex","photoUrls":[]}'
+        api = PetApi(api_client=sent, config=Configuration(base_url="http://localhost"))
+        await api.add_pet(Pet(name="rex", photoUrls={"a"}, category=Category(id=1)))
+        from_model = sent.body
+
+        added = await api.add_pet(
+            {"name": "rex", "photoUrls": ["a"], "category": {"id": 1}}
+        )
+
+        assert sent.body == from_model
+        assert isinstance(added, Pet)

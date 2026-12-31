@@ -97,7 +97,7 @@ public final class TestNameIndex {
                   line("@Test\\b"),
                   Pattern.compile("\\bfunc\\s+(\\w+)\\s*\\("),
                   Pattern.compile("@Test\\(\\s*" + LITERALS),
-                  TYPE)),
+                  line("(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:[\\w@]+\\s+)*(?:class|object|struct|enum)\\s+(\\w+)"))),
           Map.entry(
               "go",
               new Style(

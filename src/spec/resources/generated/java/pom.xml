@@ -20,6 +20,10 @@
         <url>https://example.com/support</url>
     </organization>
 
+    <issueManagement>
+        <url>https://git.example.com/acme/petstore-client/issues</url>
+    </issueManagement>
+
     <build>
         <plugins>
             <plugin>

@@ -5211,38 +5211,42 @@ defmodule PetstoreClient.Api.PetApiTest do
     Agent.stop(name)
   end
 
-  test "a model given as a plain map sends the same body as the model and returns a model" do
-    {:ok, name} =
-      StubResponseApiClient.start(
-        200,
-        ~s({"id":1,"name":"rex","photoUrls":[]}),
-        "application/json"
-      )
+  # Dynamic typing: a plain map (python dict, node object literal) can stand in for a model only in
+  # python, node and elixir; the other nine take the model type alone.
+  describe "language specifics" do
+    test "a model given as a plain map sends the same body as the model and returns a model" do
+      {:ok, name} =
+        StubResponseApiClient.start(
+          200,
+          ~s({"id":1,"name":"rex","photoUrls":[]}),
+          "application/json"
+        )
 
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    api = PetstoreClient.Api.PetApi.new(StubResponseApiClient, config)
+      config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+      api = PetstoreClient.Api.PetApi.new(StubResponseApiClient, config)
 
-    model = %PetstoreClient.Models.Pet{
-      name: "rex",
-      photo_urls: MapSet.new(["a"]),
-      category: %PetstoreClient.Models.Category{id: 1}
-    }
+      model = %PetstoreClient.Models.Pet{
+        name: "rex",
+        photo_urls: MapSet.new(["a"]),
+        category: %PetstoreClient.Models.Category{id: 1}
+      }
 
-    assert {:ok, _} = PetstoreClient.Api.PetApi.add_pet(api, model)
-    from_model = StubResponseApiClient.captured(name).body
+      assert {:ok, _} = PetstoreClient.Api.PetApi.add_pet(api, model)
+      from_model = StubResponseApiClient.captured(name).body
 
-    # A struct is built with the default the schema declares; a plain map is sent as it is.
-    plain = %{
-      "name" => "rex",
-      "photoUrls" => ["a"],
-      "category" => %{"id" => 1, "type" => "standard"}
-    }
+      # A struct is built with the default the schema declares; a plain map is sent as it is.
+      plain = %{
+        "name" => "rex",
+        "photoUrls" => ["a"],
+        "category" => %{"id" => 1, "type" => "standard"}
+      }
 
-    assert {:ok, added} = PetstoreClient.Api.PetApi.add_pet(api, plain)
+      assert {:ok, added} = PetstoreClient.Api.PetApi.add_pet(api, plain)
 
-    assert Jason.decode!(StubResponseApiClient.captured(name).body) == Jason.decode!(from_model)
-    assert %PetstoreClient.Models.Pet{} = added
-    Agent.stop(name)
+      assert Jason.decode!(StubResponseApiClient.captured(name).body) == Jason.decode!(from_model)
+      assert %PetstoreClient.Models.Pet{} = added
+      Agent.stop(name)
+    end
   end
 
   test "per call headers are a read only copy that later changes to the callers map do not reach" do

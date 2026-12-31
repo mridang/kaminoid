@@ -29,6 +29,8 @@ class GenerateRubyClientTest {
     ClientGenerator.generateClient(
         "ruby-plus",
         Map.of(
+            "documentationUrl", "https://docs.example.com/petstore",
+            "issueTrackerUrl", "https://git.example.com/acme/petstore-client/issues",
             "gemName", "petstore_client",
             "moduleName", "Petstore::Client",
             "clientClassName", "Petstore"),

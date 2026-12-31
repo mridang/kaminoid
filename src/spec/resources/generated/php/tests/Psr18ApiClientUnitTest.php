@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PetstoreClient\Test;
 
+use PetstoreClient\DefaultApiClient;
 use PetstoreClient\Errors\ApiException;
 use PetstoreClient\Psr18ApiClient;
 use PetstoreClient\TransportOptions;
@@ -48,6 +49,27 @@ test('a supplied transport that does not follow redirects on its own is accepted
     $client = new Psr18ApiClient($supplied, new Psr17Factory(), new Psr17Factory(), TransportOptions::builder()->build());
 
     expect($client->sendRequest('GET', 'http://example.com/items', [], null)->statusCode)->toBe(200);
+});
+
+test('a transport that follows redirects on its own is refused since the SDK manages redirects', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    // PSR-18 has no way to ask a supplied client whether it follows redirects, so the SDK sends each hop itself and its own client never follows one.
+    $stub = new StubPsr18Client(
+        psr18Response(302, '', ['Location' => 'http://custom.test/landed']),
+        psr18Response(200, 'finished')
+    );
+
+    $response = newPsr18Client($stub)->sendRequest('GET', 'http://custom.test/start', [], null);
+
+    expect($response->body)->toBe('finished');
+    expect(array_map(static fn (RequestInterface $request): string => $request->getUri()->getPath(), $stub->requests))
+        ->toBe(['/start', '/landed']);
+
+    $http = (new \ReflectionProperty(DefaultApiClient::class, 'client'))->getValue(new DefaultApiClient());
+    assert(is_object($http));
+    $defaults = (new \ReflectionProperty($http, 'defaultOptions'))->getValue($http);
+    assert(is_array($defaults));
+    expect($defaults['max_redirects'])->toBe(0);
 });
 
 test('injected http client receives the request with sdk defaults applied', function (): void {

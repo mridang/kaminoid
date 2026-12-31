@@ -267,19 +267,6 @@ describe("Metadata", () => {
     });
   });
 
-  describe("schema constraints in model doc comments (documentation only)", () => {
-    test("a constrained property lists its constraints in its documentation", () => {
-      const source = fs.readFileSync(
-        path.resolve(__dirname, "..", "src", "models", "pet.ts"),
-        "utf-8",
-      );
-
-      expect(source).toContain("@minLength 2");
-      expect(source).toContain("@maxLength 8");
-      expect(source).toMatch(/@pattern .*\(\?!admin\)/);
-    });
-  });
-
   describe("Metadata model (typed additionalProperties)", () => {
     test("serialize empty metadata", () => {
       const metadata = new Metadata();
@@ -977,6 +964,53 @@ describe("Metadata shared manifest and decoding checks", () => {
     expect(readme).toContain(`- Homepage: ${link}`);
   });
 
+  it("the documentation link is declared in the package metadata and the readme", () => {
+    const readme = fs.readFileSync(
+      path.resolve(__dirname, "..", "README.md"),
+      "utf-8",
+    );
+    expect(readme).toContain(
+      "- Documentation: https://docs.example.com/petstore",
+    );
+  });
+
+  it("the issue tracker link is declared in the package metadata and the readme", () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
+    ) as {
+      bugs?: { url?: string };
+    };
+    const readme = fs.readFileSync(
+      path.resolve(__dirname, "..", "README.md"),
+      "utf-8",
+    );
+    expect(pkg.bugs!.url).toBe(
+      "https://git.example.com/acme/petstore-client/issues",
+    );
+    expect(readme).toContain(
+      "- Issues: https://git.example.com/acme/petstore-client/issues",
+    );
+  });
+
+  it("the project and issue tracker links are declared in the package metadata and the readme", () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
+    ) as {
+      repository?: { url?: string };
+      bugs?: { url?: string };
+    };
+    const readme = fs.readFileSync(
+      path.resolve(__dirname, "..", "README.md"),
+      "utf-8",
+    );
+    expect(pkg.bugs!.url).toBe(
+      "https://git.example.com/acme/petstore-client/issues",
+    );
+    expect(readme).toContain(
+      "- Issues: https://git.example.com/acme/petstore-client/issues",
+    );
+  });
+
   it("the readme names the authors", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
@@ -1029,5 +1063,17 @@ describe("language specifics", () => {
       sideEffects?: string[];
     };
     expect(pkg.sideEffects).toEqual(["./dist/src/object-serializer.js"]);
+  });
+
+  // Limit: only the node generator prints the schema constraints in the documentation of a property.
+  test("a constrained property lists its constraints in its documentation", () => {
+    const source = fs.readFileSync(
+      path.resolve(__dirname, "..", "src", "models", "pet.ts"),
+      "utf-8",
+    );
+
+    expect(source).toContain("@minLength 2");
+    expect(source).toContain("@maxLength 8");
+    expect(source).toMatch(/@pattern .*\(\?!admin\)/);
   });
 });

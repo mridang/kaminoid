@@ -5024,14 +5024,6 @@ describe 'DefaultApiClientUnit' do
     _(directive).must_equal %(Content-Disposition: form-data; filename="__ *~.pdf"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf)
   end
 
-  it 'a listener added to a cancelled token runs outside its lock' do
-    token = Petstore::Client::CancellationToken.new
-    token.cancel
-    seen = []
-    token.__send__(:on_cancel) { seen << token.cancelled? }
-    _(seen).must_equal [true]
-  end
-
   it 'a reset or truncation after the headers raises a stream error which is a network error' do
     reset = RawServer.serve do |_self_server, socket, _hit, _head|
       RawHttp.head(socket, 200, 'Transfer-Encoding: chunked')
@@ -5647,5 +5639,17 @@ describe 'DefaultApiClientUnit' do
 
     _(response.status_code).must_equal 200
     _(response.body).must_equal 'ok'
+  end
+
+  describe 'language specifics' do
+    # Limit: Ruby has no cancellation handle of its own, so the SDK ships one guarded by a Mutex, which is not
+    # reentrant: a listener that ran under the lock would fail with a ThreadError when it reads the token.
+    it 'a listener added to a cancelled token runs outside its lock' do
+      token = Petstore::Client::CancellationToken.new
+      token.cancel
+      seen = []
+      token.__send__(:on_cancel) { seen << token.cancelled? }
+      _(seen).must_equal [true]
+    end
   end
 end

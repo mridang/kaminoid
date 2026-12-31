@@ -4619,7 +4619,7 @@ data: b
       api_class.new(Petstore::Client::DefaultApiClient.new(transport), config.build)
     end
 
-    it 'an HTTP/2 error status raises the same API error as HTTP/1.1' do
+    it 'an HTTP2 error status raises the same API error as a plain HTTP one' do
       api = alpn_api(Petstore::Client::Api::PetApi, '/alpn/missing')
 
       error = assert_raises(Petstore::Client::Errors::ApiException) { api.get_pet_by_id(1) }

@@ -320,22 +320,6 @@ fn match_calls_the_function_of_the_variant_the_union_holds_and_returns_its_resul
     );
 }
 
-/* An anyOf is a struct with one field per variant, so one can be built with none of them. */
-#[test]
-fn match_on_a_union_that_holds_no_declared_variant_fails_and_names_the_union() {
-    let empty = TreatmentRecord {
-        surgery: None,
-        medication: None,
-    };
-
-    assert_eq!(
-        Err(petstore::ConfigurationException::InvalidState(
-            "The TreatmentRecord union holds no declared variant".to_string()
-        )),
-        empty.match_with(|_| "surgery", |_| "medication")
-    );
-}
-
 #[test]
 fn the_accessor_of_a_value_type_variant_not_held_is_empty_rather_than_zero() {
     let level: ReadingLevel = serde_json::from_str("\"high\"").expect("a text level decodes");
@@ -2220,4 +2204,24 @@ fn two_union_variants_of_the_same_type_each_have_their_own_factory_and_accessor(
         ..std::default::Default::default()
     };
     assert_eq!((None, Some(45.0)), (seconds.f64, seconds.f642));
+}
+
+mod language_specifics {
+    use super::*;
+
+    /* An anyOf is a struct with one field per variant, so one can be built with none of them. */
+    #[test]
+    fn match_on_a_union_that_holds_no_declared_variant_fails_and_names_the_union() {
+        let empty = TreatmentRecord {
+            surgery: None,
+            medication: None,
+        };
+
+        assert_eq!(
+            Err(petstore::ConfigurationException::InvalidState(
+                "The TreatmentRecord union holds no declared variant".to_string()
+            )),
+            empty.match_with(|_| "surgery", |_| "medication")
+        );
+    }
 }

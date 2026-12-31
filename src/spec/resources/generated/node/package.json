@@ -5,6 +5,9 @@
   "license": "Apache-2.0",
   "author": "Petstore API support <support@example.com> (https://example.com/support)",
   "homepage": "https://example.com/support",
+  "bugs": {
+    "url": "https://git.example.com/acme/petstore-client/issues"
+  },
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
   "exports": {

@@ -851,6 +851,8 @@ cargo deny check
 - MSRV: `1.89`
 - License: Apache-2.0
 - Authors: Petstore API support <support@example.com>
+- Documentation: <https://docs.example.com/petstore>
+- Issue tracker: <https://git.example.com/acme/petstore-client/issues>
 
 ## Platform notes
 

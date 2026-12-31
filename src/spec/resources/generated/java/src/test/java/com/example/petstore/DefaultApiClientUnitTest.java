@@ -38,6 +38,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
@@ -8406,19 +8407,6 @@ class DefaultApiClientUnitTest {
   }
 
   @Test
-  @DisplayName("a listener added to a cancelled token runs outside its lock")
-  void listenerAddedToACancelledTokenRunsOutsideItsLock() {
-    CancellationToken token = new CancellationToken();
-    token.cancel();
-    java.util.concurrent.atomic.AtomicBoolean heldMonitor =
-        new java.util.concurrent.atomic.AtomicBoolean(true);
-    token.onCancel(() -> heldMonitor.set(Thread.holdsLock(token)));
-    org.junit.jupiter.api.Assertions.assertFalse(
-        heldMonitor.get(),
-        "the listener of a cancelled token must not run while the token's monitor is held");
-  }
-
-  @Test
   @DisplayName("a json body is sent with its content type header set")
   void jsonBodyIsSentWithItsContentTypeHeaderSet() {
     RecordingHttpClient transport = new RecordingHttpClient();
@@ -9075,5 +9063,23 @@ class DefaultApiClientUnitTest {
   @DisplayName("the default transport keeps ten connections per host when a proxy is set")
   void theDefaultTransportKeepsTenConnectionsPerHostWhenAProxyIsSet() throws Exception {
     assertEquals(10, connectionsOfTwoRounds(true));
+  }
+
+  @Nested
+  // Language feature: every Java object is a monitor, and Thread.holdsLock tells whether a thread
+  // holds it.
+  class LanguageSpecifics {
+    @Test
+    @DisplayName("a listener added to a cancelled token runs outside its lock")
+    void listenerAddedToACancelledTokenRunsOutsideItsLock() {
+      CancellationToken token = new CancellationToken();
+      token.cancel();
+      java.util.concurrent.atomic.AtomicBoolean heldMonitor =
+          new java.util.concurrent.atomic.AtomicBoolean(true);
+      token.onCancel(() -> heldMonitor.set(Thread.holdsLock(token)));
+      org.junit.jupiter.api.Assertions.assertFalse(
+          heldMonitor.get(),
+          "the listener of a cancelled token must not run while the token's monitor is held");
+    }
   }
 }

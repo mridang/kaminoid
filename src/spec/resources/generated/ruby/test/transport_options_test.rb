@@ -9,6 +9,15 @@ describe Petstore::Client::TransportOptions do
     it 'a transport options builder refuses an unknown option rather than ignoring it' do
       _ { Petstore::Client::TransportOptions.builder.no_such_option(1) }.must_raise NoMethodError
     end
+
+    # Limit: Ruby checks no argument type, so a value of any class can be given as the connection; elsewhere it is a compile error.
+    it 'a value that is not an http client is refused when options are built' do
+      error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.connection(Object.new).build }
+      _(error.message).must_include 'Faraday::Connection'
+
+      conn = Faraday.new('http://localhost')
+      _(-> { Petstore::Client::TransportOptions.builder.connection(conn).ca_cert_path('/tmp/ca.pem').build }).must_raise ArgumentError
+    end
   end
 
   it 'the verifySsl option defaults to true' do
@@ -473,14 +482,6 @@ describe Petstore::Client::TransportOptions do
       conn = Faraday.new('http://localhost') { |f| f.use namespace::FollowRedirects }
       error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.connection(conn).build }
       _(error.message).must_include 'follow redirects'
-    end
-
-    it 'a value that is not an http client is refused when options are built' do
-      error = assert_raises(ArgumentError) { Petstore::Client::TransportOptions.builder.connection(Object.new).build }
-      _(error.message).must_include 'Faraday::Connection'
-
-      conn = Faraday.new('http://localhost')
-      _(-> { Petstore::Client::TransportOptions.builder.connection(conn).ca_cert_path('/tmp/ca.pem').build }).must_raise ArgumentError
     end
   end
 end

@@ -850,8 +850,8 @@ import Testing
   }
 
   /* An integer with no format is 64-bit, so a value above 2^31 decodes exactly. */
-  @Test("an integer with no format decodes exactly above 2 to the power 31")
-  func testAnIntegerWithNoFormatDecodesExactlyAbove2ToThePower31() throws {
+  @Test("an integer with no format decodes exactly above the largest 32 bit signed value")
+  func testAnIntegerWithNoFormatDecodesExactlyAboveTheLargest32BitSignedValue() throws {
     let ledger = try ObjectSerializer.deserialize(
       "{\"entryId\":3000000000,\"entryIds\":[4000000000]}", as: Ledger.self)
     #expect(ledger?.entryId == 3_000_000_000)

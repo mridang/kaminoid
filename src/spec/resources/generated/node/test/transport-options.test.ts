@@ -376,19 +376,6 @@ describe("TransportOptions", () => {
     });
   });
 
-  test("extra options for the underlying http library that are not a set of named options are refused", () => {
-    // The call sits in a function that is never called: the setter refuses another type when it is compiled.
-    const refused = () =>
-      // @ts-expect-error fetchOptions takes an object of named options
-      TransportOptions.builder().fetchOptions("keepalive");
-
-    expect(typeof refused).toBe("function");
-    expect(
-      TransportOptions.builder().fetchOptions({ keepalive: true }).build()
-        .fetchOptions,
-    ).toEqual({ keepalive: true });
-  });
-
   test("a proxy URL with an IPv6 literal host is accepted and kept verbatim", () => {
     expect(
       TransportOptions.builder().proxy("http://[::1]:3128").build().proxy,
@@ -652,20 +639,6 @@ describe("TransportOptions", () => {
       ).toThrow(TypeError);
     });
 
-    test("a value that is not an http client is refused when options are built", () => {
-      expect(() =>
-        TransportOptions.builder()
-          .fetch({} as unknown as typeof fetch)
-          .build(),
-      ).toThrow(new TypeError("The HTTP connection must be a fetch function."));
-      expect(() =>
-        TransportOptions.builder()
-          .fetch(customFetch)
-          .caCertPath("/tmp/ca.pem")
-          .build(),
-      ).toThrow(TypeError);
-    });
-
     test("an injected HTTP client is none unless supplied and a supplied one is kept as the same instance", () => {
       expect(TransportOptions.builder().fetch(customFetch).build().fetch).toBe(
         customFetch,
@@ -821,5 +794,33 @@ describe("TransportOptions printed output", () => {
       .build();
     expect(options.toString()).not.toContain("alice");
     expect(options.toString()).toContain("http://***@proxy.example.com:8080");
+  });
+});
+
+describe("language specifics", () => {
+  // Limit: only the TypeScript compiler refuses a value that is not an object of named fetch options.
+  test("extra options for the underlying http library that are not a set of named options are refused", () => {
+    // The call sits in a function that is never called: the setter refuses another type when it is compiled.
+    const refused = () =>
+      // @ts-expect-error fetchOptions takes an object of named options
+      TransportOptions.builder().fetchOptions("keepalive");
+
+    expect(typeof refused).toBe("function");
+    expect(
+      TransportOptions.builder().fetchOptions({ keepalive: true }).build()
+        .fetchOptions,
+    ).toEqual({ keepalive: true });
+  });
+
+  // Limit: the types of TypeScript are erased, so a plain JavaScript caller can pass a value that is not a fetch function.
+  test("a value that is not an http client is refused when options are built", () => {
+    expect(() =>
+      TransportOptions.builder()
+        .fetch({} as unknown as typeof fetch)
+        .build(),
+    ).toThrow(new TypeError("The HTTP connection must be a fetch function."));
+    expect(() =>
+      TransportOptions.builder().fetch(fetch).caCertPath("/tmp/ca.pem").build(),
+    ).toThrow(TypeError);
   });
 });

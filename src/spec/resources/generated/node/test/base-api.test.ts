@@ -8847,7 +8847,7 @@ describe("BaseApi over HTTP/2", () => {
     return error as ApiException;
   }
 
-  it("an HTTP/2 error status raises the same API error as HTTP/1.1", async () => {
+  it("an http2 error status raises the same api error as a plain http one", async () => {
     const client = new DefaultApiClient(transport().maxRetries(0).build());
     const error = await petByIdError(client, config("/alpn/missing"));
     expect(error).toBeInstanceOf(NotFoundException);

@@ -6637,7 +6637,7 @@ func (c retryCounter) Finish(petstore.CallOutcome) {}
 
 func (c retryCounter) Retry(petstore.RetryInfo) { c.retries.Add(1) }
 
-func TestBaseApi_AnHTTP_2ErrorStatusRaisesTheSameAPIErrorAsHTTP_1_1(t *testing.T) {
+func TestBaseApi_AnHTTP2ErrorStatusRaisesTheSameAPIErrorAsAPlainHTTPOne(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().BaseURL(http2URL + "/alpn/missing").Build()
 	api := petstore.NewPetApi(alpnClient(t, alpnBuilder().MaxRetries(0)), config, nil, petstore.Credentials{})

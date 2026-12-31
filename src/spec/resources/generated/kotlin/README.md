@@ -812,6 +812,8 @@ The package has no `audit` target, because the toolchain has no audit command of
 - Artifact: `petstore-client`
 - Version: `2.4.1`
 - License: Apache-2.0
+- Documentation: https://docs.example.com/petstore
+- Issues: https://git.example.com/acme/petstore-client/issues
 
 ## Platform notes
 

@@ -4296,15 +4296,6 @@ class TestClientLevelCancellation:
         public = [name for name in dir(token) if not name.startswith("_")]
         assert sorted(public) == ["cancel", "is_cancelled"]
 
-    def test_a_listener_added_to_a_cancelled_token_runs_outside_its_lock(self) -> None:
-        from petstore_client.cancellation_token import CancellationToken
-
-        token = CancellationToken()
-        token.cancel()
-        held: list[bool] = []
-        token._on_cancel(lambda: held.append(token._lock.locked()))
-        assert held == [False]
-
 
 def _streaming_client(**options: Any) -> DefaultApiClient:
     builder = TransportOptions.builder()
@@ -5651,3 +5642,15 @@ class TestSharedRedirectAndHeaderRules:
         assert BaseApi._is_text_media_type("application/json") is False
         assert BaseApi._is_text_media_type("application/octet-stream") is False
         assert BaseApi._is_text_media_type("") is False
+
+
+class TestLanguageSpecifics:
+    # Python threading.Lock is not reentrant: a listener run while the token holds it would deadlock if it used the token.
+    def test_a_listener_added_to_a_cancelled_token_runs_outside_its_lock(self) -> None:
+        from petstore_client.cancellation_token import CancellationToken
+
+        token = CancellationToken()
+        token.cancel()
+        held: list[bool] = []
+        token._on_cancel(lambda: held.append(token._lock.locked()))
+        assert held == [False]

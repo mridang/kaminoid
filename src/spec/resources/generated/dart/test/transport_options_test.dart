@@ -727,23 +727,6 @@ void main() {
     );
 
     test(
-      'a value that is not an http client is refused when options are built',
-      () {
-        final Function setter = TransportOptionsBuilder().httpClient;
-        expect(
-          () => setter(Object()),
-          throwsA(
-            isA<TypeError>().having(
-              (e) => e.toString(),
-              'message',
-              contains('Client'),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'a proxy setting the client cannot apply fails construction rather than being dropped',
       () {
         expect(
@@ -1043,6 +1026,26 @@ void main() {
             ),
           );
         }
+      },
+    );
+  });
+
+  // Dart feature: a call through a dynamic Function skips the static check, so the runtime type check refuses it.
+  group('language specifics', () {
+    test(
+      'a value that is not an http client is refused when options are built',
+      () {
+        final Function setter = TransportOptionsBuilder().httpClient;
+        expect(
+          () => setter(Object()),
+          throwsA(
+            isA<TypeError>().having(
+              (e) => e.toString(),
+              'message',
+              contains('Client'),
+            ),
+          ),
+        );
       },
     );
   });

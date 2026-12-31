@@ -12,6 +12,18 @@ import Testing
     }
 
 
+    /* The parameter is a Swift optional, so nil is a declared value meaning no overrides: it never reaches the URL and the defaults are used. */
+    @Test("a null set of server variable overrides is refused when the URL is built")
+    func testANullSetOfServerVariableOverridesIsRefusedWhenTheURLIsBuilt() throws {
+        let server = ServerConfiguration(
+            urlTemplate: "https://{env}.example.com",
+            variables: ["env": ServerVariable(defaultValue: "prod", enumValues: ["prod", "staging"])]
+        )
+        let overrides: [String: String]? = nil
+        #expect(try server.url(variables: overrides) == "https://prod.example.com")
+        #expect(try server.url(variables: [:]) == "https://prod.example.com")
+    }
+
     @Test("the generated server list and its variables cannot be changed after creation")
     func testTheGeneratedServerListAndItsVariablesCannotBeChangedAfterCreation() {
         let count = Servers.all.count

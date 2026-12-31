@@ -13,6 +13,6 @@ class GenerateNodeClientTest {
   @ResourceLock(value = "generated-node", mode = ResourceAccessMode.READ_WRITE)
   void generate() throws IOException {
     Path outputDir = Path.of("src/spec/resources/generated/node").toAbsolutePath();
-    ClientGenerator.generateClient("node-plus", Map.of("npmName", "petstore-client"), outputDir);
+    ClientGenerator.generateClient("node-plus", Map.of("documentationUrl", "https://docs.example.com/petstore","issueTrackerUrl", "https://git.example.com/acme/petstore-client/issues","npmName", "petstore-client"), outputDir);
   }
 }

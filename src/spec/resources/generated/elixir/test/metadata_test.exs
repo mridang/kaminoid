@@ -333,6 +333,28 @@ defmodule PetstoreClient.Models.MetadataTest do
     end
   end
 
+  # Elixir writes every comment with '#', the ones that document a private function too, so a comment
+  # that shares a line with code is the one refused.
+  describe "generated source comments" do
+    test "generated source contains no line comments outside documentation comments" do
+      files = Path.wildcard(Path.join([File.cwd!(), "lib", "**", "*.ex"]))
+      assert files != []
+
+      violations =
+        for path <- files,
+            source = File.read!(path),
+            lines = String.split(source, "\n"),
+            {_quoted, comments} = Code.string_to_quoted_with_comments!(source),
+            comment <- comments,
+            line = Enum.at(lines, comment.line - 1),
+            not String.starts_with?(String.trim_leading(line), "#") do
+          "#{path}:#{comment.line} #{comment.text}"
+        end
+
+      assert violations == []
+    end
+  end
+
   # The file header is the info description, written as comment text.
   describe "generated file header" do
     test "file header prints the info description without backslash escaped quotes" do

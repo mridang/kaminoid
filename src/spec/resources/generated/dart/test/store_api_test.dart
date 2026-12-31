@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
+import 'package:petstore_client/src/object_serializer.dart' show toQueryValue;
 
 import 'testcontainers_helper.dart';
 
@@ -420,6 +421,38 @@ void main() {
         expect(
           Uri.decodeQueryComponent(query ?? ''),
           contains('at=10:30:00.123'),
+        );
+      },
+    );
+
+    test(
+      'a query time of day keeps non zero milliseconds and drops finer precision',
+      () async {
+        // dart:core has no time-of-day type: a time is a String sent as given, and only a DateTime has precision to drop.
+        final queries = <String>[];
+        final serverUrl = await mount((request) {
+          queries.add(Uri.decodeQueryComponent(request.uri.query));
+          request.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('[]')
+            ..close();
+        });
+
+        final api = _storeApiFor(serverUrl);
+
+        await api.searchStore(SearchStoreOptions(at: '10:30:00.123'));
+        await api.searchStore(SearchStoreOptions(at: '10:30:00'));
+
+        expect(queries, equals(['at=10:30:00.123', 'at=10:30:00']));
+        expect(toQueryValue('06:00:00', ''), equals('06:00:00'));
+        expect(
+          toQueryValue(DateTime.utc(2024, 1, 15, 10, 20, 30, 999, 999), ''),
+          contains('T10:20:30.999+'),
+        );
+        expect(
+          toQueryValue(DateTime.utc(2024, 1, 15, 10, 30, 0, 0, 999), ''),
+          contains('T10:30:00.000+'),
         );
       },
     );

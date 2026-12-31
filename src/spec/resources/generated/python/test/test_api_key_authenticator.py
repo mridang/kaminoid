@@ -528,18 +528,6 @@ class TestApiKeyBehaviours:
             {"name": "key-2"},
         ]
 
-    def test_supplying_both_an_api_key_and_an_api_key_provider_is_refused(self) -> None:
-        with pytest.raises(
-            ValueError, match="Pass either api_key or api_key_provider, not both"
-        ):
-            ApiKeyAuthenticator(
-                "https://api.example.com",
-                "X-API-Key",
-                "a",
-                ApiKeyLocation.HEADER,
-                api_key_provider=lambda: "b",
-            )
-
     def test_a_key_that_a_provider_function_returns_is_refused_when_it_is_unusable(
         self,
     ) -> None:
@@ -579,3 +567,18 @@ class TestApiKeyBehaviours:
             ValueError, match="Pass either api_key or api_key_provider, not both"
         ):
             wrapper("https://api.example.com", "k", api_key_provider=lambda: "live")
+
+
+class TestLanguageSpecifics:
+    # Python keyword arguments: the key and the provider are two optional parameters of one constructor, so a caller can pass both.
+    def test_supplying_both_an_api_key_and_an_api_key_provider_is_refused(self) -> None:
+        with pytest.raises(
+            ValueError, match="Pass either api_key or api_key_provider, not both"
+        ):
+            ApiKeyAuthenticator(
+                "https://api.example.com",
+                "X-API-Key",
+                "a",
+                ApiKeyLocation.HEADER,
+                api_key_provider=lambda: "b",
+            )

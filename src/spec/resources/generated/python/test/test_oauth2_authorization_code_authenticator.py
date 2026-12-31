@@ -155,14 +155,6 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         # The token POST must never have been issued for an empty code.
         assert api_client.requests == []
 
-    def test_a_synchronous_header_call_on_a_credential_needing_an_async_step_raises_an_error(
-        self,
-    ) -> None:
-        auth = _create_authenticator()
-
-        with pytest.raises(RuntimeError):
-            auth.get_auth_headers()
-
     def test_auth_headers_before_the_code_exchange_fail_naming_the_exchange_call_to_make_first(
         self,
     ) -> None:
@@ -842,3 +834,14 @@ class TestSavedTokens:
         with ThreadPoolExecutor(max_workers=50) as pool:
             headers = list(pool.map(lambda _: auth.get_auth_headers(), range(50)))
         assert all(received == {"Authorization": "Bearer t"} for received in headers)
+
+
+class TestLanguageSpecifics:
+    # Python synchronous authenticators: get_auth_headers is the only header getter and cannot await the code exchange, so it refuses.
+    def test_a_synchronous_header_call_on_a_credential_needing_an_async_step_raises_an_error(
+        self,
+    ) -> None:
+        auth = _create_authenticator()
+
+        with pytest.raises(RuntimeError):
+            auth.get_auth_headers()

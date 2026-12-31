@@ -408,14 +408,17 @@ test('a key from a provider function is obtained again for each request', functi
     expect($cookie->getCookieParams())->toBe(['sid' => 'key-4']);
 });
 
-test('supplying both an API key and an API key provider is refused', function (): void {
-    expect(fn () => new ApiKeyAuthenticator(
-        'https://api.example.com',
-        'X-API-Key',
-        'a',
-        ApiKeyLocation::HEADER,
-        fn (): string => 'b'
-    ))->toThrow(\InvalidArgumentException::class, 'Pass either apiKey or apiKeyProvider, not both');
+// language specifics: PHP has no constructor overloads, so the optional arguments of one constructor can carry both.
+describe('language specifics', function (): void {
+    test('supplying both an API key and an API key provider is refused', function (): void {
+        expect(fn () => new ApiKeyAuthenticator(
+            'https://api.example.com',
+            'X-API-Key',
+            'a',
+            ApiKeyLocation::HEADER,
+            fn (): string => 'b'
+        ))->toThrow(\InvalidArgumentException::class, 'Pass either apiKey or apiKeyProvider, not both');
+    });
 });
 
 test('the string form of an API key authenticator masks the key', function (): void {

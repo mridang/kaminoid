@@ -593,6 +593,8 @@ function readmeLink(string $label): ?string
 test('the project link is declared in the package metadata and the readme', function (): void {
     expect(readmeLink('Homepage'))->toBe(composerLink('homepage'));
     expect(readmeLink('Repository'))->toBe(composerLink('support', 'source'));
+    expect(readmeLink('Documentation'))->toBe(composerLink('support', 'docs'));
+    expect(readmeLink('Issues'))->toBe(composerLink('support', 'issues'));
 });
 
 test('the issue tracker link is declared in the package metadata and the readme', function (): void {

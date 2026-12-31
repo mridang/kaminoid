@@ -20,7 +20,7 @@ class GenerateSwiftClientTest {
   @Test
   @ResourceLock(value = "generated-swift", mode = ResourceAccessMode.READ_WRITE)
   void generatesTheSwiftClientFromThePetstoreSpec() throws IOException {
-    ClientGenerator.generateClient("swift-plus", Map.of("packageName", "PetstoreClient"), OUTPUT_DIR);
+    ClientGenerator.generateClient("swift-plus", Map.of("documentationUrl", "https://docs.example.com/petstore","issueTrackerUrl", "https://git.example.com/acme/petstore-client/issues","packageName", "PetstoreClient"), OUTPUT_DIR);
   }
 
   /**

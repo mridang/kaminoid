@@ -768,6 +768,8 @@ Fails when a dependency has a known vulnerability (`pip-audit --skip-editable`, 
 - Version: `2.4.1`
 - License: Apache-2.0
 - Homepage: https://example.com/support
+- Documentation: https://docs.example.com/petstore
+- Issue tracker: https://git.example.com/acme/petstore-client/issues
 
 ## Platform notes
 

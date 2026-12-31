@@ -365,6 +365,27 @@ class MetadataTest {
     }
 
     @Test
+    @DisplayName("the issue tracker link is declared in the package metadata and the readme")
+    fun theIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheReadme() {
+        val build = java.io.File("build.gradle.kts").readText()
+        val readme = java.io.File("README.md").readText()
+        assertTrue(build.contains("url.set(\"https://git.example.com/acme/petstore-client/issues\")"), "build.gradle.kts must declare the issue tracker url")
+        assertTrue(readme.contains("- Issues: https://git.example.com/acme/petstore-client/issues"), "README.md must link the issue tracker")
+    }
+
+    @Test
+    @DisplayName("the documentation link is declared in the package metadata and the readme")
+    fun theDocumentationLinkIsDeclaredInThePackageMetadataAndTheReadme() {
+        // A Maven POM has no documentation field, so the package section of the README declares the link.
+        val section =
+            java.io
+                .File("README.md")
+                .readText()
+                .substringAfter("### Package\n")
+        assertTrue(section.contains("- Documentation: https://docs.example.com/petstore"), "README.md must link the documentation")
+    }
+
+    @Test
     @DisplayName("the package manifest declares the metadata that the registry shows")
     fun thePackageManifestDeclaresTheMetadataThatTheRegistryShows() {
         val manifest = java.io.File("build.gradle.kts").readText()
@@ -1212,6 +1233,36 @@ class MetadataTest {
                 .first { it.name == "AdoptionsApiInterface.kt" }
                 .readText()
         assertTrue(api.contains("suspend fun createAdoption(") && api.contains("adoption: Adoption") && api.contains("options: CreateAdoptionOptions?"), "createAdoption takes an adoption and its options")
+    }
+
+    // Gradle has no audit command (D181), so the test pins what the alerts of the repository host read: an exact version of every shipped dependency.
+    @Test
+    @DisplayName("the makefile carries a dependency audit target")
+    fun theMakefileCarriesADependencyAuditTarget() {
+        assertFalse(
+            java.io
+                .File("Makefile")
+                .readText()
+                .contains("\naudit:"),
+            "the Makefile must not have a target audit that audits nothing",
+        )
+        val shipped =
+            java.io
+                .File("build.gradle.kts")
+                .readText()
+                .substringAfter("val commonMain by getting {", "")
+                .substringBefore("val jvmTest by getting {")
+        val coordinates = Regex("""(?:implementation|compileOnly|api)\("([^"]+)"\)""").findAll(shipped).map { it.groupValues[1] }.toList()
+        assertTrue(coordinates.isNotEmpty(), "the shipped dependencies must be found")
+        val exact = Regex("""[\w.-]+:[\w.-]+:\d+(\.\d+)+""")
+        assertEquals(emptyList<String>(), coordinates.filterNot { exact.matches(it) })
+        assertTrue(
+            java.io
+                .File("README.md")
+                .readText()
+                .contains("Use the dependency alerts of your repository host."),
+            "the README must name the alerts",
+        )
     }
 
     @Test

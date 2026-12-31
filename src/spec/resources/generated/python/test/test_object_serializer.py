@@ -74,20 +74,6 @@ class TestNullArrayElementAndEnumValues:
             "delivered",
         ]
 
-    def test_an_already_decoded_time_of_day_value_is_returned_unchanged_by_decoding(
-        self,
-    ) -> None:
-        original = datetime.time(7, 30, 15)
-        assert ObjectSerializer()._deserialize(original, "datetime.time") == original
-
-    def test_an_already_decoded_duration_is_returned_unchanged_by_decoding(
-        self,
-    ) -> None:
-        original = datetime.timedelta(hours=1)
-        assert (
-            ObjectSerializer()._deserialize(original, "datetime.timedelta") == original
-        )
-
     def test_a_fractional_number_in_a_free_form_value_is_decoded_as_a_floating_point_number(
         self,
     ) -> None:
@@ -3191,11 +3177,6 @@ class TestConstructionKeepsWhatItIsGiven:
     def test_a_unique_items_array_decodes_into_a_set(self) -> None:
         assert self._built(photoUrls=["a", "b"]).photo_urls == {"a", "b"}
 
-    def test_a_kept_unknown_enum_value_is_written_to_the_wire_as_given(self) -> None:
-        wire = ObjectSerializer().serialize(self._built(status="bogus"))
-
-        assert json.loads(wire)["status"] == "bogus"
-
     def test_building_a_model_in_code_keeps_its_other_values_unchanged_when_one_value_has_a_wrong_type_or_is_unknown(
         self,
     ) -> None:
@@ -5229,7 +5210,7 @@ class TestEnumMemberNames:
     def test_serializing_a_bare_string_value_yields_a_quoted_json_string(self) -> None:
         assert ObjectSerializer().serialize("hello") == '"hello"'
 
-    def test_an_integer_with_no_format_decodes_exactly_above_2_to_the_power_31(
+    def test_an_integer_with_no_format_decodes_exactly_above_the_largest_32_bit_signed_value(
         self,
     ) -> None:
         ledger = ObjectSerializer().deserialize(
@@ -8963,3 +8944,27 @@ class TestLanguageSpecifics:
         vault = BinaryVault(seal=b"\x01", shards=source)
         source.append(b"\x06")
         assert vault.shards == [b"\x04\x05"]
+
+    # Python type hints are not enforced at run time, so an enum attribute can hold a plain string.
+    def test_a_kept_unknown_enum_value_is_written_to_the_wire_as_given(self) -> None:
+        wire = ObjectSerializer().serialize(
+            TestConstructionKeepsWhatItIsGiven._built(status="bogus")
+        )
+
+        assert json.loads(wire)["status"] == "bogus"
+
+    # Python dynamic typing: the decoder takes any object, so it can be handed a datetime.time.
+    def test_an_already_decoded_time_of_day_value_is_returned_unchanged_by_decoding(
+        self,
+    ) -> None:
+        original = datetime.time(7, 30, 15)
+        assert ObjectSerializer()._deserialize(original, "datetime.time") == original
+
+    # Python dynamic typing: the decoder takes any object, so it can be handed a datetime.timedelta.
+    def test_an_already_decoded_duration_is_returned_unchanged_by_decoding(
+        self,
+    ) -> None:
+        original = datetime.timedelta(hours=1)
+        assert (
+            ObjectSerializer()._deserialize(original, "datetime.timedelta") == original
+        )

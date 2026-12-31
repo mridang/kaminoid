@@ -560,6 +560,30 @@ class TestReadmeAndSkillsText:
             assert link
             assert f"- {label}: {link}\n" in self._read("README.md")
 
+    def test_the_issue_tracker_link_is_declared_in_the_package_metadata_and_the_readme(
+        self,
+    ) -> None:
+        with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
+            urls = tomllib.load(handle)["project"]["urls"]
+        assert (
+            urls["Issue Tracker"]
+            == "https://git.example.com/acme/petstore-client/issues"
+        )
+        assert (
+            "- Issue tracker: https://git.example.com/acme/petstore-client/issues\n"
+            in self._read("README.md")
+        )
+
+    def test_the_documentation_link_is_declared_in_the_package_metadata_and_the_readme(
+        self,
+    ) -> None:
+        with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
+            urls = tomllib.load(handle)["project"]["urls"]
+        assert urls["Documentation"] == "https://docs.example.com/petstore"
+        assert "- Documentation: https://docs.example.com/petstore\n" in self._read(
+            "README.md"
+        )
+
     @pytest.mark.parametrize(
         "module,helper",
         [

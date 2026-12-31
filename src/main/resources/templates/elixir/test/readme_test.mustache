@@ -181,8 +181,17 @@ defmodule {{moduleName}}.ReadmeTest do
     test "the project link is declared in the package metadata and the readme" do
       links = {{moduleName}}.MixProject.project()[:package][:links]
 
+      readme = File.read!("README.md")
+
       assert is_binary(links["Repository"])
-      assert File.read!("README.md") =~ links["Repository"]
+      assert readme =~ links["Repository"]
+
+      # The manifest and the readme name the same link, or neither has one when the generator was given none.
+      for {key, label} <- [{"Homepage", "Homepage"}, {"Documentation", "Documentation"}, {"Issues", "Issue tracker"}] do
+        listed = Regex.run(~r/^- #{label}: <(\S+)>$/m, readme, capture: :all_but_first)
+
+        assert List.wrap(listed) == List.wrap(links[key])
+      end
     end
 
     test "the readme and the skills guide use the manifest package name" do

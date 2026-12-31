@@ -3685,7 +3685,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
       end
     end
 
-    test "an integer with no format decodes exactly above 2 to the power 31" do
+    test "an integer with no format decodes exactly above the largest 32 bit signed value" do
       ledger =
         PetstoreClient.ObjectSerializer.deserialize(
           ~s({"entryId":3000000000,"entryIds":[4000000000]}),

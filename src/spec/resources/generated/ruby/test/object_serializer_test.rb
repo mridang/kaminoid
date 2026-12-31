@@ -1601,12 +1601,6 @@ describe Petstore::Client::ObjectSerializer do
 
     # F316: building a model never validates. An unknown enum string and a value
     # of the wrong type are held as given; only decoding fails on them.
-    it 'a kept unknown enum value is written to the wire as given' do
-      pet = Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: Set['u'], status: 'banana')
-
-      _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(pet))['status']).must_equal 'banana'
-    end
-
     it 'builds a model with an out of range integer and rejects it when decoded' do
       pet = Petstore::Client::Models::Pet.new(name: 42, photo_urls: 'not-a-set', id: 'abc', status: 7)
 
@@ -2259,12 +2253,6 @@ describe Petstore::Client::ObjectSerializer do
       _(result.second.to_i).must_equal(30)
     end
 
-    it 'an already decoded time of day value is returned unchanged by decoding' do
-      original = Tod::TimeOfDay.new(7, 30, 15)
-      result = Petstore::Client::ObjectSerializer.convert_to_type(original, 'Tod::TimeOfDay')
-      _(result).must_equal(original)
-    end
-
     it 'a time of day round trips through its string form back to the same time' do
       original = Tod::TimeOfDay.new(7, 30, 15)
       serialized = Petstore::Client::ObjectSerializer.stringify(original)
@@ -2431,12 +2419,6 @@ describe Petstore::Client::ObjectSerializer do
         _(result).must_be_kind_of(ISO8601::Duration)
         _(Petstore::Client::ObjectSerializer.stringify(result)).must_equal(wire)
       end
-    end
-
-    it 'an already decoded duration is returned unchanged by decoding' do
-      original = ISO8601::Duration.new('PT1H')
-      result = Petstore::Client::ObjectSerializer.convert_to_type(original, 'ISO8601::Duration')
-      _(result).must_equal(original)
     end
 
     it 'a duration serialized and read back keeps its value' do
@@ -3201,6 +3183,31 @@ describe Petstore::Client::ObjectSerializer do
       _(source.call('tier')).must_include('# The largest tier. Ends with */ and <tt>#{x}</tt> and $x.')
     end
   end
+
+  describe 'language specifics' do
+    # Limit: a Ruby enum value is a plain string, so a model can hold a string that the enum does not declare;
+    # an enum type in other languages cannot.
+    it 'a kept unknown enum value is written to the wire as given' do
+      pet = Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: Set['u'], status: 'banana')
+
+      _(JSON.parse(Petstore::Client::ObjectSerializer.serialize(pet))['status']).must_equal 'banana'
+    end
+
+    # Limit: Ruby has no static types, so the converter can be handed a value that is already decoded;
+    # elsewhere its input is JSON by type.
+    it 'an already decoded time of day value is returned unchanged by decoding' do
+      original = Tod::TimeOfDay.new(7, 30, 15)
+      result = Petstore::Client::ObjectSerializer.convert_to_type(original, 'Tod::TimeOfDay')
+      _(result).must_equal(original)
+    end
+
+    # Limit: the same untyped converter input as above, for the duration type.
+    it 'an already decoded duration is returned unchanged by decoding' do
+      original = ISO8601::Duration.new('PT1H')
+      result = Petstore::Client::ObjectSerializer.convert_to_type(original, 'ISO8601::Duration')
+      _(result).must_equal(original)
+    end
+  end
 end
 
 describe Petstore::Client::ObjectSerializer, 'wire contract for scalars, containers and models' do
@@ -3315,7 +3322,7 @@ describe Petstore::Client::ObjectSerializer, 'wire contract for scalars, contain
     end
   end
 
-  it 'an integer with no format decodes exactly above 2 to the power 31' do
+  it 'an integer with no format decodes exactly above the largest 32 bit signed value' do
     ledger = Petstore::Client::ObjectSerializer.deserialize('{"entryId":3000000000,"entryIds":[4000000000]}', 'Ledger')
     _(ledger.entry_id).must_equal(3_000_000_000)
     _(ledger.entry_ids).must_equal([4_000_000_000])

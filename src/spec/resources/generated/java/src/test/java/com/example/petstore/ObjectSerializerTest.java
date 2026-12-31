@@ -1464,8 +1464,8 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("an integer with no format decodes exactly above 2 to the power 31")
-    void anIntegerWithNoFormatDecodesExactlyAbove2ToThePower31() {
+    @DisplayName("an integer with no format decodes exactly above the largest 32 bit signed value")
+    void anIntegerWithNoFormatDecodesExactlyAboveTheLargest32BitSignedValue() {
       com.example.petstore.models.Ledger ledger =
           serializer.deserialize(
               "{\"entryId\":3000000000,\"entryIds\":[4000000000]}",
@@ -4999,15 +4999,6 @@ class ObjectSerializerTest {
     }
 
     @Test
-    @DisplayName("a time of day round trips through its string form to the same time")
-    void aTimeOfDayRoundTripsThroughItsStringFormToTheSameTime() {
-      String original = "14:25:00";
-      java.time.LocalTime parsed =
-          serializer.deserialize("\"" + original + "\"", java.time.LocalTime.class);
-      assertEquals(original, ObjectSerializer.stringify(parsed));
-    }
-
-    @Test
     @DisplayName(
         "a generated enum lists its declared values and reports whether a value is one of them")
     void aGeneratedEnumListsItsDeclaredValuesAndReportsWhetherAValueIsOneOfThem() {
@@ -5676,6 +5667,10 @@ class ObjectSerializerTest {
     java.time.LocalTime time = java.time.LocalTime.of(9, 5, 3, 500_000_000);
     String text = ObjectSerializer.stringify(time);
     assertEquals(time, decode("\"" + text + "\"", java.time.LocalTime.class));
+    String original = "14:25:00";
+    java.time.LocalTime parsed =
+        serializer.deserialize("\"" + original + "\"", java.time.LocalTime.class);
+    assertEquals(original, ObjectSerializer.stringify(parsed));
   }
 
   @Test

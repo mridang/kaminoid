@@ -263,7 +263,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
     )
   end
 
-  test "an HTTP/2 error status raises the same API error as HTTP/1.1" do
+  test "an http2 error status raises the same api error as a plain http one" do
     api = alpn_api(PetstoreClient.Api.PetApi, "/alpn/missing", max_retries: 0)
 
     assert {:error, %PetstoreClient.Errors.NotFoundException{} = error} =

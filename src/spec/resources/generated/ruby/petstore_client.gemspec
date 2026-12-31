@@ -25,6 +25,8 @@ Gem::Specification.new do |s|
   s.required_ruby_version = '>= 4.0'
   s.homepage = 'https://example.com/support'
   s.metadata['rubygems_mfa_required'] = 'true'
+  s.metadata['documentation_uri'] = 'https://docs.example.com/petstore'
+  s.metadata['bug_tracker_uri'] = 'https://git.example.com/acme/petstore-client/issues'
 
   # json is a default gem that Ruby may unbundle from the standard library,
   # so it is declared rather than relied on being preinstalled. Set is core

@@ -1121,6 +1121,22 @@ func TestReadme_TheProjectLinkIsDeclaredInThePackageMetadataAndTheREADME(t *test
 	}
 }
 
+func TestReadme_TheDocumentationLinkIsDeclaredInThePackageMetadataAndTheREADME(t *testing.T) {
+	t.Parallel()
+	readme := readSourceFile(t, "../README.md")
+	if !strings.Contains(readme, "- Documentation: https://docs.example.com/petstore") {
+		t.Errorf("expected the Package section to name the documentation https://docs.example.com/petstore")
+	}
+}
+
+func TestReadme_TheIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheREADME(t *testing.T) {
+	t.Parallel()
+	readme := readSourceFile(t, "../README.md")
+	if !strings.Contains(readme, "- Issue tracker: https://git.example.com/acme/petstore-client/issues") {
+		t.Errorf("expected the Package section to name the issue tracker https://git.example.com/acme/petstore-client/issues")
+	}
+}
+
 // The README cancellation section documents the client wide cancel as well as the per call cancel.
 func TestReadme_TheReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel(t *testing.T) {
 	t.Parallel()

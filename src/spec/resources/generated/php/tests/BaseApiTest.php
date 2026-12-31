@@ -6877,7 +6877,7 @@ function alpnTransport(int $maxRetries = 0): DefaultApiClient
     );
 }
 
-test('an HTTP/2 error status raises the same API error as HTTP/1.1', function (): void {
+test('an http2 error status raises the same api error as a plain http one', function (): void {
     $api = new PetApi(alpnTransport(), alpnConfiguration('/alpn/missing'));
 
     $caught = cancellationOutcome(static fn (): mixed => $api->getPetById(1));

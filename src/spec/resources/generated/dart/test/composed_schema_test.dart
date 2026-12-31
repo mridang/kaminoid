@@ -322,27 +322,6 @@ void main() {
     });
 
     test(
-      'match on a union that holds no declared variant fails and names the union',
-      () {
-        const foreign = SlotChoice(Duration.zero);
-
-        expect(
-          () => foreign.match<String>(
-            onTextChoice: (choice) => 'text',
-            onNumberChoice: (choice) => 'number',
-          ),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'The SlotChoice union holds no declared variant',
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
       'an empty object sent to a union decodes as the variant built from it',
       () {
         final tracing = TracingConfiguration.fromJson(<String, dynamic>{});
@@ -1321,6 +1300,30 @@ void main() {
               (e) => e.message,
               'message',
               contains('fish'),
+            ),
+          ),
+        );
+      },
+    );
+  });
+
+  // Dart feature: a union wraps an Object, so its exhaustive match() has a fallthrough at runtime.
+  group('language specifics', () {
+    test(
+      'match on a union that holds no declared variant fails and names the union',
+      () {
+        const foreign = SlotChoice(Duration.zero);
+
+        expect(
+          () => foreign.match<String>(
+            onTextChoice: (choice) => 'text',
+            onNumberChoice: (choice) => 'number',
+          ),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'The SlotChoice union holds no declared variant',
             ),
           ),
         );

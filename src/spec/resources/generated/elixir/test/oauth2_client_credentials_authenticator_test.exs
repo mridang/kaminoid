@@ -544,14 +544,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       assert shown =~ ~s(token_url: "https://auth.example.com/token")
     end
 
-    test "a synchronous header call on a credential needing an async step raises an error" do
-      auth = create_authenticator()
-
-      assert_raise RuntimeError, ~r/ApiClient has not been injected/, fn ->
-        PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers(auth)
-      end
-    end
-
     test "a token request body encodes non ascii form values in the utf 8 character set" do
       fake_client =
         FakeApiClient.new([
@@ -687,6 +679,18 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
 
       assert_raise RuntimeError, "the disk is full", fn ->
         PetstoreClient.Client.request(client, :get, "/v1/things")
+      end
+    end
+  end
+
+  # Elixir has one header getter, a synchronous one with no async variant: when the token step has
+  # no client to run on, it raises instead of returning headers without a credential.
+  describe "language specifics" do
+    test "a synchronous header call on a credential needing an async step raises an error" do
+      auth = create_authenticator()
+
+      assert_raise RuntimeError, ~r/ApiClient has not been injected/, fn ->
+        PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers(auth)
       end
     end
   end

@@ -5936,8 +5936,10 @@ public static class ObjectSerializerTest
             Assert.Equal("\"hi\"", _serializer.Serialize("hi"));
         }
 
-        [Fact(DisplayName = "an integer with no format decodes exactly above 2 to the power 31")]
-        public void AnIntegerWithNoFormatDecodesExactlyAbove2ToThePower31()
+        [Fact(
+            DisplayName = "an integer with no format decodes exactly above the largest 32 bit signed value"
+        )]
+        public void AnIntegerWithNoFormatDecodesExactlyAboveTheLargest32BitSignedValue()
         {
             var ledger = _serializer.Deserialize<Ledger>(
                 "{\"entryId\":3000000000,\"entryIds\":[4000000000]}"

@@ -32,6 +32,9 @@ publishing {
                     name.set("Petstore API support")
                     url.set("https://example.com/support")
                 }
+                issueManagement {
+                    url.set("https://git.example.com/acme/petstore-client/issues")
+                }
             }
         }
     }

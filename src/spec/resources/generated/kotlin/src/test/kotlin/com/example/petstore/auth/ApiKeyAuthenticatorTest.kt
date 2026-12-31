@@ -13,6 +13,7 @@ import com.example.petstore.SecretString
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
 class ApiKeyAuthenticatorTest {
@@ -686,14 +687,6 @@ class ApiKeyAuthenticatorTest {
         }
 
     @Test
-    @DisplayName("supplying both an API key and an API key provider is refused")
-    fun supplyingBothAnApiKeyAndAnApiKeyProviderIsRefused() {
-        assertThrows(IllegalArgumentException::class.java) {
-            ApiKeyAuthenticator("https://api.example.com", "k", "x", ApiKeyLocation.HEADER, { "y" })
-        }
-    }
-
-    @Test
     @DisplayName("a credential given in code is used when the environment variable is empty")
     fun aCredentialGivenInCodeIsUsedWhenTheEnvironmentVariableIsEmpty() =
         runBlocking {
@@ -828,5 +821,18 @@ class ApiKeyAuthenticatorTest {
         val first = ApiKeyAuthenticator("https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER)
         val second = ApiKeyAuthenticator("https://api.example.com", "X-API-Key", "abc123", ApiKeyLocation.HEADER)
         assertNotEquals(first, second)
+    }
+
+    // Language feature: optional parameters let one constructor take both credentials; without them each has its own constructor.
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
+        @Test
+        @DisplayName("supplying both an API key and an API key provider is refused")
+        fun supplyingBothAnApiKeyAndAnApiKeyProviderIsRefused() {
+            assertThrows(IllegalArgumentException::class.java) {
+                ApiKeyAuthenticator("https://api.example.com", "k", "x", ApiKeyLocation.HEADER, { "y" })
+            }
+        }
     }
 }

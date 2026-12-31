@@ -5725,7 +5725,7 @@ func TestObjectSerializer_SerializingABareStringValueYieldsAQuotedJSONString(t *
 }
 
 // An integer with no format is 64-bit, so a value above 2^31 decodes exactly.
-func TestObjectSerializer_AnIntegerWithNoFormatDecodesExactlyAbove_2_ToThePower_31(t *testing.T) {
+func TestObjectSerializer_AnIntegerWithNoFormatDecodesExactlyAboveTheLargest32BitSignedValue(t *testing.T) {
 	t.Parallel()
 	var ledger models.Ledger
 	if err := deserialize([]byte(`{"entryId":3000000000}`), &ledger); err != nil {

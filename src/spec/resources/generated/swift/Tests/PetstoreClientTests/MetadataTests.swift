@@ -785,6 +785,12 @@ import Testing
     #expect(text.contains("\n- **Contact email:** support@example.com\n"))
   }
 
+  // Swift Package Manager has no documentation field in Package.swift, so the link lives in the readme only.
+  @Test("the documentation link is declared in the package metadata and the readme")
+  func testTheDocumentationLinkIsDeclaredInThePackageMetadataAndTheReadme() throws {
+    #expect(try readme().contains("- Documentation: <https://docs.example.com/petstore>"))
+  }
+
   // Swift Package Manager has no homepage field in Package.swift, so the link lives in the readme only.
   @Test("the project link is declared in the package metadata and the readme")
   func testTheProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() throws {
@@ -792,6 +798,13 @@ import Testing
     #expect(text.contains("\n## API information\n"))
     #expect(
       text.range(of: "(?m)^- \\*\\*Contact URL:\\*\\* \\S+$", options: .regularExpression) != nil)
+  }
+
+  // Swift Package Manager has no issue tracker field in Package.swift, so the link lives in the readme only.
+  @Test("the issue tracker link is declared in the package metadata and the readme")
+  func testTheIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheReadme() throws {
+    #expect(
+      try readme().contains("- Issues: <https://git.example.com/acme/petstore-client/issues>"))
   }
 
   // SwiftPM has no audit command, so instead of a target that audits nothing the test pins what an audit would

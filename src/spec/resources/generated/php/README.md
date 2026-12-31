@@ -879,6 +879,8 @@ Fails when a locked dependency has a known vulnerability.
 - Namespace: `PetstoreClient`
 - Version: `2.4.1`
 - License: Apache-2.0
+- Documentation: https://docs.example.com/petstore
+- Issues: https://git.example.com/acme/petstore-client/issues
 
 ## Platform notes
 

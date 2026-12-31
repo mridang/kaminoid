@@ -226,18 +226,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @DisplayName("match on a union that holds no declared variant fails and names the union")
-        fun matchOnAUnionThatHoldsNoDeclaredVariantFailsAndNamesTheUnion() {
-            val foreign = SlotChoice(java.time.Duration.ZERO)
-
-            val error =
-                assertThrowsExactly(IllegalStateException::class.java) {
-                    foreign.match(onTextChoice = { "text" }, onNumberChoice = { "number" })
-                }
-            assertEquals("The SlotChoice union holds no declared variant", error.message)
-        }
-
-        @Test
         @DisplayName("an empty object sent to a union decodes as the variant built from it")
         fun testAnEmptyObjectSentToAUnionDecodesAsTheVariantBuiltFromIt() {
             val tracing = json.decodeFromString<TracingConfiguration>("{}")
@@ -1159,5 +1147,22 @@ class ComposedSchemaTest {
         assertEquals(a, b)
         assertNotEquals(a, c)
         assertEquals(a.hashCode(), b.hashCode())
+    }
+
+    // Language feature: an exhaustive match with one named function per variant, over a union whose constructor takes any object.
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
+        @Test
+        @DisplayName("match on a union that holds no declared variant fails and names the union")
+        fun matchOnAUnionThatHoldsNoDeclaredVariantFailsAndNamesTheUnion() {
+            val foreign = SlotChoice(java.time.Duration.ZERO)
+
+            val error =
+                assertThrowsExactly(IllegalStateException::class.java) {
+                    foreign.match(onTextChoice = { "text" }, onNumberChoice = { "number" })
+                }
+            assertEquals("The SlotChoice union holds no declared variant", error.message)
+        }
     }
 }

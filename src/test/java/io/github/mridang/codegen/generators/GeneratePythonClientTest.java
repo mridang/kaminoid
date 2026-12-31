@@ -20,7 +20,7 @@ class GeneratePythonClientTest {
   void generate() throws IOException {
     ClientGenerator.generateClient(
         "python-plus",
-        Map.of("packageName", "petstore_client", "projectName", "petstore-client"),
+        Map.of("documentationUrl", "https://docs.example.com/petstore","issueTrackerUrl", "https://git.example.com/acme/petstore-client/issues","packageName", "petstore_client", "projectName", "petstore-client"),
         OUTPUT_DIR);
   }
 

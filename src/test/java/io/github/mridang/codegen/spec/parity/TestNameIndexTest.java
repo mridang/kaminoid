@@ -266,6 +266,25 @@ class TestNameIndexTest {
   }
 
   @Test
+  void aSwiftSuiteWithAnAttributeArgumentIsAGroup() {
+    String source =
+        """
+        @Suite("shared") final class SharedTests {
+          @Test("a value is kept")
+          func testAValueIsKept() {}
+        }
+
+        @Suite("language specifics") final class LanguageSpecifics {
+          @Test("a record is read")
+          func testARecordIsRead() {}
+        }
+        """;
+    assertThat(TestNameIndex.read("swift", "foo.swift", source))
+        .extracting(TestNameIndex.Declaration::specific)
+        .containsExactly(false, true);
+  }
+
+  @Test
   void aTestWhoseNameCannotBeReadIsAnError() {
     assertThatThrownBy(() -> TestNameIndex.read("dart", "foo.dart", "void main() {\n  test(name);\n"))
         .isInstanceOf(IllegalStateException.class)

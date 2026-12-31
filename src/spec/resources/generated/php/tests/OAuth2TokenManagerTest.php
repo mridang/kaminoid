@@ -1043,12 +1043,16 @@ test('a token error keeps a valid error code when its optional fields are malfor
     }
 });
 
-test('a synchronous header call on a credential needing an async step raises an error', function (): void {
-    $manager = new OAuth2TokenManager();
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+// language specifics: PHP has no async getter, so the synchronous call sends the token request itself and refuses without a transport.
+describe('language specifics', function (): void {
+    test('a synchronous header call on a credential needing an async step raises an error', function (): void {
+        $manager = new OAuth2TokenManager();
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
-        ->toThrow(\LogicException::class);
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
+            ->toThrow(\LogicException::class);
+    });
 });
 
 test('a non success token response surfaces as an OAuth2 server error with status and body', function (): void {

@@ -2168,8 +2168,8 @@ class ObjectSerializerTest {
         }
 
         @Test
-        @DisplayName("an integer with no format decodes exactly above 2 to the power 31")
-        fun anIntegerWithNoFormatDecodesExactlyAbove2ToThePower31() {
+        @DisplayName("an integer with no format decodes exactly above the largest 32 bit signed value")
+        fun anIntegerWithNoFormatDecodesExactlyAboveTheLargest32BitSignedValue() {
             val ledger = serializer.deserialize<com.example.petstore.models.Ledger>("{\"entryId\":3000000000,\"entryIds\":[4000000000]}")
             assertEquals(3000000000L, ledger!!.entryId)
         }
@@ -4006,6 +4006,20 @@ class ObjectSerializerTest {
     @Nested
     @DisplayName("language specifics")
     inner class LanguageSpecifics {
+        // Language feature: the serialization compiler plugin makes the serializer of an annotated class at compile time.
+        @Test
+        @DisplayName("every model and every enum inside one has metadata made at compile time")
+        fun everyModelAndEveryEnumInsideOneHasMetadataMadeAtCompileTime() {
+            val root = java.io.File("src/main/kotlin/" + "com.example.petstore.models".replace('.', '/'))
+            val models = root.listFiles()!!.filter { it.extension == "kt" }.map { Class.forName("com.example.petstore.models." + it.nameWithoutExtension) }
+            assertTrue(models.isNotEmpty(), "the model sources must be found")
+            for (model in models + models.flatMap { it.declaredClasses.toList() }.filter { it.isEnum }) {
+                // Without the annotation the compiler plugin makes no serializer, and an enum falls back to one made at run time.
+                assertTrue(model.isAnnotationPresent(Serializable::class.java), "$model has no metadata")
+                assertNotNull(kotlinx.serialization.serializerOrNull(model), "$model has no serializer")
+            }
+        }
+
         // Mirrors a unevaluatedProperties:false model that carries a @Contextual
         // field (date-time / uuid / decimal / duration). The strict
         // decoder builds a STRICT Json (ignoreUnknownKeys = false); the M7
@@ -6081,19 +6095,6 @@ class ObjectSerializerTest {
         assertThrows(UnsupportedOperationException::class.java) { read.add("Max") }
         aliases.add("Max")
         assertEquals(listOf("Rexy"), update.aliases.value)
-    }
-
-    @Test
-    @DisplayName("every model and every enum inside one has metadata made at compile time")
-    fun everyModelAndEveryEnumInsideOneHasMetadataMadeAtCompileTime() {
-        val root = java.io.File("src/main/kotlin/" + "com.example.petstore.models".replace('.', '/'))
-        val models = root.listFiles()!!.filter { it.extension == "kt" }.map { Class.forName("com.example.petstore.models." + it.nameWithoutExtension) }
-        assertTrue(models.isNotEmpty(), "the model sources must be found")
-        for (model in models + models.flatMap { it.declaredClasses.toList() }.filter { it.isEnum }) {
-            // Without the annotation the compiler plugin makes no serializer, and an enum falls back to one made at run time.
-            assertTrue(model.isAnnotationPresent(Serializable::class.java), "$model has no metadata")
-            assertNotNull(kotlinx.serialization.serializerOrNull(model), "$model has no serializer")
-        }
     }
 
     @Test

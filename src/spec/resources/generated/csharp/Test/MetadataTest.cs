@@ -557,6 +557,61 @@ public class MetadataTest
         Assert.Contains($"\n{target}:", makefile, StringComparison.Ordinal);
     }
 
+    [Fact(
+        DisplayName = "the issue tracker link is declared in the package metadata and the readme"
+    )]
+    public void TheIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheReadme()
+    {
+        var manifest = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "PetstoreClient.csproj")
+        );
+        var readme = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "README.md")
+        );
+
+        /* NuGet has no issue tracker field: the package page shows the packed README. */
+        Assert.Contains(
+            "<PackageReadmeFile>README.md</PackageReadmeFile>",
+            manifest,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "<PackageProjectUrl>https://example.com/support</PackageProjectUrl>",
+            manifest,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "- Issues: <https://git.example.com/acme/petstore-client/issues>",
+            readme,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact(
+        DisplayName = "the documentation link is declared in the package metadata and the readme"
+    )]
+    public void TheDocumentationLinkIsDeclaredInThePackageMetadataAndTheReadme()
+    {
+        var manifest = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "src", "PetstoreClient", "PetstoreClient.csproj")
+        );
+        var readme = global::System.IO.File.ReadAllText(
+            Path.Combine(ProjectRoot().FullName, "README.md")
+        );
+
+        /* NuGet has no documentation field: the package page shows the packed README. */
+        Assert.Contains(
+            "<PackageReadmeFile>README.md</PackageReadmeFile>",
+            manifest,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "- Documentation: <https://docs.example.com/petstore>",
+            readme,
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact(DisplayName = "the README names the environment variable of every credential")]
     public void TheREADMENamesTheEnvironmentVariableOfEveryCredential()
     {

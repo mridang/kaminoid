@@ -291,12 +291,6 @@ void main() {
 {{#dartHomepageUrl}}
         'homepage: "{{{.}}}"': '- Homepage: <{{{.}}}>',
 {{/dartHomepageUrl}}
-{{#dartIssueTrackerUrl}}
-        'issue_tracker: "{{{.}}}"': '- Issues: <{{{.}}}>',
-{{/dartIssueTrackerUrl}}
-{{#dartDocumentationUrl}}
-        'documentation: "{{{.}}}"': '- Documentation: <{{{.}}}>',
-{{/dartDocumentationUrl}}
       };
       links.forEach((declared, listed) {
         expect(pubspec, contains(declared));
@@ -304,6 +298,26 @@ void main() {
       });
     });
 
+{{#dartDocumentationUrl}}
+    test('the documentation link is declared in the package metadata and the readme', () {
+      final root = Directory.current.path;
+      expect({{builtin.File}}('$root/pubspec.yaml').readAsStringSync(),
+          contains('documentation: "{{{.}}}"'));
+      expect({{builtin.File}}('$root/README.md').readAsStringSync(),
+          contains('- Documentation: <{{{.}}}>'));
+    });
+
+{{/dartDocumentationUrl}}
+{{#dartIssueTrackerUrl}}
+    test('the issue tracker link is declared in the package metadata and the readme', () {
+      final root = Directory.current.path;
+      expect({{builtin.File}}('$root/pubspec.yaml').readAsStringSync(),
+          contains('issue_tracker: "{{{.}}}"'));
+      expect({{builtin.File}}('$root/README.md').readAsStringSync(),
+          contains('- Issues: <{{{.}}}>'));
+    });
+
+{{/dartIssueTrackerUrl}}
 {{#dartReadmeInfoContactName}}
     /* pub has no author field in a pubspec, so the README names the contact in its place. */
     test('the manifest names the contact of the specification as its author', () {

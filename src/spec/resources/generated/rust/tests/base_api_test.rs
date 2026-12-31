@@ -11625,7 +11625,7 @@ impl CallObserver for RetryCounter {
 }
 
 #[tokio::test]
-async fn an_http_2_error_status_raises_the_same_api_error_as_http_1_1() {
+async fn an_http2_error_status_raises_the_same_api_error_as_a_plain_http_one() {
     let base_url = format!("{}/alpn/missing", testcontainers_helper::http2_url());
     let config = ConfigurationBuilder::new().base_url(&base_url).build();
     let api = PetApi::new(alpn_client(0), config, None);

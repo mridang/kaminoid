@@ -942,6 +942,8 @@ The package has no `audit` target, because the toolchain has no audit command of
 - Name: `PetstoreClient`
 - Version: managed via git tags (SwiftPM)
 - License: Apache-2.0
+- Documentation: <https://docs.example.com/petstore>
+- Issues: <https://git.example.com/acme/petstore-client/issues>
 
 The package follows semantic versioning: a patch release only fixes bugs, a minor
 release only adds members, and a major release may change the public API. The
