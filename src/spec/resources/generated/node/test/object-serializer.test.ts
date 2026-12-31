@@ -694,13 +694,6 @@ describe("ObjectSerializer", () => {
       ).toThrow(SerializationException);
     });
 
-    test("a time of day round trips through its string form to the same time", () => {
-      const original = "14:25:00";
-      expect(ObjectSerializer.stringify(parsePlainTime(original))).toBe(
-        original,
-      );
-    });
-
     test("a date time is written in its canonical wire form in headers, paths and queries", () => {
       expect(ObjectSerializer.stringify(new Date("2024-01-15T10:30:00Z"))).toBe(
         "2024-01-15T10:30:00.000+00:00",
@@ -2904,6 +2897,9 @@ describe("ObjectSerializer", () => {
         expect(
           ObjectSerializer.stringify(Temporal.PlainTime.from("09:05:07.250")),
         ).toBe("09:05:07.250");
+        expect(
+          ObjectSerializer.toHeaderValue(Temporal.PlainTime.from("23:59:59")),
+        ).toBe("23:59:59");
       });
 
       test("a time of day keeps milliseconds only when non zero and drops finer digits", () => {
@@ -2955,11 +2951,6 @@ describe("ObjectSerializer", () => {
 
       test("a string is written as itself in a query value", () => {
         expect(ObjectSerializer.toQueryValue("a b&c")).toBe("a b&c");
-      });
-
-      test("a time of day is written zero padded with fraction only when non zero", () => {
-        const t = Temporal.PlainTime.from("23:59:59");
-        expect(ObjectSerializer.toHeaderValue(t)).toBe("23:59:59");
       });
 
       test("a time of day in a path value is written as hours, minutes and seconds", () => {
@@ -4155,6 +4146,70 @@ describe("format: date", () => {
     expect(
       ObjectSerializer.stringify(new Date("2024-01-01T12:30:45-08:00")),
     ).toBe("2024-01-01T20:30:45.000+00:00");
+  });
+
+  // A JavaScript Date is an instant and stores no offset, so the offset is applied to the time and +00:00 is written.
+  test("positive offset preserved in serialized string", () => {
+    const order = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T12:30:45+05:30" },
+      Order,
+    )!;
+    expect(ObjectSerializer.stringify(order.shipDate)).toBe(
+      "2024-01-01T07:00:45.000+00:00",
+    );
+  });
+
+  // A JavaScript Date is an instant and stores no offset, so the offset is applied to the time and +00:00 is written.
+  test("negative offset preserved in serialized string", () => {
+    const order = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T12:30:45-08:00" },
+      Order,
+    )!;
+    expect(ObjectSerializer.stringify(order.shipDate)).toBe(
+      "2024-01-01T20:30:45.000+00:00",
+    );
+  });
+
+  // A JavaScript Date is an instant and stores no offset, so another offset is written back as the same instant in UTC.
+  test("a date time keeps its offset on the wire and Z decodes as UTC", () => {
+    const zulu = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T00:00:00Z" },
+      Order,
+    )!;
+    expect(zulu.shipDate!.getTime()).toBe(Date.UTC(2024, 0, 1));
+
+    const offset = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T02:00:00+02:00" },
+      Order,
+    )!;
+    expect(offset.shipDate!.getTime()).toBe(Date.UTC(2024, 0, 1));
+    expect(ObjectSerializer.serialize(offset)).toContain(
+      '"shipDate":"2024-01-01T00:00:00.000+00:00"',
+    );
+  });
+
+  // JavaScript has one number type, so a plain number 1.0 is the same value as 1; the exact Decimal type
+  // keeps the zero fraction of a whole number float that was read from text.
+  test("a whole number float is written with a decimal point and zero fraction", () => {
+    const values = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson('{"amount":1.0}'),
+      NativeValues,
+    )!;
+    expect(ObjectSerializer.serialize(values)).toBe('{"amount":1.0}');
+  });
+
+  // JavaScript has no 32-bit float (D86): 1e40 is a finite number, and the range that is refused is that of its 64-bit number.
+  test("a float literal beyond the 32 bit range is refused", () => {
+    const read = (text: string) =>
+      ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson(`{"scale":${text}}`),
+        Defaults,
+      )!;
+    expect(read("1e40").scale).toBe(1e40);
+    for (const text of ["1e400", "-1e400"]) {
+      expect(() => read(text)).toThrow(SerializationException);
+      expect(() => read(text)).toThrow("scale must be a finite number");
+    }
   });
 
   test("a serialization error names the value it refused", () => {
@@ -5629,6 +5684,9 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
       EdgeCases,
     )!.cutoff!;
     expect(back.toString()).toBe("10:30:00.123");
+    expect(ObjectSerializer.stringify(parsePlainTime("14:25:00"))).toBe(
+      "14:25:00",
+    );
   });
 
   test("strings in models additional properties and sets are written without HTML escaping", () => {
@@ -16237,16 +16295,6 @@ test("a deep object parameter built from a model writes each property under its 
 // separate classes, so instanceof fails between them and a value must be recognised by its tag.
 // The other languages have one duration class.
 describe("language specifics", () => {
-  // Limit: JavaScript has one number type, so a plain number 1.0 is the same value as 1. Only the
-  // exact Decimal type keeps the zero fraction of a whole number float that was read from text.
-  test("a whole number float is written with a decimal point and zero fraction", () => {
-    const values = ObjectSerializer.deserialize(
-      ObjectSerializer.parseJson('{"amount":1.0}'),
-      NativeValues,
-    )!;
-    expect(ObjectSerializer.serialize(values)).toBe('{"amount":1.0}');
-  });
-
   // Limit: only JavaScript objects have a prototype that an own key named __proto__ can replace on
   // assignment. The other languages have no such key, so the test is not ported.
   test("a model constructor ignores an own proto key in its data", () => {

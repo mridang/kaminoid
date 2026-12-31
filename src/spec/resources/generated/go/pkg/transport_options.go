@@ -76,18 +76,25 @@ var ErrInvalidMaxRedirects = errors.New("invalid maxRedirects")
 const DefaultMaxRetries = 2
 
 // ErrInvalidCACertificate is returned by TransportOptionsBuilder.Build when the
-// CA certificate file cannot be read or contains no PEM certificate. Match it
-// with errors.Is.
+// CA certificate file cannot be read or contains no certificate. Match it with
+// errors.Is.
 var ErrInvalidCACertificate = errors.New("invalid CA certificate")
 
 // parseCABundle reads every certificate block of a CA file. It returns the pool,
 // or the reason the whole file is refused: a damaged certificate block is never
 // skipped, because the caller would then believe it is trusted (D79). A file with
-// no PEM marker at all reads "no PEM blocks found"; one with blocks but no
-// certificate reads "no X.509 certificate found in a PEM block".
+// no PEM marker at all is read as one DER certificate, and reads "no PEM blocks
+// found" when it is not one; one with blocks but no certificate reads "no X.509
+// certificate found in a PEM block".
 func parseCABundle(data []byte) (*x509.CertPool, string) {
 	if !bytes.Contains(data, []byte("-----BEGIN ")) {
-		return nil, "no PEM blocks found"
+		cert, err := x509.ParseCertificate(data)
+		if err != nil {
+			return nil, "no PEM blocks found"
+		}
+		pool := x509.NewCertPool()
+		pool.AddCert(cert)
+		return pool, ""
 	}
 	pool := x509.NewCertPool()
 	certificates := 0
@@ -444,7 +451,7 @@ func (b *TransportOptionsBuilder) Http1Only(val bool) *TransportOptionsBuilder {
 
 // CACertPath sets the path to a custom CA certificate bundle.
 //
-// The val is the file path to a PEM-encoded CA certificate, or empty. An
+// The val is the file path to a PEM or DER encoded CA certificate, or empty. An
 // unreadable file is reported by Build as ErrInvalidCACertificate.
 func (b *TransportOptionsBuilder) CACertPath(val string) *TransportOptionsBuilder {
 	b.caCertPath = val
@@ -469,13 +476,13 @@ func (b *TransportOptionsBuilder) Proxy(val string) *TransportOptionsBuilder {
 	b.proxyErr = nil
 	parsed, err := url.Parse(val)
 	shown := redactProxyUserinfo(val)
-	// The query string and the fragment may hold a token, so the message leaves them out.
+	/* The query string and the fragment may hold a token, so the message leaves them out. */
 	if i := strings.IndexAny(shown, "?#"); i >= 0 {
 		shown = shown[:i]
 	}
 	switch {
 	case err != nil:
-		// A *url.Error repeats the raw URL, so only its cause is shown.
+		/* A *url.Error repeats the raw URL, so only its cause is shown. */
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) {
 			err = urlErr.Err
@@ -692,7 +699,7 @@ func (b *TransportOptionsBuilder) Context(ctx context.Context) *TransportOptions
 //
 // It returns ErrInvalidProxyURL when the proxy URL is invalid, and
 // ErrInvalidCACertificate when the CA certificate file cannot be read or holds
-// no PEM certificate. Both are caller mistakes, reported here rather than on
+// no certificate. Both are caller mistakes, reported here rather than on
 // the first request.
 func (b *TransportOptionsBuilder) Build() (*TransportOptions, error) {
 	if b.proxyErr != nil {

@@ -93,7 +93,7 @@ fn a_secret_held_in_a_nested_value_prints_as_the_placeholder_at_any_depth() {
     assert!(debug.contains(&placeholder), "{}", debug);
 }
 
-#[derive(serde::Serialize)]
+#[derive(Debug, serde::Serialize)]
 #[allow(dead_code)]
 struct WireLeaf {
     secret: SecretString,
@@ -103,6 +103,23 @@ struct WireLeaf {
 #[allow(dead_code)]
 struct WireBranch {
     leaf: WireLeaf,
+}
+
+/* A serde type has one Serialize form, which here is the wire form of the field, so the native form that hides
+ * the value is the derived Debug. */
+#[test]
+fn the_native_serialisation_of_a_secret_never_writes_the_value() {
+    let value = WireLeaf {
+        secret: SecretString::new("hunter2"),
+    };
+    assert_eq!(
+        r#"{"secret":"hunter2"}"#,
+        serde_json::to_string(&value).expect("the wire form is written")
+    );
+    for dump in [format!("{:?}", value), format!("{:#?}", value)] {
+        assert!(!dump.contains("hunter2"), "{}", dump);
+        assert!(dump.contains("***"), "{}", dump);
+    }
 }
 
 #[test]

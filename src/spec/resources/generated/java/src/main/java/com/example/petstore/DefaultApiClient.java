@@ -539,6 +539,7 @@ public final class DefaultApiClient implements ApiClient {
         null,
         List.of(),
         null,
+        null,
         null);
   }
 
@@ -569,6 +570,7 @@ public final class DefaultApiClient implements ApiClient {
         null,
         List.of(),
         null,
+        null,
         null);
   }
 
@@ -596,6 +598,7 @@ public final class DefaultApiClient implements ApiClient {
         null,
         null,
         List.of(),
+        null,
         null,
         null);
   }
@@ -627,6 +630,7 @@ public final class DefaultApiClient implements ApiClient {
         null,
         List.of(),
         null,
+        null,
         null);
   }
 
@@ -657,6 +661,7 @@ public final class DefaultApiClient implements ApiClient {
         retryListener,
         List.of(),
         null,
+        null,
         null);
   }
 
@@ -679,6 +684,39 @@ public final class DefaultApiClient implements ApiClient {
       List<String> omitDefaultHeaders,
       @Nullable java.util.function.Supplier<String> plainBody,
       @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+    return sendRequest(
+        method,
+        url,
+        headers,
+        body,
+        timeoutMillis,
+        maxRetries,
+        retryHeaders,
+        retryListener,
+        omitDefaultHeaders,
+        plainBody,
+        shouldRetry,
+        null);
+  }
+
+  /**
+   * The call that asks {@code retryUrl} for the URL of each retry, right after its headers are
+   * renewed.
+   */
+  @Override
+  public ApiHttpResponse sendRequest(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      @Nullable Integer timeoutMillis,
+      @Nullable Integer maxRetries,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      List<String> omitDefaultHeaders,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry,
+      @Nullable java.util.function.Supplier<String> retryUrl) {
     return send(
         method,
         url,
@@ -692,7 +730,8 @@ public final class DefaultApiClient implements ApiClient {
         retryListener,
         omitDefaultHeaders,
         plainBody,
-        shouldRetry);
+        shouldRetry,
+        retryUrl);
   }
 
   /**
@@ -702,7 +741,8 @@ public final class DefaultApiClient implements ApiClient {
   @Override
   public ApiHttpResponse sendTokenRequest(
       String method, String url, Map<String, String> headers, @Nullable Object body) {
-    return send(method, url, headers, body, true, true, null, 0, null, null, List.of(), null, null);
+    return send(
+        method, url, headers, body, true, true, null, 0, null, null, List.of(), null, null, null);
   }
 
   /**
@@ -779,6 +819,7 @@ public final class DefaultApiClient implements ApiClient {
         retryListener,
         List.of(),
         null,
+        null,
         null);
   }
 
@@ -800,6 +841,41 @@ public final class DefaultApiClient implements ApiClient {
       List<String> omitDefaultHeaders,
       @Nullable java.util.function.Supplier<String> plainBody,
       @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+    return sendStreaming(
+        method,
+        url,
+        headers,
+        body,
+        timeoutMillis,
+        maxRetries,
+        idleTimeoutMillis,
+        retryHeaders,
+        retryListener,
+        omitDefaultHeaders,
+        plainBody,
+        shouldRetry,
+        null);
+  }
+
+  /**
+   * The streaming call that asks {@code retryUrl} for the URL of each retry, right after its
+   * headers are renewed.
+   */
+  @Override
+  public ApiStreamResponse sendStreaming(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      @Nullable Integer timeoutMillis,
+      @Nullable Integer maxRetries,
+      @Nullable Integer idleTimeoutMillis,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      List<String> omitDefaultHeaders,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry,
+      @Nullable java.util.function.Supplier<String> retryUrl) {
     return withClientCancellation(
         () ->
             sendStreamingAdmitted(
@@ -814,7 +890,8 @@ public final class DefaultApiClient implements ApiClient {
                 retryListener,
                 omitDefaultHeaders,
                 plainBody,
-                shouldRetry));
+                shouldRetry,
+                retryUrl));
   }
 
   private ApiStreamResponse sendStreamingAdmitted(
@@ -829,7 +906,8 @@ public final class DefaultApiClient implements ApiClient {
       @Nullable java.util.function.Consumer<RetryInfo> retryListener,
       List<String> omitDefaultHeaders,
       @Nullable java.util.function.Supplier<String> plainBody,
-      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry,
+      @Nullable java.util.function.Supplier<String> retryUrl) {
     beginRequest();
     boolean handedOver = false;
     PreparedCall call = null;
@@ -846,6 +924,7 @@ public final class DefaultApiClient implements ApiClient {
               maxRetries,
               true,
               omitDefaultHeaders);
+      call.retryUrl = retryUrl;
       HttpResponse<InputStream> response =
           sendHeaderPhase(
               call,
@@ -1368,7 +1447,8 @@ public final class DefaultApiClient implements ApiClient {
       @Nullable java.util.function.Consumer<RetryInfo> retryListener,
       List<String> omitDefaultHeaders,
       @Nullable java.util.function.Supplier<String> plainBody,
-      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry,
+      @Nullable java.util.function.Supplier<String> retryUrl) {
     beginRequest();
     try {
       return withClientCancellation(
@@ -1386,7 +1466,8 @@ public final class DefaultApiClient implements ApiClient {
                   retryListener,
                   omitDefaultHeaders,
                   plainBody,
-                  shouldRetry));
+                  shouldRetry,
+                  retryUrl));
     } finally {
       endRequest();
     }
@@ -1457,7 +1538,8 @@ public final class DefaultApiClient implements ApiClient {
       @Nullable java.util.function.Consumer<RetryInfo> retryListener,
       List<String> omitDefaultHeaders,
       @Nullable java.util.function.Supplier<String> plainBody,
-      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry,
+      @Nullable java.util.function.Supplier<String> retryUrl) {
     final PreparedCall call =
         prepare(
             method,
@@ -1470,6 +1552,7 @@ public final class DefaultApiClient implements ApiClient {
             maxRetriesOverride,
             false,
             omitDefaultHeaders);
+    call.retryUrl = retryUrl;
     try {
       final Long maxResponseBytes = transportOptions.getMaxResponseBytes();
       HttpResponse<byte[]> response =
@@ -1718,6 +1801,9 @@ public final class DefaultApiClient implements ApiClient {
     /** Streams the SDK opened for a body source; closed when the call is over. */
     final OpenedStreams openedBody;
 
+    /** Gives the URL of each retry, or null when every attempt goes to {@link #url}. */
+    @Nullable java.util.function.Supplier<String> retryUrl;
+
     PreparedCall(
         String method,
         String url,
@@ -1767,20 +1853,23 @@ public final class DefaultApiClient implements ApiClient {
     PreparedCall withPlainBody(HttpRequest.BodyPublisher plainPublisher) {
       Map<String, String> plainHeaders = new HashMap<>(mergedHeaders);
       plainHeaders.keySet().removeIf("Content-Encoding"::equalsIgnoreCase);
-      return new PreparedCall(
-          method,
-          url,
-          noRedirect,
-          plainHeaders,
-          plainPublisher,
-          request,
-          timeoutMillis,
-          deadlineNanos,
-          replayable,
-          singleUseBody,
-          maxRetries,
-          ownRequestId,
-          openedBody);
+      PreparedCall plain =
+          new PreparedCall(
+              method,
+              url,
+              noRedirect,
+              plainHeaders,
+              plainPublisher,
+              request,
+              timeoutMillis,
+              deadlineNanos,
+              replayable,
+              singleUseBody,
+              maxRetries,
+              ownRequestId,
+              openedBody);
+      plain.retryUrl = retryUrl;
+      return plain;
     }
   }
 
@@ -2002,7 +2091,7 @@ public final class DefaultApiClient implements ApiClient {
         call = call.withPlainBody(HttpRequest.BodyPublishers.ofString(plainBody.get()));
         Map<String, String> plainHeaders = new HashMap<>(attempt.headers());
         plainHeaders.keySet().removeIf("Content-Encoding"::equalsIgnoreCase);
-        HttpRequest plain = buildAttempt(call, plainHeaders);
+        HttpRequest plain = buildAttempt(call, attempt.request().uri(), plainHeaders);
         if (plain == null) {
           return response;
         }
@@ -2059,7 +2148,7 @@ public final class DefaultApiClient implements ApiClient {
       java.util.function.Consumer<HttpResponse<T>> discard)
       throws IOException, InterruptedException {
     final String method = call.method;
-    final String url = call.url;
+    final String url = attempt.request().uri().toString();
     final boolean noRedirect = call.noRedirect;
     final Map<String, String> mergedHeaders = attempt.headers();
     final HttpRequest.BodyPublisher bodyPublisher = call.bodyPublisher;
@@ -2282,10 +2371,14 @@ public final class DefaultApiClient implements ApiClient {
       /* An id the SDK chose identifies one attempt, so a retry never repeats it. */
       headers.put("X-Request-ID", UUID.randomUUID().toString());
     }
-    if (retryHeaders != null) {
+    String url = call.url;
+    if (retryHeaders != null || call.retryUrl != null) {
       Map<String, String> authentication;
       try {
-        authentication = retryHeaders.get();
+        authentication = retryHeaders == null ? Map.of() : retryHeaders.get();
+        if (call.retryUrl != null) {
+          url = call.retryUrl.get();
+        }
       } catch (com.example.petstore.errors.OpenAPIException failedRenewal) {
         /* The failure that asked for the retry stays the answer. Any other error is the
          * caller's own, of a token listener or a token provider, and is thrown unchanged. */
@@ -2299,7 +2392,7 @@ public final class DefaultApiClient implements ApiClient {
         headers.put(renewed.getKey(), renewed.getValue());
       }
     }
-    HttpRequest request = buildAttempt(call, headers);
+    HttpRequest request = buildAttempt(call, URI.create(url), headers);
     return request == null ? null : new Attempt(headers, request);
   }
 
@@ -2327,9 +2420,8 @@ public final class DefaultApiClient implements ApiClient {
    * @return the request, or {@code null} when the budget is spent
    */
   @Nullable
-  private HttpRequest buildAttempt(PreparedCall call, Map<String, String> headers) {
-    HttpRequest.Builder builder =
-        requestBuilder(URI.create(call.url)).method(call.method, call.bodyPublisher);
+  private HttpRequest buildAttempt(PreparedCall call, URI uri, Map<String, String> headers) {
+    HttpRequest.Builder builder = requestBuilder(uri).method(call.method, call.bodyPublisher);
     if (call.timeoutMillis != null) {
       long remainingNanos = call.deadlineNanos - clock().nanoTime();
       if (remainingNanos <= 0L) {

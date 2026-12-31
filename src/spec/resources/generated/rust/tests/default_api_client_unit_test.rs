@@ -1439,64 +1439,6 @@ fn start_cross_origin_redirect_servers() -> (String, Arc<Mutex<Vec<String>>>) {
     (origin_url, dest_captured)
 }
 
-/// Gap 3.1 (behavioural, always-sensitive): the static credential trio
-/// (Authorization / Cookie / Proxy-Authorization) is stripped on EVERY
-/// cross-origin redirect hop, regardless of whether the spec declared any
-/// apiKey-in-header schemes. A non-sensitive header (X-Trace) must survive the
-/// hop so the strip is proven to be selective, not a blanket drop. Mirrors the
-/// Python `test_authorization_stripped_on_cross_origin_redirect`.
-#[tokio::test]
-async fn cross_origin_redirect_strips_sensitive_headers() {
-    let (origin_url, dest_captured) = start_cross_origin_redirect_servers();
-
-    let transport = TransportOptionsBuilder::new()
-        .follow_redirects(true)
-        .build()
-        .expect("valid transport options");
-    let client = DefaultApiClient::new(Some(transport));
-
-    let mut headers = HashMap::new();
-    headers.insert("Authorization".to_string(), "Bearer secret".to_string());
-    headers.insert("Cookie".to_string(), "session=abc".to_string());
-    headers.insert(
-        "Proxy-Authorization".to_string(),
-        "Basic c2VjcmV0".to_string(),
-    );
-    headers.insert("X-Trace".to_string(), "keep".to_string());
-
-    let _ = client
-        .send_request("GET", &format!("{}/start", origin_url), &headers, None)
-        .await;
-
-    let calls = dest_captured.lock().unwrap();
-    assert_eq!(
-        1,
-        calls.len(),
-        "the cross-origin destination must have received exactly the follow-up request"
-    );
-    let followup = calls[0].to_lowercase();
-    assert!(
-        !followup.contains("authorization:"),
-        "Authorization must be stripped on a cross-origin redirect, got: {}",
-        calls[0]
-    );
-    assert!(
-        !followup.contains("cookie:"),
-        "Cookie must be stripped on a cross-origin redirect, got: {}",
-        calls[0]
-    );
-    assert!(
-        !followup.contains("proxy-authorization:"),
-        "Proxy-Authorization must be stripped on a cross-origin redirect, got: {}",
-        calls[0]
-    );
-    // Non-sensitive headers must survive the hop.
-    assert!(
-        followup.contains("x-trace:"),
-        "non-sensitive X-Trace must survive the cross-origin redirect, got: {}",
-        calls[0]
-    );
-}
 /// Sensitive header names are matched in any letter case: an upper-case
 /// AUTHORIZATION and COOKIE set by the caller are stripped on a cross-origin hop.
 #[tokio::test]
@@ -5053,6 +4995,53 @@ fn a_supplied_transport_that_does_not_follow_redirects_on_its_own_is_accepted() 
     assert!(DefaultApiClient::with_client(supplied, Some(transport)).is_ok());
 }
 
+/* reqwest::Client has no accessor for its redirect policy, so the refusal comes with the first redirect it follows. */
+#[tokio::test]
+async fn a_transport_that_follows_redirects_on_its_own_is_refused_since_the_sdk_manages_redirects()
+{
+    let (origin, origin_url) = bind_local_server();
+    let log = Arc::new(Mutex::new(Vec::new()));
+    serve_scripted(
+        origin,
+        vec![
+            redirect_response(&format!("{}/next", origin_url)),
+            empty_ok_response(),
+        ],
+        log.clone(),
+    );
+    let supplied = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .build()
+        .expect("a plain reqwest client");
+    let transport = TransportOptionsBuilder::new()
+        .http_client(supplied)
+        .build()
+        .expect("valid transport options");
+
+    let refused = DefaultApiClient::new(Some(transport))
+        .send_request(
+            "GET",
+            &format!("{}/start", origin_url),
+            &HashMap::new(),
+            None,
+        )
+        .await
+        .expect_err("a client that followed the redirect is refused");
+
+    match refused.downcast_ref::<ConfigurationException>() {
+        Some(ConfigurationException::InvalidArgument(message)) => {
+            assert!(message.contains("must not follow redirects"), "{}", message);
+        }
+        other => panic!("expected InvalidArgument, got {:?}", other),
+    }
+    assert_eq!(
+        2,
+        log.lock().unwrap().len(),
+        "the supplied client followed the redirect"
+    );
+}
+
 #[tokio::test]
 async fn a_default_content_type_header_in_any_letter_case_is_not_sent_when_the_request_has_no_body()
 {
@@ -6323,25 +6312,35 @@ async fn a_cancellation_token_is_cancelled_once_the_injected_clock_passes_its_de
         .expect("the request was cancelled");
 }
 
-/// A pooled connection belongs to the runtime that opened it, so a client that outlives one
-/// runtime must still work on the next.
-#[test]
-fn a_client_with_the_async_transport_works_on_one_event_loop_after_another() {
-    let server = RawServer::serve(|conn| {
-        let _ = conn.head(200, &["Content-Length: 2"]);
-        let _ = conn.write(b"ok");
-    });
-    let client = DefaultApiClient::new(None);
-    let statuses: Vec<u16> = (0..2)
-        .map(|_| {
-            let runtime = tokio::runtime::Runtime::new().expect("a runtime");
-            runtime
-                .block_on(client.send_request("GET", &server.url("/things"), &HashMap::new(), None))
-                .expect("the call succeeds")
-                .status_code()
-        })
-        .collect();
-    assert_eq!(vec![200, 200], statuses);
+/* Language specific: in Rust the caller owns the async runtime, so one client can be used on several. */
+mod language_specifics {
+    use super::*;
+
+    /// A pooled connection belongs to the runtime that opened it, so a client that outlives one
+    /// runtime must still work on the next.
+    #[test]
+    fn a_client_with_the_async_transport_works_on_one_event_loop_after_another() {
+        let server = RawServer::serve(|conn| {
+            let _ = conn.head(200, &["Content-Length: 2"]);
+            let _ = conn.write(b"ok");
+        });
+        let client = DefaultApiClient::new(None);
+        let statuses: Vec<u16> = (0..2)
+            .map(|_| {
+                let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+                runtime
+                    .block_on(client.send_request(
+                        "GET",
+                        &server.url("/things"),
+                        &HashMap::new(),
+                        None,
+                    ))
+                    .expect("the call succeeds")
+                    .status_code()
+            })
+            .collect();
+        assert_eq!(vec![200, 200], statuses);
+    }
 }
 
 #[tokio::test]

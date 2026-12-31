@@ -146,6 +146,7 @@ defmodule PetstoreClient.DefaultApiClient do
     blocks = length(:binary.matches(contents, "-----BEGIN CERTIFICATE-----"))
 
     cond do
+      der_certificate?(contents) -> nil
       :binary.match(contents, "-----BEGIN ") == :nomatch -> "no PEM blocks found"
       blocks == 0 -> "no X.509 certificate found in a PEM block"
       true -> certificate_fault(contents, blocks)
@@ -165,6 +166,23 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   rescue
     _ -> "a PEM block cannot be decoded"
+  end
+
+  # Whether a CA file is one certificate in DER form, which has no PEM marker.
+  defp der_certificate?(contents),
+    do: :binary.match(contents, "-----BEGIN ") == :nomatch and x509_certificate?(contents)
+
+  # The trust store of a CA file. Erlang reads only PEM from a path, so a DER file is given as its bytes.
+  defp trust_store(path) do
+    case File.read(path) do
+      {:ok, contents} ->
+        if der_certificate?(contents),
+          do: [cacerts: [contents]],
+          else: [cacertfile: String.to_charlist(path)]
+
+      {:error, _reason} ->
+        [cacertfile: String.to_charlist(path)]
+    end
   end
 
   defp x509_certificate?(der) do
@@ -1365,7 +1383,7 @@ defmodule PetstoreClient.DefaultApiClient do
           transport_opts =
             Keyword.get(connect_opts, :transport_opts, [])
             |> Keyword.put(:verify, :verify_peer)
-            |> Keyword.put(:cacertfile, String.to_charlist(opts.ca_cert_path))
+            |> Keyword.merge(trust_store(opts.ca_cert_path))
 
           connect_opts = Keyword.put(connect_opts, :transport_opts, transport_opts)
           Keyword.put(req_opts, :connect_options, connect_opts)
@@ -2256,23 +2274,16 @@ defmodule PetstoreClient.DefaultApiClient do
     multipart_file_part(name, filename, content, content_type)
   end
 
-  defp multipart_part(name, {:raw, %PetstoreClient.BodySource{} = source}),
-    do: multipart_part(name, source)
-
-  # A raw-bytes part carries binary content with no explicit filename. The
-  # cross-language contract (go/node/java) reuses the field name as the
-  # filename and derives the Content-Type from that name's extension,
-  # falling back to application/octet-stream when there is none.
-  defp multipart_part(name, {:raw, content}) do
-    multipart_file_part(name, to_string(name), content, nil)
-  end
+  # The file part of an operation. Text, a file or a device in its place is refused before anything is sent.
+  defp multipart_part(name, {:raw, content}),
+    do: multipart_part(name, PetstoreClient.BodySource.validate!(content))
 
   defp multipart_part(name, value) when is_binary(value) do
     {text_disposition(name), nil, value}
   end
 
-  # A BodySource given as a part is a file part under its own filename, else named by its field as a
-  # raw one is.
+  # A BodySource given as a part is a file part under its own filename, else named by its field, and
+  # its Content-Type follows the extension of that name (application/octet-stream when it has none).
   defp multipart_part(name, %PetstoreClient.BodySource{} = source) do
     multipart_file_part(name, set_text(source.filename) || to_string(name), source, nil)
   end

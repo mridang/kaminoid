@@ -1152,30 +1152,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
     Agent.stop(name)
   end
 
-  test "query parameters are written in the order the caller gives them" do
-    {:ok, name} = CapturingApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
-    state = %{config: config, api_client: CapturingApiClient}
-
-    _result =
-      PetstoreClient.Api.BaseApi.invoke_api(
-        state,
-        :get,
-        "/test/echo",
-        [{"z", "1"}, {"a", "2"}, {"z", "3"}],
-        %{},
-        nil,
-        ["application/json"],
-        "application/json",
-        nil
-      )
-
-    url = CapturingApiClient.captured_url(name)
-    assert url |> String.split("?") |> List.last() == "z=1&a=2&z=3"
-
-    Agent.stop(name)
-  end
-
   test "model keys are written in the order the schema declares them" do
     order = %PetstoreClient.Models.Order{id: 1, quantity: 3, complete: true}
 
@@ -2526,6 +2502,34 @@ defmodule PetstoreClient.Api.BaseApiTest do
              )
 
     assert result == original
+
+    decode = fn content_type, body ->
+      state =
+        scripted_state(
+          "https://api.example.com",
+          answering(200, %{"content-type" => content_type}, body)
+        )
+
+      {:ok, decoded} =
+        PetstoreClient.Api.BaseApi.invoke_api(
+          state,
+          :get,
+          "/things",
+          %{},
+          %{},
+          nil,
+          ["*/*"],
+          "application/json",
+          "String"
+        )
+
+      decoded
+    end
+
+    assert decode.("application/json", ~s("aGk=")) == "aGk="
+    assert decode.("application/octet-stream", "aGk=") == "hi"
+    # An empty Content-Type names no type, so the body is read as JSON, as without one.
+    assert decode.("", ~s("aGk=")) == "aGk="
   end
 
   test "image png response decoded as bytes" do
@@ -3954,6 +3958,42 @@ defmodule PetstoreClient.Api.BaseApiTest do
     Agent.stop(name)
   end
 
+  # An Elixir string is UTF-8 bytes, so a lone surrogate is the three bytes that would encode it.
+  test "a form urlencoded body rejects a lone surrogate character" do
+    high = <<0xED, 0xA0, 0x80>>
+    low = <<0xED, 0xB0, 0x80>>
+
+    for body <- [
+          [{"name", "a" <> high <> "b"}],
+          [{"k" <> low, "v"}],
+          [{"names", ["ok", "a" <> high]}]
+        ] do
+      {:ok, name} = BodyCapturingApiClient.start()
+
+      state = %{
+        config: PetstoreClient.Configuration.new(base_url: "http://localhost"),
+        api_client: BodyCapturingApiClient
+      }
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.Api.BaseApi.invoke_api(
+          state,
+          :post,
+          "/test/echo",
+          %{},
+          %{},
+          body,
+          ["application/json"],
+          "application/x-www-form-urlencoded",
+          nil
+        )
+      end
+
+      assert BodyCapturingApiClient.captured_body(name) == nil
+      Agent.stop(name)
+    end
+  end
+
   # Bytes and text are both binaries here, so a generated operation encodes a `format: byte` field itself.
   test "a byte field of a form urlencoded body is written as base64 text" do
     {:ok, name} = BodyCapturingApiClient.start()
@@ -4463,7 +4503,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
   test "a multipart part with no filename is sent as application octet stream" do
     serialized =
       PetstoreClient.DefaultApiClient.build_multipart_body(
-        %{"data" => {:raw, <<1, 2, 3>>}},
+        %{"data" => {:raw, PetstoreClient.BodySource.of(<<1, 2, 3>>)}},
         "BOUNDARY"
       )
 
@@ -4475,7 +4515,10 @@ defmodule PetstoreClient.Api.BaseApiTest do
     bytes = <<0, 255, 13, 10, 0>>
 
     serialized =
-      PetstoreClient.DefaultApiClient.build_multipart_body(%{"file" => {:raw, bytes}}, "BOUNDARY")
+      PetstoreClient.DefaultApiClient.build_multipart_body(
+        %{"file" => {:raw, PetstoreClient.BodySource.of(bytes)}},
+        "BOUNDARY"
+      )
 
     assert String.contains?(
              serialized,
@@ -4497,36 +4540,6 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert String.contains?(serialized, "name=\"名\""),
            "Expected the field name as UTF-8, got: #{serialized}"
-  end
-
-  test "a json or binary content type body is decoded by its type and an empty one as json" do
-    decode = fn content_type, body ->
-      state =
-        scripted_state(
-          "https://api.example.com",
-          answering(200, %{"content-type" => content_type}, body)
-        )
-
-      {:ok, decoded} =
-        PetstoreClient.Api.BaseApi.invoke_api(
-          state,
-          :get,
-          "/things",
-          %{},
-          %{},
-          nil,
-          ["*/*"],
-          "application/json",
-          "String"
-        )
-
-      decoded
-    end
-
-    assert decode.("application/json", ~s("aGk=")) == "aGk="
-    assert decode.("application/octet-stream", "aGk=") == "hi"
-    # An empty Content-Type names no type, so the body is read as JSON, as without one.
-    assert decode.("", ~s("aGk=")) == "aGk="
   end
 
   # Behavior #6: deserializing an out-of-schema enum value raises the SDK

@@ -87,6 +87,7 @@ defmodule PetstoreClient.Configuration do
       headers and authentication headers.
     * `:call_hook` - A `#{inspect(PetstoreClient.CallHook)}` module, or
       `{module, opts}`, that runs around every operation call. Defaults to none.
+      One that defines no `start` raises an `ArgumentError`.
     * `:validate_constraints` - Whether every request body is checked against
       the validation keywords of its schema before it is sent. Defaults to
       `false`; when `true`, a body that breaks one raises an `ArgumentError`.
@@ -113,10 +114,25 @@ defmodule PetstoreClient.Configuration do
     %__MODULE__{
       base_url: Keyword.get(opts, :base_url, "/api/v3"),
       default_headers: Keyword.get(opts, :default_headers, %{}),
-      call_hook: Keyword.get(opts, :call_hook),
+      call_hook: opts |> Keyword.get(:call_hook) |> check_call_hook!(),
       validate_constraints: Keyword.get(opts, :validate_constraints, false),
       default_query_params: Keyword.get(opts, :default_query_params) || %{}
     }
+  end
+
+  # A hook has to start every call, so one that cannot is refused here and not on the first call.
+  defp check_call_hook!(nil), do: nil
+
+  defp check_call_hook!({module, _opts} = hook) when is_atom(module),
+    do: check_start!(hook, module, 3)
+
+  defp check_call_hook!(hook), do: check_start!(hook, hook, 2)
+
+  defp check_start!(hook, module, arity) do
+    if is_atom(module) and Code.ensure_loaded?(module) and
+         function_exported?(module, :start, arity),
+       do: hook,
+       else: raise(ArgumentError, "call_hook must define start/#{arity}")
   end
 
   @doc """

@@ -3100,6 +3100,35 @@ public sealed class LanguageSpecificsTest
         }
     }
 
+    /* The source generator makes the metadata at compile time, and reflection would hide a type it leaves out. */
+    [Fact(DisplayName = "every model and every enum inside one has metadata made at compile time")]
+    public void EveryModelAndEveryEnumInsideOneHasMetadataMadeAtCompileTime()
+    {
+        Type[] models = typeof(ModelJsonContext)
+            .Assembly.GetTypes()
+            .Where(type => type.IsVisible && type.Namespace == "PetstoreClient.Models")
+            .ToArray();
+
+        var options = ObjectSerializerTest.CompiledMetadataTests.CompiledOnly();
+        Assert.NotEmpty(models);
+        foreach (Type model in models)
+        {
+            Assert.True(options.TryGetTypeInfo(model, out _), $"{model} has no metadata");
+        }
+    }
+
+    /* Nullable annotations are not checked at run time, so null! passes the compiler and the constructor checks it. */
+    [Fact(DisplayName = "a bearer authenticator refuses a null token provider")]
+    public void ABearerAuthenticatorRefusesANullTokenProvider()
+    {
+        Assert.Throws<ArgumentNullException>(() =>
+            new BearerAuthenticator(
+                "https://api.example.com",
+                (Func<CancellationToken, global::System.Threading.Tasks.Task<string>>)null!
+            )
+        );
+    }
+
     /* The volatile field modifier, which reflection can read (IsVolatile); the other nine
        languages have no volatile field modifier to check. */
     [Fact(DisplayName = "the field that holds the token can be read safely across threads")]

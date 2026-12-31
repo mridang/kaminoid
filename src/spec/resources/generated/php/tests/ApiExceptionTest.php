@@ -275,6 +275,9 @@ test('the typed error body is null when there is no response body', function ():
     $ex = ApiException::fromResponse(500, new ResponseHeaders([]), null);
 
     expect($ex->getTypedErrorBody(Category::class))->toBeNull();
+
+    $blank = new ApiException(400, 'boom', new ResponseHeaders([]), "   \n\t");
+    expect($blank->getTypedErrorBody(Category::class))->toBeNull();
 });
 
 test('a problem json error body deserializes into the requested type', function (): void {

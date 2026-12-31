@@ -1830,6 +1830,19 @@ describe Petstore::Client::Api::PetApi do
       end
     end
 
+    # Ruby has no interface type, so the RBS interface that the gem ships carries the marker.
+    it 'a deprecated operation is marked on its interface type as it is on the class' do
+      signature = File.read(Dir.glob(File.expand_path('../../sig/**/api/pet_api.rbs', File.dirname(__FILE__))).fetch(0))
+      lines = signature[/^    interface _PetApiInterface\n(.*?)^    end\n/m, 1].to_s.lines.map(&:strip)
+      marker_of = ->(name) { lines[lines.index { |line| line.start_with?("def #{name}:") }.to_i - 1] }
+
+      %w[find_pets_by_status find_pets_by_status_with_http_info].each do |name|
+        _(marker_of.call(name)).must_equal(doc_block(name).find { |line| line.start_with?('# @deprecated') })
+        _(marker_of.call(name)).must_include 'This operation is deprecated.'
+      end
+      _(marker_of.call('add_pet_with_http_info')).wont_include '@deprecated'
+    end
+
     it 'an operation that is not deprecated carries no deprecation marker.' do
       %w[add_pet add_pet_with_http_info delete_pet].each do |name|
         _(doc_block(name).join("\n")).wont_include '# @deprecated This operation is deprecated.'

@@ -2856,11 +2856,11 @@ defmodule PetstoreClient.Api.BaseApi do
   defp form_pairs(_key, {:exploded_object, pairs}, encode) do
     pairs
     |> Enum.reject(fn {_name, val} -> is_nil(val) end)
-    |> Enum.map(fn {name, val} -> "#{URI.encode_www_form(to_string(name))}=#{encode.(val)}" end)
+    |> Enum.map(fn {name, val} -> "#{form_component(to_string(name))}=#{encode.(val)}" end)
   end
 
   defp form_pairs(key, values, encode) when is_list(values) do
-    encoded_key = URI.encode_www_form(to_string(key))
+    encoded_key = form_component(to_string(key))
 
     values
     |> Enum.reject(&is_nil/1)
@@ -2868,13 +2868,28 @@ defmodule PetstoreClient.Api.BaseApi do
   end
 
   defp form_pairs(key, value, encode) do
-    ["#{URI.encode_www_form(to_string(key))}=#{encode.(value)}"]
+    ["#{form_component(to_string(key))}=#{encode.(value)}"]
   end
 
-  defp form_value(value), do: URI.encode_www_form(form_text(value))
+  defp form_value(value), do: value |> form_text() |> form_component()
 
   defp allow_reserved_form_value(value) do
-    PetstoreClient.ValueSerializer.encode_query_allowing_reserved(form_text(value))
+    value
+    |> form_text()
+    |> check_form_text!()
+    |> PetstoreClient.ValueSerializer.encode_query_allowing_reserved()
+  end
+
+  defp form_component(text), do: text |> check_form_text!() |> URI.encode_www_form()
+
+  # Text that is not UTF-8, such as a lone surrogate, has no form encoding.
+  defp check_form_text!(text) do
+    if String.valid?(text),
+      do: text,
+      else:
+        raise(PetstoreClient.Errors.SerializationException,
+          message: "Failed to serialize the form body: a field is not valid UTF-8 text"
+        )
   end
 
   # A model, map or nested list is written as compact JSON, the default

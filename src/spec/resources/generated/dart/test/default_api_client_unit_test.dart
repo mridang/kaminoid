@@ -1588,72 +1588,6 @@ void main() {
       },
     );
 
-    /* Gap 3.1 (always-sensitive trio): the canonical credential headers
-     * `Authorization`, `Cookie`, and `Proxy-Authorization` are stripped on
-     * EVERY cross-origin redirect hop, unconditionally — regardless of
-     * whether the spec declared any apiKey-in-header schemes. A
-     * non-sensitive header (`X-Trace`) must survive the hop so we know the
-     * strip is targeted, not a blanket header wipe. */
-    test('cross origin redirect strips sensitive headers', () async {
-      String? targetAuthorization;
-      String? targetCookie;
-      String? targetProxyAuth;
-      String? targetTrace;
-      final target = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      target.listen((request) {
-        targetAuthorization = request.headers.value('authorization');
-        targetCookie = request.headers.value('cookie');
-        targetProxyAuth = request.headers.value('proxy-authorization');
-        targetTrace = request.headers.value('x-trace');
-        request.response
-          ..statusCode = 200
-          ..write('ok')
-          ..close();
-      });
-
-      final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      source.listen((request) {
-        request.response
-          ..statusCode = 302
-          ..headers.set('Location', 'http://127.0.0.1:${target.port}/landed')
-          ..close();
-      });
-
-      try {
-        final client = DefaultApiClient();
-        await client
-            .sendRequest('GET', 'http://localhost:${source.port}/start', {
-              'Authorization': 'Bearer secret',
-              'Cookie': 'session=abc',
-              'Proxy-Authorization': 'Basic zzz',
-              'X-Trace': 'keep',
-            }, null);
-        expect(
-          targetAuthorization,
-          isNull,
-          reason: 'Authorization must not survive cross-origin hop',
-        );
-        expect(
-          targetCookie,
-          isNull,
-          reason: 'Cookie must not survive cross-origin hop',
-        );
-        expect(
-          targetProxyAuth,
-          isNull,
-          reason: 'Proxy-Authorization must not survive cross-origin hop',
-        );
-        expect(
-          targetTrace,
-          equals('keep'),
-          reason: 'non-sensitive headers must survive the hop',
-        );
-      } finally {
-        await source.close();
-        await target.close();
-      }
-    });
-
     test(
       'a head request redirected with a 303 stays head rather than becoming get',
       () async {
@@ -5246,15 +5180,15 @@ void main() {
       },
     );
 
+    /* The canonical credential headers are stripped on every cross-origin hop, whether or not the
+     * spec declares an API key header; a header that carries no credential survives. */
     test(
       'cross origin redirect strips sensitive headers whatever the letter case of their names',
       () async {
-        String? targetAuthorization;
-        String? targetCookie;
+        final landed = <HttpHeaders>[];
         final target = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         target.listen((request) {
-          targetAuthorization = request.headers.value('authorization');
-          targetCookie = request.headers.value('cookie');
+          landed.add(request.headers);
           request.response
             ..statusCode = 200
             ..write('ok')
@@ -5271,26 +5205,98 @@ void main() {
 
         try {
           final client = DefaultApiClient();
-          await client.sendRequest(
-            'GET',
-            'http://localhost:${source.port}/start',
-            {'AUTHORIZATION': 'Bearer secret', 'COOKIE': 'session=abc'},
-            null,
-          );
-          expect(
-            targetAuthorization,
-            isNull,
-            reason: 'Authorization must not survive cross-origin hop',
-          );
-          expect(
-            targetCookie,
-            isNull,
-            reason: 'Cookie must not survive cross-origin hop',
-          );
+          for (final headers in [
+            {
+              'Authorization': 'Bearer secret',
+              'Cookie': 'session=abc',
+              'Proxy-Authorization': 'Basic zzz',
+              'X-Trace': 'keep',
+            },
+            {
+              'AUTHORIZATION': 'Bearer secret',
+              'COOKIE': 'session=abc',
+              'PROXY-AUTHORIZATION': 'Basic zzz',
+              'X-TRACE': 'keep',
+            },
+          ]) {
+            landed.clear();
+            await client.sendRequest(
+              'GET',
+              'http://localhost:${source.port}/start',
+              headers,
+              null,
+            );
+
+            for (final name in [
+              'authorization',
+              'cookie',
+              'proxy-authorization',
+            ]) {
+              expect(
+                landed.single.value(name),
+                isNull,
+                reason: '$name must not survive cross-origin hop',
+              );
+            }
+            expect(
+              landed.single.value('x-trace'),
+              equals('keep'),
+              reason: 'non-sensitive headers must survive the hop',
+            );
+          }
         } finally {
           await source.close();
           await target.close();
         }
+      },
+    );
+
+    /* Dart loads no library at run time, so the error names the coding to register a decoder for. */
+    test(
+      'a missing optional library raises an error naming the package to install',
+      () async {
+        final transport = MockClient(
+          (request) async => http.Response.bytes(
+            [1, 2, 3],
+            200,
+            headers: {'content-type': 'text/plain', 'content-encoding': 'zstd'},
+          ),
+        );
+        final bare = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder()
+              .httpClient(transport)
+              .build(),
+        );
+
+        await expectLater(
+          bare.sendRequest('GET', 'http://codec.invalid/zstd', {}, null),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.statusCode, 'statusCode', 200)
+                .having(
+                  (e) => e.message,
+                  'message',
+                  equals("Unsupported Content-Encoding 'zstd'"),
+                ),
+          ),
+        );
+
+        final registered = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder()
+              .httpClient(transport)
+              .contentDecoder(
+                'zstd',
+                (encoded) => utf8.encode('decoded ${encoded.length}'),
+              )
+              .build(),
+        );
+        final response = await registered.sendRequest(
+          'GET',
+          'http://codec.invalid/zstd',
+          {},
+          null,
+        );
+        expect(response.body, equals('decoded 3'));
       },
     );
 

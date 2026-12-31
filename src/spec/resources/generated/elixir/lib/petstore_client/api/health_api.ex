@@ -209,6 +209,7 @@ defmodule PetstoreClient.Api.HealthApi do
     * `{:ok, String.t()}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /health/ping`
   """
   @spec ping_health(t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
           {:ok, String.t()} | {:error, Exception.t()}
@@ -255,6 +256,8 @@ defmodule PetstoreClient.Api.HealthApi do
   Reports that the service is up, with a body that names no model, with its status code, headers and body.
 
   - Tags: health
+
+  `GET /health/ping`
   """
   @spec ping_health_with_http_info(
           t(),
@@ -428,6 +431,7 @@ defmodule PetstoreClient.Api.HealthApi do
     * `{:ok, String.t()}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /health/probe/{probe}`
   """
   @spec probe_health(
           t(),
@@ -484,6 +488,8 @@ defmodule PetstoreClient.Api.HealthApi do
   Probes one component, whose path parameter is an inline union with no schema name, with its status code, headers and body.
 
   - Tags: health
+
+  `GET /health/probe/{probe}`
   """
   @spec probe_health_with_http_info(
           t(),

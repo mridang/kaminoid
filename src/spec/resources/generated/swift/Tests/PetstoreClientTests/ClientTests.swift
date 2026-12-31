@@ -975,131 +975,6 @@ private final class InvalidationProbe: NSObject, URLSessionDelegate, @unchecked 
         == "https://auth.example.com/.well-known/oauth-authorization-server")
   }
 
-  /* The credential keyword is optional: the public initializer takes the host alone. */
-  @Test("takes one optional keyword credential per security scheme named after it")
-  func testTakesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt() {
-    do {
-      let hostAlone: (String) throws -> PetStoreBasicAuthenticator = {
-        try PetStoreBasicAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> AdminBasicAuthenticator = {
-        try AdminBasicAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> ArchiveDigestAuthenticator = {
-        try ArchiveDigestAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> PetStoreBearerAuthenticator = {
-        try PetStoreBearerAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> ServiceTokenAuthenticator = {
-        try ServiceTokenAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> ApiKeyHeaderAuthenticator = {
-        try ApiKeyHeaderAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> InternalApiKeyAuthenticator = {
-        try InternalApiKeyAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> ApiKeyQueryAuthenticator = {
-        try ApiKeyQueryAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> SessionCookieAuthenticator = {
-        try SessionCookieAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> ApiKeySchemeAuthenticator = {
-        try ApiKeySchemeAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> MachineAuthClientCredentialsAuthenticator = {
-        try MachineAuthClientCredentialsAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> LegacyAuthPasswordAuthenticator = {
-        try LegacyAuthPasswordAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> UserAuthAuthorizationCodeAuthenticator = {
-        try UserAuthAuthorizationCodeAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> BrowserAuthImplicitAuthenticator = {
-        try BrowserAuthImplicitAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> DeviceAuthDeviceAuthorizationAuthenticator = {
-        try DeviceAuthDeviceAuthorizationAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> AdoptionAuthAuthorizationCodeAuthenticator = {
-        try AdoptionAuthAuthorizationCodeAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> PkceAuthAuthorizationCodeAuthenticator = {
-        try PkceAuthAuthorizationCodeAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> AdoptionClientAuthClientCredentialsAuthenticator = {
-        try AdoptionClientAuthClientCredentialsAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> SsoAuthAuthenticator = {
-        try SsoAuthAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-    do {
-      let hostAlone: (String) throws -> PartnerAuthClientCredentialsAuthenticator = {
-        try PartnerAuthClientCredentialsAuthenticator(host: $0)
-      }
-      _ = hostAlone
-    }
-  }
-
   @Test("missing or empty credentials fail at construction")
   func testMissingOrEmptyCredentialsFailAtConstruction() {
     do {
@@ -6483,6 +6358,137 @@ private func operationNames(file: String, from start: String, to end: String?, p
     let trimmed = line.trimmingCharacters(in: .whitespaces)
     guard trimmed.hasPrefix(prefix) else { return nil }
     return trimmed.dropFirst(prefix.count).split(separator: "(").first.map(String.init)
+  }
+}
+
+extension ClientTests {
+  // Language specific: Swift tells initializers apart by their argument labels, so a credential is a labelled
+  // argument with a default and the host alone selects the public initializer.
+  @Suite("language specifics") final class LanguageSpecifics {
+    /* The credential keyword is optional: the public initializer takes the host alone. */
+    @Test("takes one optional keyword credential per security scheme named after it")
+    func testTakesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt() {
+      do {
+        let hostAlone: (String) throws -> PetStoreBasicAuthenticator = {
+          try PetStoreBasicAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> AdminBasicAuthenticator = {
+          try AdminBasicAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> ArchiveDigestAuthenticator = {
+          try ArchiveDigestAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> PetStoreBearerAuthenticator = {
+          try PetStoreBearerAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> ServiceTokenAuthenticator = {
+          try ServiceTokenAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> ApiKeyHeaderAuthenticator = {
+          try ApiKeyHeaderAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> InternalApiKeyAuthenticator = {
+          try InternalApiKeyAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> ApiKeyQueryAuthenticator = {
+          try ApiKeyQueryAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> SessionCookieAuthenticator = {
+          try SessionCookieAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> ApiKeySchemeAuthenticator = {
+          try ApiKeySchemeAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> MachineAuthClientCredentialsAuthenticator = {
+          try MachineAuthClientCredentialsAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> LegacyAuthPasswordAuthenticator = {
+          try LegacyAuthPasswordAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> UserAuthAuthorizationCodeAuthenticator = {
+          try UserAuthAuthorizationCodeAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> BrowserAuthImplicitAuthenticator = {
+          try BrowserAuthImplicitAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> DeviceAuthDeviceAuthorizationAuthenticator = {
+          try DeviceAuthDeviceAuthorizationAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> AdoptionAuthAuthorizationCodeAuthenticator = {
+          try AdoptionAuthAuthorizationCodeAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> PkceAuthAuthorizationCodeAuthenticator = {
+          try PkceAuthAuthorizationCodeAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> AdoptionClientAuthClientCredentialsAuthenticator = {
+          try AdoptionClientAuthClientCredentialsAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> SsoAuthAuthenticator = {
+          try SsoAuthAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+      do {
+        let hostAlone: (String) throws -> PartnerAuthClientCredentialsAuthenticator = {
+          try PartnerAuthClientCredentialsAuthenticator(host: $0)
+        }
+        _ = hostAlone
+      }
+    }
   }
 }
 

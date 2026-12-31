@@ -97,6 +97,25 @@ func TestBaseApi_FormUrlencodedBodyKeepsAWellFormedSurrogatePair(t *testing.T) {
 	}
 }
 
+// A Go string holds bytes, so a lone surrogate is written as the three bytes that encode it, which are not valid UTF-8.
+func TestBaseApi_AFormUrlencodedBodyRejectsALoneSurrogateCharacter(t *testing.T) {
+	t.Parallel()
+	for _, body := range []map[string]any{
+		{"name": "a\xed\xa0\x80b"},
+		{"k\xed\xb0\x80": "v"},
+		{"names": []string{"ok", "a\xed\xa0\x80"}},
+	} {
+		got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, nil)
+		var refused *pkgerrors.SerializationException
+		if !errors.As(err, &refused) {
+			t.Errorf("%q: expected a *SerializationException, got %T: %v", body, err, err)
+		}
+		if got != nil {
+			t.Errorf("%q: expected no body, got %q", body, got)
+		}
+	}
+}
+
 func TestBaseApi_AnAbsoluteURLInAPathBypassesTheClientBaseURL(t *testing.T) {
 	t.Parallel()
 	for path, want := range map[string]string{

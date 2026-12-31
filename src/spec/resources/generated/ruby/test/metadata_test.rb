@@ -2,6 +2,7 @@
 
 require 'test_helper'
 require 'json'
+require 'ripper'
 
 describe 'Metadata' do
   it 'additional properties given when a model is built are read back unchanged by key' do
@@ -314,6 +315,27 @@ describe 'generated file header' do
     path = String(Object.const_source_location(Petstore::Client::Models::Metadata.name)&.first)
     header = File.readlines(path).take_while { |line| line.start_with?('#') }.join
     _(header).wont_include('\\"')
+  end
+end
+
+describe 'generated source comments' do
+  # Ruby writes both kinds of comment with '#', so a comment that shares a line with code is the one refused:
+  # only a type annotation or a directive of a tool may do that.
+  it 'generated source contains no line comments outside documentation comments' do
+    files = Dir.glob(File.expand_path('../lib/**/*.rb', File.dirname(__FILE__)))
+    _(files).wont_be_empty
+
+    violations = files.flat_map do |file|
+      source = File.read(file)
+      lines = source.lines
+      comments = Ripper.lex(source).select { |token| %i[on_comment on_embdoc_beg].include?(token[1]) }
+      refused = comments.reject do |(line, column), kind, text|
+        alone = kind == :on_comment && lines.fetch(line - 1).byteslice(0, column).to_s.strip.empty?
+        alone || text.match?(/\A# ?(?::|@type\b|steep:ignore\b)/)
+      end
+      refused.map { |(line, _column), _kind, text| "#{file}:#{line} #{text.strip}" }
+    end
+    _(violations).must_equal []
   end
 end
 

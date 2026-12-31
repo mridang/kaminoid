@@ -12,6 +12,9 @@ dependencies = [
     "pydantic-core>=2.33.0,<3",
 ]
 
+[project.urls]
+Homepage = "https://example.com/support"
+
 [project.optional-dependencies]
 # Response decompression for the br/zstd codecs is OPTIONAL: the client imports
 # brotli and zstandard behind try/except ImportError and advertises a codec in

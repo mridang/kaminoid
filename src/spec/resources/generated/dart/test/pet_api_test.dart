@@ -2871,6 +2871,25 @@ void main() {
       },
     );
 
+    test('operation doc comment ends with the http method and path', () {
+      const routes = {'getPetById': 'GET /pet/{petId}', 'addPet': 'POST /pet'};
+      routes.forEach((name, route) {
+        /* The interface declares the method first, so the last one is the class's. */
+        final declaration = source.lastIndexOf('  Future<Pet> $name(');
+        expect(declaration, greaterThan(0), reason: name);
+        final doc = source
+            .substring(source.lastIndexOf('\n\n', declaration), declaration)
+            .split('\n')
+            .where((line) => line.startsWith('  ///'))
+            .toList();
+        expect(
+          doc.sublist(doc.length - 2),
+          equals(['  ///', '  /// `$route`']),
+          reason: name,
+        );
+      });
+    });
+
     test(
       'operation prose is the doc comment directly attached to the operation',
       () {
@@ -3063,6 +3082,8 @@ void main() {
         contains(
           '  /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.\n'
           '  /// Throws `BadRequestException` on HTTP 400.\n'
+          '  ///\n'
+          '  /// `POST /pet`\n'
           '  @override\n'
           '  Future<Pet> addPet(',
         ),
@@ -3072,6 +3093,8 @@ void main() {
         contains(
           '  /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.\n'
           '  /// Throws `BadRequestException` on HTTP 400.\n'
+          '  ///\n'
+          '  /// `DELETE /pet/{petId}`\n'
           '  @override\n'
           '  Future<void> deletePet(',
         ),
@@ -3087,6 +3110,8 @@ void main() {
           '  /// hello\n'
           '  /// ```\n'
           '  /// Throws `NotFoundException` on HTTP 404.\n'
+          '  ///\n'
+          '  /// `GET /pet/{petId}/summary/{asOf}`\n'
           '  @override\n'
           '  Future<String> getPetSummary(',
         ),

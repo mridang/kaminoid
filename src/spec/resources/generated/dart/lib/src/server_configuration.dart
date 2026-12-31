@@ -99,14 +99,14 @@ class ServerConfiguration {
   ///
   /// Returns the fully resolved URL. Throws [ArgumentError] if an override
   /// value is not in the variable's enumValues.
-  String url([Map<String, String>? overrides]) {
+  String url([Map<String, String> overrides = const {}]) {
     final values = <String, String>{};
     for (final entry in variables.entries) {
       final varName = entry.key;
       final variable = entry.value;
       var value = variable.defaultValue;
 
-      if (overrides != null && overrides.containsKey(varName)) {
+      if (overrides.containsKey(varName)) {
         value = overrides[varName]!;
       }
 

@@ -833,6 +833,35 @@ class MetadataTest {
     }
 
     @Test
+    @DisplayName("the makefile carries a dependency audit target")
+    void theMakefileCarriesADependencyAuditTarget() throws IOException {
+        /* Maven has no audit command (D181), so the test pins what the alerts of a repository host need instead:
+           every dependency names one exact version, or takes it from the Jackson BOM. */
+        assertThat(Files.readString(Path.of("Makefile"))).doesNotContain("\naudit:");
+        assertThat(Files.readString(Path.of("README.md")))
+                .contains("Use the dependency alerts of your repository host.");
+        String pom = Files.readString(Path.of("pom.xml"));
+        java.util.List<String> dependencies = Pattern.compile("<dependency>(.*?)</dependency>", Pattern.DOTALL)
+                .matcher(pom).results().map(result -> result.group(1)).toList();
+        assertThat(dependencies).isNotEmpty();
+        for (String dependency : dependencies) {
+            Matcher declared = Pattern.compile("<version>([^<]*)</version>").matcher(dependency);
+            if (!declared.find()) {
+                assertThat(dependency).contains("<groupId>com.fasterxml.jackson.");
+                continue;
+            }
+            String version = declared.group(1);
+            if (version.startsWith("${")) {
+                String property = version.substring(2, version.length() - 1);
+                Matcher value = Pattern.compile("<" + Pattern.quote(property) + ">([^<]*)<").matcher(pom);
+                assertThat(value.find()).as(property).isTrue();
+                version = value.group(1);
+            }
+            assertThat(version).as(dependency).matches("[0-9][0-9A-Za-z.-]*").doesNotEndWith("-SNAPSHOT");
+        }
+    }
+
+    @Test
     @DisplayName("the dependency audit section of the readme agrees with the makefile")
     void theDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile() throws IOException {
         /* D181: the toolchain has no audit command without an external scanner, so there is no target. */

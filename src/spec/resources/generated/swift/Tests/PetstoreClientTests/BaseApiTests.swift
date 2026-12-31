@@ -705,6 +705,25 @@ func backchannelSignIn(
     #expect(asked.get() == ["1 503 true", "2 503 true", "1 404 false", "2 404 false"])
   }
 
+  /* shouldRetry is a closure that cannot throw, so a failure inside it is answered with false: that ends
+     the call after the first attempt and the error of the attempt reaches the caller. */
+  @Test("an error that shouldRetry throws ends the call and reaches the caller")
+  func testAnErrorThatShouldRetryThrowsEndsTheCallAndReachesTheCaller() async throws {
+    let server = try scriptedStatuses([503])
+    defer { server.stop() }
+    let decision: @Sendable () throws -> Bool = { throw HookFailure.finish }
+    var params = call("GET")
+    params.shouldRetry = { _, _ in (try? decision()) ?? false }
+    let api = try observedApi(server)
+
+    let error = await #expect(throws: ServiceUnavailableException.self) {
+      try await api.invokeAPI(params)
+    }
+
+    #expect(error?.statusCode == 503)
+    #expect(server.requests.count == 1)
+  }
+
   @Test("shouldRetry can retry a dropped connection of a POST the SDK does not retry")
   func testShouldRetryCanRetryADroppedConnectionOfAPOSTTheSDKDoesNotRetry() async throws {
     let server = try LoopbackServer.mount { _, _ in .dropped }
@@ -3594,6 +3613,23 @@ func backchannelSignIn(
     let params: [String: Any] = ["name": "caf\u{E9}"]
     let result = try BaseApi.serializeBody(params, contentType: "application/x-www-form-urlencoded")
     #expect(result.flatMap { String(data: $0, encoding: .utf8) } == "name=caf%C3%A9")
+  }
+
+  /* A Swift String is always valid Unicode: a lone surrogate becomes U+FFFD when the String is made, so
+     there is nothing left to reject and only well-formed UTF-8 can reach the body. */
+  @Test("a form urlencoded body rejects a lone surrogate character")
+  func testAFormUrlencodedBodyRejectsALoneSurrogateCharacter() throws {
+    func text(_ units: [UInt16]) -> String { String(decoding: units, as: UTF16.self) }
+    let cases: [([String: Any], String)] = [
+      (["name": text([0x61, 0xD800, 0x62])], "name=a%EF%BF%BDb"),
+      ([text([0x6B, 0xDC00]): "v"], "k%EF%BF%BD=v"),
+      (["names": ["ok", text([0x61, 0xD800])]], "names=ok&names=a%EF%BF%BD"),
+    ]
+    for (params, expected) in cases {
+      let result = try BaseApi.serializeBody(
+        params, contentType: "application/x-www-form-urlencoded")
+      #expect(result.flatMap { String(data: $0, encoding: .utf8) } == expected)
+    }
   }
 
   @Test("a byte field of a form urlencoded body is written as base64 text")

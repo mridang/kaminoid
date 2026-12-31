@@ -2225,18 +2225,21 @@ test('a tuple accepts null for a nullable element', function (): void {
     expect($got->toArray())->toBe([null, 'x']);
 });
 
-test('an already decoded duration is returned unchanged by decoding', function (): void {
-    $original = new \DateInterval('PT1H');
+// language specifics: dynamic typing lets the PHP decoder pass values it has already decoded through the model constructor.
+describe('language specifics', function (): void {
+    test('an already decoded duration is returned unchanged by decoding', function (): void {
+        $original = new \DateInterval('PT1H');
 
-    /* The last step of decoding hands each decoded value to the constructor of the model. */
-    expect((new EdgeCases(retryAfter: $original))->retryAfter)->toBe($original);
-});
+        /* The last step of decoding hands each decoded value to the constructor of the model. */
+        expect((new EdgeCases(retryAfter: $original))->retryAfter)->toBe($original);
+    });
 
-test('an already decoded time of day value is returned unchanged by decoding', function (): void {
-    $original = new \DateTimeImmutable('07:30:15');
+    test('an already decoded time of day value is returned unchanged by decoding', function (): void {
+        $original = new \DateTimeImmutable('07:30:15');
 
-    /* The last step of decoding hands each decoded value to the constructor of the model. */
-    expect((new EdgeCases(cutoff: $original))->cutoff)->toBe($original);
+        /* The last step of decoding hands each decoded value to the constructor of the model. */
+        expect((new EdgeCases(cutoff: $original))->cutoff)->toBe($original);
+    });
 });
 
 test('a duration serialized and read back keeps its value', function (): void {
@@ -3953,7 +3956,7 @@ test('serializing a bare string value yields a quoted JSON string', function ():
     expect(ObjectSerializer::serialize('abc'))->toBe('"abc"');
 });
 
-test('an integer with no format decodes exactly above 2 to the power 31', function (): void {
+test('an integer with no format decodes exactly above the largest 32 bit signed value', function (): void {
     $ledger = ObjectSerializer::deserialize('{"entryId":3000000000}', \{{modelPackage}}\Ledger::class);
     \assert($ledger instanceof \{{modelPackage}}\Ledger);
 

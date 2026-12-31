@@ -61,6 +61,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
 
 /** Integration tests for the Pet API endpoints. */
 @SuppressWarnings("NullAway")
@@ -2205,7 +2206,7 @@ class PetApiTest {
     assertThat(capturedUrl[0]).isEqualTo("http://localhost/pet/born-on/2024-01-01");
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {
         "abc\r\nInjected: yes",
@@ -2231,7 +2232,7 @@ class PetApiTest {
     assertThat(capturing.capturedUrl).isNull();
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {"k-1", "a%20b%3D", "a%20b=c/d", "dG9rZW4=", "!#$%&'()*+-./:<=>?@[]^_`{|}~"})
   @DisplayName("delete pet sends a legal cookie value raw")
@@ -2246,7 +2247,7 @@ class PetApiTest {
     assertThat(capturing.capturedHeaders).containsEntry("Cookie", "api_key=" + value);
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {"abc\r\nInjected: yes", "abc\rdef", "abc\ndef"})
   @DisplayName("delete pet cookie param with crlf fails before sending")

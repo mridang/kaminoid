@@ -420,6 +420,10 @@ void main() {
               '- Repository: <https://git.example.com/acme/petstore-client.git>',
           'homepage: "https://acme.example.com/petstore"':
               '- Homepage: <https://acme.example.com/petstore>',
+          'issue_tracker: "https://git.example.com/acme/petstore-client/issues"':
+              '- Issues: <https://git.example.com/acme/petstore-client/issues>',
+          'documentation: "https://docs.example.com/petstore"':
+              '- Documentation: <https://docs.example.com/petstore>',
         };
         links.forEach((declared, listed) {
           expect(pubspec, contains(declared));
@@ -427,35 +431,19 @@ void main() {
         });
       },
     );
+
+    /* pub has no author field in a pubspec, so the README names the contact in its place. */
     test(
-      'the issue tracker link is declared in the package metadata and the readme',
+      'the manifest names the contact of the specification as its author',
       () {
         final root = Directory.current.path;
         expect(
           io.File('$root/pubspec.yaml').readAsStringSync(),
-          contains(
-            'issue_tracker: "https://git.example.com/acme/petstore-client/issues"',
-          ),
+          isNot(contains(RegExp(r'^authors?:', multiLine: true))),
         );
         expect(
           io.File('$root/README.md').readAsStringSync(),
-          contains(
-            '- Issues: <https://git.example.com/acme/petstore-client/issues>',
-          ),
-        );
-      },
-    );
-    test(
-      'the documentation link is declared in the package metadata and the readme',
-      () {
-        final root = Directory.current.path;
-        expect(
-          io.File('$root/pubspec.yaml').readAsStringSync(),
-          contains('documentation: "https://docs.example.com/petstore"'),
-        );
-        expect(
-          io.File('$root/README.md').readAsStringSync(),
-          contains('- Documentation: <https://docs.example.com/petstore>'),
+          contains(RegExp(r'^- \*\*Contact:\*\* \S', multiLine: true)),
         );
       },
     );

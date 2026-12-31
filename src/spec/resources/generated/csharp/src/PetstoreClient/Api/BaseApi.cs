@@ -35,7 +35,7 @@ public abstract class BaseApi
     protected IAuthenticator? Authenticator { get; }
 
     /// <summary>The credential the client holds for each security scheme, keyed by the scheme name.</summary>
-    private readonly IReadOnlyDictionary<string, IAuthenticator> _schemeAuthenticators;
+    private readonly Dictionary<string, IAuthenticator> _schemeAuthenticators;
 
     /// <summary>
     /// Create an API instance with the default configuration and default transport.

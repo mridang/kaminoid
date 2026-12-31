@@ -4583,7 +4583,7 @@ data: b
       api_class.new({{moduleName}}::DefaultApiClient.new(transport), config.build)
     end
 
-    it 'an HTTP/2 error status raises the same API error as HTTP/1.1' do
+    it 'an HTTP2 error status raises the same API error as a plain HTTP one' do
       api = alpn_api({{moduleName}}::Api::PetApi, '/alpn/missing')
 
       error = assert_raises({{moduleName}}::Errors::ApiException) { api.get_pet_by_id(1) }

@@ -215,6 +215,22 @@ describe('Composed Schema', () => {
     expect(slot.asNumberChoice()).toBeNull();
   });
 
+  // TypeScript has no exhaustive match on a union object (D1103), so the handler gets the variant from its typed accessor.
+  test('an error thrown by a match handler reaches the caller of match', () => {
+    const onDryFood = (food: DryFood): string => {
+      throw new RangeError(`handler failed for ${food.weightKg}`);
+    };
+    const read = (food: PetFood): string => {
+      const dry = food.asDryFood();
+      return dry !== null ? onDryFood(dry) : `wet ${food.asWetFood()!.volumeMl}`;
+    };
+
+    expect(() => read(ObjectSerializer.deserialize({ foodType: 'dry', weightKg: 2.5 }, PetFood)!)).toThrow(
+      new RangeError('handler failed for 2.5')
+    );
+    expect(read(ObjectSerializer.deserialize({ foodType: 'wet', volumeMl: 400 }, PetFood)!)).toBe('wet 400');
+  });
+
   // A TypeScript union of one type twice is that one type, so both variants share the constructor and the accessor.
   test('two union variants of the same type each have their own factory and accessor', () => {
     const code: IdOrCode = 'a1';

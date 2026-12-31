@@ -498,7 +498,23 @@ func TestServerConfiguration_AServerBuiltWithAFixedURLReportsExactlyThatURLUncha
 	}
 }
 
-// A variable with no override uses its default value in the URL.
+// A nil map is the empty map in Go, so URL cannot tell a null set apart: it never puts one in the URL and uses the defaults.
+func TestServerConfiguration_ANullSetOfServerVariableOverridesIsRefusedWhenTheURLIsBuilt(t *testing.T) {
+	t.Parallel()
+	server := petstore.NewServerConfiguration("https://{env}.example.com", "", map[string]petstore.ServerVariable{
+		"env": petstore.NewServerVariable("prod", "", []string{"prod", "staging"}),
+	})
+	var overrides map[string]string
+	got, err := server.URL(overrides)
+	if err != nil || got != "https://prod.example.com" {
+		t.Errorf("expected the default in the URL for a nil map, got %q and %v", got, err)
+	}
+	empty, err := server.URL(map[string]string{})
+	if err != nil || empty != got {
+		t.Errorf("expected a nil map and an empty one to give the same URL, got %q and %q, %v", got, empty, err)
+	}
+}
+
 // A value containing backslash sequences is inserted into the URL exactly as given.
 func TestServerConfiguration_AValueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven(t *testing.T) {
 	t.Parallel()

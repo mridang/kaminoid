@@ -264,6 +264,43 @@ defmodule PetstoreClient.Api.PetApiTest do
     end
   end
 
+  # The interface of a group is a behaviour, whose callbacks carry the marker in their documentation metadata.
+  test "a deprecated operation is marked on its interface type as it is on the class" do
+    {:docs_v1, _anno, _lang, _format, _moduledoc, _metadata, docs} =
+      Code.fetch_docs(PetstoreClient.Api.PetApiBehaviour)
+
+    on_interface =
+      for {{:callback, name, _arity}, _anno, _signature, _doc, metadata} <- docs,
+          do: {name, metadata[:deprecated]}
+
+    on_class =
+      for {{name, _arity}, message} <- PetstoreClient.Api.PetApi.__info__(:deprecated),
+          do: {name, message}
+
+    for name <- [:find_pets_by_status, :find_pets_by_status!, :find_pets_by_status_with_http_info] do
+      assert is_binary(on_interface[name]), "#{name} is not marked on the interface"
+      assert on_interface[name] == on_class[name]
+    end
+
+    assert Keyword.fetch!(on_interface, :add_pet) == nil
+  end
+
+  # A struct field has no documentation of its own, so the module documentation names the deprecated ones.
+  test "a deprecated field keeps its description and gains a deprecation note" do
+    {:docs_v1, _anno, _lang, _format, %{"en" => text}, _metadata, _docs} =
+      Code.fetch_docs(PetstoreClient.Models.Pet)
+
+    assert text =~ "A pet in the store."
+    assert text =~ "**Deprecated field** `status` — this property is deprecated."
+  end
+
+  test "operation doc comment ends with the http method and path" do
+    for {name, route} <- [get_pet_by_id: "GET /pet/{petId}", add_pet: "POST /pet"] do
+      [doc] = function_docs(name)
+      assert doc |> String.trim_trailing() |> String.ends_with?("\n\n`#{route}`")
+    end
+  end
+
   defp function_docs(name) do
     {:docs_v1, _anno, _lang, _format, _moduledoc, _metadata, docs} =
       Code.fetch_docs(PetstoreClient.Api.PetApi)
@@ -5776,6 +5813,34 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     assert source.filename == nil
     assert source.content_type == nil
+  end
+
+  # Elixir checks no types when it compiles, so the refusal comes when the body is built.
+  test "a multipart file part given as a raw file object instead of a body source is refused" do
+    server = PetRecorder.start()
+    {:ok, device} = StringIO.open("note")
+
+    for file <- [File.stream!("mix.exs"), device] do
+      options = %PetstoreClient.Api.Options.AttachPetFilesOptions{file: file}
+
+      assert {:error, %ArgumentError{message: message}} =
+               PetstoreClient.Api.PetApi.attach_pet_files(controlled_api(server), 1, options)
+
+      assert message =~ "must be a PetstoreClient.BodySource"
+    end
+
+    assert PetRecorder.requests(server) == []
+  end
+
+  test "text given as the content of a named multipart file is refused" do
+    server = PetRecorder.start()
+    options = %PetstoreClient.Api.Options.AttachPetFilesOptions{file: "hello"}
+
+    assert {:error, %ArgumentError{message: message}} =
+             PetstoreClient.Api.PetApi.attach_pet_files(controlled_api(server), 1, options)
+
+    assert message =~ "use BodySource.of/1 for bytes"
+    assert PetRecorder.requests(server) == []
   end
 
   test "a filename or a media type with a line break or NUL is refused before any request" do

@@ -43,6 +43,8 @@ public final class NoticesApi: BaseApi, NoticesApiProtocol, @unchecked Sendable 
   /// ```
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   public func acknowledgeNotice(options: AcknowledgeNoticeOptions? = nil) async throws
     -> NoticeAcknowledgement
   {
@@ -61,6 +63,8 @@ public final class NoticesApi: BaseApi, NoticesApiProtocol, @unchecked Sendable 
   /// Acknowledge a notice, with its status code, headers and body.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   public func acknowledgeNoticeWithHTTPInfo(options: AcknowledgeNoticeOptions? = nil) async throws
     -> ApiResult<NoticeAcknowledgement>
   {
@@ -121,6 +125,8 @@ public final class NoticesApi: BaseApi, NoticesApiProtocol, @unchecked Sendable 
   /// call hook is not called.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   public func acknowledgeNoticeAsRequest(options: AcknowledgeNoticeOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -132,6 +138,8 @@ public final class NoticesApi: BaseApi, NoticesApiProtocol, @unchecked Sendable 
   /// close it.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   public func acknowledgeNoticeWithStreamingResponse(options: AcknowledgeNoticeOptions? = nil)
     async throws -> ByteStream
   {
@@ -157,6 +165,8 @@ public final class NoticesApi: BaseApi, NoticesApiProtocol, @unchecked Sendable 
   ///   - requestContentType: Optional request Content-Type, chosen from the declared types (image/*). Defaults to the first declared type (application/octet-stream) when nil; an unrecognized value throws `ConfigurationException.invalidArgument`.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   public func attachNoticeImage(
     body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil
   ) async throws {
@@ -168,6 +178,8 @@ public final class NoticesApi: BaseApi, NoticesApiProtocol, @unchecked Sendable 
   /// Attach an image to the notice board, with its status code, headers and body.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   public func attachNoticeImageWithHTTPInfo(
     body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil
   ) async throws -> ApiResult<Void> {
@@ -250,6 +262,8 @@ public final class NoticesApi: BaseApi, NoticesApiProtocol, @unchecked Sendable 
   /// call hook is not called.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   public func attachNoticeImageAsRequest(
     body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil
   ) async throws -> BuiltRequest {

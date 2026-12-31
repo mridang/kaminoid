@@ -884,45 +884,7 @@ describe("ValueSerializer", () => {
     });
   });
 
-  test("a uri parameter keeps its exact text in every style", () => {
-    const link = "https://api.example.com/x?y=1&z=%20#frag";
-    expect(
-      ValueSerializer.serializeStyled(
-        "link",
-        link,
-        "query",
-        "string",
-        null,
-        "form",
-        false,
-      ),
-    ).toBe(link);
-    expect(
-      ValueSerializer.serializeStyled(
-        "link",
-        link,
-        "query",
-        "string",
-        null,
-        "form",
-        true,
-      ),
-    ).toBe(link);
-    expect(ValueSerializer.cookiePairs("link", [link], false)).toBe(
-      `link=${link}`,
-    );
-  });
-
   describe("serializeDeepObject", () => {
-    test("a deep object parameter built from a map writes each property under its own name in brackets", () => {
-      const result = ValueSerializer.serializeDeepObject("filter", {
-        id: 3n,
-        name: "Dogs",
-      });
-      expect(result["filter[id]"]).toBe("3");
-      expect(result["filter[name]"]).toBe("Dogs");
-    });
-
     test("deep object pairs follow declaration order for a model and ascending key order for a map", () => {
       class Filter {
         readonly size = "large";
@@ -975,6 +937,12 @@ describe("ValueSerializer", () => {
       });
       expect(result["filter[color]"]).toBe("blue");
       expect(result["filter[size]"]).toBe("large");
+      expect(
+        ValueSerializer.serializeDeepObject("filter", { id: 3n, name: "Dogs" }),
+      ).toEqual({
+        "filter[id]": "3",
+        "filter[name]": "Dogs",
+      });
       expect(ValueSerializer.serializeDeepObject("expand", ["a", "b"])).toEqual(
         { "expand[0]": "a", "expand[1]": "b" },
       );

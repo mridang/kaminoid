@@ -836,17 +836,23 @@ class BaseApi:
         answerable = _challenged_of(effective_auth)
         if effective_auth is not None:
             effective_auth = self._current_credentials(effective_auth)
-            query_params.update(effective_auth.get_query_params())
-
-        # A URL of the server may carry a query of its own.
-        query_string = self._encode_query(query_params)
-        if query_string:
-            url += ("&" if "?" in url else "?") + query_string
 
         raw_query = options.raw_query if options is not None else None
-        url = self._with_default_query(url, raw_query)
-        # The per-call raw query rides after the encoded query exactly as written (D208).
-        url = _append_query(url, raw_query)
+
+        def url_with(credential_query: Mapping[str, Any]) -> str:
+            """The URL with its whole query: that of the call, of the credential and the defaults."""
+            whole = url
+            # A URL of the server may carry a query of its own.
+            query_string = self._encode_query({**query_params, **credential_query})
+            if query_string:
+                whole += ("&" if "?" in whole else "?") + query_string
+            whole = self._with_default_query(whole, raw_query)
+            # The per-call raw query rides after the encoded query exactly as written (D208).
+            return _append_query(whole, raw_query)
+
+        auth_query = (
+            effective_auth.get_query_params() if effective_auth is not None else {}
+        )
 
         # The per-call raw body is merged into a JSON object body, or is the whole body of a call
         # that has none (D405). Any other body is refused before anything is sent.
@@ -896,8 +902,11 @@ class BaseApi:
             again rather than reused. The edits of the call hook are applied
             again, except that the fresh authentication headers of a replay
             replace a hook header of the same name. ``attempt`` is the number the
-            attempt header carries (D962).
+            attempt header carries (D962). A retry asks for the credential of the
+            query again too, and renews the URL with it.
             """
+            if attempt > 1 and auth_query and effective_auth is not None:
+                prepared.url = url_with(effective_auth.get_query_params())
             auth_names: set[str] = set()
             headers = self._header_selector.select_headers(
                 call.accepts, content_type or "", is_multipart
@@ -961,7 +970,7 @@ class BaseApi:
                     credentials, ChallengeAuthenticator
                 ):
                     answer = credentials.authorization(
-                        call.method.upper(), _request_target(url)
+                        call.method.upper(), _request_target(prepared.url)
                     )
                     if answer is not None:
                         auth_names.add("authorization")
@@ -997,7 +1006,7 @@ class BaseApi:
         prepared = _PreparedCall(
             call=call,
             method=call.method,
-            url=url,
+            url=url_with(auth_query),
             body=body,
             content_type=content_type,
             raw_body=raw_body,
@@ -1285,7 +1294,7 @@ class BaseApi:
             )
         prepared = self._prepare(call)
         # The path of the request without its query, named on every error.
-        request_path = urlsplit(prepared.url).path
+        request_path = urlsplit(prepared.url).path or "/"
 
         headers = await prepared.build_headers()
 

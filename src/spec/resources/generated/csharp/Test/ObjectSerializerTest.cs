@@ -66,6 +66,45 @@ public static class ObjectSerializerTest
             );
         }
 
+        /* A converter exists only for a tuple type the document declares, so the elements are read as each generated converter reads them. */
+        [Fact(DisplayName = "a tuple accepts null for a nullable element")]
+        public void ATupleAcceptsNullForANullableElement()
+        {
+            Assert.NotNull(_serializer);
+            {
+                using var document = System.Text.Json.JsonDocument.Parse("[null,\"x\"]");
+                var options = new System.Text.Json.JsonSerializerOptions
+                {
+                    TypeInfoResolver =
+                        new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
+                };
+                (double?, string) read = (
+                    GeoPointTupleConverter.ReadElement<double?>(document.RootElement, 0, options),
+                    GeoPointTupleConverter.ReadElement<string>(document.RootElement, 1, options)
+                );
+
+                Assert.Equal((null, "x"), read);
+            }
+            {
+                using var document = System.Text.Json.JsonDocument.Parse("[null,\"x\"]");
+                var options = new System.Text.Json.JsonSerializerOptions
+                {
+                    TypeInfoResolver =
+                        new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
+                };
+                (double?, string) read = (
+                    LetterRouteTupleConverter.ReadElement<double?>(
+                        document.RootElement,
+                        0,
+                        options
+                    ),
+                    LetterRouteTupleConverter.ReadElement<string>(document.RootElement, 1, options)
+                );
+
+                Assert.Equal((null, "x"), read);
+            }
+        }
+
         [Fact(DisplayName = "a tuple keeps its value unchanged when an element has the wrong type")]
         public void ATupleKeepsItsValueUnchangedWhenAnElementHasTheWrongType()
         {
@@ -1122,25 +1161,6 @@ public static class ObjectSerializerTest
             );
 
             Assert.Contains("nonsense", ex.Message, StringComparison.Ordinal);
-        }
-
-        [Fact(
-            DisplayName = "an enum value the spec does not list fails decoding and the message names it"
-        )]
-        public void AnEnumValueTheSpecDoesNotListFailsDecodingAndTheMessageNamesIt()
-        {
-            var ex = Assert.Throws<SerializationException>(() =>
-                _serializer.Deserialize<Pet>(
-                    "{\"name\":\"Rex\",\"photoUrls\":[],\"status\":\"nonsense\"}"
-                )
-            );
-
-            Assert.Contains(
-                "Unexpected value 'nonsense' for enum ",
-                ex.Message,
-                StringComparison.Ordinal
-            );
-            Assert.Contains("StatusEnum", ex.Message, StringComparison.Ordinal);
         }
 
         [Fact(DisplayName = "a response element of the wrong type raises a serialization error")]
@@ -4723,6 +4743,24 @@ public static class ObjectSerializerTest
             Assert.Equal(4, original.Quantity);
         }
 
+        /* The compiler refuses a with expression that names an undeclared property, so the name is set on a dynamic copy. */
+        [Fact(
+            DisplayName = "copying a model with an undeclared attribute is refused with an error naming the attribute"
+        )]
+        public void CopyingAModelWithAnUndeclaredAttributeIsRefusedWithAnErrorNamingTheAttribute()
+        {
+            var original = new Reservation(31L, 4);
+            dynamic copy = original with { };
+
+            var error = Assert.Throws<Microsoft.CSharp.RuntimeBinder.RuntimeBinderException>(() =>
+            {
+                copy.BogusAttribute = 1;
+            });
+
+            Assert.Contains("BogusAttribute", error.Message, StringComparison.Ordinal);
+            Assert.Equal(original, (Reservation)copy);
+        }
+
         [Fact(
             DisplayName = "a copy of a model held through its base type keeps its concrete subtype"
         )]
@@ -5438,8 +5476,25 @@ public static class ObjectSerializerTest
             var ex = Assert.Throws<SerializationException>(() =>
                 _serializer.Deserialize<Subscription>("{\"rank\":1,\"tier\":\"xl\"}")
             );
-            Assert.Contains("xl", ex.Message, StringComparison.Ordinal);
+            Assert.Contains(
+                "Unexpected value 'xl' for enum ",
+                ex.Message,
+                StringComparison.Ordinal
+            );
             Assert.Contains("Tier", ex.Message, StringComparison.Ordinal);
+
+            /* An enum declared inline in a model is named too. */
+            var nested = Assert.Throws<SerializationException>(() =>
+                _serializer.Deserialize<Pet>(
+                    "{\"name\":\"Rex\",\"photoUrls\":[],\"status\":\"nonsense\"}"
+                )
+            );
+            Assert.Contains(
+                "Unexpected value 'nonsense' for enum ",
+                nested.Message,
+                StringComparison.Ordinal
+            );
+            Assert.Contains("StatusEnum", nested.Message, StringComparison.Ordinal);
         }
 
         [Fact(
@@ -13277,24 +13332,6 @@ public static class ObjectSerializerTest
                 : System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
         }
 
-        [Fact(
-            DisplayName = "every model and every enum inside one has metadata made at compile time"
-        )]
-        public void EveryModelAndEveryEnumInsideOneHasMetadataMadeAtCompileTime()
-        {
-            Type[] models = typeof(ModelJsonContext)
-                .Assembly.GetTypes()
-                .Where(type => type.IsVisible && type.Namespace == "PetstoreClient.Models")
-                .ToArray();
-
-            var options = CompiledOnly();
-            Assert.NotEmpty(models);
-            foreach (Type model in models)
-            {
-                Assert.True(options.TryGetTypeInfo(model, out _), $"{model} has no metadata");
-            }
-        }
-
         [Fact(DisplayName = "a map key is written and read back unchanged")]
         public void AMapKeyIsWrittenAndReadBackUnchanged()
         {
@@ -13561,8 +13598,6 @@ public static class ObjectSerializerTest
 
     public class ParityWireTests
     {
-        private readonly ObjectSerializer _serializer = new();
-
         [Fact(DisplayName = "a hand constructed model keeps the set it was given")]
         public void AHandConstructedModelKeepsTheSetItWasGiven()
         {

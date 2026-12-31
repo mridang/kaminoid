@@ -40,6 +40,7 @@ _PLAIN_LINE = re.compile(
 # stays on ``response_body``.
 _MAX_RENDERED_BODY_BYTES = 1024
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
+_URL_ORIGIN = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*")
 _NAMED_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
 _MASKED_RESPONSE_HEADERS = frozenset(
     (
@@ -170,6 +171,13 @@ class OpenAPIException(Exception):
     """
 
 
+def _path_of(target: str) -> str:
+    """The path of a full URL or a bare path, so that no host or query value reaches a log."""
+    origin = _URL_ORIGIN.match(target)
+    path = re.split("[?#]", target[origin.end() :] if origin else target, maxsplit=1)[0]
+    return path or "/" if origin else path
+
+
 class ApiException(OpenAPIException):
     """Exception thrown when an API call fails."""
 
@@ -198,7 +206,7 @@ class ApiException(OpenAPIException):
         self._error_body = error_body
         self._request_method = request_method
         self._request_path = (
-            request_path.split("?", 1)[0] if request_path is not None else None
+            _path_of(request_path) if request_path is not None else None
         )
         # Same chaining a `raise ... from cause` produces, so the cause is
         # reachable as `__cause__` however the error was constructed.
@@ -233,7 +241,7 @@ class ApiException(OpenAPIException):
 
     @property
     def request_path(self) -> Optional[str]:
-        """The path of the request that failed, without its query string."""
+        """The path of the request that failed, without its origin, query string or fragment."""
         return self._request_path
 
     def _with_request(self, method: str, path: str) -> "ApiException":
@@ -246,7 +254,7 @@ class ApiException(OpenAPIException):
         if not method or not path:
             return self
         self._request_method = method
-        self._request_path = path.split("?", 1)[0]
+        self._request_path = _path_of(path)
         return self
 
     @staticmethod

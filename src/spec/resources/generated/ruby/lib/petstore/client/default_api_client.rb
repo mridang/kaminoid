@@ -292,6 +292,8 @@ module Petstore::Client
     # @param retry_headers [Proc, nil] returns the complete headers of a retry
     #   (authentication included, so a renewed token is picked up); without it
     #   a retry reuses +headers+
+    # @param retry_url [Proc, nil] returns the URL of a retry, whose query holds
+    #   the credential as it is then; without it a retry reuses +url+
     # @param timeout [Numeric, nil] the end-to-end timeout in milliseconds of
     #   this call alone; when nil the transport's timeout applies
     # @param max_retries [Integer, nil] the retry count of this call alone; when
@@ -313,7 +315,7 @@ module Petstore::Client
     #   SDK would retry, before each retry that is still possible; its answer
     #   decides and an error it raises ends the call
     # @return [ApiHttpResponse] the HTTP response
-    def send_request(method, url, headers, body, no_redirect: false, retry_headers: nil, no_default_headers: false,
+    def send_request(method, url, headers, body, no_redirect: false, retry_headers: nil, retry_url: nil, no_default_headers: false,
                      timeout: nil, max_retries: nil, cancellation_token: nil, on_retry: nil, omit_default_headers: [], plain_body: nil,
                      should_retry: nil)
       validate_header_values!(headers)
@@ -323,7 +325,7 @@ module Petstore::Client
       begin
         with_client_cancellation(cancellation_token) do
           perform_request(method, url, headers, body, no_redirect, retry_headers, defaults, timeout,
-                          max_retries, guarded_notice(on_retry, cancellation_token), plain_body, should_retry)
+                          max_retries, guarded_notice(on_retry, cancellation_token), plain_body, should_retry, retry_url)
         end
       ensure
         leave_request
@@ -348,6 +350,7 @@ module Petstore::Client
     # @param body [Object, nil] request body
     # @param no_redirect [Boolean] when true, do not follow redirects
     # @param retry_headers [Proc, nil] returns the complete headers of a retry
+    # @param retry_url [Proc, nil] returns the URL of a retry, as for {#send_request}
     # @param no_default_headers [Boolean] when true, the transport's default headers are not added
     # @param omit_default_headers [Array<String>] the names of the default headers to leave off, as for {#send_request}
     # @param plain_body [Proc, nil] returns the body before its compression, as for {#send_request}
@@ -363,7 +366,7 @@ module Petstore::Client
     #   decides and an error it raises ends the call
     # @return [ApiStreamResponse] the status, the response headers and the open body
     # @raise [Errors::NetworkException] if the request fails before the headers
-    def send_streaming(method, url, headers, body, no_redirect: false, retry_headers: nil, no_default_headers: false,
+    def send_streaming(method, url, headers, body, no_redirect: false, retry_headers: nil, retry_url: nil, no_default_headers: false,
                        timeout: nil, max_retries: nil, idle_timeout: nil, on_retry: nil, omit_default_headers: [], plain_body: nil,
                        should_retry: nil)
       validate_header_values!(headers)
@@ -375,7 +378,7 @@ module Petstore::Client
       begin
         response = with_client_cancellation do
           perform_stream(method, url, headers, body, no_redirect, retry_headers, defaults, timeout,
-                         max_retries, idle_ms, guarded_notice(on_retry), plain_body, should_retry)
+                         max_retries, idle_ms, guarded_notice(on_retry), plain_body, should_retry, retry_url)
         end
         handed_over = true
         # The body is part of the call: the client-level token stays bound to it
@@ -595,7 +598,7 @@ module Petstore::Client
     # The body of {#send_request}: one call, every redirect hop and retry
     # included, while the request is counted as in flight.
     def perform_request(method, url, headers, body, no_redirect, retry_headers, defaults, timeout, max_retries,
-                        on_retry = nil, plain_body = nil, should_retry = nil)
+                        on_retry = nil, plain_body = nil, should_retry = nil, retry_url = nil)
       # The timeout is one budget for the whole call: every redirect hop and
       # every retry is sent with what is left of it, measured on the monotonic
       # clock.
@@ -607,7 +610,8 @@ module Petstore::Client
 
       Thread.current[HttpAdapter::RAW_HEAD_KEY] = nil
       response = transmit_with_retries(method, url, headers, body, no_redirect, deadline, retry_headers, defaults,
-                                       timeout_ms, max_retries || @transport_options.max_retries, nil, on_retry, plain_body, should_retry)
+                                       timeout_ms, max_retries || @transport_options.max_retries, nil, on_retry, plain_body, should_retry,
+                                       retry_url)
       raw_head = Thread.current[HttpAdapter::RAW_HEAD_KEY]
       Thread.current[HttpAdapter::RAW_HEAD_KEY] = nil
       raw_lines = raw_head && raw_head[0] == response.status.to_i ? raw_head[1] : nil
@@ -661,14 +665,14 @@ module Petstore::Client
     # The body of {#send_streaming}: the header phase of a call, then the open
     # stream.
     def perform_stream(method, url, headers, body, no_redirect, retry_headers, defaults, timeout, max_retries,
-                       idle_ms, on_retry = nil, plain_body = nil, should_retry = nil)
+                       idle_ms, on_retry = nil, plain_body = nil, should_retry = nil, retry_url = nil)
       timeout_ms = timeout == false ? nil : (timeout || @transport_options.timeout)
       seconds = timeout_ms ? timeout_ms.to_f / 1000.0 : nil
       deadline = seconds ? (@clock.monotonic + seconds.to_f).to_f : nil
 
       hop = transmit_with_retries(method, url, headers, body, no_redirect, deadline, retry_headers, defaults,
                                   timeout_ms, max_retries || @transport_options.max_retries, StreamSpec.new(idle_ms), on_retry,
-                                  plain_body, should_retry)
+                                  plain_body, should_retry, retry_url)
       open_stream(hop)
     end
 
@@ -951,7 +955,7 @@ module Petstore::Client
     # 415 has not acted on the request, so the body goes out once more as
     # +plain_body+ returns it, at once and whatever the method: that is no retry.
     def transmit_with_retries(method, url, headers, body, no_redirect, deadline, retry_headers, defaults, timeout_ms, call_max_retries,
-                              stream = nil, on_retry = nil, plain_body = nil, should_retry = nil)
+                              stream = nil, on_retry = nil, plain_body = nil, should_retry = nil, retry_url = nil)
       max_retries = replayable_body?(body) ? call_max_retries : 0
       attempt = 0
       current_headers = headers
@@ -989,10 +993,16 @@ module Petstore::Client
         return give_up(failure, response) if decision && info && retry_refused?(decision, info, by_default, response)
 
         if retry_headers
-          renewed = renewed_headers(retry_headers, response)
+          renewed = renewed_credentials(retry_headers, response)
           return give_up(failure, response) if renewed.nil?
 
           current_headers = renewed
+        end
+        if retry_url
+          renewed_url = renewed_credentials(retry_url, response)
+          return give_up(failure, response) if renewed_url.nil?
+
+          url = renewed_url
         end
         abort_hop(response)
         on_retry.call(info) if on_retry && info
@@ -1068,11 +1078,11 @@ module Petstore::Client
       false
     end
 
-    # The headers of a retry, or +nil+ when they cannot be built (a failed
+    # The headers or the URL of a retry, or +nil+ when they cannot be built (a failed
     # re-authentication), which ends the retrying. The caller's own error, such as
     # one of a token listener, is raised unchanged and lets go of +response+.
-    def renewed_headers(retry_headers, response)
-      retry_headers.call
+    def renewed_credentials(renewal, response)
+      renewal.call
     rescue ::Petstore::Client::Errors::OpenAPIException
       nil
     rescue StandardError
@@ -1547,7 +1557,7 @@ module Petstore::Client
     end
 
     def build_connection
-      Faraday.new do |f|
+      connection = Faraday.new do |f|
         # Send the query BaseApi built unchanged. See {QueryParamsEncoder}.
         f.options.params_encoder = QueryParamsEncoder
         # TransportOptions#proxy is the only proxy source. Assigning it even
@@ -1585,6 +1595,9 @@ module Petstore::Client
         # bearer tokens. We follow redirects ourselves in send_request with
         # a same-origin check.
       end
+      # Faraday names itself when no user agent is set; the transport options decide that.
+      connection.headers.delete('User-Agent')
+      connection
     end
 
     # The proxy handed to Faraday. Faraday decodes the userinfo of a proxy URL

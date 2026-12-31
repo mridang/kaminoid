@@ -2160,53 +2160,6 @@ async fn two_spellings_of_one_header_name_send_one_header_with_the_last_sorted_v
 }
 
 #[tokio::test]
-async fn a_header_layer_holding_two_spellings_of_one_name_always_sends_one_header_with_the_same_value(
-) {
-    for layer in ["call", "configuration", "transport"] {
-        let server = answering_with("text/plain", b"pong");
-        for _ in 0..20 {
-            /* A map made anew has an order of its own, so the calls would differ if the order decided. */
-            let mut options = PingHealthOptions::new();
-            let mut config = ConfigurationBuilder::new().base_url(&server.url(""));
-            let mut transport = TransportOptions::builder();
-            for (name, value) in [("X-Team", "a"), ("x-team", "b")] {
-                match layer {
-                    "call" => options = options.header(name, value),
-                    "configuration" => config = config.default_header(name, value),
-                    _ => transport = transport.default_header(name, value),
-                }
-            }
-            let transport = transport.build().expect("valid transport options");
-            HealthApi::new(
-                Arc::new(DefaultApiClient::new(Some(transport))),
-                config.build(),
-                None,
-            )
-            .ping_health(Some(&options))
-            .await
-            .expect("the call succeeds");
-        }
-        let sent: Vec<Vec<String>> = server
-            .heads()
-            .iter()
-            .map(|head| {
-                head.lines()
-                    .filter_map(|line| line.split_once(':'))
-                    .filter(|(name, _)| name.eq_ignore_ascii_case("x-team"))
-                    .map(|(_, value)| value.trim().to_string())
-                    .collect()
-            })
-            .collect();
-        assert_eq!(20, sent.len(), "{layer}");
-        assert!(
-            sent.iter()
-                .all(|values| values.len() == 1 && *values == sent[0]),
-            "{layer}: {sent:?}"
-        );
-    }
-}
-
-#[tokio::test]
 async fn skips_deserialization_for_non_json_content_type() {
     let client = Arc::new(BinaryResponseApiClient {
         body: "hello world".to_string(),

@@ -806,6 +806,29 @@ class TestRequestContext:
         assert err.request_method == "GET"
         assert err.request_path == "/items/7"
 
+    @pytest.mark.parametrize(
+        ("target", "expected"),
+        [
+            ("/items/7?x=1", "/items/7"),
+            ("https://h:8443/a/b?x=1", "/a/b"),
+            ("https://h?x=1", "/"),
+            ("/a#frag", "/a"),
+        ],
+    )
+    def test_a_request_target_is_reduced_to_its_path_whether_it_is_a_full_url_or_a_bare_path(
+        self, target: str, expected: str
+    ) -> None:
+        assert (
+            ApiException.from_response(
+                500, ResponseHeaders({}), None, "GET", target
+            ).request_path
+            == expected
+        )
+        assert (
+            ApiException(status_code=500)._with_request("GET", target).request_path
+            == expected
+        )
+
     def test_an_error_is_retryable_exactly_for_the_statuses_the_client_retries(
         self,
     ) -> None:

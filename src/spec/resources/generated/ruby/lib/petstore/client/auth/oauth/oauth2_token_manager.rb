@@ -471,7 +471,8 @@ module Petstore::Client
           fetch_token(token_url, build_refresh_params(refresh, params), extra_headers)
           !@access_token.nil?
         rescue ::Petstore::Client::Errors::OpenAPIException
-          false # refresh failed; caller will retry the original grant. A cancellation raised into the thread is not rescued.
+          # The caller goes on with the original grant. A cancellation raised into the thread is not rescued.
+          false
         end
 
         def build_refresh_params(refresh, original_params)

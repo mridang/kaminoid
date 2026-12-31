@@ -655,7 +655,8 @@ class DefaultApiClient internal constructor(
                     val redirectUri =
                         usableRedirectLocation(originalUri, hop.response.headers[HttpHeaders.Location]) ?: break
                     try {
-                        hop.discardBody() // consume redirect body to release the connection
+                        // Consume redirect body to release the connection.
+                        hop.discardBody()
                     } catch (e: Exception) {
                         throw transportFailure(e, budget)
                     }

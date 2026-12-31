@@ -2727,12 +2727,6 @@ describe('a wire key named __proto__ is data, never a prototype', () => {
 });
 
 describe('validation happens at decode, never at construction (F316)', () => {
-  test('a kept unknown enum value is written to the wire as given', () => {
-    const order = new Order({ status: 'teleported' as unknown as Order['status'] });
-
-    expect(JSON.parse(ObjectSerializer.serialize(order)).status).toBe('teleported');
-  });
-
   test('building a model in code keeps its other values unchanged when one value has a wrong type or is unknown', () => {
     const pet = new Pet({
       name: 'Fido',
@@ -4040,7 +4034,7 @@ describe('ObjectSerializer misc decoding and duration behaviours', () => {
     }
   });
 
-  test('an integer with no format decodes exactly above 2 to the power 31', () => {
+  test('an integer with no format decodes exactly above the largest 32 bit signed value', () => {
     const ledger = ObjectSerializer.deserialize({ entryId: 3000000000, entryIds: [4000000000] }, Ledger)!;
     expect(ledger.entryId).toBe(3000000000);
     expect(ledger.entryIds).toEqual([4000000000]);
@@ -4697,22 +4691,6 @@ describe('ObjectSerializer array and model shapes', () => {
     expect(typeof overwrite).toBe('function');
     expect(Object.values(PetStatusEnum)).toEqual(['available', 'pending', 'sold']);
   });
-
-  test('an already decoded time of day value is returned unchanged by decoding', () => {
-    const cutoff = Temporal.PlainTime.from('07:30:15');
-    const decoded = new EdgeCases({ cutoff });
-    // The last step of decoding stores each value in its final form.
-    decoded.__validate();
-    expect(decoded.cutoff).toBe(cutoff);
-  });
-
-  test('an already decoded duration is returned unchanged by decoding', () => {
-    const retryAfter = Temporal.Duration.from('PT1H');
-    const decoded = new EdgeCases({ retryAfter });
-    // The last step of decoding stores each value in its final form.
-    decoded.__validate();
-    expect(decoded.retryAfter).toBe(retryAfter);
-  });
 });
 
 test('a deep object parameter built from a model writes each property under its own name in brackets', () => {
@@ -4753,5 +4731,30 @@ describe('language specifics', () => {
     expect(JSON.parse(ObjectSerializer.serialize(new EdgeCases({ retryAfter: foreign })))).toMatchObject({
       retryAfter: '3600s'
     });
+  });
+
+  // Limit: the types of TypeScript are erased, so an enum property can hold a string that is not one of its members.
+  test('a kept unknown enum value is written to the wire as given', () => {
+    const order = new Order({ status: 'teleported' as unknown as Order['status'] });
+
+    expect(JSON.parse(ObjectSerializer.serialize(order)).status).toBe('teleported');
+  });
+
+  // Limit: a JavaScript property has no type at run time, so the decoding step can meet a value it already decoded.
+  test('an already decoded time of day value is returned unchanged by decoding', () => {
+    const cutoff = Temporal.PlainTime.from('07:30:15');
+    const decoded = new EdgeCases({ cutoff });
+    // The last step of decoding stores each value in its final form.
+    decoded.__validate();
+    expect(decoded.cutoff).toBe(cutoff);
+  });
+
+  // Limit: a JavaScript property has no type at run time, so the decoding step can meet a value it already decoded.
+  test('an already decoded duration is returned unchanged by decoding', () => {
+    const retryAfter = Temporal.Duration.from('PT1H');
+    const decoded = new EdgeCases({ retryAfter });
+    // The last step of decoding stores each value in its final form.
+    decoded.__validate();
+    expect(decoded.retryAfter).toBe(retryAfter);
   });
 });

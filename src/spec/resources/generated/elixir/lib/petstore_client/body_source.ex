@@ -23,6 +23,7 @@ defmodule PetstoreClient.BodySource do
   after a 5xx, a 429 or a network error and for a 307 or 308 redirect. A single use body is never
   retried, so the original error is returned unchanged, and a 307 or 308 is refused with
   `Refusing to replay a streamed request body`; it is never buffered to make a replay possible.
+  A second read of a single use body raises a `RuntimeError`.
   The SDK never closes an IO device you pass to `once/2`; a file it opens itself is closed by the
   SDK. A 401 that refreshes the token follows the same rule.
 
@@ -131,7 +132,8 @@ defmodule PetstoreClient.BodySource do
             "BodySource.once/2 takes an Enumerable of binaries or an IO device; use BodySource.of/1 for bytes"
     end
 
-    %__MODULE__{kind: :once, source: source, length: length, replayable: false}
+    chunks = if is_pid(source), do: device_stream(source), else: Stream.map(source, & &1)
+    %__MODULE__{kind: :once, source: sent_once(chunks), length: length, replayable: false}
   end
 
   @doc """
@@ -177,7 +179,7 @@ defmodule PetstoreClient.BodySource do
 
   def validate!(other) do
     raise ArgumentError,
-          "A raw binary request body must be a #{inspect(__MODULE__)}; use BodySource.of/1 for bytes " <>
+          "A raw binary request body or a multipart file part must be a #{inspect(__MODULE__)}; use BodySource.of/1 for bytes " <>
             "(got: #{inspect(other, limit: 3, printable_limit: 16)})"
   end
 
@@ -209,13 +211,7 @@ defmodule PetstoreClient.BodySource do
     {Stream.map(factory.(), & &1), length}
   end
 
-  def open(%__MODULE__{kind: :once, source: device, length: length}) when is_pid(device) do
-    {device_stream(device), length}
-  end
-
-  def open(%__MODULE__{kind: :once, source: source, length: length}) do
-    {Stream.map(source, & &1), length}
-  end
+  def open(%__MODULE__{kind: :once, source: source, length: length}), do: {source, length}
 
   def open(%__MODULE__{kind: :multipart, source: pieces}) do
     {Stream.flat_map(pieces, &piece_chunks/1), multipart_length(pieces)}
@@ -262,6 +258,18 @@ defmodule PetstoreClient.BodySource do
 
   def to_binary!(%__MODULE__{}) do
     raise ArgumentError, "a streamed request body can be read in memory only when it is sent"
+  end
+
+  # The chunks of a single use body. Every copy of the body shares the flag, so its second read is
+  # refused and never sends an empty or a different body.
+  defp sent_once(chunks) do
+    Stream.flat_map([:atomics.new(1, signed: false)], fn sent ->
+      if :atomics.exchange(sent, 1, 1) == 1 do
+        raise RuntimeError, "A single use request body can be sent only once"
+      end
+
+      chunks
+    end)
   end
 
   defp device_stream(device) do

@@ -522,6 +522,20 @@ class TestDefaultApiClientUnit:
         assert response.status_code == 200
         assert response.headers.get_all("x-multi") == ("val1", "val2")
 
+        class _Pool:
+            headers = HTTPHeaderDict()
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                return _FakeResp(
+                    200, HTTPHeaderDict([("x-multi", "a"), ("x-multi", "b")])
+                )
+
+        client = DefaultApiClient(
+            TransportOptions.builder().build(), pool_manager=_Pool()
+        )
+        response = client.send_request("GET", "https://example.com/x", {}, None)
+        assert response.headers.get_all("x-multi") == ("a", "b")
+
     @pytest.mark.parametrize(
         ("declared", "expected"),
         [
@@ -703,25 +717,6 @@ class TestDefaultApiClientUnit:
 
         assert client.transport_options.max_retries == 4
         assert client.transport_options.timeout == 2500
-
-    def test_response_headers_repeated_on_the_wire_are_returned_with_every_value_present(
-        self,
-    ) -> None:
-        from urllib3._collections import HTTPHeaderDict
-
-        class _Pool:
-            headers = HTTPHeaderDict()
-
-            def request(self, method: str, url: str, **kwargs: Any) -> Any:
-                return _FakeResp(
-                    200, HTTPHeaderDict([("x-multi", "a"), ("x-multi", "b")])
-                )
-
-        client = DefaultApiClient(
-            TransportOptions.builder().build(), pool_manager=_Pool()
-        )
-        response = client.send_request("GET", "https://example.com/x", {}, None)
-        assert response.headers.get_all("x-multi") == ("a", "b")
 
 
 class TestCharsetDecoding:
@@ -5330,6 +5325,38 @@ class TestSharedWireAndBodyHarmonised:
         with pytest.raises(ValueError) as refused:
             DefaultApiClient(TransportOptions.builder().ca_cert_path(str(path)).build())
         assert str(refused.value) == start + "no PEM blocks found"
+
+    def test_a_ca_certificate_in_der_form_is_accepted_and_non_certificate_bytes_are_rejected(
+        self, tmp_path: Any, ca_cert_path: Any
+    ) -> None:
+        import ssl
+
+        from petstore_client._httpx_api_client import HttpxApiClient
+
+        with open(ca_cert_path, encoding="ascii") as handle:
+            pem = handle.read()
+        begin, end = "-----BEGIN CERTIFICATE-----", "-----END CERTIFICATE-----"
+        der = ssl.PEM_cert_to_DER_cert(
+            pem[pem.index(begin) : pem.index(end) + len(end)]
+        )
+        path = tmp_path / "ca.der"
+        path.write_bytes(der)
+        options = TransportOptions.builder().ca_cert_path(str(path)).build()
+
+        accepted = DefaultApiClient(options)
+        assert accepted._pool_manager.connection_pool_kw["ca_cert_data"] == der
+        accepted.close()
+        on_the_loop = HttpxApiClient(options)
+        assert on_the_loop._ssl_context.cert_store_stats()["x509"] == 1
+        on_the_loop.close()
+
+        path.write_bytes(bytes([0x30, 0x03, 0x02, 0x01, 0x05]))
+        with pytest.raises(ValueError) as refused:
+            DefaultApiClient(options)
+        assert (
+            str(refused.value)
+            == f'failed to parse CA certificate from "{path}": no PEM blocks found'
+        )
 
     def test_a_ca_certificate_file_that_holds_only_a_private_key_is_refused(
         self, tmp_path: Any

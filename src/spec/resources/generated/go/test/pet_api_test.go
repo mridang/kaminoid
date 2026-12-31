@@ -924,18 +924,22 @@ func (c *closeFlagReader) Close() error {
 // A caller stream sent as a multipart part is read into the request and never closed by the SDK.
 func TestPetApi_ACallerStreamSentAsAMultipartPartIsNeverClosedByTheSDK(t *testing.T) {
 	t.Parallel()
+	var received []byte
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.ReadAll(r.Body)
+		received, _ = io.ReadAll(r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(200)
 		_, _ = w.Write([]byte(`{"code":200,"type":"","message":"ok"}`))
 	}))
 	api := newPetApiForMock(t, server.URL)
-	stream := &closeFlagReader{Reader: bytes.NewReader([]byte{1, 2, 3})}
+	stream := &closeFlagReader{Reader: strings.NewReader("data")}
 	if _, err := api.AttachPetFiles(context.Background(), 1, &options.AttachPetFilesOptions{
 		File: petstore.BodyFromReader(stream),
 	}); err != nil {
 		t.Fatalf("AttachPetFiles failed: %v", err)
+	}
+	if !bytes.Contains(received, []byte("data")) {
+		t.Errorf("expected the stream read into the body, got %q", received)
 	}
 	if stream.closed {
 		t.Error("the caller owns the stream; the SDK must not close it")
@@ -4101,6 +4105,69 @@ func TestPetApi_TheCallHookIsToldTheTagsSummaryDeprecationSecurityAndExtensionsO
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("expected %#v, got %#v", want, got)
+	}
+}
+
+// Go has no annotation that carries values, so the doc comment of the method holds them.
+func TestPetApi_TheAnnotationOfAnOperationMethodHoldsWhatTheCallHookIsTold(t *testing.T) {
+	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	var info petstore.CallInfo
+	config := petstore.NewConfigurationBuilder().BaseURL(server.URL).CallHook(petstore.CallHookFunc(
+		func(_ context.Context, told petstore.CallInfo, _ map[string]string) (petstore.CallObserver, error) {
+			info = told
+			return nil, nil
+		})).Build()
+	api := petstore.NewPetApi(petstore.NewDefaultApiClient(nil), config, nil, petstore.Credentials{})
+	if _, err := api.FindPetsByStatus(context.Background(), nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	parsed, err := parser.ParseFile(token.NewFileSet(), "../pkg/pet_api.go", nil, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("failed to parse the generated pet api: %v", err)
+	}
+	var documented []string
+	for _, decl := range parsed.Decls {
+		if method, ok := decl.(*ast.FuncDecl); ok && method.Recv != nil && strings.EqualFold(method.Name.Name, info.OperationID) {
+			for _, line := range strings.Split(method.Doc.Text(), "\n") {
+				documented = append(documented, strings.TrimPrefix(strings.TrimSpace(line), "- "))
+			}
+		}
+	}
+
+	var schemes []string
+	for _, alternative := range info.Security {
+		var together []string
+		for _, requirement := range alternative {
+			together = append(together, requirement.Scheme)
+		}
+		schemes = append(schemes, strings.Join(together, " and "))
+	}
+	for _, want := range []string{
+		"FindPetsByStatus " + info.Summary,
+		"Tags: " + strings.Join(info.Tags, ", "),
+		"Security: " + strings.Join(schemes, " or "),
+		info.Method + " " + info.URLTemplate,
+	} {
+		if !slices.Contains(documented, want) {
+			t.Errorf("expected the doc comment to hold the line %q, got %q", want, documented)
+		}
+	}
+	if slices.Contains(documented, "Deprecated: yes") != info.Deprecated {
+		t.Errorf("expected the doc comment to say deprecated %v, got %q", info.Deprecated, documented)
+	}
+	at := slices.IndexFunc(documented, func(line string) bool { return strings.HasPrefix(line, "Extensions: ") })
+	if at < 0 || len(info.Extensions) == 0 {
+		t.Fatalf("expected extensions in the call information and the doc comment, got %v and %q", info.Extensions, documented)
+	}
+	for name, value := range info.Extensions {
+		if want := name + "=" + string(value); !strings.Contains(documented[at], want) {
+			t.Errorf("expected %q in %q", want, documented[at])
+		}
 	}
 }
 

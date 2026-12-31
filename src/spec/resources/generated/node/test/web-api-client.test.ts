@@ -46,21 +46,25 @@ afterAll(async () => {
 });
 
 describe("Web (portable) transport", () => {
-  it("the portable fetch transport delivers a posted json body to the server", async () => {
-    const client = new WebApiClient();
-    const response = await client.sendRequest(
-      "POST",
-      `${baseUrl}/echo`,
-      { "Content-Type": "application/json" },
-      '{"key":"value"}',
-    );
-    expect(response.statusCode).toBe(200);
-    const parsed = JSON.parse(response.body) as {
-      method: string;
-      body: string;
-    };
-    expect(parsed.method).toBe("POST");
-    expect(parsed.body).toContain("key");
+  describe("language specifics", () => {
+    // Limit: the `#transport` conditional import of package.json gives browsers and edge runtimes a second
+    // transport over plain fetch, so it has to prove on its own that it sends a body.
+    it("the portable fetch transport delivers a posted json body to the server", async () => {
+      const client = new WebApiClient();
+      const response = await client.sendRequest(
+        "POST",
+        `${baseUrl}/echo`,
+        { "Content-Type": "application/json" },
+        '{"key":"value"}',
+      );
+      expect(response.statusCode).toBe(200);
+      const parsed = JSON.parse(response.body) as {
+        method: string;
+        body: string;
+      };
+      expect(parsed.method).toBe("POST");
+      expect(parsed.body).toContain("key");
+    });
   });
 
   it("a caller header in any case suppresses the injected user agent and request id", async () => {

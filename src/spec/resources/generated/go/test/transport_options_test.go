@@ -77,6 +77,36 @@ func TestTransportOptions_AMalformedCACertificateBlockIsRejectedWhenTheClientIsB
 	}
 }
 
+// A CA file with no PEM block is read as one DER certificate, and bytes that are not one are refused.
+func TestTransportOptions_ACACertificateInDERFormIsAcceptedAndNonCertificateBytesAreRejected(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(204)
+	}))
+	defer server.Close()
+	path := filepath.Join(t.TempDir(), "ca.der")
+	if err := os.WriteFile(path, server.Certificate().Raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opts, err := petstore.NewTransportOptionsBuilder().CACertPath(path).Build()
+	if err != nil {
+		t.Fatalf("expected the DER certificate to be accepted, got %v", err)
+	}
+	response, err := petstore.NewDefaultApiClient(opts).SendRequest("GET", server.URL, map[string]string{}, nil)
+	if err != nil || response.StatusCode != 204 {
+		t.Errorf("expected the server of the DER certificate to be trusted, got %v and %v", response, err)
+	}
+
+	if err := os.WriteFile(path, []byte{0x30, 0x03, 0x02, 0x01, 0x05}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = petstore.NewTransportOptionsBuilder().CACertPath(path).Build()
+	want := fmt.Sprintf("failed to parse CA certificate from %q: no PEM blocks found", path)
+	if !errors.Is(err, petstore.ErrInvalidCACertificate) || err.Error() != want {
+		t.Errorf("expected %q, got %v", want, err)
+	}
+}
+
 func TestTransportOptions_RejectsANonPositiveTimeoutWithTheCanonicalMessage(t *testing.T) {
 	t.Parallel()
 	for _, value := range []int{-1, 0} {
@@ -1181,6 +1211,39 @@ func TestTransportOptions_ACancellationHandleGivenToTheBuilderIsStoredOnTheBuilt
 	}
 	if opts.Context() != ctx {
 		t.Errorf("expected the builder to store the client-level context")
+	}
+}
+
+// Go's cancellation handle is the context.Context of the standard library: cancel is its CancelFunc and the flag is its Err.
+func TestTransportOptions_ThePublicCancellationTokenExposesOnlyCancelAndACancelledFlag(t *testing.T) {
+	t.Parallel()
+	sent := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.WriteHeader(204)
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	opts, err := petstore.NewTransportOptionsBuilder().Context(ctx).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := petstore.NewDefaultApiClient(opts)
+	if _, err := client.SendRequest("GET", server.URL, map[string]string{}, nil); err != nil || opts.Context().Err() != nil {
+		t.Fatalf("expected a call before the cancellation to pass, got %v and %v", err, opts.Context().Err())
+	}
+
+	cancel()
+
+	if !errors.Is(opts.Context().Err(), context.Canceled) {
+		t.Errorf("expected the handle to report the cancellation, got %v", opts.Context().Err())
+	}
+	if _, err := client.SendRequest("GET", server.URL, map[string]string{}, nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("expected the cancellation to refuse the next call, got %v", err)
+	}
+	if sent != 1 {
+		t.Errorf("expected one request sent, got %d", sent)
 	}
 }
 

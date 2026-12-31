@@ -1133,31 +1133,6 @@ describe("BaseApi", () => {
     expect(capturing.capturedHeaders[spellings[0]!]).toBe("from-call");
   });
 
-  test("a header layer holding two spellings of one name always sends one header with the same value", async () => {
-    const capturing = new CapturingApiClient();
-    const testable = new TestableApi(
-      capturing,
-      new Configuration({ baseUrl: "https://api.example.com" }),
-    );
-
-    await testable.call(
-      "GET",
-      "/items",
-      {},
-      { "X-Trace-Id": "same", "x-trace-id": "same" },
-      null,
-      ["application/json"],
-      "application/json",
-      null,
-    );
-
-    const spellings = Object.keys(capturing.capturedHeaders).filter(
-      (name) => name.toLowerCase() === "x-trace-id",
-    );
-    expect(spellings).toHaveLength(1);
-    expect(capturing.capturedHeaders[spellings[0]!]).toBe("same");
-  });
-
   test("a per-call cookie header is joined with the cookies of the authenticator", async () => {
     const capturing = new CapturingApiClient();
     const auth = new TestAuthenticator({}, {}, { sid: "abc" });
@@ -6852,6 +6827,23 @@ describe("BaseApi constraint validation", () => {
     expect(transport.sends()).toBe(2);
   });
 
+  test("a body within every constraint is sent and null or absent values are not checked", async () => {
+    const transport = countingClient();
+    const storeApi = new StoreApi(transport.client, validating);
+
+    await storeApi.submitAllowance(valid as unknown as Allowance);
+    expect(transport.sends()).toBe(1);
+
+    await storeApi.submitAllowance({} as unknown as Allowance);
+    await storeApi.submitAllowance({ tier: {} } as unknown as Allowance);
+    await storeApi.submitAllowance({
+      label: null,
+      tier: null,
+      parts: null,
+    } as unknown as Allowance);
+    expect(transport.sends()).toBe(4);
+  });
+
   test("a nan is refused by a numeric bound before the request is sent", async () => {
     const { error, sends } = await refusal({ ...valid, ratio: NaN });
 
@@ -9228,6 +9220,33 @@ describe("BaseApi request text", () => {
       expect(capturing.capturedHeaders["X-Link"]).toBe(link);
       expect(capturing.capturedBody).toBe(`link=${encoded}`);
     }
+
+    const text = "https://api.example.com/x?y=1&z=%20#frag";
+    expect(
+      ValueSerializer.serializeStyled(
+        "link",
+        text,
+        "query",
+        "string",
+        null,
+        "form",
+        false,
+      ),
+    ).toBe(text);
+    expect(
+      ValueSerializer.serializeStyled(
+        "link",
+        text,
+        "query",
+        "string",
+        null,
+        "form",
+        true,
+      ),
+    ).toBe(text);
+    expect(ValueSerializer.cookiePairs("link", [text], false)).toBe(
+      `link=${text}`,
+    );
   });
 
   test("two spellings of one header name send one header with the last sorted value", async () => {
@@ -9296,5 +9315,26 @@ describe("BaseApi request text", () => {
         await client.close();
       }
     }
+
+    const capturing = new CapturingApiClient();
+    const headerParams = new TestableApi(
+      capturing,
+      new Configuration({ baseUrl: "https://api.example.com" }),
+    );
+    await headerParams.call(
+      "GET",
+      "/items",
+      {},
+      { "X-Trace-Id": "same", "x-trace-id": "same" },
+      null,
+      ["application/json"],
+      "application/json",
+      null,
+    );
+    const spellings = Object.keys(capturing.capturedHeaders).filter(
+      (name) => name.toLowerCase() === "x-trace-id",
+    );
+    expect(spellings).toHaveLength(1);
+    expect(capturing.capturedHeaders[spellings[0]!]).toBe("same");
   });
 });

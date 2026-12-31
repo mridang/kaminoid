@@ -1134,6 +1134,9 @@ public abstract class BaseApi {
 
     @Nullable java.util.function.Consumer<RetryInfo> retryListener;
 
+    /** Whether the URL carries query parameters of the authenticator, which each retry renews. */
+    boolean authInQuery;
+
     OutgoingRequest(
         DescribedCall call,
         String url,
@@ -1283,7 +1286,7 @@ public abstract class BaseApi {
       ConstraintValidator.validate(body);
     }
 
-    String url = resolveUrl(call.path());
+    final String urlWithoutQuery = resolveUrl(call.path());
 
     Authenticator configuredAuth;
     if (auth == NO_AUTH) {
@@ -1300,20 +1303,9 @@ public abstract class BaseApi {
     final Authenticator effectiveAuth =
         answerable == null ? configuredAuth : currentCredentials(answerable.configured());
     final long callStartNanos = apiClient.clock().nanoTime();
-    Map<String, Object> queryParams = new java.util.LinkedHashMap<>(call.queryParams());
-    if (effectiveAuth != null) {
-      queryParams.putAll(effectiveAuth.getQueryParams());
-    }
-
-    final String urlWithoutQuery = url;
-    String query = buildQueryString(queryParams);
-    if (!query.isEmpty()) {
-      url += (url.contains("?") ? "&" : "?") + query;
-    }
-    url = withDefaultQuery(url, call.rawQuery());
-    /* D208: the per-call raw query goes after the whole encoded query, the credential's
-     * query included, exactly as written. */
-    url = appendRawQuery(url, call.rawQuery());
+    final Map<String, String> authQuery =
+        effectiveAuth == null ? Map.of() : effectiveAuth.getQueryParams();
+    final String url = urlWithQuery(call, urlWithoutQuery, authQuery);
 
     boolean isMultipart = "multipart/form-data".equals(contentType);
     Map<String, String> headers =
@@ -1428,16 +1420,37 @@ public abstract class BaseApi {
     final boolean ownAuthorization =
         headerParams != null
             && headerParams.keySet().stream().anyMatch("Authorization"::equalsIgnoreCase);
-    return new OutgoingRequest(
-        call,
-        url,
-        urlWithoutQuery,
-        headers,
-        headerParams,
-        ownAuthorization ? null : effectiveAuth,
-        sentAuthHeaders,
-        ownAuthorization ? null : answerable,
-        attemptHeader);
+    OutgoingRequest request =
+        new OutgoingRequest(
+            call,
+            url,
+            urlWithoutQuery,
+            headers,
+            headerParams,
+            ownAuthorization ? null : effectiveAuth,
+            sentAuthHeaders,
+            ownAuthorization ? null : answerable,
+            attemptHeader);
+    request.authInQuery = !authQuery.isEmpty();
+    return request;
+  }
+
+  /**
+   * The URL of a call with its whole query: that of the call, of the credential and the defaults.
+   */
+  private String urlWithQuery(
+      DescribedCall call, String urlWithoutQuery, Map<String, String> authQuery) {
+    Map<String, Object> queryParams = new java.util.LinkedHashMap<>(call.queryParams());
+    queryParams.putAll(authQuery);
+    String url = urlWithoutQuery;
+    String query = buildQueryString(queryParams);
+    if (!query.isEmpty()) {
+      url += (url.contains("?") ? "&" : "?") + query;
+    }
+    url = withDefaultQuery(url, call.rawQuery());
+    /* D208: the per-call raw query goes after the whole encoded query, the credential's
+     * query included, exactly as written. */
+    return appendRawQuery(url, call.rawQuery());
   }
 
   /** The headers without those that {@code names} lists, in any case. */
@@ -2445,6 +2458,19 @@ public abstract class BaseApi {
     return null;
   }
 
+  /**
+   * The URL of each retry of one send, with the query parameters the authenticator gives then, or
+   * {@code null} when the credential is not part of the URL.
+   */
+  @Nullable
+  private java.util.function.Supplier<String> retryUrl(OutgoingRequest request) {
+    final Authenticator auth = request.auth;
+    if (auth == null || !request.authInQuery) {
+      return null;
+    }
+    return () -> urlWithQuery(request.call, request.urlWithoutQuery, auth.getQueryParams());
+  }
+
   /** Send through the client, passing the per-call overrides only when there are any. */
   private ApiHttpResponse send(
       OutgoingRequest request,
@@ -2454,6 +2480,22 @@ public abstract class BaseApi {
       @Nullable java.util.function.Consumer<RetryInfo> retryListener) {
     final java.util.function.Supplier<Map<String, String>> retryHeaders =
         retryHeaders(request, sentAuthHeaders);
+    final java.util.function.Supplier<String> retryUrl = retryUrl(request);
+    if (retryUrl != null) {
+      return apiClient.sendRequest(
+          request.method,
+          request.url,
+          request.headers,
+          request.body,
+          timeoutMillis,
+          maxRetries,
+          retryHeaders,
+          retryListener,
+          request.call.omitted(),
+          request.plainBody == null ? null : request::sendPlainBody,
+          request.call.shouldRetry(),
+          retryUrl);
+    }
     if (request.plainBody != null
         || !request.call.omitted().isEmpty()
         || request.call.shouldRetry() != null) {
@@ -2504,6 +2546,23 @@ public abstract class BaseApi {
       @Nullable java.util.function.Consumer<RetryInfo> retryListener) {
     final java.util.function.Supplier<Map<String, String>> retryHeaders =
         retryHeaders(request, sentAuthHeaders);
+    final java.util.function.Supplier<String> retryUrl = retryUrl(request);
+    if (retryUrl != null) {
+      return apiClient.sendStreaming(
+          request.method,
+          request.url,
+          request.headers,
+          request.body,
+          timeoutMillis,
+          maxRetries,
+          idleTimeoutMillis,
+          retryHeaders,
+          retryListener,
+          request.call.omitted(),
+          request.plainBody == null ? null : request::sendPlainBody,
+          request.call.shouldRetry(),
+          retryUrl);
+    }
     if (request.plainBody != null
         || !request.call.omitted().isEmpty()
         || request.call.shouldRetry() != null) {

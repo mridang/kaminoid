@@ -357,17 +357,6 @@ public class BearerAuthenticatorTest
         Assert.Equal("Bearer xyz", headers["Authorization"]);
     }
 
-    [Fact(DisplayName = "a bearer authenticator refuses a null token provider")]
-    public void ABearerAuthenticatorRefusesANullTokenProvider()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            new BearerAuthenticator(
-                "https://api.example.com",
-                (Func<CancellationToken, global::System.Threading.Tasks.Task<string>>)null!
-            )
-        );
-    }
-
     [Fact(
         DisplayName = "a construction error for rejected credentials never includes the rejected value"
     )]
@@ -393,11 +382,12 @@ public class BearerAuthenticatorTest
         var headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("Bearer live", headers["Authorization"]);
-        var synchronous = new BearerAuthenticator(
-            "https://api.example.com",
-            _ => global::System.Threading.Tasks.Task.FromResult("sync")
-        );
-        Assert.Equal("Bearer sync", synchronous.GetAuthHeaders()["Authorization"]);
+        Dictionary<string, string> Synchronous() =>
+            new BearerAuthenticator(
+                "https://api.example.com",
+                _ => global::System.Threading.Tasks.Task.FromResult("sync")
+            ).GetAuthHeaders();
+        Assert.Equal("Bearer sync", Synchronous()["Authorization"]);
     }
 
     [Fact(

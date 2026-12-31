@@ -13,6 +13,8 @@ package petstore_test
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -1042,6 +1044,61 @@ func TestComposedSchema_ACopyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeep
 	}
 	if without := with.WithoutDosage(); without.Dosage != nil || with.Dosage == nil {
 		t.Error("expected WithoutDosage to clear the copy only")
+	}
+}
+
+// matchFood is the type switch on ActualInstance that Go callers write in place of a match method.
+func matchFood(food models.PetFood, onDryFood func(models.DryFood) (string, error), onWetFood func(models.WetFood) (string, error)) (string, error) {
+	switch held := food.ActualInstance().(type) {
+	case models.DryFood:
+		return onDryFood(held)
+	case models.WetFood:
+		return onWetFood(held)
+	}
+	return "", errors.New("no declared variant")
+}
+
+// Go methods take no type parameters, so a union has no match method: ActualInstance hands a type switch the held variant.
+func TestComposedSchema_MatchCallsTheFunctionOfTheVariantTheUnionHoldsAndReturnsItsResult(t *testing.T) {
+	t.Parallel()
+	var food models.PetFood
+	if err := json.Unmarshal([]byte(`{"foodType":"dry","weightKg":2.5}`), &food); err != nil {
+		t.Fatalf("failed to deserialize PetFood: %v", err)
+	}
+	got, err := matchFood(food,
+		func(dry models.DryFood) (string, error) { return fmt.Sprintf("dry %v", dry.WeightKg), nil },
+		func(models.WetFood) (string, error) { return "wet", nil })
+	if err != nil || got != "dry 2.5" {
+		t.Errorf("expected the dry food function to run, got %q and %v", got, err)
+	}
+
+	var slot models.SlotChoice
+	if err := json.Unmarshal([]byte(`{"text":"a"}`), &slot); err != nil {
+		t.Fatalf("failed to deserialize SlotChoice: %v", err)
+	}
+	switch held := slot.ActualInstance().(type) {
+	case models.TextChoice:
+		if held.Text == nil || *held.Text != "a" {
+			t.Errorf("expected the text a, got %+v", held)
+		}
+	default:
+		t.Errorf("expected the text choice, got %T", held)
+	}
+}
+
+// Go methods take no type parameters, so a union has no match method: the error of a type switch case is the caller's own.
+func TestComposedSchema_AnErrorThrownByAMatchHandlerReachesTheCallerOfMatch(t *testing.T) {
+	t.Parallel()
+	var food models.PetFood
+	if err := json.Unmarshal([]byte(`{"foodType":"dry","weightKg":2.5}`), &food); err != nil {
+		t.Fatalf("failed to deserialize PetFood: %v", err)
+	}
+	failure := errors.New("handler failed")
+	_, err := matchFood(food,
+		func(models.DryFood) (string, error) { return "", failure },
+		func(models.WetFood) (string, error) { return "wet", nil })
+	if err != failure {
+		t.Errorf("expected the error of the dry food handler, got %v", err)
 	}
 }
 

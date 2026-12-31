@@ -30,6 +30,8 @@ interface NoticesApiInterface {
      * The `acknowledgeNotice` operation.
      *
      * - Tags: notices
+     *
+     * POST /notices/acknowledgement
      */
     suspend fun acknowledgeNotice(options: AcknowledgeNoticeOptions? = null): NoticeAcknowledgement
 
@@ -37,6 +39,8 @@ interface NoticesApiInterface {
      * The `acknowledgeNotice` operation with its status code, headers and body.
      *
      * - Tags: notices
+     *
+     * POST /notices/acknowledgement
      */
     suspend fun acknowledgeNoticeWithHttpInfo(options: AcknowledgeNoticeOptions? = null): ApiResult<NoticeAcknowledgement>
 
@@ -44,6 +48,8 @@ interface NoticesApiInterface {
      * The request that `acknowledgeNotice` would send first, built and not sent.
      *
      * - Tags: notices
+     *
+     * POST /notices/acknowledgement
      */
     suspend fun acknowledgeNoticeAsRequest(options: AcknowledgeNoticeOptions? = null): BuiltRequest
 
@@ -51,6 +57,8 @@ interface NoticesApiInterface {
      * The `acknowledgeNotice` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: notices
+     *
+     * POST /notices/acknowledgement
      */
     suspend fun acknowledgeNoticeWithStreamingResponse(options: AcknowledgeNoticeOptions? = null): ByteStream
 
@@ -58,6 +66,8 @@ interface NoticesApiInterface {
      * The `attachNoticeImage` operation.
      *
      * - Tags: notices
+     *
+     * PUT /notices/attachment
      */
     suspend fun attachNoticeImage(
         body: BodySource,
@@ -69,6 +79,8 @@ interface NoticesApiInterface {
      * The `attachNoticeImage` operation with its status code, headers and body.
      *
      * - Tags: notices
+     *
+     * PUT /notices/attachment
      */
     suspend fun attachNoticeImageWithHttpInfo(
         body: BodySource,
@@ -80,6 +92,8 @@ interface NoticesApiInterface {
      * The request that `attachNoticeImage` would send first, built and not sent.
      *
      * - Tags: notices
+     *
+     * PUT /notices/attachment
      */
     suspend fun attachNoticeImageAsRequest(
         body: BodySource,

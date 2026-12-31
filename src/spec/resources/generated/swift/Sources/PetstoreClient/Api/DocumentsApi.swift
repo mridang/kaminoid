@@ -37,6 +37,8 @@ public final class DocumentsApi: BaseApi, DocumentsApiProtocol, @unchecked Senda
   ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   public func searchDocuments(options: SearchDocumentsOptions? = nil) async throws -> DocumentShapes
   {
     let result = try await searchDocumentsWithHTTPInfo(options: options)
@@ -54,6 +56,8 @@ public final class DocumentsApi: BaseApi, DocumentsApiProtocol, @unchecked Senda
   /// The searchDocuments operation, with its status code, headers and body.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   public func searchDocumentsWithHTTPInfo(options: SearchDocumentsOptions? = nil) async throws
     -> ApiResult<DocumentShapes>
   {
@@ -109,6 +113,8 @@ public final class DocumentsApi: BaseApi, DocumentsApiProtocol, @unchecked Senda
   /// call hook is not called.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   public func searchDocumentsAsRequest(options: SearchDocumentsOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -120,6 +126,8 @@ public final class DocumentsApi: BaseApi, DocumentsApiProtocol, @unchecked Senda
   /// close it.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   public func searchDocumentsWithStreamingResponse(options: SearchDocumentsOptions? = nil)
     async throws -> ByteStream
   {

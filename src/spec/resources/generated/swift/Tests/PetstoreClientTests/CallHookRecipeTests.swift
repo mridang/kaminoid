@@ -413,6 +413,28 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(rig.collected.requests.count == 1)
   }
 
+  /* The metrics API of opentelemetry-swift cannot name a unit, so the recipe creates no instrument: it hands the
+     count and the duration in seconds to closures, and gives the span of a failed call no description. */
+  @Test("metric instruments carry a name and a unit but no description")
+  func testMetricInstrumentsCarryANameAndAUnitButNoDescription() async throws {
+    let rig = Rig()
+
+    await #expect(throws: ApiException.self) {
+      try await call(
+        rig.hook(),
+        transport: Transport(status: 503, clock: ManualClock(), elapse: .milliseconds(1500)))
+    }
+
+    let span = try #require(rig.spans.first)
+    guard case .error(let description) = span.status else {
+      Issue.record("the span of a failed call must be marked as an error")
+      return
+    }
+    #expect(description.isEmpty)
+    #expect(rig.collected.requests == [span.attributes])
+    #expect(rig.collected.timings.map(\.0) == [1.5])
+  }
+
   @Test("the request count is incremented once per call with the same attributes as the span")
   func testTheRequestCountIsIncrementedOncePerCallWithTheSameAttributesAsTheSpan() async throws {
     let rig = Rig()

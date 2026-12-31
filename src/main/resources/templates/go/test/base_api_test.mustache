@@ -6575,7 +6575,7 @@ func (c retryCounter) Finish({{packageName}}.CallOutcome) {}
 
 func (c retryCounter) Retry({{packageName}}.RetryInfo) { c.retries.Add(1) }
 
-func TestBaseApi_AnHTTP_2ErrorStatusRaisesTheSameAPIErrorAsHTTP_1_1(t *testing.T) {
+func TestBaseApi_AnHTTP2ErrorStatusRaisesTheSameAPIErrorAsAPlainHTTPOne(t *testing.T) {
 	t.Parallel()
 	config := {{packageName}}.NewConfigurationBuilder().BaseURL(http2URL + "/alpn/missing").Build()
 	api := {{packageName}}.NewPetApi(alpnClient(t, alpnBuilder().MaxRetries(0)), config, nil, {{packageName}}.Credentials{})

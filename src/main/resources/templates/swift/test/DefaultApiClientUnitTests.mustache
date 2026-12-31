@@ -1804,25 +1804,6 @@ import Security
         #expect(await server.waitForClientGone(), "the connection was aborted")
     }
 
-    /* The listener reads the token from another thread, which can answer only while the token's lock is free. */
-    @Test("a listener added to a cancelled token runs outside its lock")
-    func testAListenerAddedToACancelledTokenRunsOutsideItsLock() {
-        let token = CancellationToken()
-        token.cancel()
-        let answered = CallCounter()
-        token.onCancel {
-            let read = DispatchSemaphore(value: 0)
-            DispatchQueue.global().async {
-                _ = token.isCancelled
-                read.signal()
-            }
-            if read.wait(timeout: .now() + 5) == .success {
-                _ = answered.next()
-            }
-        }
-        #expect(answered.count == 1)
-    }
-
     /* A task that waits for its turn is not a second waiter of the body, which would end the process. */
     @Test("concurrent reads of a streamed body take turns and each gets its own bytes")
     func testConcurrentReadsOfAStreamedBodyTakeTurnsAndEachGetsItsOwnBytes() async throws {
@@ -5077,5 +5058,29 @@ extension DefaultApiClientUnitTests {
         }
         #expect(error?.message == "Unsupported Content-Encoding 'br'")
         #expect(error?.statusCode == 200)
+    }
+}
+
+extension DefaultApiClientUnitTests {
+    // Language specific: Swift's NSLock is not reentrant, so a listener run under the token's lock would deadlock.
+    @Suite("language specifics") final class LanguageSpecifics {
+        /* The listener reads the token from another thread, which can answer only while the token's lock is free. */
+        @Test("a listener added to a cancelled token runs outside its lock")
+        func testAListenerAddedToACancelledTokenRunsOutsideItsLock() {
+            let token = CancellationToken()
+            token.cancel()
+            let answered = CallCounter()
+            token.onCancel {
+                let read = DispatchSemaphore(value: 0)
+                DispatchQueue.global().async {
+                    _ = token.isCancelled
+                    read.signal()
+                }
+                if read.wait(timeout: .now() + 5) == .success {
+                    _ = answered.next()
+                }
+            }
+            #expect(answered.count == 1)
+        }
     }
 }

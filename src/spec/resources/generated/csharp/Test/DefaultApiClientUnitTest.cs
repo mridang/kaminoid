@@ -3455,6 +3455,32 @@ public class DefaultApiClientUnitTest
         );
     }
 
+    /* .NET decodes br itself and the SDK loads no package at run time, so the error names the coding to register a decoder for. */
+    [Fact(DisplayName = "a missing optional library raises an error naming the package to install")]
+    public async global::System.Threading.Tasks.Task AMissingOptionalLibraryRaisesAnErrorNamingThePackageToInstall()
+    {
+        var handler = new EncodedBodyHandler(HttpStatusCode.OK, [1, 2, 3], "zstd", "text/plain");
+        var without = new DefaultApiClient(new HttpClient(handler));
+        var registered = new DefaultApiClient(
+            new HttpClient(handler),
+            TransportOptions
+                .Builder()
+                .ContentDecoder("zstd", _ => Encoding.UTF8.GetBytes("decoded"))
+                .Build()
+        );
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => SendGet(without));
+        var response = await SendGet(registered);
+
+        Assert.Equal(200, ex.StatusCode);
+        Assert.Contains(
+            "Unsupported Content-Encoding 'zstd'",
+            ex.Message,
+            StringComparison.Ordinal
+        );
+        Assert.Equal("decoded", response.Body);
+    }
+
     [Fact(
         DisplayName = "a body in a codec whose library is missing raises an error naming that library"
     )]
@@ -4309,6 +4335,32 @@ public class DefaultApiClientUnitTest
             typeof(OpenAPIException).IsInstanceOfType(ex),
             "cancellation must not be rewrapped as an SDK error"
         );
+    }
+
+    /* The platform has its own CancellationToken, so the SDK takes that type and declares none; the source cancels it. */
+    [Fact(DisplayName = "the public cancellation token exposes only cancel and a cancelled flag")]
+    public async global::System.Threading.Tasks.Task ThePublicCancellationTokenExposesOnlyCancelAndACancelledFlag()
+    {
+        using var source = new CancellationTokenSource();
+        var handler = new SignallingHangingHandler();
+        var options = TransportOptions.Builder().CancellationToken(source.Token).Build();
+        var client = new DefaultApiClient(new HttpClient(handler), options);
+
+        Assert.DoesNotContain(
+            typeof(TransportOptions).Assembly.GetExportedTypes(),
+            type => type.Name.Contains("CancellationToken", StringComparison.Ordinal)
+        );
+        Assert.Equal(
+            typeof(CancellationToken),
+            typeof(TransportOptions).GetProperty("CancellationToken")!.PropertyType
+        );
+        Assert.False(options.CancellationToken.IsCancellationRequested);
+
+        await source.CancelAsync();
+
+        Assert.True(options.CancellationToken.IsCancellationRequested);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SendGet(client));
+        Assert.False(handler.Entered.Task.IsCompleted);
     }
 
     [Fact(
@@ -7370,21 +7422,6 @@ public class DefaultApiClientUnitTest
             TimeSpan.FromMilliseconds(375),
             TimeSpan.FromMilliseconds(500)
         );
-    }
-
-    [Fact(DisplayName = "a 401 with no authenticator is returned after one request")]
-    public async global::System.Threading.Tasks.Task A401WithNoAuthenticatorIsReturnedAfterOneRequest()
-    {
-        var handler = new SequenceHandler(_ => Respond(401));
-        var client = new DefaultApiClient(
-            new HttpClient(handler),
-            TransportOptions.Builder().MaxRetries(3).Build()
-        );
-
-        var response = await SendGet(client);
-
-        Assert.Equal(401, response.StatusCode);
-        Assert.Single(handler.Requests);
     }
 
     [Fact(

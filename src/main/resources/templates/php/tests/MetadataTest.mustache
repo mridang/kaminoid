@@ -583,16 +583,22 @@ function readmeLink(string $label): ?string
 test('the project link is declared in the package metadata and the readme', function (): void {
     expect(readmeLink('Homepage'))->toBe(composerLink('homepage'));
     expect(readmeLink('Repository'))->toBe(composerLink('support', 'source'));
+    expect(readmeLink('Documentation'))->toBe(composerLink('support', 'docs'));
+    expect(readmeLink('Issues'))->toBe(composerLink('support', 'issues'));
 });
 
+{{#phpDocs.issueTrackerUrl}}
 test('the issue tracker link is declared in the package metadata and the readme', function (): void {
     expect(readmeLink('Issues'))->toBe(composerLink('support', 'issues'));
 });
 
+{{/phpDocs.issueTrackerUrl}}
+{{#phpDocs.documentationUrl}}
 test('the documentation link is declared in the package metadata and the readme', function (): void {
     expect(readmeLink('Documentation'))->toBe(composerLink('support', 'docs'));
 });
 
+{{/phpDocs.documentationUrl}}
 test('the skills models sample builds or copies a valid model', function (): void {
     $category = new Category(id: 1, name: 'dogs');
     $copy = $category->withName('cats');

@@ -129,8 +129,8 @@ class PetApiTest {
     }
 
     @Test
-    @DisplayName("an HTTP/2 error status raises the same API error as HTTP/1.1")
-    void anHttp2ErrorStatusRaisesTheSameApiErrorAsHttp11() {
+    @DisplayName("an HTTP2 error status raises the same API error as a plain HTTP one")
+    void anHttp2ErrorStatusRaisesTheSameApiErrorAsAPlainHttpOne() {
         Configuration config = Configuration.builder()
                 .baseUrl(ChasmContainer.getHttp2Url() + "/alpn/missing")
                 .build();

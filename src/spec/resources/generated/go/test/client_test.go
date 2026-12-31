@@ -890,6 +890,34 @@ func TestClient_ClosingTheSDKClientDoesNotCloseAnHTTPClientOrSessionTheCallerSup
 	_ = resp.Body.Close()
 }
 
+// Go has no optional parameters: the token and the provider belong to two constructors, so passing both does not compile.
+func TestClient_PassingBothATokenAndATokenProviderIsRejectedWithAnError(t *testing.T) {
+	t.Parallel()
+	provider := reflect.TypeFor[auth.TokenProvider]()
+	for name, constructor := range map[string]struct {
+		function  any
+		texts     int
+		providers int
+	}{
+		"token":    {petstore.NewClientWithToken, 2, 0},
+		"provider": {petstore.NewClientWithTokenProvider, 1, 1},
+	} {
+		texts, providers := 0, 0
+		signature := reflect.TypeOf(constructor.function)
+		for i := range signature.NumIn() {
+			switch {
+			case signature.In(i) == provider:
+				providers++
+			case signature.In(i).Kind() == reflect.String:
+				texts++
+			}
+		}
+		if texts != constructor.texts || providers != constructor.providers {
+			t.Errorf("%s: expected %d texts and %d providers, got %d and %d", name, constructor.texts, constructor.providers, texts, providers)
+		}
+	}
+}
+
 // A timeout still raises the network timeout error when the call's context is supplied but never cancelled.
 func TestClient_ATimeoutStillRaisesTheNetworkTimeoutErrorWhenAnUnusedCancellationTokenIsSupplied(t *testing.T) {
 	t.Parallel()

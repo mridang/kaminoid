@@ -500,6 +500,30 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
+  @DisplayName("an oauth2 credential read from the environment with a line break is refused")
+  void anOAuth2CredentialReadFromTheEnvironmentWithALineBreakIsRefused() {
+    for (String variable : List.of(CLIENT_ID_VARIABLE, CLIENT_SECRET_VARIABLE)) {
+      Map<String, String> environment =
+          new java.util.HashMap<>(
+              Map.of(CLIENT_ID_VARIABLE, "from-env", CLIENT_SECRET_VARIABLE, "from-env-secret"));
+      environment.put(variable, "bad\r\nvalue");
+
+      IllegalArgumentException refused =
+          assertThrows(
+              IllegalArgumentException.class,
+              () ->
+                  new MachineAuthClientCredentialsAuthenticator(
+                      "https://api.example.com", null, null, environment));
+
+      assertEquals(
+          "The '"
+              + (variable.equals(CLIENT_ID_VARIABLE) ? "clientId" : "clientSecret")
+              + "' credential of the 'machineAuth' security scheme must not contain CR, LF or NUL",
+          refused.getMessage());
+    }
+  }
+
+  @Test
   @DisplayName("an oauth2 credential read from the environment without a line break is accepted")
   void anOAuth2CredentialReadFromTheEnvironmentWithoutALineBreakIsAccepted() {
     MachineAuthClientCredentialsAuthenticator auth =

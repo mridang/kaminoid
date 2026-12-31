@@ -55,6 +55,8 @@ class HealthApi extends BaseApi implements HealthApiInterface
      *
      * Response 200 example: Example
      * pong
+     *
+     * GET /health/ping
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PingHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -87,6 +89,8 @@ class HealthApi extends BaseApi implements HealthApiInterface
     /**
      * Reports that the service is up, with a body that names no model, with its status code, headers and body.
      * Tags: health
+     *
+     * GET /health/ping
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PingHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -212,6 +216,8 @@ class HealthApi extends BaseApi implements HealthApiInterface
      *
      * Response 200 example: Example
      * ok
+     *
+     * GET /health/probe/{probe}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ProbeHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -245,6 +251,8 @@ class HealthApi extends BaseApi implements HealthApiInterface
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Probes one component, whose path parameter is an inline union with no schema name, with its status code, headers and body.
      * Tags: health
+     *
+     * GET /health/probe/{probe}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ProbeHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.

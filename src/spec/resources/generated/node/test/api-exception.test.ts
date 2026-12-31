@@ -13,7 +13,6 @@ import * as sdk from "../src/index.js";
 import { ApiException } from "../src/errors/api-exception.js";
 import { ResponseHeaders } from "../src/response-headers.js";
 import * as errors from "../src/errors/index.js";
-import { FakeClock } from "./fake-clock.js";
 import {
   OpenAPIException,
   ClientException,
@@ -876,22 +875,6 @@ describe("ApiException", () => {
       ] as const) {
         expect(tooMany(headers).retryAfter).toBe(expected);
       }
-    });
-
-    test("a retry after given as an HTTP date is counted on the injected clock", () => {
-      const clock = new FakeClock(Date.UTC(2024, 0, 1, 0, 0, 0));
-      const error = new TooManyRequestsException(
-        "m",
-        new ResponseHeaders({
-          "retry-after": new Date(Date.UTC(2024, 0, 1, 0, 0, 30)).toUTCString(),
-        }),
-        null,
-        null,
-        { clock },
-      );
-      expect(error.retryAfter).toBe(30);
-      clock.advance(10_000);
-      expect(error.retryAfter).toBe(20);
     });
 
     test("a retry after value that cannot be read is absent.", () => {

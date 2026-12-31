@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
 
 @SuppressWarnings("NullAway")
 class TransportOptionsTest {
@@ -386,7 +387,7 @@ class TransportOptionsTest {
     assertNull(opts.getMaxRedirects());
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(ints = {-1, 0})
   @DisplayName("rejects a non positive timeout with the canonical message")
   void rejectsANonPositiveTimeoutWithTheCanonicalMessage(int timeout) {
@@ -473,7 +474,7 @@ class TransportOptionsTest {
     assertFalse(((Object) ex) instanceof OpenAPIException);
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource(
       delimiter = '|',
       value = {

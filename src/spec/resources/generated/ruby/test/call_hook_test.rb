@@ -144,6 +144,13 @@ describe Petstore::Client::CallHook do
     _(chain.start(info, {})).must_be_nil
   end
 
+  # The hooks are a splat parameter, so a null list arrives as one hook that is nil.
+  it 'a call hook chain refuses a null hook list' do
+    error = _ { Petstore::Client::CallHook.chain(nil) }.must_raise ArgumentError
+
+    _(error.message).must_equal 'every hook must respond to start'
+  end
+
   it 'a chain of no hooks does nothing' do
     # No hook gives an observer, so the chain gives none.
     _(Petstore::Client::CallHook.chain.start(info, {})).must_be_nil

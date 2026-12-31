@@ -1175,7 +1175,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
     for body <- [
           %{"a\r\nb" => "text"},
           %{"a\nb" => %{"held" => 1}},
-          %{"a\0b" => {:raw, <<1>>}},
+          %{"a\0b" => {:raw, PetstoreClient.BodySource.of(<<1>>)}},
           %{"a\r\nb" => nested.(%{"inner" => "x"})},
           %{"outer" => nested.(%{"a\nb" => "x"})}
         ] do

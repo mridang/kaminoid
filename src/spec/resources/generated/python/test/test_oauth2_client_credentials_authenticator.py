@@ -490,6 +490,33 @@ class TestMachineAuthWrapper:
         assert "client_id=env-id" in body
         assert "client_secret=env-client-secret" in body
 
+    @pytest.mark.parametrize("field", ["client_id", "client_secret"])
+    def test_an_oauth2_credential_read_from_the_environment_with_a_line_break_is_refused(
+        self, environment: Any, field: str
+    ) -> None:
+        from petstore_client.auth.oauth.machine_auth_client_credentials_authenticator import (
+            MachineAuthClientCredentialsAuthenticator,
+        )
+
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", "env-id"
+        )
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+            "env-client-secret",
+        )
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_" + field.upper(),
+            "bad\r\nvalue",
+        )
+
+        with pytest.raises(ValueError) as refused:
+            MachineAuthClientCredentialsAuthenticator("https://api.example.com")
+        assert (
+            str(refused.value)
+            == f"The credential '{field}' must not contain CR, LF or NUL"
+        )
+
 
 class TestClientCredentialsRedactedRepr:
     def test_the_redacted_repr_shows_the_non_secret_fields(self) -> None:

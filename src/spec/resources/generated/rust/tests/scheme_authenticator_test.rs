@@ -1174,6 +1174,27 @@ mod api_key_header_authenticator {
         )]
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_api_key_header_authenticator_reads_a_non_empty_value_from_its_own_environment_variable(
+    ) {
+        let auth = with_variables(&set_all(), || {
+            ApiKeyHeaderAuthenticator::new("https://api.example.com", None)
+                .expect("the key is read from its environment variable")
+        });
+        let headers = auth.auth_headers().await;
+        assert!(
+            headers.values().any(|value| value == "value-api_key"),
+            "the key is sent in its header, got: {:?}",
+            headers
+        );
+        with_variables(&empty_all(), || {
+            assert!(
+                ApiKeyHeaderAuthenticator::new("https://api.example.com", None).is_err(),
+                "an empty variable is refused"
+            );
+        });
+    }
+
     #[test]
     fn the_api_key_header_scheme_treats_an_empty_variable_as_unset_and_names_it() {
         with_variables(&empty_all(), || {

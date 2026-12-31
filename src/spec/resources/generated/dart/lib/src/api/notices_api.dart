@@ -114,6 +114,8 @@ class NoticesApi extends BaseApi implements NoticesApiInterface {
   /// ```json
   /// {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}
   /// ```
+  ///
+  /// `POST /notices/acknowledgement`
   @override
   Future<NoticeAcknowledgement> acknowledgeNotice(
     AcknowledgeNoticeOptions? options,
@@ -141,6 +143,8 @@ class NoticesApi extends BaseApi implements NoticesApiInterface {
   ///
   /// - Tags: notices
   ///
+  ///
+  /// `POST /notices/acknowledgement`
   @override
   Future<ApiResult<NoticeAcknowledgement>> acknowledgeNoticeWithHttpInfo(
     AcknowledgeNoticeOptions? options,
@@ -251,6 +255,8 @@ class NoticesApi extends BaseApi implements NoticesApiInterface {
   /// - Tags: notices
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `PUT /notices/attachment`
   @override
   Future<void> attachNoticeImage(
     BodySource body,
@@ -264,6 +270,8 @@ class NoticesApi extends BaseApi implements NoticesApiInterface {
   ///
   /// - Tags: notices
   ///
+  ///
+  /// `PUT /notices/attachment`
   @override
   Future<ApiResult<void>> attachNoticeImageWithHttpInfo(
     BodySource body,

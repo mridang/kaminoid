@@ -226,7 +226,7 @@ test('a client built without a token reads it from the environment', function ()
     });
 });
 
-test('the bearer token environment variable is read once at construction', function (): void {
+test('the environment variable is read once at construction', function (): void {
     withBearerTokenEnvironment('first', function (): void {
         $auth = new PetStoreBearerAuthenticator('https://api.example.com');
         putenv('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN=second');
@@ -248,6 +248,13 @@ test('the bearer token environment variable is read once at construction', funct
         });
     }
     expect($wrappers)->toBeGreaterThan(0);
+
+    withBearerEnvValues(['SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY' => 'from-env'], function (): void {
+        $auth = new \PetstoreClient\Auth\ApiKeyHeaderAuthenticator('https://api.example.com');
+        putenv('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY=changed');
+        expect(array_values(array_merge($auth->getAuthHeaders(), $auth->getQueryParams(), $auth->getCookieParams())))
+            ->toBe(['from-env']);
+    });
 });
 
 test('a client built without a host or token takes each from the environment when not passed', function (): void {

@@ -1910,7 +1910,7 @@ defmodule PetstoreClient.ClientTest do
   end
 
   test "every client factory passes the call hook on to the client it builds" do
-    hook = {PetstoreClient.LoggingCallHook, level: :debug}
+    hook = PetstoreClient.LoggingCallHook
 
     authenticator =
       PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", "test-token")

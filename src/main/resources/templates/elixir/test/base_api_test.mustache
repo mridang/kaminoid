@@ -251,7 +251,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     module.new({{moduleName}}.DefaultApiClient.new(transport), config, BearerAuthenticator.new("http://localhost", "test-token"))
   end
 
-  test "an HTTP/2 error status raises the same API error as HTTP/1.1" do
+  test "an http2 error status raises the same api error as a plain http one" do
     api = alpn_api({{moduleName}}.Api.PetApi, "/alpn/missing", max_retries: 0)
 
     assert {:error, %{{moduleName}}.Errors.NotFoundException{} = error} = {{moduleName}}.Api.PetApi.get_pet_by_id(api, 1)

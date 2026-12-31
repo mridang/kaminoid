@@ -245,6 +245,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      * @param pet Create a new pet in the store (required)
      * @return Pet
      * @throws ApiException if fails to make API call
@@ -295,6 +297,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPet",
@@ -333,6 +337,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPet",
@@ -407,6 +413,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPet",
@@ -442,6 +450,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
      * @param petId  (required)
      * @param petLabel  (required)
@@ -489,6 +499,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetLabel",
@@ -528,6 +540,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetLabel",
@@ -612,6 +626,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -657,6 +673,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetLabel_form",
@@ -695,6 +713,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetLabel_form",
@@ -783,6 +803,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      * Uploads one or more photos with structured metadata. The metadata part is serialised as JSON within the multipart body.
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -835,6 +857,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetPhotos",
@@ -873,6 +897,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetPhotos",
@@ -967,6 +993,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetPhotos",
@@ -1002,6 +1030,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      * @param petId  (required)
      * @param petTreatment  (required)
      * @return PetTreatment
@@ -1048,6 +1078,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetTreatment",
@@ -1081,6 +1113,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetTreatment",
@@ -1153,6 +1187,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      */
     @com.example.petstore.OperationDetails(
         operationId = "addPetTreatment",
@@ -1183,6 +1219,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/notes/append
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws ApiException if fails to make API call
@@ -1226,6 +1264,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/notes/append
      */
     @com.example.petstore.OperationDetails(
         operationId = "appendPetNote",
@@ -1264,6 +1304,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/notes/append
      */
     @com.example.petstore.OperationDetails(
         operationId = "appendPetNote",
@@ -1345,6 +1387,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      * Declares multipart/mixed so a declared multipart subtype other than form-data must reach the transport.
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1396,6 +1440,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      */
     @com.example.petstore.OperationDetails(
         operationId = "attachPetFiles",
@@ -1434,6 +1480,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      */
     @com.example.petstore.OperationDetails(
         operationId = "attachPetFiles",
@@ -1521,6 +1569,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      */
     @com.example.petstore.OperationDetails(
         operationId = "attachPetFiles",
@@ -1556,6 +1606,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      * The image part lists two content types, so the caller picks one (D297). The note part has a header with no fixed value, which the caller supplies (D298), and one header whose value the document fixes.
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1607,6 +1659,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      */
     @com.example.petstore.OperationDetails(
         operationId = "attachPetImage",
@@ -1645,6 +1699,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      */
     @com.example.petstore.OperationDetails(
         operationId = "attachPetImage",
@@ -1737,6 +1793,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      */
     @com.example.petstore.OperationDetails(
         operationId = "attachPetImage",
@@ -1772,6 +1830,8 @@ class PetApi :
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
      * @param adoption  (required)
      * @return Adoption
@@ -1816,6 +1876,8 @@ class PetApi :
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAdoption",
@@ -1848,6 +1910,8 @@ class PetApi :
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAdoption",
@@ -1910,6 +1974,8 @@ class PetApi :
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAdoption",
@@ -1939,6 +2005,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
+     *
+     * DELETE /pet/{petId}
      * Requires the OAuth scopes `pets:write` of `machineAuth`.
      * @param petId Pet id to delete (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1984,6 +2052,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
+     *
+     * DELETE /pet/{petId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "deletePet",
@@ -2022,6 +2092,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
+     *
+     * DELETE /pet/{petId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "deletePet",
@@ -2121,6 +2193,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/documents/{documentId}
      * Returns the raw document bytes as an octet-stream. The original MIME type is communicated via the Content-Type response header.
      * @param petId  (required)
      * @param documentId  (required)
@@ -2175,6 +2249,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/documents/{documentId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "downloadPetDocument",
@@ -2214,6 +2290,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/documents/{documentId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "downloadPetDocument",
@@ -2300,6 +2378,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      * @param bornOn Date of birth to match (required)
      * @return List<Pet>
      * @throws ApiException if fails to make API call
@@ -2349,6 +2429,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      */
     @com.example.petstore.OperationDetails(
         operationId = "findPetsBornOn",
@@ -2387,6 +2469,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      */
     @com.example.petstore.OperationDetails(
         operationId = "findPetsBornOn",
@@ -2460,6 +2544,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      */
     @com.example.petstore.OperationDetails(
         operationId = "findPetsBornOn",
@@ -2497,6 +2583,8 @@ class PetApi :
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return List<Pet>
      * @throws ApiException if fails to make API call
@@ -2553,6 +2641,8 @@ class PetApi :
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
@@ -2597,6 +2687,8 @@ class PetApi :
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     @com.example.petstore.OperationDetails(
@@ -2686,6 +2778,8 @@ class PetApi :
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     @com.example.petstore.OperationDetails(
@@ -2724,6 +2818,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      * @param petId  (required)
      * @param server The server to send the request to, or null for the default.
      * @return Pet
@@ -2776,6 +2872,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     @com.example.petstore.OperationDetails(
         operationId = "getExternalPetInfo",
@@ -2815,6 +2913,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     @com.example.petstore.OperationDetails(
         operationId = "getExternalPetInfo",
@@ -2896,6 +2996,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     @com.example.petstore.OperationDetails(
         operationId = "getExternalPetInfo",
@@ -2932,6 +3034,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      * @param petId  (required)
      * @param server The server to send the request to, or null for the default.
      * @return Pet
@@ -2984,6 +3088,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMultiServerPetInfo",
@@ -3023,6 +3129,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMultiServerPetInfo",
@@ -3104,6 +3212,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMultiServerPetInfo",
@@ -3140,6 +3250,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar
      * Returns the raw image bytes of the pet's current avatar.
      * @param petId  (required)
      * @return ByteStream
@@ -3191,6 +3303,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetAvatar",
@@ -3229,6 +3343,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetAvatar",
@@ -3307,6 +3423,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      * Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI without a separate image request.
      * @param petId  (required)
      * @return ByteArray
@@ -3358,6 +3476,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetAvatarThumbnail",
@@ -3396,6 +3516,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetAvatarThumbnail",
@@ -3475,6 +3597,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetAvatarThumbnail",
@@ -3511,6 +3635,8 @@ class PetApi :
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      * Returns a single pet
      * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
      * Example — Small breed ID (A common small-breed pet identifier): `1`
@@ -3572,6 +3698,8 @@ class PetApi :
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     @com.example.petstore.OperationDetails(
@@ -3613,6 +3741,8 @@ class PetApi :
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     @com.example.petstore.OperationDetails(
@@ -3705,6 +3835,8 @@ class PetApi :
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     @com.example.petstore.OperationDetails(
@@ -3742,6 +3874,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      * @param name  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Pet
@@ -3792,6 +3926,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetByName",
@@ -3830,6 +3966,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetByName",
@@ -3920,6 +4058,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetByName",
@@ -3955,6 +4095,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Pet
      * @throws ApiException if fails to make API call
@@ -4000,6 +4142,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetByNote",
@@ -4035,6 +4179,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetByNote",
@@ -4109,6 +4255,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetByNote",
@@ -4142,6 +4290,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      * Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this operation can change or be removed without notice.
      * @param petId  (required)
      * @return PetPassport
@@ -4197,6 +4347,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPassport",
@@ -4239,6 +4391,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPassport",
@@ -4322,6 +4476,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPassport",
@@ -4360,6 +4516,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
      * @param petId  (required)
      * @param photoId  (required)
@@ -4414,6 +4572,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPhoto",
@@ -4453,6 +4613,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPhoto",
@@ -4539,6 +4701,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
      * @param petId  (required)
      * @param photoId  (required)
@@ -4593,6 +4757,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPhoto_jpeg",
@@ -4632,6 +4798,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPhoto_jpeg",
@@ -4718,6 +4886,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
      * @param petId  (required)
      * @param photoId  (required)
@@ -4772,6 +4942,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPhoto_png",
@@ -4811,6 +4983,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetPhoto_png",
@@ -4897,6 +5071,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      * Returns '''plain''' text for /pets/#{id} and <b> & "c" it's done
      *
      * Response 200 example: Example
@@ -4955,6 +5131,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetSummary",
@@ -4994,6 +5172,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetSummary",
@@ -5110,6 +5290,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetSummary",
@@ -5146,6 +5328,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      * @param petId  (required)
      * @param tagName  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5199,6 +5383,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetTag",
@@ -5238,6 +5424,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetTag",
@@ -5353,6 +5541,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getPetTag",
@@ -5389,6 +5579,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      * @param petId  (required)
      * @param server The server to send the request to, or null for the default.
      * @return Pet
@@ -5441,6 +5633,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStagingPetInfo",
@@ -5480,6 +5674,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStagingPetInfo",
@@ -5561,6 +5757,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStagingPetInfo",
@@ -5597,6 +5795,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/archive
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetArchivePage
      * @throws ApiException if fails to make API call
@@ -5636,6 +5836,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/archive
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetArchive",
@@ -5665,6 +5867,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/archive
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetArchive",
@@ -5721,6 +5925,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/archive
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetArchive",
@@ -5747,6 +5953,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetCatalogPage
      * @throws ApiException if fails to make API call
@@ -5786,6 +5994,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetCatalog",
@@ -5815,6 +6025,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetCatalog",
@@ -5877,6 +6089,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetCatalog",
@@ -5903,6 +6117,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -5949,6 +6165,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetEventPage
      * @throws ApiException if fails to make API call
@@ -5988,6 +6206,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetEvents",
@@ -6017,6 +6237,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetEvents",
@@ -6073,6 +6295,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetEvents",
@@ -6099,6 +6323,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -6145,6 +6371,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return List<Pet>
      * @throws ApiException if fails to make API call
@@ -6184,6 +6412,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetFeed",
@@ -6219,6 +6449,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetFeed",
@@ -6275,6 +6507,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetFeed",
@@ -6301,6 +6535,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -6341,6 +6577,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/matches
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetMatchPage
      * @throws ApiException if fails to make API call
@@ -6380,6 +6618,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/matches
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetMatches",
@@ -6409,6 +6649,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/matches
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetMatches",
@@ -6465,6 +6707,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/matches
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetMatches",
@@ -6491,6 +6735,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetNextUrlPage
      * @throws ApiException if fails to make API call
@@ -6530,6 +6776,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetNextUrl",
@@ -6565,6 +6813,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetNextUrl",
@@ -6621,6 +6871,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetNextUrl",
@@ -6647,6 +6899,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -6689,6 +6943,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetNotePage
      * @throws ApiException if fails to make API call
@@ -6732,6 +6988,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetNotes",
@@ -6765,6 +7023,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetNotes",
@@ -6825,6 +7085,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetNotes",
@@ -6855,6 +7117,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -6904,6 +7168,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetOffsetPage
      * @throws ApiException if fails to make API call
@@ -6943,6 +7209,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetOffsets",
@@ -6972,6 +7240,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetOffsets",
@@ -7031,6 +7301,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetOffsets",
@@ -7057,6 +7329,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -7103,6 +7377,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetPageNumberPage
      * @throws ApiException if fails to make API call
@@ -7142,6 +7418,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetPageNumbers",
@@ -7171,6 +7449,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetPageNumbers",
@@ -7230,6 +7510,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetPageNumbers",
@@ -7256,6 +7538,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -7302,6 +7586,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetAfterPage
      * @throws ApiException if fails to make API call
@@ -7341,6 +7627,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetsAfter",
@@ -7370,6 +7658,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetsAfter",
@@ -7429,6 +7719,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      */
     @com.example.petstore.OperationDetails(
         operationId = "listPetsAfter",
@@ -7455,6 +7747,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -7501,6 +7795,8 @@ class PetApi :
      * Post a note in either JSON or XML
      *
      * - Tags: pet
+     *
+     * POST /notes
      * @param postNoteRequest  (required)
      * @throws ApiException if fails to make API call
      */
@@ -7528,6 +7824,8 @@ class PetApi :
      * Post a note in either JSON or XML, with its status code, headers and body.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     @com.example.petstore.OperationDetails(
         operationId = "postNote",
@@ -7551,6 +7849,8 @@ class PetApi :
      * Builds the request of [postNote] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     @com.example.petstore.OperationDetails(
         operationId = "postNote",
@@ -7604,6 +7904,8 @@ class PetApi :
      * Post a note in either JSON or XML
      *
      * - Tags: pet
+     *
+     * POST /notes
      * @param postNoteRequest  (required)
      * @throws ApiException if fails to make API call
      */
@@ -7631,6 +7933,8 @@ class PetApi :
      * Post a note in either JSON or XML, with its status code, headers and body.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     @com.example.petstore.OperationDetails(
         operationId = "postNote_xml",
@@ -7654,6 +7958,8 @@ class PetApi :
      * Builds the request of [postNoteXml] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     @com.example.petstore.OperationDetails(
         operationId = "postNote_xml",
@@ -7708,6 +8014,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      * Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the same scheme.
      * Requires the OAuth scopes `pets:read` of `machineAuth`.
      * @param petId  (required)
@@ -7754,6 +8062,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      */
     @com.example.petstore.OperationDetails(
         operationId = "readPetAsMachine",
@@ -7786,6 +8096,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      */
     @com.example.petstore.OperationDetails(
         operationId = "readPetAsMachine",
@@ -7859,6 +8171,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      */
     @com.example.petstore.OperationDetails(
         operationId = "readPetAsMachine",
@@ -7888,6 +8202,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/catalog-entries
      * @param petId  (required)
      * @param petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields  (required)
      * @throws ApiException if fails to make API call
@@ -7933,6 +8249,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/catalog-entries
      */
     @com.example.petstore.OperationDetails(
         operationId = "recordPetCatalogEntry",
@@ -7972,6 +8290,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/catalog-entries
      */
     @com.example.petstore.OperationDetails(
         operationId = "recordPetCatalogEntry",
@@ -8050,6 +8370,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/webhooks
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws ApiException if fails to make API call
@@ -8093,6 +8415,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/webhooks
      */
     @com.example.petstore.OperationDetails(
         operationId = "registerPetWebhook",
@@ -8131,6 +8455,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/webhooks
      */
     @com.example.petstore.OperationDetails(
         operationId = "registerPetWebhook",
@@ -8217,6 +8543,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/reminder
      * @param petId  (required)
      * @param petLabel  (optional)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -8264,6 +8592,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/reminder
      */
     @com.example.petstore.OperationDetails(
         operationId = "schedulePetReminder",
@@ -8303,6 +8633,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/reminder
      */
     @com.example.petstore.OperationDetails(
         operationId = "schedulePetReminder",
@@ -8395,6 +8727,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return PetNotePage
      * @throws ApiException if fails to make API call
@@ -8438,6 +8772,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchPetsByOwner",
@@ -8471,6 +8807,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchPetsByOwner",
@@ -8547,6 +8885,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchPetsByOwner",
@@ -8577,6 +8917,8 @@ class PetApi :
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      *
      * Returns the items as a lazy [Paginator]: no request is sent until you first collect its items
      * or its pages, and each next page is requested only when you ask for more. Every page is an
@@ -8626,6 +8968,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
      * @param petId  (required)
      * @param setPetAvatarRequest  (required)
@@ -8673,6 +9017,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetAvatar",
@@ -8712,6 +9058,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetAvatar",
@@ -8796,6 +9144,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
      * @param petId  (required)
      * @param body  (required)
@@ -8843,6 +9193,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetAvatar_jpeg",
@@ -8882,6 +9234,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetAvatar_jpeg",
@@ -8966,6 +9320,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
      * @param petId  (required)
      * @param body  (required)
@@ -9013,6 +9369,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetAvatar_png",
@@ -9052,6 +9410,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetAvatar_png",
@@ -9136,6 +9496,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar/thumbnail
      * Accepts either a single base64-encoded thumbnail or an array of candidates; the server selects the most suitable one.
      * @param petId  (required)
      * @param setPetAvatarThumbnailRequest  (required)
@@ -9183,6 +9545,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar/thumbnail
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetAvatarThumbnail",
@@ -9222,6 +9586,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar/thumbnail
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetAvatarThumbnail",
@@ -9306,6 +9672,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      * Submits preferences as an application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key) serialization and optional-field omission so the wire bytes are identical across every SDK.
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -9358,6 +9726,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetPreferences",
@@ -9396,6 +9766,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetPreferences",
@@ -9525,6 +9897,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      */
     @com.example.petstore.OperationDetails(
         operationId = "setPetPreferences",
@@ -9560,6 +9934,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      * @param petId ID of pet to update (required)
      * @param pet Pet object that needs to be updated (required)
      * @return Pet
@@ -9614,6 +9990,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "updatePet",
@@ -9653,6 +10031,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "updatePet",
@@ -9740,6 +10120,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "updatePet",
@@ -9776,6 +10158,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PATCH /pet/{petId}/profile
      * A property that is left out keeps its value, and a property that is null is cleared.
      * @param petId ID of the pet to update (required)
      * @param petProfileUpdate  (required)
@@ -9822,6 +10206,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PATCH /pet/{petId}/profile
      */
     @com.example.petstore.OperationDetails(
         operationId = "updatePetProfile",
@@ -9861,6 +10247,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PATCH /pet/{petId}/profile
      */
     @com.example.petstore.OperationDetails(
         operationId = "updatePetProfile",
@@ -9939,6 +10327,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      * Attaches a single adoption certificate document. No metadata fields are required alongside the file.
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -9991,6 +10381,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetCertificate",
@@ -10029,6 +10421,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetCertificate",
@@ -10114,6 +10508,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetCertificate",
@@ -10149,6 +10545,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
      * @param petId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -10201,6 +10599,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetDocument",
@@ -10239,6 +10639,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetDocument",
@@ -10342,6 +10744,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetDocument",
@@ -10377,6 +10781,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
      * @param petId  (required)
      * @param body  (required)
@@ -10431,6 +10837,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetDocument_octet",
@@ -10470,6 +10878,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetDocument_octet",
@@ -10554,6 +10964,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetDocument_octet",
@@ -10590,6 +11002,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/scan
      * Accepts the scan in any image format and returns the processed scan in whatever format the server chooses.
      * @param petId  (required)
      * @param body The scanned paperwork (required)
@@ -10647,6 +11061,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/scan
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetScan",
@@ -10687,6 +11103,8 @@ class PetApi :
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/scan
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadPetScan",

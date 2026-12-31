@@ -286,6 +286,24 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end
   end
 
+  test "an oauth2 credential read from the environment with a line break is refused" do
+    each_scheme(fn module, vars ->
+      for {arg, env} <- vars do
+        Enum.each(vars, fn {other, other_env} ->
+          System.put_env(other_env, "from-env-" <> other)
+        end)
+
+        System.put_env(env, "bad\r\nvalue")
+
+        assert_raise ArgumentError,
+                     "The credential '#{arg}' must not contain CR, LF or NUL",
+                     fn ->
+                       build(module, [@host])
+                     end
+      end
+    end)
+  end
+
   test "explicit arguments need no environment" do
     each_scheme(fn module, vars ->
       args = Enum.map(vars, fn {arg, _env} -> "explicit-" <> arg end)

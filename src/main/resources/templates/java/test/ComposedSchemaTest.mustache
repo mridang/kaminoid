@@ -527,16 +527,6 @@ class ComposedSchemaTest {
         }
 
         @Test
-        @DisplayName("match on a union that holds no declared variant fails and names the union")
-        void matchOnAUnionThatHoldsNoDeclaredVariantFailsAndNamesTheUnion() {
-            SlotChoice foreign = new SlotChoice(java.time.Duration.ZERO);
-
-            assertThatThrownBy(() -> foreign.<String>match(text -> "text", number -> "number"))
-                    .isExactlyInstanceOf(IllegalStateException.class)
-                    .hasMessage("The SlotChoice union holds no declared variant");
-        }
-
-        @Test
         @DisplayName("an error thrown by a match handler reaches the caller of match")
         void anErrorThrownByAMatchHandlerReachesTheCallerOfMatch() {
             PetFood dry = Objects.requireNonNull(serializer.deserialize("{\"foodType\":\"dry\",\"weightKg\":2.5}", PET_FOOD_TYPE));
@@ -1141,5 +1131,20 @@ class ComposedSchemaTest {
         assertTrue(ObjectSerializer.structuralEquals(a, b));
         assertFalse(ObjectSerializer.structuralEquals(a, c));
         assertEquals(ObjectSerializer.structuralHashCode(a), ObjectSerializer.structuralHashCode(b));
+    }
+
+    @Nested
+    // Language feature: Java has no closed union of unrelated types, so the wrapper holds an Object and an
+    // exhaustive match needs a run-time failure for a value of no declared variant.
+    class LanguageSpecifics {
+        @Test
+        @DisplayName("match on a union that holds no declared variant fails and names the union")
+        void matchOnAUnionThatHoldsNoDeclaredVariantFailsAndNamesTheUnion() {
+            SlotChoice foreign = new SlotChoice(java.time.Duration.ZERO);
+
+            assertThatThrownBy(() -> foreign.<String>match(text -> "text", number -> "number"))
+                    .isExactlyInstanceOf(IllegalStateException.class)
+                    .hasMessage("The SlotChoice union holds no declared variant");
+        }
     }
 }

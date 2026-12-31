@@ -31,11 +31,37 @@ import Foundation
 /// ```
 public enum TraceContextUtil {
 
+  /* Holds the registered propagator behind a lock, so replacing it while calls
+     on other threads read it is safe. */
+  private final class Registration: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: ((_ headers: inout [String: String]) -> Void)?
+
+    var current: ((_ headers: inout [String: String]) -> Void)? {
+      get {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+      }
+      set {
+        lock.lock()
+        defer { lock.unlock() }
+        value = newValue
+      }
+    }
+  }
+
+  private static let registration = Registration()
+
   /// The propagator function used to inject trace context headers.
   ///
   /// Set this at application startup to enable trace context propagation.
   /// When nil (the default), ``injectTraceContext(headers:)`` is a no-op.
-  public static var propagator: ((_ headers: inout [String: String]) -> Void)?
+  /// It can be replaced while calls are running.
+  public static var propagator: ((_ headers: inout [String: String]) -> Void)? {
+    get { registration.current }
+    set { registration.current = newValue }
+  }
 
   /// Inject the current OpenTelemetry trace context into the given headers map.
   ///

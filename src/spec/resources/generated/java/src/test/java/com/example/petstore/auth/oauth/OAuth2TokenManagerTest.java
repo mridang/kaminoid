@@ -46,6 +46,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
 
 @SuppressWarnings("NullAway")
 class OAuth2TokenManagerTest {
@@ -654,7 +655,7 @@ class OAuth2TokenManagerTest {
     assertEquals(1, callCount.get());
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource({"1,2", "0,2", "30,1", "60,1", "90,1", "120,1"})
   @DisplayName("expires in applies one margin capped at half the lifetime")
   void expiresInAppliesOneMarginCappedAtHalfTheLifetime(int expiresIn, int expectedFetches) {
@@ -682,7 +683,7 @@ class OAuth2TokenManagerTest {
     assertEquals(expectedFetches, callCount.get());
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource({
     "Bearer,true",
     "bearer,true",
@@ -957,7 +958,7 @@ class OAuth2TokenManagerTest {
     assertNull(ex.getCause());
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource(
       delimiter = '|',
       value = {
@@ -1015,7 +1016,7 @@ class OAuth2TokenManagerTest {
     assertEquals(1, callCount.get(), "float expires_in must floor to a valid cached expiry");
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource(
       delimiter = '|',
       value = {
@@ -1624,7 +1625,7 @@ class OAuth2TokenManagerTest {
    * §3.2 forbids redirects at the token endpoint; we reject the whole
    * 300-399 range (302 and 307 both shown below, plus 301/303).
    */
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(ints = {301, 302, 303, 307, 308})
   @DisplayName("token endpoint redirect is rejected")
   void tokenEndpointRedirectIsRejected(int status) {
@@ -2173,7 +2174,7 @@ class OAuth2TokenManagerTest {
     org.junit.jupiter.api.Assertions.assertFalse(second.toString().contains("dc2"));
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource(
       delimiter = '|',
       value = {
@@ -2335,7 +2336,7 @@ class OAuth2TokenManagerTest {
     assertEquals(java.util.List.of(5L, 10L, 10L), slept);
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(
       strings = {"access_denied", "expired_token", "invalid_grant"})
   @DisplayName("a refused grant or other token error ends polling with the oauth2 server error")
@@ -2466,47 +2467,47 @@ class OAuth2TokenManagerTest {
     assertEquals("client_id=my-client&scope=pets%3Aread+pets%3Awrite", bodies.get(0));
   }
 
-  @Test
-  @Timeout(60)
-  @DisplayName("virtual thread callers share one token request")
-  void virtualThreadCallersShareOneTokenRequest() {
-    AtomicInteger networkCalls = new AtomicInteger(0);
-    ApiClient client =
-        (method, url, headers, body) -> {
-          networkCalls.incrementAndGet();
-          sleepQuietly(100);
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"shared-tok\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-    OAuth2TokenManager manager = new OAuth2TokenManager();
-    manager.setApiClient(client);
-
-    Map<String, String> params = new HashMap<>();
-    params.put("grant_type", "client_credentials");
-
-    int callers = 200;
-    ConcurrentLinkedQueue<String> tokens = new ConcurrentLinkedQueue<>();
-    try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-      for (int i = 0; i < callers; i++) {
-        pool.execute(
-            () -> tokens.add(manager.getAccessToken("https://auth.example.com/token", params)));
-      }
-    }
-
-    assertEquals(
-        1, networkCalls.get(), "concurrent virtual thread callers must share one token request");
-    assertEquals(callers, tokens.size(), "every virtual thread caller must return a token");
-    for (String token : tokens) {
-      assertEquals("shared-tok", token, "all callers must observe the same token");
-    }
-  }
-
   @Nested
   // Language feature: JDK virtual threads. On JDK 21 to 23 a thread waiting on a synchronized
   // monitor (BLOCKED) pins its carrier thread, and one waiting on a ReentrantLock (WAITING) parks.
   class LanguageSpecifics {
+    @Test
+    @Timeout(60)
+    @DisplayName("virtual thread callers share one token request")
+    void virtualThreadCallersShareOneTokenRequest() {
+      AtomicInteger networkCalls = new AtomicInteger(0);
+      ApiClient client =
+          (method, url, headers, body) -> {
+            networkCalls.incrementAndGet();
+            sleepQuietly(100);
+            return new ApiHttpResponse(
+                200,
+                "{\"access_token\":\"shared-tok\",\"expires_in\":3600}",
+                ApiHttpResponse.ResponseHeaders.empty());
+          };
+      OAuth2TokenManager manager = new OAuth2TokenManager();
+      manager.setApiClient(client);
+
+      Map<String, String> params = new HashMap<>();
+      params.put("grant_type", "client_credentials");
+
+      int callers = 200;
+      ConcurrentLinkedQueue<String> tokens = new ConcurrentLinkedQueue<>();
+      try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+        for (int i = 0; i < callers; i++) {
+          pool.execute(
+              () -> tokens.add(manager.getAccessToken("https://auth.example.com/token", params)));
+        }
+      }
+
+      assertEquals(
+          1, networkCalls.get(), "concurrent virtual thread callers must share one token request");
+      assertEquals(callers, tokens.size(), "every virtual thread caller must return a token");
+      for (String token : tokens) {
+        assertEquals("shared-tok", token, "all callers must observe the same token");
+      }
+    }
+
     @Test
     @Timeout(60)
     @DisplayName(

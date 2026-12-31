@@ -2315,6 +2315,21 @@ class BaseApi
     }
 
     /**
+     * The text of a form field or of its name. Bytes that are not UTF-8, such as a lone surrogate, are
+     * refused and not sent.
+     *
+     * @throws SerializationException when the text is not valid UTF-8
+     */
+    private static function utf8FormText(string $text): string
+    {
+        if (!mb_check_encoding($text, 'UTF-8')) {
+            throw new SerializationException('A form field holds text that is not valid UTF-8');
+        }
+
+        return $text;
+    }
+
+    /**
      * Build a query string from an array of key value pairs.
      *
      * When `$form` is true the result is encoded as
@@ -2337,7 +2352,7 @@ class BaseApi
         }
 
         $encode = static fn (string $s): string => $form
-            ? str_replace('%20', '+', rawurlencode($s))
+            ? str_replace('%20', '+', rawurlencode(self::utf8FormText($s)))
             : rawurlencode($s);
 
         $qs = '';
@@ -2360,7 +2375,8 @@ class BaseApi
              * encoded normally. When the key is absent from the set the value
              * encoder is the default one, so encoding is byte-identical. */
             $encodeValue = isset($allowReservedKeys[$k])
-                ? ValueSerializer::encodeQueryAllowingReserved(...)
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                ? static fn (string $s): string => ValueSerializer::encodeQueryAllowingReserved($form ? self::utf8FormText($s) : $s)
                 : $encode;
             if (is_array($v)) {
                 foreach ($v as $vv) {

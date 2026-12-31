@@ -807,6 +807,27 @@ import Testing
     #expect(throws: Never.self) { _ = try DefaultApiClient(transportOptions: options) }
   }
 
+  /* A URLSession has no redirect setting to refuse at build: its own delegate would follow the redirect, but the
+     delegate that the SDK puts on each task answers instead, so the SDK keeps control of redirects (D421). */
+  @Test("a transport that follows redirects on its own is refused since the SDK manages redirects")
+  func testATransportThatFollowsRedirectsOnItsOwnIsRefusedSinceTheSDKManagesRedirects() async throws
+  {
+    let server = try LoopbackServer { request, _ in
+      request.target == "/start" ? .redirect(302, to: "/landing") : .ok()
+    }
+    defer { server.stop() }
+    let session = URLSession(
+      configuration: .ephemeral, delegate: RedirectFollower(), delegateQueue: nil)
+    defer { session.invalidateAndCancel() }
+    let options = try TransportOptionsBuilder().session(session).followRedirects(false).build()
+
+    let response = try await DefaultApiClient(transportOptions: options).sendRequest(
+      method: "GET", url: server.origin + "/start", headers: [:], body: nil)
+
+    #expect(response.statusCode == 302)
+    #expect(server.requests.map(\.target) == ["/start"])
+  }
+
   /* The headers of a decoded body never describe the coding or the length the server sent. */
   @Test("a decoded body drops the Content-Encoding and Content-Length headers")
   func testADecodedBodyDropsTheContentEncodingAndContentLengthHeaders() async throws {
@@ -1951,6 +1972,40 @@ import Testing
       }
     }
     #expect(answered.count == 1)
+  }
+
+  /* A task that waits for its turn is not a second waiter of the body, which would end the process. */
+  @Test("concurrent reads of a streamed body take turns and each gets its own bytes")
+  func testConcurrentReadsOfAStreamedBodyTakeTurnsAndEachGetsItsOwnBytes() async throws {
+    let firstRead = DispatchSemaphore(value: 0)
+    let server = try RawServer { connection, _, _ in
+      connection.head(200, "Content-Length: 6")
+      connection.server.awaitRelease()
+      connection.send("one")
+      /* Sent only once a read has taken the first bytes, so the two never arrive as one chunk. */
+      _ = firstRead.wait(timeout: .now() + 5)
+      connection.send("two")
+    }
+    defer { server.stop() }
+    let stream = ByteStream(response: try await open(server))
+    defer { stream.close() }
+
+    let reads = try await withThrowingTaskGroup(of: String.self) { group in
+      for _ in 0..<2 {
+        group.addTask {
+          var iterator = stream.makeAsyncIterator()
+          let chunk = try await iterator.next() ?? Data()
+          firstRead.signal()
+          return String(decoding: chunk, as: UTF8.self)
+        }
+      }
+      /* Both reads are waiting before the first byte is sent. */
+      try await _Concurrency.Task.sleep(nanoseconds: 100_000_000)
+      server.release()
+      return try await group.reduce(into: []) { $0.append($1) }
+    }
+
+    #expect(reads.sorted() == ["one", "two"])
   }
 
   /* The string form of a stream and of its response shows the status and the bytes delivered, never credentials, the query or the data. */
@@ -3753,6 +3808,56 @@ import Testing
     #expect(config.requestCachePolicy == .reloadIgnoringLocalCacheData)
   }
 
+  /// Sends ten calls to one host at once and returns how many of them were in flight together, each on a
+  /// connection of its own. The server answers none before the tenth has arrived, or after five seconds.
+  private func callsInFlightTogether(proxied: Bool) async throws -> Int {
+    let together = LockedValue(0)
+    let server = try RawServer { connection, hit, _ in
+      if hit == 10 { connection.server.release() }
+      if connection.server.awaitRelease(timeout: 5) { together.update { $0 += 1 } }
+      connection.reply(200)
+    }
+    defer { server.stop() }
+    let builder = TransportOptionsBuilder().maxRetries(0)
+    let client = try DefaultApiClient(
+      transportOptions: (proxied ? builder.proxy(server.origin) : builder).build())
+    defer { client.close() }
+    let url = proxied ? "http://api.example.com/pool" : server.url("/pool")
+    let statuses = try await withThrowingTaskGroup(of: Int.self) { group in
+      for _ in 0..<10 {
+        group.addTask {
+          try await client.sendRequest(method: "GET", url: url, headers: [:], body: nil).statusCode
+        }
+      }
+      return try await group.reduce(into: []) { $0.append($1) }
+    }
+    #expect(statuses == Array(repeating: 200, count: 10))
+    return together.get()
+  }
+
+  /* URLSession reports no idle connections and libcurl on Linux trims its cache between bursts, so the test
+     counts the connections that ten calls hold at once. */
+  @Test("the default transport keeps ten connections per host")
+  func testTheDefaultTransportKeepsTenConnectionsPerHost() async throws {
+    let (session, _) = try DefaultApiClient.buildSession(TransportOptionsBuilder().build())
+    #expect(session.configuration.httpMaximumConnectionsPerHost == 10)
+    #expect(try await callsInFlightTogether(proxied: false) == 10)
+  }
+
+  /* URLSession on Linux cannot use a proxy, so there the client is refused and no call skips the proxy. */
+  @Test("the default transport keeps ten connections per host when a proxy is set")
+  func testTheDefaultTransportKeepsTenConnectionsPerHostWhenAProxyIsSet() async throws {
+    #if os(Linux)
+      let options = try TransportOptionsBuilder().proxy("http://proxy.example.com:3128").build()
+      #expect(throws: ConfigurationException.invalidProxy(DefaultApiClient.proxyUnsupportedMessage))
+      {
+        _ = try DefaultApiClient.buildSession(options)
+      }
+    #else
+      #expect(try await callsInFlightTogether(proxied: true) == 10)
+    #endif
+  }
+
   @Test("the transport sends no cache validators from an earlier response")
   func testTheTransportSendsNoCacheValidatorsFromAnEarlierResponse() async throws {
     let server = try LoopbackServer.mount { _, _ in
@@ -5032,6 +5137,22 @@ import Testing
     }
   #endif
 
+  /* URLSession decodes deflate itself and accepts a raw stream as well as a zlib one, so the raw stream here
+     is a broken one: its stored block names a length that does not match its check. */
+  @Test("raw headerless deflate surfaces API exception with the real status")
+  func testRawHeaderlessDeflateSurfacesAPIExceptionWithTheRealStatus() async throws {
+    let raw = Data([0x01, 0x0B, 0x00, 0x00, 0x00]) + body(#"{"ok":true}"#)
+    let (client, origin) = try makeClient { _ in
+      (raw, 200, ["Content-Type": "application/json", "Content-Encoding": "deflate"])
+    }
+    let failure = await #expect(throws: ApiException.self) {
+      _ = try await client.sendRequest(
+        method: "GET", url: origin + "/raw-deflate", headers: [:], body: nil)
+    }
+    #expect(failure?.statusCode == 200)
+    #expect(!(failure is NetworkException), "a corrupt body is not a network failure")
+  }
+
   @Test("a json body is sent with its content type header set")
   func testAJsonBodyIsSentWithItsContentTypeHeaderSet() async throws {
     let server = try LoopbackServer.mount { _, _ in .ok() }
@@ -5049,7 +5170,10 @@ import Testing
   @Test("a repeated response header is returned with every value in order")
   func testARepeatedResponseHeaderIsReturnedWithEveryValueInOrder() async throws {
     let server = try RawServer { connection, _, _ in
-      connection.head(200, "X-Repeated: one", "X-Repeated: two", "Content-Length: 2")
+      connection.head(
+        200, "X-Repeated: one", "X-Repeated: two", "X-Custom-Header: foo",
+        "Link: <https://example.com/items?page=3>; rel=\"next\"",
+        "Link: <https://example.com/items?page=1>; rel=\"prev\"", "Content-Length: 2")
       connection.send("ok")
     }
     defer { server.stop() }
@@ -5057,6 +5181,11 @@ import Testing
       method: "GET", url: server.url("/resource"), headers: [:], body: nil)
     /* URLSession joins the lines of a repeated header, so the values come as one, in their order. */
     #expect(response.headers.values(forName: "X-Repeated") == ["one, two"])
+    #expect(response.statusCode == 200)
+    #expect(response.headers.value(forName: "x-custom-header") == "foo")
+    let link = try #require(response.headers.value(forName: "link"))
+    #expect(link.contains("rel=\"next\""))
+    #expect(link.contains("rel=\"prev\""))
   }
 
   @Test("a repeated get is sent again and never answered from a cache")
@@ -5178,6 +5307,17 @@ private final class CallCounter: @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     return calls
+  }
+}
+
+/// Follows every redirect it is asked about, as a delegate of a session that manages redirects itself.
+private final class RedirectFollower: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+  ) {
+    completionHandler(request)
   }
 }
 

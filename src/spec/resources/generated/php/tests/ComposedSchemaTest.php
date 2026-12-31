@@ -58,6 +58,37 @@ test('a one of wrappers typed accessor returns the held variant and nothing for 
     expect($wet->asWetFood())->toBeInstanceOf(WetFood::class);
 });
 
+// PHP has a match expression of its own, so a union has no match method: its typed accessors are the arms.
+test('match calls the function of the variant the union holds and returns its result', function (): void {
+    $dry = ObjectSerializer::deserialize('{"foodType":"dry","weightKg":2.5}', PetFood::class);
+    assert($dry instanceof PetFood);
+    expect(match (true) {
+        $dry->isWetFood() => 'wet',
+        $dry->isDryFood() => 'dry ' . $dry->asDryFood()?->weightKg,
+        default => 'none',
+    })->toBe('dry 2.5');
+
+    $slot = ObjectSerializer::deserialize('{"text":"a"}', SlotChoice::class);
+    assert($slot instanceof SlotChoice);
+    expect(match (true) {
+        $slot->isNumberChoice() => 'number',
+        $slot->isTextChoice() => 'text ' . $slot->asTextChoice()?->text,
+        default => 'none',
+    })->toBe('text a');
+});
+
+// PHP has a match expression of its own, so the handler is the arm that the accessor of the held variant picks.
+test('an error thrown by a match handler reaches the caller of match', function (): void {
+    $dry = ObjectSerializer::deserialize('{"foodType":"dry","weightKg":2.5}', PetFood::class);
+    assert($dry instanceof PetFood);
+
+    expect(static fn (): string => match (true) {
+        $dry->isWetFood() => 'wet',
+        $dry->isDryFood() => throw new \DomainException('handler failed for ' . $dry->asDryFood()?->weightKg),
+        default => 'none',
+    })->toThrow(\DomainException::class, 'handler failed for 2.5');
+});
+
 test('a typed union factory accepts its own variant and refuses another type', function (): void {
     $dry = new DryFood(weightKg: 2.5);
 

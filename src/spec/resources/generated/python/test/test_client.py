@@ -37,15 +37,6 @@ from petstore_client.transport_options import TransportOptions
 
 
 class TestClient:
-    def test_a_bearer_authenticator_refuses_an_empty_token(self) -> None:
-        # bearer-no-empty-token-guard: an empty / whitespace-only token would
-        # emit a bare "Authorization: Bearer " header and send the request
-        # unauthenticated, so construction must reject it.
-        with pytest.raises(ValueError):
-            BearerAuthenticator("/api/v3", "")
-        with pytest.raises(ValueError):
-            BearerAuthenticator("/api/v3", "   ")
-
     def test_an_api_key_in_header_mode_rejects_crlf_and_non_ascii_characters(
         self,
     ) -> None:

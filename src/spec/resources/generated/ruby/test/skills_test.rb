@@ -21,9 +21,6 @@ describe 'SKILLS' do
 
   it 'the error handling example leaves no undefined variable.' do
     _(error_handling_example).wont_include '(request)'
-  end
-
-  it 'the error handling example in the skills guide passes real arguments' do
     signature = error_handling_example[/def \w+_or_report\(client([^)]*)\)/, 1].to_s
     call = error_handling_example[/^  client\.\S+?\(([^)]*)\)\s*$/, 1].to_s
     declared = signature.split(',').map(&:strip).reject(&:empty?)

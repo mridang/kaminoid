@@ -3194,6 +3194,49 @@ public class BaseApiTest {
     }
 
     @Test
+    @DisplayName("a query key from a provider function is asked again on every attempt")
+    void aQueryKeyFromAProviderFunctionIsAskedAgainOnEveryAttempt() throws Exception {
+      int[] reads = {0};
+      ApiKeyAuthenticator query =
+          new ApiKeyAuthenticator(
+              "http://localhost", "api_key", () -> "key-" + ++reads[0], ApiKeyLocation.QUERY);
+      try (ScriptedServer server = new ScriptedServer(Map.of(), 503, 503, 200);
+          var client = new DefaultApiClient(instantRetries().build())) {
+        TestableApi api = new TestableApi(client, server.url, query);
+        api.call(
+            "GET",
+            "/items?page=2",
+            new HashMap<>(Map.of("limit", 5)),
+            new HashMap<>(),
+            null,
+            new String[] {"application/json"},
+            "application/json",
+            null,
+            null);
+
+        assertEquals(3, reads[0]);
+        assertEquals(
+            List.of(
+                "/items?page=2&limit=5&api_key=key-1",
+                "/items?page=2&limit=5&api_key=key-2",
+                "/items?page=2&limit=5&api_key=key-3"),
+            server.targets);
+
+        api.call(
+            "GET",
+            "/items",
+            new HashMap<>(),
+            new HashMap<>(),
+            null,
+            new String[] {"application/json"},
+            "application/json",
+            null,
+            null);
+        assertEquals(4, reads[0]);
+      }
+    }
+
+    @Test
     @DisplayName(
         "an auth cookie with a forbidden character raises an argument error and not an api error")
     void anAuthCookieWithAForbiddenCharacterRaisesAnArgumentErrorAndNotAnApiError()
@@ -4985,7 +5028,7 @@ public class BaseApiTest {
     }
 
     /* Its credentials are produced on another thread, so the headers are built before they are waited on. */
-    private class HoppingAuthenticator implements Authenticator {
+    private static class HoppingAuthenticator implements Authenticator {
       @Override
       public String getHost() {
         return "";
@@ -5879,6 +5922,7 @@ public class BaseApiTest {
     final List<com.sun.net.httpserver.Headers> requests =
         new java.util.concurrent.CopyOnWriteArrayList<>();
     final List<byte[]> bodies = new java.util.concurrent.CopyOnWriteArrayList<>();
+    final List<String> targets = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final com.sun.net.httpserver.HttpServer server;
     private final String url;
 
@@ -5891,6 +5935,7 @@ public class BaseApiTest {
           "/",
           exchange -> {
             bodies.add(exchange.getRequestBody().readAllBytes());
+            targets.add(exchange.getRequestURI().toString());
             requests.add(exchange.getRequestHeaders());
             int status = statuses[Math.min(requests.size(), statuses.length) - 1];
             if (status != 0) {

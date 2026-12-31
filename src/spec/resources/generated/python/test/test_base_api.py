@@ -7423,6 +7423,31 @@ async def _hooked_get(api: StubApi, auth: Any = None, **extra: Any) -> Any:
 
 
 class TestCallHook:
+    # Python has no match method on a union (D1103): the match statement of the language reads the held variant, here inside a call hook.
+    async def test_an_error_thrown_by_a_match_handler_reaches_the_caller_of_match(
+        self,
+    ) -> None:
+        from petstore_client.models.reserve_stock_response import ReserveStockResponse
+
+        held = ReserveStockResponse(Reservation(reservationId=1, quantity=2))
+        failure = LookupError("handler failed")
+
+        def handle(headers: dict[str, str]) -> None:
+            match held.actual_instance:
+                case Reservation(quantity=2):
+                    raise failure
+                case _:
+                    headers["x-variant"] = "other"
+
+        client = CapturingApiClient()
+        with pytest.raises(LookupError) as raised:
+            await _hooked_get(
+                _hook_stub(cast(Any, client), _RecordingHook(edit=handle))
+            )
+
+        assert raised.value is failure
+        assert client.captured_url == ""
+
     async def test_call_info_reads_the_host_without_port_userinfo_or_brackets(
         self,
     ) -> None:

@@ -66,6 +66,12 @@ defmodule PetstoreClient.Auth.BaseAuthenticator do
               "Missing the credential '#{String.downcase(field)}': pass it, or set the environment variable #{env_name}"
 
       value ->
+        # The value itself is never shown, because it is a secret.
+        if String.contains?(value, ["\r", "\n", "\0"]) do
+          raise ArgumentError,
+                "The credential '#{String.downcase(field)}' must not contain CR, LF or NUL"
+        end
+
         value
     end
   end

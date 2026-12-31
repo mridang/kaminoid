@@ -146,6 +146,7 @@ defmodule PetstoreClient.Api.DocumentsApi do
     * `{:ok, DocumentShapes}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /search/documents`
   """
   @spec search_documents(
           t(),
@@ -200,6 +201,8 @@ defmodule PetstoreClient.Api.DocumentsApi do
   The search_documents operation, with its status code, headers and body.
 
   - Tags: documents
+
+  `GET /search/documents`
   """
   @spec search_documents_with_http_info(
           t(),

@@ -3983,6 +3983,29 @@ class ObjectSerializerTest {
             assertTrue(ex.message!!.contains("unexpected"))
         }
 
+        // A named argument that copy() does not declare is a compile error in Kotlin, so only a decoded copy can name one.
+        @Test
+        @DisplayName("copying a model with an undeclared attribute is refused with an error naming the attribute")
+        fun copyingAModelWithAnUndeclaredAttributeIsRefusedWithAnErrorNamingTheAttribute() {
+            val original =
+                com.example.petstore.models
+                    .StrictTag(id = 1L, name = "x")
+            val fields = serializer.serialize(original)
+            assertEquals(original, serializer.deserialize<com.example.petstore.models.StrictTag>(fields))
+
+            val refused =
+                assertThrows(SerializationException::class.java) {
+                    serializer.deserialize<com.example.petstore.models.StrictTag>(fields.dropLast(1) + ",\"bogusAttribute\":1}")
+                }
+
+            assertTrue(refused.message!!.contains("bogusAttribute"), "got: ${refused.message}")
+        }
+    }
+
+    // Language feature: only kotlinx.serialization finds the serializer of a contextual field in a module of the reader.
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
         // Mirrors a unevaluatedProperties:false model that carries a @Contextual
         // field (date-time / uuid / decimal / duration). The strict
         // decoder builds a STRICT Json (ignoreUnknownKeys = false); the M7
@@ -4595,6 +4618,19 @@ class ObjectSerializerTest {
                     serializer.deserialize<com.example.petstore.models.Order>(json)
                 }
             }
+        }
+
+        @Test
+        @DisplayName("an integer above the signed 64 bit range is refused when serialized")
+        fun anIntegerAboveTheSigned64BitRangeIsRefusedWhenSerialized() {
+            val above =
+                java.math.BigInteger.TWO
+                    .pow(63)
+            assertThrowsExactly(SerializationException::class.java) { serializer.serialize(mapOf("count" to above)) }
+            assertEquals(
+                "{\"count\":9223372036854775807}",
+                serializer.serialize(mapOf("count" to above - java.math.BigInteger.ONE)),
+            )
         }
 
         @Test

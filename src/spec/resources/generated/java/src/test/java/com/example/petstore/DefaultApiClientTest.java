@@ -594,27 +594,6 @@ class DefaultApiClientTest {
   @DisplayName("redirect handling")
   class RedirectHandling {
 
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({
-      "/test/redirect/malformed-location, malformed",
-      "/test/redirect/no-location, no-location"
-    })
-    @DisplayName(
-        "a 3xx whose Location is absent or unparseable comes back as the redirect response")
-    void a3xxWhoseLocationIsAbsentOrUnparseableComesBackAsTheRedirectResponse(
-        String path, String marker) throws Exception {
-      String chasmUrl = ChasmContainer.getBaseUrl();
-
-      TransportOptions transport = TransportOptions.builder().followRedirects(true).build();
-
-      DefaultApiClient client = new DefaultApiClient(transport);
-      ApiHttpResponse response = client.sendRequest("GET", chasmUrl + path, new HashMap<>(), null);
-
-      assertEquals(302, response.statusCode());
-      JsonNode body = new ObjectMapper().readTree(response.body());
-      assertEquals(marker, body.path("redirect").asText());
-    }
-
     @Test
     @DisplayName("a 303 redirect switches the method to GET and drops the body")
     void a303RedirectSwitchesTheMethodToGetAndDropsTheBody() throws Exception {

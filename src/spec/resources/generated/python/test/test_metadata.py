@@ -517,6 +517,49 @@ class TestReadmeAndSkillsText:
             assert next_position > position, heading
             position = next_position
 
+    # Python has no block comment, so a line comment may explain code, but documentation belongs in a docstring.
+    def test_generated_source_contains_no_line_comments_outside_documentation_comments(
+        self,
+    ) -> None:
+        violations = []
+        checked = 0
+        for path in _shared_package_sources():
+            with open(path, "r", encoding="utf-8") as handle:
+                text = handle.read()
+            lines = text.split("\n")
+            for node in ast.walk(ast.parse(text)):
+                if not isinstance(
+                    node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+                ):
+                    continue
+                if node.name.startswith("_"):
+                    continue
+                checked += 1
+                first = min(
+                    [
+                        node.lineno,
+                        *(decorator.lineno for decorator in node.decorator_list),
+                    ]
+                )
+                commented = first > 1 and lines[first - 2].lstrip().startswith("#")
+                if commented and ast.get_docstring(node) is None:
+                    violations.append(f"{path}:{first} {node.name}")
+        assert checked > 0
+        assert violations == []
+
+    def test_the_project_link_is_declared_in_the_package_metadata_and_the_readme(
+        self,
+    ) -> None:
+        with open(os.path.join(os.getcwd(), "pyproject.toml"), "rb") as handle:
+            urls = tomllib.load(handle)["project"]["urls"]
+        links = {
+            label: urls[label] for label in ("Repository", "Homepage") if label in urls
+        }
+        assert links
+        for label, link in links.items():
+            assert link
+            assert f"- {label}: {link}\n" in self._read("README.md")
+
     @pytest.mark.parametrize(
         "module,helper",
         [

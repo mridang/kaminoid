@@ -2100,6 +2100,157 @@ test('a call that waited for a failed exchange with no session fetches its own t
     expect($requests)->toHaveCount(2);
 });
 
+/**
+ * What ten fibers get that ask for a token one after another.
+ *
+ * @return list<mixed>
+ */
+function tokensOfTenFibers(OAuth2TokenManager $manager): array
+{
+    $tokens = [];
+    for ($i = 0; $i < 10; $i++) {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $call = new \Fiber(static fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']));
+        $call->start();
+        $tokens[] = $call->getReturn();
+    }
+
+    return $tokens;
+}
+
+// PHP has no threads and a token request blocks, so the callers are fibers and each finds the token of the first.
+test('single flight refresh coalesces concurrent callers', function (): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok-concurrent'));
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+
+    expect(tokensOfTenFibers($manager))->toBe(array_fill(0, 10, 'tok-concurrent'));
+    expect($client->capturedRequests)->toHaveCount(1);
+});
+
+// PHP has no threads and a token request blocks, so the callers are fibers and each finds the token of the first.
+test('invalidate access token triggers single refetch under concurrency', function (): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok1'));
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok2'));
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))->toBe('tok1');
+
+    $manager->invalidateAccessToken();
+
+    expect(tokensOfTenFibers($manager))->toBe(array_fill(0, 10, 'tok2'));
+    expect($client->capturedRequests)->toHaveCount(2);
+});
+
+// A PHP fiber cannot wait for another one, so the exchange overtakes the refresh, whose late answer is not kept.
+test('an exchange waits for a refresh in flight and its session is kept', function (): void {
+    /** @var \ArrayObject<int, string> $requests */
+    $requests = new \ArrayObject();
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient(heldTokenClient($requests));
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $refresh = new \Fiber(static fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']));
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $exchange = new \Fiber(static fn (): string => $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code']));
+    $refresh->start();
+    $exchange->start();
+
+    $exchange->resume(makeOAuth2TokenManagerResponse('new-session', 3600, 'new-refresh'));
+    $refresh->resume(makeOAuth2TokenManagerResponse('old-session', 3600, 'old-refresh'));
+
+    expect($refresh->getReturn())->toBe('old-session');
+    expect($exchange->getReturn())->toBe('new-session');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))->toBe('new-session');
+    expect($manager->getRefreshToken())->toBe('new-refresh');
+    expect($requests)->toHaveCount(2);
+
+    /* A revocation in flight ends the session it was sent for and not the one of the exchange. */
+    $revocation = new \Fiber(static function () use ($manager): void {
+        $manager->revokeToken('https://auth.example.com/revoke');
+    });
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $exchange = new \Fiber(static fn (): string => $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code']));
+    $revocation->start();
+    $exchange->start();
+    $exchange->resume(makeOAuth2TokenManagerResponse('next-session', 3600, 'next-refresh'));
+    $revocation->resume(new ApiHttpResponse(200, '', new ResponseHeaders([])));
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))->toBe('next-session');
+    expect($manager->getRefreshToken())->toBe('next-refresh');
+    expect($requests)->toHaveCount(4);
+});
+
+// PHP has no threads and a token request blocks, so the second fiber starts when the first exchange has its answer.
+test('two exchanges at the same time run one after the other', function (): void {
+    /** @var \ArrayObject<int, string> $events */
+    $events = new \ArrayObject();
+    $client = new class ($events) extends MockTokenApiClient {
+        /** @param \ArrayObject<int, string> $events */
+        public function __construct(private \ArrayObject $events)
+        {
+        }
+
+        public function sendRequest(
+            string $method,
+            string $url,
+            array $headers,
+            mixed $body,
+            bool $noRedirect = false,
+            bool $noDefaultHeaders = false,
+        ): ApiHttpResponse {
+            $this->events->append('sent');
+            $response = parent::sendRequest($method, $url, $headers, $body, $noRedirect, $noDefaultHeaders);
+            $this->events->append('answered');
+
+            return $response;
+        }
+    };
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('first-session', 3600, 'first-refresh'));
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('second-session', 3600, 'second-refresh'));
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+    $sessions = [];
+    foreach (['first', 'second'] as $code) {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $exchange = new \Fiber(static fn (): string => $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code', 'code' => $code]));
+        $exchange->start();
+        $sessions[] = $exchange->getReturn();
+    }
+
+    expect($sessions)->toBe(['first-session', 'second-session']);
+    expect($events->getArrayCopy())->toBe(['sent', 'answered', 'sent', 'answered']);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))->toBe('second-session');
+    expect($manager->getRefreshToken())->toBe('second-refresh');
+});
+
+// A PHP fiber cannot wait for another one, so the second call asks while the listener of the first still runs.
+test('a call that joined a token request gets its token when the listener fails', function (): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok1'));
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient($client);
+    $manager->setTokenListener(static function (OAuth2Token $token): void {
+        \Fiber::suspend('telling');
+        throw new \RuntimeException('the disk is full');
+    });
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $starter = new \Fiber(static fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']));
+    $starter->start();
+    expect($starter->isSuspended())->toBeTrue();
+
+    $joined = $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']);
+
+    expect(fn () => $starter->resume())->toThrow(\RuntimeException::class, 'the disk is full');
+    expect($joined)->toBe('tok1');
+    expect($client->capturedRequests)->toHaveCount(1);
+});
+
 test('an OAuth2 server error without an error code takes its message from the raw body', function (): void {
     $error = new OAuth2ServerException(502, null, null, null, 'Bad Gateway');
 

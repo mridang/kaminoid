@@ -1404,48 +1404,6 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     {"http://127.0.0.1:#{port}", port}
   end
 
-  # 3.1: the static credential trio (Authorization / Cookie /
-  # Proxy-Authorization) is ALWAYS stripped on a cross-origin hop,
-  # regardless of whether the spec declared any apiKey-in-header schemes.
-  # Non-sensitive headers must survive the hop.
-  test "cross origin redirect strips sensitive headers" do
-    # Target server records every header that arrived.
-    {target_url, _} = start_header_capture_server()
-    # Source server replies with a 302 pointing at the target (different port
-    # — that counts as a different origin per scheme+host+port equality).
-    {source_url, _} = start_redirect_server(302, "#{target_url}/echo")
-
-    client = PetstoreClient.DefaultApiClient.new()
-
-    PetstoreClient.DefaultApiClient.send_request(
-      client,
-      :get,
-      source_url,
-      %{
-        "Authorization" => "Bearer secret",
-        "Cookie" => "session=abc",
-        "Proxy-Authorization" => "Basic Zm9v",
-        "X-Trace" => "keep"
-      },
-      nil
-    )
-
-    assert_receive {:source_headers, _src_headers}, 5000
-    assert_receive {:captured_headers, target_headers}, 5000
-
-    refute Map.has_key?(target_headers, "authorization"),
-           "Authorization must be stripped on cross-origin redirect"
-
-    refute Map.has_key?(target_headers, "cookie"),
-           "Cookie must be stripped on cross-origin redirect"
-
-    refute Map.has_key?(target_headers, "proxy-authorization"),
-           "Proxy-Authorization must be stripped on cross-origin redirect"
-
-    # Non-sensitive headers must survive the hop.
-    assert target_headers["x-trace"] == "keep"
-  end
-
   test "cross origin redirect strips sensitive headers whatever the letter case of their names" do
     {target_url, _} = start_header_capture_server()
     {source_url, _} = start_redirect_server(302, "#{target_url}/echo")
@@ -1536,6 +1494,9 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
       :get,
       source_url,
       %{
+        "Authorization" => "Bearer secret",
+        "Cookie" => "session=abc",
+        "Proxy-Authorization" => "Basic Zm9v",
         "X-Tenant-Token" => "t",
         "X-Custom-Auth-Key" => "k",
         "X-Gateway-Secret" => "s",
@@ -1546,6 +1507,9 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
     assert_receive {:source_headers, _src_headers}, 5000
     assert_receive {:captured_headers, target_headers}, 5000
+    refute Map.has_key?(target_headers, "authorization")
+    refute Map.has_key?(target_headers, "cookie")
+    refute Map.has_key?(target_headers, "proxy-authorization")
     refute Map.has_key?(target_headers, "x-tenant-token")
     refute Map.has_key?(target_headers, "x-custom-auth-key")
     refute Map.has_key?(target_headers, "x-gateway-secret")
@@ -5646,6 +5610,32 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     end
   end
 
+  test "a ca certificate in der form is accepted and non certificate bytes are rejected" do
+    path = Path.join(System.tmp_dir!(), "ca-#{System.unique_integer([:positive])}.der")
+    on_exit(fn -> File.rm(path) end)
+
+    [{:Certificate, der, _encryption} | _rest] =
+      "CA_CERT_PATH" |> System.fetch_env!() |> File.read!() |> :public_key.pem_decode()
+
+    transport = PetstoreClient.TransportOptions.new(ca_cert_path: path)
+
+    File.write!(path, der)
+    assert %DefaultApiClient{} = DefaultApiClient.new(transport)
+
+    connect_options =
+      transport |> DefaultApiClient.request_options() |> Keyword.fetch!(:connect_options)
+
+    assert connect_options[:transport_opts][:cacerts] == [der]
+
+    File.write!(path, <<0x30, 0x03, 0x02, 0x01, 0x05>>)
+
+    assert_raise ArgumentError,
+                 "failed to parse CA certificate from #{inspect(path)}: no PEM blocks found",
+                 fn ->
+                   DefaultApiClient.new(transport)
+                 end
+  end
+
   test "text xml and javascript content types are text while pdf and png are not" do
     for {type, text?} <- [
           {"text/xml", true},
@@ -5698,6 +5688,118 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
     end
 
     for number <- 1..3, do: assert_received({:served_on_first_connection, ^number})
+  end
+
+  # Two rounds of ten calls at once. The server answers a round only when all ten requests have arrived,
+  # so a round needs ten connections; returns how many connections the server accepted in all.
+  defp connections_of_two_rounds(proxied?) do
+    {:ok, listen} =
+      :gen_tcp.listen(0, [:binary, packet: :raw, active: false, reuseaddr: true, backlog: 50])
+
+    {:ok, port} = :inet.port(listen)
+    test_pid = self()
+    acceptor = spawn_link(fn -> accept_pooled(listen, test_pid) end)
+    :ok = :gen_tcp.controlling_process(listen, acceptor)
+
+    address = "http://127.0.0.1:#{port}"
+    proxy = if proxied?, do: [proxy: address], else: []
+    url = if proxied?, do: "http://api.example.com/pool", else: address <> "/pool"
+
+    client =
+      DefaultApiClient.new(
+        PetstoreClient.TransportOptions.new([timeout: 10_000, max_retries: 0] ++ proxy)
+      )
+
+    for _round <- 1..2 do
+      calls =
+        for _call <- 1..10,
+            do:
+              Task.async(fn ->
+                DefaultApiClient.send_request(client, :get, url, %{}, nil).status_code
+              end)
+
+      connections =
+        for _call <- 1..10 do
+          assert_receive {:pooled_request, connection}, 10_000
+          connection
+        end
+
+      Enum.each(connections, &send(&1, :answer))
+      assert Task.await_many(calls, 10_000) == List.duplicate(200, 10)
+    end
+
+    count_pooled_connections(0)
+  end
+
+  defp accept_pooled(listen, test_pid) do
+    {:ok, socket} = :gen_tcp.accept(listen)
+    send(test_pid, :pooled_connection)
+    connection = spawn(fn -> serve_pooled(socket, test_pid) end)
+    :ok = :gen_tcp.controlling_process(socket, connection)
+    accept_pooled(listen, test_pid)
+  end
+
+  defp serve_pooled(socket, test_pid) do
+    case :gen_tcp.recv(socket, 0, 20_000) do
+      {:ok, _request} ->
+        send(test_pid, {:pooled_request, self()})
+
+        receive do
+          :answer ->
+            :gen_tcp.send(
+              socket,
+              "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nok"
+            )
+        end
+
+        serve_pooled(socket, test_pid)
+
+      {:error, _closed} ->
+        :ok
+    end
+  end
+
+  defp count_pooled_connections(count) do
+    receive do
+      :pooled_connection -> count_pooled_connections(count + 1)
+    after
+      0 -> count
+    end
+  end
+
+  test "the default transport keeps ten connections per host" do
+    assert connections_of_two_rounds(false) == 10
+  end
+
+  test "the default transport keeps ten connections per host when a proxy is set" do
+    assert connections_of_two_rounds(true) == 10
+  end
+
+  # Idle connections belong to the pool that Req shares between clients, so the one a client holds is
+  # that of an open stream.
+  test "closing the client closes the kept alive connection it holds" do
+    server =
+      __MODULE__.RawServer.start(fn server, socket, _hit, _head ->
+        :ok = :gen_tcp.send(socket, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\nhalf")
+        __MODULE__.RawServer.watch(server, socket)
+      end)
+
+    client = stream_client([])
+
+    open =
+      DefaultApiClient.send_streaming(
+        client,
+        :get,
+        __MODULE__.RawServer.url(server, "/file"),
+        %{},
+        nil
+      )
+
+    assert Enum.take(open.body, 1) == ["half"]
+    refute_received :client_gone
+
+    assert DefaultApiClient.close(client) == :ok
+    assert_receive :client_gone, 5_000
   end
 
   test "an encoded plus and an encoded space in a query stay distinct" do

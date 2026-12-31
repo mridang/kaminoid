@@ -602,12 +602,12 @@ public class OAuth2TokenManager {
    * Forgets the cached access token when a request was refused with it; the caller holds the lock.
    */
   private void dropRefusedToken() {
-    for (String refused : refusedTokens) {
-      if (refused.equals(accessToken)) {
+    for (java.util.Iterator<String> refused = refusedTokens.iterator(); refused.hasNext(); ) {
+      if (refused.next().equals(accessToken)) {
         accessToken = null;
         tokenExpiry = null;
       }
-      refusedTokens.remove(refused);
+      refused.remove();
     }
   }
 

@@ -72,6 +72,8 @@ defmodule PetstoreClient.Api.AdoptionsApiBehaviour do
             ) ::
               PetstoreClient.ByteStream.t()
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status(
               PetstoreClient.Api.AdoptionsApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -79,6 +81,8 @@ defmodule PetstoreClient.Api.AdoptionsApiBehaviour do
             ) ::
               {:ok, [PetstoreClient.Models.Pet.t()]} | {:error, Exception.t()}
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status!(
               PetstoreClient.Api.AdoptionsApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -86,6 +90,8 @@ defmodule PetstoreClient.Api.AdoptionsApiBehaviour do
             ) ::
               [PetstoreClient.Models.Pet.t()]
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_with_http_info(
               PetstoreClient.Api.AdoptionsApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -93,6 +99,8 @@ defmodule PetstoreClient.Api.AdoptionsApiBehaviour do
             ) ::
               {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_as_request(
               PetstoreClient.Api.AdoptionsApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -100,6 +108,8 @@ defmodule PetstoreClient.Api.AdoptionsApiBehaviour do
             ) ::
               {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_as_request!(
               PetstoreClient.Api.AdoptionsApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -107,6 +117,8 @@ defmodule PetstoreClient.Api.AdoptionsApiBehaviour do
             ) ::
               PetstoreClient.BuiltRequest.t()
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_with_streaming_response(
               PetstoreClient.Api.AdoptionsApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -114,6 +126,8 @@ defmodule PetstoreClient.Api.AdoptionsApiBehaviour do
             ) ::
               {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_with_streaming_response!(
               PetstoreClient.Api.AdoptionsApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -312,6 +326,7 @@ defmodule PetstoreClient.Api.AdoptionsApi do
     * `{:ok, Adoption}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /adoptions`
   """
   @spec create_adoption(
           t(),
@@ -370,6 +385,8 @@ defmodule PetstoreClient.Api.AdoptionsApi do
 
   - Tags: adoptions, pet
   - Security: adoptionAuth (adoptions:write)
+
+  `POST /adoptions`
   """
   @spec create_adoption_with_http_info(
           t(),
@@ -599,6 +616,7 @@ defmodule PetstoreClient.Api.AdoptionsApi do
 
     * [Find out more about filtering](https://example.com/docs/filtering)
 
+  `GET /pet/findByStatus`
   """
   @deprecated "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @spec find_pets_by_status(
@@ -665,6 +683,8 @@ defmodule PetstoreClient.Api.AdoptionsApi do
   - Deprecated: yes
   - Security: petStoreBasic or petStoreBearer
   - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+
+  `GET /pet/findByStatus`
   """
   @deprecated "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @spec find_pets_by_status_with_http_info(
@@ -978,6 +998,7 @@ defmodule PetstoreClient.Api.AdoptionsApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /adoptions/{adoptionId}`
   """
   @spec get_adoption(
           t(),
@@ -1036,6 +1057,8 @@ defmodule PetstoreClient.Api.AdoptionsApi do
 
   - Tags: adoptions
   - Security: adoptionClientAuth (adoptions:read)
+
+  `GET /adoptions/{adoptionId}`
   """
   @spec get_adoption_with_http_info(
           t(),
@@ -1316,6 +1339,7 @@ defmodule PetstoreClient.Api.AdoptionsApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `PUT /adoptions/{adoptionId}/contract`
   """
   @spec upload_adoption_contract(
           t(),
@@ -1366,6 +1390,8 @@ defmodule PetstoreClient.Api.AdoptionsApi do
 
   - Tags: adoptions
   - Security: petStoreBasic or petStoreBearer
+
+  `PUT /adoptions/{adoptionId}/contract`
   """
   @spec upload_adoption_contract_with_http_info(
           t(),

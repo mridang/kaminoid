@@ -678,6 +678,59 @@ pub fn serialize_styled(
     }
 }
 
+/// Serializes a parameter value that is not a list, by its style and explode rules.
+///
+/// An object in the `matrix` or `label` style with `explode` is written per
+/// property (`;color=red;min_count=3`, `.color=red.min_count=3`), each key and
+/// value encoded on its own in a path. Every other value is turned into its text
+/// by `stringify_param` and written by [`serialize_styled`].
+///
+/// # Errors
+///
+/// Returns a `SerializationException` when a property of an object is itself a
+/// nested value.
+pub fn serialize_styled_param<T: serde::Serialize + 'static>(
+    param_name: &str,
+    value: &T,
+    location: &str,
+    style: &str,
+    explode: bool,
+) -> Result<Option<SerializedValue>, crate::errors::serialization_exception::SerializationException>
+{
+    let text = crate::object_serializer::stringify_param(param_name, value, style, explode)?;
+    if explode && (style == "matrix" || style == "label") {
+        if let Some(pairs) = crate::object_serializer::object_param_pairs(param_name, value)? {
+            let encode = |part: &str| {
+                if location == "path" {
+                    encode_path_segment(part)
+                } else {
+                    part.to_string()
+                }
+            };
+            let fields: Vec<String> = pairs
+                .iter()
+                .map(|(key, field)| format!("{}={}", encode(key), encode(field)))
+                .collect();
+            let written = if style == "matrix" {
+                fields.iter().map(|field| format!(";{field}")).collect()
+            } else {
+                format!(".{}", fields.join("."))
+            };
+            return Ok(Some(SerializedValue::Single(written)));
+        }
+    }
+    Ok(serialize_styled(
+        param_name,
+        Some(&text),
+        None,
+        location,
+        "",
+        "",
+        style,
+        explode,
+    ))
+}
+
 /// Serializes a `content: application/json` query parameter to its JSON text.
 ///
 /// The object serializer writes the canonical SDK wire form for every nested
@@ -2440,6 +2493,29 @@ mod tests {
             "multi",
         ));
         assert_eq!(vec!["blue".to_string(), "black".to_string()], result);
+    }
+
+    #[test]
+    fn an_object_parameter_in_every_style_is_written_as_its_explode_setting_defines() {
+        let criteria = serde_json::json!({"color": "red", "min_count": 3});
+        for (style, explode, expected) in [
+            ("simple", false, "color,red,min_count,3"),
+            ("simple", true, "color=red,min_count=3"),
+            ("matrix", false, ";criteria=color,red,min_count,3"),
+            ("matrix", true, ";color=red;min_count=3"),
+            ("label", false, ".color,red,min_count,3"),
+            ("label", true, ".color=red.min_count=3"),
+            ("pipeDelimited", false, "color|red|min_count|3"),
+            ("spaceDelimited", false, "color red min_count 3"),
+        ] {
+            let written = serialize_styled_param("criteria", &criteria, "header", style, explode)
+                .expect("an object of scalars is written");
+            assert_eq!(
+                expected,
+                unwrap_single(written),
+                "{style} explode={explode}"
+            );
+        }
     }
 
     #[test]

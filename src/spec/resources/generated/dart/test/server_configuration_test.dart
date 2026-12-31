@@ -13,6 +13,26 @@ import 'package:petstore_client/petstore_client.dart';
 void main() {
   group('server variable enum errors', () {});
   group('ServerConfiguration', () {
+    /* Null safety makes this a compile error, so the call is dynamic to reach the check the VM makes. */
+    test(
+      'a null set of server variable overrides is refused when the URL is built',
+      () {
+        const config = ServerConfiguration(
+          urlTemplate: 'https://{env}.example.com',
+          variables: {
+            'env': ServerVariable(
+              defaultValue: 'prod',
+              enumValues: ['prod', 'staging'],
+            ),
+          },
+        );
+        final Function build = config.url;
+
+        expect(() => build(null), throwsA(isA<TypeError>()));
+        expect(config.url(), equals('https://prod.example.com'));
+      },
+    );
+
     test('a server without a description is allowed', () {
       const server = ServerConfiguration(
         urlTemplate: 'https://api.example.com',

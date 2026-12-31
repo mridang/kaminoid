@@ -1069,6 +1069,21 @@ class MetadataTest {
         assertTrue(api.contains("suspend fun createAdoption(") && api.contains("adoption: Adoption") && api.contains("options: CreateAdoptionOptions?"), "createAdoption takes an adoption and its options")
     }
 
+    // Gradle has no audit command (D181), so the test pins what the alerts of the repository host read: an exact version of every shipped dependency.
+    @Test
+    @DisplayName("the makefile carries a dependency audit target")
+    fun theMakefileCarriesADependencyAuditTarget() {
+        assertFalse(java.io.File("Makefile").readText().contains("\naudit:"), "the Makefile must not have a target audit that audits nothing")
+        val shipped = java.io.File("build.gradle.kts").readText()
+            .substringAfter("val commonMain by getting {", "")
+            .substringBefore("val jvmTest by getting {")
+        val coordinates = Regex("""(?:implementation|compileOnly|api)\("([^"]+)"\)""").findAll(shipped).map { it.groupValues[1] }.toList()
+        assertTrue(coordinates.isNotEmpty(), "the shipped dependencies must be found")
+        val exact = Regex("""[\w.-]+:[\w.-]+:\d+(\.\d+)+""")
+        assertEquals(emptyList<String>(), coordinates.filterNot { exact.matches(it) })
+        assertTrue(java.io.File("README.md").readText().contains("Use the dependency alerts of your repository host."), "the README must name the alerts")
+    }
+
     @Test
     @DisplayName("the dependency audit section of the readme agrees with the makefile")
     fun theDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile() {

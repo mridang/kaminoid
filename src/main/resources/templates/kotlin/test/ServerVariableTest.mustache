@@ -82,4 +82,23 @@ class ServerVariableTest {
         assertThrows(UnsupportedOperationException::class.java) { values.add("dev") }
         assertEquals(listOf("prod", "staging"), variable.enumValues)
     }
+
+    // Kotlin data classes keep the list they are given (D206), so the read-only list refuses the change and copy() makes a new variable.
+    @Test
+    @DisplayName("changing the allowed values a server variable was built from does not change them")
+    fun changingTheAllowedValuesAServerVariableWasBuiltFromDoesNotChangeThem() {
+        val allowed = buildList {
+            add("api")
+            add("staging")
+        }
+        val variable = ServerVariable("api", null, allowed)
+
+        val source = allowed as MutableList<String>
+        assertThrows(UnsupportedOperationException::class.java) { source.add("prod") }
+        assertThrows(UnsupportedOperationException::class.java) { source[0] = "changed" }
+        val changed = variable.copy(enumValues = allowed + "prod")
+
+        assertEquals(listOf("api", "staging", "prod"), changed.enumValues)
+        assertEquals(listOf("api", "staging"), variable.enumValues)
+    }
 }

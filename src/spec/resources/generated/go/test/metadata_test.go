@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -427,6 +428,61 @@ func TestMetadata_EachLibraryFileIsNamedAfterTheTypeItDeclares(t *testing.T) {
 	}
 }
 
+// A comment of a package, a declaration or a field documents it; any other line comment stands in the code.
+func TestMetadata_GeneratedSourceContainsNoLineCommentsOutsideDocumentationComments(t *testing.T) {
+	t.Parallel()
+	checked := 0
+	err := filepath.WalkDir(filepath.Join("..", "pkg"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		checked++
+		positions := token.NewFileSet()
+		file, err := parser.ParseFile(positions, path, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		documentation := map[*ast.CommentGroup]bool{file.Doc: true}
+		for _, decl := range file.Decls {
+			if function, ok := decl.(*ast.FuncDecl); ok {
+				documentation[function.Doc] = true
+				continue
+			}
+			ast.Inspect(decl, func(node ast.Node) bool {
+				switch declared := node.(type) {
+				case *ast.GenDecl:
+					documentation[declared.Doc] = true
+				case *ast.TypeSpec:
+					documentation[declared.Doc], documentation[declared.Comment] = true, true
+				case *ast.ValueSpec:
+					documentation[declared.Doc], documentation[declared.Comment] = true, true
+				case *ast.Field:
+					documentation[declared.Doc], documentation[declared.Comment] = true, true
+				}
+				return true
+			})
+		}
+		for _, group := range file.Comments {
+			/* Every file opens with a header of line comments that names the API. */
+			if documentation[group] || group.Pos() < file.Package {
+				continue
+			}
+			for _, comment := range group.List {
+				if strings.HasPrefix(comment.Text, "//") {
+					t.Errorf("%s: line comment %q", positions.Position(comment.Pos()), comment.Text)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed to scan the generated package: %v", err)
+	}
+	if checked == 0 {
+		t.Fatal("expected generated source files under ../pkg")
+	}
+}
+
 // Every doc comment the generator writes, in the models, the operations and the options, is free of HTML entities.
 func TestMetadata_NoGeneratedDocCommentCarriesAnHTMLEntity(t *testing.T) {
 	t.Parallel()
@@ -737,6 +793,83 @@ func TestMetadata_TheManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlr
 		if strings.Contains(line, "golang.org/x/exp") && !strings.Contains(line, "// indirect") {
 			t.Errorf("expected no dependency on golang.org/x/exp, the standard library provides slices and maps, got %q", line)
 		}
+	}
+}
+
+// go.mod has no author field, so the README, which pkg.go.dev shows for the module, names the contact.
+func TestMetadata_TheManifestNamesTheContactOfTheSpecificationAsItsAuthor(t *testing.T) {
+	t.Parallel()
+	readme, err := os.ReadFile(filepath.Join("..", "README.md"))
+	if err != nil {
+		t.Fatalf("failed to read README.md: %v", err)
+	}
+	for _, want := range []string{
+		`- **Contact:** Petstore API support` + "\n",
+		`- **Contact email:** support@example.com` + "\n",
+	} {
+		if !strings.Contains(string(readme), want) {
+			t.Errorf("expected the README to hold the line %q", want)
+		}
+	}
+}
+
+// go.mod declares no version, description or author: the registry reads the module path, the Go version and the license.
+func TestMetadata_ThePackageManifestDeclaresTheMetadataThatTheRegistryShows(t *testing.T) {
+	t.Parallel()
+	manifest, err := os.ReadFile(filepath.Join("..", "go.mod"))
+	if err != nil {
+		t.Fatalf("failed to read go.mod: %v", err)
+	}
+	for _, want := range []string{`(?m)^module petstore$`, `(?m)^go \d+\.\d+\.\d+$`, `(?m)^// SPDX-License-Identifier: \S+$`} {
+		if !regexp.MustCompile(want).Match(manifest) {
+			t.Errorf("expected go.mod to match %s", want)
+		}
+	}
+}
+
+// The fields of a Go struct cannot be read-only, so a model is changed through With methods, which return a copy.
+func TestMetadata_OnceAModelIsBuiltItsPropertiesCannotBeReassigned(t *testing.T) {
+	t.Parallel()
+	original := models.NewPet("Rex", []string{"a"})
+	changed := original.WithName("Max")
+	if original.Name != "Rex" || changed.Name != "Max" {
+		t.Errorf("expected only the copy to change, got %q and %q", original.Name, changed.Name)
+	}
+	model := reflect.TypeFor[*models.Pet]()
+	for i := range model.NumMethod() {
+		if name := model.Method(i).Name; strings.HasPrefix(name, "Set") {
+			t.Errorf("expected no setter on the built model, found %s", name)
+		}
+	}
+}
+
+// Copying with an undeclared attribute does not compile in Go, so the copy is made through the JSON form of a strict model.
+func TestMetadata_CopyingAModelWithAnUndeclaredAttributeIsRefusedWithAnErrorNamingTheAttribute(t *testing.T) {
+	t.Parallel()
+	id, name := int64(1), "Fido"
+	original := models.StrictTag{Id: &id, Name: &name}
+	encoded, err := json.Marshal(original)
+	if err != nil {
+		t.Fatalf("failed to serialize StrictTag: %v", err)
+	}
+	var copied models.StrictTag
+	if err := json.Unmarshal(encoded, &copied); err != nil || !copied.Equal(&original) {
+		t.Fatalf("expected a plain copy to be accepted, got %+v and %v", copied, err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatalf("failed to read the JSON form: %v", err)
+	}
+	fields["bogusAttribute"] = 1
+	encoded, err = json.Marshal(fields)
+	if err != nil {
+		t.Fatalf("failed to serialize the fields: %v", err)
+	}
+	if err := json.Unmarshal(encoded, &copied); err == nil || !strings.Contains(err.Error(), "bogusAttribute") {
+		t.Errorf("expected an error naming bogusAttribute, got %v", err)
+	}
+	if _, found := reflect.TypeFor[models.StrictTag]().MethodByName("WithBogusAttribute"); found {
+		t.Error("expected no copy method for an undeclared attribute")
 	}
 }
 

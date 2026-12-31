@@ -270,6 +270,12 @@ describe 'Client' do
     _(stored.first['petStoreBasic']).must_be_same_as credential
   end
 
+  it 'a bearer authenticator refuses an empty or whitespace only token' do
+    ['', '   '].each do |token|
+      _ { Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', token) }.must_raise ArgumentError
+    end
+  end
+
   describe 'language specifics' do
     # Limit: keyword arguments are resolved at run time, so an undeclared scheme
     # name can reach the constructor in Ruby; in statically typed languages it is a compile error.

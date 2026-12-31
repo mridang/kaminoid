@@ -35,6 +35,7 @@ import {
   ResponseTooLargeException,
   SerializationException,
   StreamException,
+  TooManyRequestsException,
 } from "../src/errors/index.js";
 import { Decimal } from "../src/brand.js";
 import { SecretString } from "../src/secret-string.js";
@@ -1518,7 +1519,7 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     }
   });
 
-  it("an http date retry after delays the next attempt by the seconds remaining on the injected clock", async () => {
+  it("a retry after given as an HTTP date is counted on the injected clock", async () => {
     const clock = new FakeClock(Date.UTC(2024, 0, 1, 0, 0, 0));
     const when = new Date(Date.UTC(2024, 0, 1, 0, 0, 5)).toUTCString();
     let attempts = 0;
@@ -1549,6 +1550,20 @@ describe("DefaultApiClient transport-failure responseHeaders", () => {
     } finally {
       await client.close();
     }
+
+    const start = new FakeClock(Date.UTC(2024, 0, 1, 0, 0, 0));
+    const error = new TooManyRequestsException(
+      "m",
+      new ResponseHeaders({
+        "retry-after": new Date(Date.UTC(2024, 0, 1, 0, 0, 30)).toUTCString(),
+      }),
+      null,
+      null,
+      { clock: start },
+    );
+    expect(error.retryAfter).toBe(30);
+    start.advance(10_000);
+    expect(error.retryAfter).toBe(20);
   });
 
   it("a per call timeout bounds the whole call including the body and a trickling body fails in budget", async () => {
@@ -4866,6 +4881,43 @@ describe("Content-Encoding lie surfaces ApiError (canonical AL)", () => {
       null,
     );
     expect(response.body).toBe('{"userId":1}');
+  });
+
+  // The platform fetch decodes a headerless deflate stream itself (FD-16), so only a body it cannot decode reaches the SDK as an error.
+  it("raw headerless deflate surfaces API exception with the real status", async () => {
+    const bodies = [
+      zlib.deflateRawSync(Buffer.from('{"ok":true}', "utf-8")),
+      Buffer.from('{"ok":true}', "utf-8"),
+    ];
+    const serverUrl = mount((req, res) => {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Content-Encoding": "deflate",
+      });
+      res.end(bodies[req.url === "/raw" ? 0 : 1]);
+    });
+    const client = new DefaultApiClient();
+    try {
+      const response = await client.sendRequest(
+        "GET",
+        `${serverUrl}/raw`,
+        {},
+        null,
+      );
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toBe('{"ok":true}');
+
+      const error = await client
+        .sendRequest("GET", `${serverUrl}/plain`, {}, null)
+        .catch((e: unknown) => e);
+      expect((error as Error).constructor).toBe(ApiException);
+      expect((error as ApiException).statusCode).toBe(200);
+      expect((error as ApiException).message).toContain(
+        "Failed to decompress deflate response body",
+      );
+    } finally {
+      await client.close();
+    }
   });
 
   it("a decoded body drops the Content-Encoding and Content-Length headers", async () => {
@@ -9290,6 +9342,47 @@ describe("DefaultApiClient cancellation", () => {
         await client.close();
         await server.close();
       }
+    }
+  });
+
+  // JavaScript has its own cancellation type, so the SDK takes an AbortSignal: the controller cancels and the signal has the flag.
+  test("the public cancellation token exposes only cancel and a cancelled flag", async () => {
+    let sent = 0;
+    const answering = (async () => {
+      sent++;
+      return new Response("ok", { status: 200 });
+    }) as unknown as typeof fetch;
+    const controller = new AbortController();
+    const options = TransportOptions.builder()
+      .fetch(answering)
+      .cancellationToken(controller.signal)
+      .build();
+    const client = new DefaultApiClient(options);
+    try {
+      expect(options.cancellationToken).toBeInstanceOf(AbortSignal);
+      expect(options.cancellationToken!.aborted).toBe(false);
+      expect(
+        (
+          await client.sendRequest(
+            "GET",
+            "https://example.invalid/items",
+            {},
+            null,
+          )
+        ).body,
+      ).toBe("ok");
+
+      controller.abort();
+
+      expect(options.cancellationToken!.aborted).toBe(true);
+      await expect(
+        client.sendRequest("GET", "https://example.invalid/items", {}, null),
+      ).rejects.toMatchObject({
+        name: "AbortError",
+      });
+      expect(sent).toBe(1);
+    } finally {
+      await client.close();
     }
   });
 

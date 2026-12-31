@@ -288,10 +288,23 @@ defmodule PetstoreClient.ConstraintValidator do
     :ok
   end
 
-  # Runs the checks of one property; a nil (absent) value is not checked.
+  # Larger than every float, so it stands for an infinity in a comparison.
+  @infinity Integer.pow(10, 400)
+
+  # Runs the checks of one property; a nil (absent) value is not checked. A decimal is checked as the
+  # number it holds, because `<` and `>` order two terms of different types by their type.
   defp check_field(nil, _path, _checks), do: :ok
+
+  defp check_field(%Decimal{} = field, path, checks),
+    do: field |> numbers() |> Enum.each(&checks.(&1, path))
+
   defp check_field(PetstoreClient.PatchValue, _path, _checks), do: :ok
   defp check_field(field, path, checks), do: checks.(field, path)
+
+  # The numbers a decimal is checked as. NaN breaks every rule of a number, so it is both infinities.
+  defp numbers(%Decimal{coef: :NaN}), do: [-@infinity, @infinity]
+  defp numbers(%Decimal{coef: :inf, sign: sign}), do: [sign * @infinity]
+  defp numbers(field), do: [Decimal.to_float(field)]
 
   # Whether a schema pattern finds no match in the text. A pattern the regular
   # expression engine cannot compile is not enforced.
@@ -321,7 +334,9 @@ defmodule PetstoreClient.ConstraintValidator do
   defp end_anchored(<<byte, rest::binary>>, class?, acc),
     do: end_anchored(rest, class?, acc <> <<byte>>)
 
-  # Whether the value divided by the limit is a whole number, within 1e-9.
+  # Whether the value divided by the limit is a whole number, within 1e-9. An infinity is a multiple of nothing.
+  defp multiple_of?(value, _limit) when abs(value) >= @infinity, do: false
+
   defp multiple_of?(value, limit) do
     quotient = value / limit
     abs(quotient - round(quotient)) < 1.0e-9

@@ -844,6 +844,41 @@ void main() {
     );
   });
 
+  group('caller transport redirects', () {
+    /* A package:http client is told on each request whether to follow redirects, so the SDK refuses it there. */
+    test(
+      'a transport that follows redirects on its own is refused since the SDK manages redirects',
+      () async {
+        final sent = <(String, bool)>[];
+        final transport = MockClient((request) async {
+          sent.add((request.url.path, request.followRedirects));
+          return request.url.path == '/start'
+              ? http.Response(
+                  '',
+                  302,
+                  headers: {'location': 'http://custom.test/landed'},
+                )
+              : http.Response('finished', 200);
+        });
+        final client = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder()
+              .httpClient(transport)
+              .build(),
+        );
+
+        final response = await client.sendRequest(
+          'GET',
+          'http://custom.test/start',
+          {},
+          null,
+        );
+
+        expect(response.body, equals('finished'));
+        expect(sent, equals([('/start', false), ('/landed', false)]));
+      },
+    );
+  });
+
   group('TransportOptions contentDecoder', () {
     test(
       'a decoder registered under a non token name or under identity is refused naming the name',

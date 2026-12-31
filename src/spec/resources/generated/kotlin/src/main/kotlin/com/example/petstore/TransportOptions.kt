@@ -143,8 +143,8 @@ class TransportOptions private constructor(
             return if (at <= start) url else url.substring(0, start) + "***@" + url.substring(at + 1)
         }
 
-        /* The proxy URL as an error message shows it: scheme, host, port and path. The user-info is masked,
-         * and the query string and the fragment, which may hold a token, are left out. */
+        // The proxy URL as an error message shows it: scheme, host, port and path. The user-info is masked,
+        // and the query string and the fragment, which may hold a token, are left out.
         private fun urlForMessage(url: String): String = maskUserInfo(url).substringBefore('#').substringBefore('?')
 
         /**

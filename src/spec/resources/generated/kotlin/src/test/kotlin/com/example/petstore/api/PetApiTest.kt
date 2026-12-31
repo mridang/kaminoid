@@ -159,6 +159,25 @@ class PetApiTest {
     }
 
     @Test
+    @DisplayName("operation doc comment ends with the http method and path")
+    fun operationDocCommentEndsWithTheHttpMethodAndPath() {
+        val source =
+            java.io
+                .File("src")
+                .walkTopDown()
+                .first { it.name == "PetApiInterface.kt" }
+                .readText()
+        for ((name, line) in mapOf("getPetById" to "GET /pet/{petId}", "addPet" to "POST /pet")) {
+            val declarations = Regex("""suspend fun $name\(""").findAll(source).map { it.range.first }.toList()
+            assertTrue(declarations.isNotEmpty(), "$name must be declared")
+            for (declared in declarations) {
+                val doc = source.substring(source.lastIndexOf("/**", declared), declared)
+                assertTrue(doc.contains(Regex("""\* ${Regex.escape(line)}\s+\*/""")), "$name: $doc")
+            }
+        }
+    }
+
+    @Test
     @DisplayName("operation prose is the doc comment directly attached to the operation method")
     fun operationProseIsTheDocCommentDirectlyAttachedToTheOperationMethod() {
         val source =

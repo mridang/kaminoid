@@ -2176,7 +2176,8 @@ internal class ObjectSerializer(
                     "Invalid protobuf duration: $value",
                 )
             }
-            var body = value.dropLast(1) // strip trailing 's'
+            // Strip trailing 's'.
+            var body = value.dropLast(1)
             val sign = if (body.startsWith("-")) -1L else 1L
             body = body.trimStart('-')
             val secsStr: String
@@ -2268,6 +2269,13 @@ internal class ObjectSerializer(
                 is JsonElement -> value
                 // A decimal is a bare number with its exact digits, so its scale is kept (12.50 stays 12.50).
                 is BigDecimal -> Json.Default.parseToJsonElement(value.toPlainString())
+                // An integer is 64-bit in every SDK: one outside the signed range is refused, never written.
+                is java.math.BigInteger ->
+                    if (value.bitLength() < Long.SIZE_BITS) {
+                        JsonPrimitive(value)
+                    } else {
+                        throw SerializationException("Failed to serialize object to JSON: an integer is outside the signed 64-bit range")
+                    }
                 is Number -> JsonPrimitive(value)
                 is Boolean -> JsonPrimitive(value)
                 is String -> JsonPrimitive(value)

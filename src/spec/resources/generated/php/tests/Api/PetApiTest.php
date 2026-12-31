@@ -94,18 +94,22 @@ function newPetApiForMock(int $statusCode, string $requestContentType, string $b
     return new PetApi(apiClient: $client, config: $config);
 }
 
-test('an operation declares the return type of its response schema', function (string $method, string $expected): void {
-    $returnType = (new \ReflectionMethod(PetApi::class, $method))->getReturnType();
-    expect($returnType)->toBeInstanceOf(\ReflectionNamedType::class);
-    assert($returnType instanceof \ReflectionNamedType);
-    expect($returnType->getName())->toBe($expected);
-})->with([
-    ['getPetById', Pet::class],
-    ['addPet', Pet::class],
-    ['findPetsByStatus', \Ds\Vector::class],
-    ['downloadPetDocument', ByteStream::class],
-    ['deletePet', 'void'],
-]);
+// language specifics: PHP has no compile step, so the declared return type of an operation is read by reflection.
+describe('language specifics', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    test('an operation declares the return type of its response schema', function (string $method, string $expected): void {
+        $returnType = (new \ReflectionMethod(PetApi::class, $method))->getReturnType();
+        expect($returnType)->toBeInstanceOf(\ReflectionNamedType::class);
+        assert($returnType instanceof \ReflectionNamedType);
+        expect($returnType->getName())->toBe($expected);
+    })->with([
+        ['getPetById', Pet::class],
+        ['addPet', Pet::class],
+        ['findPetsByStatus', \Ds\Vector::class],
+        ['downloadPetDocument', ByteStream::class],
+        ['deletePet', 'void'],
+    ]);
+});
 
 test('a binary download declares a byte stream as its result type', function (string $method): void {
     $returnType = (new \ReflectionMethod(PetApi::class, $method))->getReturnType();
@@ -297,6 +301,16 @@ test('operation prose is the doc comment directly attached to the operation meth
     foreach ($expected as $method => $prose) {
         $doc = (string) (new \ReflectionMethod(PetApi::class, $method))->getDocComment();
         expect($doc)->toMatch('~^/\*\*\s+\* ' . $prose . '\R~');
+    }
+});
+
+test('operation doc comment ends with the http method and path', function (): void {
+    foreach (['getPetById' => 'GET /pet/{petId}', 'addPet' => 'POST /pet'] as $method => $route) {
+        $doc = (string) (new \ReflectionMethod(PetApi::class, $method))->getDocComment();
+        /* The tags of a docblock follow its text, so the route is the last text before the first tag. */
+        $prose = explode("\n     * @", (string) preg_replace('~^ +\* phpcs:.*\n~m', '', $doc))[0];
+
+        expect($prose)->toEndWith("\n     *\n     * " . $route);
     }
 });
 
@@ -1633,6 +1647,17 @@ test('a caller stream sent as a multipart part is never closed by the SDK', func
     expect($server->body())->toContain('part-bytes');
     expect(is_resource($stream))->toBeTrue();
     fclose($stream);
+
+    /* A transport that is handed the stream itself as a part reads it and leaves it open too. */
+    $raw = fopen('php://temp', 'w+');
+    assert($raw !== false);
+    fwrite($raw, 'stream bytes');
+    rewind($raw);
+    (new \PetstoreClient\DefaultApiClient())->sendRequest('POST', $server->url('/upload'), [], ['file' => $raw]);
+
+    expect($server->body(2))->toContain('stream bytes');
+    expect(is_resource($raw))->toBeTrue();
+    fclose($raw);
 });
 
 test('a caller supplied reader used as an upload part sends exactly its bytes', function (): void {

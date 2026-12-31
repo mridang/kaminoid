@@ -1264,6 +1264,29 @@ test('the OpenID Connect authenticator is safe under concurrent use', function (
     }
 });
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+// PHP has no threads and a discovery request blocks, so the callers are fibers and each finds the document of the first.
+test('concurrent callers on a cold authenticator share one discovery request', function (): void {
+    $client = makeOpenIdConnectMockClientWithDiscovery();
+    $authenticator = new OpenIdConnectAuthenticator(
+        'https://api.example.com',
+        'https://auth.example.com/.well-known/openid-configuration',
+        'my-client-id',
+        'my-client-secret',
+        'https://app.example.com/callback',
+        []
+    );
+    $authenticator->setApiClient($client);
+
+    foreach (['one', 'two', 'three', 'four', 'five'] as $state) {
+        $call = new \Fiber(static fn (): string => $authenticator->buildAuthorizationUrl($state));
+        $call->start();
+        expect($call->getReturn())->toStartWith('https://auth.example.com/authorize?');
+    }
+
+    expect(array_column($client->capturedRequests, 'method'))->toBe(['GET']);
+});
+
 /**
  * An unsigned compact JWT whose payload is the given claims.
  *
@@ -1466,40 +1489,37 @@ test('a token restored before discovery authenticates without a code exchange, a
         ->toThrow(new \LogicException('Must call exchangeCode() before making API requests'));
 });
 
-// language specifics: PHP has no scheduler for fibers, so a call here waits on a
-// real socket and leaves through its own cancellation token, not through another call.
-describe('language specifics', function (): void {
-    test('a call waiting for discovery leaves when its own cancellation fires', function (): void {
-        $server = RawServer::serve(<<<'PHP'
-            holdUntilGone($socket);
-            gone();
-            PHP);
-        $authenticator = new OpenIdConnectAuthenticator(
-            'https://api.example.com',
-            $server->url('/.well-known/openid-configuration'),
-            'my-client-id',
-            'my-client-secret',
-            'https://app.example.com/callback',
-            []
-        );
+// PHP has no scheduler for fibers, so the call waits on a real socket and not on the discovery of another call.
+test('a call waiting for discovery leaves when its own cancellation fires', function (): void {
+    $server = RawServer::serve(<<<'PHP'
+        holdUntilGone($socket);
+        gone();
+        PHP);
+    $authenticator = new OpenIdConnectAuthenticator(
+        'https://api.example.com',
+        $server->url('/.well-known/openid-configuration'),
+        'my-client-id',
+        'my-client-secret',
+        'https://app.example.com/callback',
+        []
+    );
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $authenticator->setApiClient(new \PetstoreClient\DefaultApiClient(TransportOptions::builder()->timeout(20000)->maxRetries(0)->build()));
+    $token = new \PetstoreClient\CancellationToken();
+    \PetstoreClient\CancellationScope::cancelAfter($token, 300);
+    $started = microtime(true);
+    $caught = null;
+
+    try {
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        $authenticator->setApiClient(new \PetstoreClient\DefaultApiClient(TransportOptions::builder()->timeout(20000)->maxRetries(0)->build()));
-        $token = new \PetstoreClient\CancellationToken();
-        \PetstoreClient\CancellationScope::cancelAfter($token, 300);
-        $started = microtime(true);
-        $caught = null;
+        \PetstoreClient\CancellationScope::run($token, static fn (): string => $authenticator->buildAuthorizationUrl('state'));
+    } catch (\Throwable $e) {
+        $caught = $e;
+    }
 
-        try {
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            \PetstoreClient\CancellationScope::run($token, static fn (): string => $authenticator->buildAuthorizationUrl('state'));
-        } catch (\Throwable $e) {
-            $caught = $e;
-        }
-
-        expect(microtime(true) - $started)->toBeLessThan(5.0);
-        expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\CancelledException::class);
-        expect($caught?->getMessage())->toBe('The call was cancelled');
-        expect($server->awaitClientGone())->toBeTrue();
-        expect($server->hits())->toBe(1);
-    });
+    expect(microtime(true) - $started)->toBeLessThan(5.0);
+    expect($caught)->toBeInstanceOf(\PetstoreClient\Errors\CancelledException::class);
+    expect($caught?->getMessage())->toBe('The call was cancelled');
+    expect($server->awaitClientGone())->toBeTrue();
+    expect($server->hits())->toBe(1);
 });

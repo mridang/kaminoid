@@ -203,8 +203,8 @@ class PetApiTest {
         )
 
     @Test
-    @DisplayName("an HTTP/2 error status raises the same API error as HTTP/1.1")
-    fun anHTTP2ErrorStatusRaisesTheSameAPIErrorAsHTTP11() {
+    @DisplayName("an http2 error status raises the same api error as a plain http one")
+    fun anHttp2ErrorStatusRaisesTheSameApiErrorAsAPlainHttpOne() {
         val config = Configuration.builder().baseUrl("${ChasmContainer.getHttp2Url()}/alpn/missing").build()
         pinnedClient(0).use { client ->
             val error =

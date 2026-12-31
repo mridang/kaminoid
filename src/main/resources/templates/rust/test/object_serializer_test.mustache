@@ -2163,7 +2163,7 @@ fn serializing_a_bare_string_value_yields_a_quoted_json_string() {
 }
 
 #[test]
-fn an_integer_with_no_format_decodes_exactly_above_2_to_the_power_31() {
+fn an_integer_with_no_format_decodes_exactly_above_the_largest_32_bit_signed_value() {
     let ledger: Ledger = serde_json::from_str(r#"{"entryId":3000000000,"entryIds":[4000000000]}"#).expect("decodes");
     assert_eq!(ledger.entry_id, 3_000_000_000);
     assert_eq!(ledger.entry_ids, Some(vec![4_000_000_000]));

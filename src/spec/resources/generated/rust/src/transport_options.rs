@@ -786,7 +786,8 @@ impl TransportOptionsBuilder {
     /// The SDK applies its timeout, `User-Agent`, default headers and redirect
     /// handling on top of it and never shuts it down. Build it with
     /// `reqwest::redirect::Policy::none()` so the SDK's own redirect handling
-    /// stays in charge. It owns its proxy and TLS settings: combining it with
+    /// stays in charge; a call whose redirect the client followed on its own fails
+    /// with [`ConfigurationException::InvalidArgument`]. It owns its proxy and TLS settings: combining it with
     /// `proxy`, `ca_cert_path`, `verify_ssl(false)` or `http1_only(true)` fails
     /// in `build`.
     pub fn http_client(mut self, val: reqwest::Client) -> Self {

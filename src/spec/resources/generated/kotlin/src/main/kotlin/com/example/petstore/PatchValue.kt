@@ -63,8 +63,8 @@ class PatchValue<out T : Any> private constructor(
         /** A property that is written as [value], or as `null` when it is null. */
         fun <T : Any> of(value: T?): PatchValue<T> = if (value == null) NULL else PatchValue(false, unshared(value))
 
-        /* A container is copied into a read-only one, so neither the caller's own list nor a cast of
-         * the value that is read can change the property. */
+        // A container is copied into a read-only one, so neither the caller's own list nor a cast of
+        // the value that is read can change the property.
         @Suppress("UNCHECKED_CAST")
         private fun <T : Any> unshared(value: T): T {
             val copy: Any =

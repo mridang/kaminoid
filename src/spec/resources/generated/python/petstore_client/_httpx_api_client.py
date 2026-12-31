@@ -52,6 +52,7 @@ from petstore_client.default_api_client import (
     _WATCHDOG_TICK_SECONDS,
     DefaultApiClient,
     _brotli,
+    _der_certificate,
     _Drain,
     _Exchange,
     _GZIP_MAGIC,
@@ -461,7 +462,12 @@ class HttpxApiClient(DefaultApiClient):
             context.check_hostname = False
             context.verify_mode = ssl.CERT_NONE
         elif options.ca_cert_path:
-            context.load_verify_locations(cafile=options.ca_cert_path)
+            with open(options.ca_cert_path, "rb") as handle:
+                der = _der_certificate(handle.read())
+            if der is None:
+                context.load_verify_locations(cafile=options.ca_cert_path)
+            else:
+                context.load_verify_locations(cadata=der)
         else:
             context.load_default_certs()
         return context

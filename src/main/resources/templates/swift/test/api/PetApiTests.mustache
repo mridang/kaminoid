@@ -3227,9 +3227,9 @@ final class PetApiTests {
     /* The HTTP/2 front (Tests/Fixtures/http2/nginx.conf) answers these paths itself. */
 
     @Test(
-        "an HTTP/2 error status raises the same API error as HTTP/1.1",
+        "an http2 error status raises the same api error as a plain http one",
         .enabled(if: testCaTrusted))
-    func testAnHTTP2ErrorStatusRaisesTheSameAPIErrorAsHTTP11() async throws {
+    func testAnHTTP2ErrorStatusRaisesTheSameAPIErrorAsAPlainHTTPOne() async throws {
         let config = ConfigurationBuilder().baseURL(http2Url + "/alpn/missing").build()
         let client = try DefaultApiClient(transportOptions: alpnBuilder().maxRetries(0).build())
         let error = await #expect(throws: ApiException.self) {

@@ -845,6 +845,8 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               PetstoreClient.ByteStream.t()
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status(
               PetstoreClient.Api.PetApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -852,6 +854,8 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               {:ok, [PetstoreClient.Models.Pet.t()]} | {:error, Exception.t()}
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status!(
               PetstoreClient.Api.PetApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -859,6 +863,8 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               [PetstoreClient.Models.Pet.t()]
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_with_http_info(
               PetstoreClient.Api.PetApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -866,6 +872,8 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_as_request(
               PetstoreClient.Api.PetApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -873,6 +881,8 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_as_request!(
               PetstoreClient.Api.PetApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -880,6 +890,8 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               PetstoreClient.BuiltRequest.t()
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_with_streaming_response(
               PetstoreClient.Api.PetApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -887,6 +899,8 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
 
+  @doc deprecated:
+         "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @callback find_pets_by_status_with_streaming_response!(
               PetstoreClient.Api.PetApi.t(),
               PetstoreClient.Api.Options.FindPetsByStatusOptions.t() | nil,
@@ -1102,6 +1116,7 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               PetstoreClient.ByteStream.t()
 
+  @doc deprecated: "This operation is deprecated."
   @callback get_pet_by_id(
               PetstoreClient.Api.PetApi.t(),
               integer(),
@@ -1110,6 +1125,7 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               {:ok, PetstoreClient.Models.Pet.t()} | {:error, Exception.t()}
 
+  @doc deprecated: "This operation is deprecated."
   @callback get_pet_by_id!(
               PetstoreClient.Api.PetApi.t(),
               integer(),
@@ -1118,6 +1134,7 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               PetstoreClient.Models.Pet.t()
 
+  @doc deprecated: "This operation is deprecated."
   @callback get_pet_by_id_with_http_info(
               PetstoreClient.Api.PetApi.t(),
               integer(),
@@ -1126,6 +1143,7 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
 
+  @doc deprecated: "This operation is deprecated."
   @callback get_pet_by_id_as_request(
               PetstoreClient.Api.PetApi.t(),
               integer(),
@@ -1134,6 +1152,7 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
 
+  @doc deprecated: "This operation is deprecated."
   @callback get_pet_by_id_as_request!(
               PetstoreClient.Api.PetApi.t(),
               integer(),
@@ -1142,6 +1161,7 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               PetstoreClient.BuiltRequest.t()
 
+  @doc deprecated: "This operation is deprecated."
   @callback get_pet_by_id_with_streaming_response(
               PetstoreClient.Api.PetApi.t(),
               integer(),
@@ -1150,6 +1170,7 @@ defmodule PetstoreClient.Api.PetApiBehaviour do
             ) ::
               {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
 
+  @doc deprecated: "This operation is deprecated."
   @callback get_pet_by_id_with_streaming_response!(
               PetstoreClient.Api.PetApi.t(),
               integer(),
@@ -3171,6 +3192,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 400: `PetstoreClient.Errors.BadRequestException`
 
+  `POST /pet`
   """
   @spec add_pet(
           t(),
@@ -3229,6 +3251,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: apiKeyHeader or petStoreBearer
+
+  `POST /pet`
   """
   @spec add_pet_with_http_info(
           t(),
@@ -3427,6 +3451,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `POST /pet/{petId}/label`
   """
   @spec add_pet_label(
           t(),
@@ -3471,6 +3496,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/label`
   """
   @spec add_pet_label_with_http_info(
           t(),
@@ -3675,6 +3702,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `POST /pet/{petId}/label`
   """
   @spec add_pet_label_form(
           t(),
@@ -3717,6 +3745,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/label`
   """
   @spec add_pet_label_form_with_http_info(
           t(),
@@ -3905,6 +3935,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `POST /pet/{petId}/photos`
   """
   @spec add_pet_photos(
           t(),
@@ -3963,6 +3994,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/photos`
   """
   @spec add_pet_photos_with_http_info(
           t(),
@@ -4192,6 +4225,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetTreatment}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /pet/{petId}/treatment`
   """
   @spec add_pet_treatment(
           t(),
@@ -4252,6 +4286,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petstore_auth (write:pets)
+
+  `POST /pet/{petId}/treatment`
   """
   @spec add_pet_treatment_with_http_info(
           t(),
@@ -4507,6 +4543,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /pet/{petId}/notes/append`
   """
   @spec append_pet_note(
           t(),
@@ -4549,6 +4586,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/notes/append`
   """
   @spec append_pet_note_with_http_info(
           t(),
@@ -4732,6 +4771,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, ApiResponse}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /pet/{petId}/attachments`
   """
   @spec attach_pet_files(
           t(),
@@ -4790,6 +4830,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/attachments`
   """
   @spec attach_pet_files_with_http_info(
           t(),
@@ -5022,6 +5064,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, ApiResponse}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /pet/{petId}/images`
   """
   @spec attach_pet_image(
           t(),
@@ -5080,6 +5123,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/images`
   """
   @spec attach_pet_image_with_http_info(
           t(),
@@ -5331,6 +5376,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, Adoption}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /adoptions`
   """
   @spec create_adoption(
           t(),
@@ -5389,6 +5435,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: adoptions, pet
   - Security: adoptionAuth (adoptions:write)
+
+  `POST /adoptions`
   """
   @spec create_adoption_with_http_info(
           t(),
@@ -5608,6 +5656,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 400: `PetstoreClient.Errors.BadRequestException`
 
+  `DELETE /pet/{petId}`
   """
   @spec delete_pet(
           t(),
@@ -5650,6 +5699,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: adminBasic or machineAuth (pets:write)
+
+  `DELETE /pet/{petId}`
   """
   @spec delete_pet_with_http_info(
           t(),
@@ -5866,6 +5917,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/documents/{documentId}`
   """
   @spec download_pet_document(
           t(),
@@ -5926,6 +5978,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/documents/{documentId}`
   """
   @spec download_pet_document_with_http_info(
           t(),
@@ -6146,6 +6200,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, [Pet]}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/born-on/{bornOn}`
   """
   @spec find_pets_born_on(
           t(),
@@ -6204,6 +6259,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/born-on/{bornOn}`
   """
   @spec find_pets_born_on_with_http_info(
           t(),
@@ -6445,6 +6502,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * [Find out more about filtering](https://example.com/docs/filtering)
 
+  `GET /pet/findByStatus`
   """
   @deprecated "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @spec find_pets_by_status(
@@ -6511,6 +6569,8 @@ defmodule PetstoreClient.Api.PetApi do
   - Deprecated: yes
   - Security: petStoreBasic or petStoreBearer
   - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+
+  `GET /pet/findByStatus`
   """
   @deprecated "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
   @spec find_pets_by_status_with_http_info(
@@ -6811,6 +6871,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, Pet}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/{petId}/external`
   """
   @spec get_external_pet_info(
           t(),
@@ -6869,6 +6930,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/external`
   """
   @spec get_external_pet_info_with_http_info(
           t(),
@@ -7118,6 +7181,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, Pet}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/{petId}/multi`
   """
   @spec get_multi_server_pet_info(
           t(),
@@ -7176,6 +7240,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/multi`
   """
   @spec get_multi_server_pet_info_with_http_info(
           t(),
@@ -7444,6 +7510,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/avatar`
   """
   @spec get_pet_avatar(
           t(),
@@ -7502,6 +7569,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/avatar`
   """
   @spec get_pet_avatar_with_http_info(
           t(),
@@ -7686,6 +7755,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/avatar/thumbnail`
   """
   @spec get_pet_avatar_thumbnail(
           t(),
@@ -7744,6 +7814,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/avatar/thumbnail`
   """
   @spec get_pet_avatar_thumbnail_with_http_info(
           t(),
@@ -8004,6 +8076,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}`
   """
   @deprecated "This operation is deprecated."
   @spec get_pet_by_id(
@@ -8066,6 +8139,8 @@ defmodule PetstoreClient.Api.PetApi do
   - Tags: pet
   - Deprecated: yes
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}`
   """
   @deprecated "This operation is deprecated."
   @spec get_pet_by_id_with_http_info(
@@ -8319,6 +8394,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, Pet}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/byName/{name}`
   """
   @spec get_pet_by_name(
           t(),
@@ -8377,6 +8453,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/byName/{name}`
   """
   @spec get_pet_by_name_with_http_info(
           t(),
@@ -8644,6 +8722,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, Pet}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/byNote`
   """
   @spec get_pet_by_note(t(), PetstoreClient.Api.Options.GetPetByNoteOptions.t(), keyword()) ::
           {:ok, PetstoreClient.Models.Pet.t()} | {:error, Exception.t()}
@@ -8692,6 +8771,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/byNote`
   """
   @spec get_pet_by_note_with_http_info(
           t(),
@@ -8945,6 +9026,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/passport`
   """
   @spec get_pet_passport(
           t(),
@@ -9005,6 +9087,8 @@ defmodule PetstoreClient.Api.PetApi do
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
   - Extensions: x-fern-availability="beta"
+
+  `GET /pet/{petId}/passport`
   """
   @spec get_pet_passport_with_http_info(
           t(),
@@ -9243,6 +9327,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/photos/{photoId}`
   """
   @spec get_pet_photo(
           t(),
@@ -9303,6 +9388,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/photos/{photoId}`
   """
   @spec get_pet_photo_with_http_info(
           t(),
@@ -9521,6 +9608,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/photos/{photoId}`
   """
   @spec get_pet_photo_jpeg(
           t(),
@@ -9581,6 +9669,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/photos/{photoId}`
   """
   @spec get_pet_photo_jpeg_with_http_info(
           t(),
@@ -9811,6 +9901,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/photos/{photoId}`
   """
   @spec get_pet_photo_png(
           t(),
@@ -9871,6 +9962,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/photos/{photoId}`
   """
   @spec get_pet_photo_png_with_http_info(
           t(),
@@ -10105,6 +10198,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/summary/{asOf}`
   """
   @spec get_pet_summary(
           t(),
@@ -10165,6 +10259,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/summary/{asOf}`
   """
   @spec get_pet_summary_with_http_info(
           t(),
@@ -10482,6 +10578,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, Pet}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/{petId}/tag/{tagName}`
   """
   @spec get_pet_tag(
           t(),
@@ -10542,6 +10639,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/tag/{tagName}`
   """
   @spec get_pet_tag_with_http_info(
           t(),
@@ -11010,6 +11109,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, Pet}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/{petId}/staging`
   """
   @spec get_staging_pet_info(
           t(),
@@ -11068,6 +11168,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /pet/{petId}/staging`
   """
   @spec get_staging_pet_info_with_http_info(
           t(),
@@ -11308,6 +11410,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetArchivePage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/archive`
   """
   @spec list_pet_archive(
           t(),
@@ -11364,6 +11467,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/archive`
   """
   @spec list_pet_archive_with_http_info(
           t(),
@@ -11561,6 +11666,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetCatalogPage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/catalog`
   """
   @spec list_pet_catalog(
           t(),
@@ -11617,6 +11723,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/catalog`
   """
   @spec list_pet_catalog_with_http_info(
           t(),
@@ -11897,6 +12005,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetEventPage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/events`
   """
   @spec list_pet_events(t(), PetstoreClient.Api.Options.ListPetEventsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.PetEventPage.t()} | {:error, Exception.t()}
@@ -11949,6 +12058,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/events`
   """
   @spec list_pet_events_with_http_info(
           t(),
@@ -12185,6 +12296,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, [Pet]}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/feed`
   """
   @spec list_pet_feed(t(), PetstoreClient.Api.Options.ListPetFeedOptions.t() | nil, keyword()) ::
           {:ok, [PetstoreClient.Models.Pet.t()]} | {:error, Exception.t()}
@@ -12233,6 +12345,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/feed`
   """
   @spec list_pet_feed_with_http_info(
           t(),
@@ -12470,6 +12584,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetMatchPage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/matches`
   """
   @spec list_pet_matches(
           t(),
@@ -12526,6 +12641,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/matches`
   """
   @spec list_pet_matches_with_http_info(
           t(),
@@ -12723,6 +12840,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetNextUrlPage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/next`
   """
   @spec list_pet_next_url(
           t(),
@@ -12779,6 +12897,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/next`
   """
   @spec list_pet_next_url_with_http_info(
           t(),
@@ -13021,6 +13141,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetNotePage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/notes`
   """
   @spec list_pet_notes(t(), PetstoreClient.Api.Options.ListPetNotesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.PetNotePage.t()} | {:error, Exception.t()}
@@ -13071,6 +13192,8 @@ defmodule PetstoreClient.Api.PetApi do
   - Tags: pet
   - Security: petStoreBearer
   - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+
+  `GET /pet/notes`
   """
   @spec list_pet_notes_with_http_info(
           t(),
@@ -13312,6 +13435,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetOffsetPage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/offsets`
   """
   @spec list_pet_offsets(
           t(),
@@ -13368,6 +13492,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/offsets`
   """
   @spec list_pet_offsets_with_http_info(
           t(),
@@ -13626,6 +13752,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetPageNumberPage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/pages`
   """
   @spec list_pet_page_numbers(
           t(),
@@ -13682,6 +13809,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/pages`
   """
   @spec list_pet_page_numbers_with_http_info(
           t(),
@@ -13951,6 +14080,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetAfterPage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/after`
   """
   @spec list_pets_after(t(), PetstoreClient.Api.Options.ListPetsAfterOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.PetAfterPage.t()} | {:error, Exception.t()}
@@ -14003,6 +14133,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBearer
+
+  `GET /pet/after`
   """
   @spec list_pets_after_with_http_info(
           t(),
@@ -14265,6 +14397,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /notes`
   """
   @spec post_note(
           t(),
@@ -14305,6 +14438,8 @@ defmodule PetstoreClient.Api.PetApi do
   Post a note in either JSON or XML, with its status code, headers and body.
 
   - Tags: pet
+
+  `POST /notes`
   """
   @spec post_note_with_http_info(
           t(),
@@ -14460,6 +14595,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /notes`
   """
   @spec post_note_xml(
           t(),
@@ -14500,6 +14636,8 @@ defmodule PetstoreClient.Api.PetApi do
   Post a note in either JSON or XML, with its status code, headers and body.
 
   - Tags: pet
+
+  `POST /notes`
   """
   @spec post_note_xml_with_http_info(
           t(),
@@ -14679,6 +14817,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /pet/{petId}/machine-read`
   """
   @spec read_pet_as_machine(
           t(),
@@ -14737,6 +14876,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: machineAuth (pets:read)
+
+  `GET /pet/{petId}/machine-read`
   """
   @spec read_pet_as_machine_with_http_info(
           t(),
@@ -14966,6 +15107,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /pet/{petId}/catalog-entries`
   """
   @spec record_pet_catalog_entry(
           t(),
@@ -15040,6 +15182,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/catalog-entries`
   """
   @spec record_pet_catalog_entry_with_http_info(
           t(),
@@ -15282,6 +15426,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /pet/{petId}/webhooks`
   """
   @spec register_pet_webhook(
           t(),
@@ -15324,6 +15469,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/webhooks`
   """
   @spec register_pet_webhook_with_http_info(
           t(),
@@ -15564,6 +15711,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `POST /pet/{petId}/reminder`
   """
   @spec schedule_pet_reminder(
           t(),
@@ -15608,6 +15756,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/reminder`
   """
   @spec schedule_pet_reminder_with_http_info(
           t(),
@@ -15861,6 +16011,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, PetNotePage}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /pet/search`
   """
   @spec search_pets_by_owner(
           t(),
@@ -15919,6 +16070,8 @@ defmodule PetstoreClient.Api.PetApi do
   - Tags: pet
   - Security: petStoreBearer
   - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+
+  `GET /pet/search`
   """
   @spec search_pets_by_owner_with_http_info(
           t(),
@@ -16275,6 +16428,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `PUT /pet/{petId}/avatar`
   """
   @spec set_pet_avatar(
           t(),
@@ -16331,6 +16485,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `PUT /pet/{petId}/avatar`
   """
   @spec set_pet_avatar_with_http_info(
           t(),
@@ -16551,6 +16707,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `PUT /pet/{petId}/avatar`
   """
   @spec set_pet_avatar_jpeg(
           t(),
@@ -16595,6 +16752,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `PUT /pet/{petId}/avatar`
   """
   @spec set_pet_avatar_jpeg_with_http_info(
           t(),
@@ -16806,6 +16965,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `PUT /pet/{petId}/avatar`
   """
   @spec set_pet_avatar_png(
           t(),
@@ -16850,6 +17010,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `PUT /pet/{petId}/avatar`
   """
   @spec set_pet_avatar_png_with_http_info(
           t(),
@@ -17055,6 +17217,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `PUT /pet/{petId}/avatar/thumbnail`
   """
   @spec set_pet_avatar_thumbnail(
           t(),
@@ -17117,6 +17280,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `PUT /pet/{petId}/avatar/thumbnail`
   """
   @spec set_pet_avatar_thumbnail_with_http_info(
           t(),
@@ -17354,6 +17519,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `POST /pet/{petId}/preferences`
   """
   @spec set_pet_preferences(
           t(),
@@ -17412,6 +17578,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/preferences`
   """
   @spec set_pet_preferences_with_http_info(
           t(),
@@ -17732,6 +17900,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `PUT /pet/{petId}`
   """
   @spec update_pet(
           t(),
@@ -17792,6 +17961,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `PUT /pet/{petId}`
   """
   @spec update_pet_with_http_info(
           t(),
@@ -18032,6 +18203,7 @@ defmodule PetstoreClient.Api.PetApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `PATCH /pet/{petId}/profile`
   """
   @spec update_pet_profile(
           t(),
@@ -18088,6 +18260,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `PATCH /pet/{petId}/profile`
   """
   @spec update_pet_profile_with_http_info(
           t(),
@@ -18305,6 +18479,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `POST /pet/{petId}/certificate`
   """
   @spec upload_pet_certificate(
           t(),
@@ -18363,6 +18538,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/certificate`
   """
   @spec upload_pet_certificate_with_http_info(
           t(),
@@ -18602,6 +18779,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `POST /pet/{petId}/documents`
   """
   @spec upload_pet_document(
           t(),
@@ -18660,6 +18838,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/documents`
   """
   @spec upload_pet_document_with_http_info(
           t(),
@@ -18930,6 +19110,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `POST /pet/{petId}/documents`
   """
   @spec upload_pet_document_octet(
           t(),
@@ -18990,6 +19171,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /pet/{petId}/documents`
   """
   @spec upload_pet_document_octet_with_http_info(
           t(),
@@ -19256,6 +19439,7 @@ defmodule PetstoreClient.Api.PetApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `PUT /pet/{petId}/scan`
   """
   @spec upload_pet_scan(
           t(),
@@ -19316,6 +19500,8 @@ defmodule PetstoreClient.Api.PetApi do
 
   - Tags: pet
   - Security: petStoreBasic or petStoreBearer
+
+  `PUT /pet/{petId}/scan`
   """
   @spec upload_pet_scan_with_http_info(
           t(),

@@ -346,6 +346,25 @@ func TestCallHook_AChainOfCallHooksIsItselfACallHook(t *testing.T) {
 	}
 }
 
+// ChainCallHooks is variadic and a nil slice is the empty list in Go, so a nil list or a nil hook is never stored to fail in a call.
+func TestCallHook_ACallHookChainRefusesANullHookList(t *testing.T) {
+	t.Parallel()
+	var list []CallHook
+	for name, chained := range map[string]CallHook{"nil list": ChainCallHooks(list...), "nil hook": ChainCallHooks(nil, nil)} {
+		if chained == nil {
+			t.Fatalf("%s: expected a hook, got nil", name)
+		}
+		headers := map[string]string{"X-One": "1"}
+		observer, err := chained.Start(context.Background(), CallInfo{}, headers)
+		if observer != nil || err != nil {
+			t.Errorf("%s: expected no observer and no error, got %v, %v", name, observer, err)
+		}
+		if len(headers) != 1 || headers["X-One"] != "1" {
+			t.Errorf("%s: expected the headers unchanged, got %v", name, headers)
+		}
+	}
+}
+
 func TestCallHook_AChainOfNoHooksDoesNothing(t *testing.T) {
 	t.Parallel()
 	observer, err := ChainCallHooks().Start(context.Background(), CallInfo{}, map[string]string{})

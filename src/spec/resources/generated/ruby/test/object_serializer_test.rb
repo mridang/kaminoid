@@ -1730,6 +1730,9 @@ describe Petstore::Client::ObjectSerializer do
       data = JSON.parse(json)
       _(data['blob']).must_equal([raw].pack('m0'))
       _(data['note']).must_equal('y')
+
+      vault = Petstore::Client::Models::BinaryVault.new(seal: "\x00\xFF".b)
+      _(JSON.parse(Petstore::Client::ObjectSerializer.serialize([vault]))).must_equal([{ 'seal' => 'AP8=' }])
     end
 
     it 'an array of byte fields round trips through base64 text' do
@@ -2022,11 +2025,6 @@ describe Petstore::Client::ObjectSerializer do
   end
 
   # Byte arrays compare by content, and a list of them is not a map of them.
-  it 'a byte property of a model in a list is written as base64 text' do
-    vault = Petstore::Client::Models::BinaryVault.new(seal: "\x00\xFF".b)
-    _(JSON.parse(Petstore::Client::ObjectSerializer.serialize([vault]))).must_equal([{ 'seal' => 'AP8=' }])
-  end
-
   describe 'BinaryVault equality' do
     decode = lambda do |json|
       Petstore::Client::ObjectSerializer.deserialize(json, 'BinaryVault')
@@ -2303,18 +2301,14 @@ describe Petstore::Client::ObjectSerializer do
     end
 
     it 'a time of day string passes through decode and encode unchanged' do
-      ['10:30:00', '10:30:00.123'].each do |time|
+      ['10:30:00', '10:30:00.123', '14:25:00'].each do |time|
+        parsed = Petstore::Client::ObjectSerializer.convert_to_type(time, 'Tod::TimeOfDay')
+        _(Petstore::Client::ObjectSerializer.stringify(parsed)).must_equal(time)
         json = %({"cutoff":"#{time}"})
         value = Petstore::Client::ObjectSerializer.deserialize(json, 'EdgeCases')
-        _(value.cutoff).must_equal(Petstore::Client::ObjectSerializer.convert_to_type(time, 'Tod::TimeOfDay'))
+        _(value.cutoff).must_equal(parsed)
         _(Petstore::Client::ObjectSerializer.serialize(value)).must_equal(json)
       end
-    end
-
-    it 'a time of day round trips through its string form to the same time' do
-      original = '14:25:00'
-      parsed = Petstore::Client::ObjectSerializer.convert_to_type(original, 'Tod::TimeOfDay')
-      _(Petstore::Client::ObjectSerializer.stringify(parsed)).must_equal(original)
     end
   end
 
@@ -3360,6 +3354,24 @@ describe Petstore::Client::ObjectSerializer, 'wire contract for scalars, contain
         Petstore::Client::ObjectSerializer.deserialize(json, 'Petstore::Client::Models::Ledger')
       end
     end
+  end
+
+  it 'an integer above the signed 64 bit range is refused when serialized' do
+    [2**63, -(2**63) - 1].each do |number|
+      [{ 'count' => number }, [number], Petstore::Client::Models::Order.new(id: number)].each do |value|
+        _ { Petstore::Client::ObjectSerializer.serialize(value) }.must_raise Petstore::Client::Errors::SerializationException
+      end
+    end
+    _(Petstore::Client::ObjectSerializer.serialize({ 'count' => (2**63) - 1 })).must_equal '{"count":9223372036854775807}'
+  end
+
+  # Ruby has no 32-bit float: 1e40 is finite in the double that holds it, so the range that is refused is the double's (D86).
+  it 'a float literal beyond the 32 bit range is refused' do
+    %w[1e400 -1e400].each do |literal|
+      _ { Petstore::Client::ObjectSerializer.deserialize("{\"scale\":#{literal}}", 'Defaults') }
+        .must_raise Petstore::Client::Errors::SerializationException
+    end
+    _(Petstore::Client::ObjectSerializer.deserialize('{"scale":1e40}', 'Defaults').scale).must_equal 1e40
   end
 
   it 'a number token that is not JSON such as a leading plus or a bare point is refused' do
@@ -6679,6 +6691,21 @@ describe Petstore::Client::ObjectSerializer, 'three states of a PATCH body' do
   it 'a PATCH body property set to null is written as null' do
     update = Petstore::Client::Models::PetProfileUpdate.new(nickname: nil, motto: nil)
     assert_equal({ 'nickname' => nil, 'motto' => nil }, JSON.parse(Petstore::Client::ObjectSerializer.serialize(update)))
+  end
+
+  # A Ruby reader hands out the value itself, so what cannot change the field is a new value and the missing writer.
+  it 'reading a nullable value gives a copy that cannot change the field' do
+    update = Petstore::Client::Models::PetProfileUpdate.new(nickname: 'Rexy')
+    read = update.nickname
+    _(read).must_equal 'Rexy'
+
+    read += ' Max'
+
+    _(read).must_equal 'Rexy Max'
+    _(update.nickname).must_equal 'Rexy'
+    _ { update.public_send(:nickname=, 'Max') }.must_raise NoMethodError
+    _(update.with(nickname: 'Max').nickname).must_equal 'Max'
+    _(update.nickname).must_equal 'Rexy'
   end
 
   it 'a PATCH body property set to a value is written as that value' do

@@ -38,6 +38,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
 
 @SuppressWarnings({"NullAway", "AlwaysThrows"})
 class ObjectSerializerTest {
@@ -1337,7 +1338,7 @@ class ObjectSerializerTest {
       assertEquals("Dogs", category.name);
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
+    @ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(
         strings = {"dGVzdA", "dGVz dA==", "dGVz\ndA==", "-_8=", "!!!!"})
     @DisplayName("a non standard base64 value is rejected on decode")
@@ -1401,25 +1402,7 @@ class ObjectSerializerTest {
       assertTrue(serializer.serialize(pet).contains("\"weightKg\":0.1234567890123456789"));
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(
-        strings = {
-          "urn:isbn:0451450523",
-          "mailto:a@b.com",
-          "ftp://x.org/f",
-          "https://example.com/a/b"
-        })
-    @DisplayName("an absolute URI is accepted verbatim")
-    void anAbsoluteURIIsAcceptedVerbatim(String uri) {
-      String json = "{\"name\":\"n\",\"photoUrls\":[],\"homepageUrl\":\"" + uri + "\"}";
-      com.example.petstore.models.Pet pet =
-          serializer.deserialize(json, com.example.petstore.models.Pet.class);
-      assertNotNull(pet);
-      assertEquals(uri, String.valueOf(pet.homepageUrl));
-      assertTrue(serializer.serialize(pet).contains("\"homepageUrl\":\"" + uri + "\""));
-    }
-
-    @org.junit.jupiter.params.ParameterizedTest
+    @ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"/relative", "not a uri", ""})
     @DisplayName("a URI format model field rejects a relative reference")
     void auriFormatModelFieldRejectsARelativeReference(String uri) {
@@ -1563,6 +1546,18 @@ class ObjectSerializerTest {
           "{\"entryId\":1.0}",
           com.example.petstore.models.Ledger.class,
           "Floating-point value (1.0)");
+    }
+
+    @Test
+    @DisplayName("an integer above the signed 64 bit range is refused when serialized")
+    void anIntegerAboveTheSigned64BitRangeIsRefusedWhenSerialized() {
+      java.math.BigInteger above = java.math.BigInteger.TWO.pow(63);
+
+      assertThrowsExactly(
+          SerializationException.class, () -> serializer.serialize(Map.of("count", above)));
+      assertEquals(
+          "{\"count\":9223372036854775807}",
+          serializer.serialize(Map.of("count", above.subtract(java.math.BigInteger.ONE))));
     }
 
     @Test
@@ -3770,6 +3765,15 @@ class ObjectSerializerTest {
       assertEquals(point, again);
     }
 
+    /* A Java tuple is a generated record, and none of the fixture has a nullable element, so the test declares one. */
+    @Test
+    @DisplayName("a tuple accepts null for a nullable element")
+    void tupleAcceptsNullForANullableElement() {
+      assertEquals(
+          new NullableFirst(null, "x"),
+          serializer.deserialize("[null,\"x\"]", NullableFirst.class));
+    }
+
     @Test
     @DisplayName("a null element of a tuple is refused")
     void nullElementOfATupleIsRefused() {
@@ -5270,7 +5274,7 @@ class ObjectSerializerTest {
       }
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
+    @ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({
       "address4, 01.2.3.4",
       "address4, 192.0.2.1/24",
@@ -5308,6 +5312,20 @@ class ObjectSerializerTest {
               "https://[2001:db8::1]:8443/")) {
         String json = "{\"homepage\":\"" + text + "\"}";
         assertEquals(json, serializer.serialize(decode(json)), text);
+      }
+      for (String uri :
+          List.of(
+              "urn:isbn:0451450523",
+              "mailto:a@b.com",
+              "ftp://x.org/f",
+              "https://example.com/a/b")) {
+        com.example.petstore.models.Pet pet =
+            serializer.deserialize(
+                "{\"name\":\"n\",\"photoUrls\":[],\"homepageUrl\":\"" + uri + "\"}",
+                com.example.petstore.models.Pet.class);
+        assertNotNull(pet);
+        assertEquals(uri, String.valueOf(pet.homepageUrl));
+        assertTrue(serializer.serialize(pet).contains("\"homepageUrl\":\"" + uri + "\""));
       }
     }
 
@@ -10309,5 +10327,47 @@ class ObjectSerializerTest {
     assertEquals(
         java.time.OffsetDateTime.parse("2024-01-15T10:00:00Z"),
         mapOfVectors.get("x").get(0).createdAt);
+  }
+
+  /** A tuple whose first element may be null, read element by element as a generated tuple is. */
+  @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+      using = NullableFirstDeserializer.class)
+  record NullableFirst(@javax.annotation.Nullable Double first, String second) {}
+
+  /** Reads the elements with the element reader of a generated tuple, which is private to it. */
+  static final class NullableFirstDeserializer
+      extends com.fasterxml.jackson.databind.JsonDeserializer<NullableFirst> {
+    @Override
+    public NullableFirst deserialize(
+        com.fasterxml.jackson.core.JsonParser parser,
+        com.fasterxml.jackson.databind.DeserializationContext context)
+        throws java.io.IOException {
+      com.fasterxml.jackson.databind.JsonNode node = context.readTree(parser);
+      return new NullableFirst(
+          (Double) element(context, node, 0, true, new TypeReference<Double>() {}),
+          (String) element(context, node, 1, false, new TypeReference<String>() {}));
+    }
+
+    private static Object element(
+        com.fasterxml.jackson.databind.DeserializationContext context,
+        com.fasterxml.jackson.databind.JsonNode node,
+        int index,
+        boolean nullable,
+        TypeReference<?> type) {
+      try {
+        java.lang.reflect.Method reader =
+            com.example.petstore.models.GeoPoint.class.getDeclaredMethod(
+                "readElement",
+                com.fasterxml.jackson.databind.DeserializationContext.class,
+                com.fasterxml.jackson.databind.JsonNode.class,
+                int.class,
+                boolean.class,
+                TypeReference.class);
+        reader.setAccessible(true);
+        return reader.invoke(null, context, node, index, nullable, type);
+      } catch (ReflectiveOperationException e) {
+        throw new LinkageError("a generated tuple reads its elements", e);
+      }
+    }
   }
 }

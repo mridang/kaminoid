@@ -73,6 +73,15 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticatorTest do
       end
     end
 
+    # Elixir compares structs by value, so what keeps two authenticators apart is the process that holds the tokens.
+    test "two authenticators with equal credentials are never equal" do
+      first = create_authenticator()
+      second = create_authenticator()
+
+      refute first == second
+      assert Map.delete(first, :token_manager) == Map.delete(second, :token_manager)
+    end
+
     # Elixir data is immutable: an update makes a new struct and the authenticator keeps its own.
     test "the credentials of an authenticator cannot be reassigned" do
       auth = create_authenticator()

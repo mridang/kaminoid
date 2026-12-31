@@ -248,6 +248,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `UnexpectedFailureException` on HTTP default with a `UnexpectedFailure` body.
+  ///
+  /// `GET /fallbacks/{fallbackId}`
   @override
   Future<Result> getFallback(
     String fallbackId,
@@ -276,6 +278,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   /// - Tags: problems
   ///
   /// Throws `UnexpectedFailureException` on HTTP default with a `UnexpectedFailure` body.
+  ///
+  /// `GET /fallbacks/{fallbackId}`
   @override
   Future<ApiResult<Result>> getFallbackWithHttpInfo(
     String fallbackId,
@@ -406,6 +410,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `MemberNotFoundException` on HTTP 404 with a `MemberNotFound` body.
+  ///
+  /// `GET /members/{memberId}`
   @override
   Future<Result> getMember(String memberId, GetMemberOptions? options) async {
     final result = await getMemberWithHttpInfo(memberId, options);
@@ -431,6 +437,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   /// - Tags: problems
   ///
   /// Throws `MemberNotFoundException` on HTTP 404 with a `MemberNotFound` body.
+  ///
+  /// `GET /members/{memberId}`
   @override
   Future<ApiResult<Result>> getMemberWithHttpInfo(
     String memberId,
@@ -558,6 +566,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `ProjectNotFoundException` on HTTP 404 with a `ProjectNotFound` body.
+  ///
+  /// `GET /projects/{projectId}`
   @override
   Future<Result> getProject(
     String projectId,
@@ -586,6 +596,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   /// - Tags: problems
   ///
   /// Throws `ProjectNotFoundException` on HTTP 404 with a `ProjectNotFound` body.
+  ///
+  /// `GET /projects/{projectId}`
   @override
   Future<ApiResult<Result>> getProjectWithHttpInfo(
     String projectId,
@@ -713,6 +725,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `RejectedRequestException` on HTTP 4XX with a `RejectedRequest` body.
+  ///
+  /// `GET /ranges/{rangeId}`
   @override
   Future<Result> getRange(String rangeId, GetRangeOptions? options) async {
     final result = await getRangeWithHttpInfo(rangeId, options);
@@ -738,6 +752,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   /// - Tags: problems
   ///
   /// Throws `RejectedRequestException` on HTTP 4XX with a `RejectedRequest` body.
+  ///
+  /// `GET /ranges/{rangeId}`
   @override
   Future<ApiResult<Result>> getRangeWithHttpInfo(
     String rangeId,
@@ -865,6 +881,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `UpstreamFailureException` on HTTP 5XX with a `UpstreamFailure` body.
+  ///
+  /// `GET /upstreams/{upstreamId}`
   @override
   Future<Result> getUpstream(
     String upstreamId,
@@ -893,6 +911,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   /// - Tags: problems
   ///
   /// Throws `UpstreamFailureException` on HTTP 5XX with a `UpstreamFailure` body.
+  ///
+  /// `GET /upstreams/{upstreamId}`
   @override
   Future<ApiResult<Result>> getUpstreamWithHttpInfo(
     String upstreamId,
@@ -1024,6 +1044,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `StateConflictException` on HTTP 409 with a `StateConflict` body.
   /// Throws `StateConflictException` on HTTP 423 with a `StateConflict` body.
+  ///
+  /// `PUT /locks/{lockId}`
   @override
   Future<Result> takeLock(String lockId, TakeLockOptions? options) async {
     final result = await takeLockWithHttpInfo(lockId, options);
@@ -1050,6 +1072,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface {
   ///
   /// Throws `StateConflictException` on HTTP 409 with a `StateConflict` body.
   /// Throws `StateConflictException` on HTTP 423 with a `StateConflict` body.
+  ///
+  /// `PUT /locks/{lockId}`
   @override
   Future<ApiResult<Result>> takeLockWithHttpInfo(
     String lockId,

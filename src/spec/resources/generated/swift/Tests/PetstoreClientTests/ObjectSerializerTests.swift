@@ -1532,6 +1532,24 @@ import Testing
     #expect(!result.hasSuffix("Z"), "a zero offset must render as +00:00, never Z: \(result)")
   }
 
+  /* A Date is an instant with no offset of its own, so the instant is what the written string preserves. */
+  @Test("positive offset preserved in serialized string")
+  func testPositiveOffsetPreservedInSerializedString() throws {
+    let date = try #require(ObjectSerializer.parseDate("2024-01-01T12:30:45+05:30"))
+    let result = ObjectSerializer.stringify(date)
+    #expect(result == "2024-01-01T07:00:45.000+00:00")
+    #expect(ObjectSerializer.parseDate(result) == date)
+  }
+
+  /* A Date is an instant with no offset of its own, so the instant is what the written string preserves. */
+  @Test("negative offset preserved in serialized string")
+  func testNegativeOffsetPreservedInSerializedString() throws {
+    let date = try #require(ObjectSerializer.parseDate("2024-01-01T12:30:45-08:00"))
+    let result = ObjectSerializer.stringify(date)
+    #expect(result == "2024-01-01T20:30:45.000+00:00")
+    #expect(ObjectSerializer.parseDate(result) == date)
+  }
+
   @Test("serializes a date time in the canonical date time form")
   func testSerializesADateTimeInTheCanonicalDateTimeForm() {
     // The zone is pinned to UTC, so the wire value never depends on the
@@ -1951,10 +1969,6 @@ import Testing
     let fractional = try ObjectSerializer.serialize(
       EdgeCases(cutoff: DateComponents(hour: 0, minute: 0, second: 0, nanosecond: 1_000_000)))
     #expect(fractional.contains("\"cutoff\":\"00:00:00.001\""))
-  }
-
-  @Test("a time of day is written zero padded with fraction only when non zero")
-  func testATimeOfDayIsWrittenZeroPaddedWithFractionOnlyWhenNonZero() throws {
     #expect(
       try ObjectSerializer.encodeTime(DateComponents(hour: 9, minute: 5, second: 3)) == "09:05:03")
     #expect(

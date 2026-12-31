@@ -757,7 +757,7 @@ class TransportOptionsBuilder:
         """Set the path to a custom CA certificate bundle.
 
         Args:
-            ca_cert_path: File path to a PEM-encoded CA certificate, or ``None``.
+            ca_cert_path: File path to a CA certificate, in PEM or DER form, or ``None``.
 
         Returns:
             This builder.

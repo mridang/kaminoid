@@ -522,6 +522,27 @@ class MetadataTest {
         }
     }
 
+    // Kotlin writes its comments with two slashes, so a comment on a line of its own is allowed and one that trails code is not.
+    @Test
+    @DisplayName("generated source contains no line comments outside documentation comments")
+    fun generatedSourceContainsNoLineCommentsOutsideDocumentationComments() {
+        val files =
+            listOf("src/main/kotlin", "src/jvmMain/kotlin")
+                .flatMap { java.io.File(it).walkTopDown() }
+                .filter { it.extension == "kt" }
+        assertTrue(files.isNotEmpty(), "the library sources must be found")
+        val literal = Regex(""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'""")
+        val violations =
+            files.flatMap { file ->
+                file
+                    .readLines()
+                    .filterNot { line -> listOf("//", "/*", "*").any { line.trimStart().startsWith(it) } }
+                    .filter { literal.replace(it, "").contains("//") }
+                    .map { "$file: ${it.trim()}" }
+            }
+        assertEquals(emptyList<String>(), violations)
+    }
+
     @Test
     @DisplayName("the projects own build compiles runs and lints the hand written spec directory")
     fun theProjectsOwnBuildCompilesRunsAndLintsTheHandWrittenSpecDirectory() {

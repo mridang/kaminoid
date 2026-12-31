@@ -183,15 +183,9 @@ void main() {
 
     test('a time of day string with a fraction parses to the time.', () {
       expect(validatePartialTime('10:30:00.250'), equals('10:30:00.250'));
+      expect(validatePartialTime('07:30:15'), equals('07:30:15'));
       expect(() => validatePartialTime('10:30'), throwsArgumentError);
     });
-
-    test(
-      'an already decoded time of day value is returned unchanged by decoding',
-      () {
-        expect(validatePartialTime('07:30:15'), equals('07:30:15'));
-      },
-    );
 
     test('a duration serialized and read back keeps its value', () {
       const original = Duration(hours: 1);
@@ -1079,6 +1073,21 @@ void main() {
       },
     );
 
+    /* A double holds the field, so 1e40 is finite here and the limit is that of a double. */
+    test('a float literal beyond the 32 bit range is refused', () {
+      expect(
+        deserialize<Defaults>('{"scale":1e40}', Defaults.fromJson)!.scale,
+        equals(1e40),
+      );
+      for (final literal in ['1e400', '-1e400']) {
+        expect(
+          () => deserialize<Defaults>('{"scale":$literal}', Defaults.fromJson),
+          throwsA(isA<SerializationException>()),
+          reason: literal,
+        );
+      }
+    });
+
     test(
       'deserialize raises on a double literal that overflows to Infinity',
       () {
@@ -1692,6 +1701,22 @@ void main() {
       final dt = DateTime.utc(2024, 1, 1, 12, 30, 45);
       final result = stringify(dt);
       expect(result, equals('2024-01-01T12:30:45.000+00:00'));
+    });
+
+    test('positive offset preserved in serialized string', () {
+      final dt = _ZonedDateTime(
+        DateTime.utc(2024, 1, 1, 12, 30, 45),
+        const Duration(hours: 5, minutes: 30),
+      );
+      expect(stringify(dt), equals('2024-01-01T12:30:45.000+05:30'));
+    });
+
+    test('negative offset preserved in serialized string', () {
+      final dt = _ZonedDateTime(
+        DateTime.utc(2024, 1, 1, 12, 30, 45),
+        const Duration(hours: -8),
+      );
+      expect(stringify(dt), equals('2024-01-01T12:30:45.000-08:00'));
     });
 
     test('date time serialization preserves sub second precision', () {
@@ -2597,6 +2622,16 @@ void main() {
         expect(decoded.keys.toList()..sort(), equals(['cats', 'dogs']));
         expect(decoded['dogs'], isA<Category>());
         expect(decoded['dogs']!.name, equals('Dogs'));
+
+        final tags = <String, Tag>{
+          'a': const Tag(id: 10, name: 'alpha'),
+          'b': const Tag(id: 20, name: 'beta'),
+        };
+        final restored = deserializeMap<Tag>(
+          parseJson(serialize(tags)),
+          (e) => Tag.fromJson(e as Map<String, dynamic>),
+        );
+        expect(restored, equals(tags));
       },
     );
 
@@ -3169,26 +3204,18 @@ void main() {
       },
     );
 
-    // -- MapOfModelDeepDeserializeTests (4.6) --
-    //
-    // For a Map<String, Foo> field on a generated model, the template
-    // must recursively call Foo.fromJson on each entry value rather than
-    // leaving the raw decoded JSON map in place. This test exercises the
-    // same `.map((k, v) => MapEntry(k, Foo.fromJson(v as Map<String, dynamic>)))`
-    // shape that model.mustache emits for non-primitive map item types.
     test(
-      'a map of models round trips through its wire form to equal models',
+      'a nanosecond precision duration is written with a nine digit fraction',
       () {
-        final tags = <String, Tag>{
-          'a': const Tag(id: 10, name: 'alpha'),
-          'b': const Tag(id: 20, name: 'beta'),
-        };
-
-        final wire = tags.map((k, v) => MapEntry(k, v.toJson()));
-        final restored = wire.map((k, v) => MapEntry(k, Tag.fromJson(v)));
-
-        expect(restored['a'], equals(tags['a']));
-        expect(restored['b'], equals(tags['b']));
+        // A Duration counts whole microseconds, so six digits hold the finest fraction and the nanoseconds of a text are dropped.
+        expect(
+          stringify(const Duration(hours: 1, microseconds: 1)),
+          equals('3600.000001s'),
+        );
+        expect(
+          stringify(parseProtobufDuration('3600.000001999s')),
+          equals('3600.000001s'),
+        );
       },
     );
 
@@ -10359,6 +10386,42 @@ final _anyOfVariants = <String, Object? Function(Object?)>{
   'SlotChoice2': (json) => SlotChoice2.fromJson(json).actualInstance,
   'TreatmentRecord': (json) => TreatmentRecord.fromJson(json).actualInstance,
 };
+
+/// A date-time in a zone of its own, like the `TZDateTime` of `package:timezone`:
+/// the platform's [DateTime] is only ever in UTC or in the zone of the host.
+class _ZonedDateTime implements DateTime {
+  _ZonedDateTime(this._wall, this.timeZoneOffset);
+
+  /// The fields a clock in the zone shows.
+  final DateTime _wall;
+
+  @override
+  final Duration timeZoneOffset;
+
+  @override
+  int get year => _wall.year;
+
+  @override
+  int get month => _wall.month;
+
+  @override
+  int get day => _wall.day;
+
+  @override
+  int get hour => _wall.hour;
+
+  @override
+  int get minute => _wall.minute;
+
+  @override
+  int get second => _wall.second;
+
+  @override
+  int get millisecond => _wall.millisecond;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// Records every request and answers each with an empty 200.
 class _RecordingApiClient implements ApiClient {

@@ -262,8 +262,8 @@ func (a *OpenIdConnectAuthenticator) ExchangeCode(code string) error {
 // ExchangeCodeContext is ExchangeCode for a caller that may stop waiting:
 // cancelling ctx aborts the token request.
 func (a *OpenIdConnectAuthenticator) ExchangeCodeContext(ctx context.Context, code string) error {
-	// Reject an empty/whitespace code before fetching the discovery document or
-	// hitting the token endpoint.
+	/* Reject an empty/whitespace code before fetching the discovery document or
+	 * hitting the token endpoint. */
 	if strings.TrimSpace(code) == "" {
 		return ErrAuthCodeEmpty
 	}

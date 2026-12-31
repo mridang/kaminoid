@@ -622,6 +622,26 @@ describe Petstore::Client::Api::BaseApi do
     end
   end
 
+  it 'a request target is reduced to its path whether it is a full url or a bare path' do
+    config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+    {
+      '/items/7?x=1' => '/items/7',
+      'https://h:8443/a/b?x=1' => '/a/b',
+      'https://h?x=1' => '/',
+      '/a#frag' => '/a'
+    }.each_case do |target, path|
+      client = FixedResponseApiClient.new(Petstore::Client::ApiHttpResponse.new(status_code: 500, body: '', headers: {}))
+
+      error = _(lambda {
+        TestableApi.new(client, config).call('GET', target, {}, {}, nil, ['application/json'], 'application/json', nil)
+      }).must_raise Petstore::Client::Errors::InternalServerErrorException
+      _(error.request_path).must_equal path
+
+      built = Petstore::Client::Errors::ApiException.from_response(500, nil, nil, request_method: 'GET', request_path: target)
+      _(built.request_path).must_equal path
+    end
+  end
+
   # The typed status routes answer on the path of a real operation, so the
   # error type is chosen from the status alone, whatever the route.
   it 'an absolute URL in a path bypasses the client base URL' do
@@ -1712,6 +1732,20 @@ describe Petstore::Client::Api::BaseApi do
     _(client.captured_body.to_s).must_equal 'tags=a&tags=b'
   end
 
+  # A Ruby string is bytes, so the lone surrogate is written as its three bytes, which are not UTF-8.
+  it 'a form urlencoded body rejects a lone surrogate character' do
+    config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+    [{ 'name' => "a\xED\xA0\x80b" }, { "k\xED\xB0\x80" => 'v' }, { 'names' => ['ok', "a\xED\xA0\x80"] }].each_case do |body|
+      client = CapturingApiClient.new
+
+      _(lambda {
+        TestableApi.new(client, config).call('POST', '/test/echo', {}, {}, body,
+                                             ['application/json'], 'application/x-www-form-urlencoded', nil)
+      }).must_raise Petstore::Client::Errors::SerializationException
+      _(client.captured_url).must_be_nil
+    end
+  end
+
   it 'a form encoded body writes date times durations numbers and booleans in canonical text' do
     client = CapturingApiClient.new
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
@@ -2302,6 +2336,31 @@ describe Petstore::Client::Api::BaseApi do
     test_api.call('GET', '/items', {}, {}, nil, ['application/json'], 'application/json', nil)
 
     _(seen).must_equal ['Bearer t1', 'Bearer t2']
+  end
+
+  it 'a query key from a provider function is asked again on every attempt' do
+    asked = 0
+    queries = []
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.get('/items') do |env|
+        queries << env.url.query
+        queries.length == 1 ? [503, { 'retry-after' => '0' }, 'busy'] : [200, { 'content-type' => 'application/json' }, '{}']
+      end
+    end
+    connection = Faraday.new('http://localhost') { |f| f.adapter :test, stubs }
+    transport = Petstore::Client::TransportOptions.builder.connection(connection).max_retries(1).build
+    config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'http://localhost', 'api_key', nil, Petstore::Client::Auth::ApiKeyLocation::QUERY, api_key_provider: -> { "key-#{asked += 1}" }
+    )
+    test_api = TestableApi.new(Petstore::Client::DefaultApiClient.new(transport), config, auth)
+
+    test_api.call('GET', '/items', { 'q' => 'a' }, {}, nil, ['application/json'], 'application/json', nil)
+    _(queries).must_equal ['api_key=key-1&q=a', 'api_key=key-2&q=a']
+    _(asked).must_equal 2
+
+    test_api.call('GET', '/items', { 'q' => 'a' }, {}, nil, ['application/json'], 'application/json', nil)
+    _(asked).must_equal 3
   end
 
   it 'a 401 drops the token and replays the request once with fresh headers' do

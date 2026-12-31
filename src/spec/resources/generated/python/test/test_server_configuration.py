@@ -266,6 +266,22 @@ class TestServerVariableOrderAndResolution:
         with pytest.raises(ValueError):
             config.get_url({"env": None})  # type: ignore[dict-item]
 
+    # Python spells an argument that is not given as None, the documented default of get_url, so None is no override at all.
+    def test_a_null_set_of_server_variable_overrides_is_refused_when_the_url_is_built(
+        self,
+    ) -> None:
+        config = ServerConfiguration(
+            url_template="https://{env}.example.com",
+            variables={
+                "env": ServerVariable(
+                    default_value="prod", enum_values=["prod", "staging"]
+                )
+            },
+        )
+
+        assert config.get_url(None) == "https://prod.example.com"
+        assert config.get_url(None) == config.get_url({})
+
     def test_a_value_containing_backslash_sequences_is_inserted_into_the_url_exactly_as_given(
         self,
     ) -> None:

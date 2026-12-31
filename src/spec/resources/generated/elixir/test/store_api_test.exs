@@ -1164,6 +1164,43 @@ defmodule PetstoreClient.Api.StoreApiTest do
     end
   end
 
+  # The validation error of an allowance that breaks a rule; nothing is sent.
+  defp refused_allowance(fields) do
+    {:ok, name} = StubApiClient.start("")
+    allowance = struct!(PetstoreClient.Models.Allowance, fields)
+
+    error =
+      assert_raise ArgumentError, fn ->
+        PetstoreClient.Api.StoreApi.submit_allowance(validating_store_api(), allowance)
+      end
+
+    assert StubApiClient.captured(name) == nil
+    Agent.stop(name)
+    error.message
+  end
+
+  # A BEAM float is always finite, so a number that is not finite is a Decimal.
+  test "a nan is refused by a numeric bound before the request is sent" do
+    assert refused_allowance(ratio: Decimal.new("NaN")) ==
+             "Invalid request body: ratio must be greater than 0"
+  end
+
+  test "a number that is not finite breaks every numeric constraint keyword" do
+    for {field, number, rule} <- [
+          {:count, "NaN", "must be greater than or equal to 1"},
+          {:ratio, "NaN", "must be greater than 0"},
+          {:ratio, "-Infinity", "must be greater than 0"},
+          {:ratio, "Infinity", "must be less than 1"},
+          {:step, "NaN", "must be a multiple of 5"},
+          {:step, "Infinity", "must be a multiple of 5"},
+          {:fee, "Infinity", "must be less than or equal to 100"},
+          {:fee, "NaN", "must be a multiple of 0.01"}
+        ] do
+      assert refused_allowance([{field, Decimal.new(number)}]) ==
+               "Invalid request body: #{field} #{rule}"
+    end
+  end
+
   test "a violation inside a held model names its path" do
     for {fields, message} <- @nested_constraint_rows do
       {:ok, name} = StubApiClient.start("")

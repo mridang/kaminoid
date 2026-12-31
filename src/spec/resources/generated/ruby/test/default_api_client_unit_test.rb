@@ -550,6 +550,22 @@ describe 'DefaultApiClientUnit' do
     _(captured_ua).must_equal ''
   end
 
+  # The adapter names the platform as Net::HTTP does when a request names no user agent, so nothing of the SDK or of Faraday is sent.
+  it 'a user agent that is explicitly cleared is omitted from the request entirely' do
+    server = RawServer.serve do |_self_server, socket, _hit, _head|
+      RawHttp.head(socket, 200, 'Content-Length: 0')
+    end
+    client = Petstore::Client::DefaultApiClient.new(Petstore::Client::TransportOptions.builder.user_agent(nil).build)
+    response = client.send_request(:GET, server.url('/items'), {}, nil)
+
+    _(response.status_code).must_equal 200
+    _(server.heads.length).must_equal 1
+    _(server.heads.first.to_s.scan(/^user-agent: ([^\r\n]*)/i).flatten).must_equal ['Ruby']
+  ensure
+    client&.close
+    server&.close
+  end
+
   it 'injects default user agent when not explicitly set' do
     captured_ua = nil
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|

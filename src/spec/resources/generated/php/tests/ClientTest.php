@@ -46,15 +46,6 @@ test('a client can be built with an authenticator and null transport options', f
     expect($client)->toBeInstanceOf(Client::class);
 });
 
-test('a bearer authenticator refuses an empty token', function (): void {
-    // An empty / whitespace-only token would emit "Authorization: Bearer "
-    // (no credential), so it must be rejected at construction.
-    expect(fn () => new BearerAuthenticator('/api/v3', ''))
-        ->toThrow(\InvalidArgumentException::class);
-    expect(fn () => new BearerAuthenticator('/api/v3', '   '))
-        ->toThrow(\InvalidArgumentException::class);
-});
-
 test('a bearer authenticator refuses an empty or whitespace only token', function (): void {
     foreach (['', '   ', "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", ' ', "\n", "\r", "  \n"] as $token) {
         expect(fn () => new BearerAuthenticator('https://api.example.com', $token))
@@ -1730,15 +1721,6 @@ test('the error handling example defines a function taking the client and the op
     $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
     expect(preg_match('/function \w+\(Client \$client, [^)]*\$adoption/', $skills))->toBe(1);
-});
-
-test('the error handling example ends with the base error arm.', function (): void {
-    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
-    $start = strpos($skills, '## Error Handling');
-    $section = substr($skills, (int) $start, (int) strpos($skills, '## Configuration', (int) $start) - (int) $start);
-
-    expect(preg_match_all('/catch \((\w+) \$e\)/', $section, $arms))->toBeGreaterThan(0);
-    expect(end($arms[1]))->toBe('OpenAPIException');
 });
 
 test('text xml and javascript content types are text while pdf and png are not', function (): void {

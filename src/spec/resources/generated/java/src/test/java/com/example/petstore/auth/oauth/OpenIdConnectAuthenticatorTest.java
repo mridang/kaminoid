@@ -44,6 +44,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
 
 @SuppressWarnings("NullAway")
 class OpenIdConnectAuthenticatorTest {
@@ -832,7 +833,7 @@ class OpenIdConnectAuthenticatorTest {
     assertTrue(url.contains("scope=openid"), url);
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
+  @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource(
       delimiter = '|',
       value = {

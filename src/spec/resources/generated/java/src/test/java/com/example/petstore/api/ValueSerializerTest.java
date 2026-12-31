@@ -35,6 +35,7 @@ import javax.annotation.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
 
 @SuppressWarnings("NullAway")
 class ValueSerializerTest {
@@ -423,7 +424,7 @@ class ValueSerializerTest {
           ValueSerializer.serialize(Arrays.asList(true, false), "query", "array", null));
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
+    @ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource(
         delimiter = '#',
         value = {"csv#1,,3", "ssv#1  3", "pipes#1||3", "tsv#1\t\t3"})

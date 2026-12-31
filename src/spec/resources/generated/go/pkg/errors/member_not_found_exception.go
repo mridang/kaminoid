@@ -50,7 +50,7 @@ func DescribedMemberNotFoundException(description string) ErrorFactory {
 }
 
 func buildMemberNotFoundException(method, path string, statusCode int, headers ResponseHeaders, body, description string) error {
-	// The member of the body the document marks as the message, empty when it marks none.
+	/* The member of the body the document marks as the message, empty when it marks none. */
 	const messageField = ""
 	if body == "" {
 		return statusFallback(method, path, statusCode, headers, body, messageField, description, nil)

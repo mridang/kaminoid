@@ -37,8 +37,8 @@ func clientCredentials(clientID, clientSecret string, method ClientAuthMethod) (
 	if method != ClientAuthMethodBasic {
 		return map[string]string{"client_id": clientID, "client_secret": clientSecret}, nil
 	}
-	// RFC 6749 §2.3.1: form-urlencode the client_id and client_secret
-	// separately before joining with ':' and base64-encoding.
+	/* RFC 6749 §2.3.1: form-urlencode the client_id and client_secret
+	 * separately before joining with ':' and base64-encoding. */
 	joined := url.QueryEscape(clientID) + ":" + url.QueryEscape(clientSecret)
 	credentials := base64.StdEncoding.EncodeToString([]byte(joined))
 	return map[string]string{}, map[string]string{"Authorization": "Basic " + credentials}

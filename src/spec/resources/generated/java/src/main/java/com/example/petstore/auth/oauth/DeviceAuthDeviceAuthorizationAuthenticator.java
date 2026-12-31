@@ -72,6 +72,13 @@ public final class DeviceAuthDeviceAuthorizationAuthenticator
     }
     String fromEnvironment = environment.get(envName);
     if (fromEnvironment != null && !fromEnvironment.isEmpty()) {
+      if (fromEnvironment.chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
+        throw new IllegalArgumentException(
+            "The '"
+                + field
+                + "' credential of the 'deviceAuth' security scheme must not contain CR, LF or"
+                + " NUL");
+      }
       return fromEnvironment;
     }
     throw new IllegalArgumentException(

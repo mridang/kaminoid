@@ -2559,6 +2559,18 @@ private final class HopCounter: @unchecked Sendable {
     }
   #endif
 
+  /* URLSession has no setting for the HTTP protocol, so a client that must stay on HTTP/1.1 is refused before
+     its call is sent, and never uses HTTP/2 behind the caller's back. */
+  @Test("with http1Only set a call to a server that offers HTTP/2 uses HTTP/1.1 for the request")
+  func testWithHttp1OnlySetACallToAServerThatOffersHTTP2UsesHTTP11ForTheRequest() async throws {
+    await #expect(
+      throws: ConfigurationException.invalidArgument(
+        "http1Only is not supported: URLSession has no setting for the HTTP protocol")
+    ) {
+      _ = try await protocolOf(client(alpnBuilder().http1Only(true)), http2Url)
+    }
+  }
+
   @Test("http1Only combined with a caller-supplied HTTP client is refused at construction")
   func testHttp1OnlyCombinedWithACallerSuppliedHTTPClientIsRefusedAtConstruction() throws {
     let session = URLSession(configuration: .ephemeral)

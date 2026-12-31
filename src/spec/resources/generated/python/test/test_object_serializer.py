@@ -299,6 +299,10 @@ class TestContainerDatetimeAwareDecodeRule:
             ObjectSerializer().deserialize('{"dates":["' + text + '"]}', "Defaults")
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"since":1705276800}', "NativeValues")
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize(
+                '["2024-01-01","' + text + '"]', "List[date]"
+            )
 
     @pytest.mark.parametrize(
         "text",
@@ -3403,6 +3407,8 @@ class TestModelValueEquality:
 
 
 class TestTimeFormat:
+    """4.8: ``format: time`` round-trips through ``datetime.time``."""
+
     def test_a_time_of_day_round_trips_through_its_string_form_back_to_the_same_time(
         self,
     ) -> None:
@@ -3413,8 +3419,8 @@ class TestTimeFormat:
             )
             == original
         )
-
-    """4.8: ``format: time`` round-trips through ``datetime.time``."""
+        parsed = ObjectSerializer()._deserialize("14:25:00", "datetime.time")
+        assert ObjectSerializer.stringify(parsed) == "14:25:00"
 
     def test_a_time_of_day_string_passes_through_decode_and_encode_unchanged(
         self,
@@ -3549,12 +3555,6 @@ class TestTimeFormat:
                         json.dumps({**sample, field.alias: text}), name
                     )
 
-    def test_a_time_of_day_round_trips_through_its_string_form_to_the_same_time(
-        self,
-    ) -> None:
-        parsed = ObjectSerializer()._deserialize("14:25:00", "datetime.time")
-        assert ObjectSerializer.stringify(parsed) == "14:25:00"
-
     def test_a_time_of_day_is_written_as_hours_minutes_and_seconds_and_never_as_a_full_date_time(
         self,
     ) -> None:
@@ -3632,6 +3632,22 @@ class TestDurationFormat:
         assert (
             ObjectSerializer.stringify(datetime.timedelta(microseconds=123456))
             == "0.123456s"
+        )
+
+    # Python datetime.timedelta counts microseconds, so nine digits are read and the finest fraction written has six.
+    def test_a_nanosecond_precision_duration_is_written_with_a_nine_digit_fraction(
+        self,
+    ) -> None:
+        value = ObjectSerializer().deserialize(
+            '{"wait":"3600.000001234s"}', "NativeValues"
+        )
+        assert value.wait == datetime.timedelta(hours=1, microseconds=1)
+        assert '"wait":"3600.000001s"' in ObjectSerializer().serialize(value)
+        assert (
+            ObjectSerializer.stringify(
+                datetime.timedelta(hours=1) + datetime.timedelta.resolution
+            )
+            == "3600.000001s"
         )
 
     def test_negative_duration_carries_the_sign(self) -> None:
@@ -4889,6 +4905,39 @@ class TestObjectSerializerBehaviours:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize(payload, klass)
 
+    def test_an_integer_above_the_signed_64_bit_range_is_refused_when_serialized(
+        self,
+    ) -> None:
+        from petstore_client.models.reservation import Reservation
+
+        for value in (2**63, -(2**63) - 1):
+            for body in (
+                {"count": value},
+                {"counts": [value]},
+                Reservation(reservationId=value, quantity=1),
+                Metadata(**cast(Any, {"count": value})),
+            ):
+                with pytest.raises(
+                    SerializationException, match="outside the int64 range"
+                ):
+                    ObjectSerializer().serialize(body)
+        assert (
+            ObjectSerializer().serialize({"count": 2**63 - 1})
+            == '{"count":9223372036854775807}'
+        )
+        assert (
+            ObjectSerializer().serialize({"count": -(2**63)})
+            == '{"count":-9223372036854775808}'
+        )
+
+    # A Python float is a 64-bit double and there is no 32-bit float type (D86), so the refusal starts at the range of a double.
+    def test_a_float_literal_beyond_the_32_bit_range_is_refused(self) -> None:
+        assert (
+            ObjectSerializer().deserialize('{"scale":1e40}', "Defaults").scale == 1e40
+        )
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize('{"scale":1e400}', "Defaults")
+
     @pytest.mark.parametrize("token", ["+1.5", ".5", "5.", "007"])
     def test_a_number_token_that_is_not_json_such_as_a_leading_plus_or_a_bare_point_is_refused(
         self, token: str
@@ -5127,12 +5176,6 @@ class TestEnumMemberNames:
             ObjectSerializer().deserialize(
                 '{"lastError":{"code":"three"}}', "EdgeCases"
             )
-
-    def test_a_list_of_dates_is_refused_with_a_type_error_when_any_element_is_not_a_calendar_date(
-        self,
-    ) -> None:
-        with pytest.raises(SerializationException):
-            ObjectSerializer().deserialize('["2024-01-01","not-a-date"]', "List[date]")
 
     def test_a_collection_of_unique_strings_or_numbers_is_written_in_sorted_order(
         self,

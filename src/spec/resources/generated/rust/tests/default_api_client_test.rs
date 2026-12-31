@@ -14,7 +14,7 @@ mod testcontainers_helper;
 
 use std::collections::HashMap;
 
-use raw_server::{in_process_with_dead_proxy, RawServer};
+use raw_server::RawServer;
 
 use petstore::*;
 

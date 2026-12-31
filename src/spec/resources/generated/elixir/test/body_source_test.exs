@@ -10,7 +10,6 @@ defmodule PetstoreClient.BodySourceTest do
     assert {_key, _, _, %{}, _} = List.keyfind(docs, {:function, :of, 1}, 0)
   end
 
-  # Reading the copy uses up the caller's device, so nothing is left for the original to send.
   test "a copy of a single use body shares its one send" do
     path = Path.join(System.tmp_dir!(), "single-use-#{System.unique_integer([:positive])}.bin")
     File.write!(path, <<1>>)
@@ -24,6 +23,22 @@ defmodule PetstoreClient.BodySourceTest do
     assert Enum.join(sent) == <<1>>
 
     {left, _length} = BodySource.open(once)
-    assert Enum.to_list(left) == []
+
+    assert_raise RuntimeError, "A single use request body can be sent only once", fn ->
+      Enum.to_list(left)
+    end
+  end
+
+  test "a single use request body refuses a second send with an invalid state error" do
+    source = BodySource.once([<<1>>, <<2>>])
+
+    {first, _length} = BodySource.open(source)
+    assert Enum.join(first) == <<1, 2>>
+
+    {second, _length} = BodySource.open(source)
+
+    assert_raise RuntimeError, "A single use request body can be sent only once", fn ->
+      Enum.to_list(second)
+    end
   end
 end

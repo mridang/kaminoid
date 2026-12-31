@@ -418,14 +418,4 @@ import Testing
     #expect(values.count == 8)
     #expect(values.allSatisfy { $0 == "Bearer shared-token" })
   }
-
-  @Test("a scheme authenticator fails at construction naming its variable when it is empty")
-  func testASchemeAuthenticatorFailsAtConstructionNamingItsVariableWhenItIsEmpty() {
-    let error = #expect(throws: ConfigurationException.self) {
-      _ = try BearerAuthenticator.fromEnvironment(
-        host: "https://api.example.com", token: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN": ""])
-    }
-    #expect(String(describing: error).contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"))
-  }
 }

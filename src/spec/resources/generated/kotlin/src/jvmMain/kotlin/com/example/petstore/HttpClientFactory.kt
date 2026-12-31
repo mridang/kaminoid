@@ -43,8 +43,8 @@ import javax.net.ssl.X509TrustManager
 private const val MAX_CALLS = 1000
 private const val MAX_CALLS_PER_HOST = 100
 
-/* How many unused connections stay open for the next calls, and for how long. OkHttp's own default
- * of 5 would close half of the connections that ten calls at once opened. */
+// How many unused connections stay open for the next calls, and for how long. OkHttp's own default
+// of 5 would close half of the connections that ten calls at once opened.
 private const val MAX_IDLE_CONNECTIONS = 10
 private const val IDLE_CONNECTION_MINUTES = 5L
 

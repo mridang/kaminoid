@@ -1194,6 +1194,8 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        /* A client that is already cancelled sends nothing, also through a handler that does not check. */
+        _transportOptions.CancellationToken.ThrowIfCancellationRequested();
 
         if (!url.IsAbsoluteUri)
         {

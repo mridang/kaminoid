@@ -289,6 +289,49 @@ describe 'Composed Schema' do
       _(Petstore::Client::Models::PetTreatment.matched_instances(composite)).must_equal([nil])
     end
 
+    # A Ruby union value is the variant itself, so two variants of one type share that value and need no factory.
+    it 'two union variants of the same type each have their own factory and accessor' do
+      code = Petstore::Client::ObjectSerializer.deserialize('"a1"', 'IdOrCode')
+
+      _(Petstore::Client::Models::IdOrCode.openapi_one_of).must_equal %i[String String]
+      _(code).must_equal 'a1'
+      _(code).must_equal Petstore::Client::Models::IdOrCode.build('a1')
+
+      seconds = Petstore::Client::ObjectSerializer.deserialize('45.0', 'DossierSeconds')
+      _(Petstore::Client::Models::DossierSeconds.actual_instance(seconds)).must_equal BigDecimal('45.0')
+      _(Petstore::Client::Models::DossierSeconds.matched_instances(seconds)).must_equal [BigDecimal('45.0')]
+    end
+
+    # A Ruby union value is the variant itself, so the case expression of the language picks the handler.
+    it 'match calls the function of the variant the union holds and returns its result' do
+      food = Petstore::Client::ObjectSerializer.deserialize('{"foodType":"dry","weightKg":2.5}', 'PetFood')
+      fed = case food
+            when Petstore::Client::Models::WetFood then 'wet'
+            when Petstore::Client::Models::DryFood then "dry #{food.weight_kg}"
+            end
+      _(fed).must_equal 'dry 2.5'
+
+      slot = Petstore::Client::ObjectSerializer.deserialize('{"text":"a"}', 'SlotChoice')
+      chosen = case slot
+               when Petstore::Client::Models::NumberChoice then 'number'
+               when Petstore::Client::Models::TextChoice then "text #{slot.text}"
+               end
+      _(chosen).must_equal 'text a'
+    end
+
+    # As above: the handler is the branch that the class of the held variant picks.
+    it 'an error thrown by a match handler reaches the caller of match' do
+      food = Petstore::Client::ObjectSerializer.deserialize('{"foodType":"dry","weightKg":2.5}', 'PetFood')
+      feed = lambda do
+        case food
+        when Petstore::Client::Models::WetFood then 'wet'
+        when Petstore::Client::Models::DryFood then raise IOError, "handler failed for #{food.weight_kg}"
+        end
+      end
+
+      _(_(feed).must_raise(IOError).message).must_equal 'handler failed for 2.5'
+    end
+
     it 'a union prints the value it holds' do
       dry = Petstore::Client::Models::DryFood.new(weight_kg: 2.5)
       food = Petstore::Client::Models::PetFood.from_dry_food(dry)
@@ -462,6 +505,18 @@ describe 'Composed Schema' do
       _(Petstore::Client::Models::PetTreatment.matched_instances(decoded).length).must_equal(2)
       _(decoded).must_equal(built)
       _(decoded.hash).must_equal(built.hash)
+    end
+
+    it 'an anyOf value that holds two matching variants equals one built from a single variant with the same json' do
+      surgery = Petstore::Client::Models::Surgery.new(procedure_name: 'P', notes: 'n')
+      twice = Petstore::Client::Models::PetTreatment::Composite.new([surgery, surgery])
+      once = Petstore::Client::Models::PetTreatment::Composite.new([surgery])
+      other = Petstore::Client::Models::Surgery.new(procedure_name: 'Q', notes: 'n')
+
+      _(twice).must_equal once
+      _(twice.hash).must_equal once.hash
+      _(Petstore::Client::ObjectSerializer.serialize(twice)).must_equal Petstore::Client::ObjectSerializer.serialize(surgery)
+      _(twice).wont_equal Petstore::Client::Models::PetTreatment::Composite.new([other])
     end
 
     it 'a union with no instance is refused when serialized with an error naming it' do

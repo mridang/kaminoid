@@ -386,7 +386,8 @@ defmodule PetstoreClient.ObjectSerializer do
 
   A decimal compares by its number, so `1.5` equals `1.50`, which `==` does not say of two
   `Decimal` structs (it compares the coefficient and the exponent). Structs, maps and lists compare
-  member by member, so two models whose decimal fields differ only in trailing zeros are equal.
+  member by member, so two models whose decimal fields differ only in trailing zeros are equal. An anyOf
+  value that holds several variants compares by the JSON it is written as.
   """
   @spec equal?(term(), term()) :: boolean()
   def equal?(%Decimal{} = left, %Decimal{} = right) do
@@ -394,6 +395,12 @@ defmodule PetstoreClient.ObjectSerializer do
   rescue
     Decimal.Error -> false
   end
+
+  def equal?(%PetstoreClient.AnyOfComposite{} = left, right) when is_struct(right),
+    do: left == right or same_json?(left, right)
+
+  def equal?(left, %PetstoreClient.AnyOfComposite{} = right) when is_struct(left),
+    do: same_json?(left, right)
 
   def equal?(%{__struct__: module} = left, %{__struct__: module} = right) do
     equal?(Map.from_struct(left), Map.from_struct(right))
@@ -416,6 +423,18 @@ defmodule PetstoreClient.ObjectSerializer do
   end
 
   def equal?(left, right), do: left == right
+
+  # A value that cannot be written is equal to no other.
+  defp same_json?(left, right) do
+    equal?(written_json(left), written_json(right))
+  rescue
+    PetstoreClient.Errors.SerializationException -> false
+  end
+
+  defp written_json(value) do
+    {:ok, json} = value |> serialize() |> parse_json(:decimals)
+    json
+  end
 
   @doc """
   Deserialize a JSON string to an object of the specified type.
@@ -510,6 +529,29 @@ defmodule PetstoreClient.ObjectSerializer do
     error ->
       reraise Map.update(error, @decode_path, [segment], &[segment | &1]), __STACKTRACE__
   end
+
+  @doc false
+  # The elements of a tuple model read from its JSON array, each by its type; a null is kept where
+  # `nullable` says that the element of that index can be null.
+  @spec decode_elements([term()], [String.t()], [boolean()], String.t()) :: [term()]
+  def decode_elements(data, types, nullable, name) do
+    [data, types, nullable]
+    |> Enum.zip()
+    |> Enum.with_index()
+    |> Enum.map(fn {{item, type, null?}, index} ->
+      decode_element(item, type, null?, {index, name})
+    end)
+  end
+
+  defp decode_element(nil, _type, true, _position), do: nil
+
+  defp decode_element(nil, _type, false, {index, name}) do
+    raise PetstoreClient.Errors.SerializationException,
+      message: "Expected a value for element #{index} of #{name}, got null"
+  end
+
+  defp decode_element(item, type, _null?, {index, _name}),
+    do: decode_at(index, fn -> convert_to_type(item, type) end)
 
   # The text a decode failure ends with once its path is known, or an empty
   # string when there is no path.
@@ -950,7 +992,18 @@ defmodule PetstoreClient.ObjectSerializer do
   @spec sanitize_for_serialization(term()) :: term()
   def sanitize_for_serialization(nil), do: nil
   def sanitize_for_serialization(value) when is_binary(value), do: value
-  def sanitize_for_serialization(value) when is_integer(value), do: value
+
+  # An Erlang integer has no width, so the int64 bounds of the wire are checked here, as on decode.
+  def sanitize_for_serialization(value)
+      when is_integer(value) and value >= -9_223_372_036_854_775_808 and
+             value <= 9_223_372_036_854_775_807,
+      do: value
+
+  def sanitize_for_serialization(value) when is_integer(value) do
+    raise PetstoreClient.Errors.SerializationException,
+      message: "Failed to serialize object to JSON: #{value} is outside the int64 range"
+  end
+
   def sanitize_for_serialization(value) when is_float(value), do: value
   def sanitize_for_serialization(true), do: true
   def sanitize_for_serialization(false), do: false

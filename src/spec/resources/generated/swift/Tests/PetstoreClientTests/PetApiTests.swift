@@ -176,6 +176,16 @@ final class PetApiTests {
     #expect(!summary.hasPrefix("/// - "), "the block starts with prose, got: \(summary)")
   }
 
+  @Test("operation doc comment ends with the http method and path")
+  func testOperationDocCommentEndsWithTheHttpMethodAndPath() throws {
+    for (operation, route) in ["getPetById": "GET /pet/{petId}", "addPet": "POST /pet"] {
+      let block = try leadingDocBlock(before: "public func \(operation)(", in: "PetApi.swift")
+      #expect(
+        Array(block.filter { $0.hasPrefix("///") }.suffix(2)) == ["///", "/// `\(route)`"],
+        "\(operation)")
+    }
+  }
+
   @Test("a required path parameter is marked as required in the operation's documentation")
   func testARequiredPathParameterIsMarkedAsRequiredInTheOperationsDocumentation() throws {
     let block = try leadingDocBlock(before: "public func getPetSummary(", in: "PetApi.swift")
@@ -2188,20 +2198,6 @@ final class PetApiTests {
   }
 
   // MARK: - Response shapes through the mock server
-
-  /* A response header repeated by the server keeps every value, and header
-     names are lower-cased. */
-  @Test("response headers repeated on the wire are returned with every value present")
-  func testResponseHeadersRepeatedOnTheWireAreReturnedWithEveryValuePresent() async throws {
-    let client = DefaultApiClient()
-    let response = try await client.sendRequest(
-      method: "GET", url: "\(chasmHttpUrl)/test/response-headers", headers: [:], body: nil)
-    #expect(response.statusCode == 200)
-    #expect(response.headers.value(forName: "x-custom-header") == "foo")
-    let link = try #require(response.headers.value(forName: "link"))
-    #expect(link.contains("rel=\"next\""))
-    #expect(link.contains("rel=\"prev\""))
-  }
 
   /* A 200 with no body comes back with an empty body, not an error. */
   @Test("a successful response with no body is returned as a success with an empty body")

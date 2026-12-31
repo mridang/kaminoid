@@ -279,16 +279,6 @@ describe("BearerAuthenticator", () => {
       });
     });
 
-    it("a synchronous token provider also serves the synchronous header getter", () => {
-      const auth = new BearerAuthenticator(
-        "https://api.example.com",
-        () => "sync-token",
-      );
-      expect(auth.getAuthHeaders()).toEqual({
-        Authorization: "Bearer sync-token",
-      });
-    });
-
     describe("language specifics", () => {
       // Limit: C#, Node and Dart have two header getters, a synchronous one and one that returns a Promise,
       // and the synchronous one cannot wait for the asynchronous step, so it refuses (D12).
@@ -300,6 +290,17 @@ describe("BearerAuthenticator", () => {
         expect(() => auth.getAuthHeaders()).toThrow(
           "The token provider is asynchronous: use getAuthHeadersAsync",
         );
+      });
+
+      // Limit: a language with one header getter has no synchronous one to check apart from the asynchronous one.
+      it("a synchronous token provider also serves the synchronous header getter", () => {
+        const auth = new BearerAuthenticator(
+          "https://api.example.com",
+          () => "sync-token",
+        );
+        expect(auth.getAuthHeaders()).toEqual({
+          Authorization: "Bearer sync-token",
+        });
       });
     });
 
@@ -426,6 +427,19 @@ describe("BearerAuthenticator", () => {
     expect(await counted.getAuthHeadersAsync()).toEqual({
       Authorization: "Bearer token-2",
     });
+  });
+
+  it("token provider is called for every request", async () => {
+    let calls = 0;
+    const auth = new BearerAuthenticator("https://api.example.com", () => {
+      calls++;
+      return `token-${calls}`;
+    });
+    expect(auth.getAuthHeaders()).toEqual({ Authorization: "Bearer token-1" });
+    expect(await auth.getAuthHeadersAsync()).toEqual({
+      Authorization: "Bearer token-2",
+    });
+    expect(calls).toBe(2);
   });
 
   it("passing both a token and a token provider is rejected with an error", () => {

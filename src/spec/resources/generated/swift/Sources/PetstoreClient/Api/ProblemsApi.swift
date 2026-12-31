@@ -43,6 +43,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``UnexpectedFailureException`` on HTTP default with a ``UnexpectedFailure`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /fallbacks/{fallbackId}`
   public func getFallback(fallbackId: String, options: GetFallbackOptions? = nil) async throws
     -> ModelResult
   {
@@ -64,6 +66,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``UnexpectedFailureException`` on HTTP default with a ``UnexpectedFailure`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /fallbacks/{fallbackId}`
   public func getFallbackWithHTTPInfo(fallbackId: String, options: GetFallbackOptions? = nil)
     async throws -> ApiResult<ModelResult>
   {
@@ -127,6 +131,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   /// call hook is not called.
   ///
   /// - Tags: problems
+  ///
+  /// `GET /fallbacks/{fallbackId}`
   public func getFallbackAsRequest(fallbackId: String, options: GetFallbackOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -141,6 +147,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``UnexpectedFailureException`` on HTTP default with a ``UnexpectedFailure`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /fallbacks/{fallbackId}`
   public func getFallbackWithStreamingResponse(
     fallbackId: String, options: GetFallbackOptions? = nil
   ) async throws -> ByteStream {
@@ -168,6 +176,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``MemberNotFoundException`` on HTTP 404 with a ``MemberNotFound`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /members/{memberId}`
   public func getMember(memberId: String, options: GetMemberOptions? = nil) async throws
     -> ModelResult
   {
@@ -189,6 +199,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``MemberNotFoundException`` on HTTP 404 with a ``MemberNotFound`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /members/{memberId}`
   public func getMemberWithHTTPInfo(memberId: String, options: GetMemberOptions? = nil) async throws
     -> ApiResult<ModelResult>
   {
@@ -251,6 +263,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   /// call hook is not called.
   ///
   /// - Tags: problems
+  ///
+  /// `GET /members/{memberId}`
   public func getMemberAsRequest(memberId: String, options: GetMemberOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -265,6 +279,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``MemberNotFoundException`` on HTTP 404 with a ``MemberNotFound`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /members/{memberId}`
   public func getMemberWithStreamingResponse(memberId: String, options: GetMemberOptions? = nil)
     async throws -> ByteStream
   {
@@ -292,6 +308,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``ProjectNotFoundException`` on HTTP 404 with a ``ProjectNotFound`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /projects/{projectId}`
   public func getProject(projectId: String, options: GetProjectOptions? = nil) async throws
     -> ModelResult
   {
@@ -313,6 +331,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``ProjectNotFoundException`` on HTTP 404 with a ``ProjectNotFound`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /projects/{projectId}`
   public func getProjectWithHTTPInfo(projectId: String, options: GetProjectOptions? = nil)
     async throws -> ApiResult<ModelResult>
   {
@@ -376,6 +396,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   /// call hook is not called.
   ///
   /// - Tags: problems
+  ///
+  /// `GET /projects/{projectId}`
   public func getProjectAsRequest(projectId: String, options: GetProjectOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -390,6 +412,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``ProjectNotFoundException`` on HTTP 404 with a ``ProjectNotFound`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /projects/{projectId}`
   public func getProjectWithStreamingResponse(projectId: String, options: GetProjectOptions? = nil)
     async throws -> ByteStream
   {
@@ -417,6 +441,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``RejectedRequestException`` on HTTP 4XX with a ``RejectedRequest`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /ranges/{rangeId}`
   public func getRange(rangeId: String, options: GetRangeOptions? = nil) async throws -> ModelResult
   {
     let result = try await getRangeWithHTTPInfo(rangeId: rangeId, options: options)
@@ -437,6 +463,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``RejectedRequestException`` on HTTP 4XX with a ``RejectedRequest`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /ranges/{rangeId}`
   public func getRangeWithHTTPInfo(rangeId: String, options: GetRangeOptions? = nil) async throws
     -> ApiResult<ModelResult>
   {
@@ -498,6 +526,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   /// call hook is not called.
   ///
   /// - Tags: problems
+  ///
+  /// `GET /ranges/{rangeId}`
   public func getRangeAsRequest(rangeId: String, options: GetRangeOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -512,6 +542,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``RejectedRequestException`` on HTTP 4XX with a ``RejectedRequest`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /ranges/{rangeId}`
   public func getRangeWithStreamingResponse(rangeId: String, options: GetRangeOptions? = nil)
     async throws -> ByteStream
   {
@@ -539,6 +571,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``UpstreamFailureException`` on HTTP 5XX with a ``UpstreamFailure`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /upstreams/{upstreamId}`
   public func getUpstream(upstreamId: String, options: GetUpstreamOptions? = nil) async throws
     -> ModelResult
   {
@@ -560,6 +594,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``UpstreamFailureException`` on HTTP 5XX with a ``UpstreamFailure`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /upstreams/{upstreamId}`
   public func getUpstreamWithHTTPInfo(upstreamId: String, options: GetUpstreamOptions? = nil)
     async throws -> ApiResult<ModelResult>
   {
@@ -623,6 +659,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   /// call hook is not called.
   ///
   /// - Tags: problems
+  ///
+  /// `GET /upstreams/{upstreamId}`
   public func getUpstreamAsRequest(upstreamId: String, options: GetUpstreamOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -637,6 +675,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``UpstreamFailureException`` on HTTP 5XX with a ``UpstreamFailure`` body
   ///
   /// - Tags: problems
+  ///
+  /// `GET /upstreams/{upstreamId}`
   public func getUpstreamWithStreamingResponse(
     upstreamId: String, options: GetUpstreamOptions? = nil
   ) async throws -> ByteStream {
@@ -665,6 +705,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``StateConflictException`` on HTTP 423 with a ``StateConflict`` body
   ///
   /// - Tags: problems
+  ///
+  /// `PUT /locks/{lockId}`
   public func takeLock(lockId: String, options: TakeLockOptions? = nil) async throws -> ModelResult
   {
     let result = try await takeLockWithHTTPInfo(lockId: lockId, options: options)
@@ -686,6 +728,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``StateConflictException`` on HTTP 423 with a ``StateConflict`` body
   ///
   /// - Tags: problems
+  ///
+  /// `PUT /locks/{lockId}`
   public func takeLockWithHTTPInfo(lockId: String, options: TakeLockOptions? = nil) async throws
     -> ApiResult<ModelResult>
   {
@@ -747,6 +791,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   /// call hook is not called.
   ///
   /// - Tags: problems
+  ///
+  /// `PUT /locks/{lockId}`
   public func takeLockAsRequest(lockId: String, options: TakeLockOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -762,6 +808,8 @@ public final class ProblemsApi: BaseApi, ProblemsApiProtocol, @unchecked Sendabl
   ///   - ``StateConflictException`` on HTTP 423 with a ``StateConflict`` body
   ///
   /// - Tags: problems
+  ///
+  /// `PUT /locks/{lockId}`
   public func takeLockWithStreamingResponse(lockId: String, options: TakeLockOptions? = nil)
     async throws -> ByteStream
   {

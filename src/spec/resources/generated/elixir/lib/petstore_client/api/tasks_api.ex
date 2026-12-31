@@ -146,6 +146,7 @@ defmodule PetstoreClient.Api.TasksApi do
     * `{:ok, Task}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /tasks/current`
   """
   @spec get_current_task(
           t(),
@@ -200,6 +201,8 @@ defmodule PetstoreClient.Api.TasksApi do
   The get_current_task operation, with its status code, headers and body.
 
   - Tags: tasks
+
+  `GET /tasks/current`
   """
   @spec get_current_task_with_http_info(
           t(),

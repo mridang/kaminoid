@@ -211,6 +211,12 @@ def as_model(annotation: Any, value: Any) -> Any:
         ) from error
 
 
+def _refuse_wide_integer(value: Any) -> None:
+    """Refuse an integer outside the int64 range (D113), which a Python ``int`` holds and other readers do not."""
+    if isinstance(value, int) and not -(2**63) <= value < 2**63:
+        raise ValueError(f"Value {value} is outside the int64 range")
+
+
 def _in_wire_order(value: Any) -> Any:
     """``value`` with every map and scalar set in it, at any depth, in ascending order.
 
@@ -223,8 +229,10 @@ def _in_wire_order(value: Any) -> Any:
 
     A union at any depth that holds nothing, or a value that is none of its
     variants, is refused on the way, and so is a number that is not finite,
-    which pydantic would write as ``null`` in a free-form value (D86).
+    which pydantic would write as ``null`` in a free-form value (D86), or an
+    integer outside the int64 range (D113).
     """
+    _refuse_wide_integer(value)
     if (isinstance(value, float) and not math.isfinite(value)) or (
         isinstance(value, decimal.Decimal) and not value.is_finite()
     ):
@@ -713,6 +721,7 @@ class ObjectSerializer:
         elif isinstance(obj, bytes):
             return base64.b64encode(obj).decode("ascii")
         elif isinstance(obj, cls._PRIMITIVE_TYPES):
+            _refuse_wide_integer(obj)
             return obj
         elif isinstance(obj, datetime.datetime):
             dt = obj if obj.tzinfo is not None else obj.replace(tzinfo=timezone.utc)

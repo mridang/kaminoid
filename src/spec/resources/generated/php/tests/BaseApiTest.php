@@ -148,11 +148,6 @@ test('the typed error body is null for an empty body', function (): void {
     expect($ex->getTypedErrorBody(Category::class))->toBeNull();
 });
 
-test('the typed error body accessor returns null without a response body', function (): void {
-    $ex = new ApiException(400, 'boom', new ResponseHeaders([]), "   \n\t");
-    expect($ex->getTypedErrorBody(Category::class))->toBeNull();
-});
-
 test('a not-found error is a client error and an API error', function (): void {
     try {
         makeBaseApiTestableApi()->call(
@@ -2218,6 +2213,26 @@ test('form urlencoded body keeps a well formed surrogate pair', function (): voi
         'application/x-www-form-urlencoded'
     );
     expect($client->capturedBody)->toBe('q=%F0%9F%98%80');
+});
+
+// A PHP string is bytes, so the lone surrogate is written as its three bytes, which are not UTF-8.
+test('a form urlencoded body rejects a lone surrogate character', function (): void {
+    foreach ([['name' => "a\xED\xA0\x80b"], ["k\xED\xB0\x80" => 'v'], ['names' => ['ok', "a\xED\xA0\x80"]]] as $body) {
+        $client = new CapturingApiClient();
+        $testApi = new TestableApi($client, new Configuration('http://localhost'));
+
+        expect(fn (): mixed => $testApi->call(
+            'POST',
+            '/test/echo',
+            [],
+            [],
+            $body,
+            ['application/json'],
+            'application/x-www-form-urlencoded'
+        ))
+            ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+        expect($client->capturedUrl)->toBe('');
+    }
 });
 
 test('a form value with a non ASCII character is encoded as UTF-8 percent sequences', function (): void {

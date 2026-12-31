@@ -112,6 +112,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Add a new pet to the store
      * Tags: pet
      * Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      * @param \PetstoreClient\Models\Pet $pet Create a new pet in the store (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -147,6 +149,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Add a new pet to the store, with its status code, headers and body.
      * Tags: pet
      * Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      *
      * @param \PetstoreClient\Models\Pet $pet Create a new pet in the store (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -283,6 +287,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
+     *
+     * POST /pet/{petId}/label
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetLabelOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -302,6 +308,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Add a label to a pet, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetLabelOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -425,6 +433,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
+     *
+     * POST /pet/{petId}/label
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetLabelFormOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -443,6 +453,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Add a label to a pet, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetLabelFormOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -571,6 +583,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Uploads one or more photos with structured metadata. The metadata part is serialised as JSON within the multipart body.
+     *
+     * POST /pet/{petId}/photos
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetPhotosOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return \Ds\Vector<\PetstoreClient\Models\Photo>
@@ -606,6 +620,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Add photos to the pet's gallery, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetPhotosOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -754,6 +770,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Record a treatment for a pet
      * Tags: pet
      * Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetTreatmentOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -788,6 +806,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Record a treatment for a pet, with its status code, headers and body.
      * Tags: pet
      * Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AddPetTreatmentOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -929,6 +949,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Appends a note to a pet, where every option is optional and the body is a form
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/notes/append
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AppendPetNoteOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -947,6 +969,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Appends a note to a pet, where every option is optional and the body is a form, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/notes/append
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AppendPetNoteOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1069,6 +1093,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Declares multipart/mixed so a declared multipart subtype other than form-data must reach the transport.
+     *
+     * POST /pet/{petId}/attachments
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AttachPetFilesOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -1102,6 +1128,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Attach files in a multipart/mixed request, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AttachPetFilesOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1250,6 +1278,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * The image part lists two content types, so the caller picks one (D297). The note part has a header with no fixed value, which the caller supplies (D298), and one header whose value the document fixes.
+     *
+     * POST /pet/{petId}/images
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AttachPetImageOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -1283,6 +1313,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Upload an image whose content type the caller chooses, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AttachPetImageOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1434,6 +1466,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: adoptions, pet
      * Security: adoptionAuth (adoptions:write)
      * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+     *
+     * POST /adoptions
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param CreateAdoptionOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -1468,6 +1502,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Create an adoption request, with its status code, headers and body.
      * Tags: adoptions, pet
      * Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param CreateAdoptionOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1599,6 +1635,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: adminBasic or machineAuth (pets:write)
      * Requires the OAuth scopes `pets:write` of `machineAuth`.
+     *
+     * DELETE /pet/{petId}
      * @param int $petId Pet id to delete (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param DeletePetOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1618,6 +1656,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Deletes a pet, with its status code, headers and body.
      * Tags: pet
      * Security: adminBasic or machineAuth (pets:write)
+     *
+     * DELETE /pet/{petId}
      *
      * @param int $petId Pet id to delete (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -1761,6 +1801,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Returns the raw document bytes as an octet-stream. The original MIME type is communicated via the Content-Type response header.
+     *
+     * GET /pet/{petId}/documents/{documentId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param DownloadPetDocumentOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -1796,6 +1838,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Download a vet document, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/documents/{documentId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param DownloadPetDocumentOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1928,6 +1972,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * List pets born on a given date
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      * @param \DateTime $bornOn Date of birth to match (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param FindPetsBornOnOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1963,6 +2009,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * List pets born on a given date, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      *
      * @param \DateTime $bornOn Date of birth to match (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -2109,6 +2157,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param FindPetsByStatusOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return \Ds\Vector<\PetstoreClient\Models\Pet>
@@ -2150,6 +2200,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param FindPetsByStatusOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2341,6 +2393,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get external pet info
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      * @param GetExternalPetInfoServer|null $server The server to send the request to, or null for the default.
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetExternalPetInfoOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2376,6 +2430,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get external pet info, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      *
      * @param GetExternalPetInfoServer|null $server The server to send the request to, or null for the default.
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -2527,6 +2583,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get multi-server pet info
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      * @param GetMultiServerPetInfoServer|null $server The server to send the request to, or null for the default.
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetMultiServerPetInfoOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2562,6 +2620,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get multi-server pet info, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      *
      * @param GetMultiServerPetInfoServer|null $server The server to send the request to, or null for the default.
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -2714,6 +2774,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Returns the raw image bytes of the pet's current avatar.
+     *
+     * GET /pet/{petId}/avatar
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetAvatarOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -2748,6 +2810,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get the pet's profile photo, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetAvatarOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2868,6 +2932,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI without a separate image request.
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetAvatarThumbnailOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -2902,6 +2968,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get the pet's avatar thumbnail as base64, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetAvatarThumbnailOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3049,6 +3117,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Deprecated: yes
      * Security: petStoreBasic or petStoreBearer
      * Returns a single pet
+     *
+     * GET /pet/{petId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param int $petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds ""' triple quotes. (required)
      * @example 1 Small breed ID (A common small-breed pet identifier)
@@ -3094,6 +3164,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Deprecated: yes
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param int $petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds ""' triple quotes. (required)
@@ -3266,6 +3338,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Look up a pet by name (simple string path param + required query)
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetByNameOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -3299,6 +3373,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Look up a pet by name (simple string path param + required query), with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetByNameOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3467,6 +3543,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Look up a pet by note (required query parameters whose value may be null)
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetByNoteOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -3501,6 +3579,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Look up a pet by note (required query parameters whose value may be null), with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetByNoteOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3651,6 +3731,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Extensions: x-fern-availability="beta"
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this operation can change or be removed without notice.
+     *
+     * GET /pet/{petId}/passport
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetPassportOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -3687,6 +3769,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetPassportOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3832,6 +3916,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     *
+     * GET /pet/{petId}/photos/{photoId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetPhotoOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -3866,6 +3952,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get a photo or its metadata, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetPhotoOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3996,6 +4084,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     *
+     * GET /pet/{petId}/photos/{photoId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetPhotoJpegOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -4030,6 +4120,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get a photo or its metadata, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetPhotoJpegOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4162,6 +4254,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     *
+     * GET /pet/{petId}/photos/{photoId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetPhotoPngOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -4196,6 +4290,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get a photo or its metadata, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetPhotoPngOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4331,6 +4427,8 @@ class PetApi extends BaseApi implements PetApiInterface
      *
      * Response 200 example: Example
      * hello
+     *
+     * GET /pet/{petId}/summary/{asOf}
      * @param \DateTime $asOf Summary date, sent as a matrix-style path segment (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetSummaryOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4366,6 +4464,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get a <plain> "text" summary & it's short, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      *
      * @param \DateTime $asOf Summary date, sent as a matrix-style path segment (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -4558,6 +4658,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get a tag for a pet
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetTagOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -4592,6 +4694,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get a tag for a pet, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetPetTagOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4854,6 +4958,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get staging pet info
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      * @param GetStagingPetInfoServer|null $server The server to send the request to, or null for the default.
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetStagingPetInfoOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4889,6 +4995,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Get staging pet info, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      *
      * @param GetStagingPetInfoServer|null $server The server to send the request to, or null for the default.
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -5039,6 +5147,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists archived pets; it looks paged, and the generator option says it is not
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/archive
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetArchiveOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -5073,6 +5183,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists archived pets; it looks paged, and the generator option says it is not, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/archive
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetArchiveOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5208,6 +5320,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists the pet catalog one page at a time with a next-cursor token
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/catalog
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetCatalogOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -5241,6 +5355,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists the pet catalog one page at a time with a next-cursor token, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/catalog
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetCatalogOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5395,6 +5511,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * and the page after each one is requested with the `next_cursor`
      * it returned.
      *
+     * GET /pet/catalog
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetCatalogOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<\PetstoreClient\Models\Pet, string>
@@ -5438,6 +5556,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pet events; only the generator option says it is paged
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/events
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetEventsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -5471,6 +5591,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pet events; only the generator option says it is paged, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/events
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetEventsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5602,6 +5724,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * and the page after each one is requested with the `upto`
      * it returned.
      *
+     * GET /pet/events
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetEventsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<string, string>
@@ -5645,6 +5769,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists the pet feed one page at a time with a Link header
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/feed
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetFeedOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return \Ds\Vector<\PetstoreClient\Models\Pet>
@@ -5679,6 +5805,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists the pet feed one page at a time with a Link header, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/feed
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetFeedOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5824,6 +5952,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * The page after each one is the `rel="next"` link of its `Link` header, followed only within the
      * origin of the client.
      *
+     * GET /pet/feed
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetFeedOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<\PetstoreClient\Models\Pet, null>
@@ -5864,6 +5994,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Finds pets and their owners; two lists make it ambiguous, so it is not paged
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/matches
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetMatchesOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -5898,6 +6030,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Finds pets and their owners; two lists make it ambiguous, so it is not paged, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/matches
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetMatchesOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -6033,6 +6167,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pets with the URL of the next page in the body
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/next
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetNextUrlOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -6066,6 +6202,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pets with the URL of the next page in the body, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/next
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetNextUrlOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -6211,6 +6349,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * The page after each one is the URL in its `next_url` property,
      * followed only within the origin of the client.
      *
+     * GET /pet/next
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetNextUrlOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<\PetstoreClient\Models\Pet, null>
@@ -6255,6 +6395,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetNotesOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -6291,6 +6433,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetNotesOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -6428,6 +6572,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * and the page after each one is requested with the `following`
      * it returned.
      *
+     * GET /pet/notes
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetNotesOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<string, string>
@@ -6471,6 +6617,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pets by offset and limit; the list ends on an empty page
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/offsets
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetOffsetsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -6504,6 +6652,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pets by offset and limit; the list ends on an empty page, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/offsets
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetOffsetsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -6646,6 +6796,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * item, and each page after one is requested at the offset past the items it received. The list ends on
      * an empty page or when its `hasMore` is false.
      *
+     * GET /pet/offsets
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetOffsetsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<\PetstoreClient\Models\Pet, int>
@@ -6688,6 +6840,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pets one numbered page at a time; the list ends on an empty page
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/pages
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetPageNumbersOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -6722,6 +6876,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pets one numbered page at a time; the list ends on an empty page, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/pages
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetPageNumbersOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -6865,6 +7021,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * first request, and each page after one is requested with the next page number. The list ends on an
      * empty page or when its `hasMore` is false.
      *
+     * GET /pet/pages
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetPageNumbersOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<\PetstoreClient\Models\Pet, int>
@@ -6907,6 +7065,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pets after the id of the last one; the has_more flag says when the list ends
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/after
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetsAfterOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -6941,6 +7101,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Lists pets after the id of the last one; the has_more flag says when the list ends, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBearer
+     *
+     * GET /pet/after
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetsAfterOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -7084,6 +7246,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * the page after each one is requested with the `last_id`
      * it returned, and the list ends when its `hasMore` is false.
      *
+     * GET /pet/after
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ListPetsAfterOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<\PetstoreClient\Models\Pet, string>
@@ -7126,6 +7290,8 @@ class PetApi extends BaseApi implements PetApiInterface
     /**
      * Post a note in either JSON or XML
      * Tags: pet
+     *
+     * POST /notes
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PostNoteOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -7143,6 +7309,8 @@ class PetApi extends BaseApi implements PetApiInterface
     /**
      * Post a note in either JSON or XML, with its status code, headers and body.
      * Tags: pet
+     *
+     * POST /notes
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PostNoteOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -7248,6 +7416,8 @@ class PetApi extends BaseApi implements PetApiInterface
     /**
      * Post a note in either JSON or XML
      * Tags: pet
+     *
+     * POST /notes
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PostNoteXmlOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -7265,6 +7435,8 @@ class PetApi extends BaseApi implements PetApiInterface
     /**
      * Post a note in either JSON or XML, with its status code, headers and body.
      * Tags: pet
+     *
+     * POST /notes
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PostNoteXmlOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -7373,6 +7545,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: machineAuth (pets:read)
      * Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the same scheme.
      * Requires the OAuth scopes `pets:read` of `machineAuth`.
+     *
+     * GET /pet/{petId}/machine-read
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ReadPetAsMachineOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -7407,6 +7581,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Reads a pet as a machine client, with its status code, headers and body.
      * Tags: pet
      * Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ReadPetAsMachineOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -7551,6 +7727,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/catalog-entries
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param RecordPetCatalogEntryOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -7571,6 +7749,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/catalog-entries
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param RecordPetCatalogEntryOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -7692,6 +7872,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Registers a callback for a pet, with a uri query parameter and a required uri form field
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/webhooks
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param RegisterPetWebhookOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -7710,6 +7892,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Registers a callback for a pet, with a uri query parameter and a required uri form field, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/webhooks
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param RegisterPetWebhookOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -7853,6 +8037,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Schedule a reminder for a pet
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/reminder
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SchedulePetReminderOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -7872,6 +8058,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Schedule a reminder for a pet, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/reminder
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SchedulePetReminderOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -8020,6 +8208,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchPetsByOwnerOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -8056,6 +8246,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchPetsByOwnerOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -8238,6 +8430,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * and the page after each one is requested with the `following`
      * it returned.
      *
+     * GET /pet/search
+     *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchPetsByOwnerOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Paginator<string, string>
@@ -8284,6 +8478,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds ""' triple quotes.
+     *
+     * PUT /pet/{petId}/avatar
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetAvatarOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -8303,6 +8499,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Set the pet's profile photo, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetAvatarOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -8427,6 +8625,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds ""' triple quotes.
+     *
+     * PUT /pet/{petId}/avatar
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetAvatarJpegOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -8446,6 +8646,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Set the pet's profile photo, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetAvatarJpegOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -8571,6 +8773,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds ""' triple quotes.
+     *
+     * PUT /pet/{petId}/avatar
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetAvatarPngOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -8590,6 +8794,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Set the pet's profile photo, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetAvatarPngOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -8715,6 +8921,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Accepts either a single base64-encoded thumbnail or an array of candidates; the server selects the most suitable one.
+     *
+     * PUT /pet/{petId}/avatar/thumbnail
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetAvatarThumbnailOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -8734,6 +8942,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Set the pet's avatar thumbnail as base64, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar/thumbnail
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetAvatarThumbnailOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -8860,6 +9070,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Submits preferences as an application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key) serialization and optional-field omission so the wire bytes are identical across every SDK.
+     *
+     * POST /pet/{petId}/preferences
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetPreferencesOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -8894,6 +9106,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Update a pet's notification preferences, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SetPetPreferencesOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -9092,6 +9306,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Update an existing pet
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      * @param int $petId ID of pet to update (required)
      * @param \PetstoreClient\Models\Pet $pet Pet object that needs to be updated (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -9130,6 +9346,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Update an existing pet, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      *
      * @param int $petId ID of pet to update (required)
      * @param \PetstoreClient\Models\Pet $pet Pet object that needs to be updated (required)
@@ -9288,6 +9506,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * A property that is left out keeps its value, and a property that is null is cleared.
+     *
+     * PATCH /pet/{petId}/profile
      * @param int $petId ID of the pet to update (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UpdatePetProfileOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -9307,6 +9527,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Update a part of a pet's profile, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PATCH /pet/{petId}/profile
      *
      * @param int $petId ID of the pet to update (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -9429,6 +9651,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Attaches a single adoption certificate document. No metadata fields are required alongside the file.
+     *
+     * POST /pet/{petId}/certificate
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadPetCertificateOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -9464,6 +9688,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Upload the pet's adoption certificate, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadPetCertificateOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -9611,6 +9837,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
+     *
+     * POST /pet/{petId}/documents
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadPetDocumentOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -9645,6 +9873,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Attach a vet document or health record, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadPetDocumentOptions $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -9809,6 +10039,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
+     *
+     * POST /pet/{petId}/documents
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadPetDocumentOctetOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -9844,6 +10076,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Attach a vet document or health record, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadPetDocumentOctetOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -9992,6 +10226,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
      * Accepts the scan in any image format and returns the processed scan in whatever format the server chooses.
+     *
+     * PUT /pet/{petId}/scan
      * @param \PetstoreClient\BodySource $body The scanned paperwork (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadPetScanOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -10030,6 +10266,8 @@ class PetApi extends BaseApi implements PetApiInterface
      * Upload a scan of the pet's paperwork, with its status code, headers and body.
      * Tags: pet
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/scan
      *
      * @param \PetstoreClient\BodySource $body The scanned paperwork (required)
      * phpcs:ignore Generic.Files.LineLength.TooLong

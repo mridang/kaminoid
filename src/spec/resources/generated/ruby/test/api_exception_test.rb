@@ -183,8 +183,15 @@ describe Petstore::Client::Errors::ApiException do
   end
 
   it 'an error with no message whether null or empty renders a default message text' do
-    _(Petstore::Client::Errors::ApiException.new(status_code: 500).detail_message).must_equal('Error message: the server returns an error')
-    _(Petstore::Client::Errors::ApiException.new('').detail_message).must_equal('Error message: the server returns an error')
+    default = "Error message: the server returns an error\nHTTP status code: 500"
+    _(Petstore::Client::Errors::ApiException.new(status_code: 500).message).must_equal default
+    _(Petstore::Client::Errors::ApiException.new(status_code: 500, message: '').message).must_equal default
+  end
+
+  # The text of a Ruby exception is its message, so the bare detail has an accessor of its own.
+  it 'the message accessor is empty when an error has no message' do
+    _(Petstore::Client::Errors::ApiException.new(status_code: 500, message: '').detail_message).must_equal ''
+    _(Petstore::Client::Errors::ApiException.new(status_code: 500).detail_message).must_equal ''
   end
 
   # Unified exception hierarchy: every SDK-thrown error must reach the

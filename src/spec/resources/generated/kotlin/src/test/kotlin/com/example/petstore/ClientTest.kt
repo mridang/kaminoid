@@ -1425,6 +1425,28 @@ class ClientTest {
         }
     }
 
+    // The coroutine Job is the cancellation handle of Kotlin, so the SDK declares no token type and takes the Job itself.
+    @Test
+    @DisplayName("the public cancellation token exposes only cancel and a cancelled flag")
+    fun thePublicCancellationTokenExposesOnlyCancelAndACancelledFlag() {
+        assertEquals(Job::class.java, TransportOptions::class.java.getMethod("getCancellationToken").returnType)
+        assertThrows(ClassNotFoundException::class.java) { Class.forName("com.example.petstore.CancellationToken") }
+
+        val sent = mutableListOf<Sent>()
+        val token = Job()
+        val client = requestClient(sent, transport = TransportOptions.builder().cancellationToken(token))
+        runBlocking { client.request("GET", "/v1/things") }
+        assertFalse(token.isCancelled, "a call that ends must leave the token as it was")
+
+        token.cancel()
+
+        assertTrue(token.isCancelled)
+        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            runBlocking { client.request("GET", "/v1/things") }
+        }
+        assertEquals(1, sent.size, "a cancelled token must refuse the call before it is sent")
+    }
+
     @Test
     @DisplayName("the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand")
     fun theRequestMethodSendsAnAbsoluteUrlAsItIsAndAPathWithAQueryKeepsItAndAppendsTheQueryItWasGivenWithAnAmpersand() {
@@ -1541,6 +1563,15 @@ class ClientTest {
         assertEquals(emptyList<java.io.File>(), problems)
     }
 
+    // A repeated named argument is a compile error in Kotlin, so what is left to check is that no setter could give an option a second value.
+    @Test
+    @DisplayName("when the same per call option is given more than once the last one given takes effect")
+    fun whenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect() {
+        val setters =
+            com.example.petstore.api.options.CreateAccountOptions::class.java.methods.filter { it.name.startsWith("set") }
+        assertEquals(emptyList<String>(), setters.map { it.name })
+    }
+
     @Nested
     @DisplayName("language specifics")
     inner class LanguageSpecifics {
@@ -1562,17 +1593,6 @@ class ClientTest {
                 "getValue",
                 "component*",
             ).forEach { member -> assertTrue(rules.contains(" *** $member"), "no rule for $member") }
-        }
-
-        // Limit: a repeated named argument, a repeated member in an object initializer and a map that cannot be expanded
-        // into named arguments are all compile errors in Kotlin, so a second value for one per call option cannot be written,
-        // and the per call options object is immutable: it has no setter that could replace a value.
-        @Test
-        @DisplayName("when the same per call option is given more than once the last one given takes effect")
-        fun whenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect() {
-            val setters =
-                com.example.petstore.api.options.CreateAccountOptions::class.java.methods.filter { it.name.startsWith("set") }
-            assertEquals(emptyList<String>(), setters.map { it.name })
         }
     }
 }

@@ -101,6 +101,8 @@ interface StoreApiInterface {
      * The `auditShelves` operation.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-audit
      */
     suspend fun auditShelves(options: AuditShelvesOptions? = null): AuditShelvesResponse
 
@@ -108,6 +110,8 @@ interface StoreApiInterface {
      * The `auditShelves` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-audit
      */
     suspend fun auditShelvesWithHttpInfo(options: AuditShelvesOptions? = null): ApiResult<AuditShelvesResponse>
 
@@ -115,6 +119,8 @@ interface StoreApiInterface {
      * The request that `auditShelves` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-audit
      */
     suspend fun auditShelvesAsRequest(options: AuditShelvesOptions? = null): BuiltRequest
 
@@ -122,6 +128,8 @@ interface StoreApiInterface {
      * The `auditShelves` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-audit
      */
     suspend fun auditShelvesWithStreamingResponse(options: AuditShelvesOptions? = null): ByteStream
 
@@ -129,6 +137,8 @@ interface StoreApiInterface {
      * The `auditr153` operation.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/audits
      */
     suspend fun auditr153(options: AUDITR153Options? = null): Unit
 
@@ -136,6 +146,8 @@ interface StoreApiInterface {
      * The `auditr153` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/audits
      */
     suspend fun auditr153WithHttpInfo(options: AUDITR153Options? = null): ApiResult<Unit>
 
@@ -143,6 +155,8 @@ interface StoreApiInterface {
      * The request that `auditr153` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/audits
      */
     suspend fun auditr153AsRequest(options: AUDITR153Options? = null): BuiltRequest
 
@@ -150,6 +164,8 @@ interface StoreApiInterface {
      * The `countShelves` operation.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-count
      */
     suspend fun countShelves(options: CountShelvesOptions? = null): CountShelvesResponse
 
@@ -157,6 +173,8 @@ interface StoreApiInterface {
      * The `countShelves` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-count
      */
     suspend fun countShelvesWithHttpInfo(options: CountShelvesOptions? = null): ApiResult<CountShelvesResponse>
 
@@ -164,6 +182,8 @@ interface StoreApiInterface {
      * The request that `countShelves` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-count
      */
     suspend fun countShelvesAsRequest(options: CountShelvesOptions? = null): BuiltRequest
 
@@ -171,6 +191,8 @@ interface StoreApiInterface {
      * The `countShelves` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-count
      */
     suspend fun countShelvesWithStreamingResponse(options: CountShelvesOptions? = null): ByteStream
 
@@ -179,6 +201,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Extensions: x-fern-retries={"disabled":true}
+     *
+     * POST /store/account
      */
     suspend fun createAccount(
         account: Account,
@@ -190,6 +214,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Extensions: x-fern-retries={"disabled":true}
+     *
+     * POST /store/account
      */
     suspend fun createAccountWithHttpInfo(
         account: Account,
@@ -201,6 +227,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Extensions: x-fern-retries={"disabled":true}
+     *
+     * POST /store/account
      */
     suspend fun createAccountAsRequest(
         account: Account,
@@ -212,6 +240,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Extensions: x-fern-retries={"disabled":true}
+     *
+     * POST /store/account
      */
     suspend fun createAccountWithStreamingResponse(
         account: Account,
@@ -223,6 +253,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * DELETE /store/order/{orderId}
      */
     suspend fun deleteOrder(
         orderId: Long,
@@ -234,6 +266,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * DELETE /store/order/{orderId}
      */
     suspend fun deleteOrderWithHttpInfo(
         orderId: Long,
@@ -245,6 +279,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * DELETE /store/order/{orderId}
      */
     suspend fun deleteOrderAsRequest(
         orderId: Long,
@@ -255,6 +291,8 @@ interface StoreApiInterface {
      * The `exportOrderLines` operation as a stream; it has no buffered form.
      *
      * - Tags: store
+     *
+     * GET /store/orders/lines
      */
     suspend fun exportOrderLinesStream(
         options: ExportOrderLinesOptions? = null,
@@ -265,6 +303,8 @@ interface StoreApiInterface {
      * The request that `exportOrderLinesStream` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/orders/lines
      */
     suspend fun exportOrderLinesStreamAsRequest(
         options: ExportOrderLinesOptions? = null,
@@ -275,6 +315,8 @@ interface StoreApiInterface {
      * The `exportOrderParts` operation as a stream; it has no buffered form.
      *
      * - Tags: store
+     *
+     * GET /store/orders/parts
      */
     suspend fun exportOrderPartsStream(
         options: ExportOrderPartsOptions? = null,
@@ -285,6 +327,8 @@ interface StoreApiInterface {
      * The request that `exportOrderPartsStream` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/orders/parts
      */
     suspend fun exportOrderPartsStreamAsRequest(
         options: ExportOrderPartsOptions? = null,
@@ -295,6 +339,8 @@ interface StoreApiInterface {
      * The `exportOrders` operation as a stream; it has no buffered form.
      *
      * - Tags: store
+     *
+     * GET /store/orders/export
      */
     suspend fun exportOrdersStream(
         options: ExportOrdersOptions? = null,
@@ -305,6 +351,8 @@ interface StoreApiInterface {
      * The request that `exportOrdersStream` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/orders/export
      */
     suspend fun exportOrdersStreamAsRequest(
         options: ExportOrdersOptions? = null,
@@ -315,6 +363,8 @@ interface StoreApiInterface {
      * The `exportOrdersSequence` operation as a stream; it has no buffered form.
      *
      * - Tags: store
+     *
+     * GET /store/orders/sequence
      */
     suspend fun exportOrdersSequenceStream(
         options: ExportOrdersSequenceOptions? = null,
@@ -325,6 +375,8 @@ interface StoreApiInterface {
      * The request that `exportOrdersSequenceStream` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/orders/sequence
      */
     suspend fun exportOrdersSequenceStreamAsRequest(
         options: ExportOrdersSequenceOptions? = null,
@@ -335,6 +387,8 @@ interface StoreApiInterface {
      * The `exportShelves` operation.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-export
      */
     suspend fun exportShelves(options: ExportShelvesOptions? = null): ExportShelvesResponse
 
@@ -342,6 +396,8 @@ interface StoreApiInterface {
      * The `exportShelves` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-export
      */
     suspend fun exportShelvesWithHttpInfo(options: ExportShelvesOptions? = null): ApiResult<ExportShelvesResponse>
 
@@ -349,6 +405,8 @@ interface StoreApiInterface {
      * The request that `exportShelves` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-export
      */
     suspend fun exportShelvesAsRequest(options: ExportShelvesOptions? = null): BuiltRequest
 
@@ -356,6 +414,8 @@ interface StoreApiInterface {
      * The `exportShelves` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-export
      */
     suspend fun exportShelvesWithStreamingResponse(options: ExportShelvesOptions? = null): ByteStream
 
@@ -363,6 +423,8 @@ interface StoreApiInterface {
      * The `followOrders` operation.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     suspend fun followOrders(options: FollowOrdersOptions? = null): Order
 
@@ -370,6 +432,8 @@ interface StoreApiInterface {
      * The `followOrders` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     suspend fun followOrdersWithHttpInfo(options: FollowOrdersOptions? = null): ApiResult<Order>
 
@@ -377,6 +441,8 @@ interface StoreApiInterface {
      * The request that `followOrders` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     suspend fun followOrdersAsRequest(options: FollowOrdersOptions? = null): BuiltRequest
 
@@ -384,6 +450,8 @@ interface StoreApiInterface {
      * The `followOrders` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     suspend fun followOrdersWithStreamingResponse(options: FollowOrdersOptions? = null): ByteStream
 
@@ -391,6 +459,8 @@ interface StoreApiInterface {
      * The `followOrders` operation as a stream; it has no buffered form.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     suspend fun followOrdersStream(
         options: FollowOrdersOptions? = null,
@@ -401,6 +471,8 @@ interface StoreApiInterface {
      * The request that `followOrdersStream` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     suspend fun followOrdersStreamAsRequest(
         options: FollowOrdersOptions? = null,
@@ -412,6 +484,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBearer and apiKeyHeader
+     *
+     * GET /store/audit
      */
     suspend fun getAuditTrail(options: GetAuditTrailOptions? = null): ApiResponse
 
@@ -420,6 +494,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBearer and apiKeyHeader
+     *
+     * GET /store/audit
      */
     suspend fun getAuditTrailWithHttpInfo(options: GetAuditTrailOptions? = null): ApiResult<ApiResponse>
 
@@ -428,6 +504,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBearer and apiKeyHeader
+     *
+     * GET /store/audit
      */
     suspend fun getAuditTrailAsRequest(options: GetAuditTrailOptions? = null): BuiltRequest
 
@@ -436,6 +514,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBearer and apiKeyHeader
+     *
+     * GET /store/audit
      */
     suspend fun getAuditTrailWithStreamingResponse(options: GetAuditTrailOptions? = null): ByteStream
 
@@ -443,6 +523,8 @@ interface StoreApiInterface {
      * The `getBySwatch` operation.
      *
      * - Tags: store
+     *
+     * GET /store/by-swatch/{pathSwatch}
      */
     suspend fun getBySwatch(
         pathSwatch: Swatch,
@@ -453,6 +535,8 @@ interface StoreApiInterface {
      * The `getBySwatch` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/by-swatch/{pathSwatch}
      */
     suspend fun getBySwatchWithHttpInfo(
         pathSwatch: Swatch,
@@ -463,6 +547,8 @@ interface StoreApiInterface {
      * The request that `getBySwatch` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/by-swatch/{pathSwatch}
      */
     suspend fun getBySwatchAsRequest(
         pathSwatch: Swatch,
@@ -473,6 +559,8 @@ interface StoreApiInterface {
      * The `getBySwatch` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/by-swatch/{pathSwatch}
      */
     suspend fun getBySwatchWithStreamingResponse(
         pathSwatch: Swatch,
@@ -483,6 +571,8 @@ interface StoreApiInterface {
      * The `getDefaults` operation.
      *
      * - Tags: store
+     *
+     * GET /store/defaults
      */
     suspend fun getDefaults(options: GetDefaultsOptions? = null): Defaults
 
@@ -490,6 +580,8 @@ interface StoreApiInterface {
      * The `getDefaults` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/defaults
      */
     suspend fun getDefaultsWithHttpInfo(options: GetDefaultsOptions? = null): ApiResult<Defaults>
 
@@ -497,6 +589,8 @@ interface StoreApiInterface {
      * The request that `getDefaults` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/defaults
      */
     suspend fun getDefaultsAsRequest(options: GetDefaultsOptions? = null): BuiltRequest
 
@@ -504,6 +598,8 @@ interface StoreApiInterface {
      * The `getDefaults` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/defaults
      */
     suspend fun getDefaultsWithStreamingResponse(options: GetDefaultsOptions? = null): ByteStream
 
@@ -511,6 +607,8 @@ interface StoreApiInterface {
      * The `getDepartment` operation.
      *
      * - Tags: store
+     *
+     * GET /store/department
      */
     suspend fun getDepartment(options: GetDepartmentOptions? = null): Department
 
@@ -518,6 +616,8 @@ interface StoreApiInterface {
      * The `getDepartment` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/department
      */
     suspend fun getDepartmentWithHttpInfo(options: GetDepartmentOptions? = null): ApiResult<Department>
 
@@ -525,6 +625,8 @@ interface StoreApiInterface {
      * The request that `getDepartment` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/department
      */
     suspend fun getDepartmentAsRequest(options: GetDepartmentOptions? = null): BuiltRequest
 
@@ -532,6 +634,8 @@ interface StoreApiInterface {
      * The `getDepartment` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/department
      */
     suspend fun getDepartmentWithStreamingResponse(options: GetDepartmentOptions? = null): ByteStream
 
@@ -539,6 +643,8 @@ interface StoreApiInterface {
      * The `getGroupedCategories` operation.
      *
      * - Tags: store
+     *
+     * GET /store/grouped-categories
      */
     suspend fun getGroupedCategories(options: GetGroupedCategoriesOptions? = null): List<Map<String, Category>>
 
@@ -546,6 +652,8 @@ interface StoreApiInterface {
      * The `getGroupedCategories` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/grouped-categories
      */
     suspend fun getGroupedCategoriesWithHttpInfo(options: GetGroupedCategoriesOptions? = null): ApiResult<List<Map<String, Category>>>
 
@@ -553,6 +661,8 @@ interface StoreApiInterface {
      * The request that `getGroupedCategories` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/grouped-categories
      */
     suspend fun getGroupedCategoriesAsRequest(options: GetGroupedCategoriesOptions? = null): BuiltRequest
 
@@ -560,6 +670,8 @@ interface StoreApiInterface {
      * The `getGroupedCategories` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/grouped-categories
      */
     suspend fun getGroupedCategoriesWithStreamingResponse(options: GetGroupedCategoriesOptions? = null): ByteStream
 
@@ -567,6 +679,8 @@ interface StoreApiInterface {
      * The `getInventory` operation.
      *
      * - Tags: store
+     *
+     * GET /store/inventory
      */
     suspend fun getInventory(options: GetInventoryOptions? = null): Map<String, Int>
 
@@ -574,6 +688,8 @@ interface StoreApiInterface {
      * The `getInventory` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/inventory
      */
     suspend fun getInventoryWithHttpInfo(options: GetInventoryOptions? = null): ApiResult<Map<String, Int>>
 
@@ -581,6 +697,8 @@ interface StoreApiInterface {
      * The request that `getInventory` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/inventory
      */
     suspend fun getInventoryAsRequest(options: GetInventoryOptions? = null): BuiltRequest
 
@@ -588,6 +706,8 @@ interface StoreApiInterface {
      * The `getInventory` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/inventory
      */
     suspend fun getInventoryWithStreamingResponse(options: GetInventoryOptions? = null): ByteStream
 
@@ -596,6 +716,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/ledgers/{accountId}/{path}
      */
     suspend fun getLedgerEntry(
         accountId: String,
@@ -608,6 +730,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/ledgers/{accountId}/{path}
      */
     suspend fun getLedgerEntryWithHttpInfo(
         accountId: String,
@@ -620,6 +744,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/ledgers/{accountId}/{path}
      */
     suspend fun getLedgerEntryAsRequest(
         accountId: String,
@@ -632,6 +758,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/ledgers/{accountId}/{path}
      */
     suspend fun getLedgerEntryWithStreamingResponse(
         accountId: String,
@@ -643,6 +771,8 @@ interface StoreApiInterface {
      * The `getMatrix` operation.
      *
      * - Tags: store
+     *
+     * GET /store/matrix
      */
     suspend fun getMatrix(options: GetMatrixOptions? = null): List<List<Int>>
 
@@ -650,6 +780,8 @@ interface StoreApiInterface {
      * The `getMatrix` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/matrix
      */
     suspend fun getMatrixWithHttpInfo(options: GetMatrixOptions? = null): ApiResult<List<List<Int>>>
 
@@ -657,6 +789,8 @@ interface StoreApiInterface {
      * The request that `getMatrix` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/matrix
      */
     suspend fun getMatrixAsRequest(options: GetMatrixOptions? = null): BuiltRequest
 
@@ -664,6 +798,8 @@ interface StoreApiInterface {
      * The `getMatrix` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/matrix
      */
     suspend fun getMatrixWithStreamingResponse(options: GetMatrixOptions? = null): ByteStream
 
@@ -671,6 +807,8 @@ interface StoreApiInterface {
      * Same as [getMemo] but sends the request to the default server.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMemo",
@@ -694,6 +832,8 @@ interface StoreApiInterface {
      * Same as [getMemoWithHttpInfo] but sends the request to the default server.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMemo",
@@ -717,6 +857,8 @@ interface StoreApiInterface {
      * The `getMemo` operation.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     suspend fun getMemo(
         memoId: String,
@@ -728,6 +870,8 @@ interface StoreApiInterface {
      * The `getMemo` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     suspend fun getMemoWithHttpInfo(
         memoId: String,
@@ -739,6 +883,8 @@ interface StoreApiInterface {
      * Same as [getMemoAsRequest] but builds the request for the default server.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMemo",
@@ -762,6 +908,8 @@ interface StoreApiInterface {
      * The request that `getMemo` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     suspend fun getMemoAsRequest(
         memoId: String,
@@ -773,6 +921,8 @@ interface StoreApiInterface {
      * Same as [getMemoWithStreamingResponse] but sends the request to the default server.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMemo",
@@ -796,6 +946,8 @@ interface StoreApiInterface {
      * The `getMemo` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     suspend fun getMemoWithStreamingResponse(
         memoId: String,
@@ -807,6 +959,8 @@ interface StoreApiInterface {
      * The `getNativeAmount` operation.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amount
      */
     suspend fun getNativeAmount(options: GetNativeAmountOptions? = null): BigDecimal
 
@@ -814,6 +968,8 @@ interface StoreApiInterface {
      * The `getNativeAmount` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amount
      */
     suspend fun getNativeAmountWithHttpInfo(options: GetNativeAmountOptions? = null): ApiResult<BigDecimal>
 
@@ -821,6 +977,8 @@ interface StoreApiInterface {
      * The request that `getNativeAmount` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amount
      */
     suspend fun getNativeAmountAsRequest(options: GetNativeAmountOptions? = null): BuiltRequest
 
@@ -828,6 +986,8 @@ interface StoreApiInterface {
      * The `getNativeAmount` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amount
      */
     suspend fun getNativeAmountWithStreamingResponse(options: GetNativeAmountOptions? = null): ByteStream
 
@@ -835,6 +995,8 @@ interface StoreApiInterface {
      * The `getNativeValues` operation.
      *
      * - Tags: store
+     *
+     * GET /store/native-values
      */
     suspend fun getNativeValues(options: GetNativeValuesOptions? = null): NativeValues
 
@@ -842,6 +1004,8 @@ interface StoreApiInterface {
      * The `getNativeValues` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values
      */
     suspend fun getNativeValuesWithHttpInfo(options: GetNativeValuesOptions? = null): ApiResult<NativeValues>
 
@@ -849,6 +1013,8 @@ interface StoreApiInterface {
      * The request that `getNativeValues` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/native-values
      */
     suspend fun getNativeValuesAsRequest(options: GetNativeValuesOptions? = null): BuiltRequest
 
@@ -856,6 +1022,8 @@ interface StoreApiInterface {
      * The `getNativeValues` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/native-values
      */
     suspend fun getNativeValuesWithStreamingResponse(options: GetNativeValuesOptions? = null): ByteStream
 
@@ -864,6 +1032,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/order/{orderId}
      */
     suspend fun getOrderById(
         orderId: Long,
@@ -875,6 +1045,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/order/{orderId}
      */
     suspend fun getOrderByIdWithHttpInfo(
         orderId: Long,
@@ -886,6 +1058,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/order/{orderId}
      */
     suspend fun getOrderByIdAsRequest(
         orderId: Long,
@@ -897,6 +1071,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/order/{orderId}
      */
     suspend fun getOrderByIdWithStreamingResponse(
         orderId: Long,
@@ -907,6 +1083,8 @@ interface StoreApiInterface {
      * The `getOrderByTrackingId` operation.
      *
      * - Tags: store
+     *
+     * GET /store/order/by-tracking/{trackingId}
      */
     suspend fun getOrderByTrackingId(
         trackingId: Uuid,
@@ -917,6 +1095,8 @@ interface StoreApiInterface {
      * The `getOrderByTrackingId` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/order/by-tracking/{trackingId}
      */
     suspend fun getOrderByTrackingIdWithHttpInfo(
         trackingId: Uuid,
@@ -927,6 +1107,8 @@ interface StoreApiInterface {
      * The request that `getOrderByTrackingId` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/order/by-tracking/{trackingId}
      */
     suspend fun getOrderByTrackingIdAsRequest(
         trackingId: Uuid,
@@ -937,6 +1119,8 @@ interface StoreApiInterface {
      * The `getOrderByTrackingId` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/order/by-tracking/{trackingId}
      */
     suspend fun getOrderByTrackingIdWithStreamingResponse(
         trackingId: Uuid,
@@ -947,6 +1131,8 @@ interface StoreApiInterface {
      * The `getStockItem` operation.
      *
      * - Tags: store
+     *
+     * GET /store/stock-item
      */
     suspend fun getStockItem(options: GetStockItemOptions? = null): StockItem
 
@@ -954,6 +1140,8 @@ interface StoreApiInterface {
      * The `getStockItem` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/stock-item
      */
     suspend fun getStockItemWithHttpInfo(options: GetStockItemOptions? = null): ApiResult<StockItem>
 
@@ -961,6 +1149,8 @@ interface StoreApiInterface {
      * The request that `getStockItem` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/stock-item
      */
     suspend fun getStockItemAsRequest(options: GetStockItemOptions? = null): BuiltRequest
 
@@ -968,6 +1158,8 @@ interface StoreApiInterface {
      * The `getStockItem` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/stock-item
      */
     suspend fun getStockItemWithStreamingResponse(options: GetStockItemOptions? = null): ByteStream
 
@@ -975,6 +1167,8 @@ interface StoreApiInterface {
      * The `getSwatch` operation.
      *
      * - Tags: store
+     *
+     * GET /store/swatch
      */
     suspend fun getSwatch(options: GetSwatchOptions? = null): Swatch
 
@@ -982,6 +1176,8 @@ interface StoreApiInterface {
      * The `getSwatch` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/swatch
      */
     suspend fun getSwatchWithHttpInfo(options: GetSwatchOptions? = null): ApiResult<Swatch>
 
@@ -989,6 +1185,8 @@ interface StoreApiInterface {
      * The request that `getSwatch` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/swatch
      */
     suspend fun getSwatchAsRequest(options: GetSwatchOptions? = null): BuiltRequest
 
@@ -996,6 +1194,8 @@ interface StoreApiInterface {
      * The `getSwatch` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/swatch
      */
     suspend fun getSwatchWithStreamingResponse(options: GetSwatchOptions? = null): ByteStream
 
@@ -1003,6 +1203,8 @@ interface StoreApiInterface {
      * The `getSwatchGroups` operation.
      *
      * - Tags: store
+     *
+     * GET /store/swatch-groups
      */
     suspend fun getSwatchGroups(options: GetSwatchGroupsOptions? = null): List<Map<String, Swatch>>
 
@@ -1010,6 +1212,8 @@ interface StoreApiInterface {
      * The `getSwatchGroups` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/swatch-groups
      */
     suspend fun getSwatchGroupsWithHttpInfo(options: GetSwatchGroupsOptions? = null): ApiResult<List<Map<String, Swatch>>>
 
@@ -1017,6 +1221,8 @@ interface StoreApiInterface {
      * The request that `getSwatchGroups` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/swatch-groups
      */
     suspend fun getSwatchGroupsAsRequest(options: GetSwatchGroupsOptions? = null): BuiltRequest
 
@@ -1024,6 +1230,8 @@ interface StoreApiInterface {
      * The `getSwatchGroups` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/swatch-groups
      */
     suspend fun getSwatchGroupsWithStreamingResponse(options: GetSwatchGroupsOptions? = null): ByteStream
 
@@ -1031,6 +1239,8 @@ interface StoreApiInterface {
      * The `getTimestampGroups` operation.
      *
      * - Tags: store
+     *
+     * GET /store/timestamp-groups
      */
     suspend fun getTimestampGroups(options: GetTimestampGroupsOptions? = null): List<Map<String, OffsetDateTime>>
 
@@ -1038,6 +1248,8 @@ interface StoreApiInterface {
      * The `getTimestampGroups` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/timestamp-groups
      */
     suspend fun getTimestampGroupsWithHttpInfo(options: GetTimestampGroupsOptions? = null): ApiResult<List<Map<String, OffsetDateTime>>>
 
@@ -1045,6 +1257,8 @@ interface StoreApiInterface {
      * The request that `getTimestampGroups` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/timestamp-groups
      */
     suspend fun getTimestampGroupsAsRequest(options: GetTimestampGroupsOptions? = null): BuiltRequest
 
@@ -1052,6 +1266,8 @@ interface StoreApiInterface {
      * The `getTimestampGroups` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/timestamp-groups
      */
     suspend fun getTimestampGroupsWithStreamingResponse(options: GetTimestampGroupsOptions? = null): ByteStream
 
@@ -1059,6 +1275,8 @@ interface StoreApiInterface {
      * The `getTree` operation.
      *
      * - Tags: store
+     *
+     * GET /store/tree
      */
     suspend fun getTree(options: GetTreeOptions? = null): TreeNode
 
@@ -1066,6 +1284,8 @@ interface StoreApiInterface {
      * The `getTree` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/tree
      */
     suspend fun getTreeWithHttpInfo(options: GetTreeOptions? = null): ApiResult<TreeNode>
 
@@ -1073,6 +1293,8 @@ interface StoreApiInterface {
      * The request that `getTree` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/tree
      */
     suspend fun getTreeAsRequest(options: GetTreeOptions? = null): BuiltRequest
 
@@ -1080,6 +1302,8 @@ interface StoreApiInterface {
      * The `getTree` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/tree
      */
     suspend fun getTreeWithStreamingResponse(options: GetTreeOptions? = null): ByteStream
 
@@ -1087,6 +1311,8 @@ interface StoreApiInterface {
      * The `getWorkspace` operation.
      *
      * - Tags: store
+     *
+     * GET /store/workspaces/{quote}
      */
     suspend fun getWorkspace(
         quote: String,
@@ -1097,6 +1323,8 @@ interface StoreApiInterface {
      * The `getWorkspace` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/workspaces/{quote}
      */
     suspend fun getWorkspaceWithHttpInfo(
         quote: String,
@@ -1107,6 +1335,8 @@ interface StoreApiInterface {
      * The request that `getWorkspace` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/workspaces/{quote}
      */
     suspend fun getWorkspaceAsRequest(
         quote: String,
@@ -1117,6 +1347,8 @@ interface StoreApiInterface {
      * The `getWorkspace` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/workspaces/{quote}
      */
     suspend fun getWorkspaceWithStreamingResponse(
         quote: String,
@@ -1127,6 +1359,8 @@ interface StoreApiInterface {
      * The `headMemo` operation.
      *
      * - Tags: store
+     *
+     * HEAD /store/memos/{memoId}/revisions
      */
     suspend fun headMemo(
         memoId: String,
@@ -1137,6 +1371,8 @@ interface StoreApiInterface {
      * The `headMemo` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * HEAD /store/memos/{memoId}/revisions
      */
     suspend fun headMemoWithHttpInfo(
         memoId: String,
@@ -1147,6 +1383,8 @@ interface StoreApiInterface {
      * The request that `headMemo` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * HEAD /store/memos/{memoId}/revisions
      */
     suspend fun headMemoAsRequest(
         memoId: String,
@@ -1157,6 +1395,8 @@ interface StoreApiInterface {
      * The `listNativeAmounts` operation.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amounts
      */
     suspend fun listNativeAmounts(options: ListNativeAmountsOptions? = null): List<BigDecimal>
 
@@ -1164,6 +1404,8 @@ interface StoreApiInterface {
      * The `listNativeAmounts` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amounts
      */
     suspend fun listNativeAmountsWithHttpInfo(options: ListNativeAmountsOptions? = null): ApiResult<List<BigDecimal>>
 
@@ -1171,6 +1413,8 @@ interface StoreApiInterface {
      * The request that `listNativeAmounts` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amounts
      */
     suspend fun listNativeAmountsAsRequest(options: ListNativeAmountsOptions? = null): BuiltRequest
 
@@ -1178,6 +1422,8 @@ interface StoreApiInterface {
      * The `listNativeAmounts` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amounts
      */
     suspend fun listNativeAmountsWithStreamingResponse(options: ListNativeAmountsOptions? = null): ByteStream
 
@@ -1185,6 +1431,8 @@ interface StoreApiInterface {
      * The `lookupAccount` operation.
      *
      * - Tags: store
+     *
+     * GET /store/account/lookup
      */
     suspend fun lookupAccount(options: LookupAccountOptions): Account
 
@@ -1192,6 +1440,8 @@ interface StoreApiInterface {
      * The `lookupAccount` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/account/lookup
      */
     suspend fun lookupAccountWithHttpInfo(options: LookupAccountOptions): ApiResult<Account>
 
@@ -1199,6 +1449,8 @@ interface StoreApiInterface {
      * The request that `lookupAccount` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/account/lookup
      */
     suspend fun lookupAccountAsRequest(options: LookupAccountOptions): BuiltRequest
 
@@ -1206,6 +1458,8 @@ interface StoreApiInterface {
      * The `lookupAccount` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/account/lookup
      */
     suspend fun lookupAccountWithStreamingResponse(options: LookupAccountOptions): ByteStream
 
@@ -1213,6 +1467,8 @@ interface StoreApiInterface {
      * The `optionsMemo` operation.
      *
      * - Tags: store
+     *
+     * OPTIONS /store/memos/{memoId}/revisions
      */
     suspend fun optionsMemo(
         memoId: String,
@@ -1223,6 +1479,8 @@ interface StoreApiInterface {
      * The `optionsMemo` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * OPTIONS /store/memos/{memoId}/revisions
      */
     suspend fun optionsMemoWithHttpInfo(
         memoId: String,
@@ -1233,6 +1491,8 @@ interface StoreApiInterface {
      * The request that `optionsMemo` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * OPTIONS /store/memos/{memoId}/revisions
      */
     suspend fun optionsMemoAsRequest(
         memoId: String,
@@ -1243,6 +1503,8 @@ interface StoreApiInterface {
      * The `patchMemo` operation.
      *
      * - Tags: store
+     *
+     * PATCH /store/memos/{memoId}/revisions
      */
     suspend fun patchMemo(
         memoId: String,
@@ -1254,6 +1516,8 @@ interface StoreApiInterface {
      * The `patchMemo` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * PATCH /store/memos/{memoId}/revisions
      */
     suspend fun patchMemoWithHttpInfo(
         memoId: String,
@@ -1265,6 +1529,8 @@ interface StoreApiInterface {
      * The request that `patchMemo` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * PATCH /store/memos/{memoId}/revisions
      */
     suspend fun patchMemoAsRequest(
         memoId: String,
@@ -1276,6 +1542,8 @@ interface StoreApiInterface {
      * The `patchMemo` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * PATCH /store/memos/{memoId}/revisions
      */
     suspend fun patchMemoWithStreamingResponse(
         memoId: String,
@@ -1288,6 +1556,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/order
      */
     suspend fun placeOrder(
         order: Order? = null,
@@ -1299,6 +1569,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/order
      */
     suspend fun placeOrderWithHttpInfo(
         order: Order? = null,
@@ -1310,6 +1582,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/order
      */
     suspend fun placeOrderAsRequest(
         order: Order? = null,
@@ -1321,6 +1595,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/order
      */
     suspend fun placeOrderWithStreamingResponse(
         order: Order? = null,
@@ -1331,6 +1607,8 @@ interface StoreApiInterface {
      * The `planShelves` operation.
      *
      * - Tags: store
+     *
+     * POST /store/shelf-plan
      */
     suspend fun planShelves(options: PlanShelvesOptions): ModelFile2
 
@@ -1338,6 +1616,8 @@ interface StoreApiInterface {
      * The `planShelves` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * POST /store/shelf-plan
      */
     suspend fun planShelvesWithHttpInfo(options: PlanShelvesOptions): ApiResult<ModelFile2>
 
@@ -1345,6 +1625,8 @@ interface StoreApiInterface {
      * The request that `planShelves` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * POST /store/shelf-plan
      */
     suspend fun planShelvesAsRequest(options: PlanShelvesOptions): BuiltRequest
 
@@ -1352,6 +1634,8 @@ interface StoreApiInterface {
      * The `planShelves` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * POST /store/shelf-plan
      */
     suspend fun planShelvesWithStreamingResponse(options: PlanShelvesOptions): ByteStream
 
@@ -1359,6 +1643,8 @@ interface StoreApiInterface {
      * The `reserveStock` operation.
      *
      * - Tags: store
+     *
+     * POST /store/reservation
      */
     suspend fun reserveStock(options: ReserveStockOptions? = null): ReserveStockResponse
 
@@ -1366,6 +1652,8 @@ interface StoreApiInterface {
      * The `reserveStock` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * POST /store/reservation
      */
     suspend fun reserveStockWithHttpInfo(options: ReserveStockOptions? = null): ApiResult<ReserveStockResponse>
 
@@ -1373,6 +1661,8 @@ interface StoreApiInterface {
      * The request that `reserveStock` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * POST /store/reservation
      */
     suspend fun reserveStockAsRequest(options: ReserveStockOptions? = null): BuiltRequest
 
@@ -1380,6 +1670,8 @@ interface StoreApiInterface {
      * The `reserveStock` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * POST /store/reservation
      */
     suspend fun reserveStockWithStreamingResponse(options: ReserveStockOptions? = null): ByteStream
 
@@ -1387,6 +1679,8 @@ interface StoreApiInterface {
      * The `searchStore` operation.
      *
      * - Tags: store
+     *
+     * GET /store/search
      */
     suspend fun searchStore(options: SearchStoreOptions? = null): List<Order>
 
@@ -1394,6 +1688,8 @@ interface StoreApiInterface {
      * The `searchStore` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/search
      */
     suspend fun searchStoreWithHttpInfo(options: SearchStoreOptions? = null): ApiResult<List<Order>>
 
@@ -1401,6 +1697,8 @@ interface StoreApiInterface {
      * The request that `searchStore` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/search
      */
     suspend fun searchStoreAsRequest(options: SearchStoreOptions? = null): BuiltRequest
 
@@ -1408,6 +1706,8 @@ interface StoreApiInterface {
      * The `searchStore` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/search
      */
     suspend fun searchStoreWithStreamingResponse(options: SearchStoreOptions? = null): ByteStream
 
@@ -1416,6 +1716,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/allowance
      */
     suspend fun submitAllowance(
         allowance: Allowance,
@@ -1427,6 +1729,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/allowance
      */
     suspend fun submitAllowanceWithHttpInfo(
         allowance: Allowance,
@@ -1438,6 +1742,8 @@ interface StoreApiInterface {
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/allowance
      */
     suspend fun submitAllowanceAsRequest(
         allowance: Allowance,
@@ -1448,6 +1754,8 @@ interface StoreApiInterface {
      * The `submitTicket` operation.
      *
      * - Tags: store
+     *
+     * POST /store/tickets
      */
     suspend fun submitTicket(
         submitTicket: SubmitTicket,
@@ -1458,6 +1766,8 @@ interface StoreApiInterface {
      * The `submitTicket` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * POST /store/tickets
      */
     suspend fun submitTicketWithHttpInfo(
         submitTicket: SubmitTicket,
@@ -1468,6 +1778,8 @@ interface StoreApiInterface {
      * The request that `submitTicket` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * POST /store/tickets
      */
     suspend fun submitTicketAsRequest(
         submitTicket: SubmitTicket,
@@ -1478,6 +1790,8 @@ interface StoreApiInterface {
      * The `submitTicket` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * POST /store/tickets
      */
     suspend fun submitTicketWithStreamingResponse(
         submitTicket: SubmitTicket,
@@ -1488,6 +1802,8 @@ interface StoreApiInterface {
      * The `submitTicket_0` operation.
      *
      * - Tags: store
+     *
+     * POST /store/tickets/resubmissions
      */
     suspend fun submitTicket_0(options: SubmitTicket0Options? = null): Unit
 
@@ -1495,6 +1811,8 @@ interface StoreApiInterface {
      * The `submitTicket_0` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * POST /store/tickets/resubmissions
      */
     suspend fun submitTicket_0WithHttpInfo(options: SubmitTicket0Options? = null): ApiResult<Unit>
 
@@ -1502,6 +1820,8 @@ interface StoreApiInterface {
      * The request that `submitTicket_0` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * POST /store/tickets/resubmissions
      */
     suspend fun submitTicket_0AsRequest(options: SubmitTicket0Options? = null): BuiltRequest
 
@@ -1509,6 +1829,8 @@ interface StoreApiInterface {
      * The `ticketsSettings` operation.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/settings/{ticketCode}
      */
     suspend fun ticketsSettings(
         ticketCode: String,
@@ -1519,6 +1841,8 @@ interface StoreApiInterface {
      * The `ticketsSettings` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/settings/{ticketCode}
      */
     suspend fun ticketsSettingsWithHttpInfo(
         ticketCode: String,
@@ -1529,6 +1853,8 @@ interface StoreApiInterface {
      * The request that `ticketsSettings` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/settings/{ticketCode}
      */
     suspend fun ticketsSettingsAsRequest(
         ticketCode: String,
@@ -1539,6 +1865,8 @@ interface StoreApiInterface {
      * The `ticketsSettings` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/settings/{ticketCode}
      */
     suspend fun ticketsSettingsWithStreamingResponse(
         ticketCode: String,
@@ -1549,6 +1877,8 @@ interface StoreApiInterface {
      * The `traceMemo` operation.
      *
      * - Tags: store
+     *
+     * TRACE /store/memos/{memoId}/revisions
      */
     suspend fun traceMemo(
         memoId: String,
@@ -1559,6 +1889,8 @@ interface StoreApiInterface {
      * The `traceMemo` operation with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * TRACE /store/memos/{memoId}/revisions
      */
     suspend fun traceMemoWithHttpInfo(
         memoId: String,
@@ -1569,6 +1901,8 @@ interface StoreApiInterface {
      * The request that `traceMemo` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * TRACE /store/memos/{memoId}/revisions
      */
     suspend fun traceMemoAsRequest(
         memoId: String,
@@ -1579,6 +1913,8 @@ interface StoreApiInterface {
      * The `watchNotices` operation as a stream; it has no buffered form.
      *
      * - Tags: store
+     *
+     * GET /store/notices
      */
     suspend fun watchNoticesStream(
         options: WatchNoticesOptions? = null,
@@ -1589,6 +1925,8 @@ interface StoreApiInterface {
      * The request that `watchNoticesStream` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/notices
      */
     suspend fun watchNoticesStreamAsRequest(
         options: WatchNoticesOptions? = null,
@@ -1599,6 +1937,8 @@ interface StoreApiInterface {
      * The `watchOrderEnvelopes` operation as a stream; it has no buffered form.
      *
      * - Tags: store
+     *
+     * GET /store/orders/envelopes
      */
     suspend fun watchOrderEnvelopesStream(
         options: WatchOrderEnvelopesOptions? = null,
@@ -1609,6 +1949,8 @@ interface StoreApiInterface {
      * The request that `watchOrderEnvelopesStream` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/orders/envelopes
      */
     suspend fun watchOrderEnvelopesStreamAsRequest(
         options: WatchOrderEnvelopesOptions? = null,
@@ -1619,6 +1961,8 @@ interface StoreApiInterface {
      * The `watchOrders` operation as a stream; it has no buffered form.
      *
      * - Tags: store
+     *
+     * GET /store/orders/events
      */
     suspend fun watchOrdersStream(
         options: WatchOrdersOptions? = null,
@@ -1629,6 +1973,8 @@ interface StoreApiInterface {
      * The request that `watchOrdersStream` would send first, built and not sent.
      *
      * - Tags: store
+     *
+     * GET /store/orders/events
      */
     suspend fun watchOrdersStreamAsRequest(
         options: WatchOrdersOptions? = null,

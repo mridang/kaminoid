@@ -301,6 +301,48 @@ class TestOneOfPetFood:
         assert isinstance(bytes_union.actual_instance, bytes)
         assert not isinstance(bytes_union.actual_instance, list)
 
+    # Python has no match method on a union (D1103): the match statement of the language selects the variant by its class.
+    def test_match_calls_the_function_of_the_variant_the_union_holds_and_returns_its_result(
+        self,
+    ) -> None:
+        def describe(union: Any) -> str:
+            match union.actual_instance:
+                case DryFood(weight_kg=weight):
+                    return f"dry {weight}"
+                case WetFood():
+                    return "wet"
+                case TextChoice(text=text):
+                    return f"text {text}"
+                case _:
+                    return "none"
+
+        dry = ObjectSerializer().deserialize(
+            '{"foodType":"dry","weightKg":2.5}', "TitledDiscriminatedMembers"
+        )
+        assert describe(dry) == "dry 2.5"
+        wet = ObjectSerializer().deserialize(
+            '{"foodType":"wet","volumeMl":400}', "TitledDiscriminatedMembers"
+        )
+        assert describe(wet) == "wet"
+        assert (
+            describe(ObjectSerializer().deserialize('{"text":"a"}', "SlotChoice"))
+            == "text a"
+        )
+
+    # A Python union has one constructor and one accessor, so variants of the same type are one variant and need no names of their own.
+    def test_two_union_variants_of_the_same_type_each_have_their_own_factory_and_accessor(
+        self,
+    ) -> None:
+        from petstore_client.models.id_or_code import IdOrCode
+
+        code = IdOrCode("a1")
+
+        assert code.actual_instance == "a1"
+        assert code == ObjectSerializer().deserialize('"a1"', "IdOrCode")
+        assert len(IdOrCode.one_of_schemas) == 1
+        assert DossierSeconds(Decimal("45")).actual_instance == Decimal("45")
+        assert len(DossierSeconds.any_of_schemas) == 1
+
     def test_a_union_whose_discriminator_maps_no_value_matches_its_variants_by_shape(
         self,
     ) -> None:

@@ -4099,6 +4099,26 @@ test('a redirect with an absent, empty or unparseable location is returned as th
             expect($requests)->toBe(1);
         }
     }
+
+    $server = RawServer::serve(<<<'PHP'
+        $query = queryOf($head);
+        $locations = ['none' => [], 'empty' => ['Location: '], 'unparseable' => ['Location: http://[']];
+        replyJson($socket, (int) $query['status'], '{"redirect":"empty"}', ...$locations[$query['location']]);
+        PHP);
+    $client = new DefaultApiClient(TransportOptions::builder()->followRedirects(true)->maxRetries(0)->build());
+    $sent = 0;
+
+    foreach ([301, 302, 303, 307, 308] as $status) {
+        foreach (['none', 'empty', 'unparseable'] as $location) {
+            $response = $client->sendRequest('GET', $server->url("/items?status=$status&location=$location"), [], null);
+            $sent++;
+
+            expect($response->statusCode)->toBe($status, $location);
+            expect($response->body)->toBe('{"redirect":"empty"}', $location);
+            expect($response->headers->getFirstHeader('content-type'))->toBe('application/json');
+            expect($server->hits())->toBe($sent);
+        }
+    }
 });
 
 test('a redirect is followed when redirects are enabled', function (): void {
@@ -5067,30 +5087,6 @@ test('each element of a multipart array is sent as its own part in order', funct
     expect($firstPart)->toBeLessThan($secondPart);
 });
 
-test('a caller stream used as a multipart part is read into the body and never closed by the SDK', function (): void {
-    $stream = fopen('php://temp', 'w+');
-    expect($stream)->toBeResource();
-    fwrite($stream, 'stream bytes');
-    rewind($stream);
-
-    $capturedBody = '';
-    $mockClient = new MockHttpClient(
-        function (string $method, string $url, array $options) use (&$capturedBody): MockResponse {
-            $capturedBody = collectDefaultApiClientRequestBody($options['body'] ?? '');
-            return new MockResponse('{}', ['http_code' => 200]);
-        }
-    );
-
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    (new StubbedDefaultApiClient($mockClient))->sendRequest('POST', 'http://example.com/upload', [], ['file' => $stream]);
-
-    expect($capturedBody)->toContain('stream bytes');
-    expect(is_resource($stream))->toBeTrue();
-    if (is_resource($stream)) {
-        fclose($stream);
-    }
-});
-
 test('every multipart filename becomes one canonical content disposition', function (): void {
     $tmp = sys_get_temp_dir() . '/' . uniqid('mp_', true) . '_résumé.txt';
     file_put_contents($tmp, 'payload');
@@ -5266,25 +5262,6 @@ test('a first attempt that uses up the whole timeout is not retried', function (
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a redirect answered after the injected clock passed the timeout is not followed', function (): void {
-    $clock = new FakeClock(1000.0);
-    $sent = 0;
-    $mock = new MockHttpClient(function () use (&$sent, $clock): MockResponse {
-        $sent++;
-        $clock->advance(2);
-
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://example.com/next']]);
-    });
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client = new StubbedDefaultApiClient($mock, TransportOptions::builder()->clock($clock)->timeout(1000)->maxRetries(0)->build());
-
-    expect(fn () => $client->sendRequest('GET', 'http://example.com/start', [], null))
-        ->toThrow(NetworkTimeoutException::class);
-    expect($sent)->toBe(1);
-});
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a call whose credential fetch moves the injected clock past its timeout fails before it is sent', function (): void {
     $clock = new FakeClock(1000.0);
     $sent = 0;
@@ -5387,6 +5364,23 @@ test('the injected clock is honoured when it moves while a request is in flight'
     expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/items', [], null))
         ->toThrow(NetworkTimeoutException::class);
     expect($sent)->toBe(3);
+
+    /* One answer that arrives after the timeout is not followed either. */
+    $clock = new FakeClock(1000.0);
+    $sent = 0;
+    $mock = new MockHttpClient(function () use (&$sent, $clock): MockResponse {
+        $sent++;
+        $clock->advance(2);
+
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => 'http://example.com/next']]);
+    });
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client = new StubbedDefaultApiClient($mock, TransportOptions::builder()->clock($clock)->timeout(1000)->maxRetries(0)->build());
+
+    expect(fn () => $client->sendRequest('GET', 'http://example.com/start', [], null))
+        ->toThrow(NetworkTimeoutException::class);
+    expect($sent)->toBe(1);
 });
 
 test('the response header deadline of a streamed call is read on the injected clock', function (): void {
@@ -6911,28 +6905,6 @@ test('a stalled TLS handshake fails at the call timeout and not earlier', functi
     expect($elapsed)->toBeGreaterThanOrEqual(12.0)->toBeLessThan(20.0);
     expect($server->awaitClientGone())->toBeTrue();
     expect($server->hits())->toBe(1);
-});
-
-test('a redirect without a usable Location comes back as the redirect response', function (): void {
-    $server = RawServer::serve(<<<'PHP'
-        $query = queryOf($head);
-        $locations = ['none' => [], 'empty' => ['Location: '], 'unparseable' => ['Location: http://[']];
-        replyJson($socket, (int) $query['status'], '{"redirect":"empty"}', ...$locations[$query['location']]);
-        PHP);
-    $client = new DefaultApiClient(TransportOptions::builder()->followRedirects(true)->maxRetries(0)->build());
-    $sent = 0;
-
-    foreach ([301, 302, 303, 307, 308] as $status) {
-        foreach (['none', 'empty', 'unparseable'] as $location) {
-            $response = $client->sendRequest('GET', $server->url("/items?status=$status&location=$location"), [], null);
-            $sent++;
-
-            expect($response->statusCode)->toBe($status, $location);
-            expect($response->body)->toBe('{"redirect":"empty"}', $location);
-            expect($response->headers->getFirstHeader('content-type'))->toBe('application/json');
-            expect($server->hits())->toBe($sent);
-        }
-    }
 });
 
 test('a gzip body of several members is decoded to the content of all', function (): void {

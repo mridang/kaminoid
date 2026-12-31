@@ -767,6 +767,7 @@ Fails when a dependency has a known vulnerability (`pip-audit --skip-editable`, 
 - Name: `petstore-client`
 - Version: `2.4.1`
 - License: Apache-2.0
+- Homepage: https://example.com/support
 
 ## Platform notes
 

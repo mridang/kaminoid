@@ -214,6 +214,39 @@ void main() {
       },
     );
 
+    /* The opentelemetry package has no working metrics API, so the recipe hands the count and the
+       duration to functions, and the caller names the instruments. */
+    test(
+      'metric instruments carry a name and a unit but no description',
+      () async {
+        final setup = _Setup(status: 503, maxRetries: 0);
+
+        await expectLater(
+          setup.call(),
+          throwsA(isA<ServiceUnavailableException>()),
+        );
+
+        expect(setup.exporter.spans.single.status.description, isEmpty);
+        expect(setup.counts, hasLength(1));
+        expect(setup.durations, hasLength(1));
+        const attributes = {
+          'http.request.method',
+          'url.template',
+          'server.address',
+          'http.response.status_code',
+          'error.type',
+        };
+        expect(
+          setup.counts.single.map((a) => a.key).toSet(),
+          equals(attributes),
+        );
+        expect(
+          setup.durations.single.$2.map((a) => a.key).toSet(),
+          equals(attributes),
+        );
+      },
+    );
+
     test('a call with no response sets no status code on the span', () {
       final setup = _Setup();
 
@@ -427,6 +460,8 @@ void main() {
     test(
       'the adapter writes trace headers through the globally installed propagator',
       () {
+        /* The package takes one global propagator for the life of the test run, so only this test registers one. */
+        otel.registerGlobalTextMapPropagator(_MarkerPropagator());
         final setup = _Setup();
         final hook = OpenTelemetryCallHook(tracerProvider: setup.provider);
         final headers = <String, String>{};
@@ -444,10 +479,12 @@ void main() {
             )!
             .finish(CallOutcome(statusCode: 200, headers: null, error: null));
 
-        final span = setup.exporter.spans.single.spanContext;
         expect(
-          headers['traceparent'],
-          startsWith('00-${span.traceId}-${span.spanId}-'),
+          headers,
+          equals({
+            'x-marker': setup.exporter.spans.single.spanContext.spanId
+                .toString(),
+          }),
         );
       },
     );

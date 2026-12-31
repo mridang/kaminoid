@@ -336,7 +336,8 @@ defmodule PetstoreClient.ComposedSchemaTest do
       assert PetstoreClient.Models.PetFood.from_dry_food(dry) === dry
     end
 
-    test "building a union wrapper from a value never validates the value" do
+    # A union value is the variant itself, so a null union is nil and there is no wrapper to build from it.
+    test "building a union wrapper from a value never validates it or throws even for null" do
       food =
         PetstoreClient.Models.PetFood.from_dry_food(%PetstoreClient.Models.DryFood{
           food_type: "dry",
@@ -345,6 +346,72 @@ defmodule PetstoreClient.ComposedSchemaTest do
 
       assert PetstoreClient.Models.PetFood.dry_food?(food)
       assert PetstoreClient.Models.PetFood.as_dry_food(food).weight_kg == -1
+
+      for held <- [nil, "not a food"] do
+        assert PetstoreClient.Models.PetFood.as_dry_food(held) == nil
+        assert PetstoreClient.Models.PetTreatment.actual_instance(held) == held
+      end
+    end
+
+    # A union value is the variant itself, so the match is a `case` on its struct (D1103).
+    test "match calls the function of the variant the union holds and returns its result" do
+      describe_food = fn food ->
+        case food do
+          %PetstoreClient.Models.DryFood{weight_kg: weight} -> "dry #{weight}"
+          %PetstoreClient.Models.WetFood{} -> "wet"
+        end
+      end
+
+      assert describe_food.(
+               PetstoreClient.ObjectSerializer.deserialize(
+                 ~s({"foodType":"dry","weightKg":2.5}),
+                 "PetFood"
+               )
+             ) == "dry 2.5"
+
+      assert describe_food.(
+               PetstoreClient.ObjectSerializer.deserialize(
+                 ~s({"foodType":"wet","volumeMl":400}),
+                 "PetFood"
+               )
+             ) == "wet"
+
+      slot =
+        case PetstoreClient.ObjectSerializer.deserialize(~s({"text":"a"}), "SlotChoice") do
+          %PetstoreClient.Models.TextChoice{text: text} -> "text #{text}"
+          %PetstoreClient.Models.NumberChoice{} -> "number"
+        end
+
+      assert slot == "text a"
+    end
+
+    # The match is a `case` of the language, so the error is raised by the clause of the decoded variant.
+    test "an error thrown by a match handler reaches the caller of match" do
+      food =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"foodType":"dry","weightKg":2.5}),
+          "PetFood"
+        )
+
+      assert_raise RuntimeError, "handler failed for 2.5", fn ->
+        case food do
+          %PetstoreClient.Models.DryFood{weight_kg: weight} ->
+            raise "handler failed for #{weight}"
+
+          %PetstoreClient.Models.WetFood{} ->
+            "wet"
+        end
+      end
+    end
+
+    # A scalar variant is the plain value, so two of one type are told apart only by their place in the union.
+    test "two union variants of the same type each have their own factory and accessor" do
+      assert PetstoreClient.Models.IdOrCode.openapi_one_of() == [:"String.t()", :"String.t()"]
+      assert PetstoreClient.Models.IdOrCode.build("a1") == "a1"
+
+      seconds = PetstoreClient.Models.DossierSeconds.build(45.0)
+      assert PetstoreClient.Models.DossierSeconds.matched_instances(seconds) == [45.0, 45.0]
+      assert PetstoreClient.Models.DossierSeconds.actual_instance(seconds) == 45.0
     end
 
     test "a union body that cannot be decoded raises the serialization error such as a bad discriminator" do
@@ -515,6 +582,26 @@ defmodule PetstoreClient.ComposedSchemaTest do
 
       # The merged object keeps the order of the variants and of their properties.
       assert serialized == json
+    end
+
+    # A struct cannot override `==`, so models are compared with `ObjectSerializer.equal?/2`.
+    test "an anyOf value that holds two matching variants equals one built from a single variant with the same json" do
+      surgery = %PetstoreClient.Models.Surgery{procedure_name: "P", notes: "n"}
+      twice = %PetstoreClient.AnyOfComposite{instances: [surgery, surgery]}
+      once = PetstoreClient.Models.PetTreatment.from_surgery(surgery)
+
+      other =
+        PetstoreClient.Models.PetTreatment.from_surgery(%PetstoreClient.Models.Surgery{
+          procedure_name: "Q",
+          notes: "n"
+        })
+
+      assert PetstoreClient.ObjectSerializer.serialize(twice) ==
+               PetstoreClient.ObjectSerializer.serialize(once)
+
+      assert PetstoreClient.ObjectSerializer.equal?(twice, once)
+      assert PetstoreClient.ObjectSerializer.equal?(once, twice)
+      refute PetstoreClient.ObjectSerializer.equal?(twice, other)
     end
 
     test "a union with no instance is refused when serialized with an error naming it" do

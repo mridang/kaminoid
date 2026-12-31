@@ -59,9 +59,10 @@ module Petstore::Client
       # default headers it leaves out, the body with the per-call raw body merged
       # in, and the name of the header that carries the attempt number. +credentials+
       # are those whose headers the next send carries, which a challenge callback may
-      # replace, and +challenged+ is set when there is such a callback.
+      # replace, and +challenged+ is set when there is such a callback. +retry_url+
+      # gives the URL of a retry, and is nil when no credential is part of the URL.
       PreparedCall = Struct.new(:url, :headers, :auth, :own_headers, :omitted, :merged_body, :attempt_header,
-                                :credentials, :challenged)
+                                :credentials, :challenged, :retry_url)
 
       # The authenticator of a call whose challenge callback is set, and the state it
       # was sent in: the +configured+ authenticator of the call, which may be the
@@ -258,6 +259,7 @@ module Petstore::Client
           call_options = transport_call_options(request_options)
           call_options = call_options.merge(max_retries: max_retries) unless max_retries.nil?
           call_options = remaining_deadline(call_options, started_at)
+          call_options = call_options.merge(retry_url: call.retry_url) if call.retry_url
           call_options = call_options.merge(idle_timeout: idle_timeout) if stream && !idle_timeout.nil?
           # The retry notification is optional: an observer without it is told nothing.
           call_options = call_options.merge(on_retry: observer.method(:retry)) if observer.respond_to?(:retry)
@@ -627,11 +629,11 @@ module Petstore::Client
         # before they are read.
         challenged = challenged_call(effective_auth)
         effective_auth = current_credentials(effective_auth) if challenged
-        effective_auth&.query_params&.each { |k, v| query_params[k] = v }
-
-        query_string = build_query_string(query_params)
-        url = "#{url}#{url.include?('?') ? '&' : '?'}#{query_string}" unless query_string.empty?
-        url = append_raw_query(with_default_query(url, raw_query), raw_query)
+        auth_query = effective_auth&.query_params || {}
+        target = url
+        url = url_with_query(target, query_params, auth_query, raw_query)
+        # A credential in the query is asked again for every retry, as one in a header is.
+        retry_url = -> { url_with_query(target, query_params, effective_auth.query_params, raw_query) } unless auth_query.empty?
 
         is_multipart = content_type == 'multipart/form-data'
         selected = @header_selector.select_headers(accepts, content_type || '', is_multipart)
@@ -649,7 +651,15 @@ module Petstore::Client
         merge_call_headers(headers, call_headers) if call_headers
         add_idempotency_key(headers, method, omitted)
         PreparedCall.new(url, headers, effective_auth, call_headers || {}, omitted, merged_body,
-                         attempt_header_for(headers, omitted), effective_auth, challenged)
+                         attempt_header_for(headers, omitted), effective_auth, challenged, retry_url)
+      end
+
+      # +url+ with the whole query of a call: its own parameters, those of the
+      # credential, which replace one of the same name, the defaults and the raw query.
+      def url_with_query(url, query_params, auth_query, raw_query)
+        query_string = build_query_string(query_params.merge(auth_query))
+        url = "#{url}#{url.include?('?') ? '&' : '?'}#{query_string}" unless query_string.empty?
+        append_raw_query(with_default_query(url, raw_query), raw_query)
       end
 
       # The headers every attempt is built from, with the number of this attempt
@@ -1293,9 +1303,9 @@ module Petstore::Client
         headers[name] = value
       end
 
-      # The path of +url+ without its scheme, host and query string.
+      # The path of +url+ without its scheme, host, query string and fragment.
       def request_path_of(url)
-        path = url.split('?', 2).first.to_s.sub(%r{\A[A-Za-z][A-Za-z0-9+.-]*://[^/]*}, '')
+        path = url.split(/[?#]/, 2).first.to_s.sub(%r{\A[A-Za-z][A-Za-z0-9+.-]*://[^/]*}, '')
         path.empty? ? '/' : path
       end
 
@@ -1398,6 +1408,7 @@ module Petstore::Client
           # encode_www_form_component keeps '*' literal and escapes '~' to %7E;
           # the other SDKs (and the OAuth2 token body) keep '~' and escape '*'.
           pairs.map do |key, text, reserved|
+            require_utf8(text)
             encoded = reserved ? ::Petstore::Client::ValueSerializer.encode_query_allowing_reserved(text) : encode_form_component(text)
             "#{encode_form_component(key)}=#{encoded}"
           end.join('&')
@@ -1409,7 +1420,16 @@ module Petstore::Client
       # Percent-encode one form-urlencoded key or value as URI.encode_www_form
       # does, keeping '~' literal and escaping '*'.
       def encode_form_component(text)
+        require_utf8(text)
         URI.encode_www_form_component(text).gsub('%7E', '~').gsub('*', '%2A')
+      end
+
+      # Refuses the text of a form field or of its name that is not valid UTF-8,
+      # such as the bytes of a lone surrogate, which has no UTF-8 form.
+      def require_utf8(text)
+        return if text.valid_encoding?
+
+        raise ::Petstore::Client::Errors::SerializationException, 'A form field holds text that is not valid UTF-8'
       end
 
       # The value an {::Petstore::Client::ValueSerializer::AllowReservedValue}

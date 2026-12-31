@@ -2233,6 +2233,9 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
     config.urlCache = nil
     config.requestCachePolicy = .reloadIgnoringLocalCacheData
 
+    /* Ten connections per host, like the other SDKs; the default of URLSession is lower. */
+    config.httpMaximumConnectionsPerHost = 10
+
     /* URLSession has two deadlines: `timeoutIntervalForRequest` is the
      * idle timer between bytes, `timeoutIntervalForResource` the total
      * budget for the whole transfer. Both are armed from the single

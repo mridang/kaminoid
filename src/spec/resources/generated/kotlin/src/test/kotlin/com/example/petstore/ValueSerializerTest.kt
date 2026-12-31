@@ -127,6 +127,16 @@ class ValueSerializerTest {
         }
 
         @Test
+        @DisplayName("a date time for a date format parameter is written as its calendar date")
+        fun aDateTimeForADateFormatParameterIsWrittenAsItsCalendarDate() {
+            val at = OffsetDateTime.of(2024, 5, 6, 7, 8, 9, 0, ZoneOffset.UTC)
+            assertEquals("2024-05-06", ValueSerializer.serialize(at, "query", "date", null))
+            assertEquals("2024-05-06", ValueSerializer.serialize(listOf(at), "query", "date[]", null))
+            assertEquals("2024-05-06", ValueSerializer.serializeStyled("d", listOf(at), "path", "date[]", null, "simple", false))
+            assertEquals("2024-05-06", ValueSerializer.serializeStyled("d", at, "query", "date", null, "form", true))
+        }
+
+        @Test
         @DisplayName("date in path returns YYYY MM DD")
         fun localDateInPathReturnsDateOnly() {
             val date = LocalDate.of(2024, 1, 15)

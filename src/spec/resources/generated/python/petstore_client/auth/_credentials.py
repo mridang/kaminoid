@@ -42,12 +42,14 @@ def resolve_credential(
 
     Raises:
         ValueError: If the caller passed none and the variable is unset or
-            empty.
+            empty, or holds a line break or a NUL.
     """
     if passed is not None:
         return passed
     from_environment = os.environ.get(env_name)
     if from_environment:
+        if any(character in from_environment for character in "\r\n\0"):
+            raise ValueError(f"The credential '{what}' must not contain CR, LF or NUL")
         return from_environment
     raise ValueError(
         f"Missing the credential '{what}': pass it, or set the environment variable {env_name}"

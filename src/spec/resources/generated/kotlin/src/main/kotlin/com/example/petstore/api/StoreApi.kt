@@ -136,6 +136,8 @@ class StoreApi :
      * Audit the shelves, answering with the slots or with a task that was accepted
      *
      * - Tags: store
+     *
+     * GET /store/shelf-audit
      * @return AuditShelvesResponse
      * @throws ApiException if fails to make API call
      */
@@ -165,6 +167,8 @@ class StoreApi :
      * Audit the shelves, answering with the slots or with a task that was accepted, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-audit
      */
     @com.example.petstore.OperationDetails(
         operationId = "auditShelves",
@@ -194,6 +198,8 @@ class StoreApi :
      * Builds the request of [auditShelves] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-audit
      */
     @com.example.petstore.OperationDetails(
         operationId = "auditShelves",
@@ -238,6 +244,8 @@ class StoreApi :
      * Same as [auditShelves] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-audit
      */
     @com.example.petstore.OperationDetails(
         operationId = "auditShelves",
@@ -255,6 +263,8 @@ class StoreApi :
      * Checks the ticket audit log
      *
      * - Tags: store
+     *
+     * GET /store/tickets/audits
      * @throws ApiException if fails to make API call
      */
     @com.example.petstore.OperationDetails(
@@ -277,6 +287,8 @@ class StoreApi :
      * Checks the ticket audit log, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/audits
      */
     @com.example.petstore.OperationDetails(
         operationId = "AUDIT_r153",
@@ -297,6 +309,8 @@ class StoreApi :
      * Builds the request of [auditr153] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/audits
      */
     @com.example.petstore.OperationDetails(
         operationId = "AUDIT_r153",
@@ -341,6 +355,8 @@ class StoreApi :
      * Count the shelves, answering with the counts or with a task that was accepted
      *
      * - Tags: store
+     *
+     * GET /store/shelf-count
      * @return CountShelvesResponse
      * @throws ApiException if fails to make API call
      */
@@ -370,6 +386,8 @@ class StoreApi :
      * Count the shelves, answering with the counts or with a task that was accepted, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-count
      */
     @com.example.petstore.OperationDetails(
         operationId = "countShelves",
@@ -399,6 +417,8 @@ class StoreApi :
      * Builds the request of [countShelves] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-count
      */
     @com.example.petstore.OperationDetails(
         operationId = "countShelves",
@@ -443,6 +463,8 @@ class StoreApi :
      * Same as [countShelves] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-count
      */
     @com.example.petstore.OperationDetails(
         operationId = "countShelves",
@@ -461,6 +483,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Extensions: x-fern-retries={"disabled":true}
+     *
+     * POST /store/account
      * @param account  (required)
      * @return Account
      * @throws ApiException if fails to make API call
@@ -499,6 +523,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Extensions: x-fern-retries={"disabled":true}
+     *
+     * POST /store/account
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAccount",
@@ -526,6 +552,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Extensions: x-fern-retries={"disabled":true}
+     *
+     * POST /store/account
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAccount",
@@ -583,6 +611,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Extensions: x-fern-retries={"disabled":true}
+     *
+     * POST /store/account
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAccount",
@@ -607,6 +637,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * DELETE /store/order/{orderId}
      * @param orderId ID of the order to delete (required)
      * @throws ApiException if fails to make API call
      * @throws com.example.petstore.errors.BadRequestException on HTTP 400
@@ -651,6 +683,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * DELETE /store/order/{orderId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "deleteOrder",
@@ -689,6 +723,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * DELETE /store/order/{orderId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "deleteOrder",
@@ -770,6 +806,8 @@ class StoreApi :
      * Exports every order as JSON Lines, with an item schema beside the array schema
      *
      * - Tags: store
+     *
+     * GET /store/orders/lines
      * @param streamOptions the stream settings, or null for the defaults
      * @return the open stream; close it when you stop early
      * @throws ApiException if fails to make API call
@@ -798,6 +836,8 @@ class StoreApi :
      * Builds the request of [exportOrderLinesStream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/lines
      */
     @com.example.petstore.OperationDetails(
         operationId = "exportOrderLines",
@@ -844,6 +884,8 @@ class StoreApi :
      * Exports every order as a multipart/mixed body, one order per part
      *
      * - Tags: store
+     *
+     * GET /store/orders/parts
      * @param streamOptions the stream settings, or null for the defaults
      * @return the open stream; close it when you stop early
      * @throws ApiException if fails to make API call
@@ -872,6 +914,8 @@ class StoreApi :
      * Builds the request of [exportOrderPartsStream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/parts
      */
     @com.example.petstore.OperationDetails(
         operationId = "exportOrderParts",
@@ -918,6 +962,8 @@ class StoreApi :
      * Exports every order as JSON Lines
      *
      * - Tags: store
+     *
+     * GET /store/orders/export
      * @param streamOptions the stream settings, or null for the defaults
      * @return the open stream; close it when you stop early
      * @throws ApiException if fails to make API call
@@ -946,6 +992,8 @@ class StoreApi :
      * Builds the request of [exportOrdersStream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/export
      */
     @com.example.petstore.OperationDetails(
         operationId = "exportOrders",
@@ -992,6 +1040,8 @@ class StoreApi :
      * Exports every order as a JSON text sequence
      *
      * - Tags: store
+     *
+     * GET /store/orders/sequence
      * @param streamOptions the stream settings, or null for the defaults
      * @return the open stream; close it when you stop early
      * @throws ApiException if fails to make API call
@@ -1021,6 +1071,8 @@ class StoreApi :
      * Builds the request of [exportOrdersSequenceStream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/sequence
      */
     @com.example.petstore.OperationDetails(
         operationId = "exportOrdersSequence",
@@ -1067,6 +1119,8 @@ class StoreApi :
      * Export the shelves, answering with the file or with the receipt of an export that was accepted
      *
      * - Tags: store
+     *
+     * GET /store/shelf-export
      * @return ExportShelvesResponse
      * @throws ApiException if fails to make API call
      */
@@ -1096,6 +1150,8 @@ class StoreApi :
      * Export the shelves, answering with the file or with the receipt of an export that was accepted, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-export
      */
     @com.example.petstore.OperationDetails(
         operationId = "exportShelves",
@@ -1125,6 +1181,8 @@ class StoreApi :
      * Builds the request of [exportShelves] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-export
      */
     @com.example.petstore.OperationDetails(
         operationId = "exportShelves",
@@ -1169,6 +1227,8 @@ class StoreApi :
      * Same as [exportShelves] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/shelf-export
      */
     @com.example.petstore.OperationDetails(
         operationId = "exportShelves",
@@ -1186,6 +1246,8 @@ class StoreApi :
      * Returns the latest order change, or streams the changes as server-sent events
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      * @return Order
      * @throws ApiException if fails to make API call
      */
@@ -1215,6 +1277,8 @@ class StoreApi :
      * Returns the latest order change, or streams the changes as server-sent events, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     @com.example.petstore.OperationDetails(
         operationId = "followOrders",
@@ -1235,6 +1299,8 @@ class StoreApi :
      * Builds the request of [followOrders] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     @com.example.petstore.OperationDetails(
         operationId = "followOrders",
@@ -1279,6 +1345,8 @@ class StoreApi :
      * Same as [followOrders] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     @com.example.petstore.OperationDetails(
         operationId = "followOrders",
@@ -1296,6 +1364,8 @@ class StoreApi :
      * Returns the latest order change, or streams the changes as server-sent events
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      * @param streamOptions the stream settings, or null for the defaults
      * @return the open stream; close it when you stop early
      * @throws ApiException if fails to make API call
@@ -1325,6 +1395,8 @@ class StoreApi :
      * Builds the request of [followOrdersStream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/feed
      */
     @com.example.petstore.OperationDetails(
         operationId = "followOrders",
@@ -1372,6 +1444,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBearer and apiKeyHeader
+     *
+     * GET /store/audit
      * One security requirement that names two schemes, so a request carries both credentials.
      * @return ApiResponse
      * @throws ApiException if fails to make API call
@@ -1412,6 +1486,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBearer and apiKeyHeader
+     *
+     * GET /store/audit
      */
     @com.example.petstore.OperationDetails(
         operationId = "getAuditTrail",
@@ -1442,6 +1518,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBearer and apiKeyHeader
+     *
+     * GET /store/audit
      */
     @com.example.petstore.OperationDetails(
         operationId = "getAuditTrail",
@@ -1496,6 +1574,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBearer and apiKeyHeader
+     *
+     * GET /store/audit
      */
     @com.example.petstore.OperationDetails(
         operationId = "getAuditTrail",
@@ -1522,6 +1602,8 @@ class StoreApi :
      * Echoes a swatch supplied via path, query and header parameters.
      *
      * - Tags: store
+     *
+     * GET /store/by-swatch/{pathSwatch}
      * @param pathSwatch  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Category
@@ -1557,6 +1639,8 @@ class StoreApi :
      * Echoes a swatch supplied via path, query and header parameters, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/by-swatch/{pathSwatch}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getBySwatch",
@@ -1580,6 +1664,8 @@ class StoreApi :
      * Builds the request of [getBySwatch] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/by-swatch/{pathSwatch}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getBySwatch",
@@ -1644,6 +1730,8 @@ class StoreApi :
      * Same as [getBySwatch] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/by-swatch/{pathSwatch}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getBySwatch",
@@ -1664,6 +1752,8 @@ class StoreApi :
      * Returns a model exercising schema defaults on deserialize.
      *
      * - Tags: store
+     *
+     * GET /store/defaults
      * @return Defaults
      * @throws ApiException if fails to make API call
      */
@@ -1693,6 +1783,8 @@ class StoreApi :
      * Returns a model exercising schema defaults on deserialize, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/defaults
      */
     @com.example.petstore.OperationDetails(
         operationId = "getDefaults",
@@ -1713,6 +1805,8 @@ class StoreApi :
      * Builds the request of [getDefaults] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/defaults
      */
     @com.example.petstore.OperationDetails(
         operationId = "getDefaults",
@@ -1757,6 +1851,8 @@ class StoreApi :
      * Same as [getDefaults] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/defaults
      */
     @com.example.petstore.OperationDetails(
         operationId = "getDefaults",
@@ -1774,6 +1870,8 @@ class StoreApi :
      * Returns a department (mutual-recursion codegen fixture).
      *
      * - Tags: store
+     *
+     * GET /store/department
      * @return Department
      * @throws ApiException if fails to make API call
      */
@@ -1803,6 +1901,8 @@ class StoreApi :
      * Returns a department (mutual-recursion codegen fixture), with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/department
      */
     @com.example.petstore.OperationDetails(
         operationId = "getDepartment",
@@ -1823,6 +1923,8 @@ class StoreApi :
      * Builds the request of [getDepartment] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/department
      */
     @com.example.petstore.OperationDetails(
         operationId = "getDepartment",
@@ -1867,6 +1969,8 @@ class StoreApi :
      * Same as [getDepartment] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/department
      */
     @com.example.petstore.OperationDetails(
         operationId = "getDepartment",
@@ -1884,6 +1988,8 @@ class StoreApi :
      * Returns categories grouped into an array of string-keyed maps.
      *
      * - Tags: store
+     *
+     * GET /store/grouped-categories
      * @return List<Map<String, Category>>
      * @throws ApiException if fails to make API call
      */
@@ -1913,6 +2019,8 @@ class StoreApi :
      * Returns categories grouped into an array of string-keyed maps, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/grouped-categories
      */
     @com.example.petstore.OperationDetails(
         operationId = "getGroupedCategories",
@@ -1933,6 +2041,8 @@ class StoreApi :
      * Builds the request of [getGroupedCategories] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/grouped-categories
      */
     @com.example.petstore.OperationDetails(
         operationId = "getGroupedCategories",
@@ -1977,6 +2087,8 @@ class StoreApi :
      * Same as [getGroupedCategories] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/grouped-categories
      */
     @com.example.petstore.OperationDetails(
         operationId = "getGroupedCategories",
@@ -1994,6 +2106,8 @@ class StoreApi :
      * Returns pet inventories by status
      *
      * - Tags: store
+     *
+     * GET /store/inventory
      * @return Map<String, Int>
      * @throws ApiException if fails to make API call
      */
@@ -2023,6 +2137,8 @@ class StoreApi :
      * Returns pet inventories by status, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/inventory
      */
     @com.example.petstore.OperationDetails(
         operationId = "getInventory",
@@ -2043,6 +2159,8 @@ class StoreApi :
      * Builds the request of [getInventory] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/inventory
      */
     @com.example.petstore.OperationDetails(
         operationId = "getInventory",
@@ -2087,6 +2205,8 @@ class StoreApi :
      * Same as [getInventory] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/inventory
      */
     @com.example.petstore.OperationDetails(
         operationId = "getInventory",
@@ -2105,6 +2225,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/ledgers/{accountId}/{path}
      * The query parameter has the wire name of a path parameter, and the path parameter is named path.
      * @param accountId  (required)
      * @param pathParam  (required)
@@ -2159,6 +2281,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/ledgers/{accountId}/{path}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getLedgerEntry",
@@ -2198,6 +2322,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/ledgers/{accountId}/{path}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getLedgerEntry",
@@ -2288,6 +2414,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/ledgers/{accountId}/{path}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getLedgerEntry",
@@ -2323,6 +2451,8 @@ class StoreApi :
      * Returns a matrix as an array of integer arrays.
      *
      * - Tags: store
+     *
+     * GET /store/matrix
      * @return List<List<Int>>
      * @throws ApiException if fails to make API call
      */
@@ -2352,6 +2482,8 @@ class StoreApi :
      * Returns a matrix as an array of integer arrays, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/matrix
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMatrix",
@@ -2372,6 +2504,8 @@ class StoreApi :
      * Builds the request of [getMatrix] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/matrix
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMatrix",
@@ -2416,6 +2550,8 @@ class StoreApi :
      * Same as [getMatrix] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/matrix
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMatrix",
@@ -2433,6 +2569,8 @@ class StoreApi :
      * Reads a memo from the server its path declares
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      *
      * Response 200 example: A short memo
      * `{"memoId":"m1","text":"Restock on Friday"}`
@@ -2481,6 +2619,8 @@ class StoreApi :
      * Reads a memo from the server its path declares, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMemo",
@@ -2508,6 +2648,8 @@ class StoreApi :
      * Builds the request of [getMemo] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMemo",
@@ -2589,6 +2731,8 @@ class StoreApi :
      * Same as [getMemo] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/memos/{memoId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMemo",
@@ -2613,6 +2757,8 @@ class StoreApi :
      * Reads one exact decimal as the whole response body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amount
      * @return BigDecimal
      * @throws ApiException if fails to make API call
      */
@@ -2642,6 +2788,8 @@ class StoreApi :
      * Reads one exact decimal as the whole response body, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amount
      */
     @com.example.petstore.OperationDetails(
         operationId = "getNativeAmount",
@@ -2662,6 +2810,8 @@ class StoreApi :
      * Builds the request of [getNativeAmount] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amount
      */
     @com.example.petstore.OperationDetails(
         operationId = "getNativeAmount",
@@ -2706,6 +2856,8 @@ class StoreApi :
      * Same as [getNativeAmount] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amount
      */
     @com.example.petstore.OperationDetails(
         operationId = "getNativeAmount",
@@ -2723,6 +2875,8 @@ class StoreApi :
      * Reads values of the formats the SDKs type natively.
      *
      * - Tags: store
+     *
+     * GET /store/native-values
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return NativeValues
      * @throws ApiException if fails to make API call
@@ -2753,6 +2907,8 @@ class StoreApi :
      * Reads values of the formats the SDKs type natively, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values
      */
     @com.example.petstore.OperationDetails(
         operationId = "getNativeValues",
@@ -2773,6 +2929,8 @@ class StoreApi :
      * Builds the request of [getNativeValues] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values
      */
     @com.example.petstore.OperationDetails(
         operationId = "getNativeValues",
@@ -2835,6 +2993,8 @@ class StoreApi :
      * Same as [getNativeValues] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/native-values
      */
     @com.example.petstore.OperationDetails(
         operationId = "getNativeValues",
@@ -2853,6 +3013,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/order/{orderId}
      * @param orderId ID of order to return (required)
      * @return Order
      * @throws ApiException if fails to make API call
@@ -2904,6 +3066,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/order/{orderId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getOrderById",
@@ -2942,6 +3106,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/order/{orderId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getOrderById",
@@ -3024,6 +3190,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /store/order/{orderId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getOrderById",
@@ -3058,6 +3226,8 @@ class StoreApi :
      * Find purchase order by tracking id
      *
      * - Tags: store
+     *
+     * GET /store/order/by-tracking/{trackingId}
      * @param trackingId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Order
@@ -3093,6 +3263,8 @@ class StoreApi :
      * Find purchase order by tracking id, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/order/by-tracking/{trackingId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getOrderByTrackingId",
@@ -3116,6 +3288,8 @@ class StoreApi :
      * Builds the request of [getOrderByTrackingId] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/order/by-tracking/{trackingId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getOrderByTrackingId",
@@ -3182,6 +3356,8 @@ class StoreApi :
      * Same as [getOrderByTrackingId] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/order/by-tracking/{trackingId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getOrderByTrackingId",
@@ -3202,6 +3378,8 @@ class StoreApi :
      * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
      *
      * - Tags: store
+     *
+     * GET /store/stock-item
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return StockItem
      * @throws ApiException if fails to make API call
@@ -3232,6 +3410,8 @@ class StoreApi :
      * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/stock-item
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStockItem",
@@ -3252,6 +3432,8 @@ class StoreApi :
      * Builds the request of [getStockItem] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/stock-item
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStockItem",
@@ -3299,6 +3481,8 @@ class StoreApi :
      * Same as [getStockItem] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/stock-item
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStockItem",
@@ -3316,6 +3500,8 @@ class StoreApi :
      * Returns a bare enum (value-type response codegen fixture).
      *
      * - Tags: store
+     *
+     * GET /store/swatch
      * @return Swatch
      * @throws ApiException if fails to make API call
      */
@@ -3345,6 +3531,8 @@ class StoreApi :
      * Returns a bare enum (value-type response codegen fixture), with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/swatch
      */
     @com.example.petstore.OperationDetails(
         operationId = "getSwatch",
@@ -3365,6 +3553,8 @@ class StoreApi :
      * Builds the request of [getSwatch] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/swatch
      */
     @com.example.petstore.OperationDetails(
         operationId = "getSwatch",
@@ -3409,6 +3599,8 @@ class StoreApi :
      * Same as [getSwatch] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/swatch
      */
     @com.example.petstore.OperationDetails(
         operationId = "getSwatch",
@@ -3426,6 +3618,8 @@ class StoreApi :
      * Returns swatches grouped as an array of string-keyed enum maps.
      *
      * - Tags: store
+     *
+     * GET /store/swatch-groups
      * @return List<Map<String, Swatch>>
      * @throws ApiException if fails to make API call
      */
@@ -3455,6 +3649,8 @@ class StoreApi :
      * Returns swatches grouped as an array of string-keyed enum maps, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/swatch-groups
      */
     @com.example.petstore.OperationDetails(
         operationId = "getSwatchGroups",
@@ -3475,6 +3671,8 @@ class StoreApi :
      * Builds the request of [getSwatchGroups] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/swatch-groups
      */
     @com.example.petstore.OperationDetails(
         operationId = "getSwatchGroups",
@@ -3519,6 +3717,8 @@ class StoreApi :
      * Same as [getSwatchGroups] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/swatch-groups
      */
     @com.example.petstore.OperationDetails(
         operationId = "getSwatchGroups",
@@ -3536,6 +3736,8 @@ class StoreApi :
      * Returns timestamps grouped as an array of string-keyed maps.
      *
      * - Tags: store
+     *
+     * GET /store/timestamp-groups
      * @return List<Map<String, OffsetDateTime>>
      * @throws ApiException if fails to make API call
      */
@@ -3565,6 +3767,8 @@ class StoreApi :
      * Returns timestamps grouped as an array of string-keyed maps, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/timestamp-groups
      */
     @com.example.petstore.OperationDetails(
         operationId = "getTimestampGroups",
@@ -3585,6 +3789,8 @@ class StoreApi :
      * Builds the request of [getTimestampGroups] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/timestamp-groups
      */
     @com.example.petstore.OperationDetails(
         operationId = "getTimestampGroups",
@@ -3629,6 +3835,8 @@ class StoreApi :
      * Same as [getTimestampGroups] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/timestamp-groups
      */
     @com.example.petstore.OperationDetails(
         operationId = "getTimestampGroups",
@@ -3646,6 +3854,8 @@ class StoreApi :
      * Returns a self-referential tree (recursive-type codegen fixture)
      *
      * - Tags: store
+     *
+     * GET /store/tree
      * @return TreeNode
      * @throws ApiException if fails to make API call
      */
@@ -3675,6 +3885,8 @@ class StoreApi :
      * Returns a self-referential tree (recursive-type codegen fixture), with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/tree
      */
     @com.example.petstore.OperationDetails(
         operationId = "getTree",
@@ -3695,6 +3907,8 @@ class StoreApi :
      * Builds the request of [getTree] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/tree
      */
     @com.example.petstore.OperationDetails(
         operationId = "getTree",
@@ -3739,6 +3953,8 @@ class StoreApi :
      * Same as [getTree] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/tree
      */
     @com.example.petstore.OperationDetails(
         operationId = "getTree",
@@ -3756,6 +3972,8 @@ class StoreApi :
      * Reads a workspace
      *
      * - Tags: store
+     *
+     * GET /store/workspaces/{quote}
      *
      * Response 200 example: Example
      * `{"accept":"* / *"}`
@@ -3794,6 +4012,8 @@ class StoreApi :
      * Reads a workspace, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/workspaces/{quote}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getWorkspace",
@@ -3817,6 +4037,8 @@ class StoreApi :
      * Builds the request of [getWorkspace] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/workspaces/{quote}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getWorkspace",
@@ -3885,6 +4107,8 @@ class StoreApi :
      * Same as [getWorkspace] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/workspaces/{quote}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getWorkspace",
@@ -3905,6 +4129,8 @@ class StoreApi :
      * Checks that a memo exists with a HEAD request
      *
      * - Tags: store
+     *
+     * HEAD /store/memos/{memoId}/revisions
      * Revisions of one memo, read and changed with the less common HTTP methods.
      * @param memoId The memo whose revisions are read or changed (required)
      * Example — Example: `m1`
@@ -3934,6 +4160,8 @@ class StoreApi :
      * Checks that a memo exists with a HEAD request, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * HEAD /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "headMemo",
@@ -3957,6 +4185,8 @@ class StoreApi :
      * Builds the request of [headMemo] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * HEAD /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "headMemo",
@@ -4018,6 +4248,8 @@ class StoreApi :
      * Reads a list of exact decimals as the whole response body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amounts
      * @return List<BigDecimal>
      * @throws ApiException if fails to make API call
      */
@@ -4047,6 +4279,8 @@ class StoreApi :
      * Reads a list of exact decimals as the whole response body, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amounts
      */
     @com.example.petstore.OperationDetails(
         operationId = "listNativeAmounts",
@@ -4067,6 +4301,8 @@ class StoreApi :
      * Builds the request of [listNativeAmounts] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amounts
      */
     @com.example.petstore.OperationDetails(
         operationId = "listNativeAmounts",
@@ -4111,6 +4347,8 @@ class StoreApi :
      * Same as [listNativeAmounts] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/native-values/amounts
      */
     @com.example.petstore.OperationDetails(
         operationId = "listNativeAmounts",
@@ -4128,6 +4366,8 @@ class StoreApi :
      * Looks an account up by a password-formatted query and header value
      *
      * - Tags: store
+     *
+     * GET /store/account/lookup
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return Account
      * @throws ApiException if fails to make API call
@@ -4158,6 +4398,8 @@ class StoreApi :
      * Looks an account up by a password-formatted query and header value, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/account/lookup
      */
     @com.example.petstore.OperationDetails(
         operationId = "lookupAccount",
@@ -4178,6 +4420,8 @@ class StoreApi :
      * Builds the request of [lookupAccount] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/account/lookup
      */
     @com.example.petstore.OperationDetails(
         operationId = "lookupAccount",
@@ -4229,6 +4473,8 @@ class StoreApi :
      * Same as [lookupAccount] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/account/lookup
      */
     @com.example.petstore.OperationDetails(
         operationId = "lookupAccount",
@@ -4246,6 +4492,8 @@ class StoreApi :
      * Lists the methods a memo accepts with an OPTIONS request
      *
      * - Tags: store
+     *
+     * OPTIONS /store/memos/{memoId}/revisions
      * Revisions of one memo, read and changed with the less common HTTP methods.
      * @param memoId The memo whose revisions are read or changed (required)
      * Example — Example: `m1`
@@ -4275,6 +4523,8 @@ class StoreApi :
      * Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * OPTIONS /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "optionsMemo",
@@ -4298,6 +4548,8 @@ class StoreApi :
      * Builds the request of [optionsMemo] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * OPTIONS /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "optionsMemo",
@@ -4359,6 +4611,8 @@ class StoreApi :
      * Changes a memo with a PATCH request
      *
      * - Tags: store
+     *
+     * PATCH /store/memos/{memoId}/revisions
      * Revisions of one memo, read and changed with the less common HTTP methods.
      *
      * Request body example: A short memo
@@ -4407,6 +4661,8 @@ class StoreApi :
      * Changes a memo with a PATCH request, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * PATCH /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "patchMemo",
@@ -4431,6 +4687,8 @@ class StoreApi :
      * Builds the request of [patchMemo] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * PATCH /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "patchMemo",
@@ -4497,6 +4755,8 @@ class StoreApi :
      * Same as [patchMemo] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * PATCH /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "patchMemo",
@@ -4519,6 +4779,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/order
      * @param order  (optional)
      * @return Order
      * @throws ApiException if fails to make API call
@@ -4569,6 +4831,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/order
      */
     @com.example.petstore.OperationDetails(
         operationId = "placeOrder",
@@ -4607,6 +4871,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/order
      */
     @com.example.petstore.OperationDetails(
         operationId = "placeOrder",
@@ -4678,6 +4944,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/order
      */
     @com.example.petstore.OperationDetails(
         operationId = "placeOrder",
@@ -4712,6 +4980,8 @@ class StoreApi :
      * Plan the shelves
      *
      * - Tags: store
+     *
+     * POST /store/shelf-plan
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return ModelFile2
      * @throws ApiException if fails to make API call
@@ -4742,6 +5012,8 @@ class StoreApi :
      * Plan the shelves, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * POST /store/shelf-plan
      */
     @com.example.petstore.OperationDetails(
         operationId = "planShelves",
@@ -4762,6 +5034,8 @@ class StoreApi :
      * Builds the request of [planShelves] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * POST /store/shelf-plan
      */
     @com.example.petstore.OperationDetails(
         operationId = "planShelves",
@@ -4815,6 +5089,8 @@ class StoreApi :
      * Same as [planShelves] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * POST /store/shelf-plan
      */
     @com.example.petstore.OperationDetails(
         operationId = "planShelves",
@@ -4832,6 +5108,8 @@ class StoreApi :
      * Reserve stock, answering with the existing or a new reservation
      *
      * - Tags: store
+     *
+     * POST /store/reservation
      * Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly created one; the two success bodies have different schemas.
      * @return ReserveStockResponse
      * @throws ApiException if fails to make API call
@@ -4863,6 +5141,8 @@ class StoreApi :
      * Reserve stock, answering with the existing or a new reservation, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * POST /store/reservation
      */
     @com.example.petstore.OperationDetails(
         operationId = "reserveStock",
@@ -4892,6 +5172,8 @@ class StoreApi :
      * Builds the request of [reserveStock] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * POST /store/reservation
      */
     @com.example.petstore.OperationDetails(
         operationId = "reserveStock",
@@ -4942,6 +5224,8 @@ class StoreApi :
      * Same as [reserveStock] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * POST /store/reservation
      */
     @com.example.petstore.OperationDetails(
         operationId = "reserveStock",
@@ -4959,6 +5243,8 @@ class StoreApi :
      * Searches the store; exercises content-encoded, Set and time-of-day parameters.
      *
      * - Tags: store
+     *
+     * GET /store/search
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return List<Order>
      * @throws ApiException if fails to make API call
@@ -4989,6 +5275,8 @@ class StoreApi :
      * Searches the store; exercises content-encoded, Set and time-of-day parameters, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/search
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchStore",
@@ -5009,6 +5297,8 @@ class StoreApi :
      * Builds the request of [searchStore] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/search
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchStore",
@@ -5065,6 +5355,8 @@ class StoreApi :
      * Same as [searchStore] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/search
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchStore",
@@ -5083,6 +5375,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/allowance
      * @param allowance  (required)
      * @throws ApiException if fails to make API call
      */
@@ -5125,6 +5419,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/allowance
      */
     @com.example.petstore.OperationDetails(
         operationId = "submitAllowance",
@@ -5163,6 +5459,8 @@ class StoreApi :
      *
      * - Tags: store
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /store/allowance
      */
     @com.example.petstore.OperationDetails(
         operationId = "submitAllowance",
@@ -5231,6 +5529,8 @@ class StoreApi :
      *
      * - Tags: store
      *
+     * POST /store/tickets
+     *
      * Request body example: A ticket that refers to an external schema URL.
      * The first line of the description and its second line.
      * `{}`
@@ -5272,6 +5572,8 @@ class StoreApi :
      * Submits a support ticket, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * POST /store/tickets
      */
     @com.example.petstore.OperationDetails(
         operationId = "submitTicket",
@@ -5295,6 +5597,8 @@ class StoreApi :
      * Builds the request of [submitTicket] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * POST /store/tickets
      */
     @com.example.petstore.OperationDetails(
         operationId = "submitTicket",
@@ -5363,6 +5667,8 @@ class StoreApi :
      * Same as [submitTicket] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * POST /store/tickets
      */
     @com.example.petstore.OperationDetails(
         operationId = "submitTicket",
@@ -5383,6 +5689,8 @@ class StoreApi :
      * Submits the last ticket again
      *
      * - Tags: store
+     *
+     * POST /store/tickets/resubmissions
      * @throws ApiException if fails to make API call
      */
     @com.example.petstore.OperationDetails(
@@ -5405,6 +5713,8 @@ class StoreApi :
      * Submits the last ticket again, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * POST /store/tickets/resubmissions
      */
     @com.example.petstore.OperationDetails(
         operationId = "SubmitTicket",
@@ -5425,6 +5735,8 @@ class StoreApi :
      * Builds the request of [submitTicket_0] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * POST /store/tickets/resubmissions
      */
     @com.example.petstore.OperationDetails(
         operationId = "SubmitTicket",
@@ -5469,6 +5781,8 @@ class StoreApi :
      * Reads the settings of a ticket
      *
      * - Tags: store
+     *
+     * GET /store/tickets/settings/{ticketCode}
      * @param ticketCode  (required)
      * @return TicketSettings
      * @throws ApiException if fails to make API call
@@ -5503,6 +5817,8 @@ class StoreApi :
      * Reads the settings of a ticket, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/settings/{ticketCode}
      */
     @com.example.petstore.OperationDetails(
         operationId = "tickets/settings",
@@ -5526,6 +5842,8 @@ class StoreApi :
      * Builds the request of [ticketsSettings] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/settings/{ticketCode}
      */
     @com.example.petstore.OperationDetails(
         operationId = "tickets/settings",
@@ -5587,6 +5905,8 @@ class StoreApi :
      * Same as [ticketsSettings] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: store
+     *
+     * GET /store/tickets/settings/{ticketCode}
      */
     @com.example.petstore.OperationDetails(
         operationId = "tickets/settings",
@@ -5607,6 +5927,8 @@ class StoreApi :
      * Echoes a memo request with a TRACE request
      *
      * - Tags: store
+     *
+     * TRACE /store/memos/{memoId}/revisions
      * Revisions of one memo, read and changed with the less common HTTP methods.
      * @param memoId The memo whose revisions are read or changed (required)
      * Example — Example: `m1`
@@ -5636,6 +5958,8 @@ class StoreApi :
      * Echoes a memo request with a TRACE request, with its status code, headers and body.
      *
      * - Tags: store
+     *
+     * TRACE /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "traceMemo",
@@ -5659,6 +5983,8 @@ class StoreApi :
      * Builds the request of [traceMemo] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * TRACE /store/memos/{memoId}/revisions
      */
     @com.example.petstore.OperationDetails(
         operationId = "traceMemo",
@@ -5720,6 +6046,8 @@ class StoreApi :
      * Streams plain text notices as server-sent events
      *
      * - Tags: store
+     *
+     * GET /store/notices
      * @param streamOptions the stream settings, or null for the defaults
      * @return the open stream; close it when you stop early
      * @throws ApiException if fails to make API call
@@ -5749,6 +6077,8 @@ class StoreApi :
      * Builds the request of [watchNoticesStream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/notices
      */
     @com.example.petstore.OperationDetails(
         operationId = "watchNotices",
@@ -5795,6 +6125,8 @@ class StoreApi :
      * Streams order changes as server-sent events whose data is JSON
      *
      * - Tags: store
+     *
+     * GET /store/orders/envelopes
      * @param streamOptions the stream settings, or null for the defaults
      * @return the open stream; close it when you stop early
      * @throws ApiException if fails to make API call
@@ -5824,6 +6156,8 @@ class StoreApi :
      * Builds the request of [watchOrderEnvelopesStream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/envelopes
      */
     @com.example.petstore.OperationDetails(
         operationId = "watchOrderEnvelopes",
@@ -5870,6 +6204,8 @@ class StoreApi :
      * Streams order changes as server-sent events
      *
      * - Tags: store
+     *
+     * GET /store/orders/events
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @param streamOptions the stream settings, or null for the defaults
      * @return the open stream; close it when you stop early
@@ -5900,6 +6236,8 @@ class StoreApi :
      * Builds the request of [watchOrdersStream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: store
+     *
+     * GET /store/orders/events
      */
     @com.example.petstore.OperationDetails(
         operationId = "watchOrders",

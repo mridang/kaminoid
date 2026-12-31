@@ -593,6 +593,55 @@ class MetadataTest {
     assertNull(original.toBuilder().child(null).build().child);
   }
 
+  /* Java copies a model through its typed builder, so the compiler is what refuses the attribute. */
+  @Test
+  @DisplayName(
+      "copying a model with an undeclared attribute is refused with an error naming the attribute")
+  void copyingAModelWithAnUndeclaredAttributeIsRefusedWithAnErrorNamingTheAttribute(
+      @org.junit.jupiter.api.io.TempDir Path classes) {
+    assertEquals(java.util.List.of(), errorsOfCopying("value(\"renamed\")", classes));
+
+    java.util.List<String> refused = errorsOfCopying("bogusAttribute(1)", classes);
+    assertEquals(1, refused.size(), refused.toString());
+    assertTrue(refused.get(0).contains("bogusAttribute"), refused.get(0));
+  }
+
+  /** The errors of the compiler for a copy of a model that makes one change. */
+  private static java.util.List<String> errorsOfCopying(String change, Path classes) {
+    String source =
+        "class Copying { Object copy(com.example.petstore.models.TreeNode original) {"
+            + " return original.toBuilder()."
+            + change
+            + ".build(); } }";
+    javax.tools.JavaFileObject file =
+        new javax.tools.SimpleJavaFileObject(
+            java.net.URI.create("string:///Copying.java"), javax.tools.JavaFileObject.Kind.SOURCE) {
+          @Override
+          public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+            return source;
+          }
+        };
+    var diagnostics = new javax.tools.DiagnosticCollector<javax.tools.JavaFileObject>();
+    javax.tools.ToolProvider.getSystemJavaCompiler()
+        .getTask(
+            null,
+            null,
+            diagnostics,
+            java.util.List.of(
+                "-proc:none",
+                "-d",
+                classes.toString(),
+                "-classpath",
+                System.getProperty("java.class.path")),
+            null,
+            java.util.List.of(file))
+        .call();
+    return diagnostics.getDiagnostics().stream()
+        .filter(found -> found.getKind() == javax.tools.Diagnostic.Kind.ERROR)
+        .map(found -> found.getMessage(java.util.Locale.ROOT))
+        .toList();
+  }
+
   @Test
   @DisplayName("a copy can set or clear an optional field and the original model keeps its value")
   void copyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue() {

@@ -120,8 +120,9 @@ impl DefaultApiClient {
     /// Every SDK default is still applied on top of the supplied client: the
     /// end-to-end timeout, `User-Agent`, `X-Request-ID`, default headers, and
     /// the SDK's own redirect handling. For that last one the supplied client
-    /// should be built with `reqwest::redirect::Policy::none()`, otherwise
-    /// reqwest follows redirects before the SDK sees them.
+    /// must be built with `reqwest::redirect::Policy::none()`: a call whose
+    /// redirect the client followed on its own fails with
+    /// [`ConfigurationException::InvalidArgument`].
     ///
     /// The caller owns the supplied client's lifecycle: [`DefaultApiClient::close`]
     /// only stops this wrapper from sending and drops its own handle, it never
@@ -422,7 +423,7 @@ impl DefaultApiClient {
             return Err(failure);
         }
 
-        let mut request_builder = http_client.request(http_method, parsed_url);
+        let mut request_builder = http_client.request(http_method, parsed_url.clone());
         /* A streamed call has no per-request timeout: reqwest's would cover the
          * body too, so `send_hop` bounds the wait for the headers instead. */
         if let Some(deadline) = deadline.filter(|_| !streaming) {
@@ -461,7 +462,14 @@ impl DefaultApiClient {
             }
         }
 
-        let mut response = send_hop(request_builder, deadline, streaming, clock.as_ref()).await?;
+        let mut response = send_hop(
+            request_builder,
+            &parsed_url,
+            deadline,
+            streaming,
+            clock.as_ref(),
+        )
+        .await?;
 
         /* Manual redirect loop with cross-origin header strip.
          * Options.no_redirect (the OAuth2 token POST) means "do
@@ -609,7 +617,14 @@ impl DefaultApiClient {
                 /* The answered hop is released before the next one is sent, so an
                  * unread redirect body never holds its connection open. */
                 drop(response);
-                response = send_hop(redirect_builder, deadline, streaming, clock.as_ref()).await?;
+                response = send_hop(
+                    redirect_builder,
+                    &next_url,
+                    deadline,
+                    streaming,
+                    clock.as_ref(),
+                )
+                .await?;
                 current_url = Some(next_url);
                 current_method = next_method;
                 current_body = next_body;
@@ -1149,13 +1164,18 @@ async fn race_clock<T>(
 /// the end-to-end `deadline` and under nothing after that: reqwest's own
 /// per-request timeout would run on through the body, so it is not set on a
 /// stream and this wait stands in for it.
+///
+/// The SDK manages redirects, so a response of another URL than `sent` is
+/// refused. reqwest has no accessor for the redirect policy of a client, so a
+/// supplied client that follows redirects shows itself only here.
 async fn send_hop(
     builder: reqwest::RequestBuilder,
+    sent: &reqwest::Url,
     deadline: Option<CallDeadline>,
     streaming: bool,
     clock: &dyn Clock,
 ) -> Result<platform::Response, Box<dyn std::error::Error + Send + Sync>> {
-    match deadline.filter(|_| streaming) {
+    let response = match deadline.filter(|_| streaming) {
         None => platform::send(builder)
             .await
             .map_err(|e| transport_error_before(e, deadline, clock)),
@@ -1166,13 +1186,21 @@ async fn send_hop(
         )
         .await
         {
-            Some(sent) => sent.map_err(|e| transport_error_before(e, deadline, clock)),
+            Some(answer) => answer.map_err(|e| transport_error_before(e, deadline, clock)),
             None => Err(timed_out_error(
                 limit,
                 "the response headers did not arrive in time",
             )),
         },
+    }?;
+    if platform::followed_redirect(sent, &response) {
+        return Err(Box::new(ConfigurationException::InvalidArgument(
+            "A supplied reqwest::Client must not follow redirects on its own, because the SDK manages them; \
+             build it with reqwest::redirect::Policy::none()"
+                .to_string(),
+        )));
     }
+    Ok(response)
 }
 
 /// The next chunk of a response body, `None` once it has ended.

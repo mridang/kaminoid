@@ -697,7 +697,12 @@ module Petstore::Client
       case object
       when nil
         nil
-      when String, Integer, Float, TrueClass, FalseClass
+      when Integer
+        # An integer is 64 bits in every SDK, so one that no SDK can read back is refused.
+        raise Errors::SerializationException, 'An integer is outside the signed 64-bit range' unless INT64_RANGE.cover?(object)
+
+        object
+      when String, Float, TrueClass, FalseClass
         object
       when SecretString
         object.expose

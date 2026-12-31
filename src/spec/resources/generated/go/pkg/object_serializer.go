@@ -58,11 +58,11 @@ func serialize(object any) ([]byte, error) {
 	if wrapper, ok := object.(oneOfUnwrapper); ok {
 		object = wrapper.GetActualInstance()
 	}
-	// encoding/json escapes '<', '>' and '&' as </>/& by
-	// default (an HTML-safety measure for `<script>` embedding). The other
-	// SDKs emit those bytes literally, so disable HTML escaping to keep the
-	// wire bytes identical across languages. json.Encoder.Encode appends a
-	// trailing newline, which is trimmed to match json.Marshal's output.
+	/* encoding/json escapes '<', '>' and '&' as </>/& by
+	 * default (an HTML-safety measure for `<script>` embedding). The other
+	 * SDKs emit those bytes literally, so disable HTML escaping to keep the
+	 * wire bytes identical across languages. json.Encoder.Encode appends a
+	 * trailing newline, which is trimmed to match json.Marshal's output. */
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -266,10 +266,10 @@ func deserialize(data []byte, target any) error {
 		return nil
 	}
 
-	// RFC 8259 §8.1 forbids a UTF-8 BOM at the start of JSON text, but
-	// Windows-generated payloads often include one and the JSON decoder
-	// rejects it. Strip silently for parity with Java Jackson / C#
-	// System.Text.Json which strip transparently.
+	/* RFC 8259 §8.1 forbids a UTF-8 BOM at the start of JSON text, but
+	 * Windows-generated payloads often include one and the JSON decoder
+	 * rejects it. Strip silently for parity with Java Jackson / C#
+	 * System.Text.Json which strip transparently. */
 	if len(data) >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
 		data = data[3:]
 	}

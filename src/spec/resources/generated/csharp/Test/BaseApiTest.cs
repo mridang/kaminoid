@@ -3619,6 +3619,21 @@ public class BaseApiTest
         await Assert.ThrowsAsync<UnauthorizedException>(() => CallWithAuth(client, auth, "{}"));
 
         Assert.Single(client.Authorizations);
+
+        /* The transport alone does not retry it either. */
+        var handler = new StepHandler(401);
+        var transport = new DefaultApiClient(
+            TransportOptions.Builder().HttpMessageHandler(handler).MaxRetries(3).Build()
+        );
+        var response = await transport.SendRequestAsync(
+            "GET",
+            new Uri("http://localhost/items"),
+            new Dictionary<string, string>(),
+            null
+        );
+
+        Assert.Equal(401, response.StatusCode);
+        Assert.Single(handler.Keys);
     }
 
     [Fact(DisplayName = "a multipart body with a single use file part is not replayed")]
@@ -4183,9 +4198,9 @@ public class BaseApiTest
         var slow = new ApiKeyAuthenticator(
             "http://localhost",
             "api_key",
-            async _ =>
+            async token =>
             {
-                await global::System.Threading.Tasks.Task.Delay(80);
+                await global::System.Threading.Tasks.Task.Delay(80, token);
                 return "key";
             },
             ApiKeyLocation.Query
@@ -8051,7 +8066,7 @@ public class BaseApiTest
                 /* The callback waits past its own 50 ms limit, so the wait fails with a timeout. */
                 await global::System
                     .Threading.Tasks.Task.Delay(Timeout.Infinite, cancellationToken)
-                    .WaitAsync(TimeSpan.FromMilliseconds(50));
+                    .WaitAsync(TimeSpan.FromMilliseconds(50), cancellationToken);
                 return null;
             }
         );

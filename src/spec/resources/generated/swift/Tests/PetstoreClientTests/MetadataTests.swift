@@ -775,6 +775,16 @@ import Testing
     #expect(text.range(of: "(?m)^- \\*\\*Contact:\\*\\* \\S", options: .regularExpression) != nil)
   }
 
+  // Package.swift has no author field, so the contact of the specification is named in the readme only.
+  @Test("the manifest names the contact of the specification as its author")
+  func testTheManifestNamesTheContactOfTheSpecificationAsItsAuthor() throws {
+    #expect(!(try rootFile("Package.swift")).lowercased().contains("author"))
+    let text = try readme()
+    #expect(text.contains("\n## API information\n"))
+    #expect(text.contains("\n- **Contact:** Petstore API support\n"))
+    #expect(text.contains("\n- **Contact email:** support@example.com\n"))
+  }
+
   // Swift Package Manager has no homepage field in Package.swift, so the link lives in the readme only.
   @Test("the project link is declared in the package metadata and the readme")
   func testTheProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() throws {
@@ -782,6 +792,21 @@ import Testing
     #expect(text.contains("\n## API information\n"))
     #expect(
       text.range(of: "(?m)^- \\*\\*Contact URL:\\*\\* \\S+$", options: .regularExpression) != nil)
+  }
+
+  // SwiftPM has no audit command, so instead of a target that audits nothing the test pins what an audit would
+  // cover: the library ships with one dependency, and the readme names the alerts that watch it.
+  @Test("the makefile carries a dependency audit target")
+  func testTheMakefileCarriesADependencyAuditTarget() throws {
+    #expect(!(try rootFile("Makefile")).contains("\naudit:"))
+    let manifest = try rootFile("Package.swift")
+    let start = try #require(manifest.range(of: ".target("))
+    let library = manifest[start.upperBound...]
+    let end = try #require(library.range(of: "path: \"Sources\""))
+    let products = library[..<end.lowerBound].components(separatedBy: ".product(").dropFirst()
+    #expect(products.count == 1)
+    #expect(products.first?.contains("package: \"swift-log\"") == true)
+    #expect(try readme().contains("Use the dependency alerts of your repository host."))
   }
 
   @Test("the dependency audit section of the readme agrees with the makefile")
@@ -1265,6 +1290,23 @@ import Testing
     let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(copy)) as? [String: Any]
     #expect(json?["id"] as? Int == 1)
     #expect(json?["name"] as? String == "b")
+  }
+
+  /* copy() has one label per property, so an undeclared one does not compile; a copy made through JSON is
+     where an undeclared attribute can be given, and the error names it. */
+  @Test(
+    "copying a model with an undeclared attribute is refused with an error naming the attribute")
+  func testCopyingAModelWithAnUndeclaredAttributeIsRefusedWithAnErrorNamingTheAttribute() throws {
+    let original = StrictTag(id: 1, name: "a")
+    let json = try ObjectSerializer.serialize(original)
+    #expect(try ObjectSerializer.deserialize(json, as: StrictTag.self) == original)
+
+    let error = #expect(throws: SerializationException.self) {
+      _ = try ObjectSerializer.deserialize(
+        String(json.dropLast()) + ",\"bogusAttribute\":1}", as: StrictTag.self)
+    }
+    let cause = String(describing: error?.cause)
+    #expect(cause.contains("bogusAttribute"), "\(cause)")
   }
 
   /* Two models whose fields hold equal values compare equal, and two whose fields differ compare unequal. */

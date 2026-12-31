@@ -18,36 +18,50 @@ public protocol NoticesApiProtocol: Sendable {
   /// The `acknowledgeNotice` operation.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   func acknowledgeNotice(options: AcknowledgeNoticeOptions?) async throws -> NoticeAcknowledgement
   /// The `acknowledgeNotice` operation with its status code, headers and body.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   func acknowledgeNoticeWithHTTPInfo(options: AcknowledgeNoticeOptions?) async throws -> ApiResult<
     NoticeAcknowledgement
   >
   /// The request of the `acknowledgeNotice` operation, built and not sent.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   func acknowledgeNoticeAsRequest(options: AcknowledgeNoticeOptions?) async throws -> BuiltRequest
   /// The `acknowledgeNotice` operation with its body unread and undecoded.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   func acknowledgeNoticeWithStreamingResponse(options: AcknowledgeNoticeOptions?) async throws
     -> ByteStream
   /// The `attachNoticeImage` operation.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   func attachNoticeImage(
     body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?) async throws
   /// The `attachNoticeImage` operation with its status code, headers and body.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   func attachNoticeImageWithHTTPInfo(
     body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?
   ) async throws -> ApiResult<Void>
   /// The request of the `attachNoticeImage` operation, built and not sent.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   func attachNoticeImageAsRequest(
     body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?
   ) async throws -> BuiltRequest
@@ -58,6 +72,8 @@ extension NoticesApiProtocol {
   /// The `acknowledgeNotice` operation with every optional parameter left out.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   public func acknowledgeNotice() async throws -> NoticeAcknowledgement {
     try await self.acknowledgeNotice(options: nil)
   }
@@ -65,6 +81,8 @@ extension NoticesApiProtocol {
   /// The `acknowledgeNoticeWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   public func acknowledgeNoticeWithHTTPInfo() async throws -> ApiResult<NoticeAcknowledgement> {
     try await self.acknowledgeNoticeWithHTTPInfo(options: nil)
   }
@@ -72,6 +90,8 @@ extension NoticesApiProtocol {
   /// The `acknowledgeNoticeAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   public func acknowledgeNoticeAsRequest() async throws -> BuiltRequest {
     try await self.acknowledgeNoticeAsRequest(options: nil)
   }
@@ -79,6 +99,8 @@ extension NoticesApiProtocol {
   /// The `acknowledgeNoticeWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: notices
+  ///
+  /// `POST /notices/acknowledgement`
   public func acknowledgeNoticeWithStreamingResponse() async throws -> ByteStream {
     try await self.acknowledgeNoticeWithStreamingResponse(options: nil)
   }
@@ -86,6 +108,8 @@ extension NoticesApiProtocol {
   /// The `attachNoticeImage` operation with every optional parameter left out.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   public func attachNoticeImage(body: BodySource) async throws {
     try await self.attachNoticeImage(body: body, options: nil, requestContentType: nil)
   }
@@ -93,6 +117,8 @@ extension NoticesApiProtocol {
   /// The `attachNoticeImageWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   public func attachNoticeImageWithHTTPInfo(body: BodySource) async throws -> ApiResult<Void> {
     try await self.attachNoticeImageWithHTTPInfo(body: body, options: nil, requestContentType: nil)
   }
@@ -100,6 +126,8 @@ extension NoticesApiProtocol {
   /// The `attachNoticeImageAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: notices
+  ///
+  /// `PUT /notices/attachment`
   public func attachNoticeImageAsRequest(body: BodySource) async throws -> BuiltRequest {
     try await self.attachNoticeImageAsRequest(body: body, options: nil, requestContentType: nil)
   }

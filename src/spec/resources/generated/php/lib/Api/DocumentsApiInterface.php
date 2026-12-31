@@ -31,6 +31,8 @@ interface DocumentsApiInterface
     /**
      *
      * Tags: documents
+     *
+     * GET /search/documents
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -41,6 +43,8 @@ interface DocumentsApiInterface
     /**
      * The searchDocuments operation, with its status code, headers and body.
      * Tags: documents
+     *
+     * GET /search/documents
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.

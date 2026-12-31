@@ -33,7 +33,9 @@ import {
   SlotChoice2,
   Metadata,
   TextChoice,
+  DefaultedUnionHolder,
   DossierSeconds,
+  IdOrCode,
   Reading,
   ReadingLevel,
   Model2faSettingsValueValue,
@@ -273,6 +275,55 @@ describe("Composed Schema", () => {
       expect(choice.getActualInstance()).toBeInstanceOf(TextChoice);
       expect(choice.asTextChoice()!.text).toBe(text);
     }
+  });
+
+  // TypeScript has no exhaustive match on a union object (D1103), so the typed accessors pick the function of the held variant.
+  test("match calls the function of the variant the union holds and returns its result", () => {
+    const read = (food: PetFood): string => {
+      const dry = food.asDryFood();
+      const wet = food.asWetFood();
+      expect([food.isDryFood(), food.isWetFood()]).toEqual([
+        dry !== null,
+        wet !== null,
+      ]);
+      return dry !== null ? `dry ${dry.weightKg}` : `wet ${wet!.volumeMl}`;
+    };
+    expect(
+      read(
+        ObjectSerializer.deserialize(
+          { foodType: "dry", weightKg: 2.5 },
+          PetFood,
+        )!,
+      ),
+    ).toBe("dry 2.5");
+    expect(
+      read(
+        ObjectSerializer.deserialize(
+          { foodType: "wet", volumeMl: 400 },
+          PetFood,
+        )!,
+      ),
+    ).toBe("wet 400");
+
+    const slot = ObjectSerializer.deserialize({ text: "a" }, SlotChoice)!;
+    expect(slot.asTextChoice()?.text).toBe("a");
+    expect(slot.asNumberChoice()).toBeNull();
+  });
+
+  // A TypeScript union of one type twice is that one type, so both variants share the constructor and the accessor.
+  test("two union variants of the same type each have their own factory and accessor", () => {
+    const code: IdOrCode = "a1";
+    expect(new DefaultedUnionHolder({ mode: code }).mode).toBe("a1");
+    expect(
+      ObjectSerializer.deserialize({ mode: "a1" }, DefaultedUnionHolder)!.mode,
+    ).toBe(code);
+
+    const seconds = new DossierSeconds(new Decimal("45.0"));
+    expect(DossierSeconds.ANY_OF_SCHEMAS).toHaveLength(1);
+    expect(seconds.getActualInstance().equals(45)).toBe(true);
+    expect(
+      seconds.equals(ObjectSerializer.deserialize(45, DossierSeconds)!),
+    ).toBe(true);
   });
 
   test("a union without a byte variant refuses base64 text and an empty array", () => {

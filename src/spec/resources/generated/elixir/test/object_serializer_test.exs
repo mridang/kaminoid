@@ -32,6 +32,21 @@ defmodule PetstoreClient.Models.TestPriority do
   def from_value(value), do: {:error, value}
 end
 
+# Fixture: a tuple whose first element can be null, read as the generated module of a tuple reads it.
+defmodule PetstoreClient.Models.TestNullableFirst do
+  def tuple_arity, do: 2
+
+  def build(data) do
+    data
+    |> PetstoreClient.ObjectSerializer.decode_elements(
+      ["float()", "String.t()"],
+      [true, false],
+      "TestNullableFirst"
+    )
+    |> List.to_tuple()
+  end
+end
+
 defmodule PetstoreClient.ObjectSerializerTest do
   use ExUnit.Case, async: true
 
@@ -579,6 +594,15 @@ defmodule PetstoreClient.ObjectSerializerTest do
     test "a null element of a tuple is refused" do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.deserialize(~s([null,2.5,"north"]), "GeoPoint")
+      end
+    end
+
+    test "a tuple accepts null for a nullable element" do
+      assert PetstoreClient.ObjectSerializer.deserialize(~s([null,"x"]), "TestNullableFirst") ==
+               {nil, "x"}
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize("[1.5,null]", "TestNullableFirst")
       end
     end
 
@@ -1320,6 +1344,12 @@ defmodule PetstoreClient.ObjectSerializerTest do
     test "a malformed date-time string raises a serialization error" do
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
         PetstoreClient.ObjectSerializer.convert_to_type("not-base64!!!", "ByteArray")
+      end
+
+      for {value, type} <- [{"not-a-date-time", "DateTime"}, {"2024-01-01", "DateTime.t()"}] do
+        assert_raise PetstoreClient.Errors.SerializationException, fn ->
+          PetstoreClient.ObjectSerializer.convert_to_type(value, type)
+        end
       end
     end
 
@@ -2089,7 +2119,7 @@ defmodule PetstoreClient.ObjectSerializerTest do
     end
 
     test "a malformed time of day string is refused with a serialization error" do
-      malformed = ["not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", ""]
+      malformed = ["not a time", "99:99:99", "12:30", "24:00:01", "12:60:00", "25:99:00", ""]
 
       for text <- malformed do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
@@ -2187,6 +2217,17 @@ defmodule PetstoreClient.ObjectSerializerTest do
       assert PetstoreClient.ObjectSerializer.stringify(
                Duration.new!(second: 0, microsecond: {123_456, 6})
              ) == "0.123456s"
+    end
+
+    # A `Duration` holds microseconds, so the finest of the nine digits a payload carries is the sixth.
+    test "a nanosecond precision duration is written with a nine digit fraction" do
+      read = PetstoreClient.ObjectSerializer.convert_to_type("0.123456789s", "Duration")
+
+      assert PetstoreClient.ObjectSerializer.stringify(read) == "0.123456s"
+
+      assert PetstoreClient.ObjectSerializer.stringify(
+               Duration.new!(hour: 1, microsecond: {1, 6})
+             ) == "3600.000001s"
     end
 
     test "a whole second duration is written without a fraction" do
@@ -2872,20 +2913,6 @@ defmodule PetstoreClient.ObjectSerializerTest do
           ] do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.deserialize(json, type)
-        end
-      end
-    end
-
-    test "a malformed date or time string is refused with a serialization error" do
-      for {value, type} <- [
-            {"not-a-date", "Date"},
-            {"2024-13-45", "Date.t()"},
-            {"not-a-date-time", "DateTime"},
-            {"2024-01-01", "DateTime.t()"},
-            {"25:99:00", "Time"}
-          ] do
-        assert_raise PetstoreClient.Errors.SerializationException, fn ->
-          PetstoreClient.ObjectSerializer.convert_to_type(value, type)
         end
       end
     end
@@ -3697,6 +3724,25 @@ defmodule PetstoreClient.ObjectSerializerTest do
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
           PetstoreClient.ObjectSerializer.deserialize(body, "Ledger")
         end
+      end
+    end
+
+    test "an integer above the signed 64 bit range is refused when serialized" do
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.serialize(%{"count" => Integer.pow(2, 63)})
+      end
+
+      assert PetstoreClient.ObjectSerializer.serialize(%{"count" => Integer.pow(2, 63) - 1}) ==
+               ~s({"count":9223372036854775807})
+    end
+
+    # Elixir has one float type of 64 bits, so the literal is refused past the range of that type (D86).
+    test "a float literal beyond the 32 bit range is refused" do
+      assert PetstoreClient.ObjectSerializer.deserialize(~s({"scale":1e40}), "Defaults").scale ==
+               1.0e40
+
+      assert_raise PetstoreClient.Errors.SerializationException, fn ->
+        PetstoreClient.ObjectSerializer.deserialize(~s({"scale":1e400}), "Defaults")
       end
     end
 
@@ -8513,6 +8559,12 @@ defmodule PetstoreClient.ObjectSerializerTest do
             Jason.encode!(%{"createdOn" => value}),
             "FormatDefaults"
           )
+        end
+      end
+
+      for {value, type} <- [{"not-a-date", "Date"}, {"2024-13-45", "Date.t()"}] do
+        assert_raise PetstoreClient.Errors.SerializationException, fn ->
+          PetstoreClient.ObjectSerializer.convert_to_type(value, type)
         end
       end
     end

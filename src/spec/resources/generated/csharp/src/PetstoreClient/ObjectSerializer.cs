@@ -2415,7 +2415,7 @@ internal sealed class GeoPointTupleConverter : JsonConverter<(double, double, st
     }
 
     /* A null element of a non-nullable type is refused by the element's own converter. */
-    private static T ReadElement<T>(JsonElement array, int index, JsonSerializerOptions options)
+    internal static T ReadElement<T>(JsonElement array, int index, JsonSerializerOptions options)
     {
         try
         {
@@ -2474,7 +2474,7 @@ internal sealed class LetterRouteTupleConverter : JsonConverter<(string, int)>
     }
 
     /* A null element of a non-nullable type is refused by the element's own converter. */
-    private static T ReadElement<T>(JsonElement array, int index, JsonSerializerOptions options)
+    internal static T ReadElement<T>(JsonElement array, int index, JsonSerializerOptions options)
     {
         try
         {

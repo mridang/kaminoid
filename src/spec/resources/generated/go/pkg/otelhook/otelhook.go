@@ -99,7 +99,7 @@ func New(options ...Option) *Hook {
 	hook := &Hook{propagator: config.propagator}
 	hook.tracer = config.tracerProvider.Tracer(ScopeName, trace.WithInstrumentationVersion(ScopeVersion))
 	meter := config.meterProvider.Meter(ScopeName, metric.WithInstrumentationVersion(ScopeVersion))
-	// Creating an instrument fails only for an invalid name or unit, never for these.
+	/* Creating an instrument fails only for an invalid name or unit, never for these. */
 	hook.count, _ = meter.Int64Counter("http.client.request.count", metric.WithUnit("{request}"))
 	hook.duration, _ = meter.Float64Histogram("http.client.request.duration", metric.WithUnit("s"))
 	return hook

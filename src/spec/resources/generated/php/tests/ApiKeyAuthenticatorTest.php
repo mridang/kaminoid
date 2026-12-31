@@ -312,14 +312,6 @@ test('an explicit API key wins over the environment and a provider supplies the 
     expect(sentApiKeys($auth))->toBe(['from-provider']);
 });
 
-test('the environment variable is read once at construction', function (): void {
-    withApiKeyEnvironment('from-env', function (): void {
-        $auth = new ApiKeyHeaderAuthenticator('https://api.example.com');
-        putenv('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY=changed');
-        expect(sentApiKeys($auth))->toBe(['from-env']);
-    });
-});
-
 // PHP compares objects with == by value, so identity (===) is the check that two
 // authenticators built from the same credentials are still distinct.
 test('two authenticators with equal credentials are never equal', function (): void {

@@ -6321,7 +6321,7 @@ class _RetryCounter(CallHook):
 
 
 class TestHttp2:
-    async def test_an_http_2_error_status_raises_the_same_api_error_as_http_1_1(
+    async def test_an_http2_error_status_raises_the_same_api_error_as_a_plain_http_one(
         self, http2_url: str, ca_cert_path: str
     ) -> None:
         client = _alpn_client(ca_cert_path)

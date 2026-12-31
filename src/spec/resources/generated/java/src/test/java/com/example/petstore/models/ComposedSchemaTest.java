@@ -28,6 +28,7 @@ import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
 
 @SuppressWarnings("NullAway")
 class ComposedSchemaTest {
@@ -651,7 +652,7 @@ class ComposedSchemaTest {
       assertThat(tracing.isTracingConfiguration2()).isTrue();
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
+    @ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource(
         delimiter = '|',
         value = {"{\"number\":3}|", "{\"text\":\"a\",\"later\":1}|a", "{\"other\":1}|"})
@@ -665,7 +666,7 @@ class ComposedSchemaTest {
       assertThat(choice.asTextChoice().orElseThrow().text).isEqualTo(text);
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
+    @ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"\"YWJj\"", "[]"})
     @DisplayName("a union without a byte variant refuses base64 text and an empty array")
     void aUnionWithoutAByteVariantRefusesBase64TextAndAnEmptyArray(String json) {

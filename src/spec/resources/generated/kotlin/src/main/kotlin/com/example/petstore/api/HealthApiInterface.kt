@@ -29,6 +29,8 @@ interface HealthApiInterface {
      * The `pingHealth` operation.
      *
      * - Tags: health
+     *
+     * GET /health/ping
      */
     suspend fun pingHealth(options: PingHealthOptions? = null): String
 
@@ -36,6 +38,8 @@ interface HealthApiInterface {
      * The `pingHealth` operation with its status code, headers and body.
      *
      * - Tags: health
+     *
+     * GET /health/ping
      */
     suspend fun pingHealthWithHttpInfo(options: PingHealthOptions? = null): ApiResult<String>
 
@@ -43,6 +47,8 @@ interface HealthApiInterface {
      * The request that `pingHealth` would send first, built and not sent.
      *
      * - Tags: health
+     *
+     * GET /health/ping
      */
     suspend fun pingHealthAsRequest(options: PingHealthOptions? = null): BuiltRequest
 
@@ -50,6 +56,8 @@ interface HealthApiInterface {
      * The `pingHealth` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: health
+     *
+     * GET /health/ping
      */
     suspend fun pingHealthWithStreamingResponse(options: PingHealthOptions? = null): ByteStream
 
@@ -57,6 +65,8 @@ interface HealthApiInterface {
      * The `probeHealth` operation.
      *
      * - Tags: health
+     *
+     * GET /health/probe/{probe}
      */
     suspend fun probeHealth(
         probe: ProbeHealthProbeParameter,
@@ -67,6 +77,8 @@ interface HealthApiInterface {
      * The `probeHealth` operation with its status code, headers and body.
      *
      * - Tags: health
+     *
+     * GET /health/probe/{probe}
      */
     suspend fun probeHealthWithHttpInfo(
         probe: ProbeHealthProbeParameter,
@@ -77,6 +89,8 @@ interface HealthApiInterface {
      * The request that `probeHealth` would send first, built and not sent.
      *
      * - Tags: health
+     *
+     * GET /health/probe/{probe}
      */
     suspend fun probeHealthAsRequest(
         probe: ProbeHealthProbeParameter,
@@ -87,6 +101,8 @@ interface HealthApiInterface {
      * The `probeHealth` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: health
+     *
+     * GET /health/probe/{probe}
      */
     suspend fun probeHealthWithStreamingResponse(
         probe: ProbeHealthProbeParameter,

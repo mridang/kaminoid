@@ -3495,6 +3495,16 @@ test('a number token that is not JSON such as a leading plus or a bare point is 
     }
 });
 
+// PHP has no 32-bit float, so a literal is refused where it passes the range of the 64-bit one.
+test('a float literal beyond the 32 bit range is refused', function (): void {
+    expect(fn (): mixed => ObjectSerializer::deserialize('{"scale":1e400}', Defaults::class))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+
+    $held = ObjectSerializer::deserialize('{"scale":1e40}', Defaults::class);
+    \assert($held instanceof Defaults);
+    expect($held->scale)->toBe(1e40);
+});
+
 test('integer map and nested array leaves must be plain integers in range', function (): void {
     expect(fn (): mixed => ObjectSerializer::deserialize('[1,"2"]', 'int[]'))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);

@@ -13,6 +13,43 @@ defmodule PetstoreClient.ConfigurationTest do
     assert config.base_url == "https://custom.example.com"
   end
 
+  # Elixir has no builder object: `new/1` takes the options and the struct it returns is updated in place of one.
+  test "builder returns configuration builder instance" do
+    assert is_struct(PetstoreClient.Configuration.new(), PetstoreClient.Configuration)
+  end
+
+  # Elixir data is immutable, so each step returns a configuration that the next one takes.
+  test "every builder setter returns the same builder so calls chain" do
+    first = PetstoreClient.Configuration.new()
+    second = %{first | base_url: "https://example.com"}
+    third = %{second | default_headers: %{"X-Key" => "value"}}
+    last = %{third | default_query_params: %{"tenant" => "one"}}
+
+    assert last ==
+             PetstoreClient.Configuration.new(
+               base_url: "https://example.com",
+               default_headers: %{"X-Key" => "value"},
+               default_query_params: %{"tenant" => "one"}
+             )
+
+    assert first == PetstoreClient.Configuration.new()
+  end
+
+  # There is no setter for one header, so a header is added to the map the configuration holds.
+  test "builder accumulates headers" do
+    first = PetstoreClient.Configuration.new(default_headers: %{"X-First" => "one"})
+    second = Map.update!(first, :default_headers, &Map.put(&1, "X-Second", "two"))
+    config = Map.update!(second, :default_headers, &Map.merge(&1, %{"X-Third" => "three"}))
+
+    assert config.default_headers == %{
+             "X-First" => "one",
+             "X-Second" => "two",
+             "X-Third" => "three"
+           }
+
+    assert first.default_headers == %{"X-First" => "one"}
+  end
+
   test "builder sets single default header" do
     config =
       PetstoreClient.Configuration.new(default_headers: %{"Authorization" => "Bearer token123"})
@@ -232,6 +269,9 @@ defmodule PetstoreClient.ConfigurationTest do
     def start(_info, headers), do: {headers, nil}
 
     @impl true
+    def start(_info, headers, _opts), do: {headers, nil}
+
+    @impl true
     def finish(_state, _outcome), do: :ok
   end
 
@@ -247,6 +287,18 @@ defmodule PetstoreClient.ConfigurationTest do
     hook = {SomeHook, %{}}
 
     assert PetstoreClient.Configuration.new(call_hook: hook).call_hook == hook
+  end
+
+  test "the configuration builder refuses a call hook that cannot start a call" do
+    for hook <- [%{}, "hook", {"hook", []}, __MODULE__, __MODULE__.Unknown] do
+      assert_raise ArgumentError, "call_hook must define start/2", fn ->
+        PetstoreClient.Configuration.new(call_hook: hook)
+      end
+    end
+
+    assert_raise ArgumentError, "call_hook must define start/3", fn ->
+      PetstoreClient.Configuration.new(call_hook: {__MODULE__, []})
+    end
   end
 
   test "the string form of a configuration does not print the call hook" do

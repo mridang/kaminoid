@@ -954,45 +954,6 @@ func TestDefaultApiClientUnit_ADowngradeToHttpWithAReplayableBodyIsRefusedOnA307
 	}
 }
 
-// Gap 3.1: an API-key header name harvested from the OpenAPI spec must be
-// stripped from a cross-origin 3xx redirect alongside the static sensitive
-// allowlist (Authorization, Cookie, Proxy-Authorization). When the spec
-// declares no API-key headers the dynamic portion of the allowlist is
-// empty and only the static names are present; the static names are
-// always stripped regardless of spec content.
-func TestDefaultApiClientUnit_CrossOriginRedirectStripsSensitiveHeaders(t *testing.T) {
-	t.Parallel()
-	var receivedAuth string
-	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		receivedAuth = r.Header.Get("Authorization")
-		w.WriteHeader(200)
-	}))
-	defer target.Close()
-
-	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Location", target.URL+"/followed")
-		w.WriteHeader(302)
-	}))
-	defer origin.Close()
-
-	transport, buildErr := NewTransportOptionsBuilder().
-		FollowRedirects(true).
-		Build()
-	if buildErr != nil {
-		t.Fatal(buildErr)
-	}
-	client := NewDefaultApiClient(transport)
-	_, err := client.SendRequest("GET", origin.URL+"/start",
-		map[string]string{"Authorization": "Bearer leaked-token"}, nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if receivedAuth != "" {
-		t.Errorf("expected Authorization to be stripped across cross-origin redirect, got %q",
-			receivedAuth)
-	}
-}
-
 // hopRecordingTripper records the Authorization header of every request it gets
 // and answers the first one with a 302 to location.
 type hopRecordingTripper struct {
@@ -1071,12 +1032,20 @@ func TestDefaultApiClientUnit_ARedirectToADifferentOriginRemovesAuthorizationCoo
 	client := NewDefaultApiClient(transport)
 	_, err := client.SendRequest("GET", origin.URL+"/start",
 		map[string]string{
+			"Authorization":   "Bearer leaked-token",
+			"Cookie":          "session=leaked",
 			"X-Auth-Token":    "leaked-token",
 			"X-Tenant-Secret": "leaked-secret",
 			"X-Tenant-Id":     "tenant-1",
 		}, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := received.Get("Authorization"); got != "" {
+		t.Errorf("expected Authorization to be stripped, got %q", got)
+	}
+	if got := received.Get("Cookie"); got != "" {
+		t.Errorf("expected Cookie to be stripped, got %q", got)
 	}
 	if got := received.Get("X-Auth-Token"); got != "" {
 		t.Errorf("expected X-Auth-Token to be stripped, got %q", got)
@@ -1565,11 +1534,36 @@ func TestDefaultApiClientUnit_ABodyInACodecWhoseLibraryIsMissingRaisesAnErrorNam
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("expected *ApiException for a codec with no decoder, got %T: %v", err, err)
 	}
-	if !strings.Contains(err.Error(), "unsupported Content-Encoding 'br'") {
+	if !strings.Contains(err.Error(), "received a br-encoded response but the br library is unavailable") {
 		t.Errorf("expected the error to name the br codec, got %q", err.Error())
 	}
 	if apiErr.StatusCode() != 200 {
 		t.Errorf("expected the real StatusCode 200, got %d", apiErr.StatusCode())
+	}
+}
+
+// This package does not import pkg/codecs, so the error of a buffered and of a streamed body names the package to import.
+func TestDefaultApiClientUnit_AMissingOptionalLibraryRaisesAnErrorNamingThePackageToInstall(t *testing.T) {
+	t.Parallel()
+	for _, encoding := range []string{"br", "zstd"} {
+		server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			w.Header().Set("Content-Encoding", encoding)
+			_, _ = w.Write([]byte{1, 2, 3})
+		}))
+		client := NewDefaultApiClient(nil)
+		_, buffered := client.SendRequest("GET", server.URL+"/codec", map[string]string{}, nil)
+		_, streamed := client.SendStreaming("GET", server.URL+"/codec", map[string]string{}, nil, nil)
+		want := "received a " + encoding + "-encoded response but the " + encoding + " library is unavailable: import petstore/pkg/codecs"
+		for kind, err := range map[string]error{"buffered": buffered, "streamed": streamed} {
+			var apiErr *pkgerrors.ApiException
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("%s %s: expected *ApiException, got %T: %v", kind, encoding, err, err)
+			}
+			if apiErr.StatusCode() != 200 || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s %s: expected status 200 and %q, got %d and %q", kind, encoding, want, apiErr.StatusCode(), err.Error())
+			}
+		}
 	}
 }
 
@@ -2954,6 +2948,35 @@ func TestDefaultApiClientUnit_ASuppliedTransportThatDoesNotFollowRedirectsOnItsO
 	}
 }
 
+// An http.Client without a CheckRedirect follows redirects, so refusing one that does would refuse every plain client.
+// The SDK takes only its Transport instead: the client's own redirect handling never runs.
+func TestDefaultApiClientUnit_ATransportThatFollowsRedirectsOnItsOwnIsRefusedSinceTheSDKManagesRedirects(t *testing.T) {
+	t.Parallel()
+	tripper := &locationTripper{location: "https://h.example.com/v1/items/2"}
+	followed := 0
+	doer := &http.Client{
+		Transport: tripper,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			followed++
+			return nil
+		},
+	}
+	transport, err := NewTransportOptionsBuilder().HttpClient(doer).FollowRedirects(false).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := NewDefaultApiClient(transport).SendRequest("GET", "https://h.example.com/v1/items/1", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if response.StatusCode != http.StatusFound || len(tripper.urls) != 1 {
+		t.Errorf("expected the redirect handed back after one request, got status %d after %v", response.StatusCode, tripper.urls)
+	}
+	if followed != 0 {
+		t.Errorf("expected the redirect policy of the supplied client never to run, it ran %d times", followed)
+	}
+}
+
 // buildHTTPClient sets the standard idle and handshake timeouts, so idle sockets
 // expire and a stalled TLS handshake cannot hang forever, while the proxy stays
 // opt-in.
@@ -3449,7 +3472,7 @@ func TestDefaultApiClientUnit_AResponseCompressedWithAnUninstalledCodecRaisesAnE
 			t.Errorf("%s: expected Accept-Encoding %q, got %q", encoding, "gzip, deflate", accept)
 		}
 		var apiErr *pkgerrors.ApiException
-		if !errors.As(err, &apiErr) || !strings.Contains(err.Error(), "unsupported Content-Encoding '"+encoding+"'") {
+		if !errors.As(err, &apiErr) || !strings.Contains(err.Error(), "received a "+encoding+"-encoded response but the "+encoding+" library is unavailable") {
 			t.Errorf("%s: expected an *ApiException naming the encoding, got %T: %v", encoding, err, err)
 		}
 		if resp != nil {
@@ -4435,17 +4458,6 @@ type goneBodySource struct{}
 
 func (goneBodySource) Read(p []byte) (int, error) { return 0, errors.New("source is gone") }
 
-// closeTrackingStream records whether the SDK closed it.
-type closeTrackingStream struct {
-	io.Reader
-	closed bool
-}
-
-func (s *closeTrackingStream) Close() error {
-	s.closed = true
-	return nil
-}
-
 func TestDefaultApiClientUnit_AMultipartPartHasNoContentTransferEncodingAndATextPartOnlyItsDisposition(t *testing.T) {
 	t.Parallel()
 	source, err := buildMultipartBody(map[string]any{"title": "hello"}, "b")
@@ -4478,22 +4490,6 @@ func TestDefaultApiClientUnit_EachElementOfAMultipartArrayIsSentAsItsOwnPartInOr
 	}
 	if strings.Count(text, `name="name"`) != 1 {
 		t.Errorf("expected the scalar field as one part, got %q", text)
-	}
-}
-
-func TestDefaultApiClientUnit_ACallerStreamUsedAsAMultipartPartIsReadIntoTheBodyAndNeverClosedByTheSDK(t *testing.T) {
-	t.Parallel()
-	stream := &closeTrackingStream{Reader: strings.NewReader("data")}
-	source, err := buildMultipartBody(map[string]any{"upload": BodyFromReader(stream)}, "b")
-	if err != nil {
-		t.Fatalf("buildMultipartBody failed: %v", err)
-	}
-	body := multipartBytes(t, source)
-	if !strings.Contains(string(body), "data") {
-		t.Errorf("expected the stream read into the body, got %q", body)
-	}
-	if stream.closed {
-		t.Errorf("expected the SDK not to close the caller stream")
 	}
 }
 

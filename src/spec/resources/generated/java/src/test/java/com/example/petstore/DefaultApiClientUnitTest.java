@@ -2994,17 +2994,6 @@ class DefaultApiClientUnitTest {
     assertTrue(part.contains("name=\"a\\\"b\\\\c\""), part);
   }
 
-  @org.junit.jupiter.params.ParameterizedTest
-  @org.junit.jupiter.params.provider.CsvSource(
-      delimiter = '|',
-      quoteCharacter = '`',
-      value = {
-        "résumé*(1).pdf | filename=\"r_sum_*(1).pdf\";"
-            + " filename*=UTF-8''r%C3%A9sum%C3%A9%2A%281%29.pdf",
-        "a\"b\\c.txt | filename=\"a\\\"b\\\\c.txt\"",
-        "😀.png | filename=\"_.png\"; filename*=UTF-8''%F0%9F%98%80.png",
-        "plain.txt | filename=\"plain.txt\""
-      })
   @Test
   @DisplayName(
       "a bodyless request is followed across a redirect from https to http since no body is sent")

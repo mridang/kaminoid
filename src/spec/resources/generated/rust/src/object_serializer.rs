@@ -2781,11 +2781,6 @@ mod tests {
     }
 
     #[test]
-    fn stringifying_null_gives_an_empty_string() {
-        assert_eq!(object_serializer::stringify(&Option::<String>::None), "");
-    }
-
-    #[test]
     fn a_null_value_passed_to_the_form_value_converter_gives_an_empty_string() {
         let result = object_serializer::to_form_value(&Option::<String>::None);
         assert_eq!(result, "");

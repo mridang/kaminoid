@@ -144,7 +144,7 @@ public class StoreApiTest
         );
 
         Assert.Equal(7, headers.XRevision);
-        Assert.Equal(new[] { "a", "b" }, headers.XLabels);
+        Assert.Equal(["a", "b"], headers.XLabels!);
         Assert.Null(headers.XArchived);
     }
 
@@ -1346,6 +1346,35 @@ public class StoreApiTest
 
         Assert.Equal(1500, client.Timeout);
         Assert.Null(client.MaxRetries);
+    }
+
+    /* The compiler refuses a property set twice in one initializer, so a header, whose name can repeat in another case, is given twice. */
+    [Fact(
+        DisplayName = "when the same per call option is given more than once the last one given takes effect"
+    )]
+    public async global::System.Threading.Tasks.Task WhenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect()
+    {
+        var client = new CallOptionsApiClient { Body = "{}" };
+        var api = new StoreApi(client, Configuration.Builder().BaseUrl("http://localhost").Build());
+
+        await api.GetInventoryAsync(
+            new GetInventoryOptions
+            {
+                Headers = new Dictionary<string, string>
+                {
+                    ["X-Call"] = "first",
+                    ["x-call"] = "last",
+                },
+            }
+        );
+
+        var sent = Assert.Single(
+            client.Headers,
+            header => header.Key.Equals("X-Call", StringComparison.OrdinalIgnoreCase)
+        );
+        Assert.Equal("last", sent.Value);
+        /* The builder is where a timeout itself can be given twice. */
+        Assert.Equal(1500, TransportOptions.Builder().Timeout(1000).Timeout(1500).Build().Timeout);
     }
 
     [Fact(

@@ -328,19 +328,6 @@ class TestResponses:
         assert await stream.read_all() == content
         client.close()
 
-    async def test_a_corrupt_compressed_stream_over_the_httpx_transport_raises_an_api_error_with_its_status(
-        self, server: _Server
-    ) -> None:
-        server.answer(_response(b"not gzip at all", "Content-Encoding: gzip"))
-        with pytest.raises(ApiException, match="Failed to decompress gzip") as buffered:
-            await _get(_options().build(), server.url)
-        client = HttpxApiClient(_options().build())
-        stream = await _open(client, server.url)
-        with pytest.raises(ApiException, match="Failed to decompress gzip") as streamed:
-            await stream.read()
-        assert (buffered.value.status_code, streamed.value.status_code) == (200, 200)
-        client.close()
-
     async def test_a_body_that_ends_early_after_the_headers_raises_a_network_error_buffered_or_streamed(
         self, server: _Server
     ) -> None:
@@ -364,29 +351,6 @@ class TestResponses:
 
 
 class TestTimeoutsAndCancellation:
-    @pytest.mark.parametrize("sent", [b"", _response(b"half", length=8)])
-    async def test_a_request_over_the_httpx_transport_that_exceeds_its_timeout_fails_with_the_network_timeout_error(
-        self, server: _Server, sent: bytes
-    ) -> None:
-        server.answer(sent, then_wait=True)
-        started = time.monotonic()
-        with pytest.raises(NetworkTimeoutException):
-            await _get(_options().timeout(200).build(), server.url)
-        assert time.monotonic() - started < 5
-        await asyncio.wait_for(server.dropped.wait(), 5)
-
-    async def test_the_httpx_transport_idle_timeout_raises_a_network_timeout_error_when_the_server_stalls_mid_body(
-        self, server: _Server
-    ) -> None:
-        server.answer(_response(b"half", length=8), then_wait=True)
-        client = HttpxApiClient(_options().idle_timeout(200).build())
-        stream = await _open(client, server.url)
-        assert await stream.read(100) == b"half"
-        with pytest.raises(NetworkTimeoutException, match="silent for 200 ms"):
-            await stream.read()
-        await asyncio.wait_for(server.dropped.wait(), 5)
-        client.close()
-
     async def test_cancelling_the_call_or_the_client_token_ends_the_request_in_flight_and_drops_its_connection(
         self, server: _Server
     ) -> None:
@@ -504,6 +468,45 @@ class TestLifecycle:
 
 
 class TestLanguageSpecifics:
+    # Python asyncio: this transport is the second, native one that an option selects (D982).
+    async def test_a_corrupt_compressed_stream_over_the_httpx_transport_raises_an_api_error_with_its_status(
+        self, server: _Server
+    ) -> None:
+        server.answer(_response(b"not gzip at all", "Content-Encoding: gzip"))
+        with pytest.raises(ApiException, match="Failed to decompress gzip") as buffered:
+            await _get(_options().build(), server.url)
+        client = HttpxApiClient(_options().build())
+        stream = await _open(client, server.url)
+        with pytest.raises(ApiException, match="Failed to decompress gzip") as streamed:
+            await stream.read()
+        assert (buffered.value.status_code, streamed.value.status_code) == (200, 200)
+        client.close()
+
+    # Python asyncio: this transport is the second, native one that an option selects (D982).
+    @pytest.mark.parametrize("sent", [b"", _response(b"half", length=8)])
+    async def test_a_request_over_the_httpx_transport_that_exceeds_its_timeout_fails_with_the_network_timeout_error(
+        self, server: _Server, sent: bytes
+    ) -> None:
+        server.answer(sent, then_wait=True)
+        started = time.monotonic()
+        with pytest.raises(NetworkTimeoutException):
+            await _get(_options().timeout(200).build(), server.url)
+        assert time.monotonic() - started < 5
+        await asyncio.wait_for(server.dropped.wait(), 5)
+
+    # Python asyncio: this transport is the second, native one that an option selects (D982).
+    async def test_the_httpx_transport_idle_timeout_raises_a_network_timeout_error_when_the_server_stalls_mid_body(
+        self, server: _Server
+    ) -> None:
+        server.answer(_response(b"half", length=8), then_wait=True)
+        client = HttpxApiClient(_options().idle_timeout(200).build())
+        stream = await _open(client, server.url)
+        assert await stream.read(100) == b"half"
+        with pytest.raises(NetworkTimeoutException, match="silent for 200 ms"):
+            await stream.read()
+        await asyncio.wait_for(server.dropped.wait(), 5)
+        client.close()
+
     # Limit: Python asyncio: the default transport blocks (urllib3 in a worker thread), so a second, native asyncio transport is offered by an option (D982).
     async def test_the_async_transport_follows_a_redirect_and_drops_the_credentials_at_another_origin(
         self, server: _Server

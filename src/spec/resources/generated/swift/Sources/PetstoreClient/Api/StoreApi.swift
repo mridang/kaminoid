@@ -56,6 +56,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   public func auditShelves(options: AuditShelvesOptions? = nil) async throws -> AuditShelvesResponse
   {
     let result = try await auditShelvesWithHTTPInfo(options: options)
@@ -73,6 +75,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Audit the shelves, answering with the slots or with a task that was accepted, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   public func auditShelvesWithHTTPInfo(options: AuditShelvesOptions? = nil) async throws
     -> ApiResult<AuditShelvesResponse>
   {
@@ -154,6 +158,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   public func auditShelvesAsRequest(options: AuditShelvesOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -165,6 +171,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   public func auditShelvesWithStreamingResponse(options: AuditShelvesOptions? = nil) async throws
     -> ByteStream
   {
@@ -188,6 +196,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   public func auditr153(options: AUDITR153Options? = nil) async throws {
     let result = try await auditr153WithHTTPInfo(options: options)
     _ = result
@@ -196,6 +206,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Checks the ticket audit log, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   public func auditr153WithHTTPInfo(options: AUDITR153Options? = nil) async throws -> ApiResult<
     Void
   > {
@@ -245,6 +257,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   public func auditr153AsRequest(options: AUDITR153Options? = nil) async throws -> BuiltRequest {
     return try await buildRequest(auditr153Params(options: options))
   }
@@ -266,6 +280,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   public func countShelves(options: CountShelvesOptions? = nil) async throws -> CountShelvesResponse
   {
     let result = try await countShelvesWithHTTPInfo(options: options)
@@ -283,6 +299,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Count the shelves, answering with the counts or with a task that was accepted, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   public func countShelvesWithHTTPInfo(options: CountShelvesOptions? = nil) async throws
     -> ApiResult<CountShelvesResponse>
   {
@@ -364,6 +382,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   public func countShelvesAsRequest(options: CountShelvesOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -375,6 +395,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   public func countShelvesWithStreamingResponse(options: CountShelvesOptions? = nil) async throws
     -> ByteStream
   {
@@ -400,6 +422,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   public func createAccount(account: Account, options: CreateAccountOptions? = nil) async throws
     -> Account
   {
@@ -419,6 +443,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   public func createAccountWithHTTPInfo(account: Account, options: CreateAccountOptions? = nil)
     async throws -> ApiResult<Account>
   {
@@ -471,6 +497,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   public func createAccountAsRequest(account: Account, options: CreateAccountOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -483,6 +511,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   public func createAccountWithStreamingResponse(
     account: Account, options: CreateAccountOptions? = nil
   ) async throws -> ByteStream {
@@ -515,6 +545,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   public func deleteOrder(orderId: Int64, options: DeleteOrderOptions? = nil) async throws {
     let result = try await deleteOrderWithHTTPInfo(orderId: orderId, options: options)
     _ = result
@@ -528,6 +560,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   public func deleteOrderWithHTTPInfo(orderId: Int64, options: DeleteOrderOptions? = nil)
     async throws -> ApiResult<Void>
   {
@@ -591,6 +625,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   public func deleteOrderAsRequest(orderId: Int64, options: DeleteOrderOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -615,6 +651,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - streamOptions: The stream settings (`idleTimeout`, `maxReconnects`, `reconnectDelay`, `lastEventId` and `maxEventBytes`), or nil for the defaults.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/lines`
   public func exportOrderLinesStream(
     options: ExportOrderLinesOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> JsonLinesStream<Order> {
@@ -666,6 +704,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/lines`
   public func exportOrderLinesStreamAsRequest(
     options: ExportOrderLinesOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> BuiltRequest {
@@ -691,6 +731,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - streamOptions: The stream settings (`idleTimeout`, `maxReconnects`, `reconnectDelay`, `lastEventId` and `maxEventBytes`), or nil for the defaults.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/parts`
   public func exportOrderPartsStream(
     options: ExportOrderPartsOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> JsonLinesStream<Order> {
@@ -742,6 +784,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/parts`
   public func exportOrderPartsStreamAsRequest(
     options: ExportOrderPartsOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> BuiltRequest {
@@ -767,6 +811,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - streamOptions: The stream settings (`idleTimeout`, `maxReconnects`, `reconnectDelay`, `lastEventId` and `maxEventBytes`), or nil for the defaults.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/export`
   public func exportOrdersStream(
     options: ExportOrdersOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> JsonLinesStream<Order> {
@@ -818,6 +864,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/export`
   public func exportOrdersStreamAsRequest(
     options: ExportOrdersOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> BuiltRequest {
@@ -843,6 +891,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - streamOptions: The stream settings (`idleTimeout`, `maxReconnects`, `reconnectDelay`, `lastEventId` and `maxEventBytes`), or nil for the defaults.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/sequence`
   public func exportOrdersSequenceStream(
     options: ExportOrdersSequenceOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> JsonLinesStream<Order> {
@@ -897,6 +947,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/sequence`
   public func exportOrdersSequenceStreamAsRequest(
     options: ExportOrdersSequenceOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> BuiltRequest {
@@ -922,6 +974,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   public func exportShelves(options: ExportShelvesOptions? = nil) async throws
     -> ExportShelvesResponse
   {
@@ -940,6 +994,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Export the shelves, answering with the file or with the receipt of an export that was accepted, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   public func exportShelvesWithHTTPInfo(options: ExportShelvesOptions? = nil) async throws
     -> ApiResult<ExportShelvesResponse>
   {
@@ -1021,6 +1077,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   public func exportShelvesAsRequest(options: ExportShelvesOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -1032,6 +1090,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   public func exportShelvesWithStreamingResponse(options: ExportShelvesOptions? = nil) async throws
     -> ByteStream
   {
@@ -1055,6 +1115,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrders(options: FollowOrdersOptions? = nil) async throws -> Order {
     let result = try await followOrdersWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -1071,6 +1133,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns the latest order change, or streams the changes as server-sent events, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersWithHTTPInfo(options: FollowOrdersOptions? = nil) async throws
     -> ApiResult<Order>
   {
@@ -1120,6 +1184,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersAsRequest(options: FollowOrdersOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -1131,6 +1197,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersWithStreamingResponse(options: FollowOrdersOptions? = nil) async throws
     -> ByteStream
   {
@@ -1144,6 +1212,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - streamOptions: The stream settings (`idleTimeout`, `maxReconnects`, `reconnectDelay`, `lastEventId` and `maxEventBytes`), or nil for the defaults.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersStream(
     options: FollowOrdersOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> SseStream<Order> {
@@ -1195,6 +1265,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersStreamAsRequest(
     options: FollowOrdersOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> BuiltRequest {
@@ -1226,6 +1298,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   public func getAuditTrail(options: GetAuditTrailOptions? = nil) async throws -> ApiResponse {
     let result = try await getAuditTrailWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -1243,6 +1317,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   public func getAuditTrailWithHTTPInfo(options: GetAuditTrailOptions? = nil) async throws
     -> ApiResult<ApiResponse>
   {
@@ -1293,6 +1369,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   public func getAuditTrailAsRequest(options: GetAuditTrailOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -1305,6 +1383,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   public func getAuditTrailWithStreamingResponse(options: GetAuditTrailOptions? = nil) async throws
     -> ByteStream
   {
@@ -1329,6 +1409,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   public func getBySwatch(pathSwatch: Swatch, options: GetBySwatchOptions? = nil) async throws
     -> Category
   {
@@ -1347,6 +1429,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Echoes a swatch supplied via path, query and header parameters, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   public func getBySwatchWithHTTPInfo(pathSwatch: Swatch, options: GetBySwatchOptions? = nil)
     async throws -> ApiResult<Category>
   {
@@ -1417,6 +1501,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   public func getBySwatchAsRequest(pathSwatch: Swatch, options: GetBySwatchOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -1428,6 +1514,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   public func getBySwatchWithStreamingResponse(
     pathSwatch: Swatch, options: GetBySwatchOptions? = nil
   ) async throws -> ByteStream {
@@ -1451,6 +1539,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   public func getDefaults(options: GetDefaultsOptions? = nil) async throws -> Defaults {
     let result = try await getDefaultsWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -1467,6 +1557,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns a model exercising schema defaults on deserialize, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   public func getDefaultsWithHTTPInfo(options: GetDefaultsOptions? = nil) async throws -> ApiResult<
     Defaults
   > {
@@ -1516,6 +1608,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   public func getDefaultsAsRequest(options: GetDefaultsOptions? = nil) async throws -> BuiltRequest
   {
     return try await buildRequest(getDefaultsParams(options: options))
@@ -1526,6 +1620,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   public func getDefaultsWithStreamingResponse(options: GetDefaultsOptions? = nil) async throws
     -> ByteStream
   {
@@ -1549,6 +1645,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   public func getDepartment(options: GetDepartmentOptions? = nil) async throws -> Department {
     let result = try await getDepartmentWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -1565,6 +1663,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns a department (mutual-recursion codegen fixture), with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   public func getDepartmentWithHTTPInfo(options: GetDepartmentOptions? = nil) async throws
     -> ApiResult<Department>
   {
@@ -1614,6 +1714,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   public func getDepartmentAsRequest(options: GetDepartmentOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -1625,6 +1727,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   public func getDepartmentWithStreamingResponse(options: GetDepartmentOptions? = nil) async throws
     -> ByteStream
   {
@@ -1648,6 +1752,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   public func getGroupedCategories(options: GetGroupedCategoriesOptions? = nil) async throws
     -> [[String: Category]]
   {
@@ -1666,6 +1772,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns categories grouped into an array of string-keyed maps, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   public func getGroupedCategoriesWithHTTPInfo(options: GetGroupedCategoriesOptions? = nil)
     async throws -> ApiResult<[[String: Category]]>
   {
@@ -1717,6 +1825,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   public func getGroupedCategoriesAsRequest(options: GetGroupedCategoriesOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -1728,6 +1838,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   public func getGroupedCategoriesWithStreamingResponse(options: GetGroupedCategoriesOptions? = nil)
     async throws -> ByteStream
   {
@@ -1751,6 +1863,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   public func getInventory(options: GetInventoryOptions? = nil) async throws -> [String: Int] {
     let result = try await getInventoryWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -1767,6 +1881,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns pet inventories by status, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   public func getInventoryWithHTTPInfo(options: GetInventoryOptions? = nil) async throws
     -> ApiResult<[String: Int]>
   {
@@ -1816,6 +1932,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   public func getInventoryAsRequest(options: GetInventoryOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -1827,6 +1945,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   public func getInventoryWithStreamingResponse(options: GetInventoryOptions? = nil) async throws
     -> ByteStream
   {
@@ -1858,6 +1978,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   public func getLedgerEntry(
     accountId: String, pathParam: String, options: GetLedgerEntryOptions? = nil
   ) async throws -> ApiResponse {
@@ -1878,6 +2000,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   public func getLedgerEntryWithHTTPInfo(
     accountId: String, pathParam: String, options: GetLedgerEntryOptions? = nil
   ) async throws -> ApiResult<ApiResponse> {
@@ -1954,6 +2078,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   public func getLedgerEntryAsRequest(
     accountId: String, pathParam: String, options: GetLedgerEntryOptions? = nil
   ) async throws -> BuiltRequest {
@@ -1967,6 +2093,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   public func getLedgerEntryWithStreamingResponse(
     accountId: String, pathParam: String, options: GetLedgerEntryOptions? = nil
   ) async throws -> ByteStream {
@@ -1991,6 +2119,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   public func getMatrix(options: GetMatrixOptions? = nil) async throws -> [[Int]] {
     let result = try await getMatrixWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -2007,6 +2137,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns a matrix as an array of integer arrays, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   public func getMatrixWithHTTPInfo(options: GetMatrixOptions? = nil) async throws -> ApiResult<
     [[Int]]
   > {
@@ -2056,6 +2188,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   public func getMatrixAsRequest(options: GetMatrixOptions? = nil) async throws -> BuiltRequest {
     return try await buildRequest(getMatrixParams(options: options))
   }
@@ -2065,6 +2199,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   public func getMatrixWithStreamingResponse(options: GetMatrixOptions? = nil) async throws
     -> ByteStream
   {
@@ -2107,6 +2243,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Extension x-audience: internal-tools
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   public func getMemo(
     memoId: String, server: (any GetMemoServer)? = nil, options: GetMemoOptions? = nil
   ) async throws -> Memo {
@@ -2129,6 +2267,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - ``ServerException`` on HTTP 5XX
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   public func getMemoWithHTTPInfo(
     memoId: String, server: (any GetMemoServer)? = nil, options: GetMemoOptions? = nil
   ) async throws -> ApiResult<Memo> {
@@ -2198,6 +2338,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   public func getMemoAsRequest(
     memoId: String, server: (any GetMemoServer)? = nil, options: GetMemoOptions? = nil
   ) async throws -> BuiltRequest {
@@ -2213,6 +2355,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - ``ServerException`` on HTTP 5XX
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   public func getMemoWithStreamingResponse(
     memoId: String, server: (any GetMemoServer)? = nil, options: GetMemoOptions? = nil
   ) async throws -> ByteStream {
@@ -2236,6 +2380,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   public func getNativeAmount(options: GetNativeAmountOptions? = nil) async throws -> ExactDecimal {
     let result = try await getNativeAmountWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -2252,6 +2398,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Reads one exact decimal as the whole response body, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   public func getNativeAmountWithHTTPInfo(options: GetNativeAmountOptions? = nil) async throws
     -> ApiResult<ExactDecimal>
   {
@@ -2301,6 +2449,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   public func getNativeAmountAsRequest(options: GetNativeAmountOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -2312,6 +2462,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   public func getNativeAmountWithStreamingResponse(options: GetNativeAmountOptions? = nil)
     async throws -> ByteStream
   {
@@ -2335,6 +2487,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   public func getNativeValues(options: GetNativeValuesOptions? = nil) async throws -> NativeValues {
     let result = try await getNativeValuesWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -2351,6 +2505,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Reads values of the formats the SDKs type natively, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   public func getNativeValuesWithHTTPInfo(options: GetNativeValuesOptions? = nil) async throws
     -> ApiResult<NativeValues>
   {
@@ -2436,6 +2592,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   public func getNativeValuesAsRequest(options: GetNativeValuesOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -2447,6 +2605,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   public func getNativeValuesWithStreamingResponse(options: GetNativeValuesOptions? = nil)
     async throws -> ByteStream
   {
@@ -2479,6 +2639,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   public func getOrderById(orderId: Int64, options: GetOrderByIdOptions? = nil) async throws
     -> Order
   {
@@ -2502,6 +2664,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   public func getOrderByIdWithHTTPInfo(orderId: Int64, options: GetOrderByIdOptions? = nil)
     async throws -> ApiResult<Order>
   {
@@ -2565,6 +2729,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   public func getOrderByIdAsRequest(orderId: Int64, options: GetOrderByIdOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -2581,6 +2747,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   public func getOrderByIdWithStreamingResponse(orderId: Int64, options: GetOrderByIdOptions? = nil)
     async throws -> ByteStream
   {
@@ -2605,6 +2773,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   public func getOrderByTrackingId(trackingId: UUID, options: GetOrderByTrackingIdOptions)
     async throws -> Order
   {
@@ -2624,6 +2794,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Find purchase order by tracking id, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   public func getOrderByTrackingIdWithHTTPInfo(
     trackingId: UUID, options: GetOrderByTrackingIdOptions
   ) async throws -> ApiResult<Order> {
@@ -2698,6 +2870,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   public func getOrderByTrackingIdAsRequest(trackingId: UUID, options: GetOrderByTrackingIdOptions)
     async throws -> BuiltRequest
   {
@@ -2710,6 +2884,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   public func getOrderByTrackingIdWithStreamingResponse(
     trackingId: UUID, options: GetOrderByTrackingIdOptions
   ) async throws -> ByteStream {
@@ -2735,6 +2911,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   public func getStockItem(options: GetStockItemOptions? = nil) async throws -> StockItem {
     let result = try await getStockItemWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -2751,6 +2929,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   public func getStockItemWithHTTPInfo(options: GetStockItemOptions? = nil) async throws
     -> ApiResult<StockItem>
   {
@@ -2806,6 +2986,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   public func getStockItemAsRequest(options: GetStockItemOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -2817,6 +2999,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   public func getStockItemWithStreamingResponse(options: GetStockItemOptions? = nil) async throws
     -> ByteStream
   {
@@ -2840,6 +3024,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   public func getSwatch(options: GetSwatchOptions? = nil) async throws -> Swatch {
     let result = try await getSwatchWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -2856,6 +3042,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns a bare enum (value-type response codegen fixture), with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   public func getSwatchWithHTTPInfo(options: GetSwatchOptions? = nil) async throws -> ApiResult<
     Swatch
   > {
@@ -2905,6 +3093,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   public func getSwatchAsRequest(options: GetSwatchOptions? = nil) async throws -> BuiltRequest {
     return try await buildRequest(getSwatchParams(options: options))
   }
@@ -2914,6 +3104,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   public func getSwatchWithStreamingResponse(options: GetSwatchOptions? = nil) async throws
     -> ByteStream
   {
@@ -2937,6 +3129,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   public func getSwatchGroups(options: GetSwatchGroupsOptions? = nil) async throws -> [[String:
     Swatch]]
   {
@@ -2955,6 +3149,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns swatches grouped as an array of string-keyed enum maps, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   public func getSwatchGroupsWithHTTPInfo(options: GetSwatchGroupsOptions? = nil) async throws
     -> ApiResult<[[String: Swatch]]>
   {
@@ -3004,6 +3200,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   public func getSwatchGroupsAsRequest(options: GetSwatchGroupsOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -3015,6 +3213,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   public func getSwatchGroupsWithStreamingResponse(options: GetSwatchGroupsOptions? = nil)
     async throws -> ByteStream
   {
@@ -3038,6 +3238,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   public func getTimestampGroups(options: GetTimestampGroupsOptions? = nil) async throws
     -> [[String: Date]]
   {
@@ -3056,6 +3258,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns timestamps grouped as an array of string-keyed maps, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   public func getTimestampGroupsWithHTTPInfo(options: GetTimestampGroupsOptions? = nil) async throws
     -> ApiResult<[[String: Date]]>
   {
@@ -3107,6 +3311,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   public func getTimestampGroupsAsRequest(options: GetTimestampGroupsOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -3118,6 +3324,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   public func getTimestampGroupsWithStreamingResponse(options: GetTimestampGroupsOptions? = nil)
     async throws -> ByteStream
   {
@@ -3141,6 +3349,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   public func getTree(options: GetTreeOptions? = nil) async throws -> TreeNode {
     let result = try await getTreeWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -3157,6 +3367,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Returns a self-referential tree (recursive-type codegen fixture), with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   public func getTreeWithHTTPInfo(options: GetTreeOptions? = nil) async throws -> ApiResult<
     TreeNode
   > {
@@ -3206,6 +3418,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   public func getTreeAsRequest(options: GetTreeOptions? = nil) async throws -> BuiltRequest {
     return try await buildRequest(getTreeParams(options: options))
   }
@@ -3215,6 +3429,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   public func getTreeWithStreamingResponse(options: GetTreeOptions? = nil) async throws
     -> ByteStream
   {
@@ -3244,6 +3460,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// ```
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   public func getWorkspace(quote: String, options: GetWorkspaceOptions) async throws -> Workspace {
     let result = try await getWorkspaceWithHTTPInfo(quote: quote, options: options)
     guard let data = result.data else {
@@ -3260,6 +3478,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Reads a workspace, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   public func getWorkspaceWithHTTPInfo(quote: String, options: GetWorkspaceOptions) async throws
     -> ApiResult<Workspace>
   {
@@ -3330,6 +3550,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   public func getWorkspaceAsRequest(quote: String, options: GetWorkspaceOptions) async throws
     -> BuiltRequest
   {
@@ -3341,6 +3563,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   public func getWorkspaceWithStreamingResponse(quote: String, options: GetWorkspaceOptions)
     async throws -> ByteStream
   {
@@ -3372,6 +3596,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// ```
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   public func headMemo(memoId: String, options: HeadMemoOptions? = nil) async throws {
     let result = try await headMemoWithHTTPInfo(memoId: memoId, options: options)
     _ = result
@@ -3380,6 +3606,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Checks that a memo exists with a HEAD request, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   public func headMemoWithHTTPInfo(memoId: String, options: HeadMemoOptions? = nil) async throws
     -> ApiResult<Void>
   {
@@ -3437,6 +3665,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   public func headMemoAsRequest(memoId: String, options: HeadMemoOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -3460,6 +3690,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   public func listNativeAmounts(options: ListNativeAmountsOptions? = nil) async throws
     -> [ExactDecimal]
   {
@@ -3478,6 +3710,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Reads a list of exact decimals as the whole response body, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   public func listNativeAmountsWithHTTPInfo(options: ListNativeAmountsOptions? = nil) async throws
     -> ApiResult<[ExactDecimal]>
   {
@@ -3528,6 +3762,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   public func listNativeAmountsAsRequest(options: ListNativeAmountsOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -3539,6 +3775,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   public func listNativeAmountsWithStreamingResponse(options: ListNativeAmountsOptions? = nil)
     async throws -> ByteStream
   {
@@ -3562,6 +3800,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   public func lookupAccount(options: LookupAccountOptions) async throws -> Account {
     let result = try await lookupAccountWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -3578,6 +3818,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Looks an account up by a password-formatted query and header value, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   public func lookupAccountWithHTTPInfo(options: LookupAccountOptions) async throws -> ApiResult<
     Account
   > {
@@ -3640,6 +3882,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   public func lookupAccountAsRequest(options: LookupAccountOptions) async throws -> BuiltRequest {
     return try await buildRequest(lookupAccountParams(options: options))
   }
@@ -3649,6 +3893,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   public func lookupAccountWithStreamingResponse(options: LookupAccountOptions) async throws
     -> ByteStream
   {
@@ -3680,6 +3926,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// ```
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   public func optionsMemo(memoId: String, options: OptionsMemoOptions? = nil) async throws {
     let result = try await optionsMemoWithHTTPInfo(memoId: memoId, options: options)
     _ = result
@@ -3688,6 +3936,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   public func optionsMemoWithHTTPInfo(memoId: String, options: OptionsMemoOptions? = nil)
     async throws -> ApiResult<Void>
   {
@@ -3747,6 +3997,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   public func optionsMemoAsRequest(memoId: String, options: OptionsMemoOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -3796,6 +4048,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// ```
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   public func patchMemo(memoId: String, memo: Memo, options: PatchMemoOptions? = nil) async throws
     -> Memo
   {
@@ -3814,6 +4068,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Changes a memo with a PATCH request, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   public func patchMemoWithHTTPInfo(memoId: String, memo: Memo, options: PatchMemoOptions? = nil)
     async throws -> ApiResult<Memo>
   {
@@ -3873,6 +4129,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   public func patchMemoAsRequest(memoId: String, memo: Memo, options: PatchMemoOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -3884,6 +4142,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   public func patchMemoWithStreamingResponse(
     memoId: String, memo: Memo, options: PatchMemoOptions? = nil
   ) async throws -> ByteStream {
@@ -3915,6 +4175,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   public func placeOrder(order: Order? = nil, options: PlaceOrderOptions? = nil) async throws
     -> Order
   {
@@ -3937,6 +4199,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   public func placeOrderWithHTTPInfo(order: Order? = nil, options: PlaceOrderOptions? = nil)
     async throws -> ApiResult<Order>
   {
@@ -3992,6 +4256,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   public func placeOrderAsRequest(order: Order? = nil, options: PlaceOrderOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -4007,6 +4273,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   public func placeOrderWithStreamingResponse(
     order: Order? = nil, options: PlaceOrderOptions? = nil
   ) async throws -> ByteStream {
@@ -4030,6 +4298,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   public func planShelves(options: PlanShelvesOptions) async throws -> File2 {
     let result = try await planShelvesWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -4046,6 +4316,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Plan the shelves, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   public func planShelvesWithHTTPInfo(options: PlanShelvesOptions) async throws -> ApiResult<File2>
   {
     let params = try planShelvesParams(options: options)
@@ -4109,6 +4381,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   public func planShelvesAsRequest(options: PlanShelvesOptions) async throws -> BuiltRequest {
     return try await buildRequest(planShelvesParams(options: options))
   }
@@ -4118,6 +4392,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   public func planShelvesWithStreamingResponse(options: PlanShelvesOptions) async throws
     -> ByteStream
   {
@@ -4145,6 +4421,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - ``BadRequestException`` on HTTP 400
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   public func reserveStock(options: ReserveStockOptions? = nil) async throws -> ReserveStockResponse
   {
     let result = try await reserveStockWithHTTPInfo(options: options)
@@ -4165,6 +4443,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - ``BadRequestException`` on HTTP 400
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   public func reserveStockWithHTTPInfo(options: ReserveStockOptions? = nil) async throws
     -> ApiResult<ReserveStockResponse>
   {
@@ -4249,6 +4529,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   public func reserveStockAsRequest(options: ReserveStockOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -4263,6 +4545,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - ``BadRequestException`` on HTTP 400
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   public func reserveStockWithStreamingResponse(options: ReserveStockOptions? = nil) async throws
     -> ByteStream
   {
@@ -4286,6 +4570,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   public func searchStore(options: SearchStoreOptions? = nil) async throws -> [Order] {
     let result = try await searchStoreWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -4302,6 +4588,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Searches the store; exercises content-encoded, Set and time-of-day parameters, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   public func searchStoreWithHTTPInfo(options: SearchStoreOptions? = nil) async throws -> ApiResult<
     [Order]
   > {
@@ -4373,6 +4661,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   public func searchStoreAsRequest(options: SearchStoreOptions? = nil) async throws -> BuiltRequest
   {
     return try await buildRequest(searchStoreParams(options: options))
@@ -4383,6 +4673,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   public func searchStoreWithStreamingResponse(options: SearchStoreOptions? = nil) async throws
     -> ByteStream
   {
@@ -4411,6 +4703,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   public func submitAllowance(allowance: Allowance, options: SubmitAllowanceOptions? = nil)
     async throws
   {
@@ -4422,6 +4716,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   public func submitAllowanceWithHTTPInfo(
     allowance: Allowance, options: SubmitAllowanceOptions? = nil
   ) async throws -> ApiResult<Void> {
@@ -4474,6 +4770,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   public func submitAllowanceAsRequest(allowance: Allowance, options: SubmitAllowanceOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -4509,6 +4807,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// ```
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   public func submitTicket(submitTicket: SubmitTicket, options: SubmitTicketOptions? = nil)
     async throws -> SubmitTicket
   {
@@ -4532,6 +4832,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - ``ResponseTooLargeModelException`` on HTTP 503 with a ``ResponseTooLarge`` body
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   public func submitTicketWithHTTPInfo(
     submitTicket: SubmitTicket, options: SubmitTicketOptions? = nil
   ) async throws -> ApiResult<SubmitTicket> {
@@ -4595,6 +4897,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   public func submitTicketAsRequest(submitTicket: SubmitTicket, options: SubmitTicketOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -4611,6 +4915,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - ``ResponseTooLargeModelException`` on HTTP 503 with a ``ResponseTooLarge`` body
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   public func submitTicketWithStreamingResponse(
     submitTicket: SubmitTicket, options: SubmitTicketOptions? = nil
   ) async throws -> ByteStream {
@@ -4634,6 +4940,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   public func submitTicket_0(options: SubmitTicket0Options? = nil) async throws {
     let result = try await submitTicket_0WithHTTPInfo(options: options)
     _ = result
@@ -4642,6 +4950,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Submits the last ticket again, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   public func submitTicket_0WithHTTPInfo(options: SubmitTicket0Options? = nil) async throws
     -> ApiResult<Void>
   {
@@ -4691,6 +5001,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   public func submitTicket_0AsRequest(options: SubmitTicket0Options? = nil) async throws
     -> BuiltRequest
   {
@@ -4715,6 +5027,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   public func ticketsSettings(ticketCode: String, options: TicketsSettingsOptions? = nil)
     async throws -> TicketSettings
   {
@@ -4733,6 +5047,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Reads the settings of a ticket, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   public func ticketsSettingsWithHTTPInfo(
     ticketCode: String, options: TicketsSettingsOptions? = nil
   ) async throws -> ApiResult<TicketSettings> {
@@ -4793,6 +5109,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   public func ticketsSettingsAsRequest(ticketCode: String, options: TicketsSettingsOptions? = nil)
     async throws -> BuiltRequest
   {
@@ -4804,6 +5122,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   public func ticketsSettingsWithStreamingResponse(
     ticketCode: String, options: TicketsSettingsOptions? = nil
   ) async throws -> ByteStream {
@@ -4835,6 +5155,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// ```
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   public func traceMemo(memoId: String, options: TraceMemoOptions? = nil) async throws {
     let result = try await traceMemoWithHTTPInfo(memoId: memoId, options: options)
     _ = result
@@ -4843,6 +5165,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// Echoes a memo request with a TRACE request, with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   public func traceMemoWithHTTPInfo(memoId: String, options: TraceMemoOptions? = nil) async throws
     -> ApiResult<Void>
   {
@@ -4901,6 +5225,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   public func traceMemoAsRequest(memoId: String, options: TraceMemoOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -4925,6 +5251,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - streamOptions: The stream settings (`idleTimeout`, `maxReconnects`, `reconnectDelay`, `lastEventId` and `maxEventBytes`), or nil for the defaults.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/notices`
   public func watchNoticesStream(
     options: WatchNoticesOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> SseStream<String> {
@@ -4976,6 +5304,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/notices`
   public func watchNoticesStreamAsRequest(
     options: WatchNoticesOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> BuiltRequest {
@@ -5001,6 +5331,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - streamOptions: The stream settings (`idleTimeout`, `maxReconnects`, `reconnectDelay`, `lastEventId` and `maxEventBytes`), or nil for the defaults.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/envelopes`
   public func watchOrderEnvelopesStream(
     options: WatchOrderEnvelopesOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> SseStream<Order> {
@@ -5054,6 +5386,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/envelopes`
   public func watchOrderEnvelopesStreamAsRequest(
     options: WatchOrderEnvelopesOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> BuiltRequest {
@@ -5079,6 +5413,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   ///   - streamOptions: The stream settings (`idleTimeout`, `maxReconnects`, `reconnectDelay`, `lastEventId` and `maxEventBytes`), or nil for the defaults.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/events`
   public func watchOrdersStream(
     options: WatchOrdersOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> SseStream<Order> {
@@ -5136,6 +5472,8 @@ public final class StoreApi: BaseApi, StoreApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/events`
   public func watchOrdersStreamAsRequest(
     options: WatchOrdersOptions? = nil, streamOptions: StreamOptions? = nil
   ) async throws -> BuiltRequest {

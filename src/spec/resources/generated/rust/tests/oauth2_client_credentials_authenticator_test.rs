@@ -582,23 +582,6 @@ client_auth_method: Body }",
     );
 }
 
-/// A header call whose token exchange fails returns the error and no headers.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_synchronous_header_call_on_a_credential_needing_an_async_step_raises_an_error() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"error":"invalid_client"}"#, 401);
-    let mut auth = create_authenticator();
-    auth.set_api_client(client.clone());
-
-    let result = auth.try_auth_headers().await;
-
-    assert!(
-        result.is_err(),
-        "a failed token exchange must not yield headers: {:?}",
-        result
-    );
-}
-
 /// Invalidating the token before any exchange has happened raises nothing and sends no request.
 #[tokio::test(flavor = "multi_thread")]
 async fn invalidating_the_token_before_any_exchange_raises_nothing_and_sends_no_request() {

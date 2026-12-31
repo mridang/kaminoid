@@ -33,23 +33,27 @@ defmodule PetstoreClient.Models.LetterRoute do
     ]
   end
 
+  @doc false
+  # Whether each element can be null, in index order.
+  @spec null_elements() :: [boolean()]
+  def null_elements do
+    [
+      false,
+      false
+    ]
+  end
+
   @doc """
-  Decodes a JSON array into the tuple. An array of any other length raises `SerializationException`, and so does a value that is not an array or an element that is null.
+  Decodes a JSON array into the tuple. An array of any other length raises `SerializationException`, and so does a value that is not an array or a null in an element that is not nullable.
   """
   @spec build(term()) :: t()
   def build(data) when is_list(data) and length(data) == 2 do
     data
-    |> Enum.zip(Enum.with_index(element_types()))
-    |> Enum.map(fn
-      {nil, {_type, index}} ->
-        raise PetstoreClient.Errors.SerializationException,
-          message: "Expected a value for element #{index} of LetterRoute, got null"
-
-      {item, {type, index}} ->
-        PetstoreClient.ObjectSerializer.decode_at(index, fn ->
-          PetstoreClient.ObjectSerializer.convert_to_type(item, type)
-        end)
-    end)
+    |> PetstoreClient.ObjectSerializer.decode_elements(
+      element_types(),
+      null_elements(),
+      "LetterRoute"
+    )
     |> List.to_tuple()
   end
 

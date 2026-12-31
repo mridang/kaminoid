@@ -4,8 +4,11 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::TransportOptions do
-  it 'a transport options builder refuses an unknown option rather than ignoring it' do
-    _ { Petstore::Client::TransportOptions.builder.no_such_option(1) }.must_raise NoMethodError
+  describe 'language specifics' do
+    # Limit: Ruby resolves a method at run time, so an unknown option can be written; elsewhere it is a compile error.
+    it 'a transport options builder refuses an unknown option rather than ignoring it' do
+      _ { Petstore::Client::TransportOptions.builder.no_such_option(1) }.must_raise NoMethodError
+    end
   end
 
   it 'the verifySsl option defaults to true' do

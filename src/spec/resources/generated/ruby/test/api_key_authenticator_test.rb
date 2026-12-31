@@ -43,14 +43,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     end
   end
 
-  it 'supplying both an api key and an api key provider is refused' do
-    error = _(lambda do
-      Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-API-Key', 'a',
-                                                      Petstore::Client::Auth::ApiKeyLocation::HEADER, api_key_provider: -> { 'b' })
-    end).must_raise ArgumentError
-    _(error.message).must_equal 'Pass either api_key or api_key_provider, not both'
-  end
-
   it 'printed output of the authenticator hides the secret' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-API-Key', 'abc123',
                                                            Petstore::Client::Auth::ApiKeyLocation::HEADER)

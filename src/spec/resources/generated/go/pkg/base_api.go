@@ -33,6 +33,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -533,9 +534,9 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 	}
 	requestURL := params.path
 	if !strings.HasPrefix(requestURL, "http://") && !strings.HasPrefix(requestURL, "https://") {
-		// Strip trailing slash from baseUrl when path starts with `/` so
-		// baseUrl='https://x/' + path='/y' produces 'https://x/y', not
-		// 'https://x//y' which most servers route to 404.
+		/* Strip trailing slash from baseUrl when path starts with `/` so
+		 * baseUrl='https://x/' + path='/y' produces 'https://x/y', not
+		 * 'https://x//y' which most servers route to 404. */
 		base := b.config.BaseURL()
 		if strings.HasPrefix(params.path, "/") {
 			base = strings.TrimRight(base, "/")
@@ -1091,7 +1092,7 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 		 * cannot be replayed is not sent again. */
 		if response.StatusCode == http.StatusUnauthorized && !replayed && !streamBody && !ownAuthorization {
 			if challenger, ok := effectiveAuth.(auth.ChallengeAuthenticator); ok {
-				// A server may send one line per scheme, so every line is read, joined as one value.
+				/* A server may send one line per scheme, so every line is read, joined as one value. */
 				if challenge := strings.Join(response.Headers.Values("WWW-Authenticate"), ", "); challenge != "" && challenger.AcceptChallenge(challenge) {
 					replayed = true
 					attempt = 1
@@ -1858,12 +1859,17 @@ func serializeBodyOrdered(body any, contentType string, rawBody bool, order []st
 			 *    `+` for spaces (HTML form-encoding), matching every other SDK.
 			 * url.Values.Encode also sorts keys for deterministic output. */
 			var pairs []string
-			add := func(k, v string, allowReserved bool) {
+			add := func(k, v string, allowReserved bool) error {
+				/* A lone surrogate has no UTF-8 form: its bytes are refused, not sent. */
+				if !utf8.ValidString(k) || !utf8.ValidString(v) {
+					return newSerializationException("a form field holds text that is not valid UTF-8", nil)
+				}
 				if allowReserved {
 					pairs = append(pairs, url.QueryEscape(k)+"="+encodeQueryAllowingReserved(v))
-					return
+					return nil
 				}
 				pairs = append(pairs, url.QueryEscape(k)+"="+url.QueryEscape(v))
+				return nil
 			}
 			for _, k := range orderedKeys(params, order) {
 				v := params[k]
@@ -1885,7 +1891,9 @@ func serializeBodyOrdered(body any, contentType string, rawBody bool, order []st
 					if err != nil {
 						return nil, err
 					}
-					add(k, string(text), allowReserved)
+					if err := add(k, string(text), allowReserved); err != nil {
+						return nil, err
+					}
 					continue
 				}
 				if isFormComposite(v) {
@@ -1894,17 +1902,23 @@ func serializeBodyOrdered(body any, contentType string, rawBody bool, order []st
 						return nil, err
 					}
 					for _, text := range texts {
-						add(k, text, allowReserved)
+						if err := add(k, text, allowReserved); err != nil {
+							return nil, err
+						}
 					}
 					continue
 				}
 				if items, isArray := toStringSlice(v); isArray {
 					for _, item := range items {
-						add(k, item, allowReserved)
+						if err := add(k, item, allowReserved); err != nil {
+							return nil, err
+						}
 					}
 					continue
 				}
-				add(k, stringify(v), allowReserved)
+				if err := add(k, stringify(v), allowReserved); err != nil {
+					return nil, err
+				}
 			}
 			return []byte(strings.Join(pairs, "&")), nil
 		}

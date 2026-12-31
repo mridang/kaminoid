@@ -130,23 +130,6 @@ describe('PetApi', () => {
     expect(decoded?.microchipId).toBe(-9223372036854775808n);
   });
 
-  test('a model given as a plain map sends the same body as the model and returns a model', async () => {
-    const bodies: string[] = [];
-    const recordingClient: ApiClient = {
-      async sendRequest(_method: string, _url: string, _headers: Record<string, string>, body: unknown): Promise<ApiHttpResponse> {
-        bodies.push(String(body));
-        return { statusCode: 200, body: '{"id":1,"name":"rex","photoUrls":[]}', headers: new ResponseHeaders({ 'content-type': 'application/json' }) };
-      },
-    };
-    const recordingApi = new PetApi(recordingClient, Configuration.builder().baseUrl('https://client-base.example.com').build());
-
-    await recordingApi.addPet(new Pet({ name: 'rex', photoUrls: new Set(['a']), category: new Category({ id: 1n }) }));
-    const added = await recordingApi.addPet({ name: 'rex', category: { id: 1n }, photoUrls: new Set(['a']) });
-
-    expect(bodies[1]).toBe(bodies[0]);
-    expect(added).toBeInstanceOf(Pet);
-  });
-
   test('finding pets by status returns the matching pets', async () => {
     const result = await api.findPetsByStatus({ status: PetStatusEnum.Available });
 
@@ -2825,5 +2808,25 @@ describe('operation metadata', () => {
 
     await expect(api.findPetsByStatus()).rejects.toBe(refusal);
     expect(sent).toBe(0);
+  });
+});
+
+describe('language specifics', () => {
+  // Limit: TypeScript types are structural, so an object literal is accepted where a model is declared.
+  test('a model given as a plain map sends the same body as the model and returns a model', async () => {
+    const bodies: string[] = [];
+    const recordingClient: ApiClient = {
+      async sendRequest(_method: string, _url: string, _headers: Record<string, string>, body: unknown): Promise<ApiHttpResponse> {
+        bodies.push(String(body));
+        return { statusCode: 200, body: '{"id":1,"name":"rex","photoUrls":[]}', headers: new ResponseHeaders({ 'content-type': 'application/json' }) };
+      },
+    };
+    const recordingApi = new PetApi(recordingClient, Configuration.builder().baseUrl('https://client-base.example.com').build());
+
+    await recordingApi.addPet(new Pet({ name: 'rex', photoUrls: new Set(['a']), category: new Category({ id: 1n }) }));
+    const added = await recordingApi.addPet({ name: 'rex', category: { id: 1n }, photoUrls: new Set(['a']) });
+
+    expect(bodies[1]).toBe(bodies[0]);
+    expect(added).toBeInstanceOf(Pet);
   });
 });

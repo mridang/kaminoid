@@ -28,6 +28,8 @@ interface TasksApiInterface {
      * The `getCurrentTask` operation.
      *
      * - Tags: tasks
+     *
+     * GET /tasks/current
      */
     suspend fun getCurrentTask(options: GetCurrentTaskOptions? = null): Task
 
@@ -35,6 +37,8 @@ interface TasksApiInterface {
      * The `getCurrentTask` operation with its status code, headers and body.
      *
      * - Tags: tasks
+     *
+     * GET /tasks/current
      */
     suspend fun getCurrentTaskWithHttpInfo(options: GetCurrentTaskOptions? = null): ApiResult<Task>
 
@@ -42,6 +46,8 @@ interface TasksApiInterface {
      * The request that `getCurrentTask` would send first, built and not sent.
      *
      * - Tags: tasks
+     *
+     * GET /tasks/current
      */
     suspend fun getCurrentTaskAsRequest(options: GetCurrentTaskOptions? = null): BuiltRequest
 
@@ -49,6 +55,8 @@ interface TasksApiInterface {
      * The `getCurrentTask` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: tasks
+     *
+     * GET /tasks/current
      */
     suspend fun getCurrentTaskWithStreamingResponse(options: GetCurrentTaskOptions? = null): ByteStream
 }

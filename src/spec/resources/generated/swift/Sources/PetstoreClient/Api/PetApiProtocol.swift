@@ -19,89 +19,121 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: apiKeyHeader or petStoreBearer
+  ///
+  /// `POST /pet`
   func addPet(pet: Pet, options: AddPetOptions?) async throws -> Pet
   /// The `addPet` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: apiKeyHeader or petStoreBearer
+  ///
+  /// `POST /pet`
   func addPetWithHTTPInfo(pet: Pet, options: AddPetOptions?) async throws -> ApiResult<Pet>
   /// The request of the `addPet` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: apiKeyHeader or petStoreBearer
+  ///
+  /// `POST /pet`
   func addPetAsRequest(pet: Pet, options: AddPetOptions?) async throws -> BuiltRequest
   /// The `addPet` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: apiKeyHeader or petStoreBearer
+  ///
+  /// `POST /pet`
   func addPetWithStreamingResponse(pet: Pet, options: AddPetOptions?) async throws -> ByteStream
   /// The `addPetLabel` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   func addPetLabel(petId: Int64, petLabel: PetLabel, options: AddPetLabelOptions?) async throws
   /// The `addPetLabel` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   func addPetLabelWithHTTPInfo(petId: Int64, petLabel: PetLabel, options: AddPetLabelOptions?)
     async throws -> ApiResult<Void>
   /// The request of the `addPetLabel` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   func addPetLabelAsRequest(petId: Int64, petLabel: PetLabel, options: AddPetLabelOptions?)
     async throws -> BuiltRequest
   /// The `addPetLabelForm` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   func addPetLabelForm(petId: Int64, options: AddPetLabelFormOptions) async throws
   /// The `addPetLabelForm` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   func addPetLabelFormWithHTTPInfo(petId: Int64, options: AddPetLabelFormOptions) async throws
     -> ApiResult<Void>
   /// The request of the `addPetLabelForm` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   func addPetLabelFormAsRequest(petId: Int64, options: AddPetLabelFormOptions) async throws
     -> BuiltRequest
   /// The `addPetPhotos` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/photos`
   func addPetPhotos(petId: Int64, options: AddPetPhotosOptions) async throws -> [Photo]
   /// The `addPetPhotos` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/photos`
   func addPetPhotosWithHTTPInfo(petId: Int64, options: AddPetPhotosOptions) async throws
     -> ApiResult<[Photo]>
   /// The request of the `addPetPhotos` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/photos`
   func addPetPhotosAsRequest(petId: Int64, options: AddPetPhotosOptions) async throws
     -> BuiltRequest
   /// The `addPetPhotos` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/photos`
   func addPetPhotosWithStreamingResponse(petId: Int64, options: AddPetPhotosOptions) async throws
     -> ByteStream
   /// The `addPetTreatment` operation.
   ///
   /// - Tags: pet
   /// - Security: petstore_auth (write:pets)
+  ///
+  /// `POST /pet/{petId}/treatment`
   func addPetTreatment(petId: Int64, petTreatment: PetTreatment, options: AddPetTreatmentOptions?)
     async throws -> PetTreatment
   /// The `addPetTreatment` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petstore_auth (write:pets)
+  ///
+  /// `POST /pet/{petId}/treatment`
   func addPetTreatmentWithHTTPInfo(
     petId: Int64, petTreatment: PetTreatment, options: AddPetTreatmentOptions?
   ) async throws -> ApiResult<PetTreatment>
@@ -109,6 +141,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petstore_auth (write:pets)
+  ///
+  /// `POST /pet/{petId}/treatment`
   func addPetTreatmentAsRequest(
     petId: Int64, petTreatment: PetTreatment, options: AddPetTreatmentOptions?
   ) async throws -> BuiltRequest
@@ -116,6 +150,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petstore_auth (write:pets)
+  ///
+  /// `POST /pet/{petId}/treatment`
   func addPetTreatmentWithStreamingResponse(
     petId: Int64, petTreatment: PetTreatment, options: AddPetTreatmentOptions?
   ) async throws -> ByteStream
@@ -123,97 +159,131 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/notes/append`
   func appendPetNote(petId: Int64, options: AppendPetNoteOptions?) async throws
   /// The `appendPetNote` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/notes/append`
   func appendPetNoteWithHTTPInfo(petId: Int64, options: AppendPetNoteOptions?) async throws
     -> ApiResult<Void>
   /// The request of the `appendPetNote` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/notes/append`
   func appendPetNoteAsRequest(petId: Int64, options: AppendPetNoteOptions?) async throws
     -> BuiltRequest
   /// The `attachPetFiles` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/attachments`
   func attachPetFiles(petId: Int64, options: AttachPetFilesOptions) async throws -> ApiResponse
   /// The `attachPetFiles` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/attachments`
   func attachPetFilesWithHTTPInfo(petId: Int64, options: AttachPetFilesOptions) async throws
     -> ApiResult<ApiResponse>
   /// The request of the `attachPetFiles` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/attachments`
   func attachPetFilesAsRequest(petId: Int64, options: AttachPetFilesOptions) async throws
     -> BuiltRequest
   /// The `attachPetFiles` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/attachments`
   func attachPetFilesWithStreamingResponse(petId: Int64, options: AttachPetFilesOptions)
     async throws -> ByteStream
   /// The `attachPetImage` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/images`
   func attachPetImage(petId: Int64, options: AttachPetImageOptions) async throws -> ApiResponse
   /// The `attachPetImage` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/images`
   func attachPetImageWithHTTPInfo(petId: Int64, options: AttachPetImageOptions) async throws
     -> ApiResult<ApiResponse>
   /// The request of the `attachPetImage` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/images`
   func attachPetImageAsRequest(petId: Int64, options: AttachPetImageOptions) async throws
     -> BuiltRequest
   /// The `attachPetImage` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/images`
   func attachPetImageWithStreamingResponse(petId: Int64, options: AttachPetImageOptions)
     async throws -> ByteStream
   /// The `createAdoption` operation.
   ///
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
+  ///
+  /// `POST /adoptions`
   func createAdoption(adoption: Adoption, options: CreateAdoptionOptions?) async throws -> Adoption
   /// The `createAdoption` operation with its status code, headers and body.
   ///
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
+  ///
+  /// `POST /adoptions`
   func createAdoptionWithHTTPInfo(adoption: Adoption, options: CreateAdoptionOptions?) async throws
     -> ApiResult<Adoption>
   /// The request of the `createAdoption` operation, built and not sent.
   ///
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
+  ///
+  /// `POST /adoptions`
   func createAdoptionAsRequest(adoption: Adoption, options: CreateAdoptionOptions?) async throws
     -> BuiltRequest
   /// The `createAdoption` operation with its body unread and undecoded.
   ///
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
+  ///
+  /// `POST /adoptions`
   func createAdoptionWithStreamingResponse(adoption: Adoption, options: CreateAdoptionOptions?)
     async throws -> ByteStream
   /// The `deletePet` operation.
   ///
   /// - Tags: pet
   /// - Security: adminBasic or machineAuth (pets:write)
+  ///
+  /// `DELETE /pet/{petId}`
   func deletePet(petId: Int64, options: DeletePetOptions?) async throws
   /// The `deletePet` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: adminBasic or machineAuth (pets:write)
+  ///
+  /// `DELETE /pet/{petId}`
   func deletePetWithHTTPInfo(petId: Int64, options: DeletePetOptions?) async throws -> ApiResult<
     Void
   >
@@ -221,17 +291,23 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: adminBasic or machineAuth (pets:write)
+  ///
+  /// `DELETE /pet/{petId}`
   func deletePetAsRequest(petId: Int64, options: DeletePetOptions?) async throws -> BuiltRequest
   /// The `downloadPetDocument` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/documents/{documentId}`
   func downloadPetDocument(petId: Int64, documentId: Int64, options: DownloadPetDocumentOptions?)
     async throws -> ByteStream
   /// The `downloadPetDocument` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/documents/{documentId}`
   func downloadPetDocumentWithHTTPInfo(
     petId: Int64, documentId: Int64, options: DownloadPetDocumentOptions?
   ) async throws -> ApiResult<ByteStream>
@@ -239,6 +315,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/documents/{documentId}`
   func downloadPetDocumentAsRequest(
     petId: Int64, documentId: Int64, options: DownloadPetDocumentOptions?
   ) async throws -> BuiltRequest
@@ -246,23 +324,31 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/born-on/{bornOn}`
   func findPetsBornOn(bornOn: DateComponents, options: FindPetsBornOnOptions?) async throws -> [Pet]
   /// The `findPetsBornOn` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/born-on/{bornOn}`
   func findPetsBornOnWithHTTPInfo(bornOn: DateComponents, options: FindPetsBornOnOptions?)
     async throws -> ApiResult<[Pet]>
   /// The request of the `findPetsBornOn` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/born-on/{bornOn}`
   func findPetsBornOnAsRequest(bornOn: DateComponents, options: FindPetsBornOnOptions?) async throws
     -> BuiltRequest
   /// The `findPetsBornOn` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/born-on/{bornOn}`
   func findPetsBornOnWithStreamingResponse(bornOn: DateComponents, options: FindPetsBornOnOptions?)
     async throws -> ByteStream
   /// The `findPetsByStatus` operation.
@@ -271,6 +357,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  ///
+  /// `GET /pet/findByStatus`
   @available(
     *, deprecated,
     message:
@@ -283,6 +371,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  ///
+  /// `GET /pet/findByStatus`
   @available(
     *, deprecated,
     message:
@@ -297,6 +387,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  ///
+  /// `GET /pet/findByStatus`
   @available(
     *, deprecated,
     message:
@@ -309,6 +401,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  ///
+  /// `GET /pet/findByStatus`
   @available(
     *, deprecated,
     message:
@@ -320,6 +414,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/external`
   func getExternalPetInfo(
     petId: Int64, server: (any GetExternalPetInfoServer)?, options: GetExternalPetInfoOptions?
   ) async throws -> Pet
@@ -327,6 +423,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/external`
   func getExternalPetInfoWithHTTPInfo(
     petId: Int64, server: (any GetExternalPetInfoServer)?, options: GetExternalPetInfoOptions?
   ) async throws -> ApiResult<Pet>
@@ -334,6 +432,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/external`
   func getExternalPetInfoAsRequest(
     petId: Int64, server: (any GetExternalPetInfoServer)?, options: GetExternalPetInfoOptions?
   ) async throws -> BuiltRequest
@@ -341,6 +441,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/external`
   func getExternalPetInfoWithStreamingResponse(
     petId: Int64, server: (any GetExternalPetInfoServer)?, options: GetExternalPetInfoOptions?
   ) async throws -> ByteStream
@@ -348,6 +450,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/multi`
   func getMultiServerPetInfo(
     petId: Int64, server: (any GetMultiServerPetInfoServer)?, options: GetMultiServerPetInfoOptions?
   ) async throws -> Pet
@@ -355,6 +459,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/multi`
   func getMultiServerPetInfoWithHTTPInfo(
     petId: Int64, server: (any GetMultiServerPetInfoServer)?, options: GetMultiServerPetInfoOptions?
   ) async throws -> ApiResult<Pet>
@@ -362,6 +468,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/multi`
   func getMultiServerPetInfoAsRequest(
     petId: Int64, server: (any GetMultiServerPetInfoServer)?, options: GetMultiServerPetInfoOptions?
   ) async throws -> BuiltRequest
@@ -369,6 +477,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/multi`
   func getMultiServerPetInfoWithStreamingResponse(
     petId: Int64, server: (any GetMultiServerPetInfoServer)?, options: GetMultiServerPetInfoOptions?
   ) async throws -> ByteStream
@@ -376,41 +486,55 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar`
   func getPetAvatar(petId: Int64, options: GetPetAvatarOptions?) async throws -> ByteStream
   /// The `getPetAvatar` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar`
   func getPetAvatarWithHTTPInfo(petId: Int64, options: GetPetAvatarOptions?) async throws
     -> ApiResult<ByteStream>
   /// The request of the `getPetAvatar` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar`
   func getPetAvatarAsRequest(petId: Int64, options: GetPetAvatarOptions?) async throws
     -> BuiltRequest
   /// The `getPetAvatarThumbnail` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar/thumbnail`
   func getPetAvatarThumbnail(petId: Int64, options: GetPetAvatarThumbnailOptions?) async throws
     -> Data
   /// The `getPetAvatarThumbnail` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar/thumbnail`
   func getPetAvatarThumbnailWithHTTPInfo(petId: Int64, options: GetPetAvatarThumbnailOptions?)
     async throws -> ApiResult<Data>
   /// The request of the `getPetAvatarThumbnail` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar/thumbnail`
   func getPetAvatarThumbnailAsRequest(petId: Int64, options: GetPetAvatarThumbnailOptions?)
     async throws -> BuiltRequest
   /// The `getPetAvatarThumbnail` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar/thumbnail`
   func getPetAvatarThumbnailWithStreamingResponse(
     petId: Int64, options: GetPetAvatarThumbnailOptions?
   ) async throws -> ByteStream
@@ -419,6 +543,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}`
   @available(*, deprecated, message: "This operation is deprecated.")
   func getPetById(petId: Int64, server: (any GetPetByIdServer)?, options: GetPetByIdOptions?)
     async throws -> Pet
@@ -427,6 +553,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}`
   @available(*, deprecated, message: "This operation is deprecated.")
   func getPetByIdWithHTTPInfo(
     petId: Int64, server: (any GetPetByIdServer)?, options: GetPetByIdOptions?
@@ -436,6 +564,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}`
   @available(*, deprecated, message: "This operation is deprecated.")
   func getPetByIdAsRequest(
     petId: Int64, server: (any GetPetByIdServer)?, options: GetPetByIdOptions?
@@ -445,6 +575,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}`
   @available(*, deprecated, message: "This operation is deprecated.")
   func getPetByIdWithStreamingResponse(
     petId: Int64, server: (any GetPetByIdServer)?, options: GetPetByIdOptions?
@@ -453,56 +585,76 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byName/{name}`
   func getPetByName(name: String, options: GetPetByNameOptions) async throws -> Pet
   /// The `getPetByName` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byName/{name}`
   func getPetByNameWithHTTPInfo(name: String, options: GetPetByNameOptions) async throws
     -> ApiResult<Pet>
   /// The request of the `getPetByName` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byName/{name}`
   func getPetByNameAsRequest(name: String, options: GetPetByNameOptions) async throws
     -> BuiltRequest
   /// The `getPetByName` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byName/{name}`
   func getPetByNameWithStreamingResponse(name: String, options: GetPetByNameOptions) async throws
     -> ByteStream
   /// The `getPetByNote` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byNote`
   func getPetByNote(options: GetPetByNoteOptions) async throws -> Pet
   /// The `getPetByNote` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byNote`
   func getPetByNoteWithHTTPInfo(options: GetPetByNoteOptions) async throws -> ApiResult<Pet>
   /// The request of the `getPetByNote` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byNote`
   func getPetByNoteAsRequest(options: GetPetByNoteOptions) async throws -> BuiltRequest
   /// The `getPetByNote` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byNote`
   func getPetByNoteWithStreamingResponse(options: GetPetByNoteOptions) async throws -> ByteStream
   /// The `getPetPassport` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-fern-availability="beta"
+  ///
+  /// `GET /pet/{petId}/passport`
   func getPetPassport(petId: Int64, options: GetPetPassportOptions?) async throws -> PetPassport
   /// The `getPetPassport` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-fern-availability="beta"
+  ///
+  /// `GET /pet/{petId}/passport`
   func getPetPassportWithHTTPInfo(petId: Int64, options: GetPetPassportOptions?) async throws
     -> ApiResult<PetPassport>
   /// The request of the `getPetPassport` operation, built and not sent.
@@ -510,6 +662,8 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-fern-availability="beta"
+  ///
+  /// `GET /pet/{petId}/passport`
   func getPetPassportAsRequest(petId: Int64, options: GetPetPassportOptions?) async throws
     -> BuiltRequest
   /// The `getPetPassport` operation with its body unread and undecoded.
@@ -517,84 +671,112 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-fern-availability="beta"
+  ///
+  /// `GET /pet/{petId}/passport`
   func getPetPassportWithStreamingResponse(petId: Int64, options: GetPetPassportOptions?)
     async throws -> ByteStream
   /// The `getPetPhoto` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhoto(petId: Int64, photoId: Int64, options: GetPetPhotoOptions?) async throws
     -> ByteStream
   /// The `getPetPhoto` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhotoWithHTTPInfo(petId: Int64, photoId: Int64, options: GetPetPhotoOptions?)
     async throws -> ApiResult<ByteStream>
   /// The request of the `getPetPhoto` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhotoAsRequest(petId: Int64, photoId: Int64, options: GetPetPhotoOptions?) async throws
     -> BuiltRequest
   /// The `getPetPhotoJpeg` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhotoJpeg(petId: Int64, photoId: Int64, options: GetPetPhotoJpegOptions?) async throws
     -> ByteStream
   /// The `getPetPhotoJpeg` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhotoJpegWithHTTPInfo(petId: Int64, photoId: Int64, options: GetPetPhotoJpegOptions?)
     async throws -> ApiResult<ByteStream>
   /// The request of the `getPetPhotoJpeg` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhotoJpegAsRequest(petId: Int64, photoId: Int64, options: GetPetPhotoJpegOptions?)
     async throws -> BuiltRequest
   /// The `getPetPhotoPng` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhotoPng(petId: Int64, photoId: Int64, options: GetPetPhotoPngOptions?) async throws
     -> ByteStream
   /// The `getPetPhotoPng` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhotoPngWithHTTPInfo(petId: Int64, photoId: Int64, options: GetPetPhotoPngOptions?)
     async throws -> ApiResult<ByteStream>
   /// The request of the `getPetPhotoPng` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   func getPetPhotoPngAsRequest(petId: Int64, photoId: Int64, options: GetPetPhotoPngOptions?)
     async throws -> BuiltRequest
   /// The `getPetSummary` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/summary/{asOf}`
   func getPetSummary(petId: Int64, asOf: DateComponents, options: GetPetSummaryOptions) async throws
     -> String
   /// The `getPetSummary` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/summary/{asOf}`
   func getPetSummaryWithHTTPInfo(petId: Int64, asOf: DateComponents, options: GetPetSummaryOptions)
     async throws -> ApiResult<String>
   /// The request of the `getPetSummary` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/summary/{asOf}`
   func getPetSummaryAsRequest(petId: Int64, asOf: DateComponents, options: GetPetSummaryOptions)
     async throws -> BuiltRequest
   /// The `getPetSummary` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/summary/{asOf}`
   func getPetSummaryWithStreamingResponse(
     petId: Int64, asOf: DateComponents, options: GetPetSummaryOptions
   ) async throws -> ByteStream
@@ -602,29 +784,39 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/tag/{tagName}`
   func getPetTag(petId: Int64, tagName: String, options: GetPetTagOptions?) async throws -> Pet
   /// The `getPetTag` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/tag/{tagName}`
   func getPetTagWithHTTPInfo(petId: Int64, tagName: String, options: GetPetTagOptions?) async throws
     -> ApiResult<Pet>
   /// The request of the `getPetTag` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/tag/{tagName}`
   func getPetTagAsRequest(petId: Int64, tagName: String, options: GetPetTagOptions?) async throws
     -> BuiltRequest
   /// The `getPetTag` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/tag/{tagName}`
   func getPetTagWithStreamingResponse(petId: Int64, tagName: String, options: GetPetTagOptions?)
     async throws -> ByteStream
   /// The `getStagingPetInfo` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/staging`
   func getStagingPetInfo(
     petId: Int64, server: (any GetStagingPetInfoServer)?, options: GetStagingPetInfoOptions?
   ) async throws -> Pet
@@ -632,6 +824,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/staging`
   func getStagingPetInfoWithHTTPInfo(
     petId: Int64, server: (any GetStagingPetInfoServer)?, options: GetStagingPetInfoOptions?
   ) async throws -> ApiResult<Pet>
@@ -639,6 +833,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/staging`
   func getStagingPetInfoAsRequest(
     petId: Int64, server: (any GetStagingPetInfoServer)?, options: GetStagingPetInfoOptions?
   ) async throws -> BuiltRequest
@@ -646,6 +842,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/staging`
   func getStagingPetInfoWithStreamingResponse(
     petId: Int64, server: (any GetStagingPetInfoServer)?, options: GetStagingPetInfoOptions?
   ) async throws -> ByteStream
@@ -653,11 +851,15 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/archive`
   func listPetArchive(options: ListPetArchiveOptions?) async throws -> PetArchivePage
   /// The `listPetArchive` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/archive`
   func listPetArchiveWithHTTPInfo(options: ListPetArchiveOptions?) async throws -> ApiResult<
     PetArchivePage
   >
@@ -665,22 +867,30 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/archive`
   func listPetArchiveAsRequest(options: ListPetArchiveOptions?) async throws -> BuiltRequest
   /// The `listPetArchive` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/archive`
   func listPetArchiveWithStreamingResponse(options: ListPetArchiveOptions?) async throws
     -> ByteStream
   /// The `listPetCatalog` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   func listPetCatalog(options: ListPetCatalogOptions?) async throws -> PetCatalogPage
   /// The `listPetCatalog` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   func listPetCatalogWithHTTPInfo(options: ListPetCatalogOptions?) async throws -> ApiResult<
     PetCatalogPage
   >
@@ -688,27 +898,37 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   func listPetCatalogPages(options: ListPetCatalogOptions?) -> Paginator<Pet, String>
   /// The request of the `listPetCatalog` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   func listPetCatalogAsRequest(options: ListPetCatalogOptions?) async throws -> BuiltRequest
   /// The `listPetCatalog` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   func listPetCatalogWithStreamingResponse(options: ListPetCatalogOptions?) async throws
     -> ByteStream
   /// The `listPetEvents` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   func listPetEvents(options: ListPetEventsOptions?) async throws -> PetEventPage
   /// The `listPetEvents` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   func listPetEventsWithHTTPInfo(options: ListPetEventsOptions?) async throws -> ApiResult<
     PetEventPage
   >
@@ -716,51 +936,71 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   func listPetEventsPages(options: ListPetEventsOptions?) -> Paginator<String, String>
   /// The request of the `listPetEvents` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   func listPetEventsAsRequest(options: ListPetEventsOptions?) async throws -> BuiltRequest
   /// The `listPetEvents` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   func listPetEventsWithStreamingResponse(options: ListPetEventsOptions?) async throws -> ByteStream
   /// The `listPetFeed` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   func listPetFeed(options: ListPetFeedOptions?) async throws -> [Pet]
   /// The `listPetFeed` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   func listPetFeedWithHTTPInfo(options: ListPetFeedOptions?) async throws -> ApiResult<[Pet]>
   /// The items of the `listPetFeed` operation, read page by page.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   func listPetFeedPages(options: ListPetFeedOptions?) -> Paginator<Pet, Void>
   /// The request of the `listPetFeed` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   func listPetFeedAsRequest(options: ListPetFeedOptions?) async throws -> BuiltRequest
   /// The `listPetFeed` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   func listPetFeedWithStreamingResponse(options: ListPetFeedOptions?) async throws -> ByteStream
   /// The `listPetMatches` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/matches`
   func listPetMatches(options: ListPetMatchesOptions?) async throws -> PetMatchPage
   /// The `listPetMatches` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/matches`
   func listPetMatchesWithHTTPInfo(options: ListPetMatchesOptions?) async throws -> ApiResult<
     PetMatchPage
   >
@@ -768,22 +1008,30 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/matches`
   func listPetMatchesAsRequest(options: ListPetMatchesOptions?) async throws -> BuiltRequest
   /// The `listPetMatches` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/matches`
   func listPetMatchesWithStreamingResponse(options: ListPetMatchesOptions?) async throws
     -> ByteStream
   /// The `listPetNextUrl` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   func listPetNextUrl(options: ListPetNextUrlOptions?) async throws -> PetNextUrlPage
   /// The `listPetNextUrl` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   func listPetNextUrlWithHTTPInfo(options: ListPetNextUrlOptions?) async throws -> ApiResult<
     PetNextUrlPage
   >
@@ -791,16 +1039,22 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   func listPetNextUrlPages(options: ListPetNextUrlOptions?) -> Paginator<Pet, Void>
   /// The request of the `listPetNextUrl` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   func listPetNextUrlAsRequest(options: ListPetNextUrlOptions?) async throws -> BuiltRequest
   /// The `listPetNextUrl` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   func listPetNextUrlWithStreamingResponse(options: ListPetNextUrlOptions?) async throws
     -> ByteStream
   /// The `listPetNotes` operation.
@@ -808,12 +1062,16 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   func listPetNotes(options: ListPetNotesOptions?) async throws -> PetNotePage
   /// The `listPetNotes` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   func listPetNotesWithHTTPInfo(options: ListPetNotesOptions?) async throws -> ApiResult<
     PetNotePage
   >
@@ -822,28 +1080,38 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   func listPetNotesPages(options: ListPetNotesOptions?) -> Paginator<String, String>
   /// The request of the `listPetNotes` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   func listPetNotesAsRequest(options: ListPetNotesOptions?) async throws -> BuiltRequest
   /// The `listPetNotes` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   func listPetNotesWithStreamingResponse(options: ListPetNotesOptions?) async throws -> ByteStream
   /// The `listPetOffsets` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   func listPetOffsets(options: ListPetOffsetsOptions?) async throws -> PetOffsetPage
   /// The `listPetOffsets` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   func listPetOffsetsWithHTTPInfo(options: ListPetOffsetsOptions?) async throws -> ApiResult<
     PetOffsetPage
   >
@@ -851,54 +1119,74 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   func listPetOffsetsPages(options: ListPetOffsetsOptions?) -> Paginator<Pet, Int>
   /// The request of the `listPetOffsets` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   func listPetOffsetsAsRequest(options: ListPetOffsetsOptions?) async throws -> BuiltRequest
   /// The `listPetOffsets` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   func listPetOffsetsWithStreamingResponse(options: ListPetOffsetsOptions?) async throws
     -> ByteStream
   /// The `listPetPageNumbers` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   func listPetPageNumbers(options: ListPetPageNumbersOptions?) async throws -> PetPageNumberPage
   /// The `listPetPageNumbers` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   func listPetPageNumbersWithHTTPInfo(options: ListPetPageNumbersOptions?) async throws
     -> ApiResult<PetPageNumberPage>
   /// The items of the `listPetPageNumbers` operation, read page by page.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   func listPetPageNumbersPages(options: ListPetPageNumbersOptions?) -> Paginator<Pet, Int>
   /// The request of the `listPetPageNumbers` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   func listPetPageNumbersAsRequest(options: ListPetPageNumbersOptions?) async throws -> BuiltRequest
   /// The `listPetPageNumbers` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   func listPetPageNumbersWithStreamingResponse(options: ListPetPageNumbersOptions?) async throws
     -> ByteStream
   /// The `listPetsAfter` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   func listPetsAfter(options: ListPetsAfterOptions?) async throws -> PetAfterPage
   /// The `listPetsAfter` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   func listPetsAfterWithHTTPInfo(options: ListPetsAfterOptions?) async throws -> ApiResult<
     PetAfterPage
   >
@@ -906,72 +1194,100 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   func listPetsAfterPages(options: ListPetsAfterOptions?) -> Paginator<Pet, String>
   /// The request of the `listPetsAfter` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   func listPetsAfterAsRequest(options: ListPetsAfterOptions?) async throws -> BuiltRequest
   /// The `listPetsAfter` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   func listPetsAfterWithStreamingResponse(options: ListPetsAfterOptions?) async throws -> ByteStream
   /// The `postNote` operation.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   func postNote(postNoteRequest: PostNoteRequest, options: PostNoteOptions?) async throws
   /// The `postNote` operation with its status code, headers and body.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   func postNoteWithHTTPInfo(postNoteRequest: PostNoteRequest, options: PostNoteOptions?)
     async throws -> ApiResult<Void>
   /// The request of the `postNote` operation, built and not sent.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   func postNoteAsRequest(postNoteRequest: PostNoteRequest, options: PostNoteOptions?) async throws
     -> BuiltRequest
   /// The `postNoteXml` operation.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   func postNoteXml(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions?) async throws
   /// The `postNoteXml` operation with its status code, headers and body.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   func postNoteXmlWithHTTPInfo(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions?)
     async throws -> ApiResult<Void>
   /// The request of the `postNoteXml` operation, built and not sent.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   func postNoteXmlAsRequest(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions?)
     async throws -> BuiltRequest
   /// The `readPetAsMachine` operation.
   ///
   /// - Tags: pet
   /// - Security: machineAuth (pets:read)
+  ///
+  /// `GET /pet/{petId}/machine-read`
   func readPetAsMachine(petId: Int64, options: ReadPetAsMachineOptions?) async throws -> Pet
   /// The `readPetAsMachine` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: machineAuth (pets:read)
+  ///
+  /// `GET /pet/{petId}/machine-read`
   func readPetAsMachineWithHTTPInfo(petId: Int64, options: ReadPetAsMachineOptions?) async throws
     -> ApiResult<Pet>
   /// The request of the `readPetAsMachine` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: machineAuth (pets:read)
+  ///
+  /// `GET /pet/{petId}/machine-read`
   func readPetAsMachineAsRequest(petId: Int64, options: ReadPetAsMachineOptions?) async throws
     -> BuiltRequest
   /// The `readPetAsMachine` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: machineAuth (pets:read)
+  ///
+  /// `GET /pet/{petId}/machine-read`
   func readPetAsMachineWithStreamingResponse(petId: Int64, options: ReadPetAsMachineOptions?)
     async throws -> ByteStream
   /// The `recordPetCatalogEntry` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/catalog-entries`
   func recordPetCatalogEntry(
     petId: Int64,
     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields:
@@ -981,6 +1297,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/catalog-entries`
   func recordPetCatalogEntryWithHTTPInfo(
     petId: Int64,
     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields:
@@ -991,6 +1309,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/catalog-entries`
   func recordPetCatalogEntryAsRequest(
     petId: Int64,
     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields:
@@ -1001,29 +1321,39 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/webhooks`
   func registerPetWebhook(petId: Int64, options: RegisterPetWebhookOptions) async throws
   /// The `registerPetWebhook` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/webhooks`
   func registerPetWebhookWithHTTPInfo(petId: Int64, options: RegisterPetWebhookOptions) async throws
     -> ApiResult<Void>
   /// The request of the `registerPetWebhook` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/webhooks`
   func registerPetWebhookAsRequest(petId: Int64, options: RegisterPetWebhookOptions) async throws
     -> BuiltRequest
   /// The `schedulePetReminder` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/reminder`
   func schedulePetReminder(petId: Int64, options: SchedulePetReminderOptions, petLabel: PetLabel?)
     async throws
   /// The `schedulePetReminder` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/reminder`
   func schedulePetReminderWithHTTPInfo(
     petId: Int64, options: SchedulePetReminderOptions, petLabel: PetLabel?
   ) async throws -> ApiResult<Void>
@@ -1031,6 +1361,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/reminder`
   func schedulePetReminderAsRequest(
     petId: Int64, options: SchedulePetReminderOptions, petLabel: PetLabel?
   ) async throws -> BuiltRequest
@@ -1039,12 +1371,16 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   func searchPetsByOwner(options: SearchPetsByOwnerOptions) async throws -> PetNotePage
   /// The `searchPetsByOwner` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   func searchPetsByOwnerWithHTTPInfo(options: SearchPetsByOwnerOptions) async throws -> ApiResult<
     PetNotePage
   >
@@ -1053,24 +1389,32 @@ public protocol PetApiProtocol: Sendable {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   func searchPetsByOwnerPages(options: SearchPetsByOwnerOptions) -> Paginator<String, String>
   /// The request of the `searchPetsByOwner` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   func searchPetsByOwnerAsRequest(options: SearchPetsByOwnerOptions) async throws -> BuiltRequest
   /// The `searchPetsByOwner` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   func searchPetsByOwnerWithStreamingResponse(options: SearchPetsByOwnerOptions) async throws
     -> ByteStream
   /// The `setPetAvatar` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatar(
     petId: Int64, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions?)
     async throws
@@ -1078,6 +1422,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatarWithHTTPInfo(
     petId: Int64, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions?
   ) async throws -> ApiResult<Void>
@@ -1085,6 +1431,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatarAsRequest(
     petId: Int64, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions?
   ) async throws -> BuiltRequest
@@ -1092,12 +1440,16 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatarJpeg(petId: Int64, body: BodySource, options: SetPetAvatarJpegOptions?)
     async throws
   /// The `setPetAvatarJpeg` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatarJpegWithHTTPInfo(
     petId: Int64, body: BodySource, options: SetPetAvatarJpegOptions?
   ) async throws -> ApiResult<Void>
@@ -1105,30 +1457,40 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatarJpegAsRequest(petId: Int64, body: BodySource, options: SetPetAvatarJpegOptions?)
     async throws -> BuiltRequest
   /// The `setPetAvatarPng` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatarPng(petId: Int64, body: BodySource, options: SetPetAvatarPngOptions?)
     async throws
   /// The `setPetAvatarPng` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatarPngWithHTTPInfo(petId: Int64, body: BodySource, options: SetPetAvatarPngOptions?)
     async throws -> ApiResult<Void>
   /// The request of the `setPetAvatarPng` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   func setPetAvatarPngAsRequest(petId: Int64, body: BodySource, options: SetPetAvatarPngOptions?)
     async throws -> BuiltRequest
   /// The `setPetAvatarThumbnail` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar/thumbnail`
   func setPetAvatarThumbnail(
     petId: Int64, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
     options: SetPetAvatarThumbnailOptions?) async throws
@@ -1136,6 +1498,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar/thumbnail`
   func setPetAvatarThumbnailWithHTTPInfo(
     petId: Int64, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
     options: SetPetAvatarThumbnailOptions?
@@ -1144,6 +1508,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar/thumbnail`
   func setPetAvatarThumbnailAsRequest(
     petId: Int64, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
     options: SetPetAvatarThumbnailOptions?
@@ -1152,53 +1518,71 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/preferences`
   func setPetPreferences(petId: Int64, options: SetPetPreferencesOptions) async throws
     -> ApiResponse
   /// The `setPetPreferences` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/preferences`
   func setPetPreferencesWithHTTPInfo(petId: Int64, options: SetPetPreferencesOptions) async throws
     -> ApiResult<ApiResponse>
   /// The request of the `setPetPreferences` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/preferences`
   func setPetPreferencesAsRequest(petId: Int64, options: SetPetPreferencesOptions) async throws
     -> BuiltRequest
   /// The `setPetPreferences` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/preferences`
   func setPetPreferencesWithStreamingResponse(petId: Int64, options: SetPetPreferencesOptions)
     async throws -> ByteStream
   /// The `updatePet` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}`
   func updatePet(petId: Int64, pet: Pet, options: UpdatePetOptions?) async throws -> Pet
   /// The `updatePet` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}`
   func updatePetWithHTTPInfo(petId: Int64, pet: Pet, options: UpdatePetOptions?) async throws
     -> ApiResult<Pet>
   /// The request of the `updatePet` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}`
   func updatePetAsRequest(petId: Int64, pet: Pet, options: UpdatePetOptions?) async throws
     -> BuiltRequest
   /// The `updatePet` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}`
   func updatePetWithStreamingResponse(petId: Int64, pet: Pet, options: UpdatePetOptions?)
     async throws -> ByteStream
   /// The `updatePetProfile` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PATCH /pet/{petId}/profile`
   func updatePetProfile(
     petId: Int64, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions?)
     async throws
@@ -1206,6 +1590,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PATCH /pet/{petId}/profile`
   func updatePetProfileWithHTTPInfo(
     petId: Int64, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions?
   ) async throws -> ApiResult<Void>
@@ -1213,6 +1599,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PATCH /pet/{petId}/profile`
   func updatePetProfileAsRequest(
     petId: Int64, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions?
   ) async throws -> BuiltRequest
@@ -1220,54 +1608,72 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/certificate`
   func uploadPetCertificate(petId: Int64, options: UploadPetCertificateOptions) async throws
     -> ApiResponse
   /// The `uploadPetCertificate` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/certificate`
   func uploadPetCertificateWithHTTPInfo(petId: Int64, options: UploadPetCertificateOptions)
     async throws -> ApiResult<ApiResponse>
   /// The request of the `uploadPetCertificate` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/certificate`
   func uploadPetCertificateAsRequest(petId: Int64, options: UploadPetCertificateOptions)
     async throws -> BuiltRequest
   /// The `uploadPetCertificate` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/certificate`
   func uploadPetCertificateWithStreamingResponse(petId: Int64, options: UploadPetCertificateOptions)
     async throws -> ByteStream
   /// The `uploadPetDocument` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   func uploadPetDocument(petId: Int64, options: UploadPetDocumentOptions) async throws
     -> ApiResponse
   /// The `uploadPetDocument` operation with its status code, headers and body.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   func uploadPetDocumentWithHTTPInfo(petId: Int64, options: UploadPetDocumentOptions) async throws
     -> ApiResult<ApiResponse>
   /// The request of the `uploadPetDocument` operation, built and not sent.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   func uploadPetDocumentAsRequest(petId: Int64, options: UploadPetDocumentOptions) async throws
     -> BuiltRequest
   /// The `uploadPetDocument` operation with its body unread and undecoded.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   func uploadPetDocumentWithStreamingResponse(petId: Int64, options: UploadPetDocumentOptions)
     async throws -> ByteStream
   /// The `uploadPetDocumentOctet` operation.
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   func uploadPetDocumentOctet(
     petId: Int64, body: BodySource, options: UploadPetDocumentOctetOptions?
   ) async throws -> ApiResponse
@@ -1275,6 +1681,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   func uploadPetDocumentOctetWithHTTPInfo(
     petId: Int64, body: BodySource, options: UploadPetDocumentOctetOptions?
   ) async throws -> ApiResult<ApiResponse>
@@ -1282,6 +1690,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   func uploadPetDocumentOctetAsRequest(
     petId: Int64, body: BodySource, options: UploadPetDocumentOctetOptions?
   ) async throws -> BuiltRequest
@@ -1289,6 +1699,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   func uploadPetDocumentOctetWithStreamingResponse(
     petId: Int64, body: BodySource, options: UploadPetDocumentOctetOptions?
   ) async throws -> ByteStream
@@ -1296,6 +1708,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/scan`
   func uploadPetScan(
     petId: Int64, body: BodySource, options: UploadPetScanOptions?, requestContentType: String?
   ) async throws -> ByteStream
@@ -1303,6 +1717,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/scan`
   func uploadPetScanWithHTTPInfo(
     petId: Int64, body: BodySource, options: UploadPetScanOptions?, requestContentType: String?
   ) async throws -> ApiResult<ByteStream>
@@ -1310,6 +1726,8 @@ public protocol PetApiProtocol: Sendable {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/scan`
   func uploadPetScanAsRequest(
     petId: Int64, body: BodySource, options: UploadPetScanOptions?, requestContentType: String?
   ) async throws -> BuiltRequest
@@ -1321,6 +1739,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: apiKeyHeader or petStoreBearer
+  ///
+  /// `POST /pet`
   public func addPet(pet: Pet) async throws -> Pet {
     try await self.addPet(pet: pet, options: nil)
   }
@@ -1329,6 +1749,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: apiKeyHeader or petStoreBearer
+  ///
+  /// `POST /pet`
   public func addPetWithHTTPInfo(pet: Pet) async throws -> ApiResult<Pet> {
     try await self.addPetWithHTTPInfo(pet: pet, options: nil)
   }
@@ -1337,6 +1759,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: apiKeyHeader or petStoreBearer
+  ///
+  /// `POST /pet`
   public func addPetAsRequest(pet: Pet) async throws -> BuiltRequest {
     try await self.addPetAsRequest(pet: pet, options: nil)
   }
@@ -1345,6 +1769,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: apiKeyHeader or petStoreBearer
+  ///
+  /// `POST /pet`
   public func addPetWithStreamingResponse(pet: Pet) async throws -> ByteStream {
     try await self.addPetWithStreamingResponse(pet: pet, options: nil)
   }
@@ -1353,6 +1779,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   public func addPetLabel(petId: Int64, petLabel: PetLabel) async throws {
     try await self.addPetLabel(petId: petId, petLabel: petLabel, options: nil)
   }
@@ -1361,6 +1789,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   public func addPetLabelWithHTTPInfo(petId: Int64, petLabel: PetLabel) async throws -> ApiResult<
     Void
   > {
@@ -1371,6 +1801,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   public func addPetLabelAsRequest(petId: Int64, petLabel: PetLabel) async throws -> BuiltRequest {
     try await self.addPetLabelAsRequest(petId: petId, petLabel: petLabel, options: nil)
   }
@@ -1379,6 +1811,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   public func addPetLabelForm(petId: Int64, options: AddPetLabelFormOptions) async throws {
     try await self.addPetLabelForm(petId: petId, options: options)
   }
@@ -1387,6 +1821,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   public func addPetLabelFormWithHTTPInfo(petId: Int64, options: AddPetLabelFormOptions)
     async throws -> ApiResult<Void>
   {
@@ -1397,6 +1833,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/label`
   public func addPetLabelFormAsRequest(petId: Int64, options: AddPetLabelFormOptions) async throws
     -> BuiltRequest
   {
@@ -1407,6 +1845,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/photos`
   public func addPetPhotos(petId: Int64, options: AddPetPhotosOptions) async throws -> [Photo] {
     try await self.addPetPhotos(petId: petId, options: options)
   }
@@ -1415,6 +1855,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/photos`
   public func addPetPhotosWithHTTPInfo(petId: Int64, options: AddPetPhotosOptions) async throws
     -> ApiResult<[Photo]>
   {
@@ -1425,6 +1867,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/photos`
   public func addPetPhotosAsRequest(petId: Int64, options: AddPetPhotosOptions) async throws
     -> BuiltRequest
   {
@@ -1435,6 +1879,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/photos`
   public func addPetPhotosWithStreamingResponse(petId: Int64, options: AddPetPhotosOptions)
     async throws -> ByteStream
   {
@@ -1445,6 +1891,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petstore_auth (write:pets)
+  ///
+  /// `POST /pet/{petId}/treatment`
   public func addPetTreatment(petId: Int64, petTreatment: PetTreatment) async throws -> PetTreatment
   {
     try await self.addPetTreatment(petId: petId, petTreatment: petTreatment, options: nil)
@@ -1454,6 +1902,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petstore_auth (write:pets)
+  ///
+  /// `POST /pet/{petId}/treatment`
   public func addPetTreatmentWithHTTPInfo(petId: Int64, petTreatment: PetTreatment) async throws
     -> ApiResult<PetTreatment>
   {
@@ -1465,6 +1915,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petstore_auth (write:pets)
+  ///
+  /// `POST /pet/{petId}/treatment`
   public func addPetTreatmentAsRequest(petId: Int64, petTreatment: PetTreatment) async throws
     -> BuiltRequest
   {
@@ -1475,6 +1927,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petstore_auth (write:pets)
+  ///
+  /// `POST /pet/{petId}/treatment`
   public func addPetTreatmentWithStreamingResponse(petId: Int64, petTreatment: PetTreatment)
     async throws -> ByteStream
   {
@@ -1486,6 +1940,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/notes/append`
   public func appendPetNote(petId: Int64) async throws {
     try await self.appendPetNote(petId: petId, options: nil)
   }
@@ -1494,6 +1950,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/notes/append`
   public func appendPetNoteWithHTTPInfo(petId: Int64) async throws -> ApiResult<Void> {
     try await self.appendPetNoteWithHTTPInfo(petId: petId, options: nil)
   }
@@ -1502,6 +1960,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/notes/append`
   public func appendPetNoteAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.appendPetNoteAsRequest(petId: petId, options: nil)
   }
@@ -1510,6 +1970,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/attachments`
   public func attachPetFiles(petId: Int64, options: AttachPetFilesOptions) async throws
     -> ApiResponse
   {
@@ -1520,6 +1982,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/attachments`
   public func attachPetFilesWithHTTPInfo(petId: Int64, options: AttachPetFilesOptions) async throws
     -> ApiResult<ApiResponse>
   {
@@ -1530,6 +1994,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/attachments`
   public func attachPetFilesAsRequest(petId: Int64, options: AttachPetFilesOptions) async throws
     -> BuiltRequest
   {
@@ -1540,6 +2006,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/attachments`
   public func attachPetFilesWithStreamingResponse(petId: Int64, options: AttachPetFilesOptions)
     async throws -> ByteStream
   {
@@ -1550,6 +2018,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/images`
   public func attachPetImage(petId: Int64, options: AttachPetImageOptions) async throws
     -> ApiResponse
   {
@@ -1560,6 +2030,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/images`
   public func attachPetImageWithHTTPInfo(petId: Int64, options: AttachPetImageOptions) async throws
     -> ApiResult<ApiResponse>
   {
@@ -1570,6 +2042,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/images`
   public func attachPetImageAsRequest(petId: Int64, options: AttachPetImageOptions) async throws
     -> BuiltRequest
   {
@@ -1580,6 +2054,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/images`
   public func attachPetImageWithStreamingResponse(petId: Int64, options: AttachPetImageOptions)
     async throws -> ByteStream
   {
@@ -1590,6 +2066,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
+  ///
+  /// `POST /adoptions`
   public func createAdoption(adoption: Adoption) async throws -> Adoption {
     try await self.createAdoption(adoption: adoption, options: nil)
   }
@@ -1598,6 +2076,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
+  ///
+  /// `POST /adoptions`
   public func createAdoptionWithHTTPInfo(adoption: Adoption) async throws -> ApiResult<Adoption> {
     try await self.createAdoptionWithHTTPInfo(adoption: adoption, options: nil)
   }
@@ -1606,6 +2086,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
+  ///
+  /// `POST /adoptions`
   public func createAdoptionAsRequest(adoption: Adoption) async throws -> BuiltRequest {
     try await self.createAdoptionAsRequest(adoption: adoption, options: nil)
   }
@@ -1614,6 +2096,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
+  ///
+  /// `POST /adoptions`
   public func createAdoptionWithStreamingResponse(adoption: Adoption) async throws -> ByteStream {
     try await self.createAdoptionWithStreamingResponse(adoption: adoption, options: nil)
   }
@@ -1622,6 +2106,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: adminBasic or machineAuth (pets:write)
+  ///
+  /// `DELETE /pet/{petId}`
   public func deletePet(petId: Int64) async throws {
     try await self.deletePet(petId: petId, options: nil)
   }
@@ -1630,6 +2116,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: adminBasic or machineAuth (pets:write)
+  ///
+  /// `DELETE /pet/{petId}`
   public func deletePetWithHTTPInfo(petId: Int64) async throws -> ApiResult<Void> {
     try await self.deletePetWithHTTPInfo(petId: petId, options: nil)
   }
@@ -1638,6 +2126,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: adminBasic or machineAuth (pets:write)
+  ///
+  /// `DELETE /pet/{petId}`
   public func deletePetAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.deletePetAsRequest(petId: petId, options: nil)
   }
@@ -1646,6 +2136,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/documents/{documentId}`
   public func downloadPetDocument(petId: Int64, documentId: Int64) async throws -> ByteStream {
     try await self.downloadPetDocument(petId: petId, documentId: documentId, options: nil)
   }
@@ -1654,6 +2146,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/documents/{documentId}`
   public func downloadPetDocumentWithHTTPInfo(petId: Int64, documentId: Int64) async throws
     -> ApiResult<ByteStream>
   {
@@ -1665,6 +2159,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/documents/{documentId}`
   public func downloadPetDocumentAsRequest(petId: Int64, documentId: Int64) async throws
     -> BuiltRequest
   {
@@ -1675,6 +2171,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/born-on/{bornOn}`
   public func findPetsBornOn(bornOn: DateComponents) async throws -> [Pet] {
     try await self.findPetsBornOn(bornOn: bornOn, options: nil)
   }
@@ -1683,6 +2181,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/born-on/{bornOn}`
   public func findPetsBornOnWithHTTPInfo(bornOn: DateComponents) async throws -> ApiResult<[Pet]> {
     try await self.findPetsBornOnWithHTTPInfo(bornOn: bornOn, options: nil)
   }
@@ -1691,6 +2191,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/born-on/{bornOn}`
   public func findPetsBornOnAsRequest(bornOn: DateComponents) async throws -> BuiltRequest {
     try await self.findPetsBornOnAsRequest(bornOn: bornOn, options: nil)
   }
@@ -1699,6 +2201,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/born-on/{bornOn}`
   public func findPetsBornOnWithStreamingResponse(bornOn: DateComponents) async throws -> ByteStream
   {
     try await self.findPetsBornOnWithStreamingResponse(bornOn: bornOn, options: nil)
@@ -1710,6 +2214,8 @@ extension PetApiProtocol {
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  ///
+  /// `GET /pet/findByStatus`
   @available(
     *, deprecated,
     message:
@@ -1725,6 +2231,8 @@ extension PetApiProtocol {
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  ///
+  /// `GET /pet/findByStatus`
   @available(
     *, deprecated,
     message:
@@ -1740,6 +2248,8 @@ extension PetApiProtocol {
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  ///
+  /// `GET /pet/findByStatus`
   @available(
     *, deprecated,
     message:
@@ -1755,6 +2265,8 @@ extension PetApiProtocol {
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  ///
+  /// `GET /pet/findByStatus`
   @available(
     *, deprecated,
     message:
@@ -1768,6 +2280,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/external`
   public func getExternalPetInfo(petId: Int64) async throws -> Pet {
     try await self.getExternalPetInfo(petId: petId, server: nil, options: nil)
   }
@@ -1776,6 +2290,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/external`
   public func getExternalPetInfoWithHTTPInfo(petId: Int64) async throws -> ApiResult<Pet> {
     try await self.getExternalPetInfoWithHTTPInfo(petId: petId, server: nil, options: nil)
   }
@@ -1784,6 +2300,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/external`
   public func getExternalPetInfoAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.getExternalPetInfoAsRequest(petId: petId, server: nil, options: nil)
   }
@@ -1792,6 +2310,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/external`
   public func getExternalPetInfoWithStreamingResponse(petId: Int64) async throws -> ByteStream {
     try await self.getExternalPetInfoWithStreamingResponse(petId: petId, server: nil, options: nil)
   }
@@ -1800,6 +2320,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/multi`
   public func getMultiServerPetInfo(petId: Int64) async throws -> Pet {
     try await self.getMultiServerPetInfo(petId: petId, server: nil, options: nil)
   }
@@ -1808,6 +2330,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/multi`
   public func getMultiServerPetInfoWithHTTPInfo(petId: Int64) async throws -> ApiResult<Pet> {
     try await self.getMultiServerPetInfoWithHTTPInfo(petId: petId, server: nil, options: nil)
   }
@@ -1816,6 +2340,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/multi`
   public func getMultiServerPetInfoAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.getMultiServerPetInfoAsRequest(petId: petId, server: nil, options: nil)
   }
@@ -1824,6 +2350,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/multi`
   public func getMultiServerPetInfoWithStreamingResponse(petId: Int64) async throws -> ByteStream {
     try await self.getMultiServerPetInfoWithStreamingResponse(
       petId: petId, server: nil, options: nil)
@@ -1833,6 +2361,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar`
   public func getPetAvatar(petId: Int64) async throws -> ByteStream {
     try await self.getPetAvatar(petId: petId, options: nil)
   }
@@ -1841,6 +2371,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar`
   public func getPetAvatarWithHTTPInfo(petId: Int64) async throws -> ApiResult<ByteStream> {
     try await self.getPetAvatarWithHTTPInfo(petId: petId, options: nil)
   }
@@ -1849,6 +2381,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar`
   public func getPetAvatarAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.getPetAvatarAsRequest(petId: petId, options: nil)
   }
@@ -1857,6 +2391,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar/thumbnail`
   public func getPetAvatarThumbnail(petId: Int64) async throws -> Data {
     try await self.getPetAvatarThumbnail(petId: petId, options: nil)
   }
@@ -1865,6 +2401,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar/thumbnail`
   public func getPetAvatarThumbnailWithHTTPInfo(petId: Int64) async throws -> ApiResult<Data> {
     try await self.getPetAvatarThumbnailWithHTTPInfo(petId: petId, options: nil)
   }
@@ -1873,6 +2411,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar/thumbnail`
   public func getPetAvatarThumbnailAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.getPetAvatarThumbnailAsRequest(petId: petId, options: nil)
   }
@@ -1881,6 +2421,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/avatar/thumbnail`
   public func getPetAvatarThumbnailWithStreamingResponse(petId: Int64) async throws -> ByteStream {
     try await self.getPetAvatarThumbnailWithStreamingResponse(petId: petId, options: nil)
   }
@@ -1890,6 +2432,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}`
   @available(*, deprecated, message: "This operation is deprecated.")
   public func getPetById(petId: Int64) async throws -> Pet {
     try await self.getPetById(petId: petId, server: nil, options: nil)
@@ -1900,6 +2444,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}`
   @available(*, deprecated, message: "This operation is deprecated.")
   public func getPetByIdWithHTTPInfo(petId: Int64) async throws -> ApiResult<Pet> {
     try await self.getPetByIdWithHTTPInfo(petId: petId, server: nil, options: nil)
@@ -1910,6 +2456,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}`
   @available(*, deprecated, message: "This operation is deprecated.")
   public func getPetByIdAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.getPetByIdAsRequest(petId: petId, server: nil, options: nil)
@@ -1920,6 +2468,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Deprecated: yes
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}`
   @available(*, deprecated, message: "This operation is deprecated.")
   public func getPetByIdWithStreamingResponse(petId: Int64) async throws -> ByteStream {
     try await self.getPetByIdWithStreamingResponse(petId: petId, server: nil, options: nil)
@@ -1929,6 +2479,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byName/{name}`
   public func getPetByName(name: String, options: GetPetByNameOptions) async throws -> Pet {
     try await self.getPetByName(name: name, options: options)
   }
@@ -1937,6 +2489,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byName/{name}`
   public func getPetByNameWithHTTPInfo(name: String, options: GetPetByNameOptions) async throws
     -> ApiResult<Pet>
   {
@@ -1947,6 +2501,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byName/{name}`
   public func getPetByNameAsRequest(name: String, options: GetPetByNameOptions) async throws
     -> BuiltRequest
   {
@@ -1957,6 +2513,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byName/{name}`
   public func getPetByNameWithStreamingResponse(name: String, options: GetPetByNameOptions)
     async throws -> ByteStream
   {
@@ -1967,6 +2525,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byNote`
   public func getPetByNote(options: GetPetByNoteOptions) async throws -> Pet {
     try await self.getPetByNote(options: options)
   }
@@ -1975,6 +2535,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byNote`
   public func getPetByNoteWithHTTPInfo(options: GetPetByNoteOptions) async throws -> ApiResult<Pet>
   {
     try await self.getPetByNoteWithHTTPInfo(options: options)
@@ -1984,6 +2546,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byNote`
   public func getPetByNoteAsRequest(options: GetPetByNoteOptions) async throws -> BuiltRequest {
     try await self.getPetByNoteAsRequest(options: options)
   }
@@ -1992,6 +2556,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/byNote`
   public func getPetByNoteWithStreamingResponse(options: GetPetByNoteOptions) async throws
     -> ByteStream
   {
@@ -2003,6 +2569,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-fern-availability="beta"
+  ///
+  /// `GET /pet/{petId}/passport`
   public func getPetPassport(petId: Int64) async throws -> PetPassport {
     try await self.getPetPassport(petId: petId, options: nil)
   }
@@ -2012,6 +2580,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-fern-availability="beta"
+  ///
+  /// `GET /pet/{petId}/passport`
   public func getPetPassportWithHTTPInfo(petId: Int64) async throws -> ApiResult<PetPassport> {
     try await self.getPetPassportWithHTTPInfo(petId: petId, options: nil)
   }
@@ -2021,6 +2591,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-fern-availability="beta"
+  ///
+  /// `GET /pet/{petId}/passport`
   public func getPetPassportAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.getPetPassportAsRequest(petId: petId, options: nil)
   }
@@ -2030,6 +2602,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
   /// - Extensions: x-fern-availability="beta"
+  ///
+  /// `GET /pet/{petId}/passport`
   public func getPetPassportWithStreamingResponse(petId: Int64) async throws -> ByteStream {
     try await self.getPetPassportWithStreamingResponse(petId: petId, options: nil)
   }
@@ -2038,6 +2612,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhoto(petId: Int64, photoId: Int64) async throws -> ByteStream {
     try await self.getPetPhoto(petId: petId, photoId: photoId, options: nil)
   }
@@ -2046,6 +2622,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhotoWithHTTPInfo(petId: Int64, photoId: Int64) async throws -> ApiResult<
     ByteStream
   > {
@@ -2056,6 +2634,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhotoAsRequest(petId: Int64, photoId: Int64) async throws -> BuiltRequest {
     try await self.getPetPhotoAsRequest(petId: petId, photoId: photoId, options: nil)
   }
@@ -2064,6 +2644,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhotoJpeg(petId: Int64, photoId: Int64) async throws -> ByteStream {
     try await self.getPetPhotoJpeg(petId: petId, photoId: photoId, options: nil)
   }
@@ -2072,6 +2654,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhotoJpegWithHTTPInfo(petId: Int64, photoId: Int64) async throws -> ApiResult<
     ByteStream
   > {
@@ -2082,6 +2666,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhotoJpegAsRequest(petId: Int64, photoId: Int64) async throws -> BuiltRequest {
     try await self.getPetPhotoJpegAsRequest(petId: petId, photoId: photoId, options: nil)
   }
@@ -2090,6 +2676,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhotoPng(petId: Int64, photoId: Int64) async throws -> ByteStream {
     try await self.getPetPhotoPng(petId: petId, photoId: photoId, options: nil)
   }
@@ -2098,6 +2686,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhotoPngWithHTTPInfo(petId: Int64, photoId: Int64) async throws -> ApiResult<
     ByteStream
   > {
@@ -2108,6 +2698,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/photos/{photoId}`
   public func getPetPhotoPngAsRequest(petId: Int64, photoId: Int64) async throws -> BuiltRequest {
     try await self.getPetPhotoPngAsRequest(petId: petId, photoId: photoId, options: nil)
   }
@@ -2116,6 +2708,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/summary/{asOf}`
   public func getPetSummary(petId: Int64, asOf: DateComponents, options: GetPetSummaryOptions)
     async throws -> String
   {
@@ -2126,6 +2720,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/summary/{asOf}`
   public func getPetSummaryWithHTTPInfo(
     petId: Int64, asOf: DateComponents, options: GetPetSummaryOptions
   ) async throws -> ApiResult<String> {
@@ -2136,6 +2732,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/summary/{asOf}`
   public func getPetSummaryAsRequest(
     petId: Int64, asOf: DateComponents, options: GetPetSummaryOptions
   ) async throws -> BuiltRequest {
@@ -2146,6 +2744,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/summary/{asOf}`
   public func getPetSummaryWithStreamingResponse(
     petId: Int64, asOf: DateComponents, options: GetPetSummaryOptions
   ) async throws -> ByteStream {
@@ -2156,6 +2756,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/tag/{tagName}`
   public func getPetTag(petId: Int64, tagName: String) async throws -> Pet {
     try await self.getPetTag(petId: petId, tagName: tagName, options: nil)
   }
@@ -2164,6 +2766,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/tag/{tagName}`
   public func getPetTagWithHTTPInfo(petId: Int64, tagName: String) async throws -> ApiResult<Pet> {
     try await self.getPetTagWithHTTPInfo(petId: petId, tagName: tagName, options: nil)
   }
@@ -2172,6 +2776,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/tag/{tagName}`
   public func getPetTagAsRequest(petId: Int64, tagName: String) async throws -> BuiltRequest {
     try await self.getPetTagAsRequest(petId: petId, tagName: tagName, options: nil)
   }
@@ -2180,6 +2786,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/tag/{tagName}`
   public func getPetTagWithStreamingResponse(petId: Int64, tagName: String) async throws
     -> ByteStream
   {
@@ -2190,6 +2798,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/staging`
   public func getStagingPetInfo(petId: Int64) async throws -> Pet {
     try await self.getStagingPetInfo(petId: petId, server: nil, options: nil)
   }
@@ -2198,6 +2808,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/staging`
   public func getStagingPetInfoWithHTTPInfo(petId: Int64) async throws -> ApiResult<Pet> {
     try await self.getStagingPetInfoWithHTTPInfo(petId: petId, server: nil, options: nil)
   }
@@ -2206,6 +2818,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/staging`
   public func getStagingPetInfoAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.getStagingPetInfoAsRequest(petId: petId, server: nil, options: nil)
   }
@@ -2214,6 +2828,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /pet/{petId}/staging`
   public func getStagingPetInfoWithStreamingResponse(petId: Int64) async throws -> ByteStream {
     try await self.getStagingPetInfoWithStreamingResponse(petId: petId, server: nil, options: nil)
   }
@@ -2222,6 +2838,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/archive`
   public func listPetArchive() async throws -> PetArchivePage {
     try await self.listPetArchive(options: nil)
   }
@@ -2230,6 +2848,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/archive`
   public func listPetArchiveWithHTTPInfo() async throws -> ApiResult<PetArchivePage> {
     try await self.listPetArchiveWithHTTPInfo(options: nil)
   }
@@ -2238,6 +2858,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/archive`
   public func listPetArchiveAsRequest() async throws -> BuiltRequest {
     try await self.listPetArchiveAsRequest(options: nil)
   }
@@ -2246,6 +2868,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/archive`
   public func listPetArchiveWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetArchiveWithStreamingResponse(options: nil)
   }
@@ -2254,6 +2878,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   public func listPetCatalog() async throws -> PetCatalogPage {
     try await self.listPetCatalog(options: nil)
   }
@@ -2262,6 +2888,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   public func listPetCatalogWithHTTPInfo() async throws -> ApiResult<PetCatalogPage> {
     try await self.listPetCatalogWithHTTPInfo(options: nil)
   }
@@ -2270,6 +2898,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   public func listPetCatalogPages() -> Paginator<Pet, String> {
     self.listPetCatalogPages(options: nil)
   }
@@ -2278,6 +2908,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   public func listPetCatalogAsRequest() async throws -> BuiltRequest {
     try await self.listPetCatalogAsRequest(options: nil)
   }
@@ -2286,6 +2918,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/catalog`
   public func listPetCatalogWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetCatalogWithStreamingResponse(options: nil)
   }
@@ -2294,6 +2928,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   public func listPetEvents() async throws -> PetEventPage {
     try await self.listPetEvents(options: nil)
   }
@@ -2302,6 +2938,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   public func listPetEventsWithHTTPInfo() async throws -> ApiResult<PetEventPage> {
     try await self.listPetEventsWithHTTPInfo(options: nil)
   }
@@ -2310,6 +2948,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   public func listPetEventsPages() -> Paginator<String, String> {
     self.listPetEventsPages(options: nil)
   }
@@ -2318,6 +2958,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   public func listPetEventsAsRequest() async throws -> BuiltRequest {
     try await self.listPetEventsAsRequest(options: nil)
   }
@@ -2326,6 +2968,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/events`
   public func listPetEventsWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetEventsWithStreamingResponse(options: nil)
   }
@@ -2334,6 +2978,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   public func listPetFeed() async throws -> [Pet] {
     try await self.listPetFeed(options: nil)
   }
@@ -2342,6 +2988,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   public func listPetFeedWithHTTPInfo() async throws -> ApiResult<[Pet]> {
     try await self.listPetFeedWithHTTPInfo(options: nil)
   }
@@ -2350,6 +2998,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   public func listPetFeedPages() -> Paginator<Pet, Void> {
     self.listPetFeedPages(options: nil)
   }
@@ -2358,6 +3008,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   public func listPetFeedAsRequest() async throws -> BuiltRequest {
     try await self.listPetFeedAsRequest(options: nil)
   }
@@ -2366,6 +3018,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/feed`
   public func listPetFeedWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetFeedWithStreamingResponse(options: nil)
   }
@@ -2374,6 +3028,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/matches`
   public func listPetMatches() async throws -> PetMatchPage {
     try await self.listPetMatches(options: nil)
   }
@@ -2382,6 +3038,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/matches`
   public func listPetMatchesWithHTTPInfo() async throws -> ApiResult<PetMatchPage> {
     try await self.listPetMatchesWithHTTPInfo(options: nil)
   }
@@ -2390,6 +3048,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/matches`
   public func listPetMatchesAsRequest() async throws -> BuiltRequest {
     try await self.listPetMatchesAsRequest(options: nil)
   }
@@ -2398,6 +3058,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/matches`
   public func listPetMatchesWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetMatchesWithStreamingResponse(options: nil)
   }
@@ -2406,6 +3068,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   public func listPetNextUrl() async throws -> PetNextUrlPage {
     try await self.listPetNextUrl(options: nil)
   }
@@ -2414,6 +3078,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   public func listPetNextUrlWithHTTPInfo() async throws -> ApiResult<PetNextUrlPage> {
     try await self.listPetNextUrlWithHTTPInfo(options: nil)
   }
@@ -2422,6 +3088,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   public func listPetNextUrlPages() -> Paginator<Pet, Void> {
     self.listPetNextUrlPages(options: nil)
   }
@@ -2430,6 +3098,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   public func listPetNextUrlAsRequest() async throws -> BuiltRequest {
     try await self.listPetNextUrlAsRequest(options: nil)
   }
@@ -2438,6 +3108,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/next`
   public func listPetNextUrlWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetNextUrlWithStreamingResponse(options: nil)
   }
@@ -2447,6 +3119,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   public func listPetNotes() async throws -> PetNotePage {
     try await self.listPetNotes(options: nil)
   }
@@ -2456,6 +3130,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   public func listPetNotesWithHTTPInfo() async throws -> ApiResult<PetNotePage> {
     try await self.listPetNotesWithHTTPInfo(options: nil)
   }
@@ -2465,6 +3141,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   public func listPetNotesPages() -> Paginator<String, String> {
     self.listPetNotesPages(options: nil)
   }
@@ -2474,6 +3152,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   public func listPetNotesAsRequest() async throws -> BuiltRequest {
     try await self.listPetNotesAsRequest(options: nil)
   }
@@ -2483,6 +3163,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/notes`
   public func listPetNotesWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetNotesWithStreamingResponse(options: nil)
   }
@@ -2491,6 +3173,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   public func listPetOffsets() async throws -> PetOffsetPage {
     try await self.listPetOffsets(options: nil)
   }
@@ -2499,6 +3183,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   public func listPetOffsetsWithHTTPInfo() async throws -> ApiResult<PetOffsetPage> {
     try await self.listPetOffsetsWithHTTPInfo(options: nil)
   }
@@ -2507,6 +3193,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   public func listPetOffsetsPages() -> Paginator<Pet, Int> {
     self.listPetOffsetsPages(options: nil)
   }
@@ -2515,6 +3203,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   public func listPetOffsetsAsRequest() async throws -> BuiltRequest {
     try await self.listPetOffsetsAsRequest(options: nil)
   }
@@ -2523,6 +3213,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/offsets`
   public func listPetOffsetsWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetOffsetsWithStreamingResponse(options: nil)
   }
@@ -2531,6 +3223,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   public func listPetPageNumbers() async throws -> PetPageNumberPage {
     try await self.listPetPageNumbers(options: nil)
   }
@@ -2539,6 +3233,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   public func listPetPageNumbersWithHTTPInfo() async throws -> ApiResult<PetPageNumberPage> {
     try await self.listPetPageNumbersWithHTTPInfo(options: nil)
   }
@@ -2547,6 +3243,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   public func listPetPageNumbersPages() -> Paginator<Pet, Int> {
     self.listPetPageNumbersPages(options: nil)
   }
@@ -2555,6 +3253,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   public func listPetPageNumbersAsRequest() async throws -> BuiltRequest {
     try await self.listPetPageNumbersAsRequest(options: nil)
   }
@@ -2563,6 +3263,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/pages`
   public func listPetPageNumbersWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetPageNumbersWithStreamingResponse(options: nil)
   }
@@ -2571,6 +3273,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   public func listPetsAfter() async throws -> PetAfterPage {
     try await self.listPetsAfter(options: nil)
   }
@@ -2579,6 +3283,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   public func listPetsAfterWithHTTPInfo() async throws -> ApiResult<PetAfterPage> {
     try await self.listPetsAfterWithHTTPInfo(options: nil)
   }
@@ -2587,6 +3293,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   public func listPetsAfterPages() -> Paginator<Pet, String> {
     self.listPetsAfterPages(options: nil)
   }
@@ -2595,6 +3303,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   public func listPetsAfterAsRequest() async throws -> BuiltRequest {
     try await self.listPetsAfterAsRequest(options: nil)
   }
@@ -2603,6 +3313,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBearer
+  ///
+  /// `GET /pet/after`
   public func listPetsAfterWithStreamingResponse() async throws -> ByteStream {
     try await self.listPetsAfterWithStreamingResponse(options: nil)
   }
@@ -2610,6 +3322,8 @@ extension PetApiProtocol {
   /// The `postNote` operation with every optional parameter left out.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   public func postNote(postNoteRequest: PostNoteRequest) async throws {
     try await self.postNote(postNoteRequest: postNoteRequest, options: nil)
   }
@@ -2617,6 +3331,8 @@ extension PetApiProtocol {
   /// The `postNoteWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   public func postNoteWithHTTPInfo(postNoteRequest: PostNoteRequest) async throws -> ApiResult<Void>
   {
     try await self.postNoteWithHTTPInfo(postNoteRequest: postNoteRequest, options: nil)
@@ -2625,6 +3341,8 @@ extension PetApiProtocol {
   /// The `postNoteAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   public func postNoteAsRequest(postNoteRequest: PostNoteRequest) async throws -> BuiltRequest {
     try await self.postNoteAsRequest(postNoteRequest: postNoteRequest, options: nil)
   }
@@ -2632,6 +3350,8 @@ extension PetApiProtocol {
   /// The `postNoteXml` operation with every optional parameter left out.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   public func postNoteXml(postNoteRequest: PostNoteRequest) async throws {
     try await self.postNoteXml(postNoteRequest: postNoteRequest, options: nil)
   }
@@ -2639,6 +3359,8 @@ extension PetApiProtocol {
   /// The `postNoteXmlWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   public func postNoteXmlWithHTTPInfo(postNoteRequest: PostNoteRequest) async throws -> ApiResult<
     Void
   > {
@@ -2648,6 +3370,8 @@ extension PetApiProtocol {
   /// The `postNoteXmlAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: pet
+  ///
+  /// `POST /notes`
   public func postNoteXmlAsRequest(postNoteRequest: PostNoteRequest) async throws -> BuiltRequest {
     try await self.postNoteXmlAsRequest(postNoteRequest: postNoteRequest, options: nil)
   }
@@ -2656,6 +3380,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: machineAuth (pets:read)
+  ///
+  /// `GET /pet/{petId}/machine-read`
   public func readPetAsMachine(petId: Int64) async throws -> Pet {
     try await self.readPetAsMachine(petId: petId, options: nil)
   }
@@ -2664,6 +3390,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: machineAuth (pets:read)
+  ///
+  /// `GET /pet/{petId}/machine-read`
   public func readPetAsMachineWithHTTPInfo(petId: Int64) async throws -> ApiResult<Pet> {
     try await self.readPetAsMachineWithHTTPInfo(petId: petId, options: nil)
   }
@@ -2672,6 +3400,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: machineAuth (pets:read)
+  ///
+  /// `GET /pet/{petId}/machine-read`
   public func readPetAsMachineAsRequest(petId: Int64) async throws -> BuiltRequest {
     try await self.readPetAsMachineAsRequest(petId: petId, options: nil)
   }
@@ -2680,6 +3410,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: machineAuth (pets:read)
+  ///
+  /// `GET /pet/{petId}/machine-read`
   public func readPetAsMachineWithStreamingResponse(petId: Int64) async throws -> ByteStream {
     try await self.readPetAsMachineWithStreamingResponse(petId: petId, options: nil)
   }
@@ -2688,6 +3420,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/catalog-entries`
   public func recordPetCatalogEntry(
     petId: Int64,
     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields:
@@ -2704,6 +3438,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/catalog-entries`
   public func recordPetCatalogEntryWithHTTPInfo(
     petId: Int64,
     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields:
@@ -2720,6 +3456,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/catalog-entries`
   public func recordPetCatalogEntryAsRequest(
     petId: Int64,
     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields:
@@ -2736,6 +3474,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/webhooks`
   public func registerPetWebhook(petId: Int64, options: RegisterPetWebhookOptions) async throws {
     try await self.registerPetWebhook(petId: petId, options: options)
   }
@@ -2744,6 +3484,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/webhooks`
   public func registerPetWebhookWithHTTPInfo(petId: Int64, options: RegisterPetWebhookOptions)
     async throws -> ApiResult<Void>
   {
@@ -2754,6 +3496,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/webhooks`
   public func registerPetWebhookAsRequest(petId: Int64, options: RegisterPetWebhookOptions)
     async throws -> BuiltRequest
   {
@@ -2764,6 +3508,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/reminder`
   public func schedulePetReminder(petId: Int64, options: SchedulePetReminderOptions) async throws {
     try await self.schedulePetReminder(petId: petId, options: options, petLabel: nil)
   }
@@ -2772,6 +3518,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/reminder`
   public func schedulePetReminderWithHTTPInfo(petId: Int64, options: SchedulePetReminderOptions)
     async throws -> ApiResult<Void>
   {
@@ -2782,6 +3530,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/reminder`
   public func schedulePetReminderAsRequest(petId: Int64, options: SchedulePetReminderOptions)
     async throws -> BuiltRequest
   {
@@ -2793,6 +3543,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   public func searchPetsByOwner(options: SearchPetsByOwnerOptions) async throws -> PetNotePage {
     try await self.searchPetsByOwner(options: options)
   }
@@ -2802,6 +3554,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   public func searchPetsByOwnerWithHTTPInfo(options: SearchPetsByOwnerOptions) async throws
     -> ApiResult<PetNotePage>
   {
@@ -2813,6 +3567,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   public func searchPetsByOwnerPages(options: SearchPetsByOwnerOptions) -> Paginator<String, String>
   {
     self.searchPetsByOwnerPages(options: options)
@@ -2823,6 +3579,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   public func searchPetsByOwnerAsRequest(options: SearchPetsByOwnerOptions) async throws
     -> BuiltRequest
   {
@@ -2834,6 +3592,8 @@ extension PetApiProtocol {
   /// - Tags: pet
   /// - Security: petStoreBearer
   /// - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+  ///
+  /// `GET /pet/search`
   public func searchPetsByOwnerWithStreamingResponse(options: SearchPetsByOwnerOptions) async throws
     -> ByteStream
   {
@@ -2844,6 +3604,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatar(petId: Int64, setPetAvatarRequest: SetPetAvatarRequest) async throws {
     try await self.setPetAvatar(
       petId: petId, setPetAvatarRequest: setPetAvatarRequest, options: nil)
@@ -2853,6 +3615,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatarWithHTTPInfo(petId: Int64, setPetAvatarRequest: SetPetAvatarRequest)
     async throws -> ApiResult<Void>
   {
@@ -2864,6 +3628,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatarAsRequest(petId: Int64, setPetAvatarRequest: SetPetAvatarRequest)
     async throws -> BuiltRequest
   {
@@ -2875,6 +3641,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatarJpeg(petId: Int64, body: BodySource) async throws {
     try await self.setPetAvatarJpeg(petId: petId, body: body, options: nil)
   }
@@ -2883,6 +3651,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatarJpegWithHTTPInfo(petId: Int64, body: BodySource) async throws
     -> ApiResult<Void>
   {
@@ -2893,6 +3663,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatarJpegAsRequest(petId: Int64, body: BodySource) async throws -> BuiltRequest
   {
     try await self.setPetAvatarJpegAsRequest(petId: petId, body: body, options: nil)
@@ -2902,6 +3674,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatarPng(petId: Int64, body: BodySource) async throws {
     try await self.setPetAvatarPng(petId: petId, body: body, options: nil)
   }
@@ -2910,6 +3684,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatarPngWithHTTPInfo(petId: Int64, body: BodySource) async throws -> ApiResult<
     Void
   > {
@@ -2920,6 +3696,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar`
   public func setPetAvatarPngAsRequest(petId: Int64, body: BodySource) async throws -> BuiltRequest
   {
     try await self.setPetAvatarPngAsRequest(petId: petId, body: body, options: nil)
@@ -2929,6 +3707,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar/thumbnail`
   public func setPetAvatarThumbnail(
     petId: Int64, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest
   ) async throws {
@@ -2940,6 +3720,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar/thumbnail`
   public func setPetAvatarThumbnailWithHTTPInfo(
     petId: Int64, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest
   ) async throws -> ApiResult<Void> {
@@ -2951,6 +3733,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/avatar/thumbnail`
   public func setPetAvatarThumbnailAsRequest(
     petId: Int64, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest
   ) async throws -> BuiltRequest {
@@ -2962,6 +3746,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/preferences`
   public func setPetPreferences(petId: Int64, options: SetPetPreferencesOptions) async throws
     -> ApiResponse
   {
@@ -2972,6 +3758,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/preferences`
   public func setPetPreferencesWithHTTPInfo(petId: Int64, options: SetPetPreferencesOptions)
     async throws -> ApiResult<ApiResponse>
   {
@@ -2982,6 +3770,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/preferences`
   public func setPetPreferencesAsRequest(petId: Int64, options: SetPetPreferencesOptions)
     async throws -> BuiltRequest
   {
@@ -2992,6 +3782,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/preferences`
   public func setPetPreferencesWithStreamingResponse(
     petId: Int64, options: SetPetPreferencesOptions
   ) async throws -> ByteStream {
@@ -3002,6 +3794,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}`
   public func updatePet(petId: Int64, pet: Pet) async throws -> Pet {
     try await self.updatePet(petId: petId, pet: pet, options: nil)
   }
@@ -3010,6 +3804,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}`
   public func updatePetWithHTTPInfo(petId: Int64, pet: Pet) async throws -> ApiResult<Pet> {
     try await self.updatePetWithHTTPInfo(petId: petId, pet: pet, options: nil)
   }
@@ -3018,6 +3814,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}`
   public func updatePetAsRequest(petId: Int64, pet: Pet) async throws -> BuiltRequest {
     try await self.updatePetAsRequest(petId: petId, pet: pet, options: nil)
   }
@@ -3026,6 +3824,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}`
   public func updatePetWithStreamingResponse(petId: Int64, pet: Pet) async throws -> ByteStream {
     try await self.updatePetWithStreamingResponse(petId: petId, pet: pet, options: nil)
   }
@@ -3034,6 +3834,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PATCH /pet/{petId}/profile`
   public func updatePetProfile(petId: Int64, petProfileUpdate: PetProfileUpdate) async throws {
     try await self.updatePetProfile(petId: petId, petProfileUpdate: petProfileUpdate, options: nil)
   }
@@ -3042,6 +3844,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PATCH /pet/{petId}/profile`
   public func updatePetProfileWithHTTPInfo(petId: Int64, petProfileUpdate: PetProfileUpdate)
     async throws -> ApiResult<Void>
   {
@@ -3053,6 +3857,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PATCH /pet/{petId}/profile`
   public func updatePetProfileAsRequest(petId: Int64, petProfileUpdate: PetProfileUpdate)
     async throws -> BuiltRequest
   {
@@ -3064,6 +3870,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/certificate`
   public func uploadPetCertificate(petId: Int64, options: UploadPetCertificateOptions) async throws
     -> ApiResponse
   {
@@ -3074,6 +3882,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/certificate`
   public func uploadPetCertificateWithHTTPInfo(petId: Int64, options: UploadPetCertificateOptions)
     async throws -> ApiResult<ApiResponse>
   {
@@ -3084,6 +3894,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/certificate`
   public func uploadPetCertificateAsRequest(petId: Int64, options: UploadPetCertificateOptions)
     async throws -> BuiltRequest
   {
@@ -3094,6 +3906,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/certificate`
   public func uploadPetCertificateWithStreamingResponse(
     petId: Int64, options: UploadPetCertificateOptions
   ) async throws -> ByteStream {
@@ -3104,6 +3918,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   public func uploadPetDocument(petId: Int64, options: UploadPetDocumentOptions) async throws
     -> ApiResponse
   {
@@ -3114,6 +3930,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   public func uploadPetDocumentWithHTTPInfo(petId: Int64, options: UploadPetDocumentOptions)
     async throws -> ApiResult<ApiResponse>
   {
@@ -3124,6 +3942,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   public func uploadPetDocumentAsRequest(petId: Int64, options: UploadPetDocumentOptions)
     async throws -> BuiltRequest
   {
@@ -3134,6 +3954,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   public func uploadPetDocumentWithStreamingResponse(
     petId: Int64, options: UploadPetDocumentOptions
   ) async throws -> ByteStream {
@@ -3144,6 +3966,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   public func uploadPetDocumentOctet(petId: Int64, body: BodySource) async throws -> ApiResponse {
     try await self.uploadPetDocumentOctet(petId: petId, body: body, options: nil)
   }
@@ -3152,6 +3976,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   public func uploadPetDocumentOctetWithHTTPInfo(petId: Int64, body: BodySource) async throws
     -> ApiResult<ApiResponse>
   {
@@ -3162,6 +3988,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   public func uploadPetDocumentOctetAsRequest(petId: Int64, body: BodySource) async throws
     -> BuiltRequest
   {
@@ -3172,6 +4000,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /pet/{petId}/documents`
   public func uploadPetDocumentOctetWithStreamingResponse(petId: Int64, body: BodySource)
     async throws -> ByteStream
   {
@@ -3183,6 +4013,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/scan`
   public func uploadPetScan(petId: Int64, body: BodySource) async throws -> ByteStream {
     try await self.uploadPetScan(petId: petId, body: body, options: nil, requestContentType: nil)
   }
@@ -3191,6 +4023,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/scan`
   public func uploadPetScanWithHTTPInfo(petId: Int64, body: BodySource) async throws -> ApiResult<
     ByteStream
   > {
@@ -3202,6 +4036,8 @@ extension PetApiProtocol {
   ///
   /// - Tags: pet
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `PUT /pet/{petId}/scan`
   public func uploadPetScanAsRequest(petId: Int64, body: BodySource) async throws -> BuiltRequest {
     try await self.uploadPetScanAsRequest(
       petId: petId, body: body, options: nil, requestContentType: nil)

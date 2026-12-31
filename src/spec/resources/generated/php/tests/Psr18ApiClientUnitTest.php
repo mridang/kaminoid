@@ -105,17 +105,6 @@ test('sends an empty User-Agent header when the option is the empty string', fun
     expect($stub->requests[0]->getHeaderLine('User-Agent'))->toBe('MyApp/1.0');
 });
 
-test('the request id header carries a UUID v4 when enabled and is omitted when disabled', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $transport = (new TransportOptionsBuilder())->injectRequestId(true)->build();
-    $client = newPsr18Client($stub, $transport);
-
-    $client->sendRequest('GET', 'http://example.com/test', [], null);
-
-    expect($stub->requests[0]->getHeaderLine('X-Request-ID'))
-        ->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
-});
-
 test('default headers the caller supplies replace the SDK user agent and request id on the wire', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
     $transport = (new TransportOptionsBuilder())->injectRequestId(true)->build();
@@ -149,21 +138,6 @@ test('credential default headers are not sent to another origin after a redirect
 
     expect($stub->requests[1]->hasHeader('X-Api-Key'))->toBeFalse();
 });
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('the psr 18 client returns a 307 or 308 verbatim when redirects are turned off for the call', function (int $status): void {
-    $stub = new StubPsr18Client(
-        psr18Response($status, '', ['Location' => 'https://attacker.example.com/token'])
-    );
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = newPsr18Client($stub, $transport);
-
-    $response = $client->sendRequest('POST', 'https://auth.example.com/token', [], 'grant_type=x', noRedirect: true);
-
-    expect($response->statusCode)->toBe($status);
-    expect($response->headers->getFirstHeader('location'))->toBe('https://attacker.example.com/token');
-    expect($stub->requests)->toHaveCount(1);
-})->with([307, 308]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a relative location is resolved against the url of the redirected request', function (string $location, string $expected): void {
@@ -228,30 +202,6 @@ test('a redirect rewrites the method only as RFC 9110 section 15 4 allows', func
     '308 put keeps method and body' => [308, 'PUT', 'PUT', 'payload'],
 ]);
 
-test('a HEAD request redirected with a 303 is followed as HEAD rather than converted to GET', function (): void {
-    $stub = new StubPsr18Client(
-        psr18Response(303, '', ['Location' => 'https://api.example.com/next']),
-        psr18Response(200, 'ok')
-    );
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = newPsr18Client($stub, $transport);
-
-    $client->sendRequest('HEAD', 'https://api.example.com/start', [], null);
-
-    expect($stub->requests[1]->getMethod())->toBe('HEAD');
-});
-
-test('the psr 18 client refuses to replay a body when redirected from https to http', function (): void {
-    $stub = new StubPsr18Client(
-        psr18Response(301, '', ['Location' => 'http://insecure.example.com/sink'])
-    );
-    $transport = TransportOptions::builder()->followRedirects(true)->build();
-    $client = newPsr18Client($stub, $transport);
-
-    expect(fn (): mixed => $client->sendRequest('PUT', 'https://api.example.com/secret', [], 'k=v'))
-        ->toThrow(ApiException::class);
-});
-
 test('exceeding the redirect limit raises an API error', function (): void {
     $loop = [];
     for ($i = 0; $i < 10; $i++) {
@@ -299,21 +249,6 @@ test('a request after close fails with the closed client error and is never sent
         ->toThrow(function (\Exception $e): void {
             expect($e::class)->toBe(\LogicException::class);
         });
-});
-
-test('the psr 18 client raises a network error when the connection is refused', function (): void {
-    // The stub throws a PSR-18 ClientExceptionInterface once it runs out of
-    // canned responses: no HTTP response arrived.
-    $client = newPsr18Client(new StubPsr18Client());
-
-    try {
-        $client->sendRequest('GET', 'http://example.com/refused', [], null);
-        test()->fail('Expected NetworkException');
-    } catch (\PetstoreClient\Errors\NetworkException $e) {
-        expect($e)->not->toBeInstanceOf(\PetstoreClient\Errors\NetworkTimeoutException::class);
-        expect($e->getStatusCode())->toBe(0);
-        expect($e->getPrevious())->toBeInstanceOf(ClientExceptionInterface::class);
-    }
 });
 
 test('a timeout set on the callers own http client raises the network timeout error', function (): void {
@@ -463,16 +398,6 @@ test('a model sent as a multipart part uses its wire property names and the SDK 
     );
     \assert(is_array($written) && is_string($written['recordedAt'] ?? null));
     expect($written['recordedAt'])->toStartWith('2024-01-02T03:04:05');
-});
-
-test('the psr 18 client keeps the reserved characters of an allow reserved query value literal', function (): void {
-    $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $client = newPsr18Client($stub);
-    $query = 'revision=' . \PetstoreClient\ValueSerializer::encodeQueryAllowingReserved("v1.0/beta:rc1[x]'y");
-
-    $client->sendRequest('GET', 'http://example.com/echo?' . $query, [], null);
-
-    expect($stub->requests[0]->getUri()->getQuery())->toBe("revision=v1.0/beta:rc1%5Bx%5D'y");
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -637,4 +562,84 @@ test('a caller supplied HTTP clients own default headers are sent on the wire wi
         expect($request->getHeaderLine('X-Caller-Default'))->toBe('on');
         expect($request->hasHeader('X-Sdk'))->toBeTrue();
     }
+});
+
+// language specifics: only PHP has a second transport, over any PSR-18 client, which obeys the rules of the
+// bundled one.
+describe('language specifics', function (): void {
+    test('the request id header carries a UUID v4 when enabled and is omitted when disabled', function (): void {
+        $stub = new StubPsr18Client(psr18Response(200, '{}'));
+        $transport = (new TransportOptionsBuilder())->injectRequestId(true)->build();
+        $client = newPsr18Client($stub, $transport);
+
+        $client->sendRequest('GET', 'http://example.com/test', [], null);
+
+        expect($stub->requests[0]->getHeaderLine('X-Request-ID'))
+            ->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
+    });
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    test('the psr 18 client returns a 307 or 308 verbatim when redirects are turned off for the call', function (int $status): void {
+        $stub = new StubPsr18Client(
+            psr18Response($status, '', ['Location' => 'https://attacker.example.com/token'])
+        );
+        $transport = TransportOptions::builder()->followRedirects(true)->build();
+        $client = newPsr18Client($stub, $transport);
+
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $response = $client->sendRequest('POST', 'https://auth.example.com/token', [], 'grant_type=x', noRedirect: true);
+
+        expect($response->statusCode)->toBe($status);
+        expect($response->headers->getFirstHeader('location'))->toBe('https://attacker.example.com/token');
+        expect($stub->requests)->toHaveCount(1);
+    })->with([307, 308]);
+
+    test('a HEAD request redirected with a 303 is followed as HEAD rather than converted to GET', function (): void {
+        $stub = new StubPsr18Client(
+            psr18Response(303, '', ['Location' => 'https://api.example.com/next']),
+            psr18Response(200, 'ok')
+        );
+        $transport = TransportOptions::builder()->followRedirects(true)->build();
+        $client = newPsr18Client($stub, $transport);
+
+        $client->sendRequest('HEAD', 'https://api.example.com/start', [], null);
+
+        expect($stub->requests[1]->getMethod())->toBe('HEAD');
+    });
+
+    test('the psr 18 client refuses to replay a body when redirected from https to http', function (): void {
+        $stub = new StubPsr18Client(
+            psr18Response(301, '', ['Location' => 'http://insecure.example.com/sink'])
+        );
+        $transport = TransportOptions::builder()->followRedirects(true)->build();
+        $client = newPsr18Client($stub, $transport);
+
+        expect(fn (): mixed => $client->sendRequest('PUT', 'https://api.example.com/secret', [], 'k=v'))
+            ->toThrow(ApiException::class);
+    });
+
+    test('the psr 18 client raises a network error when the connection is refused', function (): void {
+        // The stub throws a PSR-18 ClientExceptionInterface once it runs out of
+        // canned responses: no HTTP response arrived.
+        $client = newPsr18Client(new StubPsr18Client());
+
+        try {
+            $client->sendRequest('GET', 'http://example.com/refused', [], null);
+            test()->fail('Expected NetworkException');
+        } catch (\PetstoreClient\Errors\NetworkException $e) {
+            expect($e)->not->toBeInstanceOf(\PetstoreClient\Errors\NetworkTimeoutException::class);
+            expect($e->getStatusCode())->toBe(0);
+            expect($e->getPrevious())->toBeInstanceOf(ClientExceptionInterface::class);
+        }
+    });
+
+    test('the psr 18 client keeps the reserved characters of an allow reserved query value literal', function (): void {
+        $stub = new StubPsr18Client(psr18Response(200, '{}'));
+        $client = newPsr18Client($stub);
+        $query = 'revision=' . \PetstoreClient\ValueSerializer::encodeQueryAllowingReserved("v1.0/beta:rc1[x]'y");
+
+        $client->sendRequest('GET', 'http://example.com/echo?' . $query, [], null);
+
+        expect($stub->requests[0]->getUri()->getQuery())->toBe("revision=v1.0/beta:rc1%5Bx%5D'y");
+    });
 });

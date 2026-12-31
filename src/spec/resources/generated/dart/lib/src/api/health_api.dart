@@ -114,6 +114,8 @@ class HealthApi extends BaseApi implements HealthApiInterface {
   /// ```json
   /// pong
   /// ```
+  ///
+  /// `GET /health/ping`
   @override
   Future<String> pingHealth(PingHealthOptions? options) async {
     final result = await pingHealthWithHttpInfo(options);
@@ -138,6 +140,8 @@ class HealthApi extends BaseApi implements HealthApiInterface {
   ///
   /// - Tags: health
   ///
+  ///
+  /// `GET /health/ping`
   @override
   Future<ApiResult<String>> pingHealthWithHttpInfo(
     PingHealthOptions? options,
@@ -232,6 +236,8 @@ class HealthApi extends BaseApi implements HealthApiInterface {
   /// ```json
   /// ok
   /// ```
+  ///
+  /// `GET /health/probe/{probe}`
   @override
   Future<String> probeHealth(
     ProbeHealthProbeParameter probe,
@@ -259,6 +265,8 @@ class HealthApi extends BaseApi implements HealthApiInterface {
   ///
   /// - Tags: health
   ///
+  ///
+  /// `GET /health/probe/{probe}`
   @override
   Future<ApiResult<String>> probeHealthWithHttpInfo(
     ProbeHealthProbeParameter probe,

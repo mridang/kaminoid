@@ -72,6 +72,17 @@ import Testing
     #expect(!dumped.contains("hunter2"))
   }
 
+  /* Codable is the wire form of the SDK and writes the plain string (D288), so the native forms are the untyped
+     JSON and property list writers of Foundation, which refuse a secret, and the text of its mirror. */
+  @Test("the native serialisation of a secret never writes the value")
+  func testTheNativeSerialisationOfASecretNeverWritesTheValue() {
+    let held: [String: Any] = ["secret": SecretString("hunter2")]
+    #expect(!JSONSerialization.isValidJSONObject(held))
+    #expect(!PropertyListSerialization.propertyList(held, isValidFor: .xml))
+    #expect(!PropertyListSerialization.propertyList(held, isValidFor: .binary))
+    #expect(Mirror(reflecting: SecretString("hunter2")).children.isEmpty)
+  }
+
   @Test("only the accessor reveals the value")
   func testOnlyTheAccessorRevealsTheValue() {
     #expect(SecretString("hunter2").expose() == "hunter2")
