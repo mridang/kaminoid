@@ -374,7 +374,10 @@ defmodule PetstoreClient.ObjectSerializer do
     members = MapSet.to_list(set)
 
     # A number that is not finite has no place in an order and no JSON form.
-    _ = for %Decimal{} = member <- members, do: json_decimal(member)
+    Enum.each(members, fn
+      %Decimal{} = member -> _ = json_decimal(member)
+      _other -> :ok
+    end)
 
     if members != [] and Enum.all?(members, &is_struct(&1, Decimal)),
       do: Enum.sort(members, Decimal),

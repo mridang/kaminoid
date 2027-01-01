@@ -741,55 +741,57 @@ async fn form_urlencoded_body_keeps_a_well_formed_surrogate_pair() {
         .tags(vec!["fluffy".to_string(), "very good".to_string()]);
     let _ = api.set_pet_preferences(1, Some(&opts)).await;
 
-    let body = client.captured_body.lock().unwrap();
-    let body_str = String::from_utf8(body.as_ref().expect("form body captured").clone()).unwrap();
+    {
+        let body = client.captured_body.lock().unwrap();
+        let body_str =
+            String::from_utf8(body.as_ref().expect("form body captured").clone()).unwrap();
 
-    // Behavior 1: array -> repeated keys, never bracketed/comma-joined.
-    assert!(
-        body_str.contains("tags=fluffy"),
-        "missing first tag: {}",
-        body_str
-    );
-    assert!(
-        body_str.contains("tags=very+good"),
-        "missing second tag (space as +): {}",
-        body_str
-    );
-    assert!(
-        !body_str.contains('['),
-        "array must not be bracketed: {}",
-        body_str
-    );
-    assert!(
-        !body_str.contains("tags=fluffy%2C"),
-        "array must not be comma-joined: {}",
-        body_str
-    );
-    assert!(
-        !body_str.contains("tags=fluffy,"),
-        "array must not be comma-joined: {}",
-        body_str
-    );
+        // Behavior 1: array -> repeated keys, never bracketed/comma-joined.
+        assert!(
+            body_str.contains("tags=fluffy"),
+            "missing first tag: {}",
+            body_str
+        );
+        assert!(
+            body_str.contains("tags=very+good"),
+            "missing second tag (space as +): {}",
+            body_str
+        );
+        assert!(
+            !body_str.contains('['),
+            "array must not be bracketed: {}",
+            body_str
+        );
+        assert!(
+            !body_str.contains("tags=fluffy%2C"),
+            "array must not be comma-joined: {}",
+            body_str
+        );
+        assert!(
+            !body_str.contains("tags=fluffy,"),
+            "array must not be comma-joined: {}",
+            body_str
+        );
 
-    // Behavior 2: the unset optional `note` is omitted entirely.
-    assert!(
-        !body_str.contains("note"),
-        "absent optional field must be omitted: {}",
-        body_str
-    );
+        // Behavior 2: the unset optional `note` is omitted entirely.
+        assert!(
+            !body_str.contains("note"),
+            "absent optional field must be omitted: {}",
+            body_str
+        );
 
-    // Behavior 3: spaces encode as `+`, never `%20`.
-    assert!(
-        body_str.contains("nickname=Good+Boy"),
-        "space must encode as +: {}",
-        body_str
-    );
-    assert!(
-        !body_str.contains("%20"),
-        "space must never encode as %20: {}",
-        body_str
-    );
-    drop(body);
+        // Behavior 3: spaces encode as `+`, never `%20`.
+        assert!(
+            body_str.contains("nickname=Good+Boy"),
+            "space must encode as +: {}",
+            body_str
+        );
+        assert!(
+            !body_str.contains("%20"),
+            "space must never encode as %20: {}",
+            body_str
+        );
+    }
 
     // A well-formed surrogate pair (U+1F600) is written as its four UTF-8 bytes, percent-encoded.
     let emoji = SetPetPreferencesOptions::new("\u{1F600}".to_string());
