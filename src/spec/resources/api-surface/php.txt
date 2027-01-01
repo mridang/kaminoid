@@ -2372,11 +2372,6 @@ PetstoreClient\Auth\DigestAuthenticator::public function getHost(): string
 PetstoreClient\Auth\HttpAwareAuthenticator::abstract public function setApiClient(PetstoreClient\ApiClient $apiClient): void [doc $apiClient: PetstoreClient\ApiClient]
 PetstoreClient\Auth\InternalApiKeyAuthenticator::protected const ENV_VARS = [ 'apiKey' => 'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY']
 PetstoreClient\Auth\InternalApiKeyAuthenticator::public function __construct(string $host, PetstoreClient\SecretString|string|null $apiKey = NULL)
-PetstoreClient\Auth\NoAuth::public function getAuthHeaders(?PetstoreClient\CancellationToken $cancellationToken = NULL): array [doc return array<string,string>]
-PetstoreClient\Auth\NoAuth::public function getCookieParams(): array [doc return array<string,string>]
-PetstoreClient\Auth\NoAuth::public function getHost(): string
-PetstoreClient\Auth\NoAuth::public function getQueryParams(): array [doc return array<string,string>]
-PetstoreClient\Auth\NoAuth::public static function instance(): PetstoreClient\Auth\NoAuth
 PetstoreClient\Auth\OAuth\AdoptionAuthAuthorizationCodeAuthenticator::protected const ENV_VARS = [ 'clientId' => 'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID', 'clientSecret' => 'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET', 'redirectUri' => 'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI']
 PetstoreClient\Auth\OAuth\AdoptionAuthAuthorizationCodeAuthenticator::public function __construct(string $host, ?string $clientId = NULL, ?string $clientSecret = NULL, ?string $redirectUri = NULL)
 PetstoreClient\Auth\OAuth\AdoptionClientAuthClientCredentialsAuthenticator::protected const ENV_VARS = [ 'clientId' => 'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID', 'clientSecret' => 'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET']
@@ -6224,7 +6219,6 @@ final class PetstoreClient\Auth\ApiKeySchemeAuthenticator extends PetstoreClient
 final class PetstoreClient\Auth\ArchiveDigestAuthenticator extends PetstoreClient\Auth\DigestAuthenticator implements PetstoreClient\Auth\Authenticator
 final class PetstoreClient\Auth\CompositeAuthenticator implements PetstoreClient\Auth\Authenticator
 final class PetstoreClient\Auth\InternalApiKeyAuthenticator extends PetstoreClient\Auth\ApiKeyAuthenticator implements PetstoreClient\Auth\Authenticator
-final class PetstoreClient\Auth\NoAuth implements PetstoreClient\Auth\Authenticator
 final class PetstoreClient\Auth\OAuth\AdoptionAuthAuthorizationCodeAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
 final class PetstoreClient\Auth\OAuth\AdoptionClientAuthClientCredentialsAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator
 final class PetstoreClient\Auth\OAuth\BrowserAuthImplicitAuthenticator extends PetstoreClient\Auth\OAuth\OAuth2ImplicitAuthenticator implements PetstoreClient\Auth\Authenticator, PetstoreClient\Auth\HttpAwareAuthenticator

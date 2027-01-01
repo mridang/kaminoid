@@ -98,7 +98,7 @@ defmodule {{moduleName}}.Models.{{classname}} do
   # Whether each element can be null, in index order.
   @spec null_elements() :: [
   {{#exFields}}
-          {{nullable}}{{comma}}
+          {{nullable}}{{union}}
   {{/exFields}}
         ]
   def null_elements do

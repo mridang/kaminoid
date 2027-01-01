@@ -271,6 +271,7 @@ public final class ObjectSerializer {
             java.util.regex.Pattern.compile("[{{{decodePath.plainNameClass}}}]+");
 
     /** Names the JSON type that a document opening with {@code first} holds, or null for an object. */
+    @Nullable
     private static String jsonKindOf(char first) {
         return switch (first) {
             case '[' -> "array";
